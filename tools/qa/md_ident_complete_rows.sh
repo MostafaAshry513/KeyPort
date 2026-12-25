@@ -30,7 +30,8 @@ declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]
 # lib_closure_check NAMED THIS MISSING ONCE IT COULD READ THE SOURCE LINES AND THE COMMAND WORDS: the lib this
 # driver sources calls a helper nothing in its closure defines, and bash answers "command not found" at run time.
 . "$(dirname "$0")/lib/rows.inc.sh"     # resn(): the one shared NO-SIGNAL emitter text_attrs_row() calls
-ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+# a chord adb refused never reached the app: the caller must not read the screen as if it had
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]} || return $?; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 key()   { adb shell input keyevent "${K[$1]}"; sleep 0.5; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.7; }

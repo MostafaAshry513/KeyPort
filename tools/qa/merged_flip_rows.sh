@@ -96,8 +96,10 @@ done
 tapt t '^ *sp.py$'; sleep 4
 imeup() { adb shell dumpsys input_method | grep -q 'mInputShown=true'; }
 stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }
-land() { adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; }
-port() { adb shell settings put system user_rotation 0; sleep 3; }
+# a rotation adb refused leaves the device in the other orientation, and the row measures the wrong screen
+land() { adb shell settings put system accelerometer_rotation 0 || return $?; adb shell settings put system user_rotation 1 || return $?; sleep 3; }
+# a rotation adb refused leaves the device in the other orientation, and the row measures the wrong screen
+port() { adb shell settings put system user_rotation 0 || return $?; sleep 3; }
 stlnr() { local v=""; for i in 1 2 3; do v=$(stln "$1"); [ -n "$v" ] && break; sleep 1; done; echo "$v"; }
 tapup() { adb shell input tap 400 600; sleep 2; }
 adot()  { adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; }   # "A." (capital: class A is defined)

@@ -135,7 +135,8 @@ stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }
 land() { adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; }
 port() { adb shell settings put system user_rotation 0; sleep 3; }
 stlnr() { local v=""; for i in 1 2 3; do v=$(stln "$1"); [ -n "$v" ] && break; sleep 1; done; echo "$v"; }
-tapup() { adb shell input tap 400 600; sleep 2; }
+# a tap adb refused never landed, so the screen is not the one the row assumes
+tapup() { adb shell input tap 400 600 || return $?; sleep 2; }
 adot()  { adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; }   # "A." (capital: class A is defined)
 
 # ---- ACCEPT-POPUP-ITEMS: THE POPUP EVERY COMMIT ROW BELOW STANDS ON ----

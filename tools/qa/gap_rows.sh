@@ -400,7 +400,8 @@ fi
 # ---- state-changing rows last: they leave the app on Welcome or the terminal, so no later row may depend on fl.py being open ----
 # ---- GAP-WELCOME-RELAUNCH-*: Mostafa's rule (15:57): Welcome shows again after a restart unless "Don't show this again" was saved;
 # once saved it never shows on relaunch until he re-enables it in Settings. Three cases on one install, each its own row.
-relaunch() { adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; }
+# a force-stop or start adb refused leaves the app in a state the row did not ask for
+relaunch() { adb shell am force-stop $PKG || return $?; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; }
 wnodes() { texts $1 >/dev/null; grep -c 'text="Welcome"' "$OUT/$1.xml"; }
 fresh clear; sleep 2; WA0=$(wnodes wr-a0); ctrl w; sleep 2; relaunch; WA1=$(wnodes wr-a1); shot gap-welcome-relaunch-a
 if [ "${WA0:-0}" -lt 1 ]; then resn GAP-WELCOME-RELAUNCH-CLOSED "fresh install showed no Welcome tab (nodes $WA0, expect 1+): setup failed" 0 "wr-a0.xml"

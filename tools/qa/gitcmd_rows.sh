@@ -107,7 +107,8 @@ wake()  { awake && return 0; $ADB shell input keyevent 224; sleep 1; awake; }
 nowake(){ echo "harness: the screen is not awake after keyevent 224, so '$1' would be typed into a sleeping device and measure nothing" >&2; exit 2; }
 ctrl()  { wake || nowake "$1"; adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ wake || nowake "$1"; adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
-key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; wake || nowake "$1"; $ADB shell input keyevent "$_k"; sleep 0.6; }
+# a keyevent adb refused means the key never reached the app: the caller must not read the screen as if it had
+key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; wake || nowake "$1"; $ADB shell input keyevent "$_k" || return $?; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; wake || nowake "text"; adb shell "input text '$t'"; sleep 0.8; }
 kbup()  { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
 hidekb(){ [ "$KBOK" = 1 ] || return 0; local i; for i in 1 2 3; do kbup || return 0; adb shell input keyevent 4; sleep 1; done; }

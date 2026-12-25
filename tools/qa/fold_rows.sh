@@ -105,7 +105,8 @@ waitfold(){ # wait for one more fold-changed log line than $1
 anrwait() { # dismiss an ANR dialog by its Wait button ONLY (never Close app/OK - that kills the run, sharding-gate shard A)
   local xy; texts anrd >/dev/null; grep -q "isn't responding\|has stopped" "$OUT/anrd.xml" || return 1
   xy=$(tap_text anrw '^Wait$') && adb shell input tap $xy; sleep 1; return 0; }
-refocus() { anrwait && { adb shell input tap 540 900; sleep 0.3; }; return 0; }   # tap only after a dialog was dismissed: a blind tap in landscape (FOLD8) hit the Settings rail and opened settings.json, which then stole FOLD10 (sharding gate 47153594924)
+# a tap that never landed leaves focus where it was, and the row measures the wrong window
+refocus() { anrwait && { adb shell input tap 540 900 || return $?; sleep 0.3; }; return 0; }   # tap only after a dialog was dismissed: a blind tap in landscape (FOLD8) hit the Settings rail and opened settings.json, which then stole FOLD10 (sharding gate 47153594924)
 waitnode(){ # wait until dump $1 has a node matching $2 (ERE on text/content-desc)
   local i; for i in $(seq 1 20); do tap_text "$1" "$2" >/dev/null && return 0; sleep 0.3; done; return 1; }
 # THE COLD START IS THE LIBRARY'S, WITH THE THREE THINGS THIS FILE HAD. All are options on lib/ready.inc.sh now:
