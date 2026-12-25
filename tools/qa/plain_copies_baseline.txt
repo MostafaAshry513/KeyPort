@@ -13,17 +13,11 @@
 # would drop a behaviour rather than a duplicate: picker_cell, cell, nosig, precondition_unmet and precondition_row were
 # all found that way by copy_deletion_check.py, two of them after they had already been converted and pushed once.
 #
-bracket_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 diff_frames.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
 f19_pair_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 fold_mc_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
-gap_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-gate_walk.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 host_gate_selftest.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
-land_keyboard_flow.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 maestro/run_maestro.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
-merged_flip_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-pal_rail_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 persist_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 pty_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
 python_lsp_rows.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
