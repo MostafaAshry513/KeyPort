@@ -128,13 +128,25 @@ def claims_in(lines, first_line):
         if not commented and CLAIM.search(code) and ('->' in code or 'keyCode ==' in code or 'keyCode !=' in code):
             indent = len(line) - len(line.lstrip())
             body = [line]
-            for nxt in lines[i + 1:i + 5]:
-                if not nxt.strip():
-                    continue
-                deeper = (len(nxt) - len(nxt.lstrip())) > indent
-                if not deeper and not line.rstrip().endswith(('{', '(', '&&', '||', ',')):
-                    break
-                body.append(nxt)
+            # THE BRANCH'S OWN BLOCK, NOT A FIXED NUMBER OF LINES AFTER IT. A branch that explains itself in comments
+            # between its guard and its test is still the same branch, and a window counted in lines reads it as blind
+            # - the Ctrl+Shift+backtick fix writes exactly that shape, and the first version of this reader called it
+            # blind after the fix was in. So a branch that opens a block is read to the end of that block.
+            depth_left = line.count('{') - line.count('}')
+            if depth_left > 0:
+                for nxt in lines[i + 1:i + 41]:
+                    body.append(nxt)
+                    depth_left += nxt.count('{') - nxt.count('}')
+                    if depth_left <= 0:
+                        break
+            else:
+                for nxt in lines[i + 1:i + 7]:
+                    if not nxt.strip():
+                        continue
+                    deeper = (len(nxt) - len(nxt.lstrip())) > indent
+                    if not deeper and not line.rstrip().endswith(('{', '(', '&&', '||', ',')):
+                        break
+                    body.append(nxt)
             out.append({'line': first_line + i,
                         'guard': ' '.join(c for _, c in stack),
                         'body': ' '.join(b.strip() for b in body),
@@ -272,6 +284,19 @@ SELFTEST_ALT_ONLY = SELFTEST_HEAD + '''        if (alt && !ctrl && focus == Focu
         return false
     }
 '''
+SELFTEST_COMMENTED = SELFTEST_HEAD + '''        if (event.keyCode == KeyEvent.KEYCODE_GRAVE && event.isCtrlPressed) {
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                // TWO CHORDS ON ONE KEY, AND THE TEST SITS BELOW THE EXPLANATION OF WHY IT IS THERE.
+                // A window counted in lines reads this branch as blind; the branch is not blind.
+                if (event.isShiftPressed) { keyRan("term.new"); newTerminal() } else { toggleTerminal() }
+            }
+            return true
+        }
+        return false
+    }
+'''
+SELFTEST_COMMENTED_TABLE = '''        Cmd("Terminal: New Terminal", "Ctrl+Shift+`") { newTerminal() },
+'''
 
 
 def self_test():
@@ -294,6 +319,8 @@ def self_test():
     clean = chord_problems({'A.kt': 'Cmd("View: Problems", "Ctrl+Shift+M") { openPalette() },\n',
                             'MainActivity.kt': SELFTEST_AWARE})
     cases.append(('an agreeing table is silent', clean == [], clean))
+    commented = chord_problems({'A.kt': SELFTEST_COMMENTED_TABLE, 'MainActivity.kt': SELFTEST_COMMENTED})
+    cases.append(('a test below comments still counts', commented == [], commented))
     bad = [c for c in cases if not c[1]]
     for name, ok, got in cases:
         print('%s %s%s' % ('ok  ' if ok else 'FAIL', name, '' if ok else '  got=%r' % (got,)))

@@ -571,7 +571,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             android.util.Log.i("KeyPort", "term.band full=$termFull")
             say("term.band", if (termFull) "Terminal takes the whole column" else "Terminal shares the column again")
         },
-        Cmd("Terminal: Copy mode", "Ctrl+Shift+M") { term?.let { it.startCopyMode(); termOpen = true; goFocus(Focus.TERMINAL) } },
+        // COPY MODE HAD THE PROBLEMS CHORD AND THE PROBLEMS BRANCH IS THE ONE THAT RUNS. Two entries carried Ctrl+Shift+M
+        // and the dispatcher answers it with View: Problems, so the copy-mode entry advertised a chord that could never
+        // reach it. Problems keeps the chord it actually runs and copy mode moves to Ctrl+Alt+M, which neither table
+        // assigns: giving the lying entry a true chord is the fix, taking a working binding away is not.
+        Cmd("Terminal: Copy mode", "Ctrl+Alt+M") { term?.let { it.startCopyMode(); termOpen = true; goFocus(Focus.TERMINAL) } },
         Cmd("Terminal: Show SSH Public Key", "") { if (term == null) newTerminal(); term?.let { it.showSshKey(); termOpen = true; goFocus(Focus.TERMINAL) } },
         Cmd("Terminal: SSH connect", "") { promptInput("ssh user@host[:port]") { t -> if (term == null) newTerminal(); term?.let { it.sshConnect(t.trim().removePrefix("ssh ").trim()); termOpen = true; goFocus(Focus.TERMINAL) } } },
         Cmd("Terminal: Local shell (new tab)", "") { newTerminal() },
@@ -2873,7 +2877,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             keyEaten("preview", event)
             if (event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
                 KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_Q -> closePreview()
-                KeyEvent.KEYCODE_V -> if (event.isCtrlPressed) closePreview()
+                // THE PREVIEW CHORD IS NOT A SECOND WAY TO CLOSE THE PREVIEW. This branch answered Ctrl+V with the preview
+                // open, which is what closes it, and it asked only whether Ctrl was down - so the chord the palette
+                // advertises as Markdown: Preview closed the very surface it opens. Shift is the difference between the
+                // two chords, and this is the branch that did not look at it.
+                KeyEvent.KEYCODE_V -> if (event.isCtrlPressed && !event.isShiftPressed) closePreview()
                 KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_J -> previewCtl.scrollBy(120f)
                 KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_K -> previewCtl.scrollBy(-120f)
                 KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_SPACE -> previewCtl.scrollBy(900f)
@@ -2997,7 +3005,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             }
         }
         if (event.keyCode == KeyEvent.KEYCODE_GRAVE && event.isCtrlPressed) {
-            if (event.action == KeyEvent.ACTION_DOWN) { keyRan("view.toggleTerminal"); toggleTerminal() }
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                // TWO CHORDS ON ONE KEY AND ONLY ONE OF THEM WAS ANSWERED. Ctrl+backtick toggles the terminal and
+                // Ctrl+Shift+backtick is advertised as Terminal: New Terminal; this branch asked only whether Ctrl was
+                // down, so the shifted chord toggled the panel and the new-terminal command never ran. Same shape as
+                // the W branch below, and neither was on the list the check was written from - which is the argument
+                // for the check.
+                if (event.isShiftPressed) { keyRan("term.new"); newTerminal() } else { keyRan("view.toggleTerminal"); toggleTerminal() }
+            }
             return true
         }
         if (focus == Focus.TERMINAL) {
@@ -3080,7 +3095,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     KeyEvent.KEYCODE_E -> if (shift) { keyRan("view.explorerTree"); focusTree(); return true } else if (focus != Focus.PALETTE) { keyRan("palette.recent"); showRecentFiles(); return true }
                     KeyEvent.KEYCODE_N -> { keyRan("file.new"); newDoc(); return true }
                     KeyEvent.KEYCODE_S -> { keyRan(if (shift) "file.saveAs" else "file.save"); save(shift); return true }
-                    KeyEvent.KEYCODE_W -> { keyRan("tab.close"); closeActive(); return true }
+                    // THE SHIFTED CHORD IS A DIFFERENT COMMAND, AND THIS BRANCH NEVER ASKED. Ctrl+W closes the active tab
+                    // and Ctrl+Shift+W is advertised as Terminal: Close Terminal; the branch ran tab.close for both, so
+                    // the advertised command could not run from the keyboard at all. Its siblings in this when (S, H, E,
+                    // T, TAB) all read `shift`; this was the one that did not.
+                    KeyEvent.KEYCODE_W -> if (shift) { keyRan("term.close"); closeTerminal(); return true } else { keyRan("tab.close"); closeActive(); return true }
                     KeyEvent.KEYCODE_T -> if (shift) { reopenClosed(); return true }
                     KeyEvent.KEYCODE_TAB -> { keyRan(if (shift) "tab.prev" else "tab.next"); switchBy(if (shift) -1 else 1); return true }
                     // CTRL+SHIFT+Z IS edit.redo AND IT RAN undo. The vendored editor's Ctrl handler has
