@@ -132,6 +132,57 @@ def drop_operator_dir():
     _OPERATOR_WRAPPER = None
 
 
+# A SHELL SUBJECT CANNOT BE RUN FROM A TEMP DIRECTORY THE WAY A PYTHON ONE CAN. It finds its library with
+# "$(dirname "$0")/lib/...", so a copy of the subject alone loses it, and five of the eight that source a library also
+# reach above tools/qa - ROOT=, git -C, or a cd to the repository root - so a copy of the two files is not enough either.
+# The answer is a DETACHED WORKTREE AT THE COMMIT UNDER TEST: real directories at every level, a real tools, a real repo
+# root, objects shared with the main repository so it costs nothing to make, and a write inside it lands in the worktree
+# instead of travelling a symlink back into the tree this harness is measuring.
+#
+# THE COMMIT IS RESOLVED TO A SHA FIRST. A worktree at a branch name is a moving target, and a flip applied while the
+# branch moved would be measuring two different trees. Measured 2026-12-25: a subject run in a worktree at the same sha
+# reds on the same sabotage as it does in place, and input_checked_selftest.sh - which reads through ROOT and cds to the
+# repository root - passes there, 13 of 13.
+#
+# THE MAIN TREE'S INDEX AND HEAD ARE NOT REACHABLE FROM IT. A worktree carries its own index and HEAD under
+# .git/worktrees/<name>/, and `git status`, `git rev-parse` and `git add` run inside one leave the main tree's index and
+# HEAD byte-identical (checked by hash on 2026-12-25).
+_WORKTREE = None
+
+
+def shell_worktree():
+    """A detached checkout of the commit under test, outside the tree, for shell subjects to be broken in."""
+    global _WORKTREE
+    if _WORKTREE is not None:
+        return _WORKTREE or None
+    sha = subprocess.run(['git', '-C', QA, 'rev-parse', 'HEAD'],
+                         capture_output=True, text=True).stdout.strip()
+    if not sha:
+        _WORKTREE = ''
+        return None
+    d = tempfile.mkdtemp(prefix='qa-worktree-')
+    os.rmdir(d)
+    r = subprocess.run(['git', '-C', QA, 'worktree', 'add', '--detach', d, sha],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        # A WORKTREE THAT CANNOT BE MADE IS NOT A REASON TO STOP MEASURING. The in-place path below still works and is
+        # still journalled; this one just does not get the protection.
+        _WORKTREE = ''
+        return None
+    _WORKTREE = d
+    return d
+
+
+def drop_shell_worktree():
+    """Remove the worktree a run made, and prune one a kill left behind."""
+    global _WORKTREE
+    if _WORKTREE:
+        subprocess.run(['git', '-C', QA, 'worktree', 'remove', '--force', _WORKTREE],
+                       capture_output=True)
+    subprocess.run(['git', '-C', QA, 'worktree', 'prune'], capture_output=True)
+    _WORKTREE = None
+
+
 def _tracked(path):
     """True when git knows this path, so a scratch copy may never take its name."""
     r = subprocess.run(['git', '-C', QA, 'ls-files', '--error-unmatch', os.path.relpath(path, QA)],
@@ -278,12 +329,13 @@ def install_traps():
     import signal
     atexit.register(restore_inflight)
     atexit.register(drop_operator_dir)
+    atexit.register(drop_shell_worktree)
     for name in ('SIGTERM', 'SIGINT', 'SIGHUP'):
         sig = getattr(signal, name, None)
         if sig is None:
             continue
         try:
-            signal.signal(sig, lambda s, f: (restore_inflight(), drop_operator_dir(), sys.exit(128 + s)))
+            signal.signal(sig, lambda s, f: (restore_inflight(), drop_operator_dir(), drop_shell_worktree(), sys.exit(128 + s)))
         except (ValueError, OSError):
             pass
 
@@ -346,12 +398,12 @@ def subjects():
     return out
 
 
-def run(cmd, env=None):
+def run(cmd, env=None, cwd=None):
     e = dict(os.environ)
     if env:
         e.update(env)
     try:
-        p = subprocess.run(cmd, cwd=os.path.dirname(os.path.dirname(QA)), capture_output=True, text=True, timeout=TIMEOUT, env=e)
+        p = subprocess.run(cmd, cwd=cwd or os.path.dirname(os.path.dirname(QA)), capture_output=True, text=True, timeout=TIMEOUT, env=e)
         return p.returncode, (p.stdout or '') + (p.stderr or '')
     except subprocess.TimeoutExpired:
         return 124, 'timeout after %ds' % TIMEOUT
@@ -1460,12 +1512,18 @@ def check_helper(kind, path):
             if os.path.exists(mut):
                 os.remove(mut)
     # shell: mutate the sourced file, run the subject, restore
-    target_path = os.path.join(QA, target)
+    wt = shell_worktree()
+    base = os.path.join(wt, 'tools', 'qa') if wt else QA
+    subject_path = os.path.join(base, os.path.basename(path))
+    target_path = os.path.join(base, target)
     if not os.path.exists(target_path):
         return False, 'declares %s, which is not on the tree' % target, None
     original = open(target_path, errors='replace').read()
-    _INFLIGHT[target_path] = original
-    journal_write(target_path, original, os.path.basename(target_path))
+    if not wt:
+        # NO WORKTREE, SO THE WRITE IS IN THE TREE AND HAS TO BE JOURNALLED. This is the older path, kept for the case
+        # where git cannot make a worktree at all; the worktree path needs neither, because nothing in the tree changes.
+        _INFLIGHT[target_path] = original
+        journal_write(target_path, original, os.path.basename(target_path))
     try:
         # SHELL COMPARES WITH `=`, `-lt` AND `-gt` FAR MORE THAN WITH `==`. The flip set used to be ==/!=/-eq/-ne only,
         # so a helper written in the ordinary form could not be broken by this harness at all and its subject was reported
@@ -1479,7 +1537,7 @@ def check_helper(kind, path):
                 f.write(mutated)
             if open(target_path, errors='replace').read() != mutated:
                 return False, 'the mutation did not land on disk in %s' % target, None
-            rc2, _ = run(['bash', path])
+            rc2, _ = run(['bash', subject_path], cwd=wt or None)
             if rc2 != 0:
                 line = original[:m.start()].count('\n') + 1
                 return True, '', '%s: line %d %s -> %s' % (target, line, m.group(1).strip(), new.strip())
@@ -1491,7 +1549,7 @@ def check_helper(kind, path):
         # A TARGET THAT IS DATA HAS NO COMPARISON TO FLIP. Perturb the table itself - a value, an entry, a key - and
         # require the subject to red, which is the same proof the flip gives for logic: the fixture is looking at the
         # thing it declares. The label names the perturbation and the subject's own FAIL line says which assertion caught it.
-        label, first = break_data(target_path, original, path)
+        label, first = break_data(target_path, original, subject_path)
         if label:
             if first is None and label.startswith('the mutation did not land'):
                 return False, label + ' in ' + target, None
@@ -1504,10 +1562,11 @@ def check_helper(kind, path):
         # THE HAPPY-PATH RESTORE CLEARS THE JOURNAL TOO. It did not, so every ordinary run left its entries behind and the
         # file grew to 63KB of subjects that had already been put back - a journal that never empties cannot tell a killed
         # run from a completed one, which is the only question it exists to answer.
-        with open(target_path, 'w') as f:
-            f.write(original)
-        journal_clear(target_path)
-        _INFLIGHT.pop(target_path, None)
+        if not wt:
+            with open(target_path, 'w') as f:
+                f.write(original)
+            journal_clear(target_path)
+            _INFLIGHT.pop(target_path, None)
 
 def main(argv):
     # UNBUFFERED BY DEFAULT, because this walk's normal end is not an end: it is a kill at the wall. See the progress line
