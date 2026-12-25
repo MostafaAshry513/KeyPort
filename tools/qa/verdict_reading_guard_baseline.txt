@@ -51,8 +51,6 @@ counter|gap_rows.sh|FSREVH|presence|$(printf '%s' "$FSREVC" | grep -c fsprobe-co
 read|gate_walk.sh|W5T|dev-gate5.py  # gate_walk.sh:181 -> use at :182
 counter|gate_walk.sh|rc|presence|${rc:-0}  # gate_walk.sh:30 -> use at :31
 counter|lsp_rename_cross_rows.sh|SELN|presence|$(printf '%s\n' $ROWS | grep -c . || true)  # lsp_rename_cross_rows.sh:592 -> use at :593
-read|lsp_typedef_rows.sh|LANDED|tdjump.xml  # lsp_typedef_rows.sh:248 -> use at :256
-read|lsp_typedef_rows.sh|STAYED|tdctlcaret2.xml  # lsp_typedef_rows.sh:276 -> use at :282
 counter|lsp_witness_selftest.sh|SABOTAGE|absence|${SABOTAGE:-0}  # lsp_witness_selftest.sh:22 -> use at :29
 read|md_image_rows.sh|NODES_BEFORE|tree_before.xml  # md_image_rows.sh:142 -> use at :181
 read|md_image_rows.sh|NODES_AFTER|tree_after.xml  # md_image_rows.sh:146 -> use at :181

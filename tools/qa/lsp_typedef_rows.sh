@@ -268,7 +268,11 @@ $ADB shell input keycombination $CTRL $SHIFT ${K[y]}; sleep 1     # Ctrl+Shift+Y
 TD=$(wait_log 'op=typedef result=ok' 25); W1=$?
 shot f14-td-jumped
 texts tdjump >/dev/null 2>&1
-LANDED=$(grep -o 'Ln [0-9]*, Col [0-9]*' "$OUT/tdjump.xml" 2>/dev/null | head -1)
+# THE DUMP IS TESTED BEFORE IT IS READ. dump() removes the device file and the copy first, so a failed capture leaves no
+# tdjump.xml at all - and a read that tolerates a missing file would then report the caret as 'nothing', which is a
+# product sentence about a screen this run never saw. The test is what makes the two cases different.
+LANDED=""
+if [ -s "$OUT/tdjump.xml" ]; then LANDED=$(grep -o 'Ln [0-9]*, Col [0-9]*' "$OUT/tdjump.xml" | head -1); else LANDED=""; fi
 OK1=0
 [ "$W1" = 0 ] && printf '%s' "$TD" | grep -q 'word=g ' && printf '%s' "$TD" | grep -q 'at=1:7' && [ "$LANDED" = "Ln 1, Col 7" ] && OK1=1
 WHY=$(first_failure \
@@ -296,7 +300,8 @@ $ADB shell input keycombination $CTRL $SHIFT ${K[y]}; sleep 1
 TE=$(wait_log 'op=typedef result=empty' 25); W2=$?
 shot f14-tdc-after
 texts tdctlcaret2 >/dev/null 2>&1
-STAYED=$(grep -o 'Ln [0-9]*, Col [0-9]*' "$OUT/tdctlcaret2.xml" 2>/dev/null | head -1)
+STAYED=""
+if [ -s "$OUT/tdctlcaret2.xml" ]; then STAYED=$(grep -o 'Ln [0-9]*, Col [0-9]*' "$OUT/tdctlcaret2.xml" | head -1); else STAYED=""; fi
 OK2=0
 [ "$W2" = 0 ] && [ "$STAYED" = "Ln 5, Col 1" ] && OK2=1
 WHY=$(first_failure \
