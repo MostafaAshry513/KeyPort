@@ -144,11 +144,16 @@ dump() { # NAME [DEVICE_PATH]
     DUMP_REASON='OUT is not set, so there is nowhere to keep the evidence'
     return 1
   fi
+  # THE KEYBOARD IS DISMISSED ONCE PER DUMP, NOT ONCE PER ATTEMPT. A retry re-captures the same screen, so a second
+  # dismissal has nothing to do - and if the device's own dumpsys keeps reporting mInputShown=true while the keyboard is
+  # down, a per-attempt call turns one failing dump into 5 x 3 = 15 BACK presses into the app instead of 3. BACK is a real
+  # key: it can dismiss a dialog or leave a screen the next row meant to read. Measured on a stub that always reports the
+  # keyboard up: 15 presses before this line moved, 3 after.
+  declare -F hidekb >/dev/null && hidekb
   while [ "$attempt" -lt "$DUMP_ATTEMPTS" ]; do
     attempt=$((attempt + 1))
     DUMP_TOTAL=$((DUMP_TOTAL + 1))
     [ "$attempt" -gt 1 ] && DUMP_RETRIES=$((DUMP_RETRIES + 1))
-    declare -F hidekb >/dev/null && hidekb
     rm -f "$f"
     # The device file goes first: a dump that writes nothing then cannot leave the previous screen behind, so the
     # existence check below is a freshness proof rather than a guess.
