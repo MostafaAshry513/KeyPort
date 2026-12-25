@@ -47,6 +47,7 @@ alive() { adb shell pidof $PKG >/dev/null; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/storage.inc.sh"   # the all-files grant the picker needs
 . "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"   # text_attrs_tap(): the node reader, quote-aware
+. "$(cd "$(dirname "$0")" && pwd)/lib/ed_end.inc.sh"   # ed_end_read/ed_end_ok: did the editor node carry the end of the document
 
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 descs() { dump "$1" | grep -o 'content-desc="[^"]*"' | sed 's/content-desc="//;s/"$//' | grep -v '^$'; }
@@ -190,12 +191,28 @@ cshift v; sleep 5; shot mdi-preview; texts mdi-preview >/dev/null; descs mdi-pre
 DRAWN=$(grep -o 'content-desc="shot"' "$OUT/mdi-preview.xml" | wc -l)
 res MD-IMG-DRAWN "the pane draws the image: a node carrying the author's alt text as its description is in the dump (content-desc=shot, count $DRAWN). A build with no image code has no such node, so this cannot pass on 'no crash'" $([ "$DRAWN" -ge 1 ] && echo 1 || echo 0) "see mdi-preview.png"
 
+# A ZERO FROM THE EDITOR NODE IS A READING ONLY WHEN THE EDITOR RENDERED THE END OF THE DOCUMENT. The reader, the
+# escaping rule and the self-test live in lib/ed_end.inc.sh, one implementation for the three markdown rows. The numbers,
+# with their basis: notes.md is 81 characters and 109 escaped, because the dump writes each newline as &#10;;
+# mdi-preview.xml in run 51751167474 carried 93 of those 109 - a genuine prefix, ending one character before the buffer's
+# first '%' - and md-task.xml carried all 118 characters of its own 118-character buffer. So a cut is real and not
+# universal, and this row does not decide why. Its cell carries the node's length and last line, and when the node
+# stopped short the row is NO-SIGNAL rather than a product verdict.
+ED_LAST=$(tail -1 "$OUT/notes.md" 2>/dev/null)
+ED_READ=$(ed_end_read "$OUT/mdi-preview.xml")
+ED_LEN=0; ED_TAIL=''
+IFS=$'\t' read -r ED_LEN ED_TAIL <<< "$ED_READ"
+ED_OK=0; ed_end_ok "$OUT/mdi-preview.xml" "$ED_LAST" && ED_OK=1
+res MD-IMG-EDITOR-TEXT "the editor node in the pane's own dump carries the end of the document, so a zero read from this dump is a reading: its text ends with the fixture's last line ('$ED_LAST'), and it carried $ED_LEN characters whose last line is '$ED_TAIL'. A dump whose editor node stops short cannot tell a name that was not drawn from a name that was not rendered, and the row below says so instead of counting" $ED_OK "editor node: $ED_LEN chars, last line '$ED_TAIL'; fixture last line: '$ED_LAST'; see mdi-preview.xml"
+
 # A PICTURE WHOSE NAME HAS A SPACE, referenced the way markdown references one. Before the decoder the pane resolved
 # "shot%20two.png" literally, so this row fails twice on that build: no node carries the alt as a description (the
 # picture was never drawn) and the "[space shot: cannot read .../shot%20two.png]" label carries the escaped name. Both
 # halves are read from the same dump the row above uses, so nothing here needs a second open.
 if [ ! -s "$OUT/mdi-preview.xml" ]; then
   resn MD-IMG-PERCENT "a picture whose file name has a space draws when the link escapes it" "the pane dump this row reads was not written ($OUT/mdi-preview.xml), so nothing was measured. Not a product finding - see MD-IMG-CONTROL"
+elif [ "$ED_OK" != 1 ]; then
+  resn MD-IMG-PERCENT "a picture whose file name has a space draws when the link escapes it" "the editor node in this dump does not reach the end of the document - it rendered '$ED_TAIL' where the fixture's last line is '$ED_LAST' - so a zero here cannot tell a name that was not drawn from a name that was not rendered. Not a product finding - see MD-IMG-EDITOR-TEXT"
 else
 SPACED=$(grep -o 'content-desc="space shot"' "$OUT/mdi-preview.xml" | wc -l)
 # THE PREVIEW DUMP CAN CARRY THE EDITOR UNDER THE PANE, AND THIS FIXTURE'S SOURCE CONTAINS THE ESCAPED NAME. The pane is
