@@ -1,32 +1,30 @@
 # A count that can never be anything else is not a measurement.
 # findings: grep -c (a LINE count) against an .xml dump (a single line). Correct: grep -o PAT | wc -l
-# total 186 across 31 file(s); rewrite only downwards, or when a row lands.
+# total 231 across 27 file(s); rewrite only downwards, or when a row lands.
 accept_rows.sh 1
-caret_rows.sh 12
+caret_rows.sh 13
 debug_rows.sh 6
 diff_frames.sh 1
 fling_probe.sh 2
-gap_rows.sh 19
-lib/count.inc.sh 1
-lib/dump.inc.sh 1
+gap_rows.sh 32
 pal_rail_rows.sh 4
 pty_rows.sh 2
 qa_features.sh 6
-qa_guest2.sh 1
-qa_touch.sh 26
+qa_guest2.sh 2
+qa_touch.sh 43
 r04_rows.sh 1
-r07_rows.sh 5
+r07_rows.sh 6
 r12_rows.sh 3
-r15a_rows.sh 6
+r15a_rows.sh 7
 restore_enc_rows.sh 12
 rotate_rows.sh 2
-run_f01_f22.sh 34
+run_f01_f22.sh 46
 split_rows.sh 2
-stack_restore_rows.sh 16
+stack_restore_rows.sh 19
 term_probe_rows.sh 1
-tree_rows.sh 3
+tree_rows.sh 5
 ts_rows.sh 1
 ts_settings_popup.sh 3
-ux1_rows.sh 4
-ux2_rows.sh 2
-viewer_fit.sh 1
+ux1_rows.sh 6
+ux2_rows.sh 3
+viewer_fit.sh 2

@@ -46,13 +46,19 @@ def findings_in(path):
     for n, line in enumerate(text.split('\n'), 1):
         if EXEMPT in line:
             continue
+        # A COMMENT IS NOT A SITE. caret_rows.sh:495 explains this very rule in a comment that names `grep -c` and a
+        # .xml file, and the scan counted the explanation as an instance of the defect it describes.
+        if line.lstrip().startswith('#'):
+            continue
         for m in GREP_C.finditer(line):
             rest = line[m.end():]
             # the file argument: the first token that ends in .xml, before any pipe
             head = rest.split('|')[0]
             if XML_ARG.search(head) is not None:   # an explicit comparison: the mutation harness inverts one inside the declared helper
+                # EVERY SITE ON THE LINE, NOT THE FIRST. `PN00=$(grep -c ...); ED00=$(grep -c ...)` is two reads of a
+                # dump, and the break that used to sit here counted the line once - a population that understated
+                # itself by one per multi-site line, which is the defect this file exists to measure.
                 out.append((n, line.strip()[:160]))
-                break
     return out
 
 
