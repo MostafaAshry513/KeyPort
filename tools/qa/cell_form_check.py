@@ -146,7 +146,7 @@ def self_test():
         '| F96 a plain list of prose | y | - | - | the palette opens, a tab is listed |\n'
         '| F95 a range whose endpoints are not ids | y | - | - | AA1-BB2 |\n'
         '| F94 a cell with clauses | y | - | - | DBG4, SH-2; the palette opens [SH-2] |\n'
-        '| F93 a note in a plain list | y | - | - | SH-2 (the same eleven groups, TT0), GT5-GT7 |\n'
+        '| F93 a note in a plain list | y | - | - | SH-2 (the same eleven groups, ZZ9-NOTE), GT5-GT7 |\n'
         '| F92 a listed id that looks like a range | y | - | - | GT5-GT7, SH-2 |\n'
     )
     d = tempfile.mkdtemp(prefix='cellform-')
@@ -161,7 +161,12 @@ def self_test():
         ('a word in a plain list stays quiet', sum(1 for r, t, _ in got if t.lower() in ('the', 'a', 'palette')), 0),
         ('a range whose endpoints are not ids stays quiet', sum(1 for r, t, _ in got if t == 'AA1-BB2'), 0),
         ('a cell with clauses is not read at all', sum(1 for r, t, _ in got if r.startswith('F94')), 0),
-        ('a parenthetical note in a list is not read as an id', sum(1 for r, t, _ in got if r.startswith('F93') and t == 'TT0'), 0),
+        # THE WHOLE ROW, AND A TOKEN THAT WOULD BE A FINDING IF IT WERE READ. This asked for zero tokens equal to 'TT0',
+        # and TT0 is an id the index has, so even a reader that DID read the parenthetical would have found nothing to
+        # say - the case was quiet about a fixture that could not produce a finding in either direction. The note now
+        # holds ZZ9-NOTE, which no reader can claim, and the assertion is the row's whole token list.
+        ('a parenthetical note in a list is not read as an id',
+         [t for r, t, _ in got if r.startswith('F93')], []),
         ('a listed id that looks like a range stays quiet', sum(1 for r, t, _ in got if t == 'GT5-GT7'), 0),
         ('the fixture yields exactly the three it should', len(got), 3),
     ]
