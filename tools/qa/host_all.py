@@ -743,6 +743,9 @@ CHECKS = [
     # The arm manifest is the cover: every definition in the monolith gets a decision, and a `need` that is missing or
     # unreachable reds here.
     ('every arm manifest decides every definition in its monolith', ['python3', 'tools/qa/arm_manifest_check.py'], {}),
+    # EXIT 2 HAS TWO STATES AND ONE CODE: a run that measured nothing, and a run that measured and cannot be judged. A
+    # gap run with six PASS rows was reported as having measured nothing.
+    ('exit tail sentence self-test', bash('EXIT_TAIL_SELFTEST=1 bash tools/qa/lib/exit_tail.inc.sh'), {}),
 ]
 
 

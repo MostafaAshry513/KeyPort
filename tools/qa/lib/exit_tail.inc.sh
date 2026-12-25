@@ -21,6 +21,33 @@
 # assumed to be above it in the log - and one path (a NO-SIGNAL allowance reader that returns nothing) reached it with a
 # blank line and nothing else, so a job ended in exit 2 with a passing row as its last line. Every branch now says what it
 # knows, and the exit prints the collected sentences before it leaves.
+exit_tail_line() { # $1 PASS count, $2 NO-SIGNAL, $3 INVALID, $4 PRECONDITION, $5 the reason -> the exit sentence
+  if [ "${1:-0}" -gt 0 ]; then
+    printf '%s\n' "QA EXIT 2: this run is NOT ACCEPTED, and it did measure. $1 row(s) PASSed, beside $2 NO-SIGNAL, $3 INVALID and $4 PRECONDITION row(s) - the readings above stand as measurements of what those rows saw, and this exit neither withdraws them nor turns them into a verdict on the build. Why: ${5:-a branch set the flag without recording a reason}. The ledger is $OUT/results.md; the exit is 2 because the code reports whether the run can be judged, not what it found."
+  else
+    printf '%s\n' "QA EXIT 2: this run measured nothing. Why: ${5:-a branch set the flag without recording a reason}. The ledger is $OUT/results.md; the exit is 2 because the code reports measurement, not findings."
+  fi
+}
+
+# THE TWO SENTENCES ARE THE POINT, SO THEY ARE PROVABLE. Exit 2 has two states and one code: a run that measured nothing,
+# and a run that measured and cannot be judged. The line said the first about both until 2026-12-25, and a gap run with six
+# PASS rows was reported as having measured nothing.
+exit_tail_selftest() {
+  local bad=0 n=0 line
+  _c() { n=$((n+1)); if ! eval "$2"; then bad=$((bad+1)); echo "FAIL $1"; fi; }
+  line=$(exit_tail_line 6 4 0 0 'the allowance judged rows unbought')
+  _c 'a run with readings says it measured'      'case "$line" in *"NOT ACCEPTED, and it did measure"*) : ;; *) false ;; esac'
+  _c 'and it names how many passed'              'case "$line" in *"6 row(s) PASSed"*) : ;; *) false ;; esac'
+  _c 'and it says the readings stand'            'case "$line" in *"neither withdraws them"*) : ;; *) false ;; esac'
+  _c 'and it does not claim nothing was measured' 'case "$line" in *"measured nothing"*) false ;; *) true ;; esac'
+  line=$(exit_tail_line 0 4 0 0 'the allowance judged rows unbought')
+  _c 'a run with no reading says so'             'case "$line" in *"measured nothing"*) : ;; *) false ;; esac'
+  _c 'and it carries the reason'                 'case "$line" in *"judged rows unbought"*) : ;; *) false ;; esac'
+  echo "exit tail selftest: $((n-bad)) passed, $bad failed"
+  [ "$bad" = 0 ]
+}
+if [ "${EXIT_TAIL_SELFTEST:-}" = 1 ]; then exit_tail_selftest; exit $?; fi
+
 bad=0
 BAD_WHY=""
 note_bad() { bad=2; BAD_WHY="${BAD_WHY}${BAD_WHY:+; }$1"; }
@@ -72,8 +99,19 @@ if grep -q "PRECONDITION:" "$OUT/results.md"; then echo "QA PRECONDITION rows (t
 if [ "$bad" = 2 ] && grep -q "| FAIL |" "$OUT/results.md"; then
   echo "QA: this run holds a FAIL row AND rows that measured nothing (both listed above). The exit is 2 because the code reports measurement, not findings: the FAIL is in the ledger and the aggregate reds on it, and no FAIL row is excused by this line."
 fi
+# TWO DIFFERENT FACTS, TWO DIFFERENT SENTENCES. Exit 2 used to say "this run measured nothing" whenever any row abstained,
+# and on 2026-12-25 a gap run with six PASS rows in its ledger exited with that sentence: the six readings were real, the
+# run was merely not acceptable, and the line invited the reader to throw the readings away or to quote an unaccepted run.
+# So the counts are read off the ledger and the sentence follows them: a run with readings says how many, says the run is
+# not accepted, and says the readings stand; a run with none says it measured nothing. The state is the same exit code,
+# because a caller still cannot treat it as judged - what changes is that the sentence is true.
+
 if [ "$bad" != 0 ]; then
-  echo "QA EXIT 2: this run measured nothing. Why: ${BAD_WHY:-a branch set the flag without recording a reason}. The ledger is $OUT/results.md; the exit is 2 because the code reports measurement, not findings."
+  _q_pass=$(grep -c '| PASS |' "$OUT/results.md" 2>/dev/null || echo 0)
+  _q_ns=$(grep -c 'NO-SIGNAL:' "$OUT/results.md" 2>/dev/null || echo 0)
+  _q_inv=$(grep -c '| INVALID |' "$OUT/results.md" 2>/dev/null || echo 0)
+  _q_pre=$(grep -c 'PRECONDITION:' "$OUT/results.md" 2>/dev/null || echo 0)
+  exit_tail_line "${_q_pass:-0}" "${_q_ns:-0}" "${_q_inv:-0}" "${_q_pre:-0}" "$BAD_WHY"
   exit 2
 fi
 # A run that consists of nothing but MANUAL and NO-CONTROL rows cannot prove anything, whatever its exit status would
