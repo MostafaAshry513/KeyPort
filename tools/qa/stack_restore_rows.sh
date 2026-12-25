@@ -35,6 +35,7 @@ shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 . "$(dirname "$0")/lib/count.inc.sh"   # a read that failed is not a 0: dev_count/xml_count say which file
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 . "$(dirname "$0")/lib/fgsnap.inc.sh"   # fgsnap/fg_wait: the foreground probe, one copy, and it never reads a dump it did not just take
+. "$(dirname "$0")/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl+Shift+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
@@ -232,6 +233,7 @@ type_dot; sleep 8; shot asp-warmup-before
 adb shell input keyevent 66; sleep 1.2; shot asp-warmup-after; LA=$(status awa)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
 if [ -n "$DOCW" ]; then
+device_guard_rows "stack_restore_rows rows" ACCEPT-SETTINGS-POPUP-IMEDOWN ACCEPT-SETTINGS-POPUP-IMEUP ACCEPT-SETTINGS-POPUP-IMEUP-MID ASP-ESC-GUARD ASP-FILE ASP-TAB-GUARD ASP-WARMUP KPINSET-IME KPINSET-IME-VIS SETTINGS-FOCUS-NOKB SETTINGS-FOCUS-NOKB-CTL SETTINGS-FOCUS-PANEL SETTINGS-FOCUS-RESTORE-CTL SETTINGS-FOCUS-TREE SETTINGS-IME-TERM SETTINGS-IME-TERM-VIS SETTINGS-PANEL-OPEN && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
   resn ASP-WARMUP "control: A. -> wait -> Enter commits the first member (status '$LA', expect Col 6)" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; window in front when it typed: ${FGP:-unread}${FOREIGN:+, after clearing $FOREIGN}; ${FRONTWHY}; it read: see asp-warmup-before.png asp-warmup-after.png"
 else
   res ASP-WARMUP "control: A. -> wait -> Enter commits the first member (status '$LA', expect Col 6)" $(echo "$LA" | grep -q 'Col 6' && echo 1 || echo 0) "the fixture's own proof: window in front ${FGP:-unread}, the caret at $(stln docchk) on the 30-line sp.py, ${FRONTWHY}${FOREIGN:+; cleared $FOREIGN}${DOCFIX:+; $DOCFIX}; see asp-warmup-before.png asp-warmup-after.png"

@@ -83,6 +83,7 @@ ADB=${ADB:-adb}
 . "$(cd "$(dirname "$0")" && pwd)/../lib/safpick.inc.sh"   # the picker scroll: the list's own bounds and movement, not a coordinate and a count
 . "$(cd "$(dirname "$0")" && pwd)/../lib/editor_point.inc.sh"   # the editor tap point, read from the dump instead of 400 600
 . "$(cd "$(dirname "$0")" && pwd)/../lib/row_precondition.inc.sh"   # precondition_row(): the NO-SIGNAL rows a failed fixture writes
+. "$(cd "$(dirname "$0")" && pwd)/../lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 
 # THE TERMINAL PANE'S POINT COMES FROM THE TERMINAL'S OWN HEADER, not from 540 1900 - a point in a 1080x2400 screen. The
 # header the app draws ('Terminal 1/1') is in the dump and the pane is below it, which is the derivation qa_touch.sh
@@ -113,6 +114,7 @@ adb shell input keyevent 3; sleep 2
 # ---------------------------------------------------------------- flow 01: first launch
 rc=$(flow 01 01_first_launch.yaml)
 dump f01 >/dev/null; S=$(status f01)
+device_guard_rows "run_maestro rows" GT5 GT5b GT8 HF4 MA01 MA02 MA03 MA04 MA04b MA05 MA06 MA06b MA07 MA08 MA09 MA10 && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
 res MA01 "first launch: welcome text, tap editor, typing reaches it (status '$S')" $([ "$rc" = 0 ] && echo "$S" | grep -q 'Col 6' && echo 1 || echo 0) "maestro rc=$rc; see shots/01"
 
 # ---------------------------------------------------------------- flow 02: terminal tap + type

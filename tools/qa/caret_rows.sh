@@ -86,6 +86,7 @@ CTRL=113; SHIFT=59; ALT=57
 # table below is run_f01_f22.sh:35 byte for byte, the script these rows were cut from, whose palette row passes in
 # conf48569875649.
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
+. "$(dirname "$0")/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 # A KEY TABLE THAT CANNOT BE READ IS A FIXTURE THAT CANNOT MEASURE, so the table is asserted against the keys this
 # script actually uses before any row runs. A move that drops it again stops the script with a named cause instead
 # of a ledger full of chords that never fired.
@@ -512,6 +513,7 @@ if [ "$CAREREADY" != 1 ] || [ "${WN0:-0}" -ge 1 ]; then
   else
     PAL_WHY="the precondition CARET-READY names was not established ($CAREWHY), so a palette that did not open says nothing about the chord"
   fi
+device_guard_rows "caret_rows rows" COLD-TYPE-NOWAIT COLD-TYPE-WAIT F04-GOTO F04-GOTO-TAB F08-PALETTE F08-RUN R06-CARET R06-CARET-PANES R06-CLOSE-PANE R06-CURSOR R06-ROTATE R06-SPLIT-MIRROR R06-TERMINAL R06-TOGGLE-RAPID R06-TYPE-AFTER-TOGGLE R06-TYPE-LEFT R06-TYPE-RIGHT R06-UNDO && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
   resn F08-PALETTE "Ctrl+Shift+P opens palette" "$PAL_WHY; 04pal.xml carries $PN0 '> ' prompt node(s) and $CR0 'Command: Name' row(s) and frame 04-palette.png is the screen the chord landed on (artifacts 04pal.xml, 04-palette.png)"
 else
   res_guarded F08-PALETTE "Ctrl+Shift+P opens palette" $([ "$(pal_up 04pal)" -ge 1 ] && echo 1 || echo 0) "04pal.xml holds $PN0 '> ' prompt node(s) and $CR0 'Command: Name' row(s), counted as occurrences because a uiautomator dump is one line and a line count reports 0 or 1 for any number; the verdict is whether a prompt node is there, the same pal_up() detector every other palette row in this file judges with, and the command rows are evidence only; screen ${B} -> ${A}; frame 04-palette.png"
