@@ -1,6 +1,7 @@
 # THE KNOWN SWALLOWED READS, RECORDED RATHER THAN FIXED, WITH THE DATE AND THE REASON.
 #
-# Written 2026-12-25, the day the checker was built: 48 sites in 29 files, which collapse to 41 keys because the key
+# Written 2026-12-25, the day the checker was built: 48 sites in 29 files, which collapse to 41 keys (46 sites in 26
+# files and 46 keys after the markdown batch landed five and the re-cut dropped four that had been fixed) because the key
 # is file|variable|use rather than a line number - a line number moves whenever anything above it is edited, and a
 # baseline that churns on every unrelated edit is one people stop reading.
 #
@@ -62,3 +63,20 @@ ux1_rows.sh|UX1_N|a verdict call
 f16_preview_rows.sh|DEV_IB|a verdict call
 # RECORDED, NOT FIXED - markdown lane. md_image_rows.sh:202 is the same shape for 'shot two.png' and :203 reads it.
 md_image_rows.sh|SPACE_DEV|a verdict call
+
+# RECORDED, NOT FIXED - the markdown lane's fixture rows, five sites, all the same shape and all with the same reason:
+# the file they read is written by the same row into its own $OUT and a precondition above them has already gone
+# NO-SIGNAL when it is missing or empty (md_image_rows.sh:122, md_snippet_rows.sh:132, md_task_rows.sh:67). So the
+# dropped status cannot become a product fact - what it would turn into is "the fixture lost this line" when the truth
+# was "the read failed", and for a file the row itself wrote and already proved non-empty that case cannot arise.
+# Recorded rather than rewritten because the fix belongs to the rows' own precondition block, which is theirs.
+# md_image_rows.sh:147 - ESC_NAME, `grep -c` for the escaped name, read at :151 into the fixture's FIX_WHY.
+# md_snippet_rows.sh:150 - PK_HOST, the host byte count, read at :156 against the device copy.
+# md_snippet_rows.sh:151 - TAIL_LINE, the tail line the end guard compares against, read at :156.
+# md_task_rows.sh:83 - MD_HOST, the host byte count, read at :89 against the device copy.
+# md_task_rows.sh:84 - BOX_LINE, the checked item the box rows read, read at :89.
+md_image_rows.sh|ESC_NAME|a numeric comparison
+md_snippet_rows.sh|PK_HOST|a verdict call
+md_snippet_rows.sh|TAIL_LINE|a verdict call
+md_task_rows.sh|MD_HOST|a verdict call
+md_task_rows.sh|BOX_LINE|a verdict call
