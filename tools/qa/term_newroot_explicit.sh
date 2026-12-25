@@ -423,7 +423,7 @@ run_flow() {
   { printf 'input_line_after_switch=%s\nshell_pids_after=%s\n' "$RUNLINE" "${PID_AFTER:-unreadable}"; } >> "$OUT/paths.txt"
   # THE FILE IS POLLED FROM THE SUBMIT, NOT FROM THE SWITCH: the question is whether the command that was running when the root
   # moved ran to its end, and the clock for that starts when it was submitted.
-  local CONT_OK=no cn=0 CONT_DELTA=none CONT_DONE=0
+  local CONT_OK=no cn=0 CONT_DELTA=none
   while [ "$cn" -lt 75 ]; do
     cn=$((cn+1))
     if dev_has "$CONT"; then CONT_OK=yes; CONT_DELTA=$(( $(dev_now) - ${SUB_T:-0} )); break; fi
@@ -444,7 +444,7 @@ run_flow() {
         yes) res TERM-CONTINUES "${FEAT['TERM-CONTINUES']}" 1 "paths.txt ($CONT holds DONE, written ${CONT_DELTA}s after the submit, so the 45s command ran to its end through a switch that took ${SW_SEC}s; every shell that existed before the switch is still there after it: '${PID_BEFORE//$'\n'/ }' -> '${PID_AFTER//$'\n'/ }')" ;;
         *) res TERM-CONTINUES "${FEAT['TERM-CONTINUES']}" 1 "paths.txt ($CONT holds DONE, written ${CONT_DELTA}s after the submit, so the 45s command ran to its end through a switch that took ${SW_SEC}s; the pids were not readable on one side or the other ('${PID_BEFORE//$'\n'/ }' -> '${PID_AFTER//$'\n'/ }'), so this run cannot say whether the shell changed and does not claim it)" ;;
       esac
-      CONT_DONE=1 ;;
+      ;;
     no)
       case "$RUNLINE" in
         ""|"sleep 45"*)
@@ -460,7 +460,8 @@ run_flow() {
   esac
   # NO PROMPT-RETURN CLAUSE LIVES HERE ANY MORE. This block waited for the prompt and let the row claim "the command finished on its
   # own" from a duration. The file the command writes answers that question directly - it exists only if the command ran to its end -
-  # and the block became unreachable when the file branch was added: it ran only when CONT_DONE=0, and every path with CONT_DONE=0
+  # and the block became unreachable when the file branch was added: it ran only when the file had not been written, and every
+# path without the file returns above. The flag that gated it is gone too - nothing read it once the block went.
   # returns above. An unreachable FAIL branch ("the shell never came back to a bare prompt within 60s") is exactly what the next row
   # copies, so it is deleted rather than left looking like a measurement. What it measured is in paths.txt as continued_file_written
   # and continued_file_delta.
