@@ -625,10 +625,22 @@ read LBC LBL LBT LBR LBB <<<"$(bx "$OUT/fs-d0.xml" '^Folders look empty: allow A
 # state", and 0 then means both "the sentence does not wrap" and "there was no sentence", which are opposite claims about
 # the product. The gate is read on its own now: the row states the verdict only when every fact its comparison rests on is
 # in the dump, and otherwise says NO-SIGNAL with all of them in the cell.
+# THE BANNER HAS ITS OWN RULE, AND THIS ROW NOW ASSERTS EVERY TERM OF IT. AllFilesAccess.bannerVisible(sdk, granted,
+# fsPath, imeUp) = needsBanner(sdk >= 30, !granted, fsPath != null) && !imeUp (AllFilesAccess.kt:16-17), with the app's own
+# comment saying the sentence shows only while the keyboard is down because the pane has about four rows with it up. That
+# is the whole explanation of run 82c9ccfe: the keyboard was up in that dump, the app therefore never drew the sentence,
+# and this row measured a frame without its subject and called the absence a wrap. Six later samples read zero for the same
+# reason, including the one that pressed ESC instead of BACK. So the four terms are read here and named when one fails:
+# the grant denied, a project picked (the app's own folder.picker line), the keyboard down, and the panel open (the header
+# node this row already gates on).
+PO_GRANT=$(adb shell appops get $PKG MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r')
+PO_DENIED=$(printf '%s' "$PO_GRANT" | grep -qi 'deny' && echo 1 || echo 0)
+PO_PICK=$(grep -o 'folder.picker return result=path:[^ ]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
+PO_PICKOK=$(printf '%s' "$PO_PICK" | grep -qi "$PROJ" && echo 1 || echo 0)
 PO_IME=$(imeup && echo up || echo down)
-PO_STATE=$([ "$PO_PRE_D" = 1 ] && [ "$PO_IME" = down ] && [ "$BL" -ge 0 ] && [ "$BR" -le "$SW" ] && [ "$BT" -ge 0 ] && [ "$BB" -le "$SH" ] && [ $((BB-BT)) -gt 0 ] && [ $((BR-BL)) -gt 0 ] && echo 1 || echo 0)
+PO_STATE=$([ "$PO_PRE_D" = 1 ] && [ "$PO_DENIED" = 1 ] && [ "$PO_PICKOK" = 1 ] && [ "$PO_IME" = down ] && [ "$BL" -ge 0 ] && [ "$BR" -le "$SW" ] && [ "$BT" -ge 0 ] && [ "$BB" -le "$SH" ] && [ $((BB-BT)) -gt 0 ] && [ $((BR-BL)) -gt 0 ] && echo 1 || echo 0)
 PO_LREF=$([ "$LBC" = 1 ] && [ $((LBB-LBT)) -gt 0 ] && echo 1 || echo 0)
-PO_WHY="portrait ${SW}x${SH} at fs-dp.xml: terminal header nodes $HC, banner sentence nodes $BC, Allow link nodes $LC (each expect 1); the banner node is the sentence itself, so its count is the words being on screen; keyboard $PO_IME (expect down - with the IME up the content area is the strip above it and the sentence is drawn in that strip); banner box [$BL,$BT][$BR,$BB] (expect inside the display, both sides non-zero); landscape single-line reference nodes $LBC, box [$LBL,$LBT][$LBR,$LBB] (expect 1 node, non-zero height)"
+PO_WHY="the four terms of the banner's own rule - all-files access denied (appops get $PKG MANAGE_EXTERNAL_STORAGE reads '${PO_GRANT:-nothing}', $PO_DENIED expect 1), a project picked (the app's last folder.picker line '${PO_PICK:-none}', $PO_PICKOK expect 1), keyboard $PO_IME (expect down), panel open (terminal header nodes $HC, expect 1) - and the portrait dump itself: banner sentence nodes $BC, Allow link nodes $LC (each expect 1; the banner node is the sentence itself, so its count is the words being on screen); banner box [$BL,$BT][$BR,$BB] (expect inside the ${SW}x${SH} display, both sides non-zero); landscape single-line reference nodes $LBC, box [$LBL,$LBT][$LBR,$LBB] (expect 1 node, non-zero height)"
 if [ "$PO_STATE" = 1 ] && [ "$PO_LREF" = 1 ]; then
 PO_WRAP=$([ $((BB-BT)) -ge $(( (LBB-LBT)*2 - 2 )) ] && echo 1 || echo 0)
 res GAP-FS-PORT-BANNER-WRAP "portrait ${SW}x${SH} with the keyboard down: the banner sentence's own node is $((BB-BT)) px high (nodes $BC, box [$BL,$BT][$BR,$BB]) against the landscape single-line banner measured in this run, $((LBB-LBT)) px (nodes $LBC, box [$LBL,$LBT][$LBR,$LBB]): portrait must be at least 2 x landscape - 2 px, which is $(( (LBB-LBT)*2 - 2 )) px, and it is $((BB-BT)) px (expect 1). Landscape single-line bounds must equal the ship's. The verdict on the last words 'shared storage.' being visible is the frame gap-fs-denied-port.png" $PO_WRAP "fs-dp.xml fs-d0.xml gap-fs-denied-port.png"
