@@ -64,7 +64,7 @@ env_precondition kvm adb || { kill $LCPID 2>/dev/null; exit 2; }
 # (dismiss_welcome). The key map carries the one combination the includes name; a table of thirty keys this script never
 # presses would be capability that measures nothing.
 CTRL=113; SHIFT=59
-declare -A K=([a]=29 [b]=30 [e]=33 [o]=43 [up]=19 [down]=20 [left]=21 [right]=22 [enter]=66 [home]=122 [end]=123)
+declare -A K=([a]=29 [b]=30 [e]=33 [o]=43 [p]=44 [w]=51 [up]=19 [down]=20 [left]=21 [right]=22 [enter]=66 [home]=122 [end]=123)
 ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]:-$1}; sleep 1; }
 cshift(){ $ADB shell input keycombination $CTRL $SHIFT ${K[$1]:-$1}; sleep 1; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
@@ -709,6 +709,111 @@ b.py' c.py)" = 0 ] || TK_CTL_OK=0
 [ "$(f03_tree_hide_ok 'a.py b.py sub' '' 'Ln 1, Col 1' 'Ln 1, Col 1')" = 0 ] || TK_CTL_OK=0
 res F03-TREE-KB-CTL "the six F03 tree verdicts refuse their failure shapes, and the tree's row counter finds a child row when one is there: a marker drawn with the keyboard still in the editor, a marker missing after the focus chord, a tree already open before the chord, a chord that showed nothing, a DOWN and an UP that moved nothing, a file that did not change, an Enter that opened another file, an Enter with no tab, a RIGHT that published nothing, a LEFT that left the child behind, a hide that left the editor deaf to End, an order with the child row in it counted 1 and the same order without it counted 0; and the three literal screens ctl-tree-healthy.xml, ctl-tree-tabs.xml and ctl-tree-dup.xml, which feed the tree reader and the uniqueness reader rather than any verdict" $TK_CTL_OK \
   "thirty-one literal worlds: focus (4), show (4), move (6), enter (4), expand (5) and the row counter (2) fed to the six verdict functions and to tk_rows_matching; and three screens written into this artifact and read by the tree reader itself - ctl-tree-healthy.xml is the fixture's own order below the header (the world the reader must read as 'sub a.py b.py'), ctl-tree-tabs.xml is the same rows with two tabs laid out at the header's own height (the world it must not count), and ctl-tree-dup.xml holds a name twice (the world tk_unique must refuse with 0)"
+
+# ---------- F03-RESTART-WELCOME-DOOR and F03-RESTART-WELCOME-NEVER ----------
+# HIS RULE, RECORDED (4 Dec 2026): Welcome shows on every launch unless "don't show again" has been saved, and once saved it
+# stays away until Settings brings it back. So a restart that holds a project and has no open tabs is SUPPOSED to land on the
+# Welcome page - clearWelcomeForTree sits inside `if (remember)` on purpose (MainActivity.kt:3938, :3959). The rule is the
+# product. What the rule does not license is a project that is held and unreachable: on a phone the drawer is not composed
+# under the page (MainActivity.kt:2177), so the tree is off screen until a door opens it. A door that does not open is the
+# same bug wearing a rule's clothes, which is what these two rows measure, as a pair:
+#   F03-RESTART-WELCOME-DOOR   page up after the restart, the tree's own rows NOT on screen, then ONE door (Ctrl+B, the app's
+#                              own tree toggle, :3775) and the tree's rows ARE there under the header naming the folder.
+#   F03-RESTART-WELCOME-NEVER  "don't show again" saved the way the palette command saves it, same restart: no page at all
+#                              and the tree's rows there directly, with no door pressed. If this one fails, the rule is broken
+#                              rather than being followed.
+# NEITHER ROW IS REACHED WITH TABS OPEN. A restart that restores a file tab has no Welcome tab to show (MainActivity.kt:7788
+# removes one when showWelcome is false, and startDoc only runs on a start with nothing to restore, :7025), so this state is
+# the one every other restart row misses - KFLOW-GRANT restarts with a file tab open, which is exactly the case where the
+# page cannot appear. The tabs are closed here and the closure is READ, not assumed: the cell carries the status line the
+# close left behind, and a restart that brings a tab back is NO-SIGNAL naming it, because then the screen is not this row's.
+welcome_nodes() { grep -o "Don.t show this again" "$OUT/$1.xml" 2>/dev/null | wc -l; }
+restart_door_ok() { # welcome-nodes tree-rows-after-door sidebar-names-folder -> 1 only when the page was up AND the door opened
+  [ "${1:-0}" -ge 1 ] 2>/dev/null || { echo 0; return; }
+  case "${2:-}" in *a.py*) : ;; *) echo 0; return ;; esac
+  [ "${3:-0}" = 1 ] || { echo 0; return; }
+  echo 1
+}
+restart_never_ok() { # welcome-nodes tree-rows sidebar-names-folder -> 1 only when the page is GONE and the tree is there anyway
+  [ "${1:-1}" -eq 0 ] 2>/dev/null || { echo 0; return; }
+  case "${2:-}" in *a.py*) : ;; *) echo 0; return ;; esac
+  [ "${3:-0}" = 1 ] || { echo 0; return; }
+  echo 1
+}
+restart_now() { # force-stop and start, the way a kill does: HOME first so onPause writes the open list
+  $ADB shell input keyevent 3; sleep 2
+  $ADB shell am force-stop $PKG; sleep 1
+  $ADB shell am start -n $PKG/.MainActivity >/dev/null; sleep 8
+}
+close_all_tabs() { local i; for i in 1 2 3 4 5 6; do ctrl w; done; }
+
+close_all_tabs
+dump restart-notabs >/dev/null
+NOTABS_STATUS=$(status restart-notabs)
+restart_now
+dump restart-welcome >/dev/null; shot restart-welcome
+WELCOME_R=$(welcome_nodes restart-welcome)
+# THE PAGE IS ONLY THIS ROW'S STATE WHEN NO DOCUMENT CAME BACK. A restored tab is a fact about the open list, not about the
+# page, and reading it as "the page was missing" would red a product that did the right thing on a screen this harness set
+# up wrong. The reader is the status line, not a name: a tab row and a tree row both carry a.py, and only an editor in front
+# carries 'Ln n, Col m'.
+TREE_PRE=$(tree_order restart-welcome | tr '\n' ' ')
+DOOR_NOTE=""
+if [ -n "$TREE_PRE" ]; then
+  TREE_POST="$TREE_PRE"
+  SIDE_R=$(sidebar_has restart-welcome)
+  DOOR_NOTE="; the tree was already on the screen beside the page at this window size, so no door was needed and none was pressed"
+else
+  ctrl b; sleep 2
+  dump restart-door >/dev/null; shot restart-door
+  TREE_POST=$(tree_order restart-door | tr '\n' ' ')
+  SIDE_R=$(sidebar_has restart-door)
+  DOOR_NOTE="; Ctrl+B (:3775) was pressed once and the tree's rows came from restart-door.xml"
+fi
+if [ "$WELCOME_R" -eq 0 ] && [ -n "$(status restart-welcome)" ]; then
+  resn F03-RESTART-WELCOME-DOOR "after a restart that holds the project and has no open tabs, the Welcome page is up and the tree is one door away" 0 "a tab for a.py came back after the restart (restart-welcome.xml), so the screen is a restored document and not the launch state this row is about; the close before it read status '${NOTABS_STATUS:-nothing}', which is the reading that says the tabs were gone before the kill"
+else
+  res F03-RESTART-WELCOME-DOOR "after a restart that holds the project and has no open tabs, the Welcome page is up ('Don't show this again' nodes $WELCOME_R) and the project is one door away: the tree's own rows were '${TREE_PRE% }' before the door and '${TREE_POST% }' after it, under the header naming $FOLDER ($SIDE_R)$DOOR_NOTE. The close before the restart left status '${NOTABS_STATUS:-nothing}', and the open list is what onPause wrote when HOME was pressed" \
+    "$(restart_door_ok "$WELCOME_R" "$TREE_POST" "$SIDE_R")" \
+    "restart-notabs.xml restart-welcome.xml restart-welcome.png restart-door.xml restart-door.png"
+fi
+
+# The same state, with the rule's other half: "don't show again" saved by the palette command that writes it (gap_rows.sh:429
+# reads the same pref from the same file), then the same restart, and the tree has to be there with no door pressed at all.
+cshift p; sleep 1.2; txt "Settings: Show Welcome on launch (toggle)"; sleep 1
+dump restart-never-pal >/dev/null; $ADB shell input keyevent 66; sleep 2
+WSET_F=$( $ADB shell "run-as $PKG cat files/settings.json" 2>/dev/null | grep -c '"showWelcome": *false')
+WSET_T=$( $ADB shell "run-as $PKG cat files/settings.json" 2>/dev/null | grep -c '"showWelcome": *true')
+close_all_tabs
+dump restart-never-notabs >/dev/null
+NEVER_STATUS=$(status restart-never-notabs)
+restart_now
+dump restart-never >/dev/null; shot restart-never
+WELCOME_N=$(welcome_nodes restart-never)
+TREE_N=$(tree_order restart-never | tr '\n' ' ')
+SIDE_N=$(sidebar_has restart-never)
+if [ "${WSET_F:-0}" -lt 1 ]; then
+  resn F03-RESTART-WELCOME-NEVER "with 'don't show again' saved, a restart holding the project shows the tree directly" 0 "the palette command did not save showWelcome=false (files/settings.json: showWelcome true $WSET_T, false $WSET_F), so this launch says nothing about the rule; restart-never-pal.xml holds the palette it was typed into"
+else
+  res F03-RESTART-WELCOME-NEVER "with 'don't show again' saved (files/settings.json says showWelcome=false $WSET_F), the same restart shows no Welcome page ('Don't show this again' nodes $WELCOME_N) and the project's own tree rows directly ('${TREE_N% }') under the header naming $FOLDER ($SIDE_N), with no door pressed. The close before the restart left status '${NEVER_STATUS:-nothing}'" \
+    "$(restart_never_ok "$WELCOME_N" "$TREE_N" "$SIDE_N")" \
+    "restart-never-pal.xml restart-never.xml restart-never.png"
+fi
+
+# THE CONTROL THE TWO VERDICTS ABOVE ARE READ AGAINST: literal worlds, not a product state. A page that was not up, a door
+# that opened nothing, tree rows with no folder header, and a page still up after 'don't show again' all have to answer 0.
+RC_OK=1
+[ "$(restart_door_ok 1 'a.py b.py' 1)" = 1 ] || RC_OK=0
+[ "$(restart_door_ok 0 'a.py b.py' 1)" = 0 ] || RC_OK=0
+[ "$(restart_door_ok 1 '' 1)" = 0 ] || RC_OK=0
+[ "$(restart_door_ok 1 'a.py b.py' 0)" = 0 ] || RC_OK=0
+[ "$(restart_never_ok 0 'a.py b.py' 1)" = 1 ] || RC_OK=0
+[ "$(restart_never_ok 1 'a.py b.py' 1)" = 0 ] || RC_OK=0
+[ "$(restart_never_ok 0 '' 1)" = 0 ] || RC_OK=0
+[ "$(restart_never_ok 0 'a.py b.py' 0)" = 0 ] || RC_OK=0
+res F03-RESTART-CTL "the two restart verdicts refuse their failure shapes: a page that was not up, a door that opened no tree, tree rows with no header naming the folder, and a page still up after 'don't show again' each answer 0, while the two states the rows are about answer 1" $RC_OK \
+  "eight literal worlds fed to restart_door_ok and restart_never_ok: (page up, rows, header) = 1 1 1 -> 1, 0 1 1 -> 0, 1 0 1 -> 0, 1 1 0 -> 0 for the door; (page gone, rows, header) = 0 1 1 -> 1, 1 1 1 -> 0, 0 0 1 -> 0, 0 1 0 -> 0 for the rule's other half"
+
 
 kill $LCPID 2>/dev/null
 echo; cat "$OUT/results.md"; echo "results: $OUT/results.md"
