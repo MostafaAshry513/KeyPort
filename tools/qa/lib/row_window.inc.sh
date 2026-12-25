@@ -19,7 +19,13 @@ ROWLOG=${ROWLOG:-0}
 
 row_window_close() { # the log's length at the end of the row just written: where the next row's window starts
   local n
-  n=$(wc -l < "${OUT:-}/logcat-full.txt" 2>/dev/null) || return 0    # an unreadable log leaves the cursor where it was
+  # THE LOG IS THE DRIVER'S TO CREATE, AND THIS SAYS SO WITHOUT COMPLAINING. A row script starts the capture; a driver that
+  # never did has no window to move, and the redirect below printed "No such file or directory" on every row it was asked
+  # for - noise that reads like a harness fault on a run where nothing was wrong. No file means no window: the cursor stays
+  # where it was, which is the same answer the unreadable case gives.
+  local log="${OUT:-}/logcat-full.txt"
+  [ -f "$log" ] || return 0
+  n=$(wc -l < "$log" 2>/dev/null) || return 0    # an unreadable log leaves the cursor where it was
   [ -n "$n" ] || return 0                                            # rather than resetting it to zero, which would hand the
   ROWLOG=$(( n + 0 ))                                                # next row the whole log - the defect this exists for
 }

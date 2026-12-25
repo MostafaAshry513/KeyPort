@@ -9,8 +9,29 @@
 # product as unable to open a file it was never asked to open.
 #
 # This lived as an inline copy in ten scripts, which is how a defect in one place stayed in ten. The caller supplies
-# tap_text(), cshift() and the row emitter; OPENFILE_RECORD_TREE=1 additionally records DOPEN (the app's own
+# the row emitter; OPENFILE_RECORD_TREE=1 additionally records DOPEN (the app's own
 # "welcome.close reason=tree" line), which is a row only a script that registered that id may write.
+# THE READER THIS FILE NEEDS IS HERE, NOT IN THE CALLER. openfile() tapped its way through the picker with a reader that
+# some drivers define and no library does - so a driver that sourced this file without also defining it died at the first
+# tap with "command not found", returned 1, and its cells abstained two steps later saying the product would not open a
+# file. The box measured exactly that on lsp_refs_rows.sh: four cells, four abstentions, and the only trace was that line
+# on stderr. A library that requires the caller to define a function is a library with a hidden contract, and the failure
+# is silent at the call site.
+#
+# The dump comes from lib/dump.inc.sh, and the reader from lib/text_attrs_reader.inc.sh - the node reader on its own, with
+# no row writers in it. Not lib/text_attrs.inc.sh, which has the same reader and also calls res() and resn():
+# lib_closure_check refused that ("diff_frames.sh sources lib/text_attrs.inc.sh, which calls resn(), and resn() is defined
+# nowhere in that driver's closure"), and a private copy of the parse here was refused by window_lint, because
+# `<node [^>]*>` ends at the first '>' and a node's text can hold one. The reader was split into its own file so both
+# checkers are satisfied by one shared implementation.
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/dump.inc.sh"
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/text_attrs_reader.inc.sh"
+_openfile_xy() { # dumpname ERE -> "x y" on stdout, 1 when the dump could not be read or nothing matched
+  local tag=$1 pat=$2
+  dump_to "$tag" || return 1
+  text_attrs_center "$OUT/$tag.xml" "$pat"
+}
+
 openfile() { # $1 = file name pattern, $2 = the folder the project must be (default kpproj)
   local f="$1" folder="${2:-kpproj}" i xy xy2 name before after hit tries ret now
   OPENFILE_WHY=""   # the caller prints this when the function returns 1: which assertion failed, in the row's own words
@@ -58,10 +79,10 @@ openfile() { # $1 = file name pattern, $2 = the folder the project must be (defa
   # NAVIGATE FROM A KNOWN ROOT, THEN REQUIRE THE FOLDER. The tap this replaces was `&& [ -n "$xy" ] && { tap; }`, which
   # skipped silently when the row was not on screen: the picker then had nothing selected, USE THIS FOLDER was disabled,
   # and the open returned nothing with no line anywhere saying the folder was never reached.
-  xy=$(tap_text "oopen1a$RANDOM" '^Documents$') && [ -n "$xy" ] && { adb shell input tap $xy; sleep 2; }
+  xy=$(_openfile_xy "oopen1a$RANDOM" '^Documents$') && [ -n "$xy" ] && { adb shell input tap $xy; sleep 2; }
   hit=0
   for tries in 1 2 3; do
-    xy=$(tap_text "oopen1b$RANDOM" "^ *$folder\$") || xy=""
+    xy=$(_openfile_xy "oopen1b$RANDOM" "^ *$folder\$") || xy=""
     [ -n "$xy" ] && { hit=1; break; }
     sleep 1
   done
@@ -70,7 +91,7 @@ openfile() { # $1 = file name pattern, $2 = the folder the project must be (defa
     return 1
   fi
   adb shell input tap $xy; sleep 2
-  xy=$(tap_text "oopen2$RANDOM" 'USE THIS FOLDER|Use this folder') || xy=""
+  xy=$(_openfile_xy "oopen2$RANDOM" 'USE THIS FOLDER|Use this folder') || xy=""
   if [ -z "$xy" ]; then
     OPENFILE_WHY="the picker is on screen but offers no USE THIS FOLDER (oopen2 dump), so no folder could be chosen"
     return 1
@@ -81,7 +102,7 @@ openfile() { # $1 = file name pattern, $2 = the folder the project must be (defa
     return 1
   fi
   adb shell input tap $xy; sleep 3
-  xy=$(tap_text "oopen3$RANDOM" '^ALLOW$|^Allow$') && [ -n "$xy" ] && { adb shell input tap $xy; sleep 3; }
+  xy=$(_openfile_xy "oopen3$RANDOM" '^ALLOW$|^Allow$') && [ -n "$xy" ] && { adb shell input tap $xy; sleep 3; }
   # THE APP'S OWN LINE THAT SAYS THE PICKER CAME BACK WITH A TREE, read as an increase over the count taken before the chord
   # so a previous open in the same run cannot answer for this one. result=cancel is a different fact from a picker that
   # never opened, and both are the harness's.
@@ -131,13 +152,13 @@ openfile() { # $1 = file name pattern, $2 = the folder the project must be (defa
   # number carried over from before something moved.
   name=${f//\\/}   # the app logs the file's own name, so the pattern's escapes come off
   for i in 1 2 3 4 5 6; do
-    xy=$(tap_text "oopen4a$RANDOM" "^ *$f\$") || xy=""
+    xy=$(_openfile_xy "oopen4a$RANDOM" "^ *$f\$") || xy=""
     if [ -z "$xy" ]; then
       OPENFILE_WHY="the sidebar carries no row whose own text is '$name' (oopen4a dump), so there was nothing to tap"
       sleep 2; continue
     fi
     sleep 1
-    xy2=$(tap_text "oopen4b$RANDOM" "^ *$f\$") || { sleep 2; continue; }
+    xy2=$(_openfile_xy "oopen4b$RANDOM" "^ *$f\$") || { sleep 2; continue; }
     if [ "$xy" != "$xy2" ]; then
       OPENFILE_WHY="the row for '$name' was still moving between two dumps a second apart ($xy then $xy2) - the sidebar animates on every selection change (MainActivity.kt:2697) - so no tap was sent on a box the list had left"
       continue
