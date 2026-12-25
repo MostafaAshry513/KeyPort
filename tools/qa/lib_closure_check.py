@@ -341,7 +341,20 @@ def self_test():
          not [g for g in got2 if g[0] == 'c.sh'])
     case('a real call beside the heredoc is still a finding on the driver that lacks it',
          [g for g in got2 if g[0] == 'e.sh'] == [('e.sh', 'y.inc.sh', 'helper_a')])
-    case('the heredoc body does not hide the call that follows it', any(g[0] == 'e.sh' for g in got2))
+    # THE OTHER DIRECTION, WHICH NOTHING ELSE ASKED. The case here used to repeat what the exact-equality case above says
+    # about e.sh, so flipping it changed nothing observable. A call-shaped token inside a heredoc body is not shell - that
+    # is what makes the skip correct - and it stays not-shell even when the name it mentions is genuinely missing
+    # everywhere. If the skip ever widened into "ignore anything near a heredoc", this driver would be named.
+    open(os.path.join(d, 'lib', 'w.inc.sh'), 'w').write(
+        'py_missing() {\n  python3 - <<\'PYX\'\nhelper_z\nPYX\n}\n')
+    open(os.path.join(d, 'f.sh'), 'w').write('. "$(dirname "$0")/lib/w.inc.sh"\n')
+    was, ROOT = ROOT, d
+    try:
+        got3 = findings()
+    finally:
+        ROOT = was
+    case('a call-shaped token inside a heredoc body is not a closure gap, even when no driver defines it',
+         not [g for g in got3 if g[0] == 'f.sh'])
     # FIVE SHAPES THAT LOOK LIKE A CALL AND ARE NOT, AND THE ONE THAT IS. Each was a real false positive on a real library
     # (anr.inc.sh's `v=$($AD ...)`, dump.inc.sh's `ok)` and `local ... why` and `declare -F hidekb && hidekb` and `sleep`,
     # exit_tail.inc.sh's `bad=0`), and the positive case sits in the same fixture, so a rule that quietly swallowed real
