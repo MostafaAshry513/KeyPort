@@ -27,7 +27,12 @@ object Syntax {
     val darkThemes = setOf("darcula", "ayu-dark", "solarized_dark")
 
     private val extToScope = mapOf(
+        // PYTHON IS MORE THAN .py. A stub file (.pyi) is what a library ships its types as and what a reader opens to
+        // find out what a function takes; .pxd and .pyx are Cython, which is Python with type declarations. All three
+        // opened as plain text because the table had one extension for the language, and the status line named no
+        // grammar for them. They take the Python grammar, the same way .tsx takes the TypeScript one.
         "py" to "source.python", "pyw" to "source.python",
+        "pyi" to "source.python", "pxd" to "source.python", "pyx" to "source.python",
         "kt" to "source.kotlin", "kts" to "source.kotlin",
         "java" to "source.java",
         "js" to "source.js", "mjs" to "source.js", "cjs" to "source.js",
