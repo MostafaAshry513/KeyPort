@@ -417,7 +417,7 @@ def check_python(path, name_silent=False):
     base_lines = set(out.splitlines())
     stem = os.path.basename(path)[:-3]
     mut = os.path.join(QA, '_mut_%s.py' % stem)
-    suspects, silent, insensitive, red, unmeasured = [], 0, 0, [], []
+    suspects, silent, insensitive, machine, red, unmeasured = [], 0, 0, 0, [], []
     try:
         for ci, (line, seg, mutated) in enumerate(cands, 1):
             # THE BUDGET IS CHECKED BEFORE EACH CANDIDATE, NOT AROUND THE SUBJECT. A wall-clock kill leaves the mutated copy
@@ -480,6 +480,19 @@ def check_python(path, name_silent=False):
                     if name_silent:
                         print('  INSENSITIVE-BY-FORM line %d: %s' % (line, seg.strip()[:110]))
                 else:
+                    # A THIRD REASON, AND IT OUTRANKS THE OTHER TWO WHEN IT APPLIES: THE SUBJECT READS AMBIENT STATE.
+                    # commit_identity_check's identity filter was reported silent for months because nothing on this box
+                    # exports the four GIT_* variables it removes - the flip was invisible HERE and would have been visible
+                    # on the runner the case was written for. "Silent" then means "this machine did not configure what the
+                    # case reads", which is a fact about the box, not about the case. Named with the API it reads so a
+                    # reader can seed it (the repair that fixed that case) rather than delete the check.
+                    amb = ambient_reads(src, line)
+                    if amb:
+                        machine += 1
+                        if name_silent:
+                            print('  MACHINE-DEPENDENT line %d: %s  (the subject reads %s, so this flip may be visible '
+                                  'only on a box that configures it)' % (line, seg.strip()[:100], ', '.join(amb)))
+                        continue
                     silent += 1
                     # A COUNT YOU CANNOT NAME IS HOW A LIST OF FORTY-FOUR BECOMES COSMETIC BY DEFAULT. The todo that sends
                     # a reader here asks, for each silent flip, whether the case asserts something observable or is not an
@@ -539,6 +552,9 @@ def check_python(path, name_silent=False):
         note += ' (%s)' % red[0]
     if silent:
         note += ', %d flipped with no observable change' % silent
+    if machine:
+        note += (', %d machine-dependent (the subject reads ambient state, so the flip is visible only where that state '
+                 'is configured)' % machine)
     if insensitive:
         note += (", %d insensitive by form (any(PHRASE in l for l in lines): rewrite as PHRASE in '\\n'.join(lines))"
                  % insensitive)
@@ -750,6 +766,33 @@ def debt_split(names, baseline):
     return named, stale, new
 
 
+AMBIENT_APIS = ('os.environ', 'os.getenv', 'os.getcwd', 'os.path.expanduser', 'os.uname', 'os.stat',
+                'time.time', 'time.strftime', 'time.localtime', 'datetime.now', 'datetime.today',
+                'locale.', 'platform.', 'socket.gethostname', 'tempfile.gettempdir')
+# tempfile.mkdtemp is NOT on the list on purpose: it creates a fresh directory, it does not read anything the box
+# configures. gettempdir is, because it reads TMPDIR.
+
+
+def ambient_reads(src, line=None):
+    """The ambient-state APIs the code AROUND this comparison reads, sorted. Used to tell a flip this box cannot show from
+    a case that cannot fail: a comparison whose enclosing case reads the environment, the clock, the locale or the
+    filesystem layout can be silent here and loud on a runner that configures those things. Scoped to the enclosing case
+    (or, outside one, the enclosing function) rather than the whole file, because a file that reads the environment
+    somewhere is not evidence about this line."""
+    lines = src.split('\n')
+    if line is None:
+        return sorted({a for a in AMBIENT_APIS if a in src})
+    lo = 0
+    for i in range(min(line, len(lines)) - 1, -1, -1):
+        t = lines[i]
+        if t.lstrip().startswith(('case(', 'cases.append(', 'def ')):
+            lo = i
+            break
+    hi = min(len(lines), line + 2)
+    window = '\n'.join(lines[lo:hi])
+    return sorted({a for a in AMBIENT_APIS if a in window})
+
+
 def _fp(seg):
     """A short fingerprint of a comparison's own text, stable when its line moves.
 
@@ -956,6 +999,32 @@ if __name__ == '__main__':
 ''')
     cands = flip_candidates(open(dead).read())
     cases.append((cands == [], 'a self-test with nothing to flip has no candidates (%d)' % len(cands)))
+
+    # A CASE WHOSE SUBJECT IS THE MACHINE IS NOT A CASE THAT CANNOT FAIL, and it must not be banked as one. This fixture is
+    # the shape commit_identity_check had for months: a filter over the environment whose effect a later update overwrites,
+    # so flipping it changes nothing HERE and would change something on a runner that exports the variable.
+    ambient = subject('ambient.py', '''import os
+
+
+def self_test():
+    env = {k: v for k, v in os.environ.items() if k not in ('AMBIENT_FIXTURE',)}
+    env.update(AMBIENT_FIXTURE='fixture')
+    case('the fixture sets its own value', env['AMBIENT_FIXTURE'] == 'fixture')
+''')
+    ok_a, why_a, note_a = check_python(ambient, True)
+    cases.append((ok_a and 'machine-dependent' in note_a and '1 machine-dependent' in note_a,
+                  'a silent flip whose case reads the environment is machine-dependent, not silent (%r)' % (note_a,)))
+    # AND THE ORDINARY SILENT IS STILL ORDINARY: a case that reads nothing ambient stays silent, so the new label cannot
+    # become a place to put every inconvenient flip.
+    plain = subject('plain.py', '''def self_test():
+    saved = 1
+    if saved == 1:
+        pass
+    case('nothing to see', saved == 1)
+''')
+    ok_p, why_p, note_p = check_python(plain, True)
+    cases.append((ok_p and 'machine-dependent' not in note_p,
+                  'a silent flip with nothing ambient in it is still reported silent (%r)' % (note_p,)))
 
     sab = subject('sab_selftest.sh', '''set -u
 [ "${SABOTAGE:-0}" = 1 ] && { echo "case red under sabotage"; exit 1; }
