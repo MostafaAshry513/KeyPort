@@ -5,10 +5,12 @@ import androidx.test.core.app.ApplicationProvider
 import app.keyport.ide.KpRobolectricRunner
 import io.github.rosemoe.sora.lang.Language
 import io.github.rosemoe.sora.lang.analysis.AnalyzeManager
+import io.github.rosemoe.sora.lang.format.Formatter
+import io.github.rosemoe.sora.lang.smartEnter.NewlineHandler
+import io.github.rosemoe.sora.widget.SymbolPairMatch
 import io.github.rosemoe.sora.lang.completion.CompletionItem
 import io.github.rosemoe.sora.lang.completion.CompletionPublisher
 import io.github.rosemoe.sora.lang.completion.SimpleCompletionItem
-import io.github.rosemoe.sora.lang.styling.Styles
 import io.github.rosemoe.sora.text.CharPosition
 import io.github.rosemoe.sora.text.ContentReference
 import io.github.rosemoe.sora.widget.CodeEditor
@@ -52,26 +54,35 @@ class DeferralTest {
             content: ContentReference,
             position: CharPosition,
             publisher: CompletionPublisher,
-            extraArguments: android.os.Bundle?,
+            extraArguments: android.os.Bundle,
         ) {
             requests.incrementAndGet()
             val items: MutableList<CompletionItem> = ArrayList()
-            items.add(SimpleCompletionItem("alpha", "alpha"))
-            items.add(SimpleCompletionItem("beta", "beta"))
+            items.add(SimpleCompletionItem("alpha", 0, "alpha"))
+            items.add(SimpleCompletionItem("beta", 0, "beta"))
             publisher.addItems(items)
         }
 
         override fun getInterruptionLevel(): Int = Language.INTERRUPTION_LEVEL_SLIGHT
         override fun getIndentAdvance(content: ContentReference, line: Int, column: Int): Int = 0
         override fun useTab(): Boolean = false
+        // THE FOUR THE FIXTURE DOES NOT USE ARE OVERRIDDEN WITH A THROW RATHER THAN LEFT OUT. They are abstract on the
+        // shipped Language, so a fake that omits them does not compile - which is what the box's first run found, and
+        // why this file arrives with no XML instead of a green one. A throw is honest here: if the completion path ever
+        // reaches one of them the test fails loudly instead of silently measuring a different code path.
         override fun getAnalyzeManager(): AnalyzeManager = throw UnsupportedOperationException("no analysis in this fixture")
+        override fun getFormatter(): Formatter = throw UnsupportedOperationException("no formatter in this fixture")
+        override fun getSymbolPairs(): SymbolPairMatch = throw UnsupportedOperationException("no symbol pairs in this fixture")
+        override fun getNewlineHandlers(): Array<NewlineHandler> = throw UnsupportedOperationException("no newline handlers in this fixture")
         override fun destroy() {}
     }
 
     private fun editorWith(language: Language): Pair<CodeEditor, EditorAutoCompletion> {
         val editor = CodeEditor(ApplicationProvider.getApplicationContext())
         editor.setEditorLanguage(language)
-        editor.setText("a")
+        // THE TEXT IS INSERTED, NOT SET: CodeEditor has no setText of its own, and the content model is what the
+        // completion prefix is computed from anyway.
+        editor.text.insert(0, 0, "a")
         editor.setSelection(0, 1)
         return editor to EditorAutoCompletion(editor)
     }
