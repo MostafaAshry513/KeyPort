@@ -114,6 +114,13 @@ def self_test():
         ("non-matrix job missing", "a_rows.sh b_rows.sh", 1, "apk-static runs in the gate"),
         ("name the gate does not run", "a_rows.sh b_rows.sh apk-static gone_rows.sh", 1, "gone_rows.sh is in the"),
         ("duplicate name", "a_rows.sh b_rows.sh apk-static a_rows.sh", 1, "more than once"),
+        # AN EMPTY LIST IS A THIRD ROUTE, NOT THE MISSING ONE AND NOT A CLEAN TREE. `EXPECTED=""` pins a list that names
+        # no job, so every job in the gate is reported missing from it - exit 1 with a reason that says which job, not a
+        # reason that says the list is absent. It is also the fixture the `expected is None` flip actually produces: the
+        # flip turns the missing-line case into EXPECTED="" and only a phrase check tells the two apart. Without this case
+        # the fourth column could distinguish "no EXPECTED line" from EXPECTED="" and still had nothing that named the
+        # empty list as its own shape.
+        ("empty EXPECTED list", "", 1, "a_rows.sh runs in the gate and is not in the aggregate's EXPECTED"),
         ("no EXPECTED line", None, 1, "has no EXPECTED="),
     ]
     fails = 0
