@@ -4,6 +4,16 @@
 # is the root switch, so if the first leg prints and the second does not, the switch is what changed the terminal; if
 # neither prints, the harness is what is broken and the product is not on trial.
 #
+# LEG 2 WAITS FOR THE NEW SHELL RATHER THAN FOR A PROMPT. The switch restarts the terminal in the new folder, and a prompt
+# that arrives before that restart is the OLD shell's: a row that types on it sends its command to the shell about to be
+# replaced and reads an echo with no output. wait_shell_ready anchors on the pane's own 'project folder moved' line with a
+# prompt after it, or on the app's 'Terminal restarted in' log line, and TSW-AFTER's cell names which one it used.
+#
+# AND TWO ROWS THAT ARE NOT ABOUT THE SWITCH: TSW-DRAW and TSW-ERRDRAW ask whether the pane draws a failing command's error
+# line, with a command that succeeds beside it as the control. They live here because they need the same open, granted pane
+# and the same reader, and they run BEFORE the switch because TSW-AFTER is red on the device today and blocked() writes
+# every row after the one that stopped as "not run" - a pair placed after it would never measure anything.
+#
 # The folder itself is opened with taps as SETUP: first authorization is not solved and this script does not claim it.
 #
 # Usage: terminal_switch_control.sh app-debug.apk outdir
@@ -61,9 +71,11 @@ frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
 resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
-ROWS=(TSW-BEFORE TSW-SWITCH TSW-AFTER)
+ROWS=(TSW-BEFORE TSW-DRAW TSW-ERRDRAW TSW-SWITCH TSW-AFTER)
 FEAT=(
  'control leg 1 (granted root): Ctrl+J, a command typed and submitted, and its output drawn in the pane'
+ 'the pane draws the output of a command that succeeds, by absolute path, in the pane the error row below uses'
+ "the pane draws the error line of a command that cannot succeed, naming the file and the shell's own reason"
  'keys: the project root moves to the child folder'
  'control leg 2 (child root): the same kind of command in the terminal, and its output drawn in the pane')
 STAGE=0
@@ -112,6 +124,57 @@ wait_line() { local want=$1 secs=${2:-12} prefix=$3 i
     sleep 1
   done
   return 1; }
+# A FAILING COMMAND'S ERROR LINE IS NOT MATCHED EXACTLY, AND THAT IS THE ROW'S CLAIM RATHER THAN A LOOSENED ONE. The prefix
+# of the message belongs to whichever cat is on the device - "cat: <path>: No such file or directory" on toybox, a quoted
+# form on others - so the two facts the row asserts are the two that carry its meaning: the shell NAMED THE FILE, and it
+# said there is no such file. 3 is the toy prompt answering instead of a shell, which is not a reading of the error path.
+wait_err() { # secs prefix -> 0 the error line is drawn, 3 the toy prompt answered, 1 neither within secs
+  local secs=${1:-12} prefix=$2 i
+  sleep 1
+  for i in $(seq 1 "$secs"); do
+    if probe "$prefix-$i"; then
+      pane_state "$prefix-$i"; printf '%s\n' "$PANE_TEXT" > "$OUT/$prefix.txt"
+      printf '%s\n' "$PANE_TEXT" | grep -Fq 'Unknown command' && return 3
+      printf '%s\n' "$PANE_TEXT" | grep -F -- "$ERRFILE" | grep -Fq 'No such file or directory' && return 0
+    fi
+    sleep 1
+  done
+  return 1; }
+# A PROMPT IS NOT A NEW SHELL, AND THAT IS THE WHOLE OF THIS WAIT. The root switch restarts the terminal in the new folder,
+# and the new prompt is a window of up to about 2500 ms; a keystroke that arrives before the prompt is recognised is HELD by
+# the pane and delivered when it is, so a row that types as soon as it sees A prompt sends its command to the shell that is
+# about to be replaced - and reads an echo with no output, which is what TSW-AFTER reported all day for a reason that was
+# not the product. idle_wait cannot tell the old prompt from the new one. Two anchors can, and the row names the one it used:
+# the pane's own "project folder moved" line with a prompt after it, or the app's "Terminal restarted in" log line with a
+# prompt on screen. term.notice is NOT an anchor - it logs at switch time, before the shell is up.
+wait_shell_ready() { # secs prefix -> 0 ready (READY_ANCHOR names the anchor), 1 neither arrived
+  local secs=${1:-12} prefix=$2 i moved
+  READY_ANCHOR=""
+  sleep 1
+  for i in $(seq 1 "$secs"); do
+    if probe "$prefix-$i"; then
+      pane_state "$prefix-$i"; printf '%s\n' "$PANE_TEXT" > "$OUT/$prefix.txt"
+      # THE COUNT IS ONLY A COUNT IF THE READ WORKED. grep -c exits 1 when it matches nothing and 2 when it could not
+      # read its input at all, and the `|| true` that silenced the first silenced the second as well: a pane that was
+      # never written and a pane carrying no 'project folder moved' line both came back as 0, and the judgement below
+      # could not tell them apart. So the status is read here, and a failed read skips this dump instead of counting it.
+      moved=$(printf '%s\n' "$PANE_TEXT" | grep -c 'project folder moved'); moved_rc=$?
+      if [ "$moved_rc" -gt 1 ]; then continue; fi
+      # THE LAST LINE IS WHERE THE CURSOR IS. A prompt there says the shell behind the pane is taking input again, which is
+      # the only thing that makes the next keystroke the new shell's.
+      if printf '%s\n' "$PANE_TEXT" | grep -v '^[[:space:]]*$' | tail -n 1 | grep -qE '[$#][[:space:]]*$'; then
+        if [ "${moved:-0}" -ge 1 ]; then
+          READY_ANCHOR="the pane's own 'project folder moved' line with a prompt after it ($prefix-$i.xml)"; return 0
+        fi
+        if grep -q 'Terminal restarted in' "$OUT/logcat-full.txt" 2>/dev/null; then
+          READY_ANCHOR="the app's 'Terminal restarted in' log line with a prompt on screen ($prefix-$i.xml)"; return 0
+        fi
+      fi
+    fi
+    sleep 1
+  done
+  return 1; }
+
 run_flow() {
   adb wait-for-device && adb install -r -t "$APK" >/dev/null || return 1
   adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
@@ -156,8 +219,39 @@ run_flow() {
   frame tsw-before
   res TSW-BEFORE "${FEAT[0]}" 1 "tsw-before.txt tsw-before.png (cat flow.py printed 'outer = 1' on the granted root)"
 
-  # the switch, by keys
+  # THE PANE DRAWS A FAILURE'S ERROR LINE, AND THE COMMAND THAT SUCCEEDS BESIDE IT SAYS WHETHER THE PANE IS DRAWING AT ALL.
+  # This is its own claim and not TSW-AFTER's. TSW-AFTER asks whether a command that SHOULD succeed prints after the root
+  # switch, and it says nothing about what the pane does with a command that cannot succeed. The box's reading on f9747380
+  # is why it is its own row: `cat inner.py` in a cwd that did not hold it drew no output AND no error line, where a shell
+  # in the wrong directory prints "No such file or directory" - so the absence of any output is not what a wrong cwd looks
+  # like, and something swallows the error. The command here names a path that cannot exist in any directory, so the row
+  # does not depend on the shell's cwd; the control beside it is a cat by ABSOLUTE path, which cannot depend on it either,
+  # so the pair measures the pane and not the cwd defect underneath it.
+  # THE TWO ROWS RUN BEFORE THE SWITCH ON PURPOSE. TSW-AFTER is red on the device today, and blocked() writes every row
+  # after the one that stopped as "not run" - a pair placed after it would never measure anything at all.
   STAGE=1
+  idle_wait tsw-idle 10
+  vline "cat $sub/inner.py" || { blocked draw "the control command never reached the shell: ${TV_WHY:-no reason}"; return 1; }
+  if ! wait_line 'inner = 7' 12 tsw-draw; then
+    blocked draw "the pane never drew 'inner = 7' within 12s for a cat by absolute path ($sub/inner.py), so this harness cannot read a command's output in this pane and nothing below can say anything about an error line (tsw-draw.txt, pane attribute ${PANE_CLASS:-none})"
+    return 1
+  fi
+  frame tsw-draw
+  res TSW-DRAW "${FEAT[1]}" 1 "tsw-draw.txt tsw-draw.png (cat $sub/inner.py by absolute path printed 'inner = 7' in the same pane)"
+
+  STAGE=2
+  ERRFILE="no-such-$RANDOM$RANDOM.py"
+  vline "cat $sub/$ERRFILE" || { blocked errdraw "the failing command never reached the shell: ${TV_WHY:-no reason}"; return 1; }
+  wait_err 12 tsw-errdraw; local erc=$?
+  frame tsw-errdraw
+  case "$erc" in
+    0) res TSW-ERRDRAW "${FEAT[2]}" 1 "tsw-errdraw.txt tsw-errdraw.png (cat $sub/$ERRFILE drew the shell's error line naming $ERRFILE)" ;;
+    3) resn TSW-ERRDRAW "${FEAT[2]}" "the pane answered from the toy prompt ('Unknown command' on screen), so no shell ran the failing command and its error line was never asked for (tsw-errdraw.txt)" ;;
+    *) res TSW-ERRDRAW "${FEAT[2]}" 0 "the pane drew no error line for a command that cannot succeed (cat $sub/$ERRFILE): no line names $ERRFILE with 'No such file or directory' within 12s, while the cat by absolute path in the same pane drew its output (tsw-errdraw.txt)" ;;
+  esac
+
+  # the switch, by keys
+  STAGE=3
   ensure_hidden pane-hidden 4 || { blocked switch "the panel could not be proven hidden: ${PANEL_WHY:-see panel.txt}"; return 1; }
   cshift p; sleep 2
   type_text 'File: Open Subfolder'; sleep 1; key $ENTER; sleep 2
@@ -173,17 +267,20 @@ run_flow() {
   res TSW-SWITCH "${FEAT[1]}" 1 "list-root.xml list-in.xml switched.xml switched.png"
 
   # LEG 2: the child root, same keys, same build
-  STAGE=2
+  STAGE=4
   ensure_panel pane-open2 4 || { blocked after "the panel could not be brought up: ${PANEL_WHY:-see panel.txt}"; return 1; }
   idle_wait tsw-open2 15; irc=$?
   [ "$irc" != 0 ] && { blocked after "the terminal did not reach a prompt after the switch (exit $irc)"; return 1; }
+  # AND A PROMPT IS NOT A NEW SHELL - see wait_shell_ready. This is the line that made TSW-AFTER red all day on a build
+  # where the product was right: it typed into the shell the switch was replacing.
+  wait_shell_ready 12 tsw-ready || { blocked after "no new shell answered within 12s of the switch: the pane never showed its 'project folder moved' line with a prompt after it, and the log carried no 'Terminal restarted in' line either, so the command below would have gone to the shell the switch replaced (tsw-ready.txt, pane attribute ${PANE_CLASS:-none})"; return 1; }
   vline "cat inner.py" || { blocked after "the command never reached the shell: ${TV_WHY:-no reason}"; return 1; }
   if ! wait_line 'inner = 7' 12 tsw-after; then
     blocked after "the pane never drew 'inner = 7' within 12s after the switch, while leg 1 on the same build and the same keys printed - so the root switch is what changed the terminal (tsw-after.txt)" fail
     return 1
   fi
   frame tsw-after
-  res TSW-AFTER "${FEAT[2]}" 1 "tsw-after.txt tsw-after.png (cat inner.py printed 'inner = 7' after the switch)"
+  res TSW-AFTER "${FEAT[2]}" 1 "tsw-after.txt tsw-after.png (cat inner.py printed 'inner = 7' after the switch; readiness anchor: $READY_ANCHOR)"
   return 0
 }
 run_flow

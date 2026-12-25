@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 658 carry a guard, 292 derived, 366 proximity (56%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 60 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1918 rows below, 1580 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 324 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1922 rows below, 1584 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 324 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1819,9 +1819,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TSS-PRE | ts_settings_popup.sh | 145 | asserting | - | - | - |
 | TSS-WARMUP | ts_settings_popup.sh | 161 | asserting | - | - | - |
 | TSS-WARMUP | ts_settings_popup.sh | 239 | asserting | - | - | - |
-| TSW-AFTER | terminal_switch_control.sh | 186 | asserting | - | - | F06 |
-| TSW-BEFORE | terminal_switch_control.sh | 157 | asserting | - | - | F06 |
-| TSW-SWITCH | terminal_switch_control.sh | 173 | asserting | - | - | F06 |
+| TSW-AFTER | terminal_switch_control.sh | 283 | asserting | - | - | F06 |
+| TSW-BEFORE | terminal_switch_control.sh | 220 | asserting | - | - | F06 |
+| TSW-DRAW | terminal_switch_control.sh | 240 | asserting | - | - | F06 |
+| TSW-ERRDRAW | terminal_switch_control.sh | 248 | asserting | - | - | F06 |
+| TSW-ERRDRAW | terminal_switch_control.sh | 249 | manual | - | - | F06 |
+| TSW-ERRDRAW | terminal_switch_control.sh | 250 | asserting | - | - | F06 |
+| TSW-SWITCH | terminal_switch_control.sh | 267 | asserting | - | - | F06 |
 | TT0 | qa_touch.sh | 635 | asserting | - | - | F06 |
 | TT1 | qa_touch.sh | 638 | asserting | - | B1 | F06 |
 | TT1b | qa_touch.sh | 650 | manual | - | B1 (proximity) | F06 |
