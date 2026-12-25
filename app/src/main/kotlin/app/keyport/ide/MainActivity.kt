@@ -1616,6 +1616,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     window.decorView.postDelayed({ restoreShowPending = false }, 1000)
                 }
                 restoreFocusAfterSettings(prevFocus, imeWasUp)
+                // A CALLER THAT HAS TO TAKE THE KEYBOARD AFTER THE RESTORE, NOT IN THE SAME CALL. Ctrl+J with this panel
+                // open closes it and then wants the terminal; claiming it in the chord's own call races the restore's
+                // posted requestFocus, which the handler runs later. The hook runs once, here, when the restore is done.
+                runAfterSettingsRestore()
             }
         }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -3761,8 +3765,19 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     }
 
     private fun togglePanel() {
-        if (termOpen) { termOpen = false; if (focus == Focus.TERMINAL) goFocus(Focus.EDITOR) }
-        else { termOpen = true; goFocus(Focus.TERMINAL) }
+        if (termOpen) { termOpen = false; if (focus == Focus.TERMINAL) goFocus(Focus.EDITOR); return }
+        // CTRL+J WITH SETTINGS OPEN CLOSES THE OVERLAY FIRST, THEN TAKES THE TERMINAL, AND THE ORDER IS WHAT MAKES IT WORK.
+        // Closing the overlay runs SettingsScreen's onDispose, which hands the keyboard back to the pane the panel was
+        // opened from and posts its own requestFocus. Claiming the terminal in this same call is overtaken by that posted
+        // work - which is how the old shape ended with focus=TERMINAL under a panel that still covered the window, every
+        // keystroke dropped by the guard (ownsFocus = focus == TERMINAL && !showSettingsUi, :3688) and nothing on screen
+        // saying why. So the chord closes the panel, parks the claim, and the claim runs when the restore has finished.
+        if (showSettingsUi) {
+            afterSettingsRestore = { claimTerminalAfterSettings() }
+            showSettingsUi = false
+            return
+        }
+        termOpen = true; goFocus(Focus.TERMINAL)
     }
 
     override fun onDestroy() {
@@ -5141,6 +5156,41 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      */
     private fun closeSettings() {
         showSettingsUi = false
+    }
+
+    /**
+     * RUN ONCE AFTER THE SETTINGS OVERLAY HAS HANDED THE KEYBOARD BACK.
+     *
+     * The restore is posted work (a requestFocus and, with the IME up, a showSoftInput), so a caller that wants the
+     * keyboard after it cannot claim in the same call and win: the posted work runs later on the same handler and takes
+     * focus back. This is the one place that runs when the restore is finished, so the order is stated rather than hoped
+     * for. Cleared before it runs, so a hook that closes another overlay cannot fire itself twice.
+     */
+    private var afterSettingsRestore: (() -> Unit)? = null
+
+    private fun runAfterSettingsRestore() {
+        val next = afterSettingsRestore
+        afterSettingsRestore = null
+        next?.invoke()
+    }
+
+    /**
+     * THE TERMINAL CLAIM THE CTRL+J CHORD MAKES AFTER THE SETTINGS OVERLAY HAS CLOSED, AND WHAT IT SAYS WHEN IT CANNOT
+     * BE MADE. It posts for the same reason the hook exists - so it runs after the restore's own posted requestFocus
+     * rather than beside it - and then looks at the pane instead of assuming it. A claim that lands is visible in the
+     * app's own lines without adding one: goFocus logs `term: handoff start` and the pane answers with `term: focus ok`,
+     * so the chord's path reads as the restore's `settings-return ... restored=editor` followed by those two. A chord
+     * that ends with the keyboard nowhere says so on the status line and on the said channel, which is the same door
+     * every other refusal in this app uses, rather than leaving the silence that made this defect invisible.
+     */
+    private fun claimTerminalAfterSettings() {
+        window.decorView.post {
+            termOpen = true
+            goFocus(Focus.TERMINAL)
+            if (term == null) {
+                say("term.nohandoff", "Terminal not ready after closing Settings. Ctrl+J again")
+            }
+        }
     }
 
     /**
