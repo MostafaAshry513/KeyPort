@@ -112,14 +112,31 @@ adb push /tmp/bc_notes.txt /sdcard/Documents/kpproj/notes.txt >/dev/null
 adb shell am force-stop com.google.android.documentsui
 fresh clear; fresh
 
-openfile() { # $1 = file name pattern; walks the picker down only as far as each pass needs
-  local i xy; cshift o
+# openfile: picker -> USE THIS FOLDER -> ALLOW if present -> the file in the app's own sidebar.
+# FILES ARE NOT SELECTABLE INSIDE AN OPEN_DOCUMENT_TREE PICKER. The tap is accepted, nothing is returned, no editor node
+# appears, and the row then abstains saying "no editor node on screen" - the harness reporting its own mistake in the
+# product's language (ART107). The verified order on the device is the picker, USE THIS FOLDER, ALLOW when the dialog
+# appears, and only then the file, tapped in the app's own sidebar. USE THIS FOLDER's bar sits at y 891-1017 and overlays
+# the file rows, so any bounds tap on that screen hits it; the tap here is by node text, never a coordinate.
+openfile() { # $1 = file name pattern
+  local f="$1" i xy
+  cshift o; sleep 4
+  xy=$(tap_text "ok$RANDOM" '^kpproj$') && [ -n "$xy" ] && { adb shell input tap $xy; sleep 2; }
+  xy=$(tap_text "ou$RANDOM" 'USE THIS FOLDER|Use this folder'); [ -n "$xy" ] && { adb shell input tap $xy; sleep 3; }
+  xy=$(tap_text "oa$RANDOM" '^ALLOW$|^Allow$'); [ -n "$xy" ] && { adb shell input tap $xy; sleep 3; }
+  # THE POSITIVE HALF A DUMP CANNOT GIVE: the app logs this from the same call that takes the welcome page down, so it is
+  # the app saying it received a tree. Recorded once per run - the second call in this script reuses the tree.
+  if [ "${DOPEN_WRITTEN:-0}" != 1 ]; then
+    DOPEN_WRITTEN=1
+    if adb logcat -d -s KeyPort 2>/dev/null | grep -q 'welcome.close reason=tree'; then
+      res DOPEN "tree received" 1 "the app logged welcome.close reason=tree after USE THIS FOLDER and ALLOW"
+    else
+      echo "| DOPEN | tree received | NO-SIGNAL | no welcome.close reason=tree in the app log - the picker never returned a tree, so no file can be opened |" >> "$OUT/results.md"; row_window_close
+      echo "DOPEN NO-SIGNAL"
+    fi
+  fi
   for i in 1 2 3 4 5 6; do
-    xy=$(tap_text "of$RANDOM" "^ *$1\$") && [ -n "$xy" ] && { adb shell input tap $xy; return 0; }
-    xy=$(tap_text "od$RANDOM" '^Documents$') && adb shell input tap $xy
-    xy=$(tap_text "ok$RANDOM" '^kpproj$') && adb shell input tap $xy
-    xy=$(tap_text "ou$RANDOM" 'USE THIS FOLDER|Use this folder') && adb shell input tap $xy
-    xy=$(tap_text "oa$RANDOM" '^ALLOW$|^Allow$') && adb shell input tap $xy
+    xy=$(tap_text "of$RANDOM" "^ *$f\$") && [ -n "$xy" ] && { adb shell input tap $xy; sleep 2; return 0; }
     sleep 1
   done
   return 1; }

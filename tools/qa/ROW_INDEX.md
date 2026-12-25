@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 645 carry a guard, 289 derived, 356 proximity (55%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 60 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1895 rows below, 1557 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 324 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 648 carry a guard, 290 derived, 358 proximity (55%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 61 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1896 rows below, 1558 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 324 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -186,13 +186,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BAR-SEL-CTRL-A-TYPE | bar_clipboard_rows.sh | 215 | control | - | - | - |
 | BAR-SEL-DRAWN | bar_clipboard_rows.sh | 67 | manual | - | - | - |
 | BAR-SEL-DRAWN | bar_clipboard_rows.sh | 232 | manual | - | - | - |
-| BC0 | breadcrumb_rows.sh | 162 | asserting | - | - | R13 |
-| BC1 | breadcrumb_rows.sh | 137 | asserting | - | - | R13 |
-| BC2 | breadcrumb_rows.sh | 142 | asserting | - | - | R13 |
-| BC3 | breadcrumb_rows.sh | 147 | asserting | - | - | R13 |
-| BC4 | breadcrumb_rows.sh | 152 | asserting | - | - | R13 |
-| BC5 | breadcrumb_rows.sh | 167 | asserting | - | - | R13 |
-| BCPRE | breadcrumb_rows.sh | 132 | asserting | - | - | R13 |
+| BC0 | breadcrumb_rows.sh | 179 | asserting | - | - | R13 |
+| BC1 | breadcrumb_rows.sh | 154 | asserting | - | DOPEN_WRITTEN (proximity) | R13 |
+| BC2 | breadcrumb_rows.sh | 159 | asserting | - | - | R13 |
+| BC3 | breadcrumb_rows.sh | 164 | asserting | - | - | R13 |
+| BC4 | breadcrumb_rows.sh | 169 | asserting | - | - | R13 |
+| BC5 | breadcrumb_rows.sh | 184 | asserting | - | - | R13 |
+| BCPRE | breadcrumb_rows.sh | 149 | asserting | - | DOPEN_WRITTEN | R13 |
 | BIG-CAP | bigfile_rows.sh | 626 | asserting | - | BIG_SIZE | R01a |
 | BIG-CAP-GOTO | bigfile_rows.sh | 1038 | asserting | - | KENTER (proximity; the row reads BIG_SIZE) | R01a |
 | BIG-NO-EDIT | bigfile_rows.sh | 878 | asserting | - | - | R01a |
@@ -330,6 +330,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | DOC-INTENT | doc_intent_rows.sh | 59 | asserting | - | - | F03 |
 | DOC-INTENT | doc_intent_rows.sh | 64 | manual | - | - | F03 |
 | DOC-INTENT | doc_intent_rows.sh | 67 | manual | - | - | F03 |
+| DOPEN | breadcrumb_rows.sh | 132 | asserting | - | DOPEN_WRITTEN (proximity) | R13 |
 | DPAGE | diff_frames.sh | 461 | asserting | - | - | F12 |
 | DSTATE1 | diff_frames.sh | 476 | asserting | - | - | F12 |
 | DSTATE2 | diff_frames.sh | 478 | asserting | - | - | F12 |
