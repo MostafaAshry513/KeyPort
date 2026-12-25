@@ -121,7 +121,17 @@ ctrl w; sleep 2; shot gap-welcome-close; texts w2 >/dev/null
 W2=$(grep -c 'text="Welcome"' "$OUT/w2.xml"); U2=$(grep -ci 'text="untitled' "$OUT/w2.xml"); S2=$(status w2)
 sleep 4; texts w3 >/dev/null
 W3=$(grep -c 'text="Welcome"' "$OUT/w3.xml"); U3=$(grep -ci 'text="untitled' "$OUT/w3.xml"); S3=$(status w3)
+# THE ABSENCE HALF NEEDS ITS OWN READ, AND THE PRESENCE HALF CANNOT COVER IT. This verdict asserts Welcome x0 in two later
+# dumps (w2.xml, w3.xml) while its presence floor is read from the FIRST one (w1.xml): if w1 was written and w2 or w3 was
+# not, WT=1 and every absence count is 0, so the row passes on two dumps that were never taken. Each of the three is
+# checked as a read; a missing one is NO-SIGNAL naming it.
+WCMISS=""
+for _w in w1 w2 w3; do [ -s "$OUT/$_w.xml" ] || WCMISS="${WCMISS}${WCMISS:+, }$_w.xml"; done
+if [ -n "$WCMISS" ]; then
+  resn GAP-WELCOME-CLOSE "THE PAIR, BOTH WAYS: a start with nothing to restore shows Welcome, Ctrl+W on it leaves an empty editor with nothing respawning right after and 4 s later" 0 "not measured: ${WCMISS} was not written by this run, so the zero counts this row asserts (Welcome x$W2/$W3, untitled x$U2/$U3) would be a dump that was never taken rather than a tab that did not come back; the dumps it did write are named in the cell"
+else
 res GAP-WELCOME-CLOSE "THE PAIR, BOTH WAYS. A start with nothing to restore shows Welcome ($WT, expect 1+): that is the launch's own tab, and the guard must not suppress it. Ctrl+W on it must then leave an empty editor with nothing respawning: right after (Welcome x$W2, untitled x$U2, status '$S2') and 4 s later (Welcome x$W3, untitled x$U3, status '$S3'), the second reading taken after restoreSession's background callback lands - which is exactly where the closed tab used to come back, because that callback called startDoc() whenever docs was empty" $([ "$WT" -ge 1 ] && [ "$U2" = 0 ] && [ "$W2" = 0 ] && [ "$U3" = 0 ] && [ "$W3" = 0 ] && echo 1 || echo 0) "w1.xml w2.xml w3.xml gap-welcome-close.png"
+fi
 
 # ---- GAP-SETTINGS-FULLSCREEN: the settings page must cover the window ------------------------------------
 # Ctrl+, is "Open Settings (JSON)" (MainActivity.kt:340), a settings.json tab, NOT the Settings screen. The screen is the
