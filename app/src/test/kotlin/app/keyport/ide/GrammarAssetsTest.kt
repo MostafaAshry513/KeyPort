@@ -1,0 +1,45 @@
+package app.keyport.ide
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * The index and the assets are two files that have to agree, and until now nothing checked that they did: a typo in a
+ * grammar's path, or a grammar file whose scopeName disagrees with its entry, makes the loader throw and that language
+ * open as plain text. 0068 turned that throw into a line, but the line is only read on a device, one language at a
+ * time, by a row that has to open the file.
+ *
+ * This reads the tree as it ships and proves the two files agree. It is not the loader - that needs Android's asset
+ * manager and a registry - so it does not prove tm4e compiles the grammar; the F13 rows are what say the app resolved
+ * the scope on a build.
+ */
+class GrammarAssetsTest {
+    private val assets = File("src/main/assets")
+    private val index = File(assets, "textmate/languages-extra.json")
+    private val entry = Regex(
+        "\\{\\s*\"grammar\"\\s*:\\s*\"([^\"]+)\"\\s*,\\s*\"name\"\\s*:\\s*\"([^\"]+)\"\\s*,\\s*\"scopeName\"\\s*:\\s*\"([^\"]+)\"\\s*}"
+    )
+    private val scopeIn = Regex("\"scopeName\"\\s*:\\s*\"([^\"]+)\"")
+
+    private fun entries() = entry.findAll(index.readText()).map { it.groupValues }.toList()
+
+    @Test fun everyIndexedGrammarIsInTheTreeAndDeclaresTheScopeTheIndexNames() {
+        val all = entries()
+        assertTrue("the index should list grammars, found ${all.size}", all.isNotEmpty())
+        for (v in all) {
+            val (_, path, name, scope) = v
+            val f = File(assets, path)
+            assertTrue("$name: the index names $path and the tree has no such file", f.exists())
+            assertEquals("$name: the grammar's own scopeName and the index's must agree", scope, scopeIn.find(f.readText())?.groupValues?.get(1))
+        }
+    }
+
+    @Test fun rubyIsIndexedUnderTheScopeTheRestOfTheAppUses() {
+        // the scope is the key CommentSyntax answers " # " for and the name Syntax.extToScope maps the extension to; a
+        // grammar registered under any other scope would colour the file and leave Ctrl+/ dead
+        assertTrue("ruby must be indexed as source.ruby", "source.ruby" in entries().map { it[3] }.toSet())
+        assertEquals("# ", CommentSyntax.linePrefix("source.ruby"))
+    }
+}

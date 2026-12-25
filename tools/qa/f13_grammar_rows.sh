@@ -29,7 +29,7 @@
 # (tools/qa/mutations/grammars-broken.patch). F13BROKEN then requires the app to name that file in logcat, to still
 # be running, and to still resolve source.python from languages.json. On an intact build the same row requires the
 # absence of that line and the presence of the count the app reports after loading. Before the fix in Syntax.init
-# the parse error was swallowed by runCatching, so on the broken build the app lost all fourteen grammars of that
+# the parse error was swallowed by runCatching, so on the broken build the app lost every grammar of that
 # index (nine languages) and said nothing at all: the row reads the one line that separates the two behaviours.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-f13-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
@@ -56,7 +56,7 @@ $ADB logcat -c
 $ADB logcat -v time > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113
-declare -A K=([o]=43 [enter]=66)
+declare -A K=([o]=43 [enter]=66 [s]=47 [slash]=76)
 ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
@@ -172,6 +172,7 @@ printf 'const n: number = 1\nfunction add(a: number, b: number) { return a + b }
 printf 'name: keyport\nlist:\n  - one\n  - two\n' > /tmp/f13in/f13.yaml
 printf '[section]\nname = "keyport"\ncount = 3\n' > /tmp/f13in/f13.toml
 printf 'SELECT id, name FROM files WHERE id = 1;\n' > /tmp/f13in/f13.sql
+printf 'x = 1\n' > /tmp/f13in/f13.rb
 printf '#include <stdio.h>\n\nint main(void) { return 0; }\n' > /tmp/f13in/f13.c
 printf '#include <iostream>\n\nint main() { std::cout << 1; return 0; }\n' > /tmp/f13in/f13.cpp
 printf 'fn main() {\n    let x: i32 = 1;\n    println!("{}", x);\n}\n' > /tmp/f13in/f13.rs
@@ -236,6 +237,46 @@ grammar_row F13-C     f13.c      source.c          "C grammar"
 grammar_row F13-CPP   f13.cpp    source.cpp        "C++ grammar"
 grammar_row F13-RS    f13.rs     source.rust       "Rust grammar"
 grammar_row F13-DOCKER Dockerfile source.dockerfile "Dockerfile grammar"
+grammar_row F13-RUBY  f13.rb     source.ruby       "Ruby grammar"
+
+# ===== the line-comment prefix for a language the app has no grammar for =====
+# 0068 put the line-comment prefix in one table keyed by scope and named .rb as source.ruby. It was source.rb, which no
+# grammar answers, so the table returned null for every Ruby file; Ctrl+/ reads that table (EditOps.toggleComment ->
+# commentPrefix -> CommentSyntax.linePrefix(scope)) and with a null prefix it returned false and did nothing, while the
+# file still opened and looked fine. The row reads the BUFFER, not the status line: it types a digit, saves, and reads
+# the bytes back off the device, so the save path is proven before the chord is judged - a chord that did nothing and a
+# save that did nothing read the same from the outside, and only the digit tells them apart.
+# The id does not go through row(), so the control build's F13CTL count is untouched: none of these three asserts that a
+# grammar is present, and on a build with the extra grammars removed they must still pass.
+printf 'x = 1\n' > /tmp/f13in/f13.rb
+markl
+if openfile_download f13.rb; then
+  sleep 3
+  RB_SCOPE=$(logtail | grep -F 'tm: source.ruby ->' | tail -1 | sed -E 's/.*(tm: [^ ]+ -> [a-z ]+).*/\1/')
+  RB_OLD=$(logtail | grep -F 'tm: source.rb ->' | tail -1 | sed -E 's/.*(tm: [^ ]+ -> [a-z ]+).*/\1/')
+  res F13-RB-SCOPE "a .rb file opens and the app names its scope source.ruby, the key the comment table and the grammar index both use, rather than source.rb (line: '${RB_SCOPE:-none}')" \
+    "$([ -n "$RB_SCOPE" ] && [ -z "$RB_OLD" ] && echo 1 || echo 0)" \
+    "logcat: ${RB_SCOPE:-no 'tm: source.ruby ->' line}${RB_OLD:+; also '${RB_OLD}'}; f13.rb opened through the picker"
+  $ADB shell input text '7'; sleep 1; ctrl s; sleep 3
+  RB_W=$(catfile f13.rb | sed -n '1p')
+  if [ "$RB_W" != "x = 17" ]; then
+    echo "| F13-RB-CMT | Ctrl+/ in a .rb file inserts the table's line prefix, read back from the saved file | NO-SIGNAL: the typed digit did not reach the saved file (line 1 reads '${RB_W:-<no file>}' after typing 7 and Ctrl+S), so the save path is unproven and the chord was not judged | results.md; f13.rb on the device |" >> "$OUT/results.md"
+    echo "| F13-RB-TOGGLE | a second Ctrl+/ takes the prefix back off rather than adding a second one | NO-SIGNAL: same unproven save path as F13-RB-CMT | results.md |" >> "$OUT/results.md"
+  else
+    ctrl slash; sleep 1; ctrl s; sleep 3
+    RB_C=$(catfile f13.rb | sed -n '1p')
+    res F13-RB-CMT "Ctrl+/ in a .rb file inserts the line prefix the scope table holds for source.ruby, a scope with no grammar of its own: the saved line reads '# x = 17'" \
+      "$([ "$RB_C" = "# x = 17" ] && echo 1 || echo 0)" "line 1 after Ctrl+/ and Ctrl+S: '${RB_C}'"
+    ctrl slash; sleep 1; ctrl s; sleep 3
+    RB_T=$(catfile f13.rb | sed -n '1p')
+    res F13-RB-TOGGLE "a second Ctrl+/ takes the prefix back off rather than adding a second one: the saved line reads 'x = 17' again" \
+      "$([ "$RB_T" = "x = 17" ] && echo 1 || echo 0)" "line 1 after the second Ctrl+/ and Ctrl+S: '${RB_T}'"
+  fi
+else
+  echo "| F13-RB-SCOPE | a .rb file opens and the app names its scope source.ruby | NO-SIGNAL: the .rb file never opened, so nothing about its scope was measured | results.md; PICKER_WHY |" >> "$OUT/results.md"
+  echo "| F13-RB-CMT | Ctrl+/ in a .rb file inserts the table's line prefix | NO-SIGNAL: the .rb file never opened, so the chord was pressed in whatever document was in front | results.md |" >> "$OUT/results.md"
+  echo "| F13-RB-TOGGLE | a second Ctrl+/ takes the prefix back off | NO-SIGNAL: the .rb file never opened | results.md |" >> "$OUT/results.md"
+fi
 
 # ===== the definition file itself: a broken one must be reported, not swallowed =====
 printf 'def main():\n    print("hi")\n' > /tmp/f13in/f13.py
@@ -249,7 +290,7 @@ if [ "${GRAMMARS_BROKEN:-0}" = 1 ]; then
   ALIVE=0; alive && ALIVE=1
   markl; openfile_download f13.py; sleep 2
   PYRES=$(logtail | grep -c 'tm: source.python -> resolved')
-  res F13BROKEN "broken languages-extra.json: the app names the file it could not parse instead of losing fourteen grammars quietly (unreadable lines: $UNREAD, app running: $ALIVE, python still resolved: $PYRES)" \
+  res F13BROKEN "broken languages-extra.json: the app names the file it could not parse instead of losing all $ENTRIES grammars quietly (unreadable lines: $UNREAD, app running: $ALIVE, python still resolved: $PYRES)" \
     "$(f13broken_ok "$UNREAD" "$ALIVE" "$PYRES")" "logcat-full.txt; count line: '${COUNT:-none}'"
 else
   # the intact build: no failure line, and the number the app reports is the number the index actually lists, so
@@ -283,6 +324,49 @@ if [ "${GRAMMAR_OFF:-0}" = 1 ]; then
     "each row above is inverted; a grammar that silently falls back to plain text would pass and fail this control"
 fi
 # THE FILLERS GO WHEN THE ROWS ARE DONE, so a later script in the same job sees the folder it expects.
+# ===== the grammar that arrives after the document was already bound =====
+# The indexes load off the startup thread, so a RESTORED document binds to a pane before the grammars are in. Syntax's
+# onReady re-applies the language then, and the re-apply says which way it went: "syntax: grammars ready, language
+# re-applied to N editor(s), M skipped with the reason logged above". Without the re-apply the restored document stays
+# plain text for the life of the session; without the line nothing says whether it was re-applied or skipped, which is
+# why a mutation that removed the line survived. The precondition is the restore itself: if the tab does not come back
+# there was nothing to re-apply, and the row says NO-SIGNAL instead of reding the app for a session that never restored.
+# Runs last: it restarts the app, and the rows above read logcat windows from a run that had one cold start.
+printf 'def main():\n    print("hi")\n' > /tmp/f13in/f13.py
+markl
+if openfile_download f13.py; then
+  sleep 2
+  markl
+  $ADB shell am force-stop $PKG >/dev/null 2>&1; sleep 2
+  fresh || true
+  RESTORED=0
+  for i in 1 2 3 4 5 6 7 8; do
+    TAB=$(texts reappeared 2>/dev/null | grep -m1 'f13\.py' || true)
+    [ -n "$TAB" ] && { RESTORED=1; break; }
+    sleep 2
+  done
+  # THE LINE THE APP ACTUALLY LOGS, read off the tree rather than from the patch that was supposed to add it: the
+  # re-apply landed with the count of editors it took and no skipped count, so a grep expecting ", N skipped" would find
+  # nothing on a build where the re-apply works and the row would red on a working build.
+  REAPP=$(logtail | grep -o 'syntax: grammars ready, language re-applied to [0-9]* editor(s)' | tail -1)
+  RE_N=$(printf '%s' "$REAPP" | sed -n 's/.*re-applied to \([0-9]*\) editor.*/\1/p')
+  RE_S=$(printf '%s' "$REAPP" | sed -n 's/.*, \([0-9]*\) skipped/\1/p')
+  PY_AFTER=$(logtail | grep -c 'tm: source.python -> resolved')
+  if [ "$RESTORED" != 1 ]; then
+    echo "| F13-REAPPLY | a document restored before the grammars were ready is re-languaged, and the re-apply says how many editors it took | NO-SIGNAL: the tab did not come back after the restart (no 'f13.py' in the tab strip across eight dumps), so there was no document bound before the grammars were ready and nothing to re-apply | reappeared.xml; logcat-full.txt |" >> "$OUT/results.md"
+  elif [ -z "$REAPP" ]; then
+    res F13-REAPPLY "a document restored before the grammars were ready is re-languaged, and the re-apply says how many editors it took" 0 \
+      "the tab came back but logcat carries no 'language re-applied to N editor(s)' line, so the re-apply either did not run or did not say what it did; python resolved after the restart: $PY_AFTER"
+  else
+    res F13-REAPPLY "a document restored before the grammars were ready is re-languaged, and the re-apply says how many editors it took: '${REAPP}'" \
+      "$([ "${RE_N:-0}" -ge 1 ] && [ "$PY_AFTER" -ge 1 ] && echo 1 || echo 0)" \
+      "line: '${REAPP}' (re-applied ${RE_N:-none}, skipped ${RE_S:-none}); 'tm: source.python -> resolved' after the restart: $PY_AFTER; reappeared.xml"
+  fi
+else
+  echo "| F13-REAPPLY | a document restored before the grammars were ready is re-languaged, and the re-apply says how many editors it took and how many it skipped | NO-SIGNAL: the python file never opened, so there was no document to restore | results.md; PICKER_WHY |" >> "$OUT/results.md"
+fi
+
+
 $ADB shell 'rm -f /sdcard/Download/0-filler-*.txt' >/dev/null 2>&1
 kill $LCPID 2>/dev/null
 echo; echo "results: $OUT/results.md"

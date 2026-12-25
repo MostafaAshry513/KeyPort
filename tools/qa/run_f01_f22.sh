@@ -1784,10 +1784,13 @@ res F11-BRACKET "unclosed bracket raises a problem: Problems says \"'{' is never
 # F13 grammar honesty: a file the table has no grammar for must say so in the status bar. Before this, a .rb file showed
 # "Plain text", which is exactly what a grammar that loaded and produced nothing shows - the same silent-state defect
 # as the truncation. statusline-off.patch removes the naming and this row goes red on it.
-dl notes.rb 'puts 1\n'
-saf_open notes.rb 4; PRE3=0; dismiss_welcome s98pre || PRE3=1; sleep 2; texts s98 >/dev/null
-NG=$(grep -c "no grammar for .rb" "$OUT/s98.xml")
-res F13-NOGRAMMAR "a file with no grammar names its extension in the status bar (no grammar for .rb)" $([ "$PRE3" = 0 ] && [ "$NG" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE3" = 0 ] || echo "$OVERLAY_UP; ")nodes: $NG"
+# THE FIXTURE MOVED OFF .rb when ruby and lua were vendored: .rb has a grammar now, so a row asserting "no grammar for
+# .rb" would be asserting something false. .nim is the same shape of file - a real language, no grammar, and none
+# planned - so the property (the status bar names the extension it has no grammar for) is unchanged.
+dl notes.nim 'echo 1\n'
+saf_open notes.nim 4; PRE3=0; dismiss_welcome s98pre || PRE3=1; sleep 2; texts s98 >/dev/null
+NG=$(grep -c "no grammar for .nim" "$OUT/s98.xml")
+res F13-NOGRAMMAR "a file with no grammar names its extension in the status bar (no grammar for .nim)" $([ "$PRE3" = 0 ] && [ "$NG" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE3" = 0 ] || echo "$OVERLAY_UP; ")nodes: $NG"
 f14_why() { # prints why the F14 rows cannot judge, or nothing when the editor is known to hold f.py
   # THE REASON THE OPEN FAILED COMES FIRST. The first version of this guard checked only the name, so when saf_open itself
   # failed - run 48237489497, where the verify dump died with no output at all - the row said "the verify dump was never
@@ -1802,7 +1805,7 @@ f14_why() { # prints why the F14 rows cannot judge, or nothing when the editor i
 saf_open f.py 4; adb shell input tap 400 700; sleep 1; ctrl g; txt "3"; key enter; sleep 1; markl; adb shell input keycombination $ALT 36; sleep 10; shot 82-hover
 H=$(texts s82 | grep -c 'Esc closes')
 # THE HOVER ROW IS ON THE SAME OPEN AS THE OTHER TWO, and it was the one that passed. Run 48225957126's s83 shows the editor
-# holding notes.rb while these three rows believed it held f.py, so a green hover here was green about a file the row never
+# holding notes.nim while these three rows believed it held f.py, so a green hover here was green about a file the row never
 # named. Same guard, same reason: the row says which file it measured or it does not judge.
 F14W=$(f14_why); SAF_REASON=""    # captured once: all three rows share this one open, so they share its reason
 if [ -n "$F14W" ]; then

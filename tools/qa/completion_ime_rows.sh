@@ -120,11 +120,11 @@ case "$DOC_STS" in
   *) DOC_BLOCK="the status line carries no position at all (status='$DOC_STS'), so the editor is not showing the document" ;;
 esac
 if [ "$DOC_OK" != 1 ]; then
-  # FIFTEEN ROWS STAND ON THIS DOCUMENT. A row that judges completion in a document that is not open, or not Python, reports
+  # EIGHTEEN ROWS STAND ON THIS DOCUMENT. A row that judges completion in a document that is not open, or not Python, reports
   # something that is not the product, so every one of them says the same sentence once with the reason and the script stops.
   for id in ACCEPT-POPUP-ITEMS ACCEPT-IME-MID ACCEPT-IME-EOF ACCEPT-NEG ACCEPT-FLIP-KEYS ACCEPT-TAB-LIVE ACCEPT-FLIP-ONE \
             ACCEPT-IME-FLUSH ACCEPT-IME-EOF-LAND ACCEPT-IME-EOF-LAND-VIS ACCEPT-IME-FILE ACCEPT-PY-PUBLISHED ACCEPT-PY-COUNT \
-            ACCEPT-PY-THROTTLE ACCEPT-PY-THROTTLE-COMMIT; do
+            ACCEPT-PY-THROTTLE ACCEPT-PY-THROTTLE-COMMIT ACCEPT-PY-MEMBER-DOT ACCEPT-PY-OVER-CAP ACCEPT-PY-FUZZY; do
     resn "$id" "sp.py open as a Python document in the editor: $DOC_BLOCK" 0 "stsopen.xml"
   done
   printf '\n' >> "$OUT/results.md"
@@ -481,6 +481,118 @@ else
   else
     res ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member: count=$TKN asserted > 0, and $TKH hide line(s) name commit after it" "$([ "${TKN:-0}" -gt 0 ] && [ "${TKH:-0}" -gt 0 ] && echo 1 || echo 0)" "commit-key line: $TK"
   fi
+fi
+
+# ---- ACCEPT-PY-MEMBER-DOT: A DOT IS NOT A STATEMENT START, AND THE PAIR IS THE PROOF ----
+# A member dot used to publish the whole snippet pack: `A.` produced `jedi items=0 prefix=''` and then
+# `published jedi=0 snippets=12`, so the popup that appeared for a dot was twelve keyword rows, and because a visible
+# popup commits on Enter, Enter there inserted a snippet body instead of a newline. The pack no longer answers a dot.
+#
+# ONE PUBLISH LINE CANNOT PROVE THAT, and this is the whole reason the row reads two windows. `jedi=0 snippets=0
+# prefix=''` is also what a build that publishes nothing at all logs, and a build that still offered the pack would log
+# snippets=12 - so the dot line alone separates neither of those from the fix. The member prefix is the other half: in
+# the same document, `A` publishes jedi>=1 and puts a list up. A row that saw only the first half would pass on a build
+# where completion had stopped working altogether.
+MDT_SUBJ="a member dot offers members and not the snippet pack: the dot request publishes snippets=0 and puts no list up, and a member prefix in the same document publishes jedi>=1 and does"
+MDT_W0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
+key enter; sleep 1
+txt "A"; sleep 1; key period; sleep 3
+tail -n +$((MDT_W0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-dot-window.txt" 2>/dev/null || : > "$OUT/accept-py-dot-window.txt"
+MDT_KP=$(grep -c 'KeyPort' "$OUT/accept-py-dot-window.txt" 2>/dev/null || true); MDT_KP=${MDT_KP:-0}
+MDT_PUB=$(grep -o "py-complete published jedi=[0-9]* snippets=[0-9]* prefix=''" "$OUT/accept-py-dot-window.txt" 2>/dev/null | tail -1)
+MDT_S=$(printf '%s' "$MDT_PUB" | sed -n 's/.*snippets=\([0-9]*\).*/\1/p')
+MDT_POP=$(grep -c 'popup-pos .*items=[1-9]' "$OUT/accept-py-dot-window.txt" 2>/dev/null || true); MDT_POP=${MDT_POP:-0}
+# the other half, from a fresh line so the prefix is the member name and not the dot line's tail
+MDT_W1=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
+key enter; sleep 1
+txt "A"; sleep 3
+tail -n +$((MDT_W1 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-member-window.txt" 2>/dev/null || : > "$OUT/accept-py-member-window.txt"
+MDT_KP1=$(grep -c 'KeyPort' "$OUT/accept-py-member-window.txt" 2>/dev/null || true); MDT_KP1=${MDT_KP1:-0}
+MDT_PUB1=$(grep -o "py-complete published jedi=[0-9]* snippets=[0-9]* prefix='A'" "$OUT/accept-py-member-window.txt" 2>/dev/null | tail -1)
+MDT_J1=$(printf '%s' "$MDT_PUB1" | sed -n 's/.*jedi=\([0-9]*\).*/\1/p')
+MDT_POP1=$(grep -c 'popup-pos .*items=[1-9]' "$OUT/accept-py-member-window.txt" 2>/dev/null || true); MDT_POP1=${MDT_POP1:-0}
+shot accept-py-member-dot
+if [ "$MDT_KP" -eq 0 ] || [ "$MDT_KP1" -eq 0 ]; then
+  resn ACCEPT-PY-MEMBER-DOT "$MDT_SUBJ" "THE WINDOW IS THE FAILURE, NOT THE DOT: accept-py-dot-window.txt carries $MDT_KP KeyPort line(s) and accept-py-member-window.txt carries $MDT_KP1, so one of the two windows holds no statement by the app at all - the typing did not reach it, or the capture was not the app's, and nothing about the dot can be read from here (dot window: $(wc -l < "$OUT/accept-py-dot-window.txt" 2>/dev/null || echo 0) line(s); member window: $(wc -l < "$OUT/accept-py-member-window.txt" 2>/dev/null || echo 0) line(s))"
+elif [ -z "$MDT_PUB" ] || [ -z "$MDT_PUB1" ]; then
+  resn ACCEPT-PY-MEMBER-DOT "$MDT_SUBJ" "no publish line for one of the two requests: the dot window's prefix='' line is '${MDT_PUB:-none}' and the member window's prefix='A' line is '${MDT_PUB1:-none}'. A build without the publish line and a request that never ran read the same here, so this is NO-SIGNAL and not a verdict about what a dot offers (accept-py-dot-window.txt, accept-py-member-window.txt)"
+else
+  MDT_OK=0
+  [ "$MDT_S" = 0 ] && [ "$MDT_POP" = 0 ] && [ "${MDT_J1:-0}" -gt 0 ] && [ "$MDT_POP1" -ge 1 ] && MDT_OK=1
+  res ACCEPT-PY-MEMBER-DOT "$MDT_SUBJ: the dot publishes snippets=$MDT_S (asserted 0) with $MDT_POP popup-pos line(s) carrying items>=1 (asserted 0), and the member prefix publishes jedi=$MDT_J1 (asserted > 0) with $MDT_POP1 such line(s) (asserted >= 1), both in the same document" "$MDT_OK" "dot: $MDT_PUB; member: $MDT_PUB1; accept-py-dot-window.txt accept-py-member-window.txt accept-py-member-dot.png"
+fi
+
+# ---- ACCEPT-PY-OVER-CAP: THE ONE FALLBACK THAT USED TO SAY NOTHING ----
+# PythonLanguage has three paths where jedi is not asked: no runtime, a caret past the 500 KB cap, and an exception.
+# Two of them log the fallback they took; the cap returned to the base language silently, so a Python file past the cap
+# produced a popup of the buffer's own identifiers with no line anywhere saying jedi had not been asked - the same shape
+# on screen as a provider that failed. This row is what makes that path measurable, and its fixture is generated here
+# rather than pushed by hand: a file over the cap, opened through the project's own palette, with the caret moved to the
+# end so the offset the cap is compared against is past it.
+OCT_SUBJ="a Python source past the 500 KB jedi cap says it fell back to the base language instead of going quiet: the file is opened, the caret is moved past the cap, a keystroke lands, and py-complete logs fallback=over-cap"
+python3 - "$OUT/over-cap.py" <<'PYX'
+import sys
+path = sys.argv[1]
+line = "x = 1  # a line of ordinary python, repeated until the file is past the 500 KB jedi cap\n"
+n = 0
+with open(path, "w") as f:
+    while n < 600_000:
+        f.write(line); n += len(line)
+print(n)
+PYX
+OCT_BYTES=$(wc -c < "$OUT/over-cap.py" 2>/dev/null | tr -d ' ')
+adb push "$OUT/over-cap.py" /sdcard/Documents/kpproj/over_cap.py >/dev/null 2>&1
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/over_cap.py >/dev/null 2>&1
+ctrl p; sleep 2; txt "over_cap.py"; sleep 1; key enter; sleep 6
+OCT_STS=$(status stsbig)
+OCT_OPEN=0
+case "$OCT_STS" in *Python*Ln*) OCT_OPEN=1 ;; esac
+OCT_W0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
+adb shell input keycombination $CTRL 123; sleep 1
+txt "A"; sleep 3
+tail -n +$((OCT_W0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-over-cap-window.txt" 2>/dev/null || : > "$OUT/accept-py-over-cap-window.txt"
+OCT_KP=$(grep -c 'KeyPort' "$OUT/accept-py-over-cap-window.txt" 2>/dev/null || true); OCT_KP=${OCT_KP:-0}
+OCT_LINE=$(grep -o 'py-complete fallback=over-cap end=[0-9]* cap=[0-9]*' "$OUT/accept-py-over-cap-window.txt" 2>/dev/null | tail -1)
+OCT_END=$(printf '%s' "$OCT_LINE" | sed -n 's/.*end=\([0-9]*\).*/\1/p')
+OCT_CAP=$(printf '%s' "$OCT_LINE" | sed -n 's/.*cap=\([0-9]*\).*/\1/p')
+shot accept-py-over-cap
+if [ "$OCT_OPEN" != 1 ]; then
+  resn ACCEPT-PY-OVER-CAP "$OCT_SUBJ" "the generated ${OCT_BYTES:-?}-byte fixture did not open as a Python document: status line '${OCT_STS:-none}', so nothing about the cap was measured (the file is at /sdcard/Documents/kpproj/over_cap.py, opened through Ctrl+P)"
+elif [ "$OCT_KP" -eq 0 ]; then
+  resn ACCEPT-PY-OVER-CAP "$OCT_SUBJ" "THE WINDOW IS THE FAILURE, NOT THE CAP: accept-py-over-cap-window.txt carries no KeyPort line, so the keystroke did not reach the app or the capture was not the app's - nothing about the fallback can be read from here"
+elif [ -z "$OCT_LINE" ]; then
+  resn ACCEPT-PY-OVER-CAP "$OCT_SUBJ" "no 'fallback=over-cap' line in the window after the caret was moved past the cap: the window carries $(grep -c 'py-complete' "$OUT/accept-py-over-cap-window.txt" 2>/dev/null || echo 0) py-complete line(s). A build without the line and a caret that never went past the cap read the same here, so this is NO-SIGNAL and not a verdict (status '${OCT_STS:-none}', file ${OCT_BYTES:-?} bytes)"
+else
+  res ACCEPT-PY-OVER-CAP "$OCT_SUBJ: the line names end=$OCT_END against cap=$OCT_CAP, and the file is ${OCT_BYTES:-?} bytes" "$([ "${OCT_END:-0}" -gt "${OCT_CAP:-500000}" ] && echo 1 || echo 0)" "over-cap line: $OCT_LINE; accept-py-over-cap-window.txt; accept-py-over-cap.png"
+fi
+
+# ---- ACCEPT-PY-FUZZY: A SKIPPED LETTER, AND THE PAIR THAT PROVES THE RETRY RAN ----
+# `os.pth` is one letter short of `path`, and jedi's exact call answers it with nothing - so before the retry the popup
+# was empty for a name that is two rows down on the same screen. The retry asks jedi again with its own subsequence
+# matching, but only after an empty exact answer, so the row reads the PAIR: the exact request has to be in the window
+# with items=0, and the fuzzy request has to be in the same window with items>=1. The exact line alone would pass on a
+# build that never asked again; the fuzzy line alone would pass on a build that asked fuzzy first and never exactly.
+PFZ_SUBJ="a skipped letter in a member name is asked again with fuzzy matching: os.pth publishes jedi=0 exactly and then a fuzzy request that publishes members, in the same window"
+PFZ_W0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
+key enter; sleep 1
+txt "os.pth"; sleep 4
+tail -n +$((PFZ_W0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-fuzzy-window.txt" 2>/dev/null || : > "$OUT/accept-py-fuzzy-window.txt"
+PFZ_KP=$(grep -c 'KeyPort' "$OUT/accept-py-fuzzy-window.txt" 2>/dev/null || true); PFZ_KP=${PFZ_KP:-0}
+PFZ_EX=$(grep -o "py-complete jedi items=[0-9]* prefix='pth'" "$OUT/accept-py-fuzzy-window.txt" 2>/dev/null | tail -1)
+PFZ_EXN=$(printf '%s' "$PFZ_EX" | sed -n 's/.*items=\([0-9]*\).*/\1/p')
+PFZ_FZ=$(grep -o "py-complete jedi fuzzy items=[0-9]* prefix='pth'" "$OUT/accept-py-fuzzy-window.txt" 2>/dev/null | tail -1)
+PFZ_FZN=$(printf '%s' "$PFZ_FZ" | sed -n 's/.*items=\([0-9]*\).*/\1/p')
+shot accept-py-fuzzy
+if [ "$PFZ_KP" -eq 0 ]; then
+  resn ACCEPT-PY-FUZZY "$PFZ_SUBJ" "THE WINDOW IS THE FAILURE, NOT THE FUZZY RETRY: accept-py-fuzzy-window.txt carries no KeyPort line, so the typing did not reach the app or the capture was not the app's, and nothing about the retry can be read from here"
+elif [ -z "$PFZ_EX" ]; then
+  resn ACCEPT-PY-FUZZY "$PFZ_SUBJ" "no exact request for prefix='pth' in the window (the window carries $(grep -c 'py-complete' "$OUT/accept-py-fuzzy-window.txt" 2>/dev/null || echo 0) py-complete line(s)), so the row cannot tell a retry that did not run from a request that never happened - NO-SIGNAL rather than a verdict"
+elif [ "${PFZ_EXN:-1}" -ne 0 ]; then
+  res ACCEPT-PY-FUZZY "$PFZ_SUBJ: the exact request for 'pth' returned items=$PFZ_EXN, so there was nothing to retry and this row cannot say anything about the retry" 0 "exact line: $PFZ_EX; accept-py-fuzzy-window.txt"
+elif [ -z "$PFZ_FZ" ]; then
+  res ACCEPT-PY-FUZZY "$PFZ_SUBJ: the exact request for 'pth' returned 0 items and no fuzzy request followed it, so a skipped letter still opens no popup" 0 "exact line: $PFZ_EX; no 'jedi fuzzy' line in the window; accept-py-fuzzy-window.txt accept-py-fuzzy.png"
+else
+  res ACCEPT-PY-FUZZY "$PFZ_SUBJ: the exact request returned items=0 and the fuzzy request that followed returned items=$PFZ_FZN (asserted > 0)" "$([ "${PFZ_FZN:-0}" -gt 0 ] && echo 1 || echo 0)" "exact line: $PFZ_EX; fuzzy line: $PFZ_FZ; accept-py-fuzzy-window.txt accept-py-fuzzy.png"
 fi
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"

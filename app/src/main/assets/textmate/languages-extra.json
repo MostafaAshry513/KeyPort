@@ -69,6 +69,11 @@
    "grammar": "textmate/languages-extra/dockerfile/docker.tmLanguage.json",
    "name": "dockerfile",
    "scopeName": "source.dockerfile"
+  },
+  {
+   "grammar": "textmate/languages-extra/ruby/ruby.tmLanguage.json",
+   "name": "ruby",
+   "scopeName": "source.ruby"
   }
  ]
 }

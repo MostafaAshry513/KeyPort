@@ -1,0 +1,17 @@
+Third-party notices
+===================
+
+TextMate grammars
+-----------------
+Every `*.tmLanguage.json` under `app/src/main/assets/textmate/` is a TextMate grammar vendored from Visual Studio Code,
+unmodified:
+
+  Source:  https://github.com/microsoft/vscode  (the grammar files its language extensions ship under
+           extensions/<language>/syntaxes/, plus the grammars those extensions bundle)
+  License: MIT - https://github.com/microsoft/vscode/blob/main/LICENSE.txt
+
+They are identified by VS Code's own `information_for_contributors` key, which every one of these files carries. A file
+that does not carry it is not from that source and does not belong in this tree without its own entry here.
+
+If a grammar is added from anywhere else, it needs its own entry with its source repository and its license, and a
+grammar whose license is not stated where it is published does not ship.

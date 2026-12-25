@@ -55,6 +55,12 @@ object Syntax {
         "tsx" to "source.ts", "jsx" to "source.js",
         "yaml" to "source.yaml", "yml" to "source.yaml", "toml" to "source.toml",
         "sql" to "source.sql", "dockerfile" to "source.dockerfile",
+        // RUBY WAS IN THE COMMENT TABLE AND NOWHERE ELSE. CommentSyntax has answered "# " for source.ruby since 0068
+        // while the app shipped no grammar for it, so every .rb file opened as plain text - the extension mapped to
+        // nothing and the status line said "no grammar for .rb". The grammar is vendored now and this line is what makes
+        // it reachable. Lua stays out: CommentSyntax answers "-- " for source.lua, but no Lua grammar ships, and mapping
+        // the extension to a scope with no grammar would only change which line the app logs.
+        "rb" to "source.ruby",
         "sh" to "source.shell", "bash" to "source.shell", "zsh" to "source.shell",
     )
 
@@ -205,6 +211,10 @@ object Syntax {
         "source.toml" -> "TOML"
         "source.sql" -> "SQL"
         "source.dockerfile" -> "Dockerfile"
+        // RUBY IS NAMED BY ITS SCOPE, like every other language the table can answer. Without this line a .rb file
+        // with the Ruby grammar loaded and the file coloured read "Plain text, no grammar for .rb" in the status
+        // line - a statement about the file that the same tree contradicts.
+        "source.ruby" -> "Ruby"
         else -> extOf(fileName).let { if (it.isEmpty()) "Plain text" else "Plain text, no grammar for .$it" }
     }
 
