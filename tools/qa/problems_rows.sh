@@ -48,9 +48,9 @@ $ADB logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 
 CTRL=113; SHIFT=59; ALT=57
-ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]}; sleep 1; }
-cshift(){ $ADB shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
-key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
+ctrl(){ local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycombination $CTRL "$k"; sleep 1; }
+cshift(){ local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycombination $CTRL $SHIFT "$k"; sleep 1; }
+key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyevent "$k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 # A DUMP THAT IS PROVEN TO BE THIS ATTEMPT'S. uiautomator writes /sdcard/u.xml and fails without saying so when it cannot
@@ -164,12 +164,16 @@ wait_log() { local pat=$1 secs=${2:-25} end
 # last_step: the newest 'problems step=' line in the log, or empty. The rows judge the newest one, because a step
 # that answered 'pending' and then answered 'at' has one line each and only the second one is the answer.
 last_step() { grep -o 'problems step=.*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1; }
-declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [right]=22 [left]=21 [home]=122 [enter]=66 [f8]=138)
+. "$(dirname "$0")/lib/keycodes.inc.sh"   # keycode_checked(): the one map, instead of a private copy that drifts
+# ksend <sleep> <input-kind> <codes and names...>: the inline sender. A numeric argument is a keycode and
+# passes through; anything else is resolved through keycode_checked, which exits 2 naming a key it cannot
+# resolve instead of letting the word vanish and pressing a different chord.
+ksend() { local slp=$1 kind=$2; shift 2; local out=() a c; for a in "$@"; do case "$a" in [0-9]*) out+=("$a");; *) c=$(keycode_checked "$a") || exit 2; out+=("$c");; esac; done; $ADB shell input "$kind" "${out[@]}"; sleep "$slp"; }
 
 # step_next: press Alt+F8 and return the app's answer line. The app writes one line per press, so the newest line
 # after the press is this press's answer.
-step_next() { $ADB shell input keycombination $ALT ${K[f8]}; sleep 1.2; last_step; }
-step_prev() { $ADB shell input keycombination $ALT $SHIFT ${K[f8]}; sleep 1.2; last_step; }
+step_next() { local k; k=$(keycode_checked f8) || exit 2; $ADB shell input keycombination $ALT "$k"; sleep 1.2; last_step; }
+step_prev() { local k; k=$(keycode_checked f8) || exit 2; $ADB shell input keycombination $ALT $SHIFT "$k"; sleep 1.2; last_step; }
 # checked: press until the app stops saying 'pending', which is the app's own word for 'this file is not checked
 # yet'. Prints "<line>|<presses>"; a non-zero press count means the row waited on the checker, not on a sleep.
 checked() { local i=1 l
@@ -238,7 +242,7 @@ if [ -n "$TABWHY" ]; then
 fi
 ctrl g; sleep 1
 txt "1"; key enter; sleep 2
-$ADB shell input keyevent ${K[home]}; sleep 1
+ksend 1 keyevent home
 shot pstep-caret
 PREWHY=$(caret_is pstep-caret "Ln 1, Col 1")
 if [ -n "$PREWHY" ]; then
@@ -302,7 +306,7 @@ if [ -n "$TABWHY" ]; then
 fi
 ctrl g; sleep 1
 txt "2"; key enter; sleep 2
-$ADB shell input keyevent ${K[home]}; sleep 1
+ksend 1 keyevent home
 shot pclean-before
 BW=$(caret_is pclean-before "Ln 2, Col 1")
 if [ -n "$BW" ]; then

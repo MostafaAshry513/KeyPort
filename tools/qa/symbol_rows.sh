@@ -54,9 +54,9 @@ $ADB logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 
 CTRL=113; SHIFT=59; ALT=57
-ctrl()  { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycombination $CTRL "$k"; sleep 1; }
+ctrl(){ local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycombination $CTRL "$k"; sleep 1; }
 cshift(){ local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycombination $CTRL $SHIFT "$k"; sleep 1; }
-key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
+key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyevent "$k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 # A DUMP THAT IS PROVEN TO BE THIS ATTEMPT'S. uiautomator writes /sdcard/u.xml and fails without saying so when it cannot
@@ -184,7 +184,11 @@ caret_is() { local tag=$1 caret
   [ "$caret" = "$2" ] && return 0
   printf 'status bar read %s' "${caret:-nothing}"; return 1
 }
-declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [right]=22 [left]=21 [home]=122 [enter]=66 [esc]=111)
+. "$(dirname "$0")/lib/keycodes.inc.sh"   # keycode_checked(): the one map, instead of a private copy that drifts
+# ksend <sleep> <input-kind> <codes and names...>: the inline sender. A numeric argument is a keycode and
+# passes through; anything else is resolved through keycode_checked, which exits 2 naming a key it cannot
+# resolve instead of letting the word vanish and pressing a different chord.
+ksend() { local slp=$1 kind=$2; shift 2; local out=() a c; for a in "$@"; do case "$a" in [0-9]*) out+=("$a");; *) c=$(keycode_checked "$a") || exit 2; out+=("$c");; esac; done; $ADB shell input "$kind" "${out[@]}"; sleep "$slp"; }
 
 DIR=/sdcard/Documents/kpproj
 # Two files, so the symbol the row opens is in a file the editor is not already showing: a picker that only searched
@@ -235,12 +239,12 @@ if [ -n "$TABWHY" ]; then
 fi
 ctrl g; sleep 1
 txt "2"; key enter; sleep 2
-$ADB shell input keyevent ${K[home]}; sleep 1
+ksend 1 keyevent home
 texts sym-open >/dev/null 2>&1
 BEFORE=$(status sym-open)
 
 # Ctrl+T: the palette, and the index build it starts.
-$ADB shell input keycombination $CTRL ${K[t]}; sleep 1
+ksend 1 keycombination $CTRL t
 shot sym-palette
 START=$(wait_log 'symbols index start files=' 20); WS=$?
 if [ "$WS" != 0 ]; then
@@ -277,16 +281,16 @@ res SYMBOL-OPEN "Ctrl+T lists the project's definitions and opens the one you na
 # A name the project does not define. Enter must commit no row, no open may be logged, and the caret must stay.
 ctrl g; sleep 1
 txt "3"; key enter; sleep 2
-$ADB shell input keyevent ${K[home]}; sleep 1
+ksend 1 keyevent home
 texts symctl-before >/dev/null 2>&1
 STAY=$(status symctl-before)
 N0=$(opens)
-$ADB shell input keycombination $CTRL ${K[t]}; sleep 2
+ksend 2 keycombination $CTRL t
 txt "zzzznomatch"
 shot symctl-palette
 SHOWN=$(palette_shows symctl-palette "zzzznomatch"); SHOWOK=$?
 key enter; sleep 2
-$ADB shell input keyevent ${K[esc]}
+ksend 0.5 keyevent esc
 sleep 1
 shot symctl-after
 texts symctl-after >/dev/null 2>&1

@@ -18,10 +18,15 @@ adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113; SHIFT=59; ALT=57
-declare -A K=([a]=29 [b]=30 [c]=31 [e]=33 [j]=38 [k]=39 [n]=42 [o]=43 [p]=44 [r]=46 [y]=53 [enter]=66 [esc]=111 [home]=122 [end]=123 [fdel]=112)
-ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
-cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
-key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
+. "$(dirname "$0")/lib/keycodes.inc.sh"   # keycode_checked(): the one map, instead of a private copy that drifts
+# ksend <sleep> <input-kind> <codes and names...>: the inline sender. A numeric argument is a keycode and
+# passes through; anything else is resolved through keycode_checked, which exits 2 naming a key it cannot
+# resolve instead of letting the word vanish and pressing a different chord.
+ksend() { local slp=$1 kind=$2; shift 2; local out=() a c; for a in "$@"; do case "$a" in [0-9]*) out+=("$a");; *) c=$(keycode_checked "$a") || exit 2; out+=("$c");; esac; done; $ADB shell input "$kind" "${out[@]}"; sleep "$slp"; }
+sft()   { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $SHIFT "$k"; sleep 1; }
+ctrl(){ local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycombination $CTRL "$k"; sleep 1; }
+cshift(){ local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycombination $CTRL $SHIFT "$k"; sleep 1; }
+key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyevent "$k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
@@ -130,7 +135,7 @@ OK=0; [ "$CNT" = 1 ] && [ "$SNT" = 1 ] && OK=1
 res T03-COLLIDE "creating an existing name is refused, nothing overwritten" $OK "fa.txt count: $CNT; sentinel content intact: $SNT; toast frame: t03-collide.png"
 
 # T03-NEWFOLDER: Shift+N creates a folder
-focus_tree; adb shell input keycombination $SHIFT ${K[n]}; sleep 1
+focus_tree; sft n
 texts p2 >/dev/null; grep -q 'New folder' "$OUT/p2.xml"; PL=$?
 txt da; key enter; sleep 3
 ON=$(ondisk $D/da)

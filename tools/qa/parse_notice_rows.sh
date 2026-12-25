@@ -54,9 +54,9 @@ $ADB logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 
 CTRL=113; SHIFT=59
-ctrl()  { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycombination $CTRL "$k"; sleep 1; }
+ctrl(){ local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycombination $CTRL "$k"; sleep 1; }
 cshift(){ local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycombination $CTRL $SHIFT "$k"; sleep 1; }
-key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
+key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyevent "$k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 # A DUMP THAT IS PROVEN TO BE THIS ATTEMPT'S. uiautomator writes /sdcard/u.xml and fails without saying so when it cannot
@@ -168,7 +168,11 @@ wait_log() { local pat=$1 secs=${2:-25} end
   return 1; }
 last_status_text() { texts "$1" | grep -iE 'does not parse|No answer|No definition found|No type definition found' | tail -1; }
 problems_count() { texts "$1" | grep -o -m1 -E '[0-9]+ problems?' | head -1; }
-declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [right]=22 [left]=21 [home]=122 [enter]=66 [esc]=111 [f12]=142 [y]=53)
+. "$(dirname "$0")/lib/keycodes.inc.sh"   # keycode_checked(): the one map, instead of a private copy that drifts
+# ksend <sleep> <input-kind> <codes and names...>: the inline sender. A numeric argument is a keycode and
+# passes through; anything else is resolved through keycode_checked, which exits 2 naming a key it cannot
+# resolve instead of letting the word vanish and pressing a different chord.
+ksend() { local slp=$1 kind=$2; shift 2; local out=() a c; for a in "$@"; do case "$a" in [0-9]*) out+=("$a");; *) c=$(keycode_checked "$a") || exit 2; out+=("$c");; esac; done; $ADB shell input "$kind" "${out[@]}"; sleep "$slp"; }
 
 DIR=/sdcard/Documents/kpproj
 # pnbad.py does not parse: line 4 opens a bracket that is never closed, which python's own compile() reports as
@@ -222,7 +226,7 @@ if [ -n "$TABWHY" ]; then
 fi
 ctrl g; sleep 1
 txt "3"; key enter; sleep 2
-$ADB shell input keyevent ${K[home]}; sleep 1
+ksend 1 keyevent home
 shot pn-before
 texts pn-before >/dev/null 2>&1
 PN=$(problems_count pn-before)
@@ -232,7 +236,7 @@ if [ -z "$PN" ]; then
   resn PARSE-NOTICE-CTRL "an empty type-definition answer on a file that parses and carries an ordinary problem still says No definition found" "$WHY"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
-$ADB shell input keycombination $CTRL $SHIFT ${K[y]}; sleep 1     # Ctrl+Shift+Y: type definition
+ksend 1 keycombination $CTRL $SHIFT y   #Ctrl+Shift+Y: type definition
 DEF=$(wait_log 'op=typedef result=empty' 25); W1=$?
 shot pn-after
 texts pn-after >/dev/null 2>&1
@@ -256,11 +260,11 @@ if [ -n "$TABWHY" ]; then
 fi
 ctrl g; sleep 1
 txt "3"; key enter; sleep 2
-$ADB shell input keyevent ${K[home]}; sleep 1
+ksend 1 keyevent home
 shot pnctl-before
 texts pnctl-before >/dev/null 2>&1
 CT=$(problems_count pnctl-before)
-$ADB shell input keycombination $CTRL $SHIFT ${K[y]}; sleep 1
+ksend 1 keycombination $CTRL $SHIFT y
 DEF2=$(wait_log 'op=typedef result=empty' 25); W2=$?
 shot pnctl-after
 texts pnctl-after >/dev/null 2>&1
