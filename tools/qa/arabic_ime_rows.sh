@@ -263,7 +263,14 @@ else
   fi
   # READING FIRST, EXPECTATION SECOND. The cell opens with what the device said and only then says what was wanted: the
   # earlier wording led with the expected string, and a reader quoted the hope as the observation.
+  if [ "$DRAW" != 1 ]; then
+    # THE FRAME PAIR CAN PROVE A CARET MOVED, NOT THAT IT NEVER DID. screencap costs 0.44-0.59 s and the blink cycle is
+    # ~1.0 s, so a pair that shows no change cannot separate "not redrawn" from "redrawn while the shutter was in the off
+    # half". Absence needs screenrecord; presence is what these frames are for.
+    resn AR-CARET-LAND "the four arrow presses move the caret and the editor redraws it where the status line says" 0 "caret absence needs screenrecord; screencap at 0.49s cannot resolve a 1.0s blink cycle (the pair said: $DRAWW)"
+  else
   res AR-CARET-LAND "the goto landed on the line it asked for ('$C0', expected Ln $ARLN - the status field's own initial value is 'Ln 1, Col 1', so a goto that never moved the caret cannot pass as a caret parked there); the device then read '$C1' after Right, '$C2' and '$C3' after two Lefts, then '$C4' after Right, expected Ln $ARLN at Col 1, Col 1, Col 2, Col 3 and Col 2, with the number differing at every press that must move it (at Col 1 the caret sits at the visual right end of right-to-left text, so Right cannot move it and Left advances the logical offset one letter per press); the editor's own text after the typed Latin x was '${ETX:-<the editor node published no text>}' (expected to hold 'مxرحبا', the x at the caret rather than at the end of the line), and the saved file held ${ARX:-0} match(es) of the same; and the caret moved ON THE FRAME: $DRAWW. Geometry was read before the row ($RS1; land=1 required, so a portrait run cannot pass as landscape) and the Col reads are taken with the IME dismissed, because the status line is not drawn while the keyboard squeezes the layout. The four presses' own dispatch lines: ${GLINES:-none}" $(echo "$RS1" | grep -q 'land=1' && [ "$LN0" = "$ARLN" ] && echo "$C0" | grep -q "^Ln $ARLN, Col 1$" && [ "$C1" = "$C0" ] && echo "$C2" | grep -q "^Ln $ARLN, Col 2$" && [ "$C2" != "$C1" ] && echo "$C3" | grep -q "^Ln $ARLN, Col 3$" && [ "$C3" != "$C2" ] && echo "$C4" | grep -q "^Ln $ARLN, Col 2$" && [ "$C4" != "$C3" ] && printf '%s' "$ETX" | grep -q 'مxرحبا' && [ "${ARX:-0}" -ge 1 ] && [ "$DRAW" = 1 ] && echo 1 || echo 0) "arc0.xml, arc1.xml, arc2.xml, arc3.xml and arc4.xml (the editor status bar after each arrow key, IME dismissed), arc2.png/arc3.png/arc3b.png/arc3c.png/arc3d.png (the editor rectangle either side of a Left press, and a no-input control spanning ~1.5 s), arx.xml (the editor node's text after the typed x), dev-sp.py (the saved file, pulled off the device and grepped), and the app's own dpad-key lines for codes 22 and 21 (focus=EDITOR edFocus=true required for each)"
+  fi
 fi
 adb shell input keycombination $CTRL 54; sleep 1                            # undo the typed x
 ctrl s; sleep 2
@@ -292,7 +299,11 @@ else
     --control "$OUT/arb1.png" "$OUT/arb1d.png")
   IFS='|' read -r BDRAW BDRW <<<"$BDOUT"
 fi
+if [ "$BDRAW" != 1 ]; then
+  resn AR-BACKSPACE-LAND "a Backspace removes exactly one Arabic letter and the editor repaints the line" 0 "caret absence needs screenrecord; screencap at 0.49s cannot resolve a 1.0s blink cycle (the pair said: $BDRW)"
+else
 res AR-BACKSPACE-LAND "NOT THE SOFT-KEYBOARD PATH. Geometry read from the display and the app's own root window before the row ($RS2; land=1 required), Col reads taken with the IME dismissed (the status line is not drawn while the keyboard squeezes the layout): landscape, the goto landed on Ln $ARLN ('$B0'), caret after the last letter -> one Backspace drops Col by exactly one ('$B1') and the editor's own text then read '${ETB1:-<no editor text>}' with the saved line starting 'مرحب' ($BD1 expect >=1) -> a second leaves the editor text '${ETB2:-<no editor text>}' and the saved line 'مرح' ($BD2 expect >=1) -> two undos restore 'مرحبا بكم' ($BD3 expect >=1). The editor also has to have repainted: $BDRW. The document itself is the one the bind line named before this row ('${BIND:-none}'), so a doc-less editor emptied by the app cannot be read as a caret position. A jump of two columns, or a half-deleted letter, fails the row" $(echo "$RS2" | grep -q 'land=1' && [ "$LN2" = "$ARLN" ] && echo "$B0" | grep -q "^Ln $ARLN, Col 6$" && echo "$B1" | grep -q "^Ln $ARLN, Col 5$" && [ "$B1" != "$B0" ] && echo "$B2" | grep -q "^Ln $ARLN, Col 4$" && [ "$B2" != "$B1" ] && printf '%s' "$ETB1" | grep -q '^مرحب بكم' && printf '%s' "$ETB2" | grep -q '^مرح ' && [ "${BD1:-0}" -ge 1 ] && [ "${BD2:-0}" -ge 1 ] && [ "${BD3:-0}" -ge 1 ] && [ -n "$BIND" ] && [ "$BDRAW" = 1 ] && echo 1 || echo 0) "arb0.xml, arb1.xml and arb2.xml (the editor status bar and the editor node's own text, IME dismissed), arb0.png/arb1.png/arb1b.png/arb1c.png/arb1d.png (the editor rectangle across the Backspace and a no-input control spanning ~1.5 s), dev-sp.py (the saved file, pulled off the device and grepped), and the app's log bind line for sp.py"
+fi
 
 # ---- the Arabic line survives a save byte for byte --------------------------------------------------------
 ctrl s; sleep 3

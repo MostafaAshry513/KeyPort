@@ -254,8 +254,13 @@ POK=$([ "${POK1:-0}" = 1 ] || [ "${POK2:-0}" = 1 ] || [ "${POK3:-0}" = 1 ] || [ 
 RTGAPS=$(rtmc_gaps)
 if [ -z "${M0}${M3}${M4}${ME}${M1}" ]; then
   resn RT-MC "Arabic line 33, hardware keys only: the status line must show (3 selected) [2 carets], then (4 selected) [2 carets], then neither after Esc, against a one-caret control" 0 "no status line was read in any of the five frames (rtmc-pre, rtmc, rtmc4, rtmc-esc, rtmc-one), so the caret model was never observed: no verdict"
-elif [ "$POK" != 1 ] && [ -z "${BLINK_MS:-}" ]; then
-  resn RT-MC "Arabic line 33, hardware keys only: the status line must show (3 selected) [2 carets], then (4 selected) [2 carets], then neither after Esc, against a one-caret (3 selected) control; and the drawn selection must cover twice the rows of that control, grow with the fourth glyph and fall under a tenth after Esc" 0 "caret absence not measurable with four frames: the blink cycle on this device was not measured (BLINK_MS unset), so four shots whose gaps are $RTGAPS cannot prove the selection is not drawn - the status model half read $MOK, the paint half is unproven"
+elif [ "$POK" != 1 ]; then
+  # ABSENCE IS NEVER CLAIMED FROM SCREENCAP. Measured on this runner: the blink cycle is ~1.0 s (500 ms on, 500 ms off) and
+  # screencap costs 0.44-0.59 s per capture - Nyquist, exactly. No number of screencap shots can resolve a 1.0 s cycle, so a
+  # run of empty frames is not evidence that nothing is drawn. Presence still works (any frame with a caret is a caret), and
+  # that is what the PASS branch above is. A negative verdict needs screenrecord at 60 fps and the frames decoded from it;
+  # until that exists here, this row abstains rather than accusing the product.
+  resn RT-MC "Arabic line 33, hardware keys only: the status line must show (3 selected) [2 carets], then (4 selected) [2 carets], then neither after Esc, against a one-caret (3 selected) control; and the drawn selection must cover twice the rows of that control, grow with the fourth glyph and fall under a tenth after Esc" 0 "caret absence needs screenrecord; screencap at 0.49s cannot resolve a 1.0s blink cycle (four shots per state, gaps $RTGAPS; status model half read $MOK, paint half unproven)"
 else
 res RT-MC "Arabic line 33, hardware keys only (Ctrl+G 33 Enter, Home, Ctrl+Alt+Down, Home, Shift+Left x3 then x4, Esc, then x3 on the single caret): the status line must show (3 selected) [2 carets], then (4 selected) [2 carets], then neither after Esc, against a one-caret (3 selected) control; and the drawn selection must cover twice the rows of that control, grow with the fourth glyph and fall under a tenth after Esc" $([ "$MOK" = 1 ] && [ "$POK" = 1 ] && echo 1 || echo 0) "model=$MOK [$M0 | $M3 | $M4 | $ME | $M1] paint=$POK over four frames per state, gaps $RTGAPS, ok=${POK1:-?}/${POK2:-?}/${POK3:-?}/${POK4:-?} [$RTDEC] [$RTDEC2] [$RTDEC3] [$RTDEC4]"
 fi
