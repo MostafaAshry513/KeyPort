@@ -26,6 +26,7 @@ import argparse
 import glob
 import os
 import re
+import subprocess
 import sys
 
 # An assignment is a name followed by = (or +=), a name after declare/local/export/readonly/typeset/read/for/mapfile/
@@ -230,11 +231,20 @@ def reads(text):
     return out
 
 
+def population(scripts_dir):
+    """The scripts this check JUDGES: the top-level *.sh, and never a lib.
+
+    ONE FUNCTION FOR THE GUARD, THE SCAN AND THE PRINTED COUNT. They were three separate globs and they disagreed: the
+    empty-population guard recursed (`**/*.sh`) while scan() and the printed count read the top level, so a tree whose
+    scripts sat one directory down passed the guard and then printed "scanned 0 scripts ... 0 hits" - a green over a
+    population it had not read, from the check a caller trusts to say a patch added no unassigned read.
+    """
+    return sorted(p for p in glob.glob(os.path.join(scripts_dir, '*.sh')) if not p.endswith('.inc.sh'))
+
+
 def scan(scripts_dir, env_names):
     hits = []
-    for path in sorted(glob.glob(os.path.join(scripts_dir, '*.sh'))):
-        if path.endswith('.inc.sh'):
-            continue
+    for path in population(scripts_dir):
         files = closure(path)
         closure_text = '\n'.join(open(p, errors='ignore').read() for p in files)
         assigned = assigned_names(closure_text) | assigned_by_setters(
@@ -365,6 +375,20 @@ def self_test():
     d = fixture({'lib/a.inc.sh': 'K=1\n', 'other.sh': 'K=2\n', 's.sh': '. "$(dirname "$0")/lib/a.inc.sh"\necho "$K"\n'})
     cases.append(('a name the closure assigns gets no note', '', half_adopted('K', closure(os.path.join(d, 's.sh')), assignment_index(d))))
 
+    # 17. THE GUARD AND THE POPULATION ARE ONE SET NOW. The guard recursed and the scan did not, so a tree whose
+    # scripts sat one directory down passed the guard and then printed "scanned 0 scripts ... 0 hits" with exit 0: a
+    # green over a population it had not read, from the check a caller trusts to say a patch added no unassigned read.
+    d = fixture({'nested/s.sh': 'echo "$NOTHING_ASSIGNS_ME"\n'})
+    proc = subprocess.run([sys.executable, os.path.abspath(__file__), '--scripts', d],
+                          capture_output=True, text=True)
+    cases.append(('a tree whose scripts are one directory down is "could not look", not a clean zero',
+                  (2, True), (proc.returncode, 'could not look' in proc.stderr and 'scanned 0' not in proc.stdout)))
+    d2 = fixture({'s.sh': 'echo "$NOTHING_ASSIGNS_ME"\n'})
+    proc2 = subprocess.run([sys.executable, os.path.abspath(__file__), '--scripts', d2],
+                           capture_output=True, text=True)
+    cases.append(('and the population it prints is the set it judged',
+                  (1, True), (proc2.returncode, 'scanned 1 scripts' in proc2.stdout)))
+
     bad = 0
     for desc, want, got in cases:
         if want != got:
@@ -405,7 +429,8 @@ def main():
     if a.self_test:
         return self_test()
     enter_tree()
-    if not glob.glob(os.path.join(a.scripts, '**', '*.sh'), recursive=True):
+    scripts = population(a.scripts)
+    if not scripts:
         print('could not look: no scripts under %s - an empty population is not a clean one, and this is the check a '
               'caller trusts to say a patch added no unassigned read' % a.scripts, file=sys.stderr)
         return 2
@@ -429,8 +454,7 @@ def main():
     # is used, so the count of them is the size of the hole this check exists to close; it goes to 0 or it stays visible.
     real = [k for k, line in baseline.items() if 'real:' in line]
     print('scanned %d scripts under %s; %d hit(s), %d in the baseline (%d real), %d new, %d stale'
-          % (len(glob.glob(os.path.join(a.scripts, '*.sh'))) - len(glob.glob(os.path.join(a.scripts, '*.inc.sh'))),
-             a.scripts, len(hits), len(baseline), len(real), len(new), len(stale)))
+          % (len(scripts), a.scripts, len(hits), len(baseline), len(real), len(new), len(stale)))
     return 1 if (new or stale) else 0
 
 
