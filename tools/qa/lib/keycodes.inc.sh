@@ -9,7 +9,7 @@
 #
 # THE NUMBERS ARE ANDROID'S KeyEvent codes. A chord's FINAL key is one of these; the modifiers are named separately
 # (ctrl 113, shift 59, alt 57) because `input keycombination` takes them as arguments, not as parts of the code.
-declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [0]=7 [1]=8 [2]=9 [3]=10 [4]=11 [5]=12 [6]=13 [7]=14 [8]=15 [9]=16 [up]=19 [down]=20)
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [back]=4 [equals]=70 [minus]=69 [bsl]=73 [0]=7 [1]=8 [2]=9 [3]=10 [4]=11 [5]=12 [6]=13 [7]=14 [8]=15 [9]=16 [up]=19 [down]=20)
 
 # keycode_of: the final key of a chord -> its keyevent code, or nothing (and a non-zero return) when this map cannot
 # name it. Letters are KEYCODE_A..Z (29..54), function keys KEYCODE_F1..F12 (131..142), and the rest are spelled out.
@@ -26,7 +26,7 @@ keycode_of() { # final key of a chord -> the keyevent code, or nothing
     f[1-9]) n=${k#f}; printf '%s' $(( 131 + n - 1 )) ;;
     f1[0-2]) n=${k#f}; printf '%s' $(( 131 + n - 1 )) ;;
     tab) printf '61' ;;
-    escape) printf '111' ;;
+    escape|esc) printf '111' ;;   # both spellings: the rows press Escape with `key esc` and the chords name it escape
     space) printf '62' ;;
     end) printf '123' ;;   # KEYCODE_MOVE_END, the key a Ctrl+End chord sends
     enter) printf '66' ;;
@@ -51,6 +51,13 @@ keycode_of() { # final key of a chord -> the keyevent code, or nothing
     ',') printf '55' ;;
     '/') printf '76' ;;
     '`') printf '68' ;;
-    *) return 1 ;;
+    *)
+      # THE MAP IS THE DATA AND THIS CASE IS THE LOGIC, so a name that is in the map is a name this function answers.
+      # Before this, `key esc` failed while K[esc]=111 sat in the same file: the case knew `escape`, the map knew `esc`,
+      # and a leg that pressed Escape aborted with "keycode_of knows 49 names and none is that" while one of those names
+      # was exactly what it asked for. A second table beside this one has now cost four legs, so the map answers first
+      # and the case only computes what a table cannot hold.
+      if [ -n "${K[$k]:-}" ]; then printf '%s' "${K[$k]}"; return 0; fi
+      return 1 ;;
   esac
 }

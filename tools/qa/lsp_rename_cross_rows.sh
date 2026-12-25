@@ -101,6 +101,7 @@ trap 'abstain_the_rest $?' EXIT
 stamp_provenance || true
 anr_suppress "$OUT" setup || true
 . "$(dirname "$0")/lib/ready.inc.sh"       # fresh(): the cold start, in the one place that owns it
+. "$(dirname "$0")/lib/keycodes.inc.sh"      # keycode_of: the one map. Without this line the helpers below called a function that did not exist and the leg died on its first chord.
 $ADB wait-for-device
 $ADB logcat -c
 $ADB logcat -v threadtime > "$OUT/logcat-full.txt" &
@@ -127,9 +128,9 @@ adb_input() { # adb_input <label> <input words...>
       exit 2 ;;
   esac
 }
-ctrl()  { local k; k=$(keycode_of "$1") || { echo "harness: ctrl() cannot resolve the chord's final key '$1' - keycode_of knows ${#K[@]} names and none is that; a chord this cannot name is a refusal, not a no-op" >&2; exit 2; }; adb_input "ctrl $1" input keycombination "$CTRL" "$k"; sleep 1; }
-cshift(){ local k; k=$(keycode_of "$1") || { echo "harness: cshift() cannot resolve the chord's final key '$1' - keycode_of knows ${#K[@]} names and none is that; a chord this cannot name is a refusal, not a no-op" >&2; exit 2; }; adb_input "cshift $1" input keycombination "$CTRL" "$SHIFT" "$k"; sleep 1; }
-key()   { local _k; _k=$(keycode_of "$1") || { echo "harness: key() cannot resolve '$1' - keycode_of knows ${#K[@]} names and none is that; a key that resolves to nothing presses nothing" >&2; exit 2; }; adb_input "key $1" input keyevent "$_k"; sleep 0.6; }
+ctrl()  { local k; k=$(keycode_of "$1") || { echo "harness: ctrl() cannot resolve the chord's final key '$1' - the map in lib/keycodes.inc.sh answers ${#K[@]} names and none of them is that; a chord this cannot name is a refusal, not a no-op" >&2; exit 2; }; adb_input "ctrl $1" input keycombination "$CTRL" "$k"; sleep 1; }
+cshift(){ local k; k=$(keycode_of "$1") || { echo "harness: cshift() cannot resolve the chord's final key '$1' - the map in lib/keycodes.inc.sh answers ${#K[@]} names and none of them is that; a chord this cannot name is a refusal, not a no-op" >&2; exit 2; }; adb_input "cshift $1" input keycombination "$CTRL" "$SHIFT" "$k"; sleep 1; }
+key()   { local _k; _k=$(keycode_of "$1") || { echo "harness: key() cannot resolve '$1' - the map in lib/keycodes.inc.sh answers ${#K[@]} names and none of them is that; a key that resolves to nothing presses nothing" >&2; exit 2; }; adb_input "key $1" input keyevent "$_k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 # A DUMP THAT IS PROVEN TO BE THIS ATTEMPT'S. uiautomator writes /sdcard/u.xml and fails without saying so when it cannot
@@ -232,7 +233,6 @@ md5()   { md5sum "$OUT/$1" | cut -d' ' -f1; }
 # empty and `input keyevent ""` sends nothing at all. That is why four runs never left line 1: Ctrl+G opened the go-to-line
 # field, "3" went into it, and `key enter` pressed nothing, so the field stayed open and the caret never moved. A key that
 # resolves to nothing is the same defect as a wrong keycode - it just fails quieter.
-declare -A K=([right]=22 [left]=21 [enter]=66 [esc]=111 [home]=122 [tab]=61 [del]=67 [space]=62 [back]=4 [a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54)
 
 # ===== THE CARET WALK AND THE ASSERTIONS BUILT ON IT, IN ONE PLACE =====
 # THREE ROWS NEED THE SAME FOUR STEPS AND TWO OF THEM STILL HAD THEM WRONG. Ctrl+G to line 3, Home, six unshifted Rights
