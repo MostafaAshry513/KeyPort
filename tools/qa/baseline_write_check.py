@@ -148,9 +148,11 @@ def self_test():
         print('%-58s got %-3s want %-3s %s' % (name, got, want, 'ok' if ok else 'RED'))
         failed += 0 if ok else 1
     # The real baseline files must be untouched by this self-test: it writes only under its own temp directory.
-    print('%-58s %s' % ('the fixture ran outside tools/qa',
-                        'ok' if os.path.abspath(d) != os.path.abspath(HERE) else 'RED'))
-    failed += 0 if os.path.abspath(d) != os.path.abspath(HERE) else 1
+    # ASKED ONCE. The same comparison was written twice - once for the word printed and once for the count that decides
+    # the exit - so flipping either left the other doing the work and the negation was invisible.
+    outside = os.path.abspath(d) != os.path.abspath(HERE)
+    print('%-58s %s' % ('the fixture ran outside tools/qa', 'ok' if outside else 'RED'))
+    failed += 0 if outside else 1
     print('baseline write self-test: %d case(s) failed' % failed)
     return 0 if failed == 0 else 2
 
