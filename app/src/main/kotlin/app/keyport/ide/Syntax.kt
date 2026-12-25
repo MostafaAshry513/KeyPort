@@ -138,6 +138,27 @@ object Syntax {
         return extToScope.entries.firstOrNull { it.value == s }?.key ?: s.substringAfterLast('.')
     }
 
+    /**
+     * CONFIG FILES THE APP HAS NO GRAMMAR FOR, COLOURED BY THE CLOSEST ONE IT DOES. A Python developer opens .ini, .cfg,
+     * .conf, .gitconfig, .editorconfig and .env far more often than they open a theme picker, and every one of them
+     * opened grey: no grammar ships for INI or dotenv, so the extension table answered nothing. INI is TOML's ancestor -
+     * [section], key = value, # comments are all INI - so the TOML grammar colours these files rather than leaving them
+     * flat, the same trade .tsx makes with the TypeScript grammar. A dotenv file is shell assignment syntax with #
+     * comments, so it takes the shell grammar.
+     *
+     * WHAT THIS DELIBERATELY DOES NOT DO. A format whose grammar the app does not ship and which is not close to one it
+     * does - a Makefile, a .npmrc, a .babelrc - stays without a language. Colouring a Makefile with the shell grammar
+     * would be worse than grey: it would paint targets as commands and mislead the reader.
+     */
+    private val CONFIG_BY_NAME = mapOf(
+        ".gitconfig" to "source.toml", ".gitmodules" to "source.toml", ".editorconfig" to "source.toml",
+        ".env" to "source.shell",
+    )
+    private val CONFIG_BY_EXT = mapOf(
+        "ini" to "source.toml", "cfg" to "source.toml", "conf" to "source.toml", "service" to "source.toml",
+        "env" to "source.shell",
+    )
+
     /** Shell scripts that are names rather than extensions. Lower case only: scopeFor compares the name as it arrives. */
     private val SHELL_DOTFILES = setOf(
         ".bashrc", ".bash_profile", ".bash_login", ".bash_logout", ".bash_aliases",
@@ -151,8 +172,9 @@ object Syntax {
         // .profile and .zshrc, which a reader edits far more often than runs, opened with no language while a .sh file
         // next to them was coloured. These take the shell grammar by name, the same way Dockerfile and Cargo.lock do.
         if (fileName in SHELL_DOTFILES) return "source.shell"
+        CONFIG_BY_NAME[fileName]?.let { return it }
         val ext = fileName.substringAfterLast('.', "").lowercase()
-        return extToScope[ext]
+        return extToScope[ext] ?: CONFIG_BY_EXT[ext]
     }
 
     /** The extension the status line can name, or "" when the name has none: a dotfile is a name, not an extension. */
