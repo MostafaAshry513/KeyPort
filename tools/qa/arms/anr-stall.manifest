@@ -218,3 +218,4 @@ unused const ANRREAD                     -                                  | th
 unused const R8NB                        -                                  | the R08 device-copy count: the R08 rows live in the monolith and this cell does not run them
 unused const R8SEEN                      -                                  | an R08 row-local reading inside a row this cell does not run
 unused const ANR_SEEN                    -                                  | an R01B row-local reading inside a row this cell does not run
+unused const TAPSET                     -                                  | the F10 wrap rows' own reading of the palette tap (0 = the Settings row was found and tapped, 1 = the palette was read and carried no Settings row); it is a value inside a row this cell does not run, and the cell's own taps read their status where they use it

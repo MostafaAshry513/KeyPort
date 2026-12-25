@@ -1884,7 +1884,7 @@ fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 1; txt "wrapcheck"; s
 # Both states are in the app's own Settings overlay - "Word wrap" renders ON/OFF and "Font size" renders the number - so
 # the rows read what the app says about itself. There is no logcat line for either: no Kotlin source emits one, and a
 # marker added to product code so a test could read it would make the row a lie.
-tapt f10_a '^Settings$'; sleep 2; texts s97w >/dev/null; W1=$(setting_value s97w "Word wrap"); key esc; sleep 1
+TAPSET=0; tapt f10_a '^Settings$' || TAPSET=$?; sleep 2; texts s97w >/dev/null; W1=$(setting_value s97w "Word wrap"); key esc; sleep 1
 alt z; sleep 1; tapt f10_b '^Settings$'; sleep 2; texts s97w2 >/dev/null; W2=$(setting_value s97w2 "Word wrap"); key esc; sleep 1
 # THE SAME RULE AS F10-FONT ONE LINE BELOW IT: an overlay that gave no word-wrap state is a row that could not look,
 # not a wrap that did not toggle. The old expression redded for an empty reading, so a Settings overlay that did not open
@@ -1897,7 +1897,14 @@ f10_wrap_ok() { # $1 wrap state before Alt+Z, $2 after -> 1 flipped, 0 did not, 
 }
 WV=$(f10_wrap_ok "$W1" "$W2")
 if [ "$WV" = 2 ]; then
-  resn F10-WRAP "Alt+Z toggles word wrap: Settings shows it flipping" "the Settings overlay gave no word-wrap state to compare ('${W1:-none}' before Alt+Z, '${W2:-none}' after), so this row cannot say what the chord did; it opened the overlay twice, so one that did not open and one without a Word wrap line both land here"
+  # THE TAP'S OWN STATUS, because "no state to compare" has two causes and they send a reader to different places: the
+  # palette carried no Settings row, or the overlay opened and showed no word-wrap state.
+  if [ "${TAPSET:-0}" = 1 ]; then
+    _w10="the palette was read and carried no 'Settings' row, so the Settings overlay was never opened"
+  else
+    _w10="the Settings overlay opened and gave no word-wrap state to compare ('${W1:-none}' before Alt+Z, '${W2:-none}' after)"
+  fi
+  resn F10-WRAP "Alt+Z toggles word wrap: Settings shows it flipping" "${_w10}, so this row cannot say what the chord did"
 elif [ "$WV" = 0 ]; then
   res F10-WRAP "Alt+Z toggles word wrap: Settings shows it flipping ('${W1}' -> '${W2}')" 0 "Word wrap in Settings: '${W1}' -> '${W2}', the same state on both sides of Alt+Z"
 else

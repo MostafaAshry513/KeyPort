@@ -138,6 +138,11 @@ elif [ "$FSTATE" != "LF" ]; then
   resn F19-LF "not reached: the LF fixture was not open in the editor before the palette opened (status line state '$FSTATE'; expect 'LF', got NOFILE if a position but no encoding, which is the empty start screen, NOSTATUS if the editor was not showing, or DUMPFAIL if the dump itself could not be certified ($DUMPWHY); open retries: $FRETRY${FOPEN:+; the picker tapped lfonly.txt and the editor showed no status line after it, so the app was asked for the file and did not open it - R01-SAF-OPEN carries that as a FAIL})" "e19f.xml e19p.xml"
 elif [ "$TAPOK" = 2 ]; then
   resn F19-LF "not reached: the palette dump could not be certified, so the tap was never attempted ($(dump_reason))" "e19p.xml"
+elif [ "$TAPOK" = 1 ]; then
+  # THE PALETTE WAS READ AND THE ROW WAS NOT IN IT. rc 2 above is "the screen could not be read"; this is "the screen was
+  # read and does not carry the command", and the two send a reader to different places - the dump, or the palette's
+  # contents. They were the same verdict until 2026-12-25: a missing menu entry fell through to the product failure below.
+  resn F19-LF "not reached: the palette was read and carried no 'Edit: Line Endings -> CRLF' row, so the tap had nothing to hit (e19p.xml)" "e19p.xml"
 elif [ "$DUMPT" = 1 ]; then
   resn F19-LF "not reached: the dump after the palette tap could not be certified ($(dump_reason))" "e19t.xml"
 elif [ "$EOLA" != "CRLF" ]; then
@@ -163,6 +168,8 @@ elif [ "$FSTATE2" != "CRLF" ]; then
   resn F19-CRLF "not reached: the CRLF fixture was not open in the editor before the palette opened (status line state '$FSTATE2'; expect 'CRLF', got NOFILE if a position but no encoding, which is the empty start screen, NOSTATUS if the editor was not showing, or DUMPFAIL if the dump itself could not be certified ($DUMPWHY); open retries: $FRETRY2${FOPEN2:+; the picker tapped crlfr.txt and the editor showed no status line after it, so the app was asked for the file and did not open it - R01-SAF-OPEN carries that as a FAIL})" "e19f2.xml e19p2.xml"
 elif [ "$TAPOK2" = 2 ]; then
   resn F19-CRLF "not reached: the palette dump could not be certified, so the tap was never attempted ($(dump_reason))" "e19p2.xml"
+elif [ "$TAPOK2" = 1 ]; then
+  resn F19-CRLF "not reached: the palette was read and carried no 'Edit: Line Endings -> LF' row, so the tap had nothing to hit (e19p2.xml)" "e19p2.xml"
 elif [ "$DUMPT2" = 1 ]; then
   resn F19-CRLF "not reached: the dump after the palette tap could not be certified ($(dump_reason))" "e19t2.xml"
 elif [ "$EOLA2" != "LF" ]; then
