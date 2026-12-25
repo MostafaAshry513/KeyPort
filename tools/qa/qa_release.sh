@@ -31,13 +31,14 @@ if [ "$ENV" = phys ]; then LBL="PHYS($ABIS sdk$SDK)"; else LBL="EMU($ABIS sdk$SD
 echo "device: $LBL" | tee "$OUT/device.txt"
 adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" & LCPID=$!
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump_to(): the certified dump_to without printing. The private body this replaces ran
+# the same two commands with no retry, no freshness proof and no recorded reason; the file itself is what callers read.
 txt() { adb shell "input text '${1// /%s}'"; sleep 0.8; }
 kc() { adb shell input keycombination "$@"; sleep 0.9; }
 alive() { adb shell pidof $PKG >/dev/null; }
 
 boot() { adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/null
-  for i in $(seq 1 40); do sleep 1; dump boot; grep -qE 'Ln [0-9]+, Col|Start typing' "$OUT/boot.xml" && return 0; done; return 1; }
+  for i in $(seq 1 40); do sleep 1; dump_to boot; grep -qE 'Ln [0-9]+, Col|Start typing' "$OUT/boot.xml" && return 0; done; return 1; }
 # ---- BACKUP: before any install that could replace data, copy the app's private files off the device (debuggable build: run-as)
 backup() { adb exec-out run-as $PKG tar cf - files shared_prefs 2>/dev/null > "$OUT/backup-$1.tar"; echo "$(wc -c < "$OUT/backup-$1.tar") bytes"; }
 # ---- 2 FRESH INSTALL (only when the device has no KeyPort data, or the emulator): uninstall is skipped on phys unless FRESH_OK=1
@@ -55,7 +56,7 @@ if [ -n "$OLD" ] && [ -f "$OLD" ]; then
   adb install -r -t "$OLD" >/dev/null 2>&1 || adb install -r -t -d "$OLD" 2>&1 | tail -1
   boot
   kc 113 42; sleep 1                                                # Ctrl+N
-  for i in $(seq 1 15); do dump upg_wait >/dev/null; grep -qE 'Ln [0-9]+, Col' "$OUT/upg_wait.xml" && break; sleep 1; done; sleep 1
+  for i in $(seq 1 15); do dump_to upg_wait >/dev/null; grep -qE 'Ln [0-9]+, Col' "$OUT/upg_wait.xml" && break; sleep 1; done; sleep 1
   txt "UPG_MARK_123"; sleep 1                                       # unsaved text, typed once the new editor has focus
   adb shell input keyevent 3; sleep 3                              # HOME: onPause saves the hot copy
   adb shell run-as $PKG sh -c "'echo {\\\"upgrade_probe\\\":1} > files/upgrade_probe.txt'" 2>/dev/null
@@ -63,7 +64,7 @@ if [ -n "$OLD" ] && [ -f "$OLD" ]; then
   backup pre-upgrade > "$OUT/backup-size.txt"; adb shell am force-stop $PKG
   o=$(adb install -r -t "$NEW" 2>&1 | tail -1); echo "$o" > "$OUT/upgrade-install.txt"
   if echo "$o" | grep -q Success; then
-    boot; sleep 2; dump R-UPG-after; shot R-UPG-after
+    boot; sleep 2; dump_to R-UPG-after; shot R-UPG-after
     p=$(adb shell run-as $PKG cat files/upgrade_probe.txt 2>/dev/null | grep -c upgrade_probe)
     [ "$p" -ge 1 ] && r R-UPG1 "in-place upgrade keeps app files/settings (probe file survived)" PASS "install: $o" || r R-UPG1 "in-place upgrade keeps app files" FAIL "probe file gone after install -r"
     grep -q 'UPG_MARK_123' "$OUT/R-UPG-after.xml" && r R-UPG2 "unsaved text restored after upgrade" PASS "UPG_MARK_123 in dump" || r R-UPG2 "unsaved text restored after upgrade" FAIL "UPG_MARK_123 not in the dump (see R-UPG-after.png and backup-pre-upgrade.tar)"
@@ -84,10 +85,10 @@ if [ -n "$REL" ] && [ -f "$REL" ]; then
 fi
 # ---- 4 ARMv7 RUNTIME (shell, python, guest)
 if echo "$ABIS" | grep -q armeabi-v7a && ! echo "$ABIS" | grep -q arm64; then
-  boot; kc 113 68; sleep 6; adb shell input text 'echo%sARMV7%s$0%s$%28uname%s-m%29'; adb shell input keyevent 66; sleep 3; dump R-ARM-shell; shot R-ARM-shell
+  boot; kc 113 68; sleep 6; adb shell input text 'echo%sARMV7%s$0%s$%28uname%s-m%29'; adb shell input keyevent 66; sleep 3; dump_to R-ARM-shell; shot R-ARM-shell
   grep -q 'ARMV7' "$OUT/R-ARM-shell.xml" && r R-ARM1 "ARMv7 shell prompt runs (busybox ash)" PASS "ARMV7 echo in the terminal dump" || r R-ARM1 "ARMv7 shell prompt runs" FAIL "no ARMV7 echo visible; see R-ARM-shell.png"
   grep -qE 'UnsatisfiedLinkError|libbusybox' "$OUT/logcat-full.txt" && r R-ARM1b "no native link error for busybox" FAIL "$(grep -m1 -E 'UnsatisfiedLinkError' "$OUT/logcat-full.txt" | cut -c1-200)" || r R-ARM1b "no native link error" PASS ""
-  boot; kc 113 42; txt "print(len([1,2]))"; sleep 12; kc 57 36; sleep 6; dump R-ARM-py; shot R-ARM-py
+  boot; kc 113 42; txt "print(len([1,2]))"; sleep 12; kc 57 36; sleep 6; dump_to R-ARM-py; shot R-ARM-py
   grep -qE 'chaquopy.*(Error|Exception)|ModuleNotFoundError|pylsp.*(error|Traceback)' "$OUT/logcat-full.txt" && r R-ARM2 "Python runtime (Chaquopy) on ARMv7" FAIL "$(grep -m1 -E 'ModuleNotFoundError|Traceback|chaquopy' "$OUT/logcat-full.txt" | cut -c1-200)" || r R-ARM2 "Python runtime (Chaquopy) loads on ARMv7 (no error in logcat; hover Alt+H shown in R-ARM-py.png)" PASS "judge R-ARM-py.png"
   boot; kc 113 59 44; sleep 1; txt "Link Self-Test"; adb shell input keyevent 66; sleep 25
   for k in "link-selftest ok" "link-multi ok" "link-mirror ok"; do grep -q "$k" "$OUT/logcat-full.txt" && r "R-ARM3-${k// /_}" "guest/link: $k" PASS "logcat" || r "R-ARM3-${k// /_}" "guest/link: $k" FAIL "not in logcat"; done

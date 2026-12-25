@@ -25,7 +25,8 @@ printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\
 . "$(dirname "$0")/lib/row_cells.inc.sh"
 alive() { adb shell pidof $PKG >/dev/null; }
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0); }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump_to(): the certified dump_to without printing. The private body this replaces ran
+# the same two commands with no retry, no freshness proof and no recorded reason; the file itself is what callers read.
 adb wait-for-device
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
@@ -52,7 +53,7 @@ adb shell am start -a android.intent.action.VIEW -d "'$URI'" -t text/x-sh \
   --grant-read-uri-permission --grant-write-uri-permission -n $PKG/.MainActivity > "$OUT/di-intent.txt" 2>&1
 OPENED=0
 for i in $(seq 1 12); do
-  sleep 2; dump di-open
+  sleep 2; dump_to di-open
   grep -q 'handed\.sh' "$OUT/di-open.xml" 2>/dev/null && { OPENED=1; break; }
 done
 if [ "$OPENED" = 1 ]; then

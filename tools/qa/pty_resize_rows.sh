@@ -25,8 +25,9 @@ key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
-texts() { dump "$1"; grep -o 'text="[^"]*"' "$OUT/$1.xml" | sed 's/text="//;s/"$//' | grep -v '^$'; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump_to(): the certified dump_to without printing. The private body this replaces ran
+# the same two commands with no retry, no freshness proof and no recorded reason; the file itself is what callers read.
+texts() { dump_to "$1"; grep -o 'text="[^"]*"' "$OUT/$1.xml" | sed 's/text="//;s/"$//' | grep -v '^$'; }
 alive() { adb shell pidof $PKG >/dev/null; }
 
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED, AND A ROW THAT RECORDS A DEATH SAYS SO. The app-death checks below
@@ -56,7 +57,7 @@ adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
 
 imeup() { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
-waithdr() { for k in $(seq 1 12); do dump hdr >/dev/null; grep -q 'Terminal [0-9]/[0-9]' "$OUT/hdr.xml" && return 0; sleep 1; done; return 1; }
+waithdr() { for k in $(seq 1 12); do dump_to hdr >/dev/null; grep -q 'Terminal [0-9]/[0-9]' "$OUT/hdr.xml" && return 0; sleep 1; done; return 1; }
 # THE KEYBOARD HAS TO ACTUALLY GO DOWN, OR NOTHING RESIZED. hideime used to be silent: `imeup && { BACK }` does nothing
 # when the IME is already down, and the row then reported the resize that never happened as a product failure. It returns 0
 # only when the keyboard was up and is down afterwards, and it says which of the three it saw.
@@ -116,7 +117,7 @@ wait_change_t() { # <from> <back-epoch-ms> <polls>: echoes "<keyboard up at the 
   printf '%s %s %s\n' "$(imeup && echo 1 || echo 0)" "$(( $(now_ms) - $2 ))" "$s"; return 1; }
 ssize() { rmf "$1"; line "stty size > /sdcard/Download/$1"; sleep 2; rd "$1"; }
 orient() { if [ "$1" = land ]; then adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; else adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0; fi; sleep 3; }
-tapterm() { dump tt >/dev/null; local b; b=$(grep -o 'text="Terminal [0-9]/[0-9][^"]*"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$OUT/tt.xml" | head -1 | grep -o 'bounds="[^"]*"' | tr -dc '0-9,[]' ); local x1 y2; x1=$(echo "$b" | sed 's/\[\([0-9]*\),.*/\1/'); y2=$(echo "$b" | sed 's/.*,\([0-9]*\)\]$/\1/'); adb shell input tap $((x1+300)) $((y2+80)); sleep 2; }
+tapterm() { dump_to tt >/dev/null; local b; b=$(grep -o 'text="Terminal [0-9]/[0-9][^"]*"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$OUT/tt.xml" | head -1 | grep -o 'bounds="[^"]*"' | tr -dc '0-9,[]' ); local x1 y2; x1=$(echo "$b" | sed 's/\[\([0-9]*\),.*/\1/'); y2=$(echo "$b" | sed 's/.*,\([0-9]*\)\]$/\1/'); adb shell input tap $((x1+300)) $((y2+80)); sleep 2; }
 open_ready() { fresh clear; orient "$1"; ctrl j; waithdr; sleep 8; imeup || tapterm; }
 
 for O in port land; do

@@ -19,7 +19,8 @@ declare -A K=([o]=43 [g]=35)
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 alive() { adb shell pidof $PKG >/dev/null; }
 
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump_to(): the certified dump_to without printing. The private body this replaces ran
+# the same two commands with no retry, no freshness proof and no recorded reason; the file itself is what callers read.
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED, AND A ROW THAT RECORDS A DEATH SAYS SO. The app-death checks below
 # run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate
@@ -32,7 +33,7 @@ res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   fi
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 tap_text() {
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump_to "$1"   # the certified dump, same file, with the retry and the freshness proof
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
@@ -73,9 +74,9 @@ for fs in 1.0 1.3 1.5; do
   fresh clear
   if ! saf_open big12.txt; then
     res "BDFIT-fs$fs" "the big viewer opened on big12.txt at font_scale $fs" 0 "picker never handed the file to the app"
-    dump "vf-$fs"; shot "vf-$fs"; continue
+    dump_to "vf-$fs"; shot "vf-$fs"; continue
   fi
-  sleep 4; dump "vf-$fs"; shot "vf-$fs"
+  sleep 4; dump_to "vf-$fs"; shot "vf-$fs"
   V=$(grep -c 'read-only viewer' "$OUT/vf-$fs.xml"); R=$(grep -c 'line of text 0' "$OUT/vf-$fs.xml")
   res "BDFIT-fs$fs" "the big viewer shows big12.txt at font_scale $fs" $([ "$V" -gt 0 ] && [ "$R" -gt 0 ] && echo 1 || echo 0) "viewer nodes $V, first-line nodes $R"
   echo "== fs$fs: $(adb shell wm density | tr -d '\r') $(adb shell settings get system font_scale | tr -d '\r')" >> "$OUT/bdfit.txt"
