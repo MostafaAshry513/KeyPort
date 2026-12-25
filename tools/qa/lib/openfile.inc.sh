@@ -12,8 +12,14 @@
 # tap_text(), cshift() and the row emitter; OPENFILE_RECORD_TREE=1 additionally records DOPEN (the app's own
 # "welcome.close reason=tree" line), which is a row only a script that registered that id may write.
 openfile() { # $1 = file name pattern, $2 = the folder the project must be (default kpproj)
-  local f="$1" folder="${2:-kpproj}" i xy xy2 name before after hit tries ret
+  local f="$1" folder="${2:-kpproj}" i xy xy2 name before after hit tries ret now
   OPENFILE_WHY=""   # the caller prints this when the function returns 1: which assertion failed, in the row's own words
+  OPENFILE_PID_NOTE=""   # set when the app's process changed under this open, and appended to whatever the row says
+  # THE PROCESS IS PART OF THE SCREEN'S IDENTITY, AND THE BOX FOUND THE CASE THAT PROVES IT: a leg whose app was pid 7985
+  # at the first open and 8558 at the second tapped a box derived from a dump of a process that no longer existed. Two
+  # dumps a second apart can agree about a screen that belongs to a process which is gone, which is why the settle test
+  # below cannot catch a restart by itself. So the pid is marked here and read again immediately before every tap.
+  PID0=$(adb shell pidof "${PKG:-app.keyport.ide}" 2>/dev/null | tr -d '\r')
   . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/keycodes.inc.sh"   # K[]: the key is named, never its number
   # THE PICKER HAS TO BE PROVEN ON SCREEN BEFORE ANY OF ITS STEPS MEAN ANYTHING. The app takes one folder picker at a time
   # and refuses a second with its own line (MainActivity.kt:1736-1739, "folder.picker ignored, one is already open"), so a
@@ -67,6 +73,11 @@ openfile() { # $1 = file name pattern, $2 = the folder the project must be (defa
   xy=$(tap_text "oopen2$RANDOM" 'USE THIS FOLDER|Use this folder') || xy=""
   if [ -z "$xy" ]; then
     OPENFILE_WHY="the picker is on screen but offers no USE THIS FOLDER (oopen2 dump), so no folder could be chosen"
+    return 1
+  fi
+  now=$(adb shell pidof "${PKG:-app.keyport.ide}" 2>/dev/null | tr -d '\r')
+  if [ -n "$PID0" ] && [ -n "$now" ] && [ "$now" != "$PID0" ]; then
+    OPENFILE_WHY="the app's process changed during the picker steps (pid $PID0 -> $now), so the picker screen this open was driving belonged to a process that no longer exists"
     return 1
   fi
   adb shell input tap $xy; sleep 3
@@ -131,6 +142,12 @@ openfile() { # $1 = file name pattern, $2 = the folder the project must be (defa
       OPENFILE_WHY="the row for '$name' was still moving between two dumps a second apart ($xy then $xy2) - the sidebar animates on every selection change (MainActivity.kt:2697) - so no tap was sent on a box the list had left"
       continue
     fi
+    now=$(adb shell pidof "${PKG:-app.keyport.ide}" 2>/dev/null | tr -d '\r')
+    if [ -n "$PID0" ] && [ -n "$now" ] && [ "$now" != "$PID0" ]; then
+      OPENFILE_PID_NOTE="the app's process changed under this open (pid $PID0 -> $now), so the box $xy came from a dump of a process that no longer exists; the row was re-derived on the new one"
+      PID0="$now"
+      continue
+    fi
     before=$(adb logcat -d -s KeyPort 2>/dev/null | grep -c "file.open name=$name")
     adb shell input tap $xy; sleep 2
     after=$(adb logcat -d -s KeyPort 2>/dev/null | grep -c "file.open name=$name")
@@ -139,4 +156,5 @@ openfile() { # $1 = file name pattern, $2 = the folder the project must be (defa
     sleep 1
   done
   OPENDUMP="oopen4b${OPENDUMP_SUFFIX:-}"
+  [ -n "${OPENFILE_PID_NOTE:-}" ] && OPENFILE_WHY="$OPENFILE_WHY; $OPENFILE_PID_NOTE"
   return 1; }
