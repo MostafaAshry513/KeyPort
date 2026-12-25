@@ -159,6 +159,11 @@ object Syntax {
     private val CONFIG_BY_NAME = mapOf(
         ".gitconfig" to "source.toml", ".gitmodules" to "source.toml", ".editorconfig" to "source.toml",
         ".env" to "source.shell",
+        // THE PYTHON LOCKFILES ARE JSON AND TOML UNDER A NAME WITH NO EXTENSION THE TABLE READS. Cargo.lock is already
+        // mapped by name; Pipfile.lock is JSON and poetry.lock is TOML, and both get opened by hand when a dependency
+        // resolution has to be read - the one moment a reader wants the file coloured. Neither is guessed: the format is
+        // the file's own, not the nearest neighbour's.
+        "Pipfile.lock" to "source.json", "poetry.lock" to "source.toml",
     )
     private val CONFIG_BY_EXT = mapOf(
         "ini" to "source.toml", "cfg" to "source.toml", "conf" to "source.toml", "service" to "source.toml",

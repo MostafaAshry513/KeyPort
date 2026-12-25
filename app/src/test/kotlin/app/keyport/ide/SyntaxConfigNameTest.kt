@@ -21,6 +21,14 @@ class SyntaxConfigNameTest {
         }
     }
 
+    @Test fun thePythonLockfilesTakeTheirOwnFormat() {
+        // both are read by hand when a resolution has to be explained, and both were grey: the name carries no extension
+        assertEquals("Pipfile.lock is JSON", "source.json", Syntax.scopeFor("Pipfile.lock"))
+        assertEquals("poetry.lock is TOML", "source.toml", Syntax.scopeFor("poetry.lock"))
+        assertEquals("Cargo.lock keeps the mapping it already had", "source.toml", Syntax.scopeFor("Cargo.lock"))
+        assertEquals("the Pipfile itself is TOML", "source.toml", Syntax.scopeFor("Pipfile"))
+    }
+
     @Test fun dotenvTakesTheShellGrammar() {
         assertEquals("source.shell", Syntax.scopeFor(".env"))
         assertEquals("source.shell", Syntax.scopeFor("production.env"))
