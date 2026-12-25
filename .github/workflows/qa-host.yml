@@ -30,9 +30,14 @@ on:
   pull_request:
   workflow_dispatch:
 
+# THE HOST CHECKS ARE THE LONGEST RUN ON THE TREE AND THE ONE A PUSH MOST OFTEN KILLS. A group keyed on the ref alone
+# with cancel-in-progress true means any push during the twenty-five minutes this takes cancels it, so a landing's host
+# verdict is whatever the last push happened to allow. Measured on 2026-12-20 in build.yml, which already carries this
+# shape: two of five builds cancelled, three completed, nothing that was running was killed. The operating rule that
+# follows is the one already in use: do not push while a host run you need is running - wait for it to finish, then push.
 concurrency:
-  group: host-checks-${{ github.ref }}
-  cancel-in-progress: true
+  group: host-checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !(github.ref == 'refs/heads/main' || github.ref == 'refs/heads/qa/land-keyboard-flow') }}
 
 jobs:
   host:
