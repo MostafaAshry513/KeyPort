@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 661 carry a guard, 292 derived, 369 proximity (56%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 60 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1927 rows below, 1589 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 324 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 662 carry a guard, 293 derived, 369 proximity (56%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 60 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1928 rows below, 1590 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 324 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1824,13 +1824,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TSS-PRE | ts_settings_popup.sh | 145 | asserting | - | - | - |
 | TSS-WARMUP | ts_settings_popup.sh | 161 | asserting | - | - | - |
 | TSS-WARMUP | ts_settings_popup.sh | 239 | asserting | - | - | - |
-| TSW-AFTER | terminal_switch_control.sh | 252 | asserting | - | - | F06 |
-| TSW-BEFORE | terminal_switch_control.sh | 189 | asserting | - | - | F06 |
-| TSW-DRAW | terminal_switch_control.sh | 209 | asserting | - | - | F06 |
-| TSW-ERRDRAW | terminal_switch_control.sh | 217 | asserting | - | - | F06 |
-| TSW-ERRDRAW | terminal_switch_control.sh | 218 | manual | - | - | F06 |
-| TSW-ERRDRAW | terminal_switch_control.sh | 219 | asserting | - | - | F06 |
-| TSW-SWITCH | terminal_switch_control.sh | 236 | asserting | - | - | F06 |
+| TSW-AFTER | terminal_switch_control.sh | 273 | asserting | - | - | F06 |
+| TSW-BEFORE | terminal_switch_control.sh | 210 | asserting | - | - | F06 |
+| TSW-DRAW | terminal_switch_control.sh | 230 | asserting | - | - | F06 |
+| TSW-ERRDRAW | terminal_switch_control.sh | 238 | asserting | - | - | F06 |
+| TSW-ERRDRAW | terminal_switch_control.sh | 239 | manual | - | - | F06 |
+| TSW-ERRDRAW | terminal_switch_control.sh | 240 | asserting | - | - | F06 |
+| TSW-SWITCH | terminal_switch_control.sh | 257 | asserting | - | - | F06 |
 | TT0 | qa_touch.sh | 639 | asserting | - | - | F06 |
 | TT1 | qa_touch.sh | 642 | asserting | - | B1 | F06 |
 | TT1b | qa_touch.sh | 654 | manual | - | B1 (proximity) | F06 |
@@ -1888,17 +1888,18 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TXT4 | term_text_selftest.sh | 121 | asserting | - | - | F06 |
 | TXT5 | term_text_rows.sh | 314 | manual | - | - | F06 |
 | TXT5 | term_text_rows.sh | 315 | asserting | - | - | F06 |
-| UX1-BINARY | ux1_rows.sh | 198 | manual | - | U2 (proximity) | UX1 |
-| UX1-LINK | ux1_rows.sh | 201 | manual | - | U2 (proximity) | UX1 |
-| UX1-MENU | ux1_rows.sh | 144 | asserting | - | UX1_N | UX1 |
-| UX1-MENU | ux1_rows.sh | 146 | manual | - | UX1_N (proximity) | UX1 |
+| UX1-BINARY | ux1_rows.sh | 205 | manual | - | U2 (proximity) | UX1 |
+| UX1-LINK | ux1_rows.sh | 208 | manual | - | U2 (proximity) | UX1 |
+| UX1-MENU | ux1_rows.sh | 149 | manual | - | UX1_W | UX1 |
+| UX1-MENU | ux1_rows.sh | 151 | asserting | - | UX1_N | UX1 |
+| UX1-MENU | ux1_rows.sh | 153 | manual | - | UX1_N (proximity) | UX1 |
 | UX1-MENU-BAR | ux1_rows.sh | 117 | asserting | - | MG | UX1 |
-| UX1-SETTINGS | ux1_rows.sh | 151 | manual | - | UX1_N (proximity) | UX1 |
-| UX1-WELCOME | ux1_rows.sh | 174 | manual | - | - | UX1 |
-| UX1-WELCOME | ux1_rows.sh | 176 | asserting | - | T3 | UX1 |
-| UX1-WELCOME-UNTITLED | ux1_rows.sh | 184 | asserting | - | U2 | UX1 |
-| UX1-WELCOME-UNTITLED | ux1_rows.sh | 186 | manual | - | U2 | UX1 |
-| UX1-WELCOME2 | ux1_rows.sh | 191 | manual | - | U2 (proximity) | UX1 |
+| UX1-SETTINGS | ux1_rows.sh | 158 | manual | - | UX1_N (proximity) | UX1 |
+| UX1-WELCOME | ux1_rows.sh | 181 | manual | - | - | UX1 |
+| UX1-WELCOME | ux1_rows.sh | 183 | asserting | - | T3 | UX1 |
+| UX1-WELCOME-UNTITLED | ux1_rows.sh | 191 | asserting | - | U2 | UX1 |
+| UX1-WELCOME-UNTITLED | ux1_rows.sh | 193 | manual | - | U2 | UX1 |
+| UX1-WELCOME2 | ux1_rows.sh | 198 | manual | - | U2 (proximity) | UX1 |
 | UX2-CHROME | ux2_rows.sh | 186 | asserting | - | - | UX2 |
 | UX2-CLIPARROW | ux2_rows.sh | 238 | manual | - | - | UX2 |
 | UX2-EXITS | ux2_rows.sh | 135 | asserting | - | - | UX2 |

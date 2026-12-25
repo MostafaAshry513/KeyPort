@@ -44,33 +44,24 @@ _ready_needs() { # NAME... : the calling script's functions this file calls
 #   what every row in those files reads, riding on a patch about the wait. The certification is the same idea in fifteen
 #   lines: delete the device file, empty the local one, run the dump, and require its exit status, a non-empty hierarchy
 #   and an mtime no older than the request. A member's own dump() cannot reach it because nothing here calls one.
+# THE DUMP THIS FILE NEEDS IS THE TREE'S DUMP, NOT A SECOND COPY OF IT. _fresh_dump carried its own bare
+# `uiautomator dump` call: no attempt count, no --compressed fallback, no elapsed time, and a reason that said only
+# "the dump command failed (exit 137): " with nothing after the colon. Exit 137 is SIGKILL, and with no output from
+# uiautomator the sentence could not tell a killed dump from a timeout - measured on 2026-12-25, where TSW-BEFORE's
+# picker dump died that way, the row reported it as "the tap on Documents did not land", and two lanes spent an hour
+# looking at a picker that was on screen and correct. lib/dump.inc.sh already answers all of that: it retries, asks for
+# --compressed once when uiautomator prints nothing, and names the exit status, the elapsed seconds, the attempt and
+# whether the command said anything at all. So this delegates to it, and the freshness proof comes with it.
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/dump.inc.sh"
+
 _fresh_dump() { # NAME : the screen as this call took it, or non-zero with _FRESH_DUMP_WHY set
-  local name=$1 dev=${FRESH_DEVICE_PATH:-/sdcard/u.xml} f="${OUT:-}/$1.xml" A=${ADB:-adb} t0 t1 msg rc
+  local name=$1
   _FRESH_DUMP_WHY=""
-  if [ -z "${OUT:-}" ]; then _FRESH_DUMP_WHY='OUT is not set, so there is nowhere to keep the evidence'; return 1; fi
-  rm -f "$f"
-  $A shell rm -f "$dev" >/dev/null 2>&1
-  t0=$($A shell date +%s 2>/dev/null | tr -d '\r')
-  msg=$($A shell uiautomator dump "$dev" 2>&1); rc=$?
-  if [ "$rc" -ne 0 ]; then
-    _FRESH_DUMP_WHY="the dump command failed (exit $rc): $(printf '%s' "$msg" | tr -d '\r' | head -1)"
-    return 1
-  fi
-  $A exec-out cat "$dev" > "$f" 2>/dev/null
-  if [ ! -s "$f" ] || ! grep -q '<hierarchy' "$f" 2>/dev/null; then
-    _FRESH_DUMP_WHY="what came back is not a hierarchy dump ($(wc -c < "$f" 2>/dev/null | tr -d ' ') bytes)"
-    return 1
-  fi
-  t1=$($A shell stat -c %Y "$dev" 2>/dev/null | tr -d '\r')
-  if [ -z "$t0" ] || [ -z "$t1" ]; then
-    _FRESH_DUMP_WHY="no freshness proof: the device reported $( [ -z "$t0" ] && printf 'no clock time' || printf 'no mtime for %s' "$dev" ), so there is nothing to compare the file against"
-    return 1
-  fi
-  if [ "$t1" -lt "$t0" ] 2>/dev/null; then
-    _FRESH_DUMP_WHY="the dump is older than the request (mtime $t1 is before $t0), so it is a screen from before the ask"
-    return 1
-  fi
-  return 0
+  if dump_to "$name"; then return 0; fi
+  # THE REASON IS THE DUMP'S OWN, WORD FOR WORD. It names the exit status and whether uiautomator said anything, which
+  # is what separates a kill from a timeout; a caller that needs to say why it could not read the screen quotes this.
+  _FRESH_DUMP_WHY="${DUMP_REASON:-the dump failed and gave no reason}"
+  return 1
 }
 
 # READY_ATTEMPTS is how many probe characters it took before the editor accepted one: 1 on a warm editor, more when the
