@@ -18,6 +18,11 @@
 # 2, name the file and the subject that was holding the pen, say it measured nothing - and put the file back. And with no
 # journal the same command must run, so the refusal is caused by the entry and not by anything else.
 #
+# WHAT THE DETERMINISM COSTS, RECORDED SO NOBODY BUYS IT BACK. This file took about five seconds when it raced a kill and
+# takes fifteen to twenty now, because it builds a worktree and runs the harness three times. The old version was faster
+# and worth nothing: it could pass without the kill ever landing on the defect. If someone wants the seconds back, the
+# thing they are trading is the only property this file has.
+#
 # Usage: bash tools/qa/kill_restore_selftest.sh
 #   Runs in a scratch worktree at HEAD with its own HOME, so the journal it plants is nobody else's and no other check
 #   reads it. Nothing in the real tree is written.
