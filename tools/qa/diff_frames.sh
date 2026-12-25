@@ -50,7 +50,9 @@ KBOK=0
 kbup()  { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
 hidekb(){ [ "$KBOK" = 1 ] || return 0; local i; for i in 1 2 3; do kbup || return 0; adb shell input keyevent 4; sleep 1; done; }
 shot()  { hidekb; adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { hidekb; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump_to(): the certified dump, without the print. hidekb() above is still the
+# file's own, and the library calls it at the top of every attempt when it is defined - the keyboard is dismissed once,
+# because hidekb returns immediately when kbup says it is down.
 has()   { grep -q "$1" "$OUT/$2.xml"; }
 alive() { adb shell pidof $PKG >/dev/null; }
 
@@ -155,7 +157,7 @@ slowtxt() { local s="$1" i c; for ((i=0;i<${#s};i++)); do c="${s:i:1}"; [ "$c" =
 DTRY=0; DV=NOSIGNAL
 while [ "$DTRY" -lt 2 ] && [ "$DV" = NOSIGNAL ]; do
   DTRY=$((DTRY+1)); sudo rm -f /home/qa/altd.txt
-  slowtxt "echo alpha beta"; sleep 1; for i in 1 2 3 4; do key left; done; alt d; sleep 1; slowtxt "> /home/qa/altd.txt"; sleep 1; key enter; sleep 3; dump dterm; shot dterm-altd
+  slowtxt "echo alpha beta"; sleep 1; for i in 1 2 3 4; do key left; done; alt d; sleep 1; slowtxt "> /home/qa/altd.txt"; sleep 1; key enter; sleep 3; dump_to dterm; shot dterm-altd
   ALTDTXT=$(sudo cat /home/qa/altd.txt 2>/dev/null | tr -d '\r\n')
   # A crash or a dead app during the row is the row's own failure, so it can never be excused as NO-SIGNAL.
   if ! alive; then DV=FAIL; ALTDTXT="$ALTDTXT (the app was not running when the row finished)"; break; fi
@@ -183,7 +185,7 @@ openfile() { # name
   txt "$1"; sleep 2; key enter; sleep 7
 }
 diffopen() { # frame -> opens the pane with Alt+D (Alt+G is already Remote: Search in Files (grep))
-  alt d; sleep 6; dump "$1"; shot "$1"
+  alt d; sleep 6; dump_to "$1"; shot "$1"
 }
 
 # 0. the frames are landscape (the display is 1604x720, so width > height)
@@ -193,20 +195,20 @@ H=$(python3 -c "import struct;d=open('$OUT/boot0.png','rb').read(33);print(struc
 res DIMS "the frames are landscape (width > height)" $([ "$W" -gt "$H" ] && echo 1 || echo 0) "frame ${W}x${H}"
 
 # 1. the palette entry, then Alt+G opening the pane, then Esc closing it
-cshift p; sleep 1; txt "Diff View"; sleep 2; dump p0; shot d00-palette
+cshift p; sleep 1; txt "Diff View"; sleep 2; dump_to p0; shot d00-palette
 res D00 "the palette lists the diff view command and shows the key it really has (Alt+D)" $(has 'Git: Diff View' p0 && has 'Alt+D' p0 && echo 1 || echo 0) "frame d00-palette.png; entry in the list: $(has 'Git: Diff View' p0 && echo yes || echo no); Alt+D on the row: $(has 'Alt+D' p0 && echo yes || echo no)"
-key esc; sleep 2; dump p1; shot d01-palette-closed
+key esc; sleep 2; dump_to p1; shot d01-palette-closed
 res D01 "Esc closes the palette again" $(has 'Git: Diff View' p1 && echo 0 || echo 1) "frame d01-palette-closed.png"
 
 # 2. a modified file: additions, deletions and context, opened with Alt+G
 openfile mod.txt; diffopen d02-mod
 res D02 "Alt+D opens the pane on a modified file: header, +/- rows, line numbers" $(has 'working tree vs HEAD' d02-mod && has 'added' d02-mod && has 'text="TWO"' d02-mod && echo 1 || echo 0) "$(grep -o 'mod.txt[^"]*working tree[^"]*' "$OUT/d02-mod.xml" | head -1)"
-key esc; sleep 2; dump d03; shot d03-closed
+key esc; sleep 2; dump_to d03; shot d03-closed
 res D03 "Esc closes the pane" $(has 'working tree vs HEAD' d03 && echo 0 || echo 1) "frame d03-closed.png (no pane header)"
 # Alt+D with the menu bar open: the menu owns the keys, so no pane may open behind it.
-markl; alt f; sleep 2; dump dmenu0
+markl; alt f; sleep 2; dump_to dmenu0
 MOPEN=no; logwait_new "menu-row-open group=" 10 && MOPEN=yes
-alt d; sleep 2; dump dmenu; shot dmenu-altd
+alt d; sleep 2; dump_to dmenu; shot dmenu-altd
 DOK2=1; [ "$MOPEN" = yes ] || DOK2=0; has 'working tree vs HEAD' dmenu && DOK2=0
 res DMENU "NO-CONTROL guard: Alt+D with the menu open does not open the pane behind it" $DOK2 "frame dmenu-altd.png; menu opened: $MOPEN; pane open: $(has 'working tree vs HEAD' dmenu && echo yes || echo no); the same row passes on 80454ff, so it is a guard, not proof of the focus guard"
 key esc; sleep 1
@@ -313,11 +315,11 @@ envinfo 1.0 rh10-rows
 N10=$(nrows rh10-rows)
 # fitrows() is the uirows fit mode above (rows from real row nodes, footer container, short-row tolerance).
 F10=$(fitrows rh10-rows); R10=$?
-adb shell settings put system font_scale 1.3; sleep 4; dump rh13-rows; shot rh13-rows
+adb shell settings put system font_scale 1.3; sleep 4; dump_to rh13-rows; shot rh13-rows
 envinfo 1.3 rh13-rows
 N13=$(nrows rh13-rows)
 F13=$(fitrows rh13-rows); R13=$?
-adb shell settings put system font_scale 1.5; sleep 4; dump rh15-rows; shot rh15-rows
+adb shell settings put system font_scale 1.5; sleep 4; dump_to rh15-rows; shot rh15-rows
 envinfo 1.5 rh15-rows
 N15=$(nrows rh15-rows)
 F15=$(fitrows rh15-rows); R15=$?
@@ -363,12 +365,12 @@ fi
 key esc; sleep 1
 adb shell settings put system font_scale 1.0; sleep 4
 openfile nonl.txt; diffopen d04-fs13-base
-adb shell settings put system font_scale 1.3; sleep 4; dump d04-fs13; shot d04-fs13
+adb shell settings put system font_scale 1.3; sleep 4; dump_to d04-fs13; shot d04-fs13
 res DFS13B "font scale 1.3: the no-newline note still shows" $(has 'No newline at end of file' d04-fs13 && echo 1 || echo 0) "frame d04-fs13.png"
 key esc; sleep 1
 adb shell settings put system font_scale 1.0; sleep 4
 openfile mod.txt; diffopen d02-fs13-base
-adb shell settings put system font_scale 1.3; sleep 4; dump d02-fs13; shot d02-fs13
+adb shell settings put system font_scale 1.3; sleep 4; dump_to d02-fs13; shot d02-fs13
 res DFS13A "font scale 1.3: the modified file's rows are still drawn" $(has 'working tree vs HEAD' d02-fs13 && echo 1 || echo 0) "frame d02-fs13.png"
 key esc; sleep 1
 adb shell settings put system font_scale 1.0; sleep 4
@@ -382,7 +384,7 @@ key esc; sleep 2
 openfile long.txt; diffopen d06-long
 res D06 "one 400 character line: clipping" $(has 'working tree vs HEAD' d06-long && grep -q 'xxxxxxxxxxxxxxxxxxxx' "$OUT/d06-long.xml" && echo 1 || echo 0) "frame d06-long.png; the long row is in the dump: $(grep -c 'xxxx' "$OUT/d06-long.xml")"
 # the rest of a clipped line is reachable: l pans right, h comes back, and the pane stays open
-for i in 1 2 3 4 5 6; do key l; done; sleep 1; dump d06b; shot d06b-pan
+for i in 1 2 3 4 5 6; do key l; done; sleep 1; dump_to d06b; shot d06b-pan
 res D06P "l pans a long line, and the pane stays open" $(has 'working tree vs HEAD' d06b && echo 1 || echo 0) "frame d06b-pan.png"
 for i in 1 2 3 4 5 6; do key h; done; sleep 1
 key esc; sleep 2
@@ -390,23 +392,23 @@ key esc; sleep 2
 # 6. scrolling with j/k, then n/N between changes (compared on the row text, not on pixels: the clock moves)
 rows() { grep -o 'text="line [0-9][^"]*"' "$OUT/$1.xml" | sort | tr '\n' ' '; }
 openfile scroll.txt; diffopen d07-scroll-top
-for i in 1 2 3 4 5 6 7 8; do key j; done; sleep 1; dump d08; shot d08-scroll-jk
+for i in 1 2 3 4 5 6 7 8; do key j; done; sleep 1; dump_to d08; shot d08-scroll-jk
 res D08 "j scrolls the pane (the visible rows change, the pane stays open)" $([ "$(rows d07-scroll-top)" != "$(rows d08)" ] && has 'working tree vs HEAD' d08 && echo 1 || echo 0) "frame d08-scroll-jk.png; rows changed: $([ "$(rows d07-scroll-top)" != "$(rows d08)" ] && echo yes || echo no)"
-for i in 1 2 3 4 5 6 7 8; do key k; done; sleep 1; dump d09; shot d09-scroll-back
+for i in 1 2 3 4 5 6 7 8; do key k; done; sleep 1; dump_to d09; shot d09-scroll-back
 res D09 "k scrolls back to the top (the first frame's rows are back)" $([ "$(rows d07-scroll-top)" = "$(rows d09)" ] && echo 1 || echo 0) "frame d09-scroll-back.png"
-key n; sleep 2; dump d10; shot d10-next
+key n; sleep 2; dump_to d10; shot d10-next
 res D10 "n jumps to the first change and the new n/N counter in the footer reads 1/20" $(has 'change 1/' d10 && has 'working tree vs HEAD' d10 && echo 1 || echo 0) "frame d10-next.png; footer: $(grep -o 'change [0-9]*/[0-9]*' "$OUT/d10.xml" | head -1)"
-key n; sleep 2; dump d11; shot d11-next2
+key n; sleep 2; dump_to d11; shot d11-next2
 res D11 "a second n moves to the second change and the n/N counter reads 2/20" $(has 'change 2/' d11 && echo 1 || echo 0) "frame d11-next2.png; footer: $(grep -o 'change [0-9]*/[0-9]*' "$OUT/d11.xml" | head -1)"
-adb shell input keycombination $SHIFT ${K[n]}; sleep 2; dump d13; shot d13-prev
+adb shell input keycombination $SHIFT ${K[n]}; sleep 2; dump_to d13; shot d13-prev
 res D13 "N goes back one change: the n/N counter reads 1/20 again and the rows are d10's, not d11's" $(has 'change 1/' d13 && has 'working tree vs HEAD' d13 && [ "$(rows d13)" = "$(rows d10)" ] && [ "$(rows d13)" != "$(rows d11)" ] && echo 1 || echo 0) "frame d13-prev.png; footer: $(grep -o 'change [0-9]*/[0-9]*' "$OUT/d13.xml" | head -1); rows back to d10: $([ "$(rows d13)" = "$(rows d10)" ] && echo yes || echo no); differs from d11: $([ "$(rows d13)" != "$(rows d11)" ] && echo yes || echo no)"
 # DJSTEP: a change jump is not a scroll, so n may leave top above the last full window. The next j must still step
 # down by exactly one row, not clamp back up to the last window. Compared on the first row number from real row nodes.
 # Fixture: walk n to the LAST change (the footer counter reads N/N), so the jump lands near the end of the file and
 # leaves top beyond the last full window. From change 2/20 near the top the clamp has nothing to do and the row cannot fail.
-for i in $(seq 1 30); do key n; sleep 1; dump dj0; grep -o 'change [0-9]*/[0-9]*' "$OUT/dj0.xml" | head -1 | awk -F'[ /]' '{exit !($2==$3)}' && break; done
+for i in $(seq 1 30); do key n; sleep 1; dump_to dj0; grep -o 'change [0-9]*/[0-9]*' "$OUT/dj0.xml" | head -1 | awk -F'[ /]' '{exit !($2==$3)}' && break; done
 shot dj0-jump
-key j; sleep 1; dump dj1; shot dj1-step
+key j; sleep 1; dump_to dj1; shot dj1-step
 # Compared on row TEXT, not on the first row's line number: a diff shows a removed row and an added row with the same
 # line number, so the number can read 6 then 6 although the window moved one row. After one j, dj1 must be dj0 shifted
 # up by one row: dj1[0] == dj0[1], every row of dj1 equals the dj0 row one place later, and dj1[0] != dj0[0].
@@ -432,9 +434,9 @@ if [ "${DJN:-0}" -lt 4 ] || [ "${DJN:-0}" -ge "${DJFULL:-0}" ]; then
 else
 res DJSTEP "after n jumps a change into the last window, one j moves the top down by exactly one row (never back up)" ${JV%% *} "frames dj0-jump.png, dj1-step.png; ${JV#* }; compared on row text; window $DJN of $DJFULL rows at the jump"
 fi
-ctrl r; sleep 5; dump d14; shot d14-refresh
+ctrl r; sleep 5; dump_to d14; shot d14-refresh
 res D14 "Ctrl+R re-reads HEAD without closing the pane" $(has 'working tree vs HEAD' d14 && echo 1 || echo 0) "frame d14-refresh.png"
-key esc; sleep 2; dump d15; shot d15-closed
+key esc; sleep 2; dump_to d15; shot d15-closed
 res D15 "Esc closes the pane and the editor is back" $(has 'working tree vs HEAD' d15 && echo 0 || echo 1) "frame d15-closed.png"
 
 # Paging: PgDn steps by the visible rows minus the two lines of overlap the pager keeps (conventional, and older
@@ -443,15 +445,15 @@ res D15 "Esc closes the pane and the editor is back" $(has 'working tree vs HEAD
 adb shell settings put system font_scale 1.3; sleep 3
 openfile paging.txt; diffopen pg0
 read PTOP0 PBOT0 PN <<<"$(uirows "$OUT/pg0.xml" nums | tr -d '(),')"
-adb shell input keyevent 93; sleep 2; dump pg1; shot pg-page-down
+adb shell input keyevent 93; sleep 2; dump_to pg1; shot pg-page-down
 read PTOP1 PBOT1 PN1 <<<"$(uirows "$OUT/pg1.xml" nums | tr -d '(),')"
-adb shell input keyevent 92; sleep 2; dump pg2; shot pg-page-up
+adb shell input keyevent 92; sleep 2; dump_to pg2; shot pg-page-up
 read PTOP2 PBOT2 PN2 <<<"$(uirows "$OUT/pg2.xml" nums | tr -d '(),')"
 STEP=$((PTOP1 - PTOP0))
 # Both whole windows must be as big as the first one, so a short window cannot make the step look right.
 DOK=1; [ "$PN" -ge 4 ] || DOK=0; [ "$STEP" = "$((PN - 2))" ] || DOK=0; [ "$PTOP2" = "$PTOP0" ] || DOK=0; [ "$PN1" = "$PN" ] || DOK=0
 res DPAGE "PgDn steps by the visible rows minus the two lines of overlap, and PgUp returns to the same top row" $DOK "window $PN rows at 1.3 (counted from row nodes only); top page $PTOP0 -> $PTOP1 -> $PTOP2; step $STEP (window - 2); window after PgDn $PN1"
-adb shell input keyevent 123; sleep 2; dump pg-end; shot pg-end
+adb shell input keyevent 123; sleep 2; dump_to pg-end; shot pg-end
 read ETOP ELAST EN <<<"$(uirows "$OUT/pg-end.xml" nums | tr -d '(),')"
 FE=$(fitrows pg-end); RE=$?
 # The last screen must be filled: as many whole rows as the first page, page 060 on the last row, and less than one
@@ -464,18 +466,18 @@ adb shell settings put system font_scale 1.0; sleep 4
 # After the pane closes: typing still reaches the editor (the IME path), the terminal still opens, and the pane
 # survives a rotation and a trip to the background without a crash.
 openfile mod.txt; diffopen dstate-open; key esc; sleep 2
-txt "zz9"; sleep 1; dump dstate-ime; shot dstate-ime
+txt "zz9"; sleep 1; dump_to dstate-ime; shot dstate-ime
 res DSTATE1 "typing reaches the editor after the pane closed" $(has 'zz9' dstate-ime && echo 1 || echo 0) "frame dstate-ime.png"
-grave; sleep 2; dump dstate-term; shot dstate-term
+grave; sleep 2; dump_to dstate-term; shot dstate-term
 res DSTATE2 "the terminal still opens after the pane closed" $(has 'Terminal 1/' dstate-term && echo 1 || echo 0) "frame dstate-term.png"
 grave; sleep 1
 openfile mod.txt; diffopen dstate-rot
-adb shell wm size 720x1604; sleep 4; dump dstate-rot; shot dstate-rot
+adb shell wm size 720x1604; sleep 4; dump_to dstate-rot; shot dstate-rot
 DROK=1; { has 'working tree vs HEAD' dstate-rot || has 'Ln [0-9]*, Col' dstate-rot; } || DROK=0
 has 'working tree vs HEAD' dstate-rot && { has 'Esc close' dstate-rot || DROK=0; }
 res DSTATE3 "a rotation with the pane open keeps it whole (header and footer drawn) or drops it cleanly, with no crash" $DROK "frame dstate-rot.png; pane: $(has 'working tree vs HEAD' dstate-rot && echo still-open || echo not-drawn); footer: $(has 'Esc close' dstate-rot && echo yes || echo no)"
 adb shell wm size 1604x720; sleep 4
-adb shell input keyevent 3; sleep 3; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 4; dump dstate-bg; shot dstate-bg
+adb shell input keyevent 3; sleep 3; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 4; dump_to dstate-bg; shot dstate-bg
 res DSTATE4 "the app comes back from the background with no crash" $( { has 'working tree vs HEAD' dstate-bg || has 'Ln [0-9]*, Col' dstate-bg; } && echo 1 || echo 0) "frame dstate-bg.png"
 
 # keybindings.json: a user binding on alt+d has to win over the built-in git.diff, which is context-specific on the
@@ -484,7 +486,7 @@ printf '[{"key":"alt+d","command":"settings.open"}]\n' > /tmp/kb.json
 adb push /tmp/kb.json /data/local/tmp/kb.json >/dev/null 2>&1
 adb shell run-as $PKG cp /data/local/tmp/kb.json files/keybindings.json
 fresh; CDONE=0
-openfile mod.txt; alt d; sleep 5; dump kb; shot kb-altd
+openfile mod.txt; alt d; sleep 5; dump_to kb; shot kb-altd
 DOK=1; has 'working tree vs HEAD' kb && DOK=0; has 'settings.json' kb || DOK=0
 # A PRODUCT FILENAME IS NOT A RUN ARTIFACT. The emitter requires every *.json/*.txt token in an evidence cell to be a
 # file this run wrote (lib/row_cells.inc.sh:47-79), so naming settings.json there would refuse the row it belongs to

@@ -129,7 +129,7 @@ ensure_hidden() { # name [tries] : 0 when the panel is provably not on screen
 wait_panel_row() { # dumpname predicate-fn : 0 when the predicate passes on a fresh dump, 1 after 20s; sets ROWWAIT
   ROWWAIT=0
   while [ "$ROWWAIT" -lt 20 ]; do
-    sleep 2; ROWWAIT=$((ROWWAIT + 2)); dump "$1"
+    sleep 2; ROWWAIT=$((ROWWAIT + 2)); dump "$1" >/dev/null 2>&1   # wait_panel_row's caller reads $OUT/$1.xml, never stdout: unredirected, the certified dump floods the row's output with the hierarchy every 2s
     "$2" "$1" && return 0
   done
   return 1
