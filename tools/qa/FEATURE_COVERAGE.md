@@ -40,8 +40,8 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - ACCEPT-FILE-FOO-DOT: accept_rows.sh:282, accept_rows.sh:284
 - ACCEPT-Z: accept_rows.sh:201
 - ACCEPT-ZZ: accept_rows.sh:229
-- AF-FIRSTOPEN: r03_tab_rows.sh:156
-- AF-FIRSTOPEN-EXPLAIN: r03_tab_rows.sh:202
+- AF-FIRSTOPEN: r03_tab_rows.sh:138
+- AF-FIRSTOPEN-EXPLAIN: r03_tab_rows.sh:184
 - AR-BACKSPACE-LAND: arabic_ime_rows.sh:175
 - AR-SOFTKEY-HAND: arabic_ime_rows.sh:185
 - DISCARD-ROUTE: r11a_hunk_rows.sh:419, r11a_hunk_rows.sh:430
@@ -102,10 +102,10 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - GT1: qa_touch.sh:776, qa_touch.sh:778, qa_touch.sh:780, qa_touch.sh:782
 - GT3: qa_touch.sh:814
 - GT4: qa_touch.sh:819, qa_touch.sh:821
-- GT5: pty_rows.sh:271, pty_rows.sh:272, qa_touch.sh:839, maestro/run_maestro.sh:207
+- GT5: pty_rows.sh:271, pty_rows.sh:272, qa_touch.sh:839, maestro/run_maestro.sh:192
 - GT6: qa_touch.sh:848, qa_touch.sh:850, qa_touch.sh:852
 - GT7: qa_touch.sh:856
-- GT8: qa_touch.sh:858, maestro/run_maestro.sh:213
+- GT8: qa_touch.sh:858, maestro/run_maestro.sh:198
 - HF0: qa_touch.sh:862
 - HF1: qa_touch.sh:864
 - HF2: qa_touch.sh:867
@@ -137,8 +137,8 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R08-USER-BINDING: run_f01_f22.sh:2369
 - R09-REPLACE: run_f01_f22.sh:2349
 - R15-LAYOUT-LINE: tablet_rows.sh:165
-- R15a-VIEW-FILE: r15a_rows.sh:101
-- R15a-VIEW-TEXT: r15a_rows.sh:99
+- R15a-VIEW-FILE: r15a_rows.sh:84
+- R15a-VIEW-TEXT: r15a_rows.sh:82
 - R16a-COLD-MEDIAN: r16_rows.sh:123
 - R16a-QUICKOPEN: r16_rows.sh:195
 - R16a-SOAK: r16_rows.sh:348
