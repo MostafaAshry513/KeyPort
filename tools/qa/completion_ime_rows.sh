@@ -685,4 +685,36 @@ if [ "${JEDI_PATH_OFF:-0}" = 1 ]; then
   res ACCEPT-PY-SIG-CTRL "control build (the file's real path is not passed, the root still is): the row aimed at by jedi-path-off.patch goes red and the root's row stays green, which is what makes the mutation narrow enough to mean something" "$([ "${C_PATH:-0}" -ge 1 ] && [ "${C_ROOT:-0}" -ge 1 ] && echo 1 || echo 0)" "ACCEPT-PY-SIG-PATH FAIL cells: ${C_PATH:-0} (expect >= 1); ACCEPT-PY-SIG-ROOT PASS cells: ${C_ROOT:-0} (expect >= 1); a NO-SIGNAL in either row is not counted here and is the row's own cell's business"
 fi
 
+# ---- ACCEPT-DOTENV-SCOPE: A DOTENV FILE NAMED FOR ITS ENVIRONMENT IS COLOURED AS SHELL ----
+# THE ROUTE IS THE WORKSPACE, NOT THE SYSTEM PICKER. DocumentsUI hides dotfiles by default, so an openfile through the
+# picker cannot reach `.env.production.local` at all - the row would report NO-SIGNAL on every run and look like an
+# unproven build. The app's own palette reads the granted workspace tree through SAF, which does list dotfiles, so this
+# row pushes the file into the project the run already has open and opens it by name. The shape is the folder lane's:
+# the workspace is granted and named before this row runs (the tree_open check at the top of this script), so nothing
+# here re-opens a folder.
+# WHAT TURNS IT RED: before the dotenv rule, `.env.production.local` had no scope - the extension is ".local" - so the
+# status line said "Plain text, no grammar for .local" and no grammar line was logged. The row asserts BOTH the status
+# line naming Shell and the app's own resolved line for source.shell, because the status line alone is a label and the
+# tm: line is the grammar actually loaded.
+DOT_SUBJ="a dotenv file named for its environment is coloured as shell: .env.production.local opens from the workspace and the app resolves source.shell for it"
+printf 'DATABASE_URL=postgres://localhost/x\nPORT=8080\n' > "$OUT/envprod"
+adb push "$OUT/envprod" /sdcard/Documents/kpproj/.env.production.local >/dev/null 2>&1
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/.env.production.local >/dev/null 2>&1
+DOT_W0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
+ctrl p; sleep 2; txt ".env.production.local"; sleep 1; key enter; sleep 5
+DOT_STS=$(status dotopen)
+DOT_OPEN=0
+case "$DOT_STS" in *Shell*Ln*) DOT_OPEN=1 ;; esac
+tail -n +$((DOT_W0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-dotenv-window.txt" 2>/dev/null || : > "$OUT/accept-dotenv-window.txt"
+DOT_KP=$(grep -c 'KeyPort' "$OUT/accept-dotenv-window.txt" 2>/dev/null || true); DOT_KP=${DOT_KP:-0}
+DOT_TM=$(grep -o 'tm: source.shell -> [a-z ]*' "$OUT/accept-dotenv-window.txt" 2>/dev/null | tail -1)
+shot accept-dotenv-scope
+if [ "$DOT_OPEN" = 0 ]; then
+  resn ACCEPT-DOTENV-SCOPE "$DOT_SUBJ" "the file did not open as a Shell document: status line '${DOT_STS:-none}'. Either the palette did not find a dotfile in the granted workspace, or the scope is still null - the two are told apart by the tm: line, which reads '${DOT_TM:-none}' (a null scope logs no grammar line at all, and this row does not judge which of the two it is)"
+elif [ "$DOT_KP" -eq 0 ]; then
+  resn ACCEPT-DOTENV-SCOPE "$DOT_SUBJ" "THE WINDOW IS THE FAILURE, NOT THE COLOURING: accept-dotenv-window.txt carries no KeyPort line, so the palette keystroke did not reach the app or the capture was not the app's"
+else
+  res ACCEPT-DOTENV-SCOPE "$DOT_SUBJ: the status line names Shell and the app logged the grammar it resolved for that scope" "$([ -n "$DOT_TM" ] && echo 1 || echo 0)" "status line: '${DOT_STS:-none}'; grammar line: '${DOT_TM:-none}'; accept-dotenv-window.txt accept-dotenv-scope.png"
+fi
+
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
