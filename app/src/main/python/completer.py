@@ -25,8 +25,32 @@ def _description(c):
     return c.description
 
 
+def _clamp(source, line, column):
+    """jedi's line/column for a position inside this source, clamped to what the source actually has.
+
+    jedi REJECTS a position outside the line it names - "column 9 is not in a valid range (0-4) for line 2" - and it
+    raises rather than returning nothing. The caller turns any exception from here into a fallback to the base language,
+    so one position jedi does not like costs the whole popup, not one item. The editor's own position should always be
+    inside the source it passes; this keeps a caller's off-by-one, or a source that lost its last line on the way across
+    the bridge, from being paid for by the user.
+
+    Measured on jedi 0.19.2: complete('import os\\nos.p', 2, 9) raises ValueError; clamped, it answers the 32 items
+    column 4 answers.
+    """
+    lines = source.splitlines() or [""]
+    ln = line if line >= 1 else 1
+    if ln > len(lines):
+        ln = len(lines)
+    text = lines[ln - 1]
+    col = column if column >= 0 else 0
+    if col > len(text):
+        col = len(text)
+    return ln, col
+
+
 def complete(source, line, column, path):
     """line is 1-based, column is 0-based. Returns a list of (name, type, description)."""
+    line, column = _clamp(source, line, column)
     script = jedi.Script(source, path=path or None)
     out = []
     for c in script.complete(line, column)[:80]:
