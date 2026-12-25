@@ -109,8 +109,22 @@ object MdFlatten {
 
     private fun walk(blocks: List<MdBlock>, depth: Int, quote: Boolean, out: MutableList<MdItem>, docPath: String?) {
         for (b in blocks) when (b) {
-            is MdBlock.Heading -> { out.add(MdItem.Heading(b.level, pieces(b.spans), depth, quote)); images(b.spans, depth, quote, out, docPath) }
-            is MdBlock.Paragraph -> { out.add(MdItem.Para(pieces(b.spans), depth, quote)); images(b.spans, depth, quote, out, docPath) }
+            // AN IMAGE IS DRAWN AS ITS OWN ITEM, so a block that holds nothing but images must not also be drawn as an
+            // empty row above them: pieces() contributes nothing for an image, and the pane is a lazy list, so the empty
+            // item is a real row of padding - a blank heading line, a bullet with no text. Text beside an image still
+            // draws its row, which is where the author's words belong.
+            is MdBlock.Heading -> {
+                val text = pieces(b.spans)
+                if (text.any { it.text.isNotBlank() } || b.spans.none { it is MdSpan.Image })
+                    out.add(MdItem.Heading(b.level, text, depth, quote))
+                images(b.spans, depth, quote, out, docPath)
+            }
+            is MdBlock.Paragraph -> {
+                val text = pieces(b.spans)
+                if (text.any { it.text.isNotBlank() } || b.spans.none { it is MdSpan.Image })
+                    out.add(MdItem.Para(text, depth, quote))
+                images(b.spans, depth, quote, out, docPath)
+            }
             is MdBlock.CodeBlock -> {
                 val lines = b.code.split('\n')
                 var at = 0
@@ -135,15 +149,32 @@ object MdFlatten {
                 if (item.checked != null) {
                     val head = item.blocks.firstOrNull()
                     val spans = if (head is MdBlock.Paragraph) pieces(head.spans) else emptyList()
+                    if (head is MdBlock.Paragraph && head.spans.any { it is MdSpan.Image } && spans.none { it.text.isNotBlank() }) {
+                        // a task item whose only content is a picture: the picture is the item
+                        images(head.spans, depth + 1, quote, out, docPath)
+                        walk(item.blocks.drop(1), depth + 1, quote, out, docPath)
+                        return@forEachIndexed
+                    }
                     out.add(MdItem.Checkbox(item.checked == true, spans, depth, quote, item.line))
+                    // the same missing call as the bullet: a picture in a task item's own text was dropped
+                    if (head is MdBlock.Paragraph) images(head.spans, depth + 1, quote, out, docPath)
                     walk(if (head is MdBlock.Paragraph) item.blocks.drop(1) else item.blocks, depth + 1, quote, out, docPath)
                     return@forEachIndexed
                 }
                 val marker = if (b.ordered) "${b.start + i}. " else "\u2022 "
                 // the first block of the item carries the marker; the rest hang under it
                 val first = item.blocks.firstOrNull()
+                if (first is MdBlock.Paragraph && first.spans.any { it is MdSpan.Image } && pieces(first.spans).none { it.text.isNotBlank() }) {
+                    // an item whose only content is a picture: the picture is the item, not a bullet above it
+                    images(first.spans, depth + 1, quote, out, docPath)
+                    walk(item.blocks.drop(1), depth + 1, quote, out, docPath)
+                    return@forEachIndexed
+                }
                 if (first is MdBlock.Paragraph) {
                     out.add(MdItem.Bullet(marker, pieces(first.spans), depth, quote))
+                    // A PICTURE INSIDE A LIST ITEM WAS NEVER DRAWN AT ALL: the bullet row takes the text pieces and the
+                    // item's own images() call was missing, so "- see ![alt](p.png)" showed the words and nothing else.
+                    images(first.spans, depth + 1, quote, out, docPath)
                     walk(item.blocks.drop(1), depth + 1, quote, out, docPath)
                 } else {
                     out.add(MdItem.Bullet(marker, emptyList(), depth, quote))

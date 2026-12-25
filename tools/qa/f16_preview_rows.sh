@@ -203,6 +203,49 @@ cshift v; sleep 4; shot f16-scroll-reopen; texts f16-scroll-reopen >/dev/null
 AGAIN1=$(grep -o 'text="[^"]*section 1' "$OUT/f16-scroll-reopen.xml" | wc -l)
 AGAINLATE=$(grep -o -E 'text="[^"]*section (1[0-9]|2[0-4])' "$OUT/f16-scroll-reopen.xml" | wc -l)
 res F16-PREVIEW-SCROLL "the pane reopens where the reader left it: 'section 1' is on screen at the top ($TOP1), gone after three pages ($MID1) with a later heading in its place ($MIDLATE), and still gone after Esc and Ctrl+Shift+V ($AGAIN1) with the later heading still there ($AGAINLATE). The first three numbers are the control: a reader that cannot see a heading, or a pane that did not scroll, cannot satisfy them" $([ "$TOP1" -ge 1 ] && [ "$MID1" -eq 0 ] && [ "$MIDLATE" -ge 1 ] && [ "$AGAIN1" -eq 0 ] && [ "$AGAINLATE" -ge 1 ] && echo 1 || echo 0) "top: f16-scroll-top.png; after three pages: f16-scroll-mid.png; after reopen: f16-scroll-reopen.png"
+# A PICTURE IS THE BLOCK WHEN IT IS ALL THERE IS, and a picture inside a list item is drawn at all. Both were wrong: a
+# heading whose only content was an image drew a blank heading line above the picture, and an image in a bullet or a task
+# item was never drawn - the row took the text pieces and the item's own images() call was missing. The alts are distinct
+# words so the count cannot be about the prose around them.
+# THE PICTURES ARE REAL FILES ON THE DEVICE. Without them the pane draws its "cannot read" label, whose text carries
+# the alt - so an alt count alone cannot tell a drawn picture from a label, and a row that only counted alts would pass
+# on a build that drew nothing. The generator is the image rows' own, and the row below reads 'cannot read' as well.
+python3 - "$OUT/l.png" <<'PYX'
+import struct, sys, zlib
+w = h = 64
+row = bytes(v for x in range(w) for v in ((x * 4) % 256, 80, 160))
+raw = b''.join(b'\x00' + row for _ in range(h))
+def chunk(t, d):
+    c = t + d
+    return struct.pack('>I', len(d)) + c + struct.pack('>I', zlib.crc32(c) & 0xffffffff)
+png = (b'\x89PNG\r\n\x1a\n'
+       + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0))
+       + chunk(b'IDAT', zlib.compress(raw))
+       + chunk(b'IEND', b''))
+open(sys.argv[1], 'wb').write(png)
+PYX
+# AN IMAGE-ONLY BULLET IS THE SHAPE A REAL README HAS, not a fixture invention: Best-README-Template flattens to 94 items
+# with 9 of them text-empty, and they are exactly these - a bullet or a paragraph whose whole content is a picture.
+printf -- '## ![logoimg](l.png)\n\n- see ![bulletimg](b.png) here\n\n- [x] done ![taskimg](t.png)\n\n- ![bulletonly](b.png)\n' > "$OUT/imgblock.md"
+adb push "$OUT/l.png" /sdcard/Documents/kpproj/l.png >/dev/null
+adb push "$OUT/l.png" /sdcard/Documents/kpproj/b.png >/dev/null
+adb push "$OUT/l.png" /sdcard/Documents/kpproj/t.png >/dev/null
+adb push "$OUT/imgblock.md" /sdcard/Documents/kpproj/imgblock.md >/dev/null
+DEV_IB=$(adb shell "wc -c < /sdcard/Documents/kpproj/imgblock.md 2>/dev/null" | tr -dc '0-9'); DEV_IB=${DEV_IB:-0}
+IB=0; open_md 'imgblock\.md' 'bulletimg' && IB=1
+if [ "$IB" = 1 ]; then
+  cshift v; sleep 4; shot f16-imgblock; texts f16-imgblock >/dev/null
+  # grep -o | wc -l, not grep -c: a uiautomator dump is ONE line, so grep -c can only ever answer 0 or 1 and a word
+  # drawn three times reads the same as a word drawn once. The pane's own rows above say the same thing.
+  IH=$(grep -o 'logoimg' "$OUT/f16-imgblock.xml" | wc -l); IBU=$(grep -o 'bulletimg' "$OUT/f16-imgblock.xml" | wc -l)
+  IT=$(grep -o 'taskimg' "$OUT/f16-imgblock.xml" | wc -l); IBO=$(grep -o 'bulletonly' "$OUT/f16-imgblock.xml" | wc -l)
+  IBAD=$(grep -o 'cannot read' "$OUT/f16-imgblock.xml" | wc -l)
+  key esc; sleep 2
+  res F16-PREVIEW-IMG-BLOCK "a picture that is the whole block draws as the picture and a picture inside a list item is drawn at all: imgblock.md is ${DEV_IB} bytes and the pane carries the heading's image ('logoimg' $IH), the bullet's ('bulletimg' $IBU), the task item's ('taskimg' $IT) and the image-only bullet's ('bulletonly' $IBO), with no 'cannot read' label in the dump ($IBAD, expect 0 - the four pictures are on the device, so a label would mean they were resolved to nothing). Before this, the heading drew an empty heading line above its picture and the list images were dropped entirely" $([ "$DEV_IB" -gt 0 ] 2>/dev/null && [ "${IH:-0}" -ge 1 ] 2>/dev/null && [ "${IBU:-0}" -ge 1 ] 2>/dev/null && [ "${IT:-0}" -ge 1 ] 2>/dev/null && [ "${IBO:-0}" -ge 1 ] 2>/dev/null && [ "${IBAD:-1}" -eq 0 ] 2>/dev/null && echo 1 || echo 0) "see f16-imgblock.png; logoimg ${IH:-0}, bulletimg ${IBU:-0}, taskimg ${IT:-0}, bulletonly ${IBO:-0}, cannot-read ${IBAD:-0}"
+else
+  resn F16-PREVIEW-IMG-BLOCK "a picture that is the whole block draws as the picture and a picture inside a list item is drawn at all" "imgblock.md did not open as a markdown buffer (status line '$LANG_LONG'), so no pane was measured. Not a product finding"
+fi
+
 fi
 
 # A TABLE OF CONTENTS IS A LIST OF THESE. Before this row a tap on `[jump to twenty](#section-20)` said "This document,
