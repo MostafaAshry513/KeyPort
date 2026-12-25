@@ -29,6 +29,17 @@ class SyntaxConfigNameTest {
     @Test fun aSuffixedDotenvIsNotADotenv() {
         // .env.example is the template everyone commits; the name is not .env and the extension is not env
         assertNull(Syntax.scopeFor(".env.example"))
+        assertNull("a sample and a template are read by a human copying them, not by a runtime", Syntax.scopeFor(".env.sample"))
+        assertNull(Syntax.scopeFor(".env.template"))
+    }
+
+    @Test fun aDotenvWithAnEnvironmentInItsNameIsADotenv() {
+        // the files a Next.js or Vite project actually reads, and they were grey: the name is not .env and the
+        // extension is "local", so the status line said "no grammar for .local" about the project's database URL
+        for (n in listOf(".env.local", ".env.development", ".env.production", ".env.test", ".env.staging", ".env.LOCAL")) {
+            assertEquals("$n is read by the runtime", "source.shell", Syntax.scopeFor(n))
+        }
+        assertNull("an environment nobody lists stays grey rather than guessed", Syntax.scopeFor(".env.whatever"))
     }
 
     @Test fun aConfigFileTheAppCannotColourStaysGrey() {

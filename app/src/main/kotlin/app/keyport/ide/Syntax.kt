@@ -179,6 +179,7 @@ object Syntax {
         // next to them was coloured. These take the shell grammar by name, the same way Dockerfile and Cargo.lock do.
         if (fileName in SHELL_DOTFILES) return "source.shell"
         CONFIG_BY_NAME[fileName]?.let { return it }
+        DotenvName.scope(fileName)?.let { return it }
         val ext = fileName.substringAfterLast('.', "").lowercase()
         return extToScope[ext] ?: CONFIG_BY_EXT[ext]
     }
