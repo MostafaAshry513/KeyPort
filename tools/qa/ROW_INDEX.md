@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 658 carry a guard, 292 derived, 366 proximity (56%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 60 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1922 rows below, 1584 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 324 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1924 rows below, 1586 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 324 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -540,15 +540,17 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F14-HIGHLIGHT-DRAWN | lsp_highlight_rows.sh | 299 | manual | - | - | F14 |
 | F14-HOVER | run_f01_f22.sh | 1805 | manual | - | SAF_NAMED (proximity) | F14 |
 | F14-HOVER | run_f01_f22.sh | 1807 | asserting | - | SAF_NAMED (proximity) | F14 |
-| F14-REFS-CROSS | lsp_refs_rows.sh | 180 | manual | - | - | F14 |
-| F14-REFS-CROSS | lsp_refs_rows.sh | 201 | asserting | - | - | F14 |
-| F14-REFS-NONE | lsp_refs_rows.sh | 181 | manual | - | - | F14 |
-| F14-REFS-NONE | lsp_refs_rows.sh | 225 | asserting | - | - | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 182 | manual | - | - | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 208 | asserting | - | - | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 183 | manual | - | - | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 238 | asserting | - | COPIES | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 240 | manual | - | COPIES (proximity) | F14 |
+| F14-REFS-CROSS | lsp_refs_rows.sh | 195 | manual | - | - | F14 |
+| F14-REFS-CROSS | lsp_refs_rows.sh | 217 | asserting | - | - | F14 |
+| F14-REFS-NONE | lsp_refs_rows.sh | 196 | manual | - | - | F14 |
+| F14-REFS-NONE | lsp_refs_rows.sh | 241 | asserting | - | - | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 197 | manual | - | - | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 224 | asserting | - | - | F14 |
+| F14-REFS-SAME | lsp_refs_rows.sh | 198 | manual | - | - | F14 |
+| F14-REFS-SAME | lsp_refs_rows.sh | 261 | asserting | - | - | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 199 | manual | - | - | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 274 | asserting | - | COPIES | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 276 | manual | - | COPIES (proximity) | F14 |
 | F14-RENAME | run_f01_f22.sh | 1819 | manual | - | SAF_NAMED (proximity) | F14 |
 | F14-RENAME | run_f01_f22.sh | 1823 | manual | - | RDLG | F14 |
 | F14-RENAME | run_f01_f22.sh | 1826 | asserting | - | RDLG | F14 |

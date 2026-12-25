@@ -163,7 +163,6 @@ tools/qa/stack_restore_rows.sh:foldk#1:71
 tools/qa/stack_restore_rows.sh:type_dot#1:123
 tools/qa/tablet_rows.sh:-#1:55
 tools/qa/tablet_rows.sh:splitkey#1:73
-tools/qa/tree_rows.sh:-#1:50
 tools/qa/ts_rows.sh:-#1:123
 tools/qa/ts_rows.sh:-#2:123
 tools/qa/ts_rows.sh:-#3:123
