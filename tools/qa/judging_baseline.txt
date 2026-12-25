@@ -43,5 +43,6 @@ row_population_check.py            its rule compares a script's declarations wit
 rt_mc_status_selftest.sh         no push-triggered job names it
 run_commit.py                    no push-triggered job names it
 run_f01_f22.sh                   no push-triggered job names it
+unit_test_rule_leg.py             it runs a JVM test class and needs gradle and the Android SDK, so it cannot run in a push job; unit-leg in qa-control-builds runs it on dispatch, and an abstention there is exit 3, never a green
 ux2_exits_selftest.sh            no push-triggered job names it
 ux2_menuscroll_selftest.sh       no push-triggered job names it

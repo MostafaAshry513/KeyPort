@@ -63,6 +63,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.m.outputs.matrix }}
+      unit_matrix: ${{ steps.m.outputs.unit_matrix }}
     steps:
       # The job needs the tree: the dump helper's self-test runs bash against tools/qa/dump_selftest.sh, and without a
       # checkout that step exits 127 on an empty workspace. Runs 47729280423 and 47729217602 failed exactly that way - a
@@ -75,7 +76,12 @@ jobs:
           REF: ${{ inputs.ref }}
         run: |
           python3 tools/qa/control_matrix.py --self-test
-          python3 tools/qa/control_matrix.py --out "$GITHUB_OUTPUT"
+          # TWO MATRICES. A job-level `if` cannot read matrix - GitHub evaluates it before the strategy exists, and
+          # `if: startsWith(matrix.script, 'unit:')` made this workflow unparseable (run 51743749562 concluded with zero
+          # jobs; `gh workflow run` answered 422 "Unrecognized named-value: 'matrix'"). So the split is data: the row legs
+          # go to `matrix`, the unit-test legs to `unit_matrix`, and neither job carries a condition.
+          python3 tools/qa/control_matrix.py --kind rows --out-name matrix --out "$GITHUB_OUTPUT"
+          python3 tools/qa/control_matrix.py --kind unit --out-name unit_matrix --out "$GITHUB_OUTPUT"
       # The dump helper is a dependency of the rows now: term_text_rows.sh sources tools/qa/lib/dump.inc.sh and treats a
       # dump it cannot certify as a NO-SIGNAL. Its own self-test needs no device, so a broken helper fails here, before a
       # device run can produce rows that look like verdicts.
@@ -87,6 +93,42 @@ jobs:
       # here, before a device leg can produce a verdict that rests on it.
       - name: git-command row predicate self-test
         run: bash tools/qa/gitcmd_selftest.sh
+
+  # THE UNIT-TEST LEG. Some mutations are caught by nothing but a JUnit class, and until this job existed such a mutation
+  # could not be a rule at all: control_legs_check refuses a declared rule that no leg applies, and a row script cannot run a
+  # JUnit test. unit_test_rule_leg.py runs the ONE class the entry names on the clean tree and under the rule, requires PASS
+  # then FAIL, and abstains with exit 3 when it cannot run - so a leg that measured nothing is never a green.
+  unit-leg:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.unit_matrix) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the requested tree
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - name: The named test, without the mutation and then under it
+        env:
+          RULE: ${{ matrix.patches }}
+          SCRIPT: ${{ matrix.script }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          # Robolectric fetches android-all over HttpURLConnection; the same timeouts build.yml uses for the suite.
+          JAVA_TOOL_OPTIONS: -Dsun.net.client.defaultConnectTimeout=60000 -Dsun.net.client.defaultReadTimeout=120000
+        run: |
+          set -eu
+          # A TREE WITH NO UNIT LEGS GETS THE PLACEHOLDER, because GitHub refuses a matrix with no entries. It says so and
+          # exits 0: the alternative is a workflow that does not parse, which is how this job failed the first time.
+          case "$SCRIPT" in
+            unit:none) echo "no unit-test leg is declared in this tree"; exit 0 ;;
+          esac
+          rule="${RULE#rule:}"
+          cls="${SCRIPT#unit:}"
+          python3 tools/qa/unit_test_rule_leg.py --rule "$rule" --test "$cls"
 
   control:
     needs: prepare

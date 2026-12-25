@@ -644,7 +644,12 @@ def self_test():
                                    '--baseline', base_path] + (['--check'] if do_check else []),
                                   capture_output=True, text=True)
             out = proc.stdout
-            missing = [c for c in want_codes if ('RED %-14s' % c) not in out and ('RED %s' % c) not in out]
+            # ONE TEST, BECAUSE THE OTHER WAS THE SAME TEST. The two forms were ('RED %-14s' % c) and ('RED %s' % c), and
+            # the padded string CONTAINS the bare one, so any code printed padded also matched the bare test: the first
+            # comparison could not change the answer, which is why both flipped silently (harness: line 647 twice). The
+            # padded form was written for a printer that padded codes to 14 columns, and "RED <code>" is inside every
+            # such line anyway, so dropping it removes a redundant comparison rather than a check.
+            missing = [c for c in want_codes if ('RED %s' % c) not in out]
             ok = not missing
             print(('  PASS  ' if ok else '  FAIL  ') + name + ('' if ok else '   [missing %s]\n%s' % (missing, out)))
             if not ok:

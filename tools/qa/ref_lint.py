@@ -205,6 +205,17 @@ def yaml_matrix_refs(text):
     return out
 
 
+def script_present(script, root):
+    """Whether the entry's subject is on this tree. A row script is a file under tools/qa; a unit-test leg's subject is a
+    class, and the file that has to be here is its source under app/src/test. Without this the unit leg reads as a
+    landmine on every tree that carries its class, which is the opposite of what this lint is for."""
+    if script.startswith('unit:'):
+        rel = script[5:].replace('.', '/') + '.kt'
+        return any(os.path.exists(os.path.join(root, os.path.join('app', 'src', 'test', flavour, rel)))
+                   for flavour in ('kotlin', 'java'))
+    return os.path.exists(os.path.join(root, os.path.join('tools', 'qa', script)))
+
+
 def lint_file(path, root, tree_ref=''):
     """Return (entries_seen, holds, defects, on_this_tree) for one file. Holds and defects are strings.
 
@@ -240,19 +251,22 @@ def lint_file(path, root, tree_ref=''):
             ref = (ref or '').strip()
             if not ref:
                 # the flip side: no ref and a file that is not here breaks every dispatch
-                absent = [f for f in [os.path.join('tools', 'qa', script)]
-                          + [q for q in patches.split(',') if q.strip()]
-                          if not os.path.exists(os.path.join(root, f))]
+                absent = ([] if script_present(script, root) else [script])
+                # A rule is a declaration, not a file: control_legs_check is what proves it names a declared rule and that
+                # a leg applies it, so a rule: entry is not a landmine here.
+                absent += [q for q in patches.split(',') if q.strip() and not q.startswith('rule:')
+                           and not os.path.exists(os.path.join(root, q))]
                 if absent:
                     defects.append(
                         '%s:%d landmine: %s has no ref and %s is not on this tree, so preflight '
                         'fails this leg on every dispatch here'
                         % (path, line, script, ', '.join(absent)))
                 continue
-            named = [os.path.join('tools', 'qa', script)]
-            named += [p for p in patches.split(',') if p.strip()]
+            named = [p for p in patches.split(',') if p.strip()]
             present = [f for f in named if os.path.exists(os.path.join(root, f))]
             missing = [f for f in named if f not in present]
+            if not script_present(script, root):
+                missing.append(script)
             if not missing and tree_ref and ref == tree_ref:
                 # This entry names the tree it is being read on: it runs here, so there is nothing to hold and
                 # nothing stale. Counted so the line below says how many rows this tree owns. A HOLDS declaration

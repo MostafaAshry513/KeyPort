@@ -21,3 +21,10 @@
 #   - at least one leg applies it, so the mutation has a consumer rather than an echo.
 
 logtag | (Log\.[a-z]\(")KeyPort(") | \1KPort\2 |
+
+# THE MUTATION WHOSE CONSUMER IS A UNIT TEST. Syntax.check's scope lookup becomes `return null`, the state the app
+# shipped in, and what notices is DiagnosticsDispatchTest.aRealJsonFileGetsAJsonDiagnostic - not a row. It was a patch
+# no leg applied, so unit_test_rule_leg.py is its leg: it runs that one named class on the clean tree and under this
+# rule, and requires PASS then FAIL. The pattern is anchored on the statement rather than on its line number, which is
+# the whole point of the conversion.
+diagnostics-dispatch | (\s*)return extToScope\.entries\.firstOrNull \{ it\.value == s \}\?\.key \?: s\.substringAfterLast\('\.'\) | \1return null // QA mutation: a TextMate scope is not resolved, so every real file dispatches to nothing | app/src/main/kotlin/app/keyport/ide

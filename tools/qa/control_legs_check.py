@@ -60,7 +60,18 @@ def check(entries, exists, declared, applies=None, rules=None):
     bad = []
     for s, p, g, w, r, x in entries:
         leg = '%s (%s%s)' % (s, p or 'no mutation', ', instance %s' % r if r else '')
-        if not exists(s):
+        # A UNIT-TEST LEG'S SUBJECT IS A CLASS, NOT A ROW SCRIPT. unit:<fully.qualified.Class> is run by
+        # unit_test_rule_leg.py, which asserts both directions on that one class in a single run, so the population is the
+        # class itself and there are no row ids to look up in ROW_INDEX. What this file can still check is that the class
+        # is in the tree: a leg naming a class that does not exist would run nothing and abstain forever.
+        if s.startswith('unit:'):
+            cls = s[5:]
+            rel = cls.replace('.', '/') + '.kt'
+            if not (exists(os.path.join('app', 'src', 'test', 'kotlin', rel))
+                    or exists(os.path.join('app', 'src', 'test', 'java', rel))):
+                bad.append('%s names a test class that is not in the tree' % leg)
+                continue
+        elif not exists(s):
             bad.append('%s names a script that is not in the tree' % leg)
             continue
         # A MUTATION FIELD IS A SPEC: rule:<name> or patch:<path>, and a bare path is a patch, so the 48 entries written
@@ -79,6 +90,8 @@ def check(entries, exists, declared, applies=None, rules=None):
             why = applies(p)
             if why:
                 bad.append('%s names a mutation patch that no longer applies to this tree: %s' % (leg, why))
+        if s.startswith('unit:'):
+            continue
         try:
             ids = named_ids(x or '')
         except ValueError as e:

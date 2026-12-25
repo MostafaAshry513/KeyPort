@@ -144,28 +144,47 @@ def self_test():
          dict(ref_sha="a" * 40, build_run=9, build_name=BUILD_NAME, build_sha="b" * 40,
               event="schedule", build_rel="identical", build_ahead=0), 1),
     ]
+    # WHAT EACH CASE'S OUTPUT HAS TO NAME, stated per case rather than derived from the case's own fields. Two
+    # conditionals used to do the deriving - "want == 0 and build_rel == 'ahead' and build_ahead" for the ancestor
+    # pass, "want == 1 and the two shas differ" for the refusal - and the case table could not tell either of them
+    # from its negation: every passing case is an ancestor pass, and no refusal case has two equal shas, so flipping
+    # either comparison moved the check off exactly the cases it was written for and the subject stayed green. Naming
+    # the requirement per case also widens the check from the three cases those conditionals happened to select to all
+    # fifteen: an ancestor pass names both commits and how far behind it is, a refusal names the two trees it refuses
+    # to reconcile, and a pass on the same commit says so.
+    MUST_NAME = {
+        "same commit": ("@build", "the same commit"),
+        "same commit, branch build": ("@build", "kp-branch", "the same commit"),
+        "declared product on a branch": ("@build", "@workflow", "the product commit this run declares"),
+        "different commit": ("@build", "@ref"),
+        "not an APK build": ("not a 'Build debug APK' run",),
+        "empty build sha": ("no head_sha",),
+        "empty ref sha": ("no ref sha",),
+        "no build run": ("no build run was named",),
+        "schedule, one commit back": ("@build", "@ref", "@behind"),
+        "schedule, three commits back": ("@build", "@ref", "@behind"),
+        "dispatch, one commit back": ("@build", "@ref"),
+        "schedule, diverged": ("@build", "@ref"),
+        "schedule, build ahead of the ref": ("@build", "@ref"),
+        "schedule, no comparison": ("@build", "@ref"),
+        "schedule, identical but different shas": ("@build", "@ref"),
+    }
     fails = 0
     for name, kw, want in cases:
         buf = io.StringIO()
         got = guard(out=buf, **kw)
-        ok = got == want
+        text = buf.getvalue()
+        subs = {"@build": kw.get("build_sha") or "", "@ref": kw.get("ref_sha") or "",
+                "@workflow": kw.get("workflow_sha") or "",
+                "@behind": "%d commit(s) behind" % kw["build_ahead"] if kw.get("build_ahead") else ""}
+        missing = [t for t in MUST_NAME[name] if subs.get(t, t) and subs.get(t, t) not in text]
+        ok = got == want and not missing
         print("%-26s %s (exit %d, want %d)" % (name, "ok" if ok else "WRONG", got, want))
         if not ok:
             fails += 1
-            print(buf.getvalue())
-        # THE ANCESTOR PASS HAS TO SAY WHERE IT IS, not only that it is allowed: both commits and the distance, or a
-        # ledger cannot tell the tip from three commits behind it.
-        if want == 0 and kw.get("build_rel") == "ahead" and kw.get("build_ahead"):
-            text = buf.getvalue()
-            if kw["build_sha"] not in text or kw["ref_sha"] not in text or str(kw["build_ahead"]) not in text:
-                print("%-26s WRONG (the schedule pass does not name both commits and the distance)" % name)
-                fails += 1
-        # A refusal has to name both commits, or the reader cannot tell which tree the APK was.
-        if want == 1 and kw.get("ref_sha") and kw.get("build_sha") and kw["ref_sha"] != kw["build_sha"]:
-            text = buf.getvalue()
-            if kw["build_sha"] not in text or kw["ref_sha"] not in text:
-                print("%-26s WRONG (the refusal does not name both commits)" % name)
-                fails += 1
+            print(text)
+            if missing:
+                print("%-26s WRONG (the output does not name %s)" % (name, ", ".join(missing)))
     if fails:
         print("build_guard self-test: %d of %d case(s) wrong" % (fails, len(cases)))
         return 1

@@ -81,6 +81,18 @@ ENTRIES = [
     # popup-hide line is logged under "KeyPort". Retagged, the line never appears, and the row cannot pass on absence -
     # it names the hide it did not see. A row that only read the tag as a NO-SIGNAL precondition would be turned into
     # NO-SIGNAL by the mutation, which proves nothing about whether the row can red.
+    # THE FIRST UNIT-TEST LEG. Its subject is a named JUnit class rather than a row script, because that is what notices
+    # this mutation: DiagnosticsDispatchTest.aRealJsonFileGetsAJsonDiagnostic asserts that a real TextMate scope still
+    # reaches a checker, and the rule makes Syntax.check resolve no scope at all. unit_test_rule_leg.py runs the class on
+    # the clean tree and under the rule in one run and requires PASS then FAIL, so a class that was already red cannot be
+    # read as this mutation's red, and an abstention (no JVM harness, a build failure) is exit 3 rather than a pass.
+    # The echo in closure_redcheck.sh named DiagnosticsCoverageTest, which is not in the tree at all; the class that
+    # actually fails is the one named here.
+    ('unit:app.keyport.ide.DiagnosticsDispatchTest', 'rule:diagnostics-dispatch', '',
+     'no guard: the rule makes Syntax.check resolve no scope, which needs no environment flag and no build variant. MEANT '
+     'TO FAIL: DiagnosticsDispatchTest.aRealJsonFileGetsAJsonDiagnostic, whose subject is Diagnostics.check over a real '
+     '"source.json" scope. This leg has no rows and no PASS half - it asserts both directions itself, on the same class, '
+     'in one run.', '', 'red:1'),
     ('merged_flip_rows.sh', 'rule:logtag', '',
      'no guard: the mutation retags every Log.<x>("KeyPort") call in the tree to ("KPort"), which needs no environment '
      'flag and no build variant. MEANT TO RED: ACCEPT-ROTATE-POPUP, whose evidence is a popup-hide line carrying '
@@ -661,11 +673,32 @@ def main():
                     default=os.environ.get('SKIP_MUTATIONS', '').strip().lower() == 'true')
     ap.add_argument('--ref', default=os.environ.get('REF', '').strip())
     ap.add_argument('--out', default=os.environ.get('GITHUB_OUTPUT', ''))
+    # TWO MATRICES, BECAUSE A JOB-LEVEL `if` CANNOT READ matrix. GitHub evaluates a job's `if` before the strategy is
+    # generated, so `if: startsWith(matrix.script, 'unit:')` is not a condition - it is a parse error: run 51743749562
+    # concluded with zero jobs and `gh workflow run` answered 422 "Unrecognized named-value: 'matrix'". The split is made
+    # here instead: prepare runs this twice, once for the row legs and once for the unit-test ones, and each job is given
+    # the matrix it runs. A job that exists is then a job that runs.
+    ap.add_argument('--kind', default=os.environ.get('MATRIX_KIND', 'rows'), choices=('rows', 'unit'))
+    # THE OUTPUT NAME FOLLOWS THE KIND unless it is given, so a caller that asks for the unit matrix cannot overwrite the row
+    # matrix by forgetting one flag.
+    ap.add_argument('--out-name', default=os.environ.get('MATRIX_OUT_NAME', ''))
     ap.add_argument('--self-test', action='store_true')
     a = ap.parse_args()
     if a.self_test:
         return self_test()
     kept, skipped = select(a.only, a.skip_mutations, a.ref)
+    want_unit = a.kind == 'unit'
+    a.out_name = a.out_name or ('unit_matrix' if want_unit else 'matrix')
+    kept = [e for e in kept if e[0].startswith('unit:') == want_unit]
+    if not kept:
+        # AN EMPTY MATRIX IS NOT A SKIP, IT IS A WORKFLOW THAT DOES NOT RUN. GitHub refuses a matrix with no entries, so a
+        # tree with no unit legs gets one placeholder the job recognises and says so about, rather than a parse error that
+        # reads like a broken workflow.
+        print('no %s leg(s) in this tree: emitting the placeholder the job reports' % a.kind)
+        open(a.out, 'a').write(a.out_name + '=' + json.dumps(
+            {'include': [{'script': 'unit:none' if want_unit else 'none', 'patches': '', 'guards': '',
+                          'why_no_guard': '', 'ref': '', 'expect': ''}]}) + '\n')
+        return 0
     for e in skipped:
         print('skip (written for %s, not %s): %s %s' % (e[4], a.ref, e[0], e[1] or '(no mutation)'))
     if not kept:
@@ -683,7 +716,7 @@ def main():
         print('  %-20s %-45s %-12s %s' % (e['script'], e['patches'] or '(no mutation)', e['guards'] or '-',
                                           e['expect']))
     if a.out:
-        open(a.out, 'a').write('matrix=' + json.dumps(m) + '\n')
+        open(a.out, 'a').write(a.out_name + '=' + json.dumps(m) + '\n')
     return 0
 
 
