@@ -215,7 +215,15 @@ POK=$(sed -n 's/^ok=\([0-9]\).*/\1/p' <<< "$RTDEC")
 # Two halves, in this order, because they fail differently: the status line (MainActivity:85) carries the
 # caret model - "(N selected) [K carets]" - so a wrong model is a wrong count or a lost extra caret; the
 # pixels carry the drawing, so a right model with wrong pixels is a paint bug. One row, two named verdicts.
+# AN UNREAD STATUS LINE IS NOT A WRONG CARET MODEL. status() returns empty when the frame carries no status node, and
+# rtmc_status_ok answers 0 for every empty string - so a run whose dumps were not written reds the caret model instead of
+# saying it never saw it. Measured on 2026-12-25: RT-MC and RT-MC-LTR failed together on a run whose box was under memory
+# pressure, and the two rows share this read and nothing else.
+if [ -z "${M0}${M3}${M4}${ME}${M1}" ]; then
+  resn RT-MC "Arabic line 33, hardware keys only: the status line must show (3 selected) [2 carets], then (4 selected) [2 carets], then neither after Esc, against a one-caret control" 0 "no status line was read in any of the five frames (rtmc-pre, rtmc, rtmc4, rtmc-esc, rtmc-one), so the caret model was never observed: no verdict"
+else
 res RT-MC "Arabic line 33, hardware keys only (Ctrl+G 33 Enter, Home, Ctrl+Alt+Down, Home, Shift+Left x3 then x4, Esc, then x3 on the single caret): the status line must show (3 selected) [2 carets], then (4 selected) [2 carets], then neither after Esc, against a one-caret (3 selected) control; and the drawn selection must cover twice the rows of that control, grow with the fourth glyph and fall under a tenth after Esc" $([ "$MOK" = 1 ] && [ "$POK" = 1 ] && echo 1 || echo 0) "model=$MOK [$M0 | $M3 | $M4 | $ME | $M1] paint=$POK [$RTDEC]"
+fi
 key esc
 # RT-MC-LTR: the same model check on LTR lines. It lived in rt_mc.sh, which was removed with the scripts that
 # carried only manual rows; the row itself passed on device (run 46974505681) and it is the control that says
@@ -225,7 +233,11 @@ for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; text
 adb shell input keycombination $SHIFT 21; sleep 1; texts rtml4 >/dev/null; L4=$(status rtml4)
 key esc; sleep 1; texts rtml-esc >/dev/null; LE=$(status rtml-esc)
 for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; texts rtml-one >/dev/null; L1=$(status rtml-one)
+if [ -z "${L0}${L3}${L4}${LE}${L1}" ]; then
+  resn RT-MC-LTR "LTR control on lines 29/30, hardware keys only: the status line shows (3 selected) [2 carets], then (4 selected) [2 carets], then neither after Esc" 0 "no status line was read in any of the five frames, so the caret model was never observed: no verdict"
+else
 res RT-MC-LTR "LTR control on lines 29/30, hardware keys only: the status line shows (3 selected) [2 carets], then (4 selected) [2 carets], then neither after Esc, against a one-caret (3 selected) control - the same claim as RT-MC without the RTL shaping" "$(rtmc_status_ok "$L0" "$L3" "$L4" "$LE" "$L1" && echo 1 || echo 0)" "[$L0 | $L3 | $L4 | $LE | $L1]"
+fi
 key esc
 
 # ===== remote rows: SP10 split x git gutter, SP12 remote tab in split =====
@@ -288,7 +300,16 @@ if [ "$SSHOK" = 0 ]; then
   for i in $(seq 1 25); do adb shell input keyevent 93; sleep 0.15; done; for i in 1 2 3 4 5 6; do adb shell input swipe 600 900 600 300 150; done
   GFX3=$(adb shell dumpsys gfxinfo app.keyport.ide 2>/dev/null | grep -E 'Total frames rendered|Janky frames|99th percentile' | tr -s ' ' | tr '\n' ';')
   FLP=$(gfx_janky_pct "$GFX3")
-  res GIT-WRAP-PERF-FLOOR "renderer floor: 5000-line file in a NON-git folder, wrap OFF, same scrolling: ${FLP:-no}% janky; above 80% the emulator cannot separate anything, so GIT-WRAP-PERF cannot be judged on it" "$(yn gitwrap_floor_ok "$FLP")" "gfxinfo: $GFX3"
+  # THE ROW'S OWN SENTENCE SAYS IT CANNOT JUDGE, AND THEN IT JUDGED. "above 80% the emulator cannot separate anything, so
+  # GIT-WRAP-PERF cannot be judged on it" was the feature text of a row that wrote FAIL when the floor went over 80 - a
+  # precondition failing is not the renderer failing. Measured on 2026-12-25 on a box with real OOM kills in dmesg.
+  if [ -z "${FLP:-}" ]; then
+    resn GIT-WRAP-PERF-FLOOR "renderer floor: 5000-line file in a NON-git folder, wrap OFF, same scrolling" 0 "the floor run produced no janky percentage (gfxinfo unreadable), so the emulator's own headroom is unknown and the wrapped run has nothing to be compared against: no verdict"
+  elif [ "${FLP}" -gt 80 ]; then
+    resn GIT-WRAP-PERF-FLOOR "renderer floor: 5000-line file in a NON-git folder, wrap OFF, same scrolling" 0 "the floor run is ${FLP}% janky, over the 80% bar: on this box the emulator cannot separate a renderer cost from its own, so GIT-WRAP-PERF cannot be judged here - the precondition failed, not the renderer (gfxinfo: $GFX3)"
+  else
+    res GIT-WRAP-PERF-FLOOR "renderer floor: 5000-line file in a NON-git folder, wrap OFF, same scrolling: ${FLP:-no}% janky; above 80% the emulator cannot separate anything, so GIT-WRAP-PERF cannot be judged on it" "$(yn gitwrap_floor_ok "$FLP")" "gfxinfo: $GFX3"
+  fi
   # GIT-WRAP-PERF: the target, judged only when the floor says the instrument can see a difference.
   if gitwrap_floor_ok "$FLP"; then
     res GIT-WRAP-PERF "5000-line untracked wrapped file, 25 page-downs in $((T1-T0))s: ${ONP:-no}% janky with wrap on vs ${OFFP:-no}% with wrap off (bar: no more than 10 points worse), floor ${FLP}%" "$(yn gitwrap_perf_ok "$FLP" "$OFFP" "$ONP")" "gfxinfo: $GFX; control: $GFX2; floor: $GFX3; frame gitwrapperf.png"
