@@ -165,7 +165,7 @@ res_srv() { local r=PASS; [ "$3" = 1 ] || r=FAIL
 resn() { # id feature ok evidence
   echo "| $1 | $2 | MANUAL | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 MANUAL NO-SIGNAL"; row_window_close; }
 tap_text() {
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump_to "$1"   # the certified dump: retried, freshness-proved, and it cannot hand back the previous screen
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
