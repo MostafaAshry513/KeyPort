@@ -71,6 +71,18 @@ TARGETS = {
     # commit - and the self-test's four "names no commit" cases go red. That is a real break, not a cosmetic one: it is
     # the difference between exiting 4 and writing a label for a tree nobody named. Five calls from the self-test.
     'patch_base_check.py':          ('judge_text', 9),
+    # ONE CALL, AND IT IS THE ONE THE FIXTURE READS. helper_table is the table of helpers whose exit status a caller
+    # reads; the self-test asserts on that table's rows, so inverting its comparisons reds the fixture. Two candidates
+    # were tried and rejected by the walk itself, which is why this line names this one: status_shapes left the subject
+    # green ("the fixture is not reading what it claims") and so did sets_pipefail, because the fixture reads the table
+    # they feed rather than the functions themselves.
+    'exit_status_check.py':         ('helper_table', 1),
+    # ONE CALL, AND IT NEEDED A REWRITE TO BE AUDITABLE. The verdict is decided by data_rows() - whether the ledger
+    # carries a row at all - and it was written as `not s.startswith('|')`, which the operator cannot invert ("no
+    # invertible comparison inside the declared helper"). It is `s[:1] != '|'` now: the same test, stated as the
+    # comparison it is, and the walk flips it and the fixture reds. A declaration is not enough when the helper has
+    # nothing an operator can turn.
+    'row_gate_refusal.py':          ('data_rows', 1),
     'run_commit.py':                ('resolve', 5),
     # THE HEARTBEAT'S PROPERTY IS "A START WITH NO END IS A NIGHT THAT DIED", and ended() is that property in one
     # comparison. Inverted, every start counts as ended, a collection that died reads as a normal night, and the
@@ -303,6 +315,10 @@ TARGETS = {
 
     # ---- shell: the file the subject sources, which is the helper under test
     'bracket_selftest.sh':          ('bracket_rows.sh', 'the F18 bracket predicate the rows judge with'),
+    # THE TRANSPORT PREDICATE, WHICH IS THE WHOLE POINT OF THIS LIBRARY: device_gone asks adb get-state and never alive()
+    # for the process, so a device that left writes NO-SIGNAL while a dead app still FAILs. The fixture sources this file
+    # and proves the three answers apart on a fake adb - device gone, device present with the app dead, and no adb at all.
+    'device_guard_selftest.sh':     ('lib/device_guard.inc.sh', 'the transport predicate device_gone: adb get-state, never alive()'),
     # It declares lib/consume.inc.sh, which is not on the tree: the pair the fixture actually drives is f19_pair.inc.sh,
     # extracted from it by the test. A declaration naming a file that does not exist is a leg that cannot fire, which is
     # what the harness now reds on.
