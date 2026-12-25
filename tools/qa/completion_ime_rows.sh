@@ -548,7 +548,7 @@ OCT_STS=$(status stsbig)
 OCT_OPEN=0
 case "$OCT_STS" in *Python*Ln*) OCT_OPEN=1 ;; esac
 OCT_W0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
-adb shell input keycombination $CTRL 123; sleep 1
+adb shell input keycombination $CTRL $(keycode_of end); sleep 1
 txt "A"; sleep 3
 tail -n +$((OCT_W0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-over-cap-window.txt" 2>/dev/null || : > "$OUT/accept-py-over-cap-window.txt"
 OCT_KP=$(grep -c 'KeyPort' "$OUT/accept-py-over-cap-window.txt" 2>/dev/null || true); OCT_KP=${OCT_KP:-0}
