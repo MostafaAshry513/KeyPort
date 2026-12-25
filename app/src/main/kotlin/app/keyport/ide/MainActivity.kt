@@ -3040,7 +3040,28 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             return true
         }
         if (focus == Focus.PALETTE) {
-            if (event.action == KeyEvent.ACTION_DOWN) paletteKey(event)
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                // A GLOBAL CHORD IS ANSWERED FROM THE LIST TOO. Every key that arrives while the palette, a picker or an
+                // answer list is open was handed to paletteKey and consumed there, so a chord pressed with a list on
+                // screen ran nothing at all: pressing Find References again after reading the first answer - which is
+                // what a person does - produced one `palette key` line and no request, and from the outside that looked
+                // like a client that had stopped answering on the second request of a session. Measured on the device:
+                // F14-REFS-SAME and F14-REFS-NONE both reported no op=refs line after their chord, with the palette's
+                // own key line present for both.
+                //
+                // The palette's own commands and the text prompts keep their keys: re-running palette.files from inside
+                // the palette would reset the query under the user's hands, and a prompt that is collecting a name for a
+                // rename must not lose it to a stray chord.
+                val gchord = KeyBridge.input(event)?.toChord()?.toString()
+                val gid = gchord?.let { Keymap.globalCommand(it, keymap.bindings) }
+                if (gid != null && gid != "palette.files" && gid != "palette.commands" && palMode != PalMode.INPUT) {
+                    keyRan(gid)
+                    goFocus(palReturn)
+                    runCmdId(gid)
+                    return true
+                }
+                paletteKey(event)
+            }
             return true
         }
         if (focus == Focus.FIND || focus == Focus.GOTO) {
