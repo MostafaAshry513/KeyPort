@@ -372,9 +372,28 @@ SLOW_SUBJECTS = {
 }
 
 
+def report_incomplete():
+    """SAY WHAT THE WALK COVERED, AT ANY WALL. A pass killed at the wall used to print no summary at all, so a stage that
+    measured 35 of 139 subjects and one that measured all 139 read the same from the outside: the log simply stopped. The
+    count travels with its population here too - measured, unmeasured, and the unmeasured named - because a fragment
+    reported as a whole is the same defect as a count with no subject behind it. On 2026-12-25 a 110-second window
+    measured 35 of 139 and nothing said so.
+    """
+    st = globals().get('WALK_STATE')
+    if not st or st.get('done'):
+        return
+    done = st['idx']
+    left = st['names'][done:]
+    shown = ', '.join(left) if len(left) <= 12 else ', '.join(left[:12]) + ', ...'
+    print('mutation harness: INCOMPLETE - measured %d of %d subject(s); %d unmeasured and carried as debt: %s'
+          % (done, st['total'], len(left), shown))
+    sys.stdout.flush()
+
+
 def install_traps():
     import atexit
     import signal
+    atexit.register(report_incomplete)
     atexit.register(restore_inflight)
     atexit.register(drop_operator_dir)
     atexit.register(drop_shell_worktree)
@@ -1921,9 +1940,12 @@ def main(argv):
         # A PARTIAL WALK MUST NOT SPEAK FOR THE WHOLE BASELINE: a baselined subject outside this slice was not looked at,
         # and calling it new debt would red a shard for the work of another one.
         filtered = True
-    global SUBJECT_DEADLINE
+    global SUBJECT_DEADLINE, WALK_STATE
+    WALK_STATE = {'total': len(walk), 'idx': 0,
+                  'names': [os.path.basename(p) for _k, p in walk], 'done': False}
     for idx, (kind, path) in enumerate(walk, 1):
         name = os.path.basename(path)
+        WALK_STATE['idx'] = idx - 1
         # THE PROGRESS LINE IS THE POINT OF THE FLUSH. A walk killed at the wall used to leave a log that named no subject
         # at all, which is why three PR runs redded this check with no case in the log: every finding goes through print()
         # into a pipe, where Python block-buffers, and a killed process writes nothing it has not flushed. Line buffering
@@ -1994,6 +2016,7 @@ def main(argv):
         bad += len(new) + len(stale)
         if named:
             print('  named    %d subject(s) carried in %s as admitted debt (the header says which kinds may grow)' % (len(named), HELPER_BASELINE))
+        WALK_STATE['done'] = True
         print('mutation harness: %d subject(s), %d flipped, %d named in %s as admitted debt, %d new, %d stale'
               % (len(subs), len(flipped_names), len(named), HELPER_BASELINE, len(new), len(stale)))
         return 1 if bad else 0
@@ -2002,6 +2025,7 @@ def main(argv):
     # page - had a number and no subject, which is unactionable by construction: the fix is to read the whole log and
     # guess. The names and the file that explains each one belong in the sentence that reports the count (run
     # 51252988619, 2026-12-23).
+    WALK_STATE['done'] = True
     if unbroken:
         print('mutation harness: %d subject(s), %d flipped, %d could not be made to fail: %s'
               % (len(subs), len(flipped_names), len(unbroken),
