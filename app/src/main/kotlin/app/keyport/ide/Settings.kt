@@ -434,7 +434,13 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
             // has neither, so running them from the panel or the tree would silently edit or overwrite a document the
             // user is not looking at. The pane keeps the chord; nothing happens, which is the honest outcome.
             "edit.undo", "edit.cut", "edit.copy", "edit.paste", "edit.selectAll",
-            "lsp.gotoDefinition", "lsp.references", "lsp.rename", "lsp.typeDefinition",
+            // THE LANGUAGE COMMANDS ARE NOT BUFFER COMMANDS, and they were in this set by symmetry with the edit.* rows
+            // above. They do not act on the focused surface: they act on the ACTIVE DOCUMENT AND THE CARET THE EDITOR
+            // KEEPS, which exist whether the focus is the editor, the tree or the panel. Listing them here meant the
+            // chord was handed to a pane that has no language command to run, so Find References issued from the tree
+            // did nothing at all - one `keymap pane-keeps why=editor-scope` line in the log and no request, which read
+            // from the outside like a session that had stopped answering. They are global: the tree and the panel
+            // answer them, and lspPython already says result=nodoc when there is no document to act on.
             "debug.toggleBreakpoint", "debug.step", "debug.return", "git.diff",
         )
 

@@ -35,9 +35,9 @@ alt+z	view.toggleWrap	router	global
 ctrl++	view.zoomIn	router	global
 ctrl+-	view.zoomOut	router	global
 ctrl+,	settings.open	router	global
-f12	lsp.gotoDefinition	router	editor-scope
-shift+f12	lsp.references	router	editor-scope
-f2	lsp.rename	router	editor-scope
+f12	lsp.gotoDefinition	router	global
+shift+f12	lsp.references	router	global
+f2	lsp.rename	router	global
 f5	run.start	router	global
 f9	debug.toggleBreakpoint	router	editor-scope
 ctrl+f5	debug.start	router	global
@@ -49,7 +49,7 @@ shift+f6	view.prevPart	router	global
 ctrl+shift+g	git.status	router	global
 ctrl+shift+e	view.explorerTree	router	global
 alt+d	git.diff	router	editor-scope
-ctrl+shift+y	lsp.typeDefinition	router	editor-scope
+ctrl+shift+y	lsp.typeDefinition	router	global
 alt+f8	problems.next	router	global
 shift+alt+f8	problems.prev	router	global
 ctrl+t	symbols.project	router	global
