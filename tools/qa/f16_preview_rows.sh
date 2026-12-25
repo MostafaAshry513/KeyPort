@@ -440,9 +440,14 @@ if [ "$MK" = 1 ]; then
   cshift v; sleep 4
   MARK0=$(log_mark)
   ctrl f; sleep 1; txt "c"; sleep 3
-  MARKLINE=$(tail -n +$MARK0 "$OUT/logcat-full.txt" 2>/dev/null | grep -o 'md-find query="c" hits=[0-9]* runs=[0-9]*' | tail -1)
+  MARKLINE=$(tail -n +$MARK0 "$OUT/logcat-full.txt" 2>/dev/null | grep -o 'md-find query="c" hits=[0-9]* runs=[0-9]* current=-*[0-9]* emphasis=[0-9]*' | tail -1)
+  # THE MATCH ENTER LANDS ON IS DARKER THAN THE REST: with six runs painted the same the reader cannot tell which one
+  # the counter means. Two Enters reach the second hit, the five-run table row, so the app must report emphasis=5.
+  MARK1=$(log_mark)
+  key enter; sleep 1; key enter; sleep 2
+  CUR=$(tail -n +$MARK1 "$OUT/logcat-full.txt" 2>/dev/null | grep -o 'emphasis=[0-9]*' | tail -1)
   key esc; sleep 1; key esc; sleep 2
-  res F16-PREVIEW-MARK "the pane marks the matches it counts: typing 'c' in f16.md makes the app report '${MARKLINE:-none}', which is two items carrying six runs - the count and the drawn runs come from one map, so a strip that counted without marking, or marked a different set, cannot produce both numbers" $(echo "$MARKLINE" | grep -q 'hits=2 runs=6' && echo 1 || echo 0) "see the md-find line in this run's logcat; read '${MARKLINE:-none}'"
+  res F16-PREVIEW-MARK "the pane marks the matches it counts, and marks the current one apart: typing 'c' in f16.md makes the app report '${MARKLINE:-none}', which is two items carrying six runs with nothing current yet, and two Enters reach the five-run row and report '${CUR:-none}' - the count, the painted runs and the current one all come from one map, so a strip that counted without marking, or marked a different set, cannot produce those numbers" $(echo "$MARKLINE" | grep -q 'hits=2 runs=6' && echo "$CUR" | grep -q 'emphasis=5' && echo 1 || echo 0) "see the md-find lines in this run's logcat; before Enter '${MARKLINE:-none}', after two Enters '${CUR:-none}'"
 else
   resn F16-PREVIEW-MARK "the pane marks the matches it counts" "f16.md did not open as a markdown buffer (status line '$LANG_LONG'), so no pane was measured. Not a product finding"
 fi
