@@ -47,6 +47,12 @@ CHECKS = [
     # A FUNCTION NAME DEFINED TWICE IN lib/*.inc.sh. Bash runs the last definition and every call site reads it, which
     # is how text_attrs_node broke nine call sites on 2026-12-20 and how mark_written came to be copied three times.
     ('duplicate definitions', [PY, 'tools/qa/dupdef_check.py'], {}),
+    # THE CHORD TABLE AND THE BRANCHES THAT ANSWER IT. dupdef_check reads bash, py_dupdef_check reads Python, and
+    # neither can see the two shapes this one reads: a chord assigned to two commands, and a chord advertised with
+    # Shift whose handler branch never tests Shift. Both shipped on 2026-12-25 - Ctrl+Shift+M is assigned to two
+    # commands, and Ctrl+Shift+W closed the active tab while the palette advertised Terminal: Close Terminal.
+    ('chord check', [PY, 'tools/qa/chord_check.py'], {}),
+    ('chord check self-test', [PY, 'tools/qa/chord_check.py', '--self-test'], {}),
     ('duplicate definitions self-test', [PY, 'tools/qa/dupdef_selftest.py'], {}),
     # THE SAME QUESTION ONE LANGUAGE OVER. dupdef_check reads bash includes and cannot see inside a .py file, so a
     # Python reader that defines a top-level name twice was outside every check on the tree until this one: ast.Module.body

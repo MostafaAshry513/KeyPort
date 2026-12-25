@@ -58,6 +58,11 @@ USAGE  read by mutation_harness.py --helper
 # one level up.
 
 TARGETS = {
+    # chord_problems() IS THE WHOLE SUBJECT: it reads the advertised chords and the branches that claim them,
+    # and both findings are one comparison inside it - `len(group) > 1` for a chord assigned twice and
+    # `if not missing` for a branch that does not test a modifier the chord carries. Flipping either makes the
+    # subject red on the tree, which is what the walk requires. Four call sites, all in self_test().
+    'chord_check.py':               ('chord_problems', 4),
     # ---- python: the helper its self_test calls most, and how many times the self_test calls it
     # body_span() IS WHERE A CLASS'S BODY ENDS, and every fixture in this subject's self-test turns on it: the span it
     # returns is the population the member set is read from, so inverting its `depth == 0` makes a class's body end in
