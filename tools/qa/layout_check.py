@@ -4,7 +4,7 @@ Findings: OFFSCREEN (text node outside the screen), OVERLAP (two text nodes cove
 import re, sys
 x = open(sys.argv[1], errors="ignore").read()
 nodes = []
-for m in re.finditer(r"<node [^>]*>", x):
+for m in re.finditer(r"<node (?:[^>\"']|\"[^\"]*\"|'[^']*')*>", x):
     n = m.group(0)
     b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
     if not b: continue

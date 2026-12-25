@@ -16,7 +16,7 @@ Exit 0 when every expected group was seen in some dump, 1 when one is missing, 2
 import re
 import sys
 
-NODE = re.compile(r'<node [^>]*>')
+NODE = re.compile(r'<node (?:[^>"\']|"[^"]*"|\'[^\']*\')*>')
 TEXT = re.compile(r' text="([^"]*)"')
 BOUNDS = re.compile(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"')
 

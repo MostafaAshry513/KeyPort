@@ -5,8 +5,10 @@ WHY IT IS A FILE AND NOT A HEREDOC. The reader was inline in term_newroot_explic
 with an empty dump was to run a device. It has four verdicts plus one it was missing - a dump that parsed but held no node
 at all printed sentence-missing, a PRODUCT red on a dump that measured nothing (QA, review of run 49135269894's row).
 
-IT NEVER PARSES THE XML. It regexes `<node [^>]*>` out of the text, so a dump with a malformed prologue, a stray
-attribute or a truncated tail still yields whatever nodes are there, and a parse error cannot be mistaken for a verdict.
+IT NEVER PARSES THE XML. It reads the nodes out of the text with the quote-aware match the rest of the tree uses
+(lib/text_attrs.inc.sh's shape), so a dump with a malformed prologue, a stray attribute or a truncated tail still yields
+whatever nodes are there, and a parse error cannot be mistaken for a verdict. It used to carry its own truncating
+pattern, which stopped at a '>' inside an attribute value - the defect the node reader was consolidated to remove.
 That is safe for this row in both directions: it cannot fail to read a dump that holds the notice, and a dump it cannot read
 at all falls to no-nodes and NO-SIGNAL rather than to a red.
 
@@ -53,7 +55,7 @@ def old_root(text):
 
 
 def verdict(xml):
-    nodes = [m.group(0) for m in re.finditer(r'<node [^>]*>', xml)]
+    nodes = [m.group(0) for m in re.finditer(r'<node (?:[^>"\']|"[^"]*"|\'[^\']*\')*>', xml)]
     if not nodes:
         return 'no-nodes'
     texts = [t for t in [_attrs(n, 'text') for n in nodes] + [_attrs(n, 'content-desc') for n in nodes] if t]

@@ -43,14 +43,9 @@ gap_rows.sh 2  # converted on its next run touch, and no run has touched it sinc
 gate_walk.sh 2  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-07
 ime_dbg.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-07
 landscape_rows.sh 2  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-07
-layout_check.py 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-14
-lib/anr.inc.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-14
-lib/notice_verdict.py 2  # baseline-with-reason: one real parse (the reader IS this regex, and it says why a parser must not turn a malformed dump into a verdict) and one module-docstring line that QUOTES the pattern while explaining why it does not parse - Allowance until 2027-01-14
 
 maestro/run_maestro.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-14
-menubar_seen.py 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-14
 merged_flip_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-14
-picker_selftest.py 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-14
 popup_themes.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-14
 preview_scale.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-14
 pty_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-21
@@ -69,10 +64,8 @@ split_rows.sh 1  # converted on its next run touch, and no run has touched it si
 stack_restore_rows.sh 2  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-28
 tablet_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-28
 term_probe_rows.sh 2  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-28
-term_text_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-28
 tree_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-28
 ts_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-02-04
 ts_settings_popup.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-02-04
 ux1_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-02-04
-viewer_fit.py 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-02-04
 viewer_fit.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-02-04

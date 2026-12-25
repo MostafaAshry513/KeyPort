@@ -50,7 +50,7 @@ _anr_tap_text() { # <dump.xml> <ERE> -> 1 and taps the node's centre when it is 
 import re, sys
 x = open(sys.argv[1], errors="ignore").read() if len(sys.argv) > 1 else ""
 pat = re.compile(sys.argv[2] if len(sys.argv) > 2 else "")
-for m in re.finditer(r"<node [^>]*>", x):
+for m in re.finditer(r"<node (?:[^>\"']|\"[^\"]*\"|'[^']*')*>", x):
     n = m.group(0)
     t = re.search(r' text="([^"]*)"', n)
     b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
