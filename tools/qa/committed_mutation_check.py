@@ -205,7 +205,14 @@ def self_test():
          names(['tools/qa/lib/row_cells.inc.sh'], 'row_cells.inc.sh: the cell writer stops at the next declaration'))
     case('a lib edit whose message names only the basename passes',
          names(['tools/qa/lib/vline_retry.inc.sh'], 'sets VR_TOKEN in vline_retry.inc.sh on both failure paths'))
-    case('the rule start is derived from the tree rather than listed', isinstance(rule_start(), str) or rule_start() is None)
+    # THE RULE START IS A FACT ABOUT THE TREE, SO IT IS CHECKED AGAINST THE TREE. The case used to assert
+    # `isinstance(rule_start(), str) or rule_start() is None`, which is true of every value the function can return - a
+    # signature that cannot fail. What the docstring claims is narrower and checkable: the commit returned is the one that
+    # FIRST carries the rule, so the file has the rule at that commit and does not have it at its parent.
+    rs = rule_start()
+    has_at = 'def lib_edits_undeclared' in git('show', '%s:%s' % (rs, RULE_FILE)).stdout if rs else False
+    has_before = 'def lib_edits_undeclared' in git('show', '%s^:%s' % (rs, RULE_FILE)).stdout if rs else True
+    case('the rule start is the commit that first carries the rule, derived from the tree', bool(rs) and has_at and not has_before)
     case('a swept flip whose message is about something else is refused',
          not names(['tools/qa/lib/type_verified.inc.sh'], 'An evidence cell must name the bytes it was read from'))
     case('the declared targets are repo-relative and exist',
