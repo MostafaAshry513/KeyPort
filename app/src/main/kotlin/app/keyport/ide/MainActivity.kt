@@ -4689,11 +4689,23 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             if (word.isEmpty()) { clearHighlights(); return@postDelayed }
             Thread {
                 try {
-                    val c = clientFor(doc, false) ?: return@Thread
+                    val c = clientFor(doc, false)
+                    if (c == null) {
+                        // NO CLIENT IS NOT AN ANSWER OF ZERO. This returned with no line at all, so the row that waits for
+                        // highlight.ranges could not tell a server that never started from one that answered with no ranges -
+                        // and those are different findings. The line carries the position and NOT the word, because the
+                        // success line's `word=` is what a row greps for and an error must not look like an answer.
+                        logSaid("highlight.error", "reason=no-client at=" + (line + 1) + ":" + (col + 1))
+                        return@Thread
+                    }
                     val ranges = kotlinx.coroutines.runBlocking { LspFeatures(c.asRpc(), 8_000).documentHighlights(lspUri(doc), line, col) }
                     logSaid("highlight.ranges", "ranges=" + ranges.size + " word=" + word)
                     runOnUiThread { if (seq == hlSeq) { ed.highlightRanges = ranges; ed.postInvalidate() } }
-                } catch (_: Throwable) { }
+                } catch (t: Throwable) {
+                    // A REQUEST THAT THREW IS NOT ZERO RANGES EITHER, and it used to leave nothing behind: the row timed out
+                    // on highlight.ranges with no way to say whether the server was down, slow, or answering.
+                    logSaid("highlight.error", "reason=" + t.javaClass.simpleName + " detail=" + (t.message ?: "") + " at=" + (line + 1) + ":" + (col + 1))
+                }
             }.start()
         }, 350)
     }

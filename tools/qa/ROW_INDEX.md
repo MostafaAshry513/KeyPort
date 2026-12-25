@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 628 carry a guard, 289 derived, 339 proximity (54%), and 18 of the proximity rows name the default the row does read. Of the derived rows, 60 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1853 rows below, 1518 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 321 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 630 carry a guard, 288 derived, 342 proximity (54%), and 18 of the proximity rows name the default the row does read. Of the derived rows, 59 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1856 rows below, 1521 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 321 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -522,13 +522,16 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F14-HIGHLIGHT | lsp_highlight_rows.sh | 191 | manual | - | - | F14 |
 | F14-HIGHLIGHT | lsp_highlight_rows.sh | 204 | manual | - | TABFO (proximity) | F14 |
 | F14-HIGHLIGHT | lsp_highlight_rows.sh | 218 | manual | - | LSP_LOG_ON | F14 |
-| F14-HIGHLIGHT | lsp_highlight_rows.sh | 224 | asserting | - | LSP_LOG_ON | F14 |
+| F14-HIGHLIGHT | lsp_highlight_rows.sh | 229 | manual | - | LSP_LOG_ON (proximity) | F14 |
+| F14-HIGHLIGHT | lsp_highlight_rows.sh | 235 | asserting | - | LSP_LOG_ON | F14 |
 | F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 192 | manual | - | - | F14 |
 | F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 205 | manual | - | TABFO (proximity) | F14 |
 | F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 219 | manual | - | LSP_LOG_ON | F14 |
-| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 236 | asserting | - | LSP_LOG_ON | F14 |
+| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 230 | manual | - | LSP_LOG_ON (proximity) | F14 |
+| F14-HIGHLIGHT-CONTROL | lsp_highlight_rows.sh | 247 | asserting | - | - | F14 |
 | F14-HIGHLIGHT-DRAWN | lsp_highlight_rows.sh | 220 | manual | - | LSP_LOG_ON | F14 |
-| F14-HIGHLIGHT-DRAWN | lsp_highlight_rows.sh | 243 | manual | - | - | F14 |
+| F14-HIGHLIGHT-DRAWN | lsp_highlight_rows.sh | 231 | manual | - | LSP_LOG_ON (proximity) | F14 |
+| F14-HIGHLIGHT-DRAWN | lsp_highlight_rows.sh | 254 | manual | - | - | F14 |
 | F14-HOVER | run_f01_f22.sh | 1786 | manual | - | SAF_NAMED (proximity) | F14 |
 | F14-HOVER | run_f01_f22.sh | 1788 | asserting | - | SAF_NAMED (proximity) | F14 |
 | F14-RENAME | run_f01_f22.sh | 1800 | manual | - | SAF_NAMED (proximity) | F14 |

@@ -220,6 +220,17 @@ if [ "$W1" != 0 ] && [ "$LSP_LOG_ON" -eq 0 ]; then
   resm F14-HIGHLIGHT-DRAWN "the ranges are drawn as a wash behind the text" 1 "not judged: the answer was never asserted, so there was nothing to judge a frame against"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
+# AN ERROR LINE IS NOT A COUNT, and the app now writes one when the request never reached an answer (no client, or a throw).
+# Without this the row would red on "no highlight.ranges for greet" and name no reason, which reads the same whether the server
+# was down, slow, or answering - so the row abstains and quotes the app's own reason instead.
+HLERR=$(grep -o 'id=highlight.error .*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
+if [ -n "$HLERR" ]; then
+  WHY="the highlight request never reached an answer - the app's own line says: ${HLERR} - so this row measured no count at all"
+  resn F14-HIGHLIGHT "the identifier under the caret is highlighted where else it appears, and the count follows the word" "$WHY"
+  resn F14-HIGHLIGHT-CONTROL "a name that appears once answers one range after a name that answered three" "$WHY"
+  resm F14-HIGHLIGHT-DRAWN "the ranges are drawn as a wash behind the text" 1 "not judged: no answer was asserted, so there was nothing to judge a frame against"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
 shot f14-hl-greet
 res F14-HIGHLIGHT "the identifier under the caret is asked about and answered: with the caret on 'greet' (three occurrences in this file) the app's own buffer held 'greet' at that position and the server answered three ranges for it - one id=highlight.ranges line carrying both, so the word comes from the buffer and the count from the server ($LG). The painting is a separate MANUAL cell: no dump in this tree can show a wash" $([ "$W1" = 0 ] && echo "$LG" | grep -q 'ranges=3 word=greet' && echo 1 || echo 0) "the id=highlight.ranges line with the word from the buffer and the server's count, written only when lspLogEnabled is on (FLAG_DEBUGGABLE, $LSP_LOG_ON id= line(s) in this window); f14-hl-greet.png; tab identity: $(tabsig) in $(tabdumps) dump(s)"
 
