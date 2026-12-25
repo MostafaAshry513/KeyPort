@@ -1,13 +1,7 @@
-diff --git a/app/src/main/kotlin/app/keyport/ide/Syntax.kt b/app/src/main/kotlin/app/keyport/ide/Syntax.kt
-index f6c062a..e7e0769 100644
 --- a/app/src/main/kotlin/app/keyport/ide/Syntax.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/Syntax.kt
-@@ -222,7 +222,7 @@ object Syntax {
-         // with the Ruby grammar loaded and the file coloured read "Plain text, no grammar for .rb" in the status
-         // line - a statement about the file that the same tree contradicts.
+@@ -224,3 +224,3 @@ object Syntax {
          "source.ruby" -> "Ruby"
 -        else -> extOf(fileName).let { if (it.isEmpty()) "Plain text" else "Plain text, no grammar for .$it" }
 +        else -> "Plain text" // QA mutation statusline-off: a grammarless file says nothing about why
      }
- 
-     fun language(scope: String?, filePath: String? = null, remoteClient: (() -> LspClient?)? = null, remoteUri: String? = null, remoteSync: ((String) -> Unit)? = null): Language {
