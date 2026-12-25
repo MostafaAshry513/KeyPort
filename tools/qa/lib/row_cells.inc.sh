@@ -50,6 +50,17 @@ row_cell_parses_xml() { # file -> 0 when the file is well-formed XML
   python3 -c 'import sys, xml.etree.ElementTree as E; E.parse(sys.argv[1])' "$1" >/dev/null 2>&1
 }
 
+# A RUN THAT LOSES ITS DEVICE SAYS SO ONCE, IN A FILE THE SUMMARY CAN READ. The writer can only mark the moment; a results
+# file that lists the rows it did not measure is the runner's statement, and this is what gives it one to make. Written
+# once per run, with the time and the first row that found the device gone, so a reader of results.md can tell a complete
+# run of failures from a run that stopped being able to measure anything.
+row_device_lost() { # row-id
+  [ -n "${OUT:-}" ] && [ -d "$OUT" ] || return 0
+  [ -e "$OUT/device-lost.txt" ] && return 0
+  printf '# written by lib/row_cells.inc.sh\n%s row=%s the device was not reachable when this row wrote its verdict\n' \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" > "$OUT/device-lost.txt" 2>/dev/null || true
+}
+
 row_evidence_missing() { # evidence text : sets ROW_EVIDENCE_MISSING to a comma list, returns 0 when nothing is missing
   local tok t
   ROW_EVIDENCE_MISSING=""
@@ -280,6 +291,16 @@ res() { # id feature ok evidence
     elif [ "${CRASH_KIND:-}" = nowindow ]; then
       r=NO-SIGNAL; set -- "$1" "$2" 0 "NO-SIGNAL: this row's crash check had no log window (${CRASH_WHY}); $4"
     fi
+  else
+    # A DEVICE THAT IS GONE AT VERDICT TIME DID NOT GIVE THIS ROW ITS VERDICT. The branch above is the reachable case and
+    # keeps the row's own reading; this branch is the one that was missing, and it is why a run whose emulator died wrote
+    # five FAILs about the product - accept_rows' results.md read "0 PASS, 5 FAIL, 0 NO-SIGNAL" with an empty status line,
+    # which is a verdict produced by having nothing to read one from. Whatever the row concluded, it concluded it about a
+    # device it could no longer see, so the verdict is NO-SIGNAL and the row's own conclusion travels in the cell rather
+    # than in the status column. ROW_EXPECT_DEAD is exempt: that row records a death it caused itself.
+    local measured=$r
+    r=NO-SIGNAL; set -- "$1" "$2" 0 "NO-SIGNAL: the device was not reachable when this row wrote its verdict (adb get-state failed), so this row's measurement was not read from it; the row's own conclusion was ${measured}${4:+; its cell read: $4}"
+    row_device_lost "$1"
   fi
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; mark_written "$1"; row_post_write; }
@@ -317,6 +338,9 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   # AND A DEVICE THAT IS GONE IS NOT AN APP THAT DIED, the same rule res and lib/rows.inc.sh's resn already carry: run
   # 49091197253 lost emulator-5554 mid-run and its row was written FAIL with NO-SIGNAL evidence. resm was guarded only by
   # ROW_EXPECT_DEAD, so a lost device still produced a product-looking red through this body.
+  # resm IS LEFT ALONE ON PURPOSE. A MANUAL row is not a verdict about the product, it is a frame a person judges, and the
+  # frame may have been captured before the device went - turning it into NO-SIGNAL would throw away a reading that exists.
+  # The dead-device rule belongs to res(), where the status column claims the app was measured.
   if [ "${ROW_EXPECT_DEAD:-0}" != 1 ] && adb get-state >/dev/null 2>&1; then
     if row_guard_fail; then
       case "$ROW_GUARD_WHY" in

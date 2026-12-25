@@ -164,6 +164,10 @@ alive() { return 1; }
 crashed() { return 1; }
 adb() { return 1; }        # no device
 resm LOST "a feature" 1 "the dump failed"
+# AND THE ASSERTING WRITER, WHICH IS WHERE THE FAIL CAME FROM: accept_rows wrote five FAILs while its emulator was gone,
+# with an empty status line, and the row's own conclusion travelled into the status column. Here the row says FAIL and the
+# device is unreachable, so the verdict must be NO-SIGNAL naming it.
+res GONE "a feature" 0 "status '' and the app never appeared"
 adb() { return 0; }        # a device adb can see
 resm REACH "a feature" 1 "the dump failed"
 EOS
@@ -171,6 +175,11 @@ EOS
 lost_row=$(grep '^| LOST ' "$lostdir/results.md" 2>/dev/null | head -1)
 reach_row=$(grep '^| REACH ' "$lostdir/results.md" 2>/dev/null | head -1)
 check "resm with NO device keeps MANUAL, not FAIL (row: ${lost_row:-missing})" 'printf "%s" "$lost_row" | grep -q "| MANUAL |"'
+gone_row=$(grep '^| GONE ' "$lostdir/results.md" 2>/dev/null | head -1)
+check "res with NO device is NO-SIGNAL, not the FAIL the row concluded (row: ${gone_row:-missing})" 'printf "%s" "$gone_row" | grep -q "| NO-SIGNAL |" && printf "%s" "$gone_row" | grep -q "adb get-state failed"'
+check "and the row's own conclusion is kept in the cell, not in the status column" 'printf "%s" "$gone_row" | grep -q "the row.s own conclusion was FAIL"'
+check "the run marks that it lost the device, once, for the summary to read" 'grep -q "row=GONE" "$lostdir/device-lost.txt"'
+check "CONTROL: with a device adb can see the same row is not marked NO-SIGNAL by this guard" '! grep -q "^| REACH | a feature | NO-SIGNAL | NO-SIGNAL: the device was not reachable" "$lostdir/results.md"'
 check "resm with a device and a dead app is still FAIL (row: ${reach_row:-missing})" 'printf "%s" "$reach_row" | grep -q "| FAIL |"'
 
 # THE SAME PIPED-CELL CASE, THROUGH resn. rows.inc.sh's NO-SIGNAL emitter wrote its four cells raw, so a '|' or a newline
