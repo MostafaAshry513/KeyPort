@@ -328,8 +328,16 @@ def self_test():
     # The last case is what keeps this from being a blanket exemption: a name the lib does not carry still reds.
     case('a key name the sourced library carries is not unnamed',
          missing_named_keys('key() { local _k="${K[$1]}"; }\n. "$(dirname "$0")/lib/keycodes.inc.sh"\nkey enter\n'), [])
-    case('a key name the library does not carry still reds',
-         len(missing_named_keys('key() { local _k="${K[$1]}"; }\n. "$(dirname "$0")/lib/keycodes.inc.sh"\nkey back\n')), 1)
+    # THE LIBRARY IS READ, AND READING IT IS NOT AN EXEMPTION. This pair replaces a case that named `back` as a key the
+    # library does not carry: `back` has since joined the map ([back]=4), so the case asserted a fact that had stopped
+    # being true and reded every run of this self-test. The host saw it; prepush could not, because prepush does not walk
+    # the self-tests. The property is two-part, so it is two cases: the sourced file is really read (a scanner that
+    # returned nothing for a sourcing script fails the first), and a recognised key name the map does not carry still
+    # reds (a scanner that returned nothing for any script fails the second).
+    case('the sourced library is really read, so a sourcing script is not exempt',
+         '[back]=' in sourced_text('. "$(dirname "$0")/lib/keycodes.inc.sh"\n'), True)
+    case('a recognised key name the map does not carry still reds',
+         len(missing_named_keys('key() { local _k="${K[$1]}"; }\nkey enter\n')), 1)
     # THE COPY SCANNER: an identical map is caught, a deliberate partial map is not.
     case('a script carrying the library map verbatim is caught',
          copied_map('declare -A K=([a]=29 [b]=30)\n', 'declare -A K=([a]=29 [b]=30)'), True)
