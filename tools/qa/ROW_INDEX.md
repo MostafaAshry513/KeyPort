@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 628 carry a guard, 289 derived, 339 proximity (54%), and 18 of the proximity rows name the default the row does read. Of the derived rows, 60 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1853 rows below, 1518 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 321 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1856 rows below, 1521 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 321 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -584,14 +584,17 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F15-SNIPPET-B | run_f01_f22.sh | 1827 | manual | - | - | F15 |
 | F15-SNIPPET-B | run_f01_f22.sh | 1829 | asserting | - | - | F15 |
 | F16 | run_f01_f22.sh | 1609 | asserting | - | - | R02 |
-| F16-PREVIEW-BLOCKS | f16_preview_rows.sh | 144 | asserting | - | - | F16 |
-| F16-PREVIEW-CONTROL | f16_preview_rows.sh | 132 | asserting | - | - | F16 |
-| F16-PREVIEW-ESC | f16_preview_rows.sh | 149 | asserting | - | - | F16 |
-| F16-PREVIEW-FILE | f16_preview_rows.sh | 111 | asserting | - | - | F16 |
-| F16-PREVIEW-FIXTURE | f16_preview_rows.sh | 80 | asserting | - | DEV_LONG | F16 |
-| F16-PREVIEW-HEADING | f16_preview_rows.sh | 138 | asserting | - | - | F16 |
-| F16-PREVIEW-SCROLL | f16_preview_rows.sh | 159 | manual | - | - | F16 |
-| F16-PREVIEW-SCROLL | f16_preview_rows.sh | 171 | asserting | - | - | F16 |
+| F16-PREVIEW-ANCHOR | f16_preview_rows.sh | 191 | manual | - | - | F16 |
+| F16-PREVIEW-ANCHOR | f16_preview_rows.sh | 199 | manual | - | - | F16 |
+| F16-PREVIEW-ANCHOR | f16_preview_rows.sh | 206 | asserting | - | - | F16 |
+| F16-PREVIEW-BLOCKS | f16_preview_rows.sh | 152 | asserting | - | - | F16 |
+| F16-PREVIEW-CONTROL | f16_preview_rows.sh | 140 | asserting | - | - | F16 |
+| F16-PREVIEW-ESC | f16_preview_rows.sh | 157 | asserting | - | - | F16 |
+| F16-PREVIEW-FILE | f16_preview_rows.sh | 119 | asserting | - | - | F16 |
+| F16-PREVIEW-FIXTURE | f16_preview_rows.sh | 88 | asserting | - | DEV_LONG | F16 |
+| F16-PREVIEW-HEADING | f16_preview_rows.sh | 146 | asserting | - | - | F16 |
+| F16-PREVIEW-SCROLL | f16_preview_rows.sh | 167 | manual | - | - | F16 |
+| F16-PREVIEW-SCROLL | f16_preview_rows.sh | 179 | asserting | - | - | F16 |
 | F17-SETTINGS | run_f01_f22.sh | 991 | asserting | - | TQB1 (proximity) | ambiguous (F02, F17) |
 | F17-THEME | run_f01_f22.sh | 1004 | manual | - | TQB1 (proximity) | ambiguous (F02, F17) |
 | F17-THEME | run_f01_f22.sh | 1006 | asserting | - | TQB1 (proximity) | ambiguous (F02, F17) |
