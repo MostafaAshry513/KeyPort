@@ -52,17 +52,23 @@ class LspDefLabelTest {
         assertEquals("app.py", LspFeatures.refLabel(uris[0], uris))
     }
 
-    /** The same uri twice is not a collision a shorter name can settle, so the whole path is said rather than a guess. */
+    /**
+     * The same file at two positions is ONE file. A server answers a definition with the same uri twice when it points at
+     * two places in it, and that must not make its own name look shared - which is what would have happened if the
+     * population were locations rather than distinct files.
+     */
     @Test
-    fun theSameFileTwiceIsNamedInFull() {
+    fun theSameFileTwiceIsStillTheBareFileName() {
         val u = "file:///sdcard/Documents/kpproj/app.py"
-        assertEquals("sdcard/Documents/kpproj/app.py", LspFeatures.refLabel(u, listOf(u, u)))
+        assertEquals("app.py", LspFeatures.refLabel(u, listOf(u, u)))
     }
 
-    /** The uri scheme is not a path segment: the full-path fallback does not read "file:/sdcard/...". */
+    /** The uri scheme is not a path segment, so a name built from the path never reads "file:/sdcard/...". */
     @Test
     fun theSchemeIsNotPartOfTheName() {
-        val u = "file:///sdcard/app.py"
-        assertEquals("sdcard/app.py", LspFeatures.refLabel(u, listOf(u, u)))
+        val a = "file:///sdcard/a/app.py"
+        val b = "file:///sdcard/b/app.py"
+        assertEquals("a/app.py", LspFeatures.refLabel(a, listOf(a, b)))
+        assertEquals("b/app.py", LspFeatures.refLabel(b, listOf(a, b)))
     }
 }

@@ -270,7 +270,10 @@ fun refLabel(uri: String, uris: Collection<String>): String {
     // THE SCHEME IS NOT PART OF THE PATH. "file:" is a segment once the uri is split, and a name built from it reads
     // "file:/sdcard/..." - so a segment ending in a colon is dropped with the empty ones.
     val own = uri.split('/').filter { it.isNotEmpty() && !it.endsWith(":") }
-    val all = uris.map { u -> u.split('/').filter { s -> s.isNotEmpty() && !s.endsWith(":") } }
+    // THE POPULATION IS DISTINCT FILES, NOT LOCATIONS. A server answers a definition with the same uri twice when it
+    // points at two positions in one file, and counting those as two made a unique name look shared - so the ordinary
+    // "builtins.pyi at two positions" answer would have been named by its whole path.
+    val all = uris.distinct().map { u -> u.split('/').filter { s -> s.isNotEmpty() && !s.endsWith(":") } }
     var n = 1
     while (n < own.size) {
         val tail = own.takeLast(n)
