@@ -289,9 +289,11 @@ TARGETS = {
     # unit_test_rule_leg's subject is the leg itself: leg() is what runs the named class twice and turns the four outcomes
     # (pass/pass, pass/fail, already-red, abstain) into exit codes. Its self-test calls leg() six times, once per outcome.
     'unit_test_rule_leg.py':        ('leg', 6),
-    # grep_prefix_check's subject is is_prefix(): the conditions that decide whether a pattern is a hazard, called once
-    # per candidate pair and seven times by the self-test.
-    'grep_prefix_check.py':         ('is_prefix', 7),
+    # grep_prefix_check's subject is is_prefix(): the conditions that decide whether a pattern is a hazard. The count is
+    # calls made by the self-test, measured by wrapping is_prefix and running it on 2026-12-25: 46, up from 7 when the
+    # determinism cases were added - each of those calls findings() over a three-file fixture, which is three patterns
+    # against the rest of the universe.
+    'grep_prefix_check.py':         ('is_prefix', 46),
     # swallowed_read_check's subject is the walk itself: findings_in() is what decides whether a site is a finding, and
     # its self-test calls it six times, once per disposition.
     'swallowed_read_check.py':      ('use_kind', 8),

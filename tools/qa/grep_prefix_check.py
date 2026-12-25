@@ -120,6 +120,23 @@ def self_test():
        run({'a.sh': "grep -c 'popup-hide.*n=' log\n", 'b.sh': "grep -o 'popup-hide n=1' log\n"}))
     ck('two unrelated patterns are not a finding', 0,
        run({'a.sh': "grep -c 'popup-pos' log\n", 'b.sh': "grep -o 'popup-hide n=1' log\n"}))
+
+    # THE PARTNER MUST NOT MOVE BETWEEN RUNS. One pattern can prefix several, and reading them out of a set made the
+    # reported partner flip - which reads as one new finding plus one stale one on every pass, and a baseline that
+    # reorders itself is a baseline nobody can trust. The fixture has `popup-` prefixing two longer patterns; the
+    # shortest wins and five passes must agree.
+    def partners(files):
+        d = tempfile.mkdtemp(prefix='prefix-')
+        for name, body in files.items():
+            open(os.path.join(d, name), 'w').write(body)
+        return sorted((pat, other) for _f, _n, pat, other in findings(d))
+
+    fx = {'a.sh': "grep -c 'popup-' log\n",
+          'b.sh': "grep -o 'popup-pos items=1' log\n",
+          'c.sh': "grep -o 'popup-hide n=1' log\n"}
+    first = partners(fx)
+    ck('the reported partner is the shortest one', [('popup-', 'popup-hide n=1')], first)
+    ck('the reported partner does not move between runs', [first] * 5, [partners(fx) for _ in range(5)])
     print('grep_prefix_check self-test: %d ok, %d wrong' % (ok, fail))
     return 0 if not fail else 2
 
