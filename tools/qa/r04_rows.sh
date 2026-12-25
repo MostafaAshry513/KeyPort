@@ -29,10 +29,11 @@ adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113; SHIFT=59; ALT=57
-declare -A K=([left]=21 [a]=29 [b]=30 [c]=31 [e]=33 [j]=38 [k]=39 [n]=42 [o]=43 [p]=44 [r]=46 [s]=47 [y]=53 [enter]=66 [esc]=111 [fdel]=112 [right]=22)
-ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
-cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
-key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
+. "$(dirname "$0")/lib/keycodes.inc.sh"   # keycode_checked(): the one map, instead of a private copy that drifts
+sft()   { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $SHIFT "$k"; sleep 1; }
+ctrl()  { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL "$k"; sleep 1; }
+cshift(){ local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL $SHIFT "$k"; sleep 1; }
+key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyevent "$k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; sleep 1; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
@@ -171,7 +172,7 @@ OK=0; [ $PL = 0 ] && [ "$CNT" = 1 ] && [ "$SNT" = 1 ] && OK=1
 res T04-COLLIDE "creating an existing remote name is refused, nothing overwritten" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); ra.txt count: $CNT; sentinel intact: $SNT; frame r04-collide.png"
 
 # T04-NEWFOLDER: Shift+N -> New folder -> db on the server
-cshift e; sleep 2; top; sleep 1; adb shell input keycombination $SHIFT ${K[n]}
+cshift e; sleep 2; top; sleep 1; sft n
 waitdump 'New folder' 5; PL=$?; cp /tmp/wd.txt "$OUT/p2.xml" 2>/dev/null
 txt db; key enter; sleep 5
 ON=$(R -d $D/db)

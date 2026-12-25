@@ -18,13 +18,6 @@ tools/qa/parse_notice_rows.sh:171  declare -A K
 tools/qa/paste_rows.sh:56  declare -A K
 tools/qa/problems_rows.sh:167  declare -A K
 tools/qa/qa_features.sh:31  declare -A K
-tools/qa/r03_tab_rows.sh:40  declare -A K
-tools/qa/r04_rows.sh:32  declare -A K
-tools/qa/r05_copy_rows.sh:53  declare -A K
-tools/qa/r06_focus_rows.sh:29  declare -A K
-tools/qa/r11a_hunk_rows.sh:62  declare -A K
-tools/qa/r11a_newfile_rows.sh:72  declare -A K
-tools/qa/r11a_partial_rows.sh:106  declare -A K
 tools/qa/reopen_rows.sh:90  declare -A K
 tools/qa/replace_bytes_rows.sh:45  declare -A K
 tools/qa/restore_enc_rows.sh:27  declare -A K

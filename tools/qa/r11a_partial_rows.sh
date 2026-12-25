@@ -103,13 +103,13 @@ LCPID=$!
 env_precondition kvm adb sshd || { kill $LCPID 2>/dev/null; exit 2; }
 
 CTRL=113; SHIFT=59; ALT=57
-declare -A K=([d]=32 [j]=38 [m]=41 [n]=42 [p]=44 [enter]=66 [esc]=111)
+. "$(dirname "$0")/lib/keycodes.inc.sh"   # keycode_checked(): the one map, instead of a private copy that drifts
 kc()    { adb shell input keycombination "$@"; sleep 1; }
-ctrl()  { kc $CTRL ${K[$1]}; }
-cshift(){ kc $CTRL $SHIFT ${K[$1]}; }
-centry(){ kc $CTRL ${K[enter]}; }
-alt()   { kc $ALT ${K[$1]}; }
-key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; adb shell input keyevent "$_k"; sleep 0.6; }
+ctrl()  { local k; k=$(keycode_checked "$1") || exit 2; kc $CTRL "$k"; }
+cshift(){ local k; k=$(keycode_checked "$1") || exit 2; kc $CTRL $SHIFT "$k"; }
+centry(){ local k; k=$(keycode_checked enter) || exit 2; kc $CTRL "$k"; }
+alt()   { local k; k=$(keycode_checked "$1") || exit 2; kc $ALT "$k"; }
+key()   { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keyevent "$k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; sleep 1; }
 alive() { adb shell pidof $PKG >/dev/null; }
