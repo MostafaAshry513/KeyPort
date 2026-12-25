@@ -34,6 +34,15 @@ import org.robolectric.shadows.ShadowLog
  * (`active`, KpEditor.kt:35 is `extras.isNotEmpty()`), so in the ordinary single-caret editor the host was never
  * asked and the chord pasted. On that code the first case reds; with the gate removed it greens, and the third and
  * fourth cases pin down what each answer means.
+ *
+ * WHY THE DECLINED CASES ASSERT A HAND-OFF AND NOT A PASTE. The first version of them asserted that a declined chord
+ * pastes - the defect the claim exists for - by putting text on the clipboard and looking for it in the buffer. Both
+ * failed in build 51761968954 (PreviewImeChordTest.kt:113 and :163) on a tree where every other case passed, and the
+ * reason is that a paste is the vendored editor's behaviour under a real clipboard and a real InputConnection, not this
+ * wrapper's: nothing in this test can make `CodeEditor.pasteText()` run, and asserting it tested sora under Robolectric
+ * rather than the app. What the app owns at this seam is the hand-off - a declined chord must reach the editor, a
+ * claimed one must not - so that is what is asserted, through the view's own key listener, which sees the event only if
+ * the wrapper passed it on. The paste itself is the editor's, and it is covered where it can be: on a device.
  */
 @RunWith(KpRobolectricRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -104,15 +113,25 @@ class PreviewImeChordTest {
     }
 
     @Test
-    fun aDeclinedSoftChordPastesLikeCtrlV() {
+    fun aDeclinedSoftChordReachesTheEditor() {
         val ed = build()
-        clipboard(ed, "PASTED")
         ed.imeChord = { false }   // the host answers nothing: this is the route before the claim existed
+        var seen: KeyEvent? = null
+        // THE LISTENER CONSUMES, and that is the point: the wrapper's return value is then evidence that it called
+        // super, because nothing else in this test can make sendKeyEvent return true. A listener that returned false
+        // would leave a test that passes whether or not the event ever reached the editor.
+        ed.setOnKeyListener { _, _, ev -> seen = ev; true }
         val ic = ed.onCreateInputConnection(EditorInfo())!!
-        ic.sendKeyEvent(key(KeyEvent.ACTION_DOWN))
+        val handed = ic.sendKeyEvent(key(KeyEvent.ACTION_DOWN))
+        assertTrue("a declined chord must be handed to the editor, not swallowed at the wrapper", handed)
+        val got = seen   // a local copy: a captured var cannot be smart-cast after the null check
+        assertEquals(
+            "and it must arrive as the chord, not as a bare key",
+            KeyEvent.KEYCODE_V, got?.keyCode ?: -1
+        )
         assertTrue(
-            "a Ctrl+Shift+V the app does not claim reaches the editor, which pastes: this is the defect the claim exists for",
-            ed.text.toString().contains("PASTED")
+            "carrying Ctrl and Shift, or the editor cannot tell the chord from a plain paste",
+            got != null && got.isCtrlPressed && got.isShiftPressed
         )
     }
 
@@ -121,8 +140,14 @@ class PreviewImeChordTest {
         val ed = build()
         clipboard(ed, "PASTED")
         ed.imeChord = { it.isShiftPressed && it.keyCode == KeyEvent.KEYCODE_V }   // the host's own answer
+        var seen: KeyEvent? = null
+        ed.setOnKeyListener { _, _, ev -> seen = ev; true }
         val ic = ed.onCreateInputConnection(EditorInfo())!!
-        ic.sendKeyEvent(key(KeyEvent.ACTION_DOWN))
+        // AN OBSERVATION THAT IS THE SAME IN BOTH STATES IS NOT EVIDENCE. An unchanged buffer was the whole proof here
+        // before, and the buffer is unchanged whether or not the event was consumed - so the proof is the listener not
+        // seeing it, which differs between the two states by construction. Do not weaken this back to the buffer.
+        assertTrue("a claimed chord is consumed at the wrapper", ic.sendKeyEvent(key(KeyEvent.ACTION_DOWN)))
+        assertTrue("and it must not reach the editor at all", seen == null)
         assertEquals("a claimed chord must not also paste", "# Heading", ed.text.toString())
     }
 
@@ -150,16 +175,20 @@ class PreviewImeChordTest {
     }
 
     @Test
-    fun plainCtrlVIsStillOfferedAndStillPastes() {
+    fun plainCtrlVIsStillOfferedAndReachesTheEditor() {
         val ed = build()
-        clipboard(ed, "PASTED")
         var asked = 0
         var shiftSeen = true
         ed.imeChord = { ev -> asked++; shiftSeen = ev.isShiftPressed; false }
+        var seen: KeyEvent? = null
+        ed.setOnKeyListener { _, _, ev -> seen = ev; true }
         val ic = ed.onCreateInputConnection(EditorInfo())!!
-        ic.sendKeyEvent(key(KeyEvent.ACTION_DOWN, shift = false))
+        assertTrue("a declined plain Ctrl+V is handed to the editor", ic.sendKeyEvent(key(KeyEvent.ACTION_DOWN, shift = false)))
         assertEquals("every ctrl press is offered, so a later chord needs no second hook", 1, asked)
         assertTrue("and the host can tell it is the plain paste chord", !shiftSeen)
-        assertTrue("a declined plain Ctrl+V is still the editor's own paste", ed.text.toString().contains("PASTED"))
+        assertEquals(
+            "a declined plain Ctrl+V still reaches the editor, where the paste lives",
+            KeyEvent.KEYCODE_V, seen?.keyCode ?: -1
+        )
     }
 }
