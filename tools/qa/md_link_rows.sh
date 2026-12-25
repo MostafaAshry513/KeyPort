@@ -70,13 +70,51 @@ adb shell am force-stop com.google.android.documentsui; fresh clear
 DEV_MD=$(adb shell "wc -c < /sdcard/Documents/kpproj/notes.md 2>/dev/null" | tr -dc '0-9'); DEV_MD=${DEV_MD:-0}
 res MD-LINK-FIXTURE "precondition, read from the device: notes.md is $DEV_MD bytes there. Every row below is conditional on it" $([ "$DEV_MD" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "see the ls output in this run's log"
 
+# THE PICKER IS CHECKED BEFORE THE FOLDER IS GRANTED, not inferred afterwards from the arms. Run 51751167474 pressed
+# "USE THIS FOLDER" while the picker was still at the root of storage - mdl-preview.png from that run is
+# sdk_gphone64_x86_64 with "Can't use this folder - To protect your privacy, choose another folder" and a Files ANR
+# dialog over it - so the grant never reached kpproj, notes.md was never opened and the preview never drew. The three
+# rows below then judged the FTP refusal on a screen that carried no links at all. md-snippet has carried this guard
+# since run 51053153126 for the same reason; this script is the one that did not.
+PICK_STATE=none
 for try in 1 2 3; do
   cshift o; sleep 12
   for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done
   tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
-  tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+  dump picker >/dev/null 2>&1
+  # THE PICKER DUMP IS THE INSTRUMENT, AND A MISSING DUMP IS NOT A REFUSAL. Both counts below read $OUT/picker.xml
+  # through a command that tolerates a missing file, so a dump that was never written gives 0 for "kpproj" and 0 for
+  # the refusal - which this row would then read as "not inside and not refused" and judge the picker on nothing at
+  # all. The file is tested before it is counted, and a run where it is absent says so by name instead of judging.
+  IN_PICK=0; REFUSED=0; PICK_DUMP=""
+  if [ -s "$OUT/picker.xml" ]; then
+    IN_PICK=$(grep -o 'text="kpproj"' "$OUT/picker.xml" | wc -l)
+    REFUSED=$(grep -o 'Can.t use this folder' "$OUT/picker.xml" | wc -l)
+  else
+    PICK_DUMP="the picker dump this row reads was not written ($OUT/picker.xml, attempt $try), so neither 'kpproj' nor the refusal was read"
+  fi
+  if [ "$IN_PICK" -ge 1 ] && [ "$REFUSED" = 0 ]; then
+    PICK_STATE=inside
+    tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+  elif [ "$REFUSED" -ge 1 ]; then
+    PICK_STATE=refused
+  fi
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
+if [ -n "$PICK_DUMP" ] && [ "$PICK_STATE" != inside ]; then
+  resn MD-LINK-PICKER "the folder grant is taken inside kpproj, not at the root of storage" "$PICK_DUMP on $try attempt(s); nothing was measured, so this is the harness and not the grant - see the picker screenshots"
+else
+  res MD-LINK-PICKER "the folder grant is taken inside kpproj, not at the root of storage: the picker dump carries 'kpproj' and does not carry Android's 'Can't use this folder' refusal, read before 'USE THIS FOLDER' is pressed. Run 51751167474 pressed it at the root, was refused, and the Files app then hung on an ANR dialog, so the rows below reported on a screen the fixture never reached" $([ "$PICK_STATE" = inside ] && echo 1 || echo 0) "picker state: $PICK_STATE (kpproj nodes: ${IN_PICK:-0}, refusal: ${REFUSED:-0}); see $OUT/picker.xml"
+fi
+
+# A ROUTE THAT NEVER GOT INSIDE kpproj MEASURES THE PICKER, so the three rows below say that by name instead of judging
+# links on a screen that has none.
+if [ "$PICK_STATE" != inside ]; then
+  resn MD-LINK-CONTROL "control: the preview shows both links as their own text" "the folder grant never reached kpproj (picker state '$PICK_STATE'), so notes.md was never opened and the preview never drew: nothing was measured. Not a product finding - see MD-LINK-PICKER"
+  resn MD-LINK-OPENS "tapping the http link leaves the app for a browser" "the folder grant never reached kpproj (picker state '$PICK_STATE'), so there was no link on screen to tap. Not a product finding - see MD-LINK-PICKER"
+  resn MD-LINK-UNSUPPORTED "tapping a link the preview cannot open (ftp://) leaves the app where it was and does not kill it" "the folder grant never reached kpproj (picker state '$PICK_STATE'), so there was no link on screen to tap and the app's survival says nothing about the refusal. Not a product finding - see MD-LINK-PICKER"
+  kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 1
+fi
 want_open
 tapt tree '^kpproj$' >/dev/null 2>&1; sleep 1
 tapt tree '^notes\.md$' || tapt tree 'notes'; sleep 3
