@@ -316,6 +316,7 @@ PYF
 }
 fixpos() { # pattern -> "line col" of the first occurrence in the fixture on disk, col 1-based
   awk -v pat="$1" '{ i=index($0,pat); if (i) { print NR, i; exit } }' "$FIX"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the certified dump, retried and recorded, not a local one-liner
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 if [ "${LSP_PREDICATES_ONLY:-0}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
 
@@ -345,7 +346,6 @@ key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map
 right() { $ADB shell input keyevent 22; sleep 0.4; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }

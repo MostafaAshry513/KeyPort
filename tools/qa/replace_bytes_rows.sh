@@ -14,6 +14,7 @@ $ADB wait-for-device
 # adb get-state guard (a device that is gone redded the row as if the app had died - emitter_guard named it), its own
 # resn() and its own crashed(), which read the whole accumulated logcat so an ANR from a later row redded this one
 # (window_lint named it). The shared bodies carry all three rules, and row_cells brings the row window with them.
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the certified dump, retried and recorded, not a local one-liner
 . "$(dirname "$0")/lib/rows.inc.sh"        # resn(): the shared no-signal writer
 . "$(dirname "$0")/lib/row_cells.inc.sh"   # res(), resm(), row_flatten(): the shared writers
 . "$(dirname "$0")/lib/anr.inc.sh"                        # crashed(): the windowed crash reader
@@ -32,7 +33,6 @@ alt()   { $ADB shell input keycombination $ALT ${K[$1]}; sleep 1; }
 key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }   # what lib/ready.inc.sh's fresh() waits on
 tap_text() {
