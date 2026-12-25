@@ -348,7 +348,10 @@ object MdAnchors {
                 ch == ' ' || ch == '\t' -> sb.append('-')
             }
         }
-        return sb.toString().trim('-')
+        // A LEADING HYPHEN IS PART OF THE ANCHOR. GitHub slugs "## 🔨 Utilities" as "-utilities": the emoji is dropped and
+        // the space after it becomes a hyphen, and nothing trims it. Trimming, which this did first, turned that anchor
+        // into "utilities" and a contents link copied from GitHub resolved to nothing.
+        return sb.toString()
     }
 
     /**

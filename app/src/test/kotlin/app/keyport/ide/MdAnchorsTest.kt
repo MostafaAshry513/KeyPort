@@ -32,6 +32,17 @@ class MdAnchorsTest {
         assertEquals(0, MdAnchors.find(it, "#Hello-World"))
     }
 
+    @Test fun anEmojiHeadingKeepsTheLeadingHyphenGitHubEmits() {
+        // read off GitHub's own rendered page for microsoft/PowerToys: the h2 for "## 🔨 Utilities" carries
+        // id="user-content--utilities", so the slug is "-utilities" with a leading hyphen
+        assertEquals("-utilities", MdAnchors.slug("\uD83D\uDD28 Utilities"))
+        val it = items("## \uD83D\uDD28 Utilities\n\n## \uD83D\uDE80 Features\n")
+        assertEquals(0, MdAnchors.find(it, "#-utilities"))
+        assertEquals(1, MdAnchors.find(it, "#-features"))
+        // the trimmed spelling is not the anchor GitHub emits, so it must not resolve
+        assertEquals(-1, MdAnchors.find(it, "#utilities"))
+    }
+
     @Test fun aHeadingWithPunctuationBetweenSpacesKeepsBothHyphens() {
         val it = items("## Authentication & Authorization\n\ntext\n\n## Cloud Storage & File Sharing\n")
         assertEquals(0, MdAnchors.find(it, "#authentication--authorization"))
