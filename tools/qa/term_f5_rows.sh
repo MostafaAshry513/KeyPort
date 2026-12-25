@@ -36,8 +36,10 @@ F5=135; CTRL=113
 declare -A K=([j]=38 [o]=43)
 key()   { adb shell input keyevent "$1"; sleep 0.6; }
 ctrl()  { adb shell input keycombination $CTRL "${K[$1]}"; sleep 1; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
-node_text() { dump "$1" >/dev/null; text_attrs_node "$OUT/$1.xml" app.keyport.ide.TerminalPane "$OUT/$1.termattr"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the certified dump, and dump_to() for the calls that read the file. The
+# private body this replaces handed picker.inc.sh a dump of its own; picker calls bare `dump`, so what it reads changes
+# with this line and nothing else in the file does.
+node_text() { dump_to "$1" >/dev/null; text_attrs_node "$OUT/$1.xml" app.keyport.ide.TerminalPane "$OUT/$1.termattr"; }
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0); }
 runs_ls() { adb shell "run-as $PKG ls files/run 2>&1" | tr -d '\r'; }
 runs_n()  { runs_ls | grep -c 'kp_run\.sh'; }
@@ -101,7 +103,7 @@ _anr_tap_text "$OUT/f5-open.xml" '^kp_run\.sh$' || {
   fi
   _anr_tap_text "$OUT/f5-open.xml" '^kp_run\.sh$' || f5_nosig "the listing arrived and reads '$TITLE' with $(picker_items f5-open) item(s), and kp_run.sh is not among them while the file is on the device - that is the Open picker's listing and not the editor; last screen: $(picker_screen f5-open)"
 }
-sleep 4; dump f5-open >/dev/null
+sleep 4; dump_to f5-open >/dev/null
 grep -q 'kp_run\.sh' "$OUT/f5-open.xml" || f5_nosig "kp_run.sh was tapped in the picker's '$TITLE' listing but the editor shows no kp_run.sh tab, so there was no open file to run (f5-open.xml)"
 # THE TERMINAL IS OPENED FIRST, because the box's own hand run did that and the question is about the KEY, not about the
 # terminal. Ctrl+J opens the panel and starts the shell; Ctrl+J again closes it with the keyboard back in the editor.

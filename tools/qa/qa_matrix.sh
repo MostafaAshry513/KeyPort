@@ -44,7 +44,9 @@ kc() { adb shell input keycombination "$@"; sleep 0.9; }
 key() { adb shell input keyevent "$1"; sleep 0.6; }
 txt() { local t="${1// /%s}"; adb shell "input text '$t'"; sleep 0.8; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the certified dump, and dump_to() for the calls that read the file. The
+# private body this replaces handed panel.inc.sh and picker.inc.sh a dump of their own; they call bare `dump`, so what
+# they read changes with this line and nothing else in the file does.
 alive() { adb shell pidof $PKG >/dev/null; }
 pngwh() { python3 - "$1" <<'PYX'
 import struct,sys
@@ -129,7 +131,7 @@ judged=0; passes=0; nsig_overlay=0; nsig_setup=0; nsig_other=0
 while read -r -u 3 sb doc term split ovl fold; do
   n=$((n+1)); id=$(printf '%s-%03d' "$SCREEN" $n); state="sidebar=$sb doc=$doc term=$term split=$split overlay=$ovl fold=$fold"
   fresh clear; apply $sb $doc $term $split $ovl $fold   # clear kept: this file's own fresh() always cleared, so the argument preserves what each case starts from
-  dump "$id"; shot "$id"
+  dump_to "$id"; shot "$id"
   f=$(python3 "$HERE/layout_check.py" "$OUT/$id.xml" $([ "$ovl" != none ] && echo --no-overlap) | grep -v '^$' | tr '\n' ';')
   note=
   nsclass=""   # why this case measured nothing, when it did: overlay / setup / other
@@ -207,7 +209,7 @@ while read -r -u 3 sb doc term split ovl fold; do
         nno=$(grep -o 'text="[^"]' "$OUT/$id.xml" | wc -l)
         pal=""; [ "$ovl" = palette ] && grep -q 'content-desc="Close palette"' "$OUT/$id.xml" && pal=" (the palette is up: its Close palette node is in the dump)"
         [ "$ovl" != none ] && [ -z "$OVL_UP" ] && pal="$pal (overlay=$ovl was dispatched by this row and no marker for its surface is in the dump)"
-        r=FAIL; f="terminal header not found while term=$term: $tno node(s) in the dump mention Terminal and it carries $nno node(s) with text, so the terminal is not in the window at all, not merely behind overlay=$ovl$pal; $f"
+        r=FAIL; f="terminal header not found while term=$term: $tno node(s) in the dump_to mention Terminal and it carries $nno node(s) with text, so the terminal is not in the window at all, not merely behind overlay=$ovl$pal; $f"
       fi
     fi ;;
   esac
@@ -243,11 +245,11 @@ done 3< "$OUT/cases.txt"
 
 # SB1 (phone widths only): the sidebar floats over the editor; tapping the editor area outside the panel must dismiss it.
 case $SCREEN in phone360|narrow270|portrait411)
-  fresh clear; kc $CTRL 30; sleep 2; dump SB1a; shot SB1a-open   # clear kept, as above
+  fresh clear; kc $CTRL 30; sleep 2; dump_to SB1a; shot SB1a-open   # clear kept, as above
   if grep -q 'No folder\|Ctrl+Shift+O to open a folder' "$OUT/SB1a.xml"; then
     W=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f1); H=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f2)
-    adb shell input tap $((W*85/100)) $((H/2)); sleep 2; dump SB1b; shot SB1b-after-tap
-    if ! grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/SB1b.xml"; then r=FAIL; f="SB1b dump has no editor status bar (empty dump or editor still covered): a missing sidebar header proves nothing"; elif grep -q 'No folder\|Ctrl+Shift+O to open a folder' "$OUT/SB1b.xml"; then r=FAIL; f="sidebar still open after tapping the editor area (no outside-tap dismiss)"; else r=PASS; f=clean; fi
+    adb shell input tap $((W*85/100)) $((H/2)); sleep 2; dump_to SB1b; shot SB1b-after-tap
+    if ! grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/SB1b.xml"; then r=FAIL; f="SB1b dump_to has no editor status bar (empty dump_to or editor still covered): a missing sidebar header proves nothing"; elif grep -q 'No folder\|Ctrl+Shift+O to open a folder' "$OUT/SB1b.xml"; then r=FAIL; f="sidebar still open after tapping the editor area (no outside-tap dismiss)"; else r=PASS; f=clean; fi
   else r=FAIL; f="sidebar did not open with Ctrl+B"; fi
   [ "$r" = FAIL ] && fails=$((fails+1))
   echo "| SB1-$SCREEN | sidebar outside-tap dismiss | $r | $f | SB1b-after-tap.png |" >> "$OUT/results.md"; row_window_close ;;
