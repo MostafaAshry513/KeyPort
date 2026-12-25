@@ -5091,7 +5091,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         linkAccessDefault = s.linkAccess
         showWelcomeOn = s.showWelcome
         renamePreviewOn = s.renamePreview
-        prefs.edit().putBoolean("showWelcome", s.showWelcome).putFloat("font", fontSize).putInt("tab", tabSize).putBoolean("insertSpaces", s.insertSpaces).putBoolean("autosave", autosave).putBoolean("wrap", wrap).putString("linkAccess", linkAccessDefault).apply()
+        // renamePreview GOES INTO PREFS WITH THE REST, or the flag is memory only: startup reads it from prefs
+        // (onCreate), and nothing else ever writes it, so a settings.json that set it true applied until the next launch and
+        // then silently reverted. Found while writing the device reading for the preview, before the reading ran.
+        prefs.edit().putBoolean("showWelcome", s.showWelcome).putBoolean("renamePreview", s.renamePreview).putFloat("font", fontSize).putInt("tab", tabSize).putBoolean("insertSpaces", s.insertSpaces).putBoolean("autosave", autosave).putBoolean("wrap", wrap).putString("linkAccess", linkAccessDefault).apply()
         listOf(ed1, ed2).forEach { it?.setTextSize(fontSize); it?.tabWidth = tabSize; it?.setWordwrap(wrap, true, true) }
         if (s.theme != themeName && s.theme in Syntax.themes) {
             themeName = s.theme
