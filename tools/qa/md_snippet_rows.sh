@@ -26,6 +26,7 @@ APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 . "$(dirname "$0")/lib/provenance.inc.sh"
+. "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the NO-SIGNAL rows a failed fixture writes
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 adb wait-for-device
 adb logcat -c
@@ -148,7 +149,14 @@ DEV=$(adb shell "wc -c < /sdcard/Documents/kpproj/probe.kt 2>/dev/null" | tr -dc
 # read, the tail line is looked for, and the device copy has to match the host's size.
 PK_HOST=$(wc -c < "$OUT/probe.kt" 2>/dev/null | tr -dc '0-9'); PK_HOST=${PK_HOST:-0}
 TAIL_LINE=$(grep -c '^fun tail(): Int = 0$' "$OUT/probe.kt" 2>/dev/null); TAIL_LINE=${TAIL_LINE:-0}
+# NO FILE ON THE DEVICE IS THIS BOX'S STATE, NOT THE PRODUCT'S. This row now carries the host-side comparison the markdown
+# batch added, and that comparison stays a FAIL - a fixture that lost a line is a fixture defect. What it could not say is
+# the case below it: the file was never pushed at all, and then every clause is a fact about a file that does not exist.
+if [ "${DEV:-0}" -gt 0 ] 2>/dev/null; then
 res MD-SNIPPET-FIXTURE "precondition, read from the device: probe.kt is $DEV bytes there against $PK_HOST written on the host, it carries the tail line the end guard compares against ($TAIL_LINE), and ctrl.zzz was pushed beside it" $([ "$DEV" = "$PK_HOST" ] && [ "$TAIL_LINE" -ge 1 ] 2>/dev/null && echo 1 || echo 0) "see the ls output in this run's log"
+else
+  precondition_row "MD-SNIPPET-FIXTURE" "precondition, read from the device: the fixture is on the device with the bytes this run pushed" "probe.kt reads ${DEV:-nothing} on the device, so the push never landed. This is a harness fact, not a product finding"
+fi
 
 # THE PICKER IS CHECKED BEFORE THE FOLDER IS GRANTED, not inferred afterwards from the arms. Run 51053153126 pressed
 # "USE THIS FOLDER" while the picker was still at the root of storage, where Android refuses the grant ("Can't use this

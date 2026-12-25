@@ -997,15 +997,15 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MB3-CLOSE | qa_touch.sh | 926 | asserting | - | - | F06 |
 | MB3-OPEN | qa_touch.sh | 921 | asserting | - | - | F06 |
 | MC-SCROLL | fold_mc_rows.sh | 271 | asserting | - | - | - |
-| MD-IMG-CONTROL | md_image_rows.sh | 210 | asserting | - | - | F16 |
-| MD-IMG-DRAWN | md_image_rows.sh | 214 | asserting | - | - | F16 |
-| MD-IMG-EDITOR-TEXT | md_image_rows.sh | 228 | asserting | - | - | F16 |
-| MD-IMG-ESC | md_image_rows.sh | 282 | asserting | - | SPACE_DEV (proximity) | F16 |
-| MD-IMG-FIXTURE | md_image_rows.sh | 152 | asserting | - | ESC_NAME | F16 |
-| MD-IMG-MISSING | md_image_rows.sh | 272 | asserting | - | SPACE_DEV (proximity) | F16 |
-| MD-IMG-PERCENT | md_image_rows.sh | 235 | manual | - | - | F16 |
-| MD-IMG-PERCENT | md_image_rows.sh | 237 | manual | - | - | F16 |
-| MD-IMG-PERCENT | md_image_rows.sh | 259 | asserting | - | SPACE_DEV | F16 |
+| MD-IMG-CONTROL | md_image_rows.sh | 218 | asserting | - | - | F16 |
+| MD-IMG-DRAWN | md_image_rows.sh | 222 | asserting | - | - | F16 |
+| MD-IMG-EDITOR-TEXT | md_image_rows.sh | 236 | asserting | - | - | F16 |
+| MD-IMG-ESC | md_image_rows.sh | 290 | asserting | - | SPACE_DEV (proximity) | F16 |
+| MD-IMG-FIXTURE | md_image_rows.sh | 157 | asserting | - | MD_B | F16 |
+| MD-IMG-MISSING | md_image_rows.sh | 280 | asserting | - | SPACE_DEV (proximity) | F16 |
+| MD-IMG-PERCENT | md_image_rows.sh | 243 | manual | - | - | F16 |
+| MD-IMG-PERCENT | md_image_rows.sh | 245 | manual | - | - | F16 |
+| MD-IMG-PERCENT | md_image_rows.sh | 267 | asserting | - | SPACE_DEV | F16 |
 | MD-LINK-CONTROL | md_link_rows.sh | 113 | manual | - | REFUSED (proximity) | F16 |
 | MD-LINK-CONTROL | md_link_rows.sh | 127 | asserting | - | REFUSED (proximity) | F16 |
 | MD-LINK-FIXTURE | md_link_rows.sh | 71 | asserting | - | DEV_MD | F16 |
@@ -1015,45 +1015,45 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-LINK-PICKER | md_link_rows.sh | 107 | asserting | - | REFUSED | F16 |
 | MD-LINK-UNSUPPORTED | md_link_rows.sh | 115 | manual | - | REFUSED (proximity) | F16 |
 | MD-LINK-UNSUPPORTED | md_link_rows.sh | 142 | asserting | - | - | F16 |
-| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 253 | asserting | - | - | F15 |
-| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 259 | asserting | - | - | F15 |
-| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 262 | manual | - | - | F15 |
-| MD-SNIPPET-EDITOR-TEXT | md_snippet_rows.sh | 214 | asserting | - | - | F15 |
-| MD-SNIPPET-FIXTURE | md_snippet_rows.sh | 151 | asserting | - | TAIL_LINE | F15 |
-| MD-SNIPPET-KT | md_snippet_rows.sh | 230 | asserting | - | - | F15 |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 261 | asserting | - | - | F15 |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 267 | asserting | - | - | F15 |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 270 | manual | - | - | F15 |
+| MD-SNIPPET-EDITOR-TEXT | md_snippet_rows.sh | 222 | asserting | - | - | F15 |
+| MD-SNIPPET-FIXTURE | md_snippet_rows.sh | 156 | asserting | - | DEV | F15 |
 | MD-SNIPPET-KT | md_snippet_rows.sh | 238 | asserting | - | - | F15 |
-| MD-SNIPPET-KT | md_snippet_rows.sh | 241 | manual | - | - | F15 |
-| MD-SNIPPET-OPEN | md_snippet_rows.sh | 203 | asserting | - | - | F15 |
-| MD-SNIPPET-PICKER | md_snippet_rows.sh | 175 | asserting | - | REFUSED | F15 |
-| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 275 | asserting | - | - | F15 |
-| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 282 | asserting | - | - | F15 |
-| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 285 | manual | - | - | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 331 | manual | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 336 | asserting | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 347 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 349 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 358 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 363 | control | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 374 | control | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 376 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 303 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 314 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 316 | asserting | - | PY_ITEMS | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 318 | asserting | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 322 | manual | - | PY_ITEMS (proximity) | F15 |
-| MD-TASK-BOX | md_task_rows.sh | 166 | manual | - | - | F16 |
-| MD-TASK-BOX | md_task_rows.sh | 168 | asserting | - | - | F16 |
-| MD-TASK-EDITOR-TEXT | md_task_rows.sh | 126 | asserting | - | - | F16 |
-| MD-TASK-FIXTURE | md_task_rows.sh | 84 | asserting | - | BOX_LINE | F16 |
-| MD-TASK-NEST | md_task_rows.sh | 176 | manual | - | - | F16 |
-| MD-TASK-NEST | md_task_rows.sh | 180 | asserting | - | - | F16 |
-| MD-TASK-NEST | md_task_rows.sh | 183 | asserting | - | - | F16 |
-| MD-TASK-OPEN | md_task_rows.sh | 139 | asserting | - | - | F16 |
-| MD-TASK-TICK | md_task_rows.sh | 211 | manual | - | - | F16 |
-| MD-TASK-TICK | md_task_rows.sh | 213 | manual | - | - | F16 |
-| MD-TASK-TICK | md_task_rows.sh | 215 | asserting | - | - | F16 |
-| MD-TASK-TICK-PANE | md_task_rows.sh | 203 | manual | - | - | F16 |
-| MD-TASK-TICK-PANE | md_task_rows.sh | 205 | asserting | - | - | F16 |
+| MD-SNIPPET-KT | md_snippet_rows.sh | 246 | asserting | - | - | F15 |
+| MD-SNIPPET-KT | md_snippet_rows.sh | 249 | manual | - | - | F15 |
+| MD-SNIPPET-OPEN | md_snippet_rows.sh | 211 | asserting | - | - | F15 |
+| MD-SNIPPET-PICKER | md_snippet_rows.sh | 183 | asserting | - | REFUSED | F15 |
+| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 283 | asserting | - | - | F15 |
+| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 290 | asserting | - | - | F15 |
+| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 293 | manual | - | - | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 339 | manual | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 344 | asserting | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 355 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 357 | manual | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 366 | manual | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 371 | control | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 382 | control | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 384 | manual | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 311 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 322 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 324 | asserting | - | PY_ITEMS | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 326 | asserting | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 330 | manual | - | PY_ITEMS (proximity) | F15 |
+| MD-TASK-BOX | md_task_rows.sh | 174 | manual | - | - | F16 |
+| MD-TASK-BOX | md_task_rows.sh | 176 | asserting | - | - | F16 |
+| MD-TASK-EDITOR-TEXT | md_task_rows.sh | 134 | asserting | - | - | F16 |
+| MD-TASK-FIXTURE | md_task_rows.sh | 89 | asserting | - | DEV_MD | F16 |
+| MD-TASK-NEST | md_task_rows.sh | 184 | manual | - | - | F16 |
+| MD-TASK-NEST | md_task_rows.sh | 188 | asserting | - | - | F16 |
+| MD-TASK-NEST | md_task_rows.sh | 191 | asserting | - | - | F16 |
+| MD-TASK-OPEN | md_task_rows.sh | 147 | asserting | - | - | F16 |
+| MD-TASK-TICK | md_task_rows.sh | 219 | manual | - | - | F16 |
+| MD-TASK-TICK | md_task_rows.sh | 221 | manual | - | - | F16 |
+| MD-TASK-TICK | md_task_rows.sh | 223 | asserting | - | - | F16 |
+| MD-TASK-TICK-PANE | md_task_rows.sh | 211 | manual | - | - | F16 |
+| MD-TASK-TICK-PANE | md_task_rows.sh | 213 | asserting | - | - | F16 |
 | NAV1 | qa_touch.sh | 936 | asserting | - | P3 | - |
 | NAV2 | qa_touch.sh | 966 | asserting | - | - | - |
 | NAV2 | qa_touch.sh | 968 | manual | - | NAV2NODES | - |

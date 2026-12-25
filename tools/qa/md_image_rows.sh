@@ -23,6 +23,7 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> 
 # "md_image_rows.sh does not say which build it measured - its results.md carries no 'Tested build:' line, so no row in
 # it can be tied to an apk or compared to a later build". Five passes that cannot name their apk are not a measurement.
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
+. "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the NO-SIGNAL rows a failed fixture writes
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 adb wait-for-device
 adb logcat -c
@@ -149,7 +150,14 @@ FIX_WHY=""
 { [ "$MD_B" -gt 0 ] 2>/dev/null; } || FIX_WHY="$FIX_WHY notes.md is absent or empty ($MD_B bytes);"
 { [ "$ESC_NAME" -ge 1 ] 2>/dev/null; } || FIX_WHY="$FIX_WHY the generated notes.md does not contain the escaped name shot%20two.png, which is the target this leg exists for;"
 { [ "$MD_B" = "$MD_HOST" ] 2>/dev/null; } || FIX_WHY="$FIX_WHY the device holds $MD_B bytes where the generator wrote $MD_HOST - the push or the write cut the document;"
+# NO FILE ON THE DEVICE IS THIS BOX'S STATE, NOT THE PRODUCT'S. This row now carries the host-side comparison the markdown
+# batch added, and that comparison stays a FAIL - a fixture that lost a line is a fixture defect. What it could not say is
+# the case below it: the file was never pushed at all, and then every clause is a fact about a file that does not exist.
+if [ "${IMG_B:-0}" -gt 0 ] 2>/dev/null && [ "${MD_B:-0}" -gt 0 ] 2>/dev/null; then
 res MD-IMG-FIXTURE "precondition, read from the device: shot.png is $IMG_B bytes and notes.md is $MD_B bytes against $MD_HOST written on the host, carrying the escaped name $ESC_NAME time(s) (ls: '$DEV_IMG' / '$DEV_MD'). Every row below is conditional on this one - MD-IMG-MISSING in particular would otherwise pass on a device where nothing was pushed, which is what happened in run 50598571587${FIX_WHY:+ | WHY: $FIX_WHY}" $([ -z "$FIX_WHY" ] && echo 1 || echo 0) "see the ls output in this run's log"
+else
+  precondition_row "MD-IMG-FIXTURE" "precondition, read from the device: the fixture is on the device with the bytes this run pushed" "shot.png reads ${IMG_B:-nothing} and notes.md reads ${MD_B:-nothing} on the device, so the push never landed. This is a harness fact, not a product finding"
+fi
 
 # Open the folder, then the markdown file from the tree. Same picker path the other rows use, because a .md
 # has to be a real file for the preview to be allowed at all.
