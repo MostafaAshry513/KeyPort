@@ -14,7 +14,10 @@ data class RemoteLang(
 
 object RemoteLangs {
     val all = listOf(
-        RemoteLang("ts", setOf("source.ts", "source.js"), "typescript-language-server", "--stdio",
+        // THE REACT SCOPES ARE IN THIS SET because .tsx and .jsx have their own grammars now. Before that they resolved
+        // to source.ts and source.js and matched these two entries by accident; a scope this set does not name starts no
+        // server at all, so a remote .tsx file would have lost go-to-definition the day the grammar landed.
+        RemoteLang("ts", setOf("source.ts", "source.js", "source.tsx", "source.js.jsx"), "typescript-language-server", "--stdio",
             listOf("tsconfig.json", "jsconfig.json", "package.json", ".git"), "npm install -g typescript typescript-language-server"),
         RemoteLang("go", setOf("source.go"), "gopls", "",
             listOf("go.work", "go.mod", ".git"), "go install golang.org/x/tools/gopls@latest"),
@@ -26,7 +29,10 @@ object RemoteLangs {
     fun forScope(scope: String?): RemoteLang? = all.firstOrNull { scope in it.scopes }
 
     fun languageId(scope: String?): String = when (scope) {
-        "source.ts" -> "typescript"; "source.js" -> "javascript"; "source.go" -> "go"; "source.kotlin" -> "kotlin"; else -> "plaintext"
+        "source.ts" -> "typescript"; "source.js" -> "javascript"; "source.go" -> "go"; "source.kotlin" -> "kotlin"
+        // vscode's own language ids for the two React languages; "plaintext" would tell the server to parse a component
+        // as plain text, which answers nothing and looks like a server that is running and has no idea.
+        "source.tsx" -> "typescriptreact"; "source.js.jsx" -> "javascriptreact"; else -> "plaintext"
     }
 
     private fun q(s: String) = "'" + s.replace("'", "'\\''") + "'"

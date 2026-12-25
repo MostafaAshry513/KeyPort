@@ -173,6 +173,11 @@ printf 'name: keyport\nlist:\n  - one\n  - two\n' > /tmp/f13in/f13.yaml
 printf '[section]\nname = "keyport"\ncount = 3\n' > /tmp/f13in/f13.toml
 printf 'SELECT id, name FROM files WHERE id = 1;\n' > /tmp/f13in/f13.sql
 printf 'x = 1\n' > /tmp/f13in/f13.rb
+# THE REACT FIXTURES ARE WHAT THE TWO ROWS BELOW OPEN. openfile pushes /tmp/f13in/<name>; without these two lines the
+# rows would push nothing and report NO-SIGNAL on every run, which reads like an unproven build instead of a missing
+# fixture. Both files are JSX on purpose: the point of the two grammars is the tags.
+printf 'import React from "react"\n\nexport function App() {\n  return <div className="app">hi</div>\n}\n' > /tmp/f13in/f13.tsx
+printf 'export function App() {\n  return <div className="app">hi</div>\n}\n' > /tmp/f13in/f13.jsx
 printf '#include <stdio.h>\n\nint main(void) { return 0; }\n' > /tmp/f13in/f13.c
 printf '#include <iostream>\n\nint main() { std::cout << 1; return 0; }\n' > /tmp/f13in/f13.cpp
 printf 'fn main() {\n    let x: i32 = 1;\n    println!("{}", x);\n}\n' > /tmp/f13in/f13.rs
@@ -238,6 +243,10 @@ grammar_row F13-CPP   f13.cpp    source.cpp        "C++ grammar"
 grammar_row F13-RS    f13.rs     source.rust       "Rust grammar"
 grammar_row F13-DOCKER Dockerfile source.dockerfile "Dockerfile grammar"
 grammar_row F13-RUBY  f13.rb     source.ruby       "Ruby grammar"
+# THE REACT GRAMMARS ARE THEIR OWN SCOPES, and JavaScript React's is vscode's source.js.jsx: a row that named
+# source.jsx would assert a scope no grammar declares and pass on a build that resolved nothing.
+grammar_row F13-TSX   f13.tsx    source.tsx        "TypeScript React grammar"
+grammar_row F13-JSX   f13.jsx    source.js.jsx     "JavaScript React grammar"
 
 # ===== the line-comment prefix for a language the app has no grammar for =====
 # 0068 put the line-comment prefix in one table keyed by scope and named .rb as source.ruby. It was source.rb, which no

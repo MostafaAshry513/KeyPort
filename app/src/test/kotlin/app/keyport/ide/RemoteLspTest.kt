@@ -9,6 +9,9 @@ class RemoteLspTest {
         assertEquals("ts", RemoteLangs.forScope("source.js")?.id)
         assertEquals("go", RemoteLangs.forScope("source.go")?.id)
         assertEquals("kotlin", RemoteLangs.forScope("source.kotlin")?.id)
+        // the React scopes are their own now; without these two lines a .tsx over SSH silently stops finding a server
+        assertEquals("ts", RemoteLangs.forScope("source.tsx")?.id)
+        assertEquals("ts", RemoteLangs.forScope("source.js.jsx")?.id)
         assertNull(RemoteLangs.forScope("source.python"))
         assertNull(RemoteLangs.forScope(null))
     }
@@ -18,6 +21,8 @@ class RemoteLspTest {
         assertEquals("javascript", RemoteLangs.languageId("source.js"))
         assertEquals("go", RemoteLangs.languageId("source.go"))
         assertEquals("kotlin", RemoteLangs.languageId("source.kotlin"))
+        assertEquals("typescriptreact", RemoteLangs.languageId("source.tsx"))
+        assertEquals("javascriptreact", RemoteLangs.languageId("source.js.jsx"))
     }
 
     @Test fun uriRoundTripWithSpacesAndPlus() {

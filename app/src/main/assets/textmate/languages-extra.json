@@ -74,6 +74,16 @@
    "grammar": "textmate/languages-extra/ruby/ruby.tmLanguage.json",
    "name": "ruby",
    "scopeName": "source.ruby"
+  },
+  {
+   "grammar": "textmate/languages-extra/typescriptreact/TypeScriptReact.tmLanguage.json",
+   "name": "typescriptreact",
+   "scopeName": "source.tsx"
+  },
+  {
+   "grammar": "textmate/languages-extra/javascriptreact/JavaScriptReact.tmLanguage.json",
+   "name": "javascriptreact",
+   "scopeName": "source.js.jsx"
   }
  ]
 }

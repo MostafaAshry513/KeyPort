@@ -11,7 +11,8 @@ object CommentSyntax {
     /** The prefix that comments one line, or null when the language has none. */
     fun linePrefix(scope: String?): String? = when (scope) {
         "source.python", "source.shell", "source.yaml", "source.toml", "source.dockerfile", "source.ruby" -> "# "
-        "source.kotlin", "source.java", "source.js", "source.c", "source.cpp", "source.go", "source.rust", "source.ts" -> "// "
+        "source.kotlin", "source.java", "source.js", "source.c", "source.cpp", "source.go", "source.rust", "source.ts",
+        "source.tsx", "source.js.jsx" -> "// "
         "source.sql", "source.lua" -> "-- "
         else -> null
     }
