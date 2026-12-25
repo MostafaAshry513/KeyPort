@@ -1614,7 +1614,11 @@ else
 fi
 
 # F15 markdown preview
-printf '# Title Heading\n\n- item one\n- item two\n\n**bold** text\n' > /tmp/t.md; adb push /tmp/t.md /sdcard/Download/t.md >/dev/null
+# THE FIXTURE CARRIES ONLY WHAT THIS ROW ASSERTS. It used to push two list items and a bold word and then check
+# the heading alone, which is worse than no coverage: the fixture looked like it covered them and a build that stopped
+# drawing bold passed it. The constructs are asserted properly in f16_preview_rows.sh now, one row each, so this
+# fixture keeps the heading and nothing else.
+printf '# Title Heading\n' > /tmp/t.md; adb push /tmp/t.md /sdcard/Download/t.md >/dev/null
 saf_open t.md 4; cshift v; sleep 3; shot 55-md; EXACT=$(texts s55 | grep -c '^Title Heading$'); RAW=$(texts s55 | grep -c '# Title Heading')
 res F15-PREVIEW "markdown preview renders heading without '#'" $([ "$EXACT" -gt 0 ] && echo 1 || echo 0) "exact heading nodes $EXACT, raw '# ' nodes $RAW; tab $(texts s55 | grep -c 't.md')"
 

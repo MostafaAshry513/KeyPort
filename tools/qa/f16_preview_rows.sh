@@ -28,6 +28,48 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 #   of an empty screen, lib/ready.inc.sh owns the cold start, and lib/row_window.inc.sh gives crashed() a
 #   window that starts at this row. A private copy of any of them is a line the next reader has to review
 #   twice, which is why there is none here.
+# Keep the decision in one place: the device rows and --self-test call the same functions.
+anchor_miss_ok() { # top, late, alive
+  [ "$1" -ge 1 ] && [ "$2" -eq 0 ] && [ "$3" = 1 ]
+}
+anchor_emoji_ok() { # emoji after emoji tap, plain after emoji tap, plain after plain tap, emoji after plain tap
+  [ "$1" -ge 1 ] && [ "$2" -eq 0 ] && [ "$3" -ge 1 ] && [ "$4" -eq 0 ]
+}
+
+# AT FILE SCOPE, NOT INSIDE THE --self-test BRANCH. It was written nested in the branch, which bash accepts and which
+# helper_defs_check cannot see: the checker reads a definition as a name at the start of a line, so a call to it read as
+# a call to nothing and the patch would have landed a script with a dead call in it. One definition, visible to the
+# checker and to any future caller.
+expect_anchor_verdict() { # name expected fn args...
+  local name=$1 expected=$2 actual=0
+  shift 2
+  if "$@"; then actual=1; fi
+  if [ "$actual" = "$expected" ]; then
+    printf 'PASS %s\n' "$name"
+  else
+    printf 'FAIL %s: got %s, expected %s\n' "$name" "$actual" "$expected" >&2
+    failed=1
+  fi
+}
+
+if [ "${1:-}" = --self-test ]; then
+  failed=0
+  expect_anchor_verdict 'emoji: both taps reach their own heading' 1 anchor_emoji_ok 1 0 1 0
+  expect_anchor_verdict 'emoji: stripped hyphen lands on the plain heading' 0 anchor_emoji_ok 0 1 1 0
+  expect_anchor_verdict 'emoji: neither tap moves' 0 anchor_emoji_ok 0 0 0 0
+  expect_anchor_verdict 'emoji: both taps land on the emoji heading' 0 anchor_emoji_ok 1 0 0 1
+  expect_anchor_verdict 'emoji: first tap shows neither body' 0 anchor_emoji_ok 0 0 1 0
+  expect_anchor_verdict 'emoji: first tap still shows the plain body' 0 anchor_emoji_ok 1 1 1 0
+  expect_anchor_verdict 'emoji: second tap shows neither body' 0 anchor_emoji_ok 1 0 0 0
+  expect_anchor_verdict 'emoji: second tap still shows the emoji body' 0 anchor_emoji_ok 1 0 1 1
+  expect_anchor_verdict 'miss: the pane stays at the top and the app lives' 1 anchor_miss_ok 1 0 1
+  expect_anchor_verdict 'miss: a bad fragment jumps to a later section' 0 anchor_miss_ok 0 1 1
+  expect_anchor_verdict 'miss: the app dies after the dump' 0 anchor_miss_ok 1 0 0
+  expect_anchor_verdict 'miss: nothing remains on screen' 0 anchor_miss_ok 0 0 1
+  expect_anchor_verdict 'miss: a late section appears alongside the top marker' 0 anchor_miss_ok 1 1 1
+  exit "$failed"
+fi
+
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -192,6 +234,116 @@ BACK_P=$(grep -o 'text="[^"]*|' "$OUT/f16-after-esc.xml" | wc -l)
 BACK_ST=$(status f16-after-esc)
 res F16-PREVIEW-ESC "Esc returns to the editor: the raw text is back ('|' in the dump $BACK_P, expect >=1) and the status bar with it ('$BACK_ST')" $([ "$BACK_P" -ge 1 ] && [ -n "$BACK_ST" ] && echo 1 || echo 0) "see f16-after-esc.png"
 
+# TWELVE CONSTRUCTS THE RENDERER HANDLES AND NO ROW NAMED. The renderer parses setext headings, thematic breaks,
+# fenced code, blockquotes, ordered lists, reference links with their definitions, autolinks, bold/italic/strike,
+# inline code spans, hard breaks and raw HTML, and until this fixture every one of them was measured by nothing: the
+# suite asserted an ATX heading, a bullet, an indented code line, a table and a link. A build that dropped a blockquote
+# or a fence would have kept the gate green.
+#
+# ONE FIXTURE, ONE CAPTURE, ONE ROW PER CONSTRUCT, AND EVERY ROW READS A STRING ONLY ITS OWN CONSTRUCT PRODUCES. That
+# is the rule that makes a shared dump safe: if two rows read the same text, a build that loses one construct reds both
+# and the cell cannot say which. The strings were taken from the model, not imagined - MdFlatten on this exact file
+# produces a Heading "Setext Title", a Rule, Code "val x = 1", two quoted paragraphs, ordered markers "1." and "2.",
+# the flattened inline words, the autolink, the hard break as its own piece, and (with raw HTML in the tree) an Image
+# whose alt is "raw picture" - so each row below names a word that appears nowhere else in the file.
+#
+# WRITTEN WITH A HEREDOC, NOT printf: this fixture is the one that has to carry backticks, and a quoted heredoc keeps
+# them literal where a printf format string would need escaping three deep.
+cat > "$OUT/f16c.md" <<'F16C'
+Setext Title
+============
+
+after the setext
+
+---
+
+after the rule
+
+```kotlin
+val x = 1
+```
+
+> quoted line
+>
+> > nested quote
+
+1. first
+2. second
+
+- plain bullet
+
+**bold** and *italic* and ~~struck~~ and `inline` and [ref link][r1]
+
+<https://x.io/auto>
+
+line with two trailing spaces  
+next line
+
+<img src="shot.png" alt="raw picture">
+
+raw<br>break
+
+[r1]: https://x.io/ref
+F16C
+C16=0; open_md 'f16c\.md' 'Setext Title' && C16=1
+LANG_C16=$(editor_lang ed)
+if [ "$C16" != 1 ] || [ "$LANG_C16" != "Markdown" ]; then
+  for id in F16-PREVIEW-SETEXT F16-PREVIEW-RULE F16-PREVIEW-FENCE F16-PREVIEW-QUOTE F16-PREVIEW-ORDERED F16-PREVIEW-REFLINK F16-PREVIEW-AUTOLINK F16-PREVIEW-INLINE F16-PREVIEW-HARDBREAK F16-PREVIEW-RAWHTML; do
+    resn $id "the constructs fixture is on screen and its pane drew it" "f16c.md did not open as a markdown buffer (opened=$C16, status line '$LANG_C16'), so no pane was measured. Not a product finding - see F16-PREVIEW-FIXTURE and F16-PREVIEW-FILE"
+  done
+else
+  cshift v; sleep 4; shot f16c-preview; texts f16c-preview >/dev/null
+  SETEXT=$(grep -o 'text="Setext Title"' "$OUT/f16c-preview.xml" | wc -l)
+  SETEXT_MARK=$(grep -o 'text="[^"]*====' "$OUT/f16c-preview.xml" | wc -l)
+  res F16-PREVIEW-SETEXT "a setext heading is a heading: 'Setext Title' is drawn ($SETEXT) and the '====' underline is not ($SETEXT_MARK, expect 0). Nothing else in the fixture can produce either string" $([ "$SETEXT" -ge 1 ] && [ "$SETEXT_MARK" -eq 0 ] && echo 1 || echo 0) "see f16c-preview.png"
+
+  RULE_MARK=$(grep -o 'text="[^"]*---' "$OUT/f16c-preview.xml" | wc -l)
+  AFTER_RULE=$(grep -o 'text="after the rule"' "$OUT/f16c-preview.xml" | wc -l)
+  res F16-PREVIEW-RULE "a thematic break is not three hyphens: no node carries '---' ($RULE_MARK, expect 0) and the paragraph below it is drawn ($AFTER_RULE). The row cannot see the drawn divider as text, so what it proves is that the rule did not reach the pane as punctuation and did not eat what follows" $([ "$RULE_MARK" -eq 0 ] && [ "$AFTER_RULE" -ge 1 ] && echo 1 || echo 0) "see f16c-preview.png"
+
+  FENCE_CODE=$(grep -o 'text="val x = 1"' "$OUT/f16c-preview.xml" | wc -l)
+  FENCE_MARK=$(grep -o 'text="[^"]*\`\`\`' "$OUT/f16c-preview.xml" | wc -l)
+  res F16-PREVIEW-FENCE "a fenced block is code, not its fence: the line 'val x = 1' is drawn ($FENCE_CODE) and no node carries the backtick fence ($FENCE_MARK, expect 0). The existing F16-PREVIEW-BLOCKS row covers only an INDENTED code line, so a build that lost fences passed it" $([ "$FENCE_CODE" -ge 1 ] && [ "$FENCE_MARK" -eq 0 ] && echo 1 || echo 0) "see f16c-preview.png"
+
+  QUOTE=$(grep -o 'text="quoted line"' "$OUT/f16c-preview.xml" | wc -l)
+  NESTED=$(grep -o 'text="nested quote"' "$OUT/f16c-preview.xml" | wc -l)
+  QUOTE_MARK=$(grep -o 'text="[^"]*> quoted line' "$OUT/f16c-preview.xml" | wc -l)
+  res F16-PREVIEW-QUOTE "a blockquote is its text, at both depths: 'quoted line' ($QUOTE) and the nested 'nested quote' ($NESTED) are drawn and neither carries its '>' marker ($QUOTE_MARK, expect 0)" $([ "$QUOTE" -ge 1 ] && [ "$NESTED" -ge 1 ] && [ "$QUOTE_MARK" -eq 0 ] && echo 1 || echo 0) "see f16c-preview.png"
+
+  ORDERED=$(grep -o 'text="first"' "$OUT/f16c-preview.xml" | wc -l)
+  ORDERED_RAW=$(grep -o 'text="1\. first"' "$OUT/f16c-preview.xml" | wc -l)
+  res F16-PREVIEW-ORDERED "an ordered list is a list: 'first' is drawn ($ORDERED) and the raw line '1. first' is not ($ORDERED_RAW, expect 0). Every list row in this tree until now was a bullet or a task item" $([ "$ORDERED" -ge 1 ] && [ "$ORDERED_RAW" -eq 0 ] && echo 1 || echo 0) "see f16c-preview.png"
+
+  REF=$(grep -o 'text="ref link"' "$OUT/f16c-preview.xml" | wc -l)
+  REF_DEF=$(grep -o 'text="[^"]*\[r1\]' "$OUT/f16c-preview.xml" | wc -l)
+  REF_URL=$(grep -o 'text="[^"]*https://x\.io/ref' "$OUT/f16c-preview.xml" | wc -l)
+  res F16-PREVIEW-REFLINK "a reference link is a link with its text drawn: 'ref link' ($REF), and neither the definition marker '[r1]' ($REF_DEF, expect 0) nor the definition's url ($REF_URL, expect 0) reaches the pane" $([ "$REF" -ge 1 ] && [ "$REF_DEF" -eq 0 ] && [ "$REF_URL" -eq 0 ] && echo 1 || echo 0) "see f16c-preview.png"
+
+  AUTO=$(grep -o 'text="[^"]*https://x\.io/auto' "$OUT/f16c-preview.xml" | wc -l)
+  AUTO_TAG=$(grep -o 'text="[^"]*<https' "$OUT/f16c-preview.xml" | wc -l)
+  res F16-PREVIEW-AUTOLINK "an autolink is the url it names: it is drawn ($AUTO) and the angle brackets are not ($AUTO_TAG, expect 0)" $([ "$AUTO" -ge 1 ] && [ "$AUTO_TAG" -eq 0 ] && echo 1 || echo 0) "see f16c-preview.png"
+
+  INL_B=$(grep -o 'text="[^"]*bold' "$OUT/f16c-preview.xml" | wc -l)
+  INL_I=$(grep -o 'text="[^"]*italic' "$OUT/f16c-preview.xml" | wc -l)
+  INL_S=$(grep -o 'text="[^"]*struck' "$OUT/f16c-preview.xml" | wc -l)
+  INL_C=$(grep -o 'text="[^"]*inline' "$OUT/f16c-preview.xml" | wc -l)
+  INL_MARK=$(grep -o 'text="[^"]*\*\*' "$OUT/f16c-preview.xml" | wc -l)
+  res F16-PREVIEW-INLINE "the inline spans draw their words and not their markers: 'bold' ($INL_B), 'italic' ($INL_I), 'struck' ($INL_S) and the code span 'inline' ($INL_C) are drawn and no node carries '**' ($INL_MARK, expect 0)" $([ "$INL_B" -ge 1 ] && [ "$INL_I" -ge 1 ] && [ "$INL_S" -ge 1 ] && [ "$INL_C" -ge 1 ] && [ "$INL_MARK" -eq 0 ] && echo 1 || echo 0) "see f16c-preview.png"
+
+  HB1=$(grep -o 'text="line with two trailing spaces"' "$OUT/f16c-preview.xml" | wc -l)
+  HB2=$(grep -o 'text="next line"' "$OUT/f16c-preview.xml" | wc -l)
+  HB_ONE=$(grep -o 'text="line with two trailing spaces next line"' "$OUT/f16c-preview.xml" | wc -l)
+  res F16-PREVIEW-HARDBREAK "two trailing spaces break the line: both lines are drawn ($HB1, $HB2) and they are not one run-on node ($HB_ONE, expect 0)" $([ "$HB1" -ge 1 ] && [ "$HB2" -ge 1 ] && [ "$HB_ONE" -eq 0 ] && echo 1 || echo 0) "see f16c-preview.png"
+
+  RAW_LABEL=$(grep -o 'text="[^"]*raw picture' "$OUT/f16c-preview.xml" | wc -l)
+  RAW_IMG=$(grep -o 'text="[^"]*<img' "$OUT/f16c-preview.xml" | wc -l)
+  RAW_BR=$(grep -o 'text="[^"]*<br' "$OUT/f16c-preview.xml" | wc -l)
+  RAW_WORD=$(grep -o 'text="[^"]*raw' "$OUT/f16c-preview.xml" | wc -l)
+  res F16-PREVIEW-RAWHTML "a README's raw HTML is drawn as what it means: the picture tag reaches the pane as its alt text ($RAW_LABEL, expect 1 - it is drawn or named, the file is not on the device) and neither '<img' ($RAW_IMG, expect 0) nor '<br' ($RAW_BR, expect 0) reaches it, with the word beside the break drawn ($RAW_WORD). A build without the raw-HTML change draws both tags literally and reds this row" $([ "$RAW_LABEL" -ge 1 ] && [ "$RAW_IMG" -eq 0 ] && [ "$RAW_BR" -eq 0 ] && [ "$RAW_WORD" -ge 1 ] && echo 1 || echo 0) "see f16c-preview.png"
+
+  key esc; sleep 2
+fi
+
 # A LONG DOCUMENT, opened the same way and for the same reason: the fixture above never fills a phone screen, so a
 # position row run on it would pass on a pane that cannot scroll at all, and a buffer the preview refuses would not
 # open a pane either. The row uses the same instrument before and after the close: "section 1" is on screen at the
@@ -349,7 +501,7 @@ MM_TOP=$(grep -o 'text="[^"]*section 1"' "$OUT/f16-anchor-miss.xml" | wc -l)
 MM_LATE=$(grep -o -E 'text="[^"]*section 2[0-4]"' "$OUT/f16-anchor-miss.xml" | wc -l)
 MM_TOAST=$(grep -o 'No heading in this document matches' "$OUT/f16-anchor-miss.xml" | wc -l)
 MM_ALIVE=0; alive && MM_ALIVE=1
-res F16-PREVIEW-ANCHOR-MISS "a link to a heading that does not exist moves nothing and says so: after tapping it the pane is still at the top ('section 1' on screen $MM_TOP, no section-2x heading $MM_LATE - both were true before the tap too: $MISS_TOP / $MISS_LATE) and the app is alive ($MM_ALIVE). The toast 'No heading in this document matches #no-such-heading' is counted as evidence ($MM_TOAST) and is not the criterion, because a Toast lives in its own window and some builds never expose it to the dump. Read together with F16-PREVIEW-ANCHOR this pair says a good anchor moves and a bad one does not; this row alone would pass on a build where anchors do nothing" $([ "$MM_TOP" -ge 1 ] && [ "$MM_LATE" -eq 0 ] && [ "$MM_ALIVE" = 1 ] && echo 1 || echo 0) "see f16-anchor-miss.png; top $MM_TOP, late $MM_LATE, toast nodes $MM_TOAST"
+res F16-PREVIEW-ANCHOR-MISS "a link to a heading that does not exist moves nothing and says so: after tapping it the pane is still at the top ('section 1' on screen $MM_TOP, no section-2x heading $MM_LATE - both were true before the tap too: $MISS_TOP / $MISS_LATE) and the app is alive ($MM_ALIVE). The toast 'No heading in this document matches #no-such-heading' is counted as evidence ($MM_TOAST) and is not the criterion, because a Toast lives in its own window and some builds never expose it to the dump. Read together with F16-PREVIEW-ANCHOR this pair says a good anchor moves and a bad one does not; this row alone would pass on a build where anchors do nothing" "$(anchor_miss_ok "$MM_TOP" "$MM_LATE" "$MM_ALIVE" && echo 1 || echo 0)" "see f16-anchor-miss.png; top $MM_TOP, late $MM_LATE, toast nodes $MM_TOAST"
 fi
 fi
 
@@ -381,7 +533,7 @@ if [ -n "$P_XY" ]; then
   P_PLAIN=$(grep -o 'plain body marker' "$OUT/f16-emoji-plain.xml" | wc -l)
   P_EMOJI=$(grep -o 'emoji body marker' "$OUT/f16-emoji-plain.xml" | wc -l)
 fi
-res F16-PREVIEW-ANCHOR-EMOJI "an emoji heading's anchor resolves to that heading and the trimmed spelling does not: tapping '#-utilities' put the emoji section on screen ('emoji body marker' $E_EMOJI) and NOT the plain section above it ('plain body marker' $E_PLAIN, expect 0 - a build that trimmed the hyphen lands on the plain heading first, which is the failure this row exists for); and the other direction holds too, because tapping '#utilities' then put the plain section on screen ('plain body marker' $P_PLAIN) and not the emoji one ('emoji body marker' $P_EMOJI, expect 0), so a build that resolved every anchor to the same heading cannot pass both" $([ "$E_EMOJI" -ge 1 ] && [ "$E_PLAIN" -eq 0 ] && [ "$P_PLAIN" -ge 1 ] && [ "$P_EMOJI" -eq 0 ] && echo 1 || echo 0) "see f16-emoji-top.png, f16-emoji-jump.png, f16-emoji-plain.png; emoji tap: emoji $E_EMOJI plain $E_PLAIN; plain tap: plain $P_PLAIN emoji $P_EMOJI"
+res F16-PREVIEW-ANCHOR-EMOJI "an emoji heading's anchor resolves to that heading and the trimmed spelling does not: tapping '#-utilities' put the emoji section on screen ('emoji body marker' $E_EMOJI) and NOT the plain section above it ('plain body marker' $E_PLAIN, expect 0 - a build that trimmed the hyphen lands on the plain heading first, which is the failure this row exists for); and the other direction holds too, because tapping '#utilities' then put the plain section on screen ('plain body marker' $P_PLAIN) and not the emoji one ('emoji body marker' $P_EMOJI, expect 0), so a build that resolved every anchor to the same heading cannot pass both" "$(anchor_emoji_ok "$E_EMOJI" "$E_PLAIN" "$P_PLAIN" "$P_EMOJI" && echo 1 || echo 0)" "see f16-emoji-top.png, f16-emoji-jump.png, f16-emoji-plain.png; emoji tap: emoji $E_EMOJI plain $E_PLAIN; plain tap: plain $P_PLAIN emoji $P_EMOJI"
 fi
 fi
 
