@@ -88,12 +88,26 @@ done
 # EOF-LAND, EOF-LAND-VIS, IME-FILE - run in completion_ime_rows.sh and are not duplicated here. What stays
 # is the coverage that exists ONLY in the flipped-popup context, on the head with kp-completion-accept merged:
 #   the three accept guards through the flipped popup (ESC-FLIP, TAB-FLIP, PY-OK-FLIP), the IME-down side
-#   placement (SIDE-BELOW, SIDE-RIGHT), rotation (ROTATE-POPUP, ROTATE-POPUP-RETRIGGER) and ESC-TAP.
+#   placement (SIDE-BELOW, SIDE-RIGHT), rotation (ROTATE-POPUP, ROTATE-POPUP-RETRIGGER), the sticky-scroll floors
+#   (STICKY-ROWS, STICKY-ROWS-TALL) and ESC-TAP.
 # Requires the accept-merge build: Esc/Tab verdicts are only meaningful with the guard in.
 # Every row runs with the popup FLIPPED (EOF, soft keyboard up). Verdicts come from committed text and the
-# saved file; frames are the visual proof for QA. 9 rows: 8 PASS + 1 MANUAL (ACCEPT-ROTATE-POPUP: QA
-# 2026-12-04 ruled the behaviour correct from the before/late frames but the row stays MANUAL, since a
-# judgement of two frames is not a machine assertion).
+# saved file; frames are the visual proof for QA.
+#
+# THE COUNT HERE IS THE EMISSIONS, AND IT IS WRITTEN FROM THEM. Eleven ids over sixteen row lines - a judged row
+# and its NO-SIGNAL twin are two lines and one id: ESC-FLIP 127, TAB-FLIP 137, POPUP-ITEMS-FLIP 160+162,
+# PY-OK-FLIP 172+174+176, SIDE-BELOW 202, SIDE-RIGHT 222, STICKY-ROWS 339, STICKY-ROWS-TALL 403+405,
+# ROTATE-POPUP 410+415, ROTATE-POPUP-RETRIGGER 496, ESC-TAP 504. Until 2026-12-25 this paragraph carried a
+# remembered total that was two ids short, and a classification was taken from that sentence rather than from the
+# file: it produced five ids that were said to be missing and sent a reader hunting for two rows that were here
+# the whole time. A count of a file's own rows is a claim about that file, so it is written by reading the file,
+# and whoever changes a row changes this line in the same commit.
+#
+# WHY THE ROTATION ROWS LOOK ABSENT TO A GREP. Both ROTATE-POPUP lines sit under `if [ "${RP_UP:-0}" = 1 ]` at
+# 409. RP_UP is 1 only when the last popup event before the rotation was a show, update or pos line (269), so a
+# run whose popup had already gone takes the 415 branch and writes its NO-SIGNAL twin instead. A run that
+# reports no ROTATE-POPUP judgement has reported that its subject disappeared - a fact about the run, not an
+# absent row - and the two lines at 410 and 415 are the pair that says so.
 tapt t '^ *sp.py$'; sleep 4
 imeup() { adb shell dumpsys input_method | grep -q 'mInputShown=true'; }
 stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }
