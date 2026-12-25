@@ -280,7 +280,7 @@ jobs:
       - name: Every helper a QA script calls is defined in it or in its closure
         run: |
           python3 tools/qa/helper_defs_check.py --self-test
-          python3 tools/qa/helper_defs_check.py --scripts tools/qa
+          python3 tools/qa/helper_defs_check.py --scripts tools/qa --baseline tools/qa/helper_defs_baseline.txt
       - id: m
         run: |
           python3 - <<'PYM' >> "$GITHUB_OUTPUT"

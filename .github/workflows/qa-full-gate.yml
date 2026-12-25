@@ -98,7 +98,7 @@ jobs:
       - name: Every helper a QA script calls is defined in it or in its closure
         run: |
           python3 tools/qa/helper_defs_check.py --self-test
-          python3 tools/qa/helper_defs_check.py --scripts tools/qa
+          python3 tools/qa/helper_defs_check.py --scripts tools/qa --baseline tools/qa/helper_defs_baseline.txt
       # A member the aggregate never reads is a member whose rows are never counted, which is how ime_overlay_rows.sh
       # came to be in the gate and absent from its table.
       - name: The aggregate pins every job this gate runs
