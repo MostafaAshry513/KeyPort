@@ -137,7 +137,12 @@ run_flow() {
     blocked before "the pane never drew 'outer = 1' within 12s on the granted root, so this harness cannot read a command's output at all here - leg 2 would say nothing (tsw-before.txt, pane attribute ${PANE_CLASS:-none})"
     return 1
   fi
-  frame before
+  # THE FRAME IS NAMED WHAT THE CELL CITES. It was `frame before`, which writes before.png, while the cell named
+  # tsw-before.png - so the row measured PASS, its evidence gate looked for a file this run never wrote, and the verdict
+  # came back NO-SIGNAL on every run. The name in the cell was the intended one (it matches tsw-before.txt, which
+  # wait_line writes, and switched.png beside it, which matches `frame switched`), so the CALL is what is corrected here:
+  # every artifact this row stands on now carries the tsw- prefix its cell uses.
+  frame tsw-before
   res TSW-BEFORE "${FEAT[0]}" 1 "tsw-before.txt tsw-before.png (cat flow.py printed 'outer = 1' on the granted root)"
 
   # the switch, by keys
@@ -166,7 +171,7 @@ run_flow() {
     blocked after "the pane never drew 'inner = 7' within 12s after the switch, while leg 1 on the same build and the same keys printed - so the root switch is what changed the terminal (tsw-after.txt)" fail
     return 1
   fi
-  frame after
+  frame tsw-after
   res TSW-AFTER "${FEAT[2]}" 1 "tsw-after.txt tsw-after.png (cat inner.py printed 'inner = 7' after the switch)"
   return 0
 }

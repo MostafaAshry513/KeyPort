@@ -1797,9 +1797,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TSS-PRE | ts_settings_popup.sh | 145 | asserting | - | - | - |
 | TSS-WARMUP | ts_settings_popup.sh | 161 | asserting | - | - | - |
 | TSS-WARMUP | ts_settings_popup.sh | 235 | asserting | - | - | - |
-| TSW-AFTER | terminal_switch_control.sh | 170 | asserting | - | - | F06 |
-| TSW-BEFORE | terminal_switch_control.sh | 141 | asserting | - | - | F06 |
-| TSW-SWITCH | terminal_switch_control.sh | 157 | asserting | - | - | F06 |
+| TSW-AFTER | terminal_switch_control.sh | 175 | asserting | - | - | F06 |
+| TSW-BEFORE | terminal_switch_control.sh | 146 | asserting | - | - | F06 |
+| TSW-SWITCH | terminal_switch_control.sh | 162 | asserting | - | - | F06 |
 | TT0 | qa_touch.sh | 635 | asserting | - | - | F06 |
 | TT1 | qa_touch.sh | 638 | asserting | - | B1 | F06 |
 | TT1b | qa_touch.sh | 650 | manual | - | B1 (proximity) | F06 |
