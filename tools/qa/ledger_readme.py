@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Write the README the qa-ledger branch carries, so the branch says what it is.
 
+WHICH BRANCH THIS IS FOR. The qa-ledger branch, and only it. The file it writes is named README.md, which is the name
+every branch already has a file under, so the same command run one branch over does not fail - it replaces a different
+document that nobody asked it to touch. That is why --out has no default any more: a tool that writes to a path it does
+not own has to be told the path, and a bare run is a refusal rather than a write into the current directory.
+
 WHY THIS EXISTS. The qa-ledger branch is a nightly collection at 02:23 UTC, not the record of any single run, and
 nothing in the gate path reads it: qa-ledger.yml is the only workflow that names it, and tools/qa/ledger.jsonl is read
 only by ledger_collect.py and manual_guard.py, both invoked from that same file. On 2026-12-22 a reader took a verdict
@@ -108,20 +113,33 @@ def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--ledger', default='tools/qa/ledger.jsonl')
-    ap.add_argument('--out', default='README.md')
+    ap.add_argument('--out', default=None,
+                    help='the file to write; required unless --verify or --self-test is given, because a default here '
+                         'wrote README.md in whatever directory the tool was run from')
     ap.add_argument('--verify', metavar='LEDGER', default=None,
                     help='regenerate from LEDGER and compare with --out; exit 1 when they differ, so a push can stop on it')
     ap.add_argument('--self-test', action='store_true')
     a = ap.parse_args(argv)
     if a.self_test:
         return self_test()
+    # A BARE RUN IS A REFUSAL, NOT A WRITE. --out used to default to README.md, which is the right name on the branch
+    # this is for and the wrong file on every other one: run on main's tree it replaced the project README with the
+    # ledger branch's text and exited 0, so nothing downstream could tell. A path this tool does not own is a path it
+    # has to be given.
+    if not a.verify and not a.out:
+        ap.print_usage(sys.stderr)
+        print('ledger README: refusing to write - name the file with --out. The default used to be README.md, which is '
+              'the project README on every branch but qa-ledger.', file=sys.stderr)
+        return 2
     got = render(a.verify or a.ledger)
     if a.verify:
-        want = open(a.out, encoding='utf-8').read() if os.path.exists(a.out) else ''
+        # --verify only READS its target, so it may fall back to the name the branch uses.
+        target = a.out or 'README.md'
+        want = open(target, encoding='utf-8').read() if os.path.exists(target) else ''
         if want != got:
-            print('ledger README: RED - %s does not match what %s generates' % (a.out, a.verify))
+            print('ledger README: RED - %s does not match what %s generates' % (target, a.verify))
             return 1
-        print('ledger README: %s matches what %s generates' % (a.out, a.verify))
+        print('ledger README: %s matches what %s generates' % (target, a.verify))
         return 0
     with open(a.out, 'w', encoding='utf-8') as fh:
         fh.write(got)
