@@ -258,6 +258,44 @@ def drop_scratch():
 # where prepush keeps the record it relies on across chunks, and that directory has already proved it survives what tmp
 # does not. Same file format and the same keys as before: this is the location, not the mechanism.
 JOURNAL = os.path.join(os.path.expanduser('~'), '.cache', 'keyport-qa-mutation-inflight.json')
+# THE WALKED SET, SO A WALL DOES NOT THROW AWAY WHAT WAS MEASURED. A plain run always starts at subject 1, so successive
+# windows re-measure the same cheapest slice and the debt number never moves - measured on 2026-12-25, where three runs in
+# a row each reported "measured 19 of 142". It lives beside the journal for the journal's own reason: a cleared /tmp or a
+# reboot must not silently forget it.
+#
+# IT CARRIES THE TREE IT WAS WALKED ON, AND THAT IS THE WHOLE SAFETY OF IT. A skip list from another sha would skip
+# subjects nobody measured on this tip and the line would read complete while it is not, so a different sha voids the set
+# and the run says so out loud rather than restarting quietly.
+WALKED = os.path.join(os.path.expanduser('~'), '.cache', 'keyport-qa-mutation-walked.json')
+
+
+def tree_sha():
+    """The commit this walk is measuring, or '' when the tree is not a git checkout."""
+    try:
+        p = subprocess.run(['git', 'rev-parse', 'HEAD'],
+                           cwd=os.path.dirname(os.path.abspath(__file__)),
+                           capture_output=True, text=True)
+    except OSError:
+        return ''
+    return p.stdout.strip() if p.returncode == 0 else ''
+
+
+def load_walked():
+    try:
+        return json.load(open(WALKED, encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+
+
+def save_walked(sha, names):
+    if not sha:
+        return                      # no sha, no safe skip list
+    try:
+        os.makedirs(os.path.dirname(WALKED), exist_ok=True)
+        with open(WALKED, 'w', encoding='utf-8') as f:
+            json.dump({'sha': sha, 'subjects': sorted(names)}, f)
+    except OSError:
+        pass
 
 
 def journal_write(path, original, subject):
@@ -385,8 +423,10 @@ def report_incomplete():
     done = st['idx']
     left = st['names'][done:]
     shown = ', '.join(left) if len(left) <= 12 else ', '.join(left[:12]) + ', ...'
-    print('mutation harness: INCOMPLETE - measured %d of %d subject(s); %d unmeasured and carried as debt: %s'
-          % (done, st['total'], len(left), shown))
+    carried = st.get('carried', 0)
+    print('mutation harness: INCOMPLETE - measured %d this pass%s of %d subject(s); %d unmeasured and carried as debt: %s'
+          % (done, (' plus %d carried from an earlier pass on this tree' % carried) if carried else '',
+             st['total'], len(left), shown))
     sys.stdout.flush()
 
 
@@ -1940,9 +1980,28 @@ def main(argv):
         # A PARTIAL WALK MUST NOT SPEAK FOR THE WHOLE BASELINE: a baselined subject outside this slice was not looked at,
         # and calling it new debt would red a shard for the work of another one.
         filtered = True
+    # THE RESUME IS FOR A PLAIN WALK ONLY. A shard or an --only is a slice somebody asked for, and skipping part of it
+    # because another pass measured it elsewhere would answer a question nobody asked.
+    carried = 0
+    already = set()
+    sha = tree_sha()
+    if not filtered and sha:
+        prior = load_walked()
+        if prior.get('subjects') and prior.get('sha') == sha:
+            already = set(prior['subjects'])
+            kept = [x for x in walk if os.path.basename(x[1]) not in already]
+            carried = len(walk) - len(kept)
+            if carried:
+                print('mutation harness: resuming on %s - %d subject(s) already walked on this tree, %d to go'
+                      % (sha[:8], carried, len(kept)))
+            walk = kept
+        elif prior.get('subjects'):
+            print('mutation harness: the walked set was recorded on %s and this tree is %s, so it is void and this run '
+                  'starts over rather than skipping subjects nobody measured here' % (str(prior.get('sha'))[:8], sha[:8]))
     global SUBJECT_DEADLINE, WALK_STATE
-    WALK_STATE = {'total': len(walk), 'idx': 0,
+    WALK_STATE = {'total': len(walk) + carried, 'idx': 0, 'carried': carried,
                   'names': [os.path.basename(p) for _k, p in walk], 'done': False}
+    walked_now = []
     for idx, (kind, path) in enumerate(walk, 1):
         name = os.path.basename(path)
         WALK_STATE['idx'] = idx - 1
@@ -1963,6 +2022,8 @@ def main(argv):
         took = time.time() - t0
         if took >= SLOW_SUBJECT_SECONDS:
             print('  slow     %-34s %.1fs' % (name, took), flush=True)
+        walked_now.append(name)
+        save_walked(sha, already | set(walked_now))
         if ok:
             flipped_names.append(name)
             print('  flipped  %-34s %s' % (name, case), flush=True)
