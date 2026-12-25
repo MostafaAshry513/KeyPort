@@ -143,6 +143,8 @@ APK=$1; OUT=${2:-term-text-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
 # ask. That is what makes `dump_to NAME || ...` below mean something, and it is why this script no longer defines a dump
 # of its own.
 . "$(dirname "$0")/lib/dump.inc.sh"
+. "$(dirname "$0")/lib/rows.inc.sh"   # resn: the shared NO-SIGNAL emitter
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res: the shared row writer
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
@@ -173,31 +175,6 @@ rdp()   { adb exec-out run-as $PKG cat "files/$1" 2>/dev/null | tr -d '\r'; }   
 rmp()   { for f in "$@"; do adb shell run-as $PKG rm -f "files/$f" >/dev/null 2>&1; done; }
 alive() { adb shell pidof $PKG >/dev/null; }
 
-# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED, AND A ROW THAT RECORDS A DEATH SAYS SO. The app-death checks below
-# run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate
-# lib/row_cells.inc.sh's res and resm already carry. A lost emulator leaves the row's own verdict instead of a FAIL
-# for an app that never died (run 49091197253), and a row written after `am force-stop` records its death (PERSIST-KILL-KIND).
-res()   { # a row that could not read its screen has no reading of the feature: dump.inc.sh records the last dump's
-  # outcome, and counting zero nodes off an empty file is not the product's answer (run 48167159951).
-  local dn why; dn=$(dump_last_name); why=$(dump_last_reason)
-  if ! dump_last_ok; then
-    resn "$1" "$2" "the dump this row judges with ($dn) failed: $why; the screen was never read, so this row has no reading of the feature"
-    dump_last_consume; return
-  fi
-  local r=PASS; [ "$3" = 1 ] || r=FAIL
-  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then
-  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
-# A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
-# see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
-resn() { # id what reason -> the row measured nothing; this is NOT a product failure and NOT a pass
-  # MANUAL in the verdict column with 'NO-SIGNAL: ...' at the front of the evidence is the shape tools/qa's own resn()
-  # writes (bracket_rows.sh, gap_rows.sh, fling_probe.sh). This script writes the verdict the harness already writes
-  # rather than a fourth one: a second name for one verdict is how a ledger counts the same row twice.
-  local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || { dump_last_ok && r=FAIL; }; crashed "${ROWLOG:-}" && r=FAIL; fi
-  echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL: $3"; row_window_close; }
 resx() { # id what dumpname reason -> the screen was never obtained
   # INVALID IS ITS OWN VERDICT: a condition never seen is NO-SIGNAL, a screen never obtained is INVALID, and neither is
   # green. It is not a product failure either, so the rows that did read a screen keep the verdicts they earned.

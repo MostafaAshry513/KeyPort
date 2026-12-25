@@ -102,7 +102,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-SETTINGS-POPUP-IMEUP | stack_restore_rows.sh | 250 | asserting | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEUP-MID | stack_restore_rows.sh | 261 | manual | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEUP-MID | stack_restore_rows.sh | 263 | asserting | - | - | F17b |
-| ACCEPT-SETTINGS-POPUP-TS | ts_settings_popup.sh | 136 | asserting | - | - | - |
+| ACCEPT-SETTINGS-POPUP-TS | ts_settings_popup.sh | 119 | asserting | - | - | - |
 | ACCEPT-SIDE-BELOW | merged_flip_rows.sh | 184 | asserting | - | - | R02 |
 | ACCEPT-SIDE-RIGHT | merged_flip_rows.sh | 204 | asserting | - | - | R02 |
 | ACCEPT-STICKY-ROWS | merged_flip_rows.sh | 321 | asserting | - | FLOORPX | R02 |
@@ -114,8 +114,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-TAB-LIVE | completion_ime_rows.sh | 231 | manual | - | POPUP_OK (proximity) | R02 |
 | ACCEPT-Z | accept_rows.sh | 201 | asserting | - | - | R02 |
 | ACCEPT-ZZ | accept_rows.sh | 229 | asserting | - | - | R02 |
-| AF-FIRSTOPEN | r03_tab_rows.sh | 156 | asserting | - | - | - |
-| AF-FIRSTOPEN-EXPLAIN | r03_tab_rows.sh | 202 | asserting | - | - | - |
+| AF-FIRSTOPEN | r03_tab_rows.sh | 138 | asserting | - | - | - |
+| AF-FIRSTOPEN-EXPLAIN | r03_tab_rows.sh | 184 | asserting | - | - | - |
 | ALL | run_f01_f22.sh | 2528 | manual | - | ANRN (proximity) | - |
 | ALL | run_f01_f22.sh | 2530 | asserting | - | ANRN | - |
 | ALL | run_f01_f22.sh | 2532 | asserting | - | ANRN (proximity) | - |
@@ -231,8 +231,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | COLD-TYPE-WAIT | caret_rows.sh | 1156 | asserting | - | - | R06 |
 | COLD-TYPE-WAIT | caret_rows.sh | 1158 | manual | - | - | R06 |
 | COLD-TYPE-WAIT | caret_rows.sh | 1160 | asserting | - | - | R06 |
-| COPYCTL | r05_copy_rows.sh | 141 | control | - | COPY_OFF (proximity) | - |
-| COPYCTL | r05_copy_rows.sh | 144 | manual | - | COPY_OFF (proximity) | - |
+| COPYCTL | r05_copy_rows.sh | 126 | control | - | COPY_OFF (proximity) | - |
+| COPYCTL | r05_copy_rows.sh | 129 | manual | - | COPY_OFF (proximity) | - |
 | CT-ALL | close_tabs_rows.sh | 169 | asserting | - | - | F01 |
 | CT-ARM | close_tabs_rows.sh | 144 | asserting | - | - | F01 |
 | CT-CLOSED | close_tabs_rows.sh | 157 | asserting | - | - | F01 |
@@ -1273,10 +1273,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R01B-TRUNC | run_f01_f22.sh | 2003 | manual | - | - | R01b |
 | R01B-TRUNC | run_f01_f22.sh | 2005 | asserting | - | - | R01b |
 | R01a | run_f01_f22.sh | 1627 | asserting | - | - | - |
-| R03-DELOPEN | r03_tab_rows.sh | 275 | asserting | - | - | - |
-| R03-DELOPEN-SAY | r03_tab_rows.sh | 283 | asserting | - | - | - |
-| R03-EXPAND | r03_tab_rows.sh | 240 | asserting | - | - | - |
-| R03-TABRENAME | r03_tab_rows.sh | 229 | asserting | - | - | - |
+| R03-DELOPEN | r03_tab_rows.sh | 257 | asserting | - | - | - |
+| R03-DELOPEN-SAY | r03_tab_rows.sh | 265 | asserting | - | - | - |
+| R03-EXPAND | r03_tab_rows.sh | 222 | asserting | - | - | - |
+| R03-TABRENAME | r03_tab_rows.sh | 211 | asserting | - | - | - |
 | R04 | run_f01_f22.sh | 1652 | asserting | - | - | - |
 | R05-CLOSE | run_f01_f22.sh | 1214 | asserting | - | - | R05 |
 | R05-COPYMODE | run_f01_f22.sh | 1212 | asserting | - | - | R05 |
@@ -1286,8 +1286,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R05-CTRLC | run_f01_f22.sh | 1256 | manual | - | - | R05 |
 | R05-CTRLC | run_f01_f22.sh | 1258 | control | - | - | R05 |
 | R05-SECOND | run_f01_f22.sh | 1208 | asserting | - | - | R05 |
-| R05-SEL | r05_copy_rows.sh | 122 | manual | - | - | - |
-| R05-SEL | r05_copy_rows.sh | 132 | asserting | - | - | - |
+| R05-SEL | r05_copy_rows.sh | 107 | manual | - | - | - |
+| R05-SEL | r05_copy_rows.sh | 117 | asserting | - | - | - |
 | R05-SWITCH | run_f01_f22.sh | 1210 | asserting | - | - | R05 |
 | R06-CARET | caret_rows.sh | 1195 | manual | - | EP (proximity) | R06 |
 | R06-CARET | caret_rows.sh | 1198 | manual | - | EP (proximity) | R06 |
@@ -1489,17 +1489,17 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R15TAB-LAYOUT | tablet_rows.sh | 169 | manual | - | ANY | R15 |
 | R15TAB-RESTORE | tablet_rows.sh | 227 | asserting | - | CW | R15 |
 | R15TAB-SPLIT | tablet_rows.sh | 167 | asserting | - | ANY | R15 |
-| R15a-ARABIC-CARET | r15a_rows.sh | 132 | asserting | - | - | R15 |
-| R15a-ARABIC-WRAP | r15a_rows.sh | 129 | asserting | - | - | R15 |
-| R15a-BACK | r15a_rows.sh | 122 | manual | - | - | R15 |
-| R15a-COLD | r15a_rows.sh | 107 | asserting | - | - | R15 |
-| R15a-PYSTATUS | r15a_rows.sh | 119 | asserting | - | - | R15 |
-| R15a-REOPEN | r15a_rows.sh | 115 | asserting | - | - | R15 |
-| R15a-SPLIT | r15a_rows.sh | 152 | asserting | - | - | R15 |
-| R15a-VIEW-FILE | r15a_rows.sh | 101 | asserting | - | - | R15 |
-| R15a-VIEW-TEXT | r15a_rows.sh | 99 | asserting | - | - | R15 |
-| R15a-WARM | r15a_rows.sh | 111 | asserting | - | - | R15 |
-| R15a-WIDTH | r15a_rows.sh | 140 | asserting | - | - | R15 |
+| R15a-ARABIC-CARET | r15a_rows.sh | 115 | asserting | - | - | R15 |
+| R15a-ARABIC-WRAP | r15a_rows.sh | 112 | asserting | - | - | R15 |
+| R15a-BACK | r15a_rows.sh | 105 | manual | - | - | R15 |
+| R15a-COLD | r15a_rows.sh | 90 | asserting | - | - | R15 |
+| R15a-PYSTATUS | r15a_rows.sh | 102 | asserting | - | - | R15 |
+| R15a-REOPEN | r15a_rows.sh | 98 | asserting | - | - | R15 |
+| R15a-SPLIT | r15a_rows.sh | 135 | asserting | - | - | R15 |
+| R15a-VIEW-FILE | r15a_rows.sh | 84 | asserting | - | - | R15 |
+| R15a-VIEW-TEXT | r15a_rows.sh | 82 | asserting | - | - | R15 |
+| R15a-WARM | r15a_rows.sh | 94 | asserting | - | - | R15 |
+| R15a-WIDTH | r15a_rows.sh | 123 | asserting | - | - | R15 |
 | R16a-COLD-MEDIAN | r16_rows.sh | 123 | asserting | - | - | R16 |
 | R16a-COLD-STATUSBAR | r16_rows.sh | 127 | asserting | - | - | R16 |
 | R16a-QUICKOPEN | r16_rows.sh | 195 | asserting | - | HIT | CONFLICT: F03 and R16 |
@@ -1767,12 +1767,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TS-RESTART-COMPLETE | ts_rows.sh | 228 | asserting | - | RHIT (proximity) | - |
 | TSPRE | accept_rows.sh | 132 | asserting | - | - | R02 |
 | TSPRE | ts_rows.sh | 129 | asserting | - | - | R02 |
-| TSS-ESC-TAB | ts_settings_popup.sh | 184 | asserting | - | - | - |
-| TSS-FILE | ts_settings_popup.sh | 190 | asserting | - | - | - |
-| TSS-INSTALL | ts_settings_popup.sh | 122 | asserting | - | - | - |
-| TSS-PRE | ts_settings_popup.sh | 114 | asserting | - | - | - |
-| TSS-WARMUP | ts_settings_popup.sh | 129 | asserting | - | - | - |
-| TSS-WARMUP | ts_settings_popup.sh | 192 | asserting | - | - | - |
+| TSS-ESC-TAB | ts_settings_popup.sh | 167 | asserting | - | - | - |
+| TSS-FILE | ts_settings_popup.sh | 173 | asserting | - | - | - |
+| TSS-INSTALL | ts_settings_popup.sh | 105 | asserting | - | - | - |
+| TSS-PRE | ts_settings_popup.sh | 97 | asserting | - | - | - |
+| TSS-WARMUP | ts_settings_popup.sh | 112 | asserting | - | - | - |
+| TSS-WARMUP | ts_settings_popup.sh | 175 | asserting | - | - | - |
 | TSW-AFTER | terminal_switch_control.sh | 170 | asserting | - | - | F06 |
 | TSW-BEFORE | terminal_switch_control.sh | 141 | asserting | - | - | F06 |
 | TSW-SWITCH | terminal_switch_control.sh | 157 | asserting | - | - | F06 |
@@ -1812,27 +1812,27 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TV5 | qa_touch.sh | 447 | asserting | - | CHOOSER_STUCK | F06 |
 | TV5d | qa_touch.sh | 533 | manual | - | N1D | F06 |
 | TV5d | qa_touch.sh | 534 | asserting | - | N1D | F06 |
-| TXT-OPEN | term_text_rows.sh | 241 | asserting | - | - | F06 |
-| TXT-OPEN | term_text_rows.sh | 242 | asserting | - | - | F06 |
+| TXT-OPEN | term_text_rows.sh | 218 | asserting | - | - | F06 |
+| TXT-OPEN | term_text_rows.sh | 219 | asserting | - | - | F06 |
 | TXT-OPEN | term_text_selftest.sh | 95 | asserting | - | - | F06 |
 | TXT-OPEN | term_text_selftest.sh | 117 | asserting | - | - | F06 |
 | TXT-OPEN | term_text_selftest.sh | 119 | asserting | - | - | F06 |
-| TXT-ROUTE | term_text_rows.sh | 262 | asserting | - | - | F06 |
-| TXT-ROUTE | term_text_rows.sh | 263 | manual | - | - | F06 |
-| TXT-ROUTE | term_text_rows.sh | 264 | asserting | - | - | F06 |
+| TXT-ROUTE | term_text_rows.sh | 239 | asserting | - | - | F06 |
+| TXT-ROUTE | term_text_rows.sh | 240 | manual | - | - | F06 |
+| TXT-ROUTE | term_text_rows.sh | 241 | asserting | - | - | F06 |
 | TXT-ROUTE | term_text_selftest.sh | 109 | asserting | - | - | F06 |
-| TXT0 | term_text_rows.sh | 273 | asserting | - | - | F06 |
+| TXT0 | term_text_rows.sh | 250 | asserting | - | - | F06 |
 | TXT0 | term_text_selftest.sh | 123 | asserting | - | - | F06 |
-| TXT1 | term_text_rows.sh | 281 | asserting | - | - | F06 |
-| TXT2 | term_text_rows.sh | 288 | asserting | - | - | F06 |
-| TXT3 | term_text_rows.sh | 301 | asserting | - | - | F06 |
+| TXT1 | term_text_rows.sh | 258 | asserting | - | - | F06 |
+| TXT2 | term_text_rows.sh | 265 | asserting | - | - | F06 |
+| TXT3 | term_text_rows.sh | 278 | asserting | - | - | F06 |
 | TXT3 | term_text_selftest.sh | 106 | asserting | - | - | F06 |
-| TXT4 | term_text_rows.sh | 365 | asserting | - | - | F06 |
-| TXT4 | term_text_rows.sh | 371 | asserting | - | - | F06 |
+| TXT4 | term_text_rows.sh | 342 | asserting | - | - | F06 |
+| TXT4 | term_text_rows.sh | 348 | asserting | - | - | F06 |
 | TXT4 | term_text_selftest.sh | 101 | asserting | - | - | F06 |
 | TXT4 | term_text_selftest.sh | 121 | asserting | - | - | F06 |
-| TXT5 | term_text_rows.sh | 314 | manual | - | - | F06 |
-| TXT5 | term_text_rows.sh | 315 | asserting | - | - | F06 |
+| TXT5 | term_text_rows.sh | 291 | manual | - | - | F06 |
+| TXT5 | term_text_rows.sh | 292 | asserting | - | - | F06 |
 | UX1-BINARY | ux1_rows.sh | 187 | manual | - | U2 (proximity) | UX1 |
 | UX1-LINK | ux1_rows.sh | 190 | manual | - | U2 (proximity) | UX1 |
 | UX1-MENU | ux1_rows.sh | 144 | asserting | - | UX1_N | UX1 |
