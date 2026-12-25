@@ -505,7 +505,7 @@ CR0=$(grep -o 'text="[^"]*: [^"]*"' "$OUT/04pal.xml" 2>/dev/null | wc -l | tr -d
 # chord on a screen the welcome still covers, which is a red about the palette for a reason that has nothing to do with
 # it. CARET-READY cannot speak for this screen: it was established before the `fresh` at the top of this section, and a
 # cold start is exactly what brings the panel back.
-WN0=$(grep -c "Don.t show this again" "$OUT/04pal.xml" 2>/dev/null); WN0=${WN0:-0}
+WN0=$(grep -o "Don.t show this again" "$OUT/04pal.xml" 2>/dev/null | wc -l); WN0=${WN0:-0}
 if [ "$CAREREADY" != 1 ] || [ "${WN0:-0}" -ge 1 ]; then
   if [ "${WN0:-0}" -ge 1 ]; then
     PAL_WHY="the Welcome panel was still on screen in 04pal.xml (${WN0} node(s) matching 'Don't show this again'), so the chord landed on a panel this row's own dismissal did not close and a palette that did not open says nothing about the chord"

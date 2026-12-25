@@ -449,14 +449,14 @@ else res TV5 "VIEW content:// text: tab named ta.txt (nodes $TN) and the Ctrl+E 
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 5
 txt "session"; ctrl s 2>/dev/null; sleep 1; adb shell am force-stop $PKG; sleep 1
 viewi tb.txt tv2; sleep 7; texts tv2 >/dev/null; shot TV2
-S=$(selected tv2 tb.txt); N=$(grep -c 'tb.txt' "$OUT/tv2.xml")
+S=$(selected tv2 tb.txt); N=$(grep -o 'tb.txt' "$OUT/tv2.xml" | wc -l)
 if [ "$N" -ge 1 ] && [ "$S" = 1 ]; then res TV2 "VIEW tb.txt with a restored session: tab present ($N) and ACTIVE (selected=$S)" 1 "tv2.xml TV2.png"
 elif [ "$(chooser_verdict 0 "${CHOOSER_STUCK:-0}" "${LAUNCHED:-0}")" = MANUAL ]; then resnc TV2 "VIEW tb.txt with a restored session: KeyPort was never shown tb.txt, so this row measured the resolver and not the app - ${VIEW_WHY:-the chooser state was not recorded}" "TV2.png chooser-tv2-taps.txt vchkfinal-tv2.xml"
 else res TV2 "VIEW tb.txt with a restored session: no tab carrying the file, or the tab is not ACTIVE (tab nodes $N, selected=$S; chooser still on screen=${CHOOSER_STUCK:-0}, launched by the VIEW intent=${LAUNCHED:-0}, an enabled Just once was tapped=${TAP_SENT:-0}; ${VIEW_WHY:-no chooser state recorded})" 0 "TV2.png chooser-tv2-taps.txt vchkfinal-tv2.xml"
 fi
 # TV3: VIEW immediately after launch (no sleep), warm and racing restoreSession
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; viewi ta.txt tv3; sleep 7; texts tv3 >/dev/null; shot TV3
-S=$(selected tv3 ta.txt); N=$(grep -c 'ta.txt' "$OUT/tv3.xml")
+S=$(selected tv3 ta.txt); N=$(grep -o 'ta.txt' "$OUT/tv3.xml" | wc -l)
 if [ "$N" -ge 1 ] && [ "$S" = 1 ]; then res TV3 "VIEW sent right after launch: ta.txt tab present ($N) and ACTIVE (selected=$S)" 1 "tv3.xml TV3.png"
 elif [ "$(chooser_verdict 0 "${CHOOSER_STUCK:-0}" "${LAUNCHED:-0}")" = MANUAL ]; then resnc TV3 "VIEW sent right after launch: KeyPort was never shown ta.txt, so this row measured the resolver and not the app - ${VIEW_WHY:-the chooser state was not recorded}" "TV3.png chooser-tv3-taps.txt vchkfinal-tv3.xml"
 else res TV3 "VIEW sent right after launch: no tab carrying the file, or the tab is not ACTIVE (tab nodes $N, selected=$S; chooser still on screen=${CHOOSER_STUCK:-0}, launched by the VIEW intent=${LAUNCHED:-0}, an enabled Just once was tapped=${TAP_SENT:-0}; ${VIEW_WHY:-no chooser state recorded})" 0 "TV3.png chooser-tv3-taps.txt vchkfinal-tv3.xml"
@@ -566,7 +566,7 @@ WEL2CELL="the first run offers: 'Open folder' node x$OF, its Ctrl+Shift+O hint x
 res WEL2 "$WEL2CELL" $([ -z "$MISS" ] && echo 1 || echo 0) "wel1.xml (the fresh-clear dump WEL1 reads)"
 ctrl n; sleep 1
 texts cl1a >/dev/null
-UT=$(grep -c 'text="untitled.txt"' "$OUT/cl1a.xml")
+UT=$(grep -o 'text="untitled.txt"' "$OUT/cl1a.xml" | wc -l)
 ctrl w; sleep 1
 texts cl1b >/dev/null
 WB=$(grep -c 'text="Welcome"' "$OUT/cl1b.xml"); UG=$(grep -c 'text="untitled.txt"' "$OUT/cl1b.xml")
@@ -1119,7 +1119,7 @@ adb shell input keycombination $CTRL 30; sleep 1.5   # Ctrl+B
 # need it say the sidebar never came up instead of judging its contents.
 SIDE_UP=0
 for k in 1 2 3 4; do
-  [ "$(grep -c 'text="No folder' "$OUT/ab1.xml" 2>/dev/null || true)" -ge 1 ] && { SIDE_UP=1; break; }
+  [ "$(grep -o 'text="No folder' "$OUT/ab1.xml" 2>/dev/null | wc -l || true)" -ge 1 ] && { SIDE_UP=1; break; }
   adb shell input keycombination $CTRL 30; sleep 2; texts ab1 >/dev/null
 done
 SIDE_NOTE="the sidebar was never proven on screen (4 Ctrl+B presses, no 'No folder' header node in ab1.xml), so the panel this row judges was never opened"
@@ -1132,7 +1132,7 @@ fi
 tapt abdev '^Devices$'; sleep 1
 AB2_D=1; texts ab2 >/dev/null || AB2_D=0; shot AB-devices
 if [ "$AB2_D" = 1 ] && [ -s "$OUT/ab2.xml" ]; then
-AB2N=$(grep -c 'text="Pair devices (room code)..."' "$OUT/ab2.xml")
+AB2N=$(grep -o 'text="Pair devices (room code)..."' "$OUT/ab2.xml" | wc -l)
 res AB2 "Devices panel shows the room controls (Pair devices row: $AB2N node(s), expect 1+; the app named $(panel_named "$OUT/logcat-full.txt") after the section was tapped, expect panel=devices)" $([ "${AB2N:-0}" -ge 1 ] && echo 1 || echo 0) "ab2.xml; AB-devices.png"
 else
   resn AB2 "not measured: the display could not be read: $(dump_reason)" 0 "ab2.xml; no dump"
@@ -1170,7 +1170,7 @@ adb shell input keycombination $CTRL 30; sleep 1.5   # Ctrl+B
 # need it say the sidebar never came up instead of judging its contents.
 SIDE_UP=0
 for k in 1 2 3 4; do
-  [ "$(grep -c 'text="No folder' "$OUT/sb1.xml" 2>/dev/null || true)" -ge 1 ] && { SIDE_UP=1; break; }
+  [ "$(grep -o 'text="No folder' "$OUT/sb1.xml" 2>/dev/null | wc -l || true)" -ge 1 ] && { SIDE_UP=1; break; }
   adb shell input keycombination $CTRL 30; sleep 2; texts sb1 >/dev/null
 done
 SIDE_NOTE="the sidebar was never proven on screen (4 Ctrl+B presses, no 'No folder' header node in sb1.xml), so the panel this row judges was never opened"
