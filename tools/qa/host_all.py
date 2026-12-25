@@ -459,6 +459,17 @@ CHECKS = [
     # device was never pressed. The fixture resolves the map, needs no device, and takes about a second, so it belongs
     # here rather than inside the row where only an emulator dispatch would run it.
     ('keymap keycode map self-test', ['bash', 'tools/qa/keymap_keycodes_selftest.sh'], {}),
+    # THE DIRECTION docrev CANNOT SEE. docrev reports implemented chords with no row; it cannot report a row whose
+    # chord the app implements nowhere, and that is how three rows that said the wrong thing (F10 as pdb next, F6 and
+    # Shift+F6 as pdb continue / quit) passed it. This is the other half. It is registered here rather than run by
+    # hand because it has a verdict: the four scripts beside it in tools/qa/audit are heuristics that red on correct
+    # code, and this one fails only on a row that names a chord the app implements nowhere.
+    ('keymap doc rows the app does not implement', [PY, 'tools/qa/audit/docreverse.py'], {}),
+    # THE WITNESS INVARIANT, BOTH DIRECTIONS. A router chord with no `keymap run=` line is a chord a QA row cannot
+    # tell from a dead one, which is how F9, F11, Shift+F11 and Ctrl+Shift+Y survived; an EDITOR_CHORDS chord WITH one
+    # means the router has started stealing the editor's own paste, copy, undo or indent. It also fails when either
+    # population vanishes, because an equality between two empty sets passes.
+    ('every router chord is witnessed and no editor chord is', [PY, 'tools/qa/audit/witness.py'], {}),
     # NAMED CONDITIONS, SO A COMPLAINT CANNOT BE ABSORBED. A row that builds one verdict string, appends to it when
     # something is wrong and then tests the string for something else has an assertion that cannot fail - three times on
     # lsp_rename_cross_rows.sh, the last time producing a false PASS on its own CONTROL row. This fixture drives the helper
