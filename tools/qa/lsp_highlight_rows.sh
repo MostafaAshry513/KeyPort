@@ -57,6 +57,7 @@ trap 'abstain_the_rest $?' EXIT
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 anr_suppress "$OUT" setup || true
 . "$(dirname "$0")/lib/ready.inc.sh"       # fresh(): the cold start, in the one place that owns it
+. "$(dirname "$0")/lib/openfile.inc.sh"   # openfile(): picker -> USE THIS FOLDER -> ALLOW -> the file in the app sidebar
 $ADB wait-for-device
 $ADB logcat -c
 $ADB logcat -v threadtime > "$OUT/logcat-full.txt" &
@@ -222,25 +223,23 @@ COLD=0
 fresh || COLD=1
 for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
 
-OPENED=0
+# THE OPEN IS THE LIBRARY'S, NOT A FOURTH COPY OF THE PICKER. This leg carried its own inline sequence - Ctrl+Shift+O,
+# Documents, kpproj, USE THIS FOLDER, ALLOW - and then guessed whether the project had loaded by searching the palette for
+# a file name. The picker fix that landed as cee34b9a lives in lib/openfile.inc.sh, so a leg with its own copy drives an
+# older app and abstains forever: the box measured exactly that on typedef, "the capture holds no file.open line at all in
+# this window". openfile() runs the proven sequence, taps hl.py in the app's own sidebar, and returns 0 only when the app
+# logged file.open name=hl.py - so the palette guess is gone with the copy, and the count below is a fact the app wrote.
+TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
+OPENED=0; OPEN_WHY=""
 [ "$COLD" = 0 ] && for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 3; done
-  tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
-  tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 4
-  # THE PROJECT IS LOADED WHEN THE PALETTE CAN FIND A FILE IN IT, NOT WHEN ITS NAME IS IN THE DUMP. Measured on dc796334:
-  # the folder loads - Ctrl+P lists app.py, br.js and hl.py from it - while the accessibility tree carries no "kpproj"
-  # anywhere and the dump after the picker is byte-identical to the start screen. So a grep for the folder name could never
-  # succeed, and four cells reported NO-SIGNAL without measuring anything. Ctrl+P and a file name is a fact the app shows.
-  texts openchk >/dev/null 2>&1
-  if grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml"; then
-    ctrl p; sleep 2; txt "hl.py"; sleep 2; texts openpal >/dev/null 2>&1
-    grep -q 'hl\.py' "$OUT/openpal.xml" && OPENED=1
-    key esc; sleep 1          # closed either way: the rows below drive the tree and the editor, not the palette
-  fi
-  [ "$OPENED" = 1 ] && break
+  openfile 'hl\.py' kpproj && { OPENED=1; break; }
+  OPEN_WHY=${OPENFILE_WHY:-"the open of hl.py returned non-zero and gave no reason"}
+  # THE PICKER CAN RAISE THE APP'S OWN ANR DIALOG, and a dialog is not a picker: dismiss it and let the retry run the
+  # library's sequence from the top rather than pressing on inside a screen that is not the picker.
+  for k in 1 2 3; do tapt "anrw$try$k" '^Wait$' || break; sleep 3; done
 done
 if [ "$COLD" = 1 ] || [ "$OPENED" = 0 ]; then
-  WHY="the project folder never opened through the picker after three tries, and Ctrl+P could not find hl.py in it (openchk.xml openpal.xml), so no file could be opened"
+  WHY="hl.py was not opened through the library every other row opens with, so nothing below was measured: ${OPEN_WHY:-the app never reached the editor}"
   [ "$COLD" = 1 ] && WHY="the app never reached the editor, so nothing below was measured: $FRESH_FAILED"
   resn F14-HIGHLIGHT "the identifier under the caret is highlighted where else it appears, and the count follows the word" "$WHY"
   resn F14-HIGHLIGHT-CONTROL "a name that appears once answers one range after a name that answered three" "$WHY"
@@ -250,8 +249,11 @@ fi
 # ===== F14-HIGHLIGHT =====
 # The caret goes to 'greet' on line 1 ('def greet(name):'): a selection over the word, collapsed, leaves the caret
 # inside it. The row waits for the line the app writes for THIS word and reads the count from it.
-TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
-tapt f '^ *hl\.py$'; sleep 5; shot f14-hl-open
+# THE FILE IS ALREADY OPEN. openfile() returned 0 only after the app logged file.open name=hl.py, and TABFO was read
+# before that open, so tab_is below is still waiting on a line this open produced. The tap that used to stand here
+# would have been a second open of the same file, and the palette guess above it a third way of asking the same
+# question.
+sleep 2; shot f14-hl-open
 TABWHY=$(tab_is tabchk-hl hl.py 'only_once = 1' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened hl.py: ${TABWHY} - so nothing below was measured"
