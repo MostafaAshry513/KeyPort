@@ -13,7 +13,8 @@
 #
 # FOCUS_OFF=1 runs the same steps against a build whose Ctrl+1/Ctrl+2 do not move the focus
 # (tools/qa/mutations/split-focus-off.patch). The row must FAIL there and FOCUSCTL passes only when it does.
-APK=$1; OUT=${2:-r06-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-r06-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran

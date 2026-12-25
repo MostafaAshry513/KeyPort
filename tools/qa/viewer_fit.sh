@@ -3,7 +3,8 @@
 # at font_scale 1.0, 1.3 and 1.5, dumps the UI and runs tools/qa/viewer_fit.py on each dump.
 # viewer_fit.py was UNPROVEN (its selectors came from BigViewer.kt, not from a dump); this script is what proves or
 # breaks it. Usage: viewer_fit.sh app-debug.apk outdir
-APK=$1; OUT=${2:-viewer-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-viewer-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"; : > "$OUT/bdfit.txt"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran

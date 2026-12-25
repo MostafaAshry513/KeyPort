@@ -14,7 +14,8 @@
 #
 # EXPECT=fix (default): the row must pass. EXPECT=norun: the same steps against a build whose localRunner returns null
 # (tools/qa/mutations/local-run-off.patch), where the row must come back RED.
-APK=$1; OUT=${2:-tl-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-tl-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
 # THE BOX RUNS THIS ROW ALL DAY AND HAS NO CI ENVIRONMENT, so its own two values are put where the ledger reader already
 # looks. Without this the line read "product unknown, build run unknown, harness unknown, run unknown (provenance gap:
 # QA_PRODUCT_SHA is not in this job's environment)" - honest and useless. The third and fourth arguments are the product

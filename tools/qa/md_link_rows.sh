@@ -13,7 +13,8 @@
 #   reliably, so the row asserts the state and says in its own text that the explanation is not what it measures.
 #
 #   No binary fixture: the markdown is two links and nothing else.
-APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device

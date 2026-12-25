@@ -10,7 +10,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # R12-DIAG and R12-HOVER were measured in lsp_rows.sh until that script was deleted; both live here now, because
 # they drive the same TypeScript server as R12-DEF and two drivers of one feature disagree later. Kotlin
 # (kotlin-language-server) is not covered: see QA_MATRIX R12.
-APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/welcome.sh"   # welcome_marker / close_welcome_tab
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/r12_hover_pred.sh"   # the R12-HOVER verdict, tested in r12_hover_selftest.sh
 mkdir -p "$OUT"; : > "$OUT/results.md"

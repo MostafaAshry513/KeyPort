@@ -18,7 +18,8 @@
 #   in something that already worked, and a row written for the box would not look for it. The fixture carries the
 #   same child list under a bullet and under a checkbox. The bullet pair has to show the reader can see indentation at
 #   all (child right of its parent); the checkbox pair then has to hang at the same x as the bullet pair.
-APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 . "$(dirname "$0")/lib/provenance.inc.sh"   # the ledger names the build it measured, in its own words

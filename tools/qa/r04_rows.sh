@@ -3,7 +3,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # KeyPort QA rows R04: remote tree in the sidebar (Alt+E, n / Shift+N / F2 / Delete / r over SFTP).
 # Usage: r04_rows.sh app-debug.apk outdir. Runs against the throwaway sshd on the runner (qa@10.0.2.2).
 # Every op is asserted on the runner filesystem and the uiautomator dump.
-APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the NO-SIGNAL emitter, capture-never-judge

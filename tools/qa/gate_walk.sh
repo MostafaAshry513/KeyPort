@@ -7,7 +7,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # Step 12 runs gap_rows.sh (the five behaviours he found wrong on his Infinix). Step 13 runs every prior row script
 # on the same APK; any FAIL fails the gate.
 # Usage: gate_walk.sh app-debug.apk outdir
-APK=$1; OUT=${2:-gate-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-gate-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"; : > "$OUT/frames.txt"
 # EVERY adb CALL IN THIS SCRIPT IS BOUNDED, BY ONE FUNCTION, SO THERE IS NO NEXT HANG TO FIND BY EXPERIMENT.
 # Five runs hung in this step tonight (50579941679 48m, 50584317662 15m35s, 50585868478 30m09s, 50588583562 3m,

@@ -15,7 +15,8 @@
 # it says so instead of passing: the app's own per-key line ("key-log=all" builds log every key they receive) is what
 # tells the two cases apart, and the guard's own line ("folder.picker ignored, one is already open") is the evidence
 # that it acted. A row that passed on the picker count alone would pass on a build with no guard at all.
-APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), res(): the cells, flattened at assembly

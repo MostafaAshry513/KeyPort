@@ -32,7 +32,8 @@ ROWS="R11A-PART-START R11A-PART-STAGE R11A-PART-MODE R11A-PART-NEW R11A-PART-CTL
 PROBE_ROWS="ENV-KVM ENV-ADB ENV-SSHD"   # this script needs the runner's sshd, so it invokes three probes
 ALL_ROWS="$PROBE_ROWS $ROWS"
 
-APK=$1; OUT=${2:-r11a-partial-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-r11a-partial-out}; PKG=app.keyport.ide
 REPO=/home/qa/r11a-part
 
 . "$(dirname "$0")/lib/dump.inc.sh"

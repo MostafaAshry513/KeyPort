@@ -11,7 +11,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # Both rows read the pane's own accessibility node, so the verdict is the text on screen. The predicates are in
 # tools/qa/lib/term_jobs.inc.sh and tools/qa/term_jobs_selftest.sh runs them device-free, including the shape a shell
 # without job control leaves ("jobs: not found") and the near miss where the word Stopped appears in other output.
-APK=$1; OUT=${2:-tj-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-tj-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device

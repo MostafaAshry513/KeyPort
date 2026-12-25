@@ -135,7 +135,8 @@ ROWS="TXT-OPEN TXT-ROUTE TXT0 TXT1 TXT2 TXT3 TXT5 TXT4"
 # The self-test sources this file for the predicates alone. Everything below this line starts an emulator run.
 if [ "${TT_PREDICATES_ONLY:-0}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
 
-APK=$1; OUT=${2:-term-text-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-term-text-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
 
 # THE DUMP HELPER IS QA'S, NOT THIS SCRIPT'S. A dump either returns the screen as it was when it was asked for or it
 # returns nothing with a non-zero status and a reason: the device file is deleted before every attempt, the local file is

@@ -15,7 +15,8 @@
 #
 # Usage: persist_rows.sh app-debug.apk outdir
 set -u
-APK=$1; OUT=${2:-persist-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-persist-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; OUT=$(realpath "$OUT")
 HERE=$(cd "$(dirname "$0")" && pwd)
 : > "$OUT/results.md"    # the ledger file exists before the provenance stamp appends to it

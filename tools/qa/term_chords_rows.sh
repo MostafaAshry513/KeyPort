@@ -6,7 +6,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # Every row asserts a device-side effect in a file the shell wrote (or, for the settings row, the app's own
 # dump). A palette that stays open, a chord that leaks into the shell, or an Esc that lands in the editor all
 # change those bytes, so none of these rows depend on reading the screen.
-APK=$1; OUT=${2:-tc-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-tc-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/row_window.inc.sh"

@@ -5,7 +5,8 @@
 # can see the failure that costs a user work - a replace that rewrites the rest of the file on its way through
 # (line endings, encoding, trailing bytes), or a replace that matches nothing and writes the file anyway. Both are
 # judged here by reading the file off the device and comparing it with the exact bytes it should hold.
-APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 ADB=${ADB:-adb}

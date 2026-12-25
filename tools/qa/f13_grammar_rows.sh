@@ -31,7 +31,8 @@
 # absence of that line and the presence of the count the app reports after loading. Before the fix in Syntax.init
 # the parse error was swallowed by runCatching, so on the broken build the app lost all fourteen grammars of that
 # index (nine languages) and said nothing at all: the row reads the one line that separates the two behaviours.
-APK=$1; OUT=${2:-f13-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-f13-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 mkdir -p "$OUT"; : > "$OUT/results.md"
 # THE COLD START IS THE LIBRARY'S NOW (kp-191), AND THIS IS THE FIRST OF THE THREE FILES WHOSE HOST SELF-TEST RUNS WITH
 # ADB=false. Its copy called $ADB directly and so did the library until kp-189, which is why this file could not convert

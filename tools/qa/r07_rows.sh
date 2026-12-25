@@ -27,7 +27,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # dev-gate5.py W05-file-edit.png" - and these six rows were below it: "matching nodes: 1" and "see 73 dump" cannot be traced
 # to a byte by a reader holding the archive, and "73" only resolved to s73.xml by inference. The dumps and screenshots were
 # always in the artifact; what was missing was the sentence that lets a reader reach them.
-APK=$1; OUT=${2:-r07-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-r07-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
 # BELT AND BRACES, NOT A FIX: lib/row_cells.inc.sh:175 already sources lib/row_window.inc.sh at file scope, so this line

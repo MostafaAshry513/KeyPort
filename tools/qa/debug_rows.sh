@@ -15,7 +15,8 @@
 # DBG_EXPECT_RED=1 runs the same steps as a control against a build whose pdb key route is disabled
 # (tools/qa/mutations/pdb-route-off.patch or f9-off.patch). The row must FAIL on that build, and the
 # DBG1-CONTROL row passes only when it does. A build where the row still passes fails the control.
-APK=$1; OUT=${2:-dbg-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-dbg-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 MARK=/home/qa/dbgm; FIX=/home/qa/dbg.py
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger

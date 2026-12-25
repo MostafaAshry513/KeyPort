@@ -8,7 +8,12 @@
 # Every row needs a real assertion; rows that only a human can judge are marked MANUAL and
 # never count as verified.
 set -u
-APK=${1:?usage: run_maestro.sh app-debug.apk [outdir]}
+. "$(dirname "$0")/../lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2
+if [ -z "$APK" ]; then
+  printf 'harness: %s: the APK is required and no argument was given. usage: run_maestro.sh app-debug.apk [outdir]\n' "${0##*/}" >&2
+  exit 2
+fi
 OUT=${2:-maestro-out}
 PKG=app.keyport.ide
 HERE=$(cd "$(dirname "$0")" && pwd)

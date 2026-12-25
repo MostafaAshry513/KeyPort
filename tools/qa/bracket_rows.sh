@@ -5,7 +5,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # The soft-keyboard commitText/deleteSurroundingText path is asserted by BracketImeTest (Robolectric, InputConnection);
 # the real Gboard path is the MANUAL row BRACKET-SOFTKEY-HAND. Every device row prints geometry and IME state.
 
-APK=${1:-}; OUT=${2:-qa-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 # QA: leave the runner's geometry as we found it, on exit as well as at the end of the run, so a later script
 # never inherits 2400x1080. If the runner already carried an override we put that exact value back; we reset only
 # when it carried none, so a harness that pins its own geometry keeps it.

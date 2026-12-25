@@ -4,7 +4,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # Usage: stack_restore_rows.sh app-debug.apk outdir
 # THE TOGGLE IS THE SUBJECT HERE: the Ctrl+` presses below are the subject of the IME-restore rows (one of them measures
 # "on the unfixed tree this RE-OPENS the pane"), so they stay as presses and are not migrated to a state helper.
-APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran

@@ -16,7 +16,8 @@
 #   THE CONTROL IS THE SAME KEYSTROKES IN A FILE WHERE THE NAME WAS NEVER TYPED. Without it, "the caret landed at
 #   column 16" proves nothing: a build with a hardcoded list, or a popup that commits the typed word itself, could
 #   satisfy the positive and mean nothing. The control requires the committed line NOT to be the full name.
-APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 . "$(dirname "$0")/lib/provenance.inc.sh"   # the ledger names the build it measured, in its own words

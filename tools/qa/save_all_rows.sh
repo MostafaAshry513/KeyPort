@@ -31,7 +31,8 @@ ROWS="SA2-OPEN SA2-SAVES-ALL SA2-SKIPS-UNTITLED SA2-NOOP"
 PROBE_ROWS="ENV-KVM ENV-ADB"
 ALL_ROWS="$PROBE_ROWS $ROWS"
 
-APK=$1; OUT=${2:-save-all-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-save-all-out}; PKG=app.keyport.ide
 
 . "$(dirname "$0")/lib/dump.inc.sh"
 . "$(dirname "$0")/lib/row_window.inc.sh"

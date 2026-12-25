@@ -622,6 +622,12 @@ CHECKS = [
     # unexpected modified file. The check kills the helper operator on the first observation of a dirty subject and
     # requires the tree byte-identical afterwards; it runs in a scratch worktree at HEAD, so it cannot race a reader.
     ('the harness restores on a kill', bash('bash tools/qa/kill_restore_selftest.sh'), {}),
+    # EVERY LEG TAKES THE APK FROM ITS FIRST POSITIONAL, so a flag there is a path nobody validated: `leg.sh --selftest`
+    # set APK to the string and ran the row, printing cells and saying nothing. One shared guard refuses a leading `-` in
+    # the first AND second position, and this check holds every leg to it, so a new leg cannot be added without one.
+    ('every leg that takes the apk refuses a flag there', bash(
+        'python3 tools/qa/apk_guard_check.py --self-test\n'
+        'python3 tools/qa/apk_guard_check.py'), {}),
     ('every self-test can fail', bash(
         'python3 tools/qa/mutation_harness.py --self-test\n'
         'python3 tools/qa/mutation_harness.py'), {}),

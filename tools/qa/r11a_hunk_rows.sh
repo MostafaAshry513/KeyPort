@@ -33,7 +33,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # run id. What the run did establish: PANEL-ENTRY green on a warning-free fixture with a real "  M  two.txt",
 # PALETTE-ROUTE green with the full pane in pane2.xml, and the pane header going 2 added/2 removed -> 1 added/1 removed
 # after Enter, i.e. the palette route staging one hunk on the feature build.
-APK=$1; OUT=${2:-r11a-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-r11a-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran

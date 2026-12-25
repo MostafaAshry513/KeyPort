@@ -2,7 +2,8 @@
 # KeyPort Arabic-through-the-IME probe (R15 follow-up step). Answers one question on the runner: can a device row
 # type Arabic through the soft keyboard at all, and which input method would carry it? Usage:
 #   arabic_ime_probe.sh app-debug.apk outdir
-APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 anr_suppress "$OUT" setup || true

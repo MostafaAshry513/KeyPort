@@ -7,7 +7,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # frame also gets an assertion in $OUT/results.md from the uiautomator dump, so a frame that never opened fails.
 # THE TOGGLE IS THE SUBJECT HERE: grave() at the bottom presses Ctrl+` to measure the terminal toggle itself, not to reach
 # a state. Row D-panel/TT-style frames are what judge it; a migration to ensure_panel/ensure_hidden would remove the subject.
-APK=$1; OUT=${2:-diff-out}; PKG=app.keyport.ide; export KP_PKG=$PKG
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-diff-out}; PKG=app.keyport.ide; export KP_PKG=$PKG
 . "$(dirname "$0")/lib_cell.sh"   # cell(): one definition of the table-cell sanitiser, shared with preview_rows.sh
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger

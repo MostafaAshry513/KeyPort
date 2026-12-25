@@ -71,6 +71,12 @@ TARGETS = {
     # its job rather than a reason to pick a different reading. Three calls, counted by wrapping the helper and running
     # the subject's self_test, which is the method this file's header prescribes.
     'kotlin_qualified_call_check.py': ('body_span', 3),
+    # refused() IS THE REFUSAL ITSELF, ASKED OF THE GUARD. This subject's whole decision is whether a leg refuses a flag
+    # where the APK belongs, and the fixture asks that by running apk_arg rather than by reading the source line - so the
+    # target is the function that turns the guard's exit status into that answer, not the tree-side scanner beside it.
+    # Breaking it makes every refusal case in the self-test disagree with its expectation, which is the walk reaching the
+    # decision rather than the thing nearest to it. Five calls from self_test().
+    'apk_guard_check.py':           ('refused', 5),
     'aggregate_counts.py':          ('aggregate', 10),
     'arm_manifest_check.py':        ('check', 3),
     # check() is where every manifest verdict is decided - the four `bad.append` branches and the 'unused' early

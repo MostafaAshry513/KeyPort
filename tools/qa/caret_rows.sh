@@ -33,7 +33,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # THE APK HAS TO BE ON THE DEVICE BEFORE A ROW OPENS IT. The install row below is the one every other driver writes,
 # with the same id and the same evidence: a leg whose APK did not install has measured nothing, and the rows after it
 # would report NO-SIGNAL about a package that was never there.
-APK=$1; OUT=${2:-caret-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-caret-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 . "$(dirname "$0")/lib/anr.inc.sh"

@@ -23,7 +23,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # drops the subject field (tools/qa/mutations/git-log-subject.patch): GITCMD-LOG-NEWEST and GITCMD-LOG-ORDER must then
 # red, and the rows that do not read the subject (fixture, key, ssh, the show title) still pass - that is the count
 # the stub entry expects.
-APK=$1; OUT=${2:-gitcmd-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-gitcmd-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
 # THE SERVER ACCOUNT IS A PARAMETER, AND THE OUTPUT NAMES IT. This row's fixture lived on the runner's throwaway sshd at
 # $GITCMD_USER@10.0.2.2 with "$GITCMD_HOME"/gitcmd, and every site hardcoded all three: on a box with no `qa` account the row died at
 # `sudo: unknown user qa` before it ever reached its SSH step, which read for two days as "the row NO-SIGNALs at SSH".

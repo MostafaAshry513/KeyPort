@@ -24,7 +24,8 @@
 # produces a copy (copies>0), because that path is the server's staging, not the app's list.
 
 set -u
-APK=${1:-}; OUT=${2:-lsp-refs-out}
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-lsp-refs-out}
 PKG=app.keyport.ide
 ADB=${ADB:-adb}
 ROWS="F14-REFS-CROSS F14-REFS-NONE F14-REFS-ORDER F14-REFS-STAGED F14-REFS-SAME"

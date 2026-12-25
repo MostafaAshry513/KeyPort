@@ -5,7 +5,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # the real device hand test. The runner has no Arabic keyboard layout (only Gboard, no Arabic subtype enabled)
 # and adb cannot inject non-ASCII, so no device row may claim the soft keyboard produced the text.
 
-APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back

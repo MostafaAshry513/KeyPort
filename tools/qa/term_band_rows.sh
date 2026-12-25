@@ -11,7 +11,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # change that line, so the geometry rows read the app's own numbers. The editor's presence and the status line are read
 # from the uiautomator dump, which is what a person would see; the debugger row reads the app's `keymap run=` and
 # `debug.pdb` lines, which is the only evidence that Ctrl+F5 left the terminal.
-APK=$1; OUT=${2:-tb-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-tb-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
 . "$(dirname "$0")/lib/row_window.inc.sh"

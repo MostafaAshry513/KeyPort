@@ -7,7 +7,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # declares the premise its tap needs and reports NO-SIGNAL where the premise does not hold; PALRAIL-CTRL reads its
 # baseline column with the keyboard down, because with the keyboard up the status line is not drawn at all.
 # Usage: pal_rail_rows.sh app-debug.apk outdir
-APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the NO-SIGNAL rows a failed fixture writes

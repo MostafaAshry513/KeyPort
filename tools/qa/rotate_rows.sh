@@ -17,7 +17,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 #
 # THE MOVE IS MECHANICAL. The three row bodies are the ones run_f01_f22.sh carried, unchanged; the helpers they read
 # (edit_reached, restore_branch, f20tab_rotate_ok) came with them.
-APK=$1; OUT=${2:-rotate-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-rotate-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
 . "$(dirname "$0")/lib/precondition.inc.sh"   # precondition_unmet: a row that could not see its subject is NO-SIGNAL

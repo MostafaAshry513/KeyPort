@@ -18,7 +18,8 @@
 # THE GRANT IS THE POINT OF THE CONTENT URI. --grant-read-uri-permission is what the shell passes to ActivityManager; the
 # exception in the log is the only place the answer to "did the grant arrive" is written down, which is why the cell
 # quotes it rather than paraphrasing.
-APK=$1; OUT=${2:-di-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-di-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"

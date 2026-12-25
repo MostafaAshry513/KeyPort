@@ -28,7 +28,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # proves the selection was deleted, and the paste that follows must put the token back exactly. An append needed a caret
 # move to work, and a selection left in place pastes over itself, so both routes could leave the buffer reading the token
 # while the paste did nothing - the same reading a dead clipboard gives.
-APK=$1; OUT=${2:-paste-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-paste-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
 . "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the NO-SIGNAL emitter, capture-never-judge

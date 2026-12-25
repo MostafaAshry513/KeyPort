@@ -19,7 +19,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # EXPECT=fix (default): both rows must pass.
 # EXPECT=noscroll: the same steps against a build with the gesture removed (tools/qa/mutations/touch-scroll-off.patch).
 # Both rows must come back RED, which is what makes them able to say anything about the feature.
-APK=$1; OUT=${2:-ts-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-ts-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device

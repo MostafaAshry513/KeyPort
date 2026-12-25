@@ -85,7 +85,8 @@ if [ "${1:-}" = --selftest ]; then
   selftest; exit $?
 fi
 
-APK=$1; OUT=${2:-lsp-rename-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-lsp-rename-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 # VALIDATED BEFORE ANY DEVICE WORK, because a typo in a selector must cost nothing and must never look like a clean run.

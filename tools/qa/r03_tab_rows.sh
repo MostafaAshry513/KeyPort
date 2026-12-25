@@ -23,7 +23,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # There is no mutation build for these: tools/qa/mutations/ has nothing that makes tree ops no-ops. The
 # precondition is the control - the same row on a build that does nothing leaves the tab stale (TABRENAME) or
 # the child missing (EXPAND) and goes red.
-APK=$1; OUT=${2:-r03-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-r03-out}; PKG=app.keyport.ide
 C="$(cd "$(dirname "$0")" && pwd)/r03_tab_assert.py"
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger

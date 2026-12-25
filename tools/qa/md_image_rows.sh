@@ -16,7 +16,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 #
 #   The fixture is generated on the device's host by this script rather than shipped as a binary: a 64x64 PNG
 #   is nine lines of zlib and struct, and a generated file cannot be a stale copy of something else.
-APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 # THE LEDGER SAYS WHICH BUILD IT MEASURED. Run 50611184551 had all five rows PASS and the run still redded in merge:

@@ -6,7 +6,8 @@
 # extras (kp_link_host / kp_link_port / kp_link_code) because multicast NSD cannot cross two emulator instances.
 # Rows: G0 guest boots, G1 the guest pairs, G2 guest keystrokes run in the host shell, G3 the host mirror reaches
 # the guest in Project mode, G4 guest keys drive the host screen.
-APK=$1; OUT=${2:-guest-out}; PKG=app.keyport.ide; HOST=emulator-5554; GUEST=emulator-5556
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-guest-out}; PKG=app.keyport.ide; HOST=emulator-5554; GUEST=emulator-5556
 mkdir -p "$OUT"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 anr_suppress "$OUT" setup || true

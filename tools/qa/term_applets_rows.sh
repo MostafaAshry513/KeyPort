@@ -12,7 +12,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # Three rows, each read off the pane's own accessibility node so the verdict is what the user sees: a file round trip
 # through mkdir/cp/mv/rm/ls, a sort|uniq -c pipeline with awk/sed/cut, and sha256sum against a digest computed on the
 # host. The predicates are in lib/term_applets.inc.sh and tools/qa/term_applets_selftest.sh runs them device-free.
-APK=$1; OUT=${2:-ta-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-ta-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device

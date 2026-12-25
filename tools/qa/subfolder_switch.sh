@@ -19,7 +19,8 @@
 #               subjects, with the app's own folder.dirty event as the refusal witness.
 # What is left here is what this script alone measures: SUB-OPEN and SUB-SWITCH.
 set -u
-APK=$1; OUT=${2:-subfolder-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-subfolder-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; OUT=$(realpath "$OUT")
 HERE=$(cd "$(dirname "$0")" && pwd)
 : > "$OUT/results.md"    # the ledger file exists before the provenance stamp appends to it

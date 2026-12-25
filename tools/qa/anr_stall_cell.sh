@@ -17,7 +17,12 @@
 # the editor never comes up, the 12 MB document never opens - the cell says which precondition failed and the row must
 # not print a quiet replay as evidence about the defect. A cell that could not build the load has not looked.
 set -u
-APK=${1:?usage: anr_stall_cell.sh app-debug.apk outdir}
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2
+if [ -z "$APK" ]; then
+  printf 'harness: %s: the APK is required and no argument was given. usage: anr_stall_cell.sh app-debug.apk outdir\n' "${0##*/}" >&2
+  exit 2
+fi
 OUT=${2:-anr-cell-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/cell.log"
 . "$(dirname "$0")/lib/anr.inc.sh"

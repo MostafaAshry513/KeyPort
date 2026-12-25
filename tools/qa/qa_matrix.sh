@@ -9,7 +9,8 @@
 # made every run a different sample: the two landscape reds in 47963929913 could not be replayed, because the seed
 # existed only in header.txt and nothing else in the artifact said which cases ran. 0 is gen_pairs.py's own
 # default, so a run that names no seed tests the canonical list instead of a lottery, and any run can be repeated.
-APK=$1; OUT=${2:-matrix-out}; SCREEN=${3:-portrait411}; EXTRA=${4:-8}; SEED=${5:-0}; BUILD=${6:-unknown}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-matrix-out}; SCREEN=${3:-portrait411}; EXTRA=${4:-8}; SEED=${5:-0}; BUILD=${6:-unknown}; PKG=app.keyport.ide
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger

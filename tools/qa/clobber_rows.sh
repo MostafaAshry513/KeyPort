@@ -39,7 +39,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # row's external write and its own, and the row would report the app's autosave as the external write landing. So the row
 # reads the app's own prefs before it starts and refuses with NO-SIGNAL when autosave is on or unreadable, rather than
 # measuring a window it cannot guarantee.
-APK=$1; OUT=${2:-clobber-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-clobber-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 HERE=$(dirname "$0")
 . "$HERE/lib/rows.inc.sh"        # resn(): the NO-SIGNAL emitter

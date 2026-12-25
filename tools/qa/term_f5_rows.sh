@@ -17,7 +17,8 @@
 # terminal (MainActivity.kt runCurrentFile), so a new file there is proof the key got that far even if the terminal path
 # then fails. That is read through run-as on a debuggable build, and the app's own "said"/handoff lines are counted beside
 # it as corroboration rather than as the verdict.
-APK=$1; OUT=${2:-f5-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+APK=$(apk_arg "$@") || exit 2; OUT=${2:-f5-out}; PKG=app.keyport.ide
 PRODUCT_SHA=${3:-}; BUILD_RUN=${4:-}
 [ -n "$PRODUCT_SHA" ] && [ -z "${QA_PRODUCT_SHA:-}" ] && export QA_PRODUCT_SHA="$PRODUCT_SHA"
 [ -n "$BUILD_RUN" ] && [ -z "${QA_BUILD_RUN_ID:-}" ] && export QA_BUILD_RUN_ID="$BUILD_RUN"
