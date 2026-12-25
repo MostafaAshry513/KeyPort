@@ -32,6 +32,7 @@
 # The setting is global and per-device, so it survives a `pm clear` of the app; it does not survive a reboot, which is
 # why it is applied at setup of every script rather than once per image.
 
+. "$(dirname "${BASH_SOURCE[0]}")/text_attrs.inc.sh"   # text_attrs_center(): the quote-aware node reader, not a local copy
 anr_ledger_line() { # <out-dir> <text>
   local out=${1:-}
   [ -n "$out" ] || return 0
@@ -46,20 +47,11 @@ anr_dialog_in() { # <dump.xml> -> the dialog's own text, empty when the dump sho
 
 _anr_tap_text() { # <dump.xml> <ERE> -> 1 and taps the node's centre when it is there, 0 otherwise
   local AD=${ADB:-adb} xy
-  xy=$(python3 - "$1" "$2" <<'PYX' 2>/dev/null
-import re, sys
-x = open(sys.argv[1], errors="ignore").read() if len(sys.argv) > 1 else ""
-pat = re.compile(sys.argv[2] if len(sys.argv) > 2 else "")
-for m in re.finditer(r"<node [^>]*>", x):
-    n = m.group(0)
-    t = re.search(r' text="([^"]*)"', n)
-    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
-    if b and t and pat.search(t.group(1)):
-        a = list(map(int, b.groups()))
-        print((a[0] + a[2]) // 2, (a[1] + a[3]) // 2)
-        break
-PYX
-)
+  # THE DIALOG'S BUTTON IS READ BY THE ONE QUOTE-AWARE READER. This was a local `<node [^>]*>` parse, which stops at the
+  # first '>' including one inside an attribute value - and an ANR dialog is exactly where a stray '>' arrives, because the
+  # dialog names the app and its message. A button that did not parse is a dialog that was never dismissed, which pollutes
+  # every row after it rather than failing one.
+  xy=$(text_attrs_center "$1" "$2" 2>/dev/null)
   [ -n "$xy" ] || return 1
   $AD shell input tap $xy >/dev/null 2>&1
   return 0
