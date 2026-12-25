@@ -2051,7 +2051,13 @@ if [ "$MODE_PASS" -eq 0 ]; then
   resn R01B-FIND-FLOOR "12 MB file, editor tab: a find count the finder stopped counting is shown as a floor ('n/N+'), not as a total it did not compute" "R01B-MODE did not pass in this run, so there was no 12 MB tab and no find count to read; R01B-MODE's own line is in results.md"
 else
 ctrl f; sleep 1
-ANRC0=$(adb logcat -d 2>/dev/null | grep -cE "$(anr_frame_re)" || true)
+# A LOG THE ROW COULD NOT READ IS NOT A LOG WITH NO ANR. These two counts are the row's whole ANR claim, and they used to
+# be `adb logcat -d | grep -c || true`: a failed dump left both empty, ANRD came out 0-0, and the row asserted "no ANR
+# follows it" from a read that never happened. The dump is kept as a file now, so the read can be checked before the count
+# is believed - and the check fires on the READ, not on the number, because zero is the healthy answer here and a guard on
+# zero would red every good run.
+adb logcat -d > "$OUT/r01b-anr-before.txt" 2>/dev/null || true
+ANRC0=$(grep -cE "$(anr_frame_re)" "$OUT/r01b-anr-before.txt" 2>/dev/null || true)
 TF0=$(date +%s)
 txt "l"; sleep 1; shot 92e-big12-find-answer; texts s92e >/dev/null
 TF1=$(date +%s)
@@ -2059,7 +2065,10 @@ FBAR=$(grep -o 'text="[^"]*\[aa\][^"]*"' "$OUT/s92e.xml" 2>/dev/null | head -1 |
 FBC=$(printf '%s' "$FBAR" | grep -oE '[0-9]+/[0-9]+\+?' | head -1)
 # An ANR is declared 5s after the block starts, so the count is read again once it would have been declared.
 sleep 8
-ANRC1=$(adb logcat -d 2>/dev/null | grep -cE "$(anr_frame_re)" || true)
+adb logcat -d > "$OUT/r01b-anr-after.txt" 2>/dev/null || true
+ANRC1=$(grep -cE "$(anr_frame_re)" "$OUT/r01b-anr-after.txt" 2>/dev/null || true)
+ANRREAD=1
+[ -s "$OUT/r01b-anr-before.txt" ] && [ -s "$OUT/r01b-anr-after.txt" ] || ANRREAD=0
 ANRD=$(( ${ANRC1:-0} - ${ANRC0:-0} ))
 if [ -z "$FBAR" ]; then
   resn R01B-FIND-ANSWER "12 MB file, editor tab: one character typed into the find bar over the loaded window is answered" "the find bar is not on the screen after the character was typed (s92e), so there is no count to read; new ANR of app.keyport.ide since this row's own baseline: $ANRD (${ANRC0:-none} -> ${ANRC1:-none}); see 92e-big12-find-answer.png"
@@ -2067,7 +2076,13 @@ if [ -z "$FBAR" ]; then
   # FAIL about a count it never read.
   resn R01B-FIND-FLOOR "12 MB file, editor tab: a find count the finder stopped counting is shown as a floor ('n/N+'), not as a total it did not compute" "the find bar is not on the screen after the character was typed (s92e), so there is no count to read; see 92e-big12-find-answer.png"
 else
+  # THE ANR HALF IS A READING OF THE LOG, SO IT CAN BE MISSING. When either dump came back empty the row says so and takes
+  # no verdict: the bar half was measured, the ANR half was not, and the criterion needs both.
+  if [ "$ANRREAD" = 0 ]; then
+    resn R01B-FIND-ANSWER "12 MB file, editor tab: one character typed into the find bar over the loaded window is answered - the bar shows '${FBC:-no count}' and no ANR of app.keyport.ide follows it" 0 "the bar was read ('${FBC:-no count}') but the logcat dump this row's ANR half stands on came back empty (r01b-anr-before.txt $(wc -c < "$OUT/r01b-anr-before.txt" 2>/dev/null || echo 0) bytes, r01b-anr-after.txt $(wc -c < "$OUT/r01b-anr-after.txt" 2>/dev/null || echo 0) bytes), so 'no new ANR' would be the dump's silence and not the app's; see 92e-big12-find-answer.png"
+  else
   res R01B-FIND-ANSWER "12 MB file, editor tab: one character typed into the find bar over the loaded window is answered - the bar shows '${FBC:-no count}' and no ANR of app.keyport.ide follows it (own baseline ${ANRC0:-none}, now ${ANRC1:-none}), typed and dumped in $((TF1-TF0))s" $([ -n "$FBC" ] && [ "$ANRD" -eq 0 ] && [ $((TF1-TF0)) -le 20 ] && echo 1 || echo 0) "bar '${FBAR:-none}', count '${FBC:-none}', new ANR $ANRD, typed+dumped in $((TF1-TF0))s; trace row: ANR-TRACE; see 92e-big12-find-answer.png"
+  fi
   # ...and the count it shows is a floor, not a total: the loaded window holds far more matches for one character than any
   # finder should enumerate per keystroke, so the bar has to say it stopped counting instead of printing a number it did not
   # compute. The form is asserted, not the cap's value, so a different cap does not make this row red.

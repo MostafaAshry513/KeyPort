@@ -214,3 +214,7 @@ unused func  folder_search              -                                  | a r
 unused func  folder_walk                -                                  | a row helper this cell does not call
 unused func  slog                       -                                  | a row helper this cell does not call
 unused func  anr_stall_row              -                                  | a row helper this cell does not call
+unused const ANRREAD                     -                                  | the R01B ANR half's own read flag: that row lives in the monolith and this cell does not run it
+unused const R8NB                        -                                  | the R08 device-copy count: the R08 rows live in the monolith and this cell does not run them
+unused const R8SEEN                      -                                  | an R08 row-local reading inside a row this cell does not run
+unused const ANR_SEEN                    -                                  | an R01B row-local reading inside a row this cell does not run
