@@ -155,35 +155,16 @@ object Syntax {
      * does - a Makefile, a .npmrc, a .babelrc - stays without a language. Colouring a Makefile with the shell grammar
      * would be worse than grey: it would paint targets as commands and mislead the reader.
      */
-    private val CONFIG_BY_NAME = mapOf(
-        ".gitconfig" to "source.toml", ".gitmodules" to "source.toml", ".editorconfig" to "source.toml",
-        ".env" to "source.shell",
-        // THE PYTHON LOCKFILES ARE JSON AND TOML UNDER A NAME WITH NO EXTENSION THE TABLE READS. Cargo.lock is already
-        // mapped by name; Pipfile.lock is JSON and poetry.lock is TOML, and both get opened by hand when a dependency
-        // resolution has to be read - the one moment a reader wants the file coloured. Neither is guessed: the format is
-        // the file's own, not the nearest neighbour's.
-        "Pipfile.lock" to "source.json", "poetry.lock" to "source.toml",
-    )
     private val CONFIG_BY_EXT = mapOf(
         "ini" to "source.toml", "cfg" to "source.toml", "conf" to "source.toml", "service" to "source.toml",
         "env" to "source.shell",
     )
 
-    /** Shell scripts that are names rather than extensions. Lower case only: scopeFor compares the name as it arrives. */
-    private val SHELL_DOTFILES = setOf(
-        ".bashrc", ".bash_profile", ".bash_login", ".bash_logout", ".bash_aliases",
-        ".profile", ".zshrc", ".zshenv", ".zprofile", ".zlogin", ".kshrc",
-    )
-
     fun scopeFor(fileName: String): String? {
-        if (fileName == "Dockerfile" || fileName == "Containerfile" || fileName.startsWith("Dockerfile.")) return "source.dockerfile"
-        if (fileName == "Cargo.lock" || fileName == "Pipfile") return "source.toml"
-        // A SHELL SCRIPT IS OFTEN NAMELESS. A dotfile has no extension - extOf() says so in its own words - so .bashrc,
-        // .profile and .zshrc, which a reader edits far more often than runs, opened with no language while a .sh file
-        // next to them was coloured. These take the shell grammar by name, the same way Dockerfile and Cargo.lock do.
-        if (fileName in SHELL_DOTFILES) return "source.shell"
-        CONFIG_BY_NAME[fileName]?.let { return it }
-        DotenvName.scope(fileName)?.let { return it }
+        // THE NAME RULES LIVE IN ConfigNames, WHICH IS PURE, so the case rule can be run on the host: these tables used
+        // to be here and every one of them compared the name as it arrived, so `dockerfile` opened grey while
+        // SymbolOutline drew a Dockerfile breadcrumb for it. See that file for what does not change.
+        ConfigNames.scope(fileName)?.let { return it }
         val ext = fileName.substringAfterLast('.', "").lowercase()
         return extToScope[ext] ?: CONFIG_BY_EXT[ext]
     }

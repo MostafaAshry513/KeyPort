@@ -65,7 +65,22 @@ object SymbolOutline {
         // in ".local" too, so the extension switch below answered nothing for the files the colouring now treats as
         // shell: the same file was coloured and had no outline, which is the state the Ruby grammar was in before
         // this file learned "rb". The name rule is asked here rather than copied, so the two cannot drift.
-        if (raw == ".env" || DotenvName.scope(raw) != null) return "env"
+        // A DOTENV FILE IS ASKED FIRST, because ConfigNames answers source.shell for ".env" and a shell outline would
+        // list nothing in a file of assignments: the env outline is the ini one, which lists the keys.
+        val folded = raw.lowercase()
+        if (folded == ".env" || DotenvName.scope(folded) != null) return "env"
+        // THE COLOURING AND THE OUTLINE ASK THE SAME NAME RULE. ConfigNames is what Syntax.scopeFor uses, so a file the
+        // app colours because of its whole name gets an outline here instead of a breadcrumb with no symbols: measured
+        // before this line, cargo.lock and .BASHRC and .ENV.LOCAL were coloured and answered null from languageFor.
+        ConfigNames.scope(raw)?.let { s ->
+            return when (s) {
+                "source.dockerfile" -> "docker"
+                "source.shell" -> "shell"
+                "source.json" -> "json"
+                "source.toml" -> "ini"
+                else -> null
+            }
+        }
         if (n == "dockerfile" || n.startsWith("dockerfile.") || n == "containerfile") return "docker"
         return when (n.substringAfterLast('.', "")) {
             "kt", "kts" -> "kotlin"; "java" -> "java"

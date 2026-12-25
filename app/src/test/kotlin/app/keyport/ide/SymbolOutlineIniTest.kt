@@ -49,6 +49,19 @@ class SymbolOutlineIniTest {
             "[Unit]\nDescription=x\n[Service]\nExecStart=/bin/true\n", "app.service").map { it.name })
     }
 
+    @Test fun aFileTheColouringKnowsByNameHasAnOutlineToo() {
+        // These were coloured and had no breadcrumb: the outline's own table knew extensions and the dotenv rule, and
+        // nothing else the colouring recognises by name.
+        // A lockfile gets the INI outline - its tables AND the keys under them, which is what a reader opens it for.
+        assertEquals(listOf("package", "name"), SymbolOutline.extract("[package]\nname = \"x\"\n", "Cargo.lock").map { it.name })
+        assertEquals(listOf("core", "bare"), SymbolOutline.extract("[core]\n\tbare = false\n", ".gitconfig").map { it.name })
+        // A dotfile shell script gets the shell outline, which lists functions - the same rule a .sh file gets.
+        assertEquals(listOf("deploy"), SymbolOutline.extract("deploy() {\n  true\n}\n", ".BASHRC").map { it.name })
+        assertEquals(listOf("DATABASE_URL"), SymbolOutline.extract("DATABASE_URL=x\n", ".ENV.LOCAL").map { it.name })
+        // The Dockerfile outline names the stage a FROM opens, which is what the rule already did for "Dockerfile".
+        assertEquals(listOf("stage 1"), SymbolOutline.extract("FROM alpine:3.19\n", "dockerfile").map { it.name })
+    }
+
     @Test fun aRealTomlFileStillListsTablesAndNotKeys() {
         assertEquals(listOf("package"), SymbolOutline.extract("[package]\nname = \"x\"\n", "Cargo.toml").map { it.name })
     }

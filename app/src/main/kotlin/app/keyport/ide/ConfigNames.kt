@@ -1,0 +1,59 @@
+package app.keyport.ide
+
+/**
+ * THE CONFIG FILES THE APP RECOGNISES BY NAME RATHER THAN BY EXTENSION, matched without regard to case.
+ *
+ * WHY THIS IS ITS OWN FILE. The tables lived inside Syntax, which imports Android and the editor, so the rule could
+ * only be checked on a device - and the rule had a hole nothing could see: every name was compared as it arrived, so a
+ * repository that commits `dockerfile` or `cargo.lock` in lower case, or a file renamed from `Dockerfile` to
+ * `dockerfile`, opened grey while SymbolOutline's own table (which lowercases) said it was a Dockerfile and drew a
+ * breadcrumb for it. The same file, coloured by nothing and outlined as Docker, in the same window.
+ *
+ * THE CASE-SENSITIVE COMMENT WAS A DESCRIPTION, NOT A DECISION. It said "Lower case only: scopeFor compares the name as
+ * it arrives", which recorded the constraint rather than arguing for it; no test pinned an upper-case name to null, and
+ * the patch that added it never mentions case. On Android the filesystem is case-insensitive, so `Dockerfile` and
+ * `dockerfile` are the same file there and the app answered differently depending on which spelling the provider
+ * reported - which is the definition of an oversight rather than a rule.
+ *
+ * WHAT DOES NOT CHANGE: a dotfile that is not a shell script still comes back null (.gitignore, .npmrc), a template
+ * dotenv file still comes back null, and the extension table is untouched - it already lowercased.
+ */
+object ConfigNames {
+    /** Files that are a whole language by themselves. Keys are lower case; the name is lowercased before lookup. */
+    private val BY_NAME = mapOf(
+        "dockerfile" to "source.dockerfile",
+        "containerfile" to "source.dockerfile",
+        "cargo.lock" to "source.toml",
+        "pipfile" to "source.toml",
+        ".gitconfig" to "source.toml",
+        ".gitmodules" to "source.toml",
+        ".editorconfig" to "source.toml",
+        ".env" to "source.shell",
+        // THE PYTHON LOCKFILES ARE JSON AND TOML UNDER A NAME WITH NO EXTENSION THE TABLE READS. Neither is guessed:
+        // the format is the file's own, not the nearest neighbour's.
+        "pipfile.lock" to "source.json",
+        "poetry.lock" to "source.toml",
+    )
+
+    /** A shell script is often nameless: these are shell by convention, and a dotfile has no extension to go on. */
+    private val SHELL_DOTFILES = setOf(
+        ".bashrc", ".bash_profile", ".bash_login", ".bash_logout", ".bash_aliases",
+        ".profile", ".zshrc", ".zshenv", ".zprofile", ".zlogin", ".kshrc",
+    )
+
+    /**
+     * The scope a file takes because of its whole name, or null when its name is not one the app knows.
+     *
+     * A Dockerfile with a suffix is still a Dockerfile (`Dockerfile.dev`, `dockerfile.test`), which is why the prefix
+     * test is there; every other name has to match exactly, apart from case.
+     */
+    fun scope(fileName: String): String? {
+        val n = fileName.lowercase()
+        if (n == "dockerfile" || n == "containerfile" || n.startsWith("dockerfile.")) return "source.dockerfile"
+        if (n in SHELL_DOTFILES) return "source.shell"
+        BY_NAME[n]?.let { return it }
+        // THE DOTENV RULE IS ASKED WITH THE LOWER-CASED NAME, because it is one of these rules: it compares a name, and
+        // the same name in another case is the same file. Its own table stays as it is and stays tested.
+        return DotenvName.scope(n)
+    }
+}
