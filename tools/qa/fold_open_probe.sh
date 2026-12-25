@@ -28,10 +28,10 @@ adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113; SHIFT=59
-declare -A K=([b]=30 [p]=44 [enter]=66 [esc]=111)
-ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; }
-cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; }
-key()   { adb shell input keyevent "${K[$1]}"; }
+. "$(dirname "$0")/lib/keycodes.inc.sh"   # keycode_checked(): the one map, instead of a private copy that drifts
+ctrl()  { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL "$k"; }
+cshift(){ local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL $SHIFT "$k"; }
+key()   { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keyevent "$k"; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }

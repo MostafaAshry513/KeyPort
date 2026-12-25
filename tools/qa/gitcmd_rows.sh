@@ -94,7 +94,7 @@ adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113; SHIFT=59
-declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [enter]=66 [esc]=111)
+. "$(dirname "$0")/lib/keycodes.inc.sh"   # keycode_checked(): the one map, instead of a private copy that drifts
 # WHAT lib/ready.inc.sh NEEDS FROM THIS FILE, and says so in its own header: txt, ctrl, status (the dump's "Ln N, Col M"
 # line) and adb - and its fresh() also taps and reads texts. A script that sources that include without defining them is
 # the trap that left folder_open's rows dead: the include loads, every row runs, and the cold start it depends on never
@@ -106,9 +106,9 @@ declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]
 awake() { $ADB shell dumpsys power 2>/dev/null | grep -q 'mWakefulness=Awake'; }
 wake()  { awake && return 0; $ADB shell input keyevent 224; sleep 1; awake; }
 nowake(){ echo "harness: the screen is not awake after keyevent 224, so '$1' would be typed into a sleeping device and measure nothing" >&2; exit 2; }
-ctrl()  { wake || nowake "$1"; adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
-cshift(){ wake || nowake "$1"; adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
-key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; wake || nowake "$1"; $ADB shell input keyevent "$_k"; sleep 0.6; }
+ctrl()  { local k; k=$(keycode_checked "$1") || exit 2; wake || nowake "$1"; adb shell input keycombination $CTRL "$k"; sleep 1; }
+cshift(){ local k; k=$(keycode_checked "$1") || exit 2; wake || nowake "$1"; adb shell input keycombination $CTRL $SHIFT "$k"; sleep 1; }
+key()   { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keyevent "$k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; wake || nowake "text"; adb shell "input text '$t'"; sleep 0.8; }
 kbup()  { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
 hidekb(){ [ "$KBOK" = 1 ] || return 0; local i; for i in 1 2 3; do kbup || return 0; adb shell input keyevent 4; sleep 1; done; }

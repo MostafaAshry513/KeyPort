@@ -5,11 +5,7 @@
 # Built at the tip after QA's qa_touch.sh and python_lsp_rows.sh conversions: python_lsp_rows.sh is already gone
 # from this list because it stops declaring a map there. Format: <path>:<line>  <what it carries>
 tools/qa/diff_frames.sh:41  declare -A K
-tools/qa/f16_preview_rows.sh:81  declare -A K
-tools/qa/fold_mc_rows.sh:29  declare -A K
-tools/qa/fold_open_probe.sh:31  declare -A K
 tools/qa/folder_open_rows.sh:70  declare -A K
-tools/qa/gitcmd_rows.sh:97  declare -A K
 tools/qa/ime_dbg.sh:23  declare -A K
 tools/qa/maestro/run_maestro.sh:31  declare -A K
 tools/qa/parse_notice_rows.sh:171  declare -A K
