@@ -1744,12 +1744,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-FS-READ | term_probe_rows.sh | 164 | asserting | - | - | - |
 | TERM-NEWROOT | term_newroot_explicit.sh | 495 | asserting | - | - | R18 |
 | TERM-NOTICE-UNGRANTED | term_notice_ungranted.sh | 192 | asserting | - | LSP_N (proximity) | F06 |
-| TERM-OPEN-PICKER | term_run_local_rows.sh | 160 | manual | - | - | F06 |
-| TERM-OPEN-PICKER | term_run_local_rows.sh | 171 | manual | - | - | F06 |
-| TERM-OPEN-PICKER | term_run_local_rows.sh | 175 | manual | - | - | F06 |
-| TERM-OPEN-PICKER | term_run_local_rows.sh | 181 | asserting | - | - | F06 |
-| TERM-OPEN-PICKER | term_run_local_rows.sh | 185 | asserting | - | - | F06 |
-| TERM-RUN-LOCAL | term_run_local_rows.sh | 219 | asserting | - | - | R10 |
+| TERM-OPEN-PICKER | term_run_local_rows.sh | 165 | manual | - | - | F06 |
+| TERM-OPEN-PICKER | term_run_local_rows.sh | 176 | manual | - | - | F06 |
+| TERM-OPEN-PICKER | term_run_local_rows.sh | 180 | manual | - | - | F06 |
+| TERM-OPEN-PICKER | term_run_local_rows.sh | 186 | asserting | - | - | F06 |
+| TERM-OPEN-PICKER | term_run_local_rows.sh | 190 | asserting | - | - | F06 |
+| TERM-RUN-LOCAL | term_run_local_rows.sh | 224 | asserting | - | - | R10 |
 | TERM-SHELL-TOY | pty_rows.sh | 673 | manual | - | - | F06 |
 | TERM-SHELL-TOY | pty_rows.sh | 711 | manual | - | - | F06 |
 | TERM-SHELL-TOY | pty_rows.sh | 739 | manual | - | TOYMARK (proximity) | F06 |

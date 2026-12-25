@@ -31,9 +31,14 @@ adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 F5=135; CTRL=113; SHIFT=59
-declare -A K=([j]=38 [a]=29 [o]=43 [p]=44)
+# THE SHARED MAP, NOT A FOUR-ENTRY COPY OF IT. This file declared only the letters its two chords use, and its key()
+# passed the argument straight to `input keyevent` - so `key enter` sent the NAME 'enter' to adb rather than a code, and a
+# name adb does not resolve is a keypress that presses nothing while the row carries on. The map is now the shared one and
+# key() resolves through it, which is the same defect and the same fix as lsp_typedef_rows.sh's `key esc`: a second map
+# beside the shared one, and a lookup that could not tell a missing entry from a working key.
+. "$(dirname "$0")/lib/keycodes.inc.sh"
 . "$(dirname "$0")/lib/rows.inc.sh"     # resn(): the one shared NO-SIGNAL emitter text_attrs_row() calls
-key()   { adb shell input keyevent "$1"; sleep 0.6; }
+key()   { local _k="${K[$1]:-}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - the map holds ${#K[@]} keys (${!K[*]}); a key that expands to nothing presses nothing, so this is a harness fault and not a product one" >&2; exit 2; }; adb shell input keyevent "$_k"; sleep 0.6; }
 ctrl()  { adb shell input keycombination $CTRL "${K[$1]}"; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT "${K[$1]}"; sleep 1; }
 # THE RUN COMMAND IS DRIVEN FROM THE PALETTE, NOT FROM F5, AND THAT IS THE POINT OF THIS ROW. The device box measured the
