@@ -16,6 +16,10 @@ WHAT IT DOES
     job's env, the workflow's env, or a name written to $GITHUB_ENV by an earlier step of the same job. Anything else is
     a defect naming the variable, the script, the step and the job.
 
+    A TOKEN IS RESOLVED FROM THE DIRECTORY THE STEP RUNS IN, following the block's own `cd` lines from its
+    working-directory. Without that, a step that deliberately steps out and back - qa-ledger.yml's `cd ledger` before
+    `python3 ../tools/qa/ledger_readme.py` - read as a missing file on every run.
+
 WHAT IT ACCEPTS, AND WHY EACH IS NAMED HERE RATHER THAN INFERRED
     - PROVIDED_BY_ACTIONS: set by the runner for every step, so a workflow has nothing to map. GITHUB_TOKEN is
       deliberately NOT among them: it is not in the environment unless a step maps it, and forgetting that mapping is
@@ -89,6 +93,9 @@ DECLARED_OPTIONAL = {
     ("palette_chord_check.py", "SABOTAGE"): (
         "a switch that replaces the check with one that finds nothing, so its redcheck can prove the check can go red; "
         "a workflow that set it would turn a real run into a deliberate pass"),
+    ("source_path_check.py", "SABOTAGE"): (
+        "a switch under which every path resolves, so its redcheck can prove the check can go red; a workflow that "
+        "set it would make a broken sourced path resolve, which is the defect the check exists for"),
     ("emit_cost_check.py", "SABOTAGE"): (
         "a switch that makes the compare function pass everything, so its redcheck can prove the comparison can go red; "
         "a workflow that set it would turn a real cost check into a deliberate pass. Unmapped on purpose, which is why "
@@ -264,6 +271,36 @@ def invoked_python(run):
     return re.findall(r"python3\s+(?:\./)?([\w./-]+\.py)", run or "")
 
 
+def invoked_python_at(run, workdir, root="."):
+    """[(token, cwd)] for every `python3 X.py` in a run block, following the block's own `cd` lines.
+
+    A STEP'S DIRECTORY IS PART OF ITS COMMAND. qa-ledger.yml's append step sets working-directory: ledger, then
+    `cd ..` to write the heartbeat, then `cd ledger` again before it runs `python3 ../tools/qa/ledger_readme.py` -
+    which is tools/qa/ledger_readme.py from the ledger checkout and nothing at all from the repo root. Reading the
+    token without the directory it runs in called that a defect on every run of this check, and a defect that is not
+    one is the shape that teaches a reader to skip the output.
+    """
+    cwd = workdir or root
+    out = []
+    for line in (run or "").splitlines():
+        s = line.strip()
+        m = re.match(r"cd\s+(\S+)\s*$", s)
+        if m:
+            arg = m.group(1).strip("\"'")
+            cwd = arg if os.path.isabs(arg) else os.path.normpath(os.path.join(cwd, arg))
+            continue
+        for tok in re.findall(r"python3\s+(?:\./)?([\w./-]+\.py)", s):
+            out.append((tok, cwd))
+    return out
+
+
+def repo_relative(token, cwd, root="."):
+    """The token as a path from the repo root, or the token unchanged when it leaves the repo."""
+    p = token if os.path.isabs(token) else os.path.normpath(os.path.join(cwd, token))
+    rel = os.path.relpath(p, root)
+    return token if rel.startswith("..") else rel
+
+
 def gh_env_writes(run):
     return set(re.findall(r"([A-Za-z_][A-Za-z0-9_]*)=[^\n]*>>\s*\"?\$GITHUB_ENV\"?", run or ""))
 
@@ -337,7 +374,8 @@ def check_workflow(path, root=".", out=sys.stdout):
             run = step.get("run") or ""
             step_name = step.get("name") or "(unnamed step)"
             reachable = base | job_env | set((step.get("env") or {}).keys()) | written
-            tokens = list(invoked_python(run))
+            workdir = os.path.join(root, str(step.get("working-directory") or "."))
+            tokens = [repo_relative(t, cwd, root) for t, cwd in invoked_python_at(run, workdir, root)]
             for token in list(tokens):
                 sc = resolve_script(token, root)
                 targets = runner_targets(sc, root) if sc else []
@@ -426,8 +464,12 @@ def _wf(steps, job_env=None, wf_env=None):
         lines.append("    env:")
         lines.append("      %s: x" % job_env)
     lines.append("    steps:")
-    for i, (name, run, env) in enumerate(steps):
+    for step in steps:
+        name, run, env = step[0], step[1], step[2]
+        wd = step[3] if len(step) > 3 else None
         lines.append("      - name: %s" % json.dumps(name))
+        if wd:
+            lines.append("        working-directory: %s" % wd)
         if env:
             lines.append("        env:")
             lines.append("          %s: x" % env)
@@ -488,6 +530,16 @@ _case("a declared optional read", _wf([("check", "python3 tools/qa/ledger_collec
       'import os\nS = os.environ.get("SABOTAGE")\n', 0, [], want_notes=1, script_name="ledger_collect.py")
 _case("a script that is not there", _wf([("check", "python3 tools/qa/missing.py", None)]), _READS_TOKEN, 1,
       ["is not in tools/qa"])
+# THE DIRECTORY A STEP RUNS IN IS PART OF ITS COMMAND. The real shape, from qa-ledger.yml: working-directory: ledger,
+# `cd ..` for the heartbeat, `cd ledger` again, then `python3 ../tools/qa/ledger_readme.py`. From the repo root that
+# token names nothing, and the check called it a defect on every run.
+# MAPPED IN THE STEP, so 0 problems means the file was FOUND through both tokens: an unresolved one still reports
+# "is not in tools/qa" whatever the environment says.
+_case("a script one directory up, from the step's own working directory",
+      _wf([("append", "cd ..\npython3 tools/qa/probe.py --quiet\ncd ledger\npython3 ../tools/qa/probe.py",
+            "GITHUB_TOKEN", "ledger")]), _READS_TOKEN, 0, [])
+_case("the same token from the repo root names nothing",
+      _wf([("append", "python3 ../tools/qa/probe.py", None)]), _READS_TOKEN, 1, ["is not in tools/qa"])
 # THE CHECK A RUNNER RUNS IS THE STEP'S CHECK. host_all.py runs every check in its CHECKS list; the workflow names the
 # runner, so a read one of those checks needs is a read the step needs, and looking only at the workflow's own tokens
 # missed it - a3f5916 shipped a build arm whose token was never mapped and read nothing in 29 problems' worth of red.
