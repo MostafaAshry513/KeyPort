@@ -34,7 +34,6 @@ CTRL=113; SHIFT=59; TAB=61; ENTER=66; BACK=4
 key() { adb shell input keyevent "$1"; }
 alive() { true; }                       # the subject here is the system picker, not the app under test
 # NO LOCAL crashed(). It was a stub returning 1 - a local copy of a shared predicate that always said "the app did not crash" and shadowed the one reader in lib/anr.inc.sh, which is the drift anr_reader_check.py exists to find. Nothing in this probe called it; the lib is sourced above, so the shared definition is the only one in scope.
-tapt() { return 1; }
 # resn IS NOT DEFINED HERE. lib/rows.inc.sh provides it, and it does what this body did and one thing more: it
 # writes the app's state at the row's end and any crash in the row's window into the evidence, which is the reading
 # this body left to the reader to infer. The verdict is unchanged - this file's rows were MANUAL on every path and

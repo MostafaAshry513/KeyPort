@@ -36,7 +36,6 @@ cshift() { adb shell input keycombination $CTRL $SHIFT "$1"; }
 type_text() { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 alive() { adb shell pidof "$PKG" >/dev/null; }
 storage_grant() { adb shell appops set "$PKG" MANAGE_EXTERNAL_STORAGE allow; }
-tapt() { return 1; }
 frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
 resn() { local r=MANUAL
   # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED. Run 49091197253 wrote TERM-NOTICE-UNGRANTED as FAIL while its own evidence

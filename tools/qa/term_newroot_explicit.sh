@@ -75,7 +75,6 @@ pid_relation() { # before-set, after-set : sets PID_REL to yes (every old shell 
 }
 term_total() { # dump name : the terminal COUNT from the header ("Terminal 2/2  shell (ash)" -> 2), empty when there is none
   grep -o 'Terminal [0-9][0-9]*/[0-9][0-9]*' "$OUT/$1.xml" 2>/dev/null | head -1 | sed 's#.*/##' | tr -d '\r'; }
-tapt() { return 1; }
 frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
 resn() { local r=MANUAL
   # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED. Run 49091197253 wrote TERM-NOTICE-UNGRANTED as FAIL while its own evidence
