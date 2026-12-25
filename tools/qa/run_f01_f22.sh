@@ -2571,7 +2571,7 @@ if ! alive; then
 fi
 PIDS="pid before ${PID_PRE:-unread}, after ${PID_END:-none}, app processes alive at the end ${PS_END:-unread}, pids this app ran under in the window ${PID_SET:-none readable}"
 if [ "$WINDOW_OK" = 0 ]; then
-  resn ALL "monkey $MONKEY_EVENTS random events" "$WINDOW_WHY; nothing here was read off the app (logcat-monkey-full.txt is kept, and the app pid before the stream was ${PID_PRE:-unread})" "logcat-monkey-full.txt monkey.txt"
+  resn ALL "monkey $MONKEY_EVENTS random events" 0 "$WINDOW_WHY; nothing here was read off the app (logcat-monkey-full.txt is kept, and the app pid before the stream was ${PID_PRE:-unread}); evidence: logcat-monkey-full.txt monkey.txt"
 elif [ "$ANRN" -gt 0 ]; then
   res ALL "monkey $MONKEY_EVENTS random events" 0 "ANR x$ANRN: $ANRW; trace: ${TRACES:-not pulled}; $INJ of $MONKEY_EVENTS events injected, seed ${SEED:-unknown}${AT:+ at event $AT} - reproduce with -s ${SEED:-?}"
 elif [ "$ok" = 0 ]; then

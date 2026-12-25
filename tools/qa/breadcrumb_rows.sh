@@ -160,7 +160,7 @@ C_BC5="after switching tabs away and back the crumb is rebuilt for this file, no
 # for.
 bc_row() { # id claim dump verdict
   if [ -n "$OPEN_WHY" ]; then
-    resn "$1" "$2" "nested.md was never opened, so this row had no subject: $OPEN_WHY; the status line at the end of the attempt read '${S0:-nothing}'" "$3"
+    resn "$1" "$2" 0 "nested.md was never opened, so this row had no subject: $OPEN_WHY; the status line at the end of the attempt read '${S0:-nothing}'; evidence: $3"
   else
     res "$1" "$2" "$4" "$3"
   fi; }
@@ -196,7 +196,7 @@ CTL_WHY=""
 openfile 'notes\.txt' || CTL_WHY=${OPENFILE_WHY:-"the open of notes.txt returned non-zero and gave no reason"}
 if [ -n "$CTL_WHY" ]; then
   crumb_wait bc0 'Plain text' >/dev/null
-  resn BC0 "$C_BC0" "notes.txt was never opened, so the control had no subject: $CTL_WHY" bc0.xml
+  resn BC0 "$C_BC0" 0 "notes.txt was never opened, so the control had no subject: $CTL_WHY; evidence: bc0.xml"
 else
   crumb_wait bc0 'Plain text' >/dev/null; goto bc0 2
   T=$(crumb_absent bc0 'Alpha'); shot 305-bc0-control

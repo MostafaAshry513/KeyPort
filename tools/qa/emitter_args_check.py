@@ -142,6 +142,67 @@ def is_bare_flag(arg):
     return arg.strip("\"'") in ("0", "1") and arg.strip("\"'") == arg.strip("\"'")
 
 
+def is_sentence(arg):
+    """A quoted string with a space in it and no substitution - a reason written into the status slot.
+
+    THE SLOT RULE, NOT THE ARITY RULE. lib/rows.inc.sh's resn takes (ID FEATURE OK EVIDENCE) and never reads $3, so a
+    four-argument call that puts a sentence there is arity-perfect and writes a row that says NO-SIGNAL and cannot say
+    why: the ledger carries the evidence cell and the reason is gone. Measured on 2026-12-25, breadcrumb_rows.sh BC0
+    abstained as "NO-SIGNAL: bc0.xml" after the fixture was pushed and never opened, and the sentence that named the
+    cause was in that slot. A bare 0 or 1 is the flag; `$X`, `${X:-0}` and `$(...)` carry a computed status; anything
+    else with a space in it is prose in a status column.
+    """
+    a = arg.strip()
+    if not a or a[0] not in '"\'':
+        return False
+    inner = (a[1:-1] if len(a) > 1 and a[-1] == a[0] else a[1:]).strip()
+    # A SUBSTITUTION IS A STATUS, HOWEVER MANY SPACES IT HOLDS; A SENTENCE THAT INTERPOLATES A VARIABLE IS STILL A
+    # SENTENCE. The first cut excluded any argument carrying a `$`, which made it blind to the very rows this rule was
+    # written for - every one of them interpolates the reason it could not read ("... had no subject: $CTL_WHY").
+    if re.fullmatch(r"\$\{?[A-Za-z_][A-Za-z0-9_]*\}?(?::[-+][^}]*)?", inner):
+        return False
+    if re.fullmatch(r"\$\(.*\)|`.*`", inner, re.S):
+        return False
+    return " " in inner
+
+
+def status_slot(src, name):
+    """Which argument this emitter prints in the ledger's Result column, or None when the column is a literal.
+
+    THE OTHER HALF OF THE SLOT QUESTION. An emitter that reads $3 into the EVIDENCE cell is one whose three-argument
+    form carries the reason there, and that is correct. An emitter that prints $3 in the RESULT column is a different
+    thing: a sentence there is prose in a status column, which the gate reads as a verdict. Both are defects of the same
+    sentence, and telling them apart is what keeps this rule from calling 151 correct call sites wrong.
+    """
+    body = _body(src, name)
+    if body is None:
+        return None
+    m = re.search(r'(?:echo|printf)\s+"(\|[^"]*)"', body)
+    if not m:
+        return None
+    fields = m.group(1).split("|")
+    if len(fields) < 4:
+        return None
+    ref = re.search(r"\$\{?([1-9])\}?(?![0-9(])", fields[3])
+    return int(ref.group(1)) if ref else None
+
+
+def reads_slot(src, name, n):
+    """Whether this emitter's body reads positional $n into a cell at all.
+
+    THE DIFFERENCE BETWEEN A LOST REASON AND A REASON IN ITS PLACE. lib/rows.inc.sh's resn reads $1, $2 and $4 and never
+    $3, so a sentence in $3 is written nowhere. An emitter whose body prints `NO-SIGNAL: $3` is the opposite: three
+    arguments ARE its contract and the sentence is exactly where it belongs. The dispatch shim
+    (`[ $# -ge 4 ] || set -- "$1" "$2" 0 "$3"`) mentions $3 without reading it, so its line is removed before the
+    question is asked - otherwise every shifting emitter would look like it read the slot it fills.
+    """
+    body = _body(src, name)
+    if body is None:
+        return True                      # unknown body: do not red on a guess
+    body = re.sub(r"\[\s*\$#\s+-ge\s+[0-9]+\s*\]\s*\|\|\s*set\s+--[^\n]*", "", body)
+    return re.search(r"\$[{(]?%d(?![0-9])" % n, body) is not None
+
+
 def _brace(text, i):
     """End index of the ${...} that starts at i, honouring nesting; len(text) when it never closes."""
     depth, j, n = 0, i + 1, len(text)
@@ -425,8 +486,31 @@ def arity_resolved(path, src, name, inc=None, cache=None, seen=None):
     return answers.pop() if len(answers) == 1 else None
 
 
+def emitter_src(path, src, name, cache=None, seen=None):
+    """The source text that DEFINES this emitter for this script: its own, else the last sourced file that defines it.
+
+    THE SLOT QUESTION IS ABOUT THE EMITTER'S BODY, NOT THE CALLER'S. Asking reads_slot() with the caller's text answers
+    "this script does not define resn", which is true and useless: every script that sources the shared resn looked like
+    an emitter whose body could not be read, so the rule was silent on exactly the sites it exists for - measured on
+    2026-12-25, where the first cut of this rule redded nothing in the tree and its own self-test case passed only
+    because that fixture defined the emitter inline.
+    """
+    if _body(src, name) is not None:
+        return src
+    seen = seen if seen is not None else set()
+    seen.add(os.path.abspath(path))
+    found = None
+    for dep in sourced_files(path, src):
+        if os.path.abspath(dep) in seen:
+            continue
+        dsrc = load(dep, cache)
+        if _body(dsrc, name) is not None:
+            found = dsrc          # last definition wins, as it does when the shell sources them in order
+    return found
+
+
 def scan(root):
-    defects, flags, rows, extra = [], [], [], []
+    defects, flags, rows, extra, slots = [], [], [], [], []
     cache = {}
     inc = includers(root, cache)
     for path in scripts(root):
@@ -437,7 +521,22 @@ def scan(root):
         arity = {name: arity_resolved(path, src, name, inc, cache) for name in EMITTERS}
         want_of = {name: (pair[0] if pair else None) for name, pair in arity.items()}
         low_of = {name: (pair[1] if pair else None) for name, pair in arity.items()}
-        slot = {name: feature_slot(src, name) for name in EMITTERS}
+        esrc = {name: emitter_src(path, src, name, cache) for name in EMITTERS}
+        # THE SLOT IS READ FROM THE BODY THAT DEFINES THE EMITTER, not from the caller that does not. For a script that
+        # sources the shared resn, feature_slot(caller) is None - which is why the flag rule above has been silent on
+        # every included emitter, and why the slot rule's first cut redded nothing at all.
+        slot = {}
+        for name in EMITTERS:
+            es = esrc.get(name) if esrc.get(name) is not None else src
+            fs = feature_slot(es, name)
+            # THE SHARED EMITTERS PRINT LOCALS, NOT POSITIONALS: lib/rows.inc.sh's row is `echo "| $i | $f | $r | $e |"`,
+            # so feature_slot cannot name a slot from it and the flag rule has been silent on every included emitter.
+            # Every four-argument emitter in this tree is (id, feature, status, evidence), which is the shape its own
+            # header states, so the slots are 2 and 3 when the body cannot say. reads_slot still decides whether the
+            # status slot is read at all, so this fallback cannot call a correct three-argument form wrong.
+            if fs is None and arity_of(es, name) == 4:
+                fs = 2
+            slot[name] = fs
         for line, name, argc, row_id, args in call_sites(src):
             want = want_of.get(name)
             # A FORWARDER HAS NO ARITY OF ITS OWN, SO JUDGING IT JUDGES THE WRAPPER AND NOT THE CALL. lsp_rename_cross_rows.sh
@@ -460,14 +559,21 @@ def scan(root):
             fs = slot.get(name)
             if fs and fs <= len(args) and is_bare_flag(args[fs - 1]):
                 flags.append((os.path.relpath(path, root), line, name, fs, args[fs - 1], row_id))
-    return rows, defects, flags, extra
+            # THE STATUS SLOT, JUDGED ONLY ON A FULL-ARITY CALL. A short call's third argument is the reason by the
+            # emitter's own dispatch, so the sentence there is correct and this rule would call 151 correct sites wrong.
+            if (want is not None and argc == want and fs and (fs + 1) <= len(args)
+                    and esrc.get(name) is not None
+                    and (not reads_slot(esrc[name], name, fs + 1) or status_slot(esrc[name], name) == fs + 1)
+                    and is_sentence(args[fs])):
+                slots.append((os.path.relpath(path, root), line, name, fs + 1, args[fs][:70], row_id))
+    return rows, defects, flags, extra, slots
 
 
 def main(argv):
     if "--self-test" in argv:
         return self_test()
     root = os.path.dirname(HERE)
-    rows, defects, flags, extra = scan(root)
+    rows, defects, flags, extra, slots = scan(root)
     if "--list" in argv:
         for path, line, name, argc, want, row_id in rows:
             print("%s:%d %s %s argc=%s arity=%s" % (path, line, name, row_id, argc, want))
@@ -487,13 +593,19 @@ def main(argv):
               "Feature column - the feature text is in another slot and the ledger would carry the ok flag as the "
               "feature" % (path, line, name, row_id, val, fs))
         bad += 1
+    for path, line, name, ok_slot, val, row_id in slots:
+        print("::error file=%s,line=%d::%s is called for row %s with a sentence in argument %d, which its emitter never "
+              "reads - the reason never reaches the row, and the ledger carries a NO-SIGNAL that cannot say why: %r"
+              % (path, line, name, row_id, ok_slot, val))
+        bad += 1
     if bad:
         print("emitter args: %d call site(s) wrong - %d short of their emitter's arity, %d with more arguments than "
-              "their emitter reads, %d with the ok flag in the feature slot"
-              % (bad, len(defects), len(extra), len(flags)))
+              "their emitter reads, %d with the ok flag in the feature slot, %d with a sentence in the status slot"
+              % (bad, len(defects), len(extra), len(flags), len(slots)))
         return 1
-    print("emitter args: %d call site(s) over %d script(s), every one passing exactly its emitter's argument count "
-          "and a feature in the feature slot" % (len(rows), len({r[0] for r in rows})))
+    print("emitter args: %d call site(s) over %d script(s), every one passing exactly its emitter's argument count, "
+          "a feature in the feature slot and a status in the status slot"
+          % (len(rows), len({r[0] for r in rows})))
     # AN UNJUDGED SITE IS SAID OUT LOUD. A checker that prints only its passes reads as full coverage; these are the
     # sites whose emitter is handed to the file at run time and cannot be resolved from the tree, and they are named
     # so the number is a fact rather than a silence.
@@ -565,14 +677,22 @@ if res G-CONT "a call continued onto the next line" \\
                     'resn D-4ARGS "a full call" 0 "the picker never opened"\n'
                     'resn D-EMPTY4 "a full call with an empty evidence cell" 0 ""\n'
                     'resn D-2ARGS "one argument short of the dispatch"\n'
-                    'res D-NODISPATCH "res does not shift, so three is short" "the evidence went into the ok slot"\n')
-        drows, ddef, _dflags, dextra = scan(tdir3)
+                    'res D-NODISPATCH "res does not shift, so three is short" "the evidence went into the ok slot"\n'
+                    'resn D-SLOT "a full call" "the picker never opened" "evidence"\n')
+        drows, ddef, _dflags, dextra, dslots = scan(tdir3)
         dgot = {r[5] for r in ddef} | {r[5] for r in dextra}
         if dgot == {"D-2ARGS", "D-NODISPATCH"}:
             print("PASS a three-argument call to an emitter that shifts a missing last argument is not short, one "
                   "argument below the dispatch is red, and an emitter without the dispatch still needs its full arity")
         else:
             print("FAIL the dispatch case: expected D-2ARGS and D-NODISPATCH red, got %s" % sorted(dgot))
+            ok = False
+        dslot = {r[5] for r in dslots}
+        if dslot == {"D-SLOT"}:
+            print("PASS a sentence in the status slot reds, and the three-argument call whose third slot IS the reason "
+                  "does not")
+        else:
+            print("FAIL the status-slot case: expected only D-SLOT, got %s" % sorted(dslot))
             ok = False
         argc_of = {}
         for _p, _l, _n, argc, _w, rid in drows:
@@ -671,7 +791,7 @@ resm BRACKET-EXPR "a feature named by a substitution" $([ 1 = 1 ] && echo 1 || e
         f.write('. "$(dirname "$0")/cells.inc.sh"\n'
                 'res INHERIT-SHORT "the evidence went into the ok slot" "and nothing here"\n'
                 'res INHERIT-OK "a full call" 1 "evidence"\n')
-    irows, idef, _iflags, iextra = scan(tdir)
+    irows, idef, _iflags, iextra, _islots = scan(tdir)
     bad_inherit = {r[5] for r in idef} | {r[5] for r in iextra}
     if bad_inherit == {"INHERIT-SHORT"}:
         print("PASS an inherited emitter is judged by the include that defines it, and only the short call is red")
@@ -695,7 +815,7 @@ resm BRACKET-EXPR "a feature named by a substitution" $([ 1 = 1 ] && echo 1 || e
         f.write('. "$(dirname "$0")/row_cells.inc.sh"\n'
                 '. "$(dirname "$0")/pair.inc.sh"\n'
                 'pair\n')
-    _urows, _udef, _uflags, _uextra = scan(tdir2)
+    _urows, _udef, _uflags, _uextra, _uslots = scan(tdir2)
     bad_up = {r[5] for r in _udef} | {r[5] for r in _uextra}
     if bad_up == {"PAIR-SHORT"}:
         print("PASS a file that inherits its emitter from the runner that sources it is judged, and only the short "

@@ -90,7 +90,7 @@ declare -f resn | grep -q 'NO-SIGNAL: \$4' || { echo "FATAL: the sourced resn do
 row_ns() { # id feature reason
   local why=${3:-}
   [ -n "$why" ] || why="the row's own read never ran: its guard fired without a reason, which is the harness's, not the app's"
-  resn "$1" "$2" "" "$why"
+  resn "$1" "$2" 0 "$why"
 }
 
 edit_reached() { # $1 = dump name, $2 = the typed word, $3 = the caret column it leaves
