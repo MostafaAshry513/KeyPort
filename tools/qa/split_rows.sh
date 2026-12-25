@@ -199,11 +199,11 @@ Z=$(grep -o 'Z        item = 1\|Z        b = 2\|Z        return item + b' $OUT/s
 res SPLIT-FOLD-15 "in the split, carets on 5 and 6, fold block at line 4 via palette, type Z: hidden lines 5-7 unchanged (Z hidden-line nodes $Z, expect 0)" $([ "$Z" = 0 ] && echo 1 || echo 0) "see sp15a/b/sp15.png"
 ctrl z; ctrl z
 # RT-MC RTL x multi-cursor: Arabic line, second caret, Shift+Left x3 on both carets (hardware keys only: no touch, no selection handles)
-goto 33; adb shell input keyevent 122; calt down; adb shell input keyevent 122; sleep 1; shot rtmc-pre; sleep 0.6; shot rtmc-pre-b; texts rtmc-pre >/dev/null; M0=$(status rtmc-pre)
-for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc0; sleep 8; shot rtmc; sleep 0.6; shot rtmc-b; texts rtmc >/dev/null; M3=$(status rtmc)   # handles auto-hide a few seconds after the last touch/key; rtmc0 is the immediate frame
-adb shell input keycombination $SHIFT 21; sleep 1; shot rtmc4; sleep 0.6; shot rtmc4-b; texts rtmc4 >/dev/null; M4=$(status rtmc4)
-key esc; sleep 1; shot rtmc-esc; sleep 0.6; shot rtmc-esc-b; texts rtmc-esc >/dev/null; ME=$(status rtmc-esc)
-for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc-one; sleep 0.6; shot rtmc-one-b; texts rtmc-one >/dev/null; M1=$(status rtmc-one)
+goto 33; adb shell input keyevent 122; calt down; adb shell input keyevent 122; sleep 1; shot rtmc-pre; sleep 0.5; shot rtmc-pre-b; sleep 0.5; shot rtmc-pre-c; sleep 0.5; shot rtmc-pre-d; texts rtmc-pre >/dev/null; M0=$(status rtmc-pre)
+for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc0; sleep 8; shot rtmc; sleep 0.5; shot rtmc-b; sleep 0.5; shot rtmc-c; sleep 0.5; shot rtmc-d; texts rtmc >/dev/null; M3=$(status rtmc)   # handles auto-hide a few seconds after the last touch/key; rtmc0 is the immediate frame
+adb shell input keycombination $SHIFT 21; sleep 1; shot rtmc4; sleep 0.5; shot rtmc4-b; sleep 0.5; shot rtmc4-c; sleep 0.5; shot rtmc4-d; texts rtmc4 >/dev/null; M4=$(status rtmc4)
+key esc; sleep 1; shot rtmc-esc; sleep 0.5; shot rtmc-esc-b; sleep 0.5; shot rtmc-esc-c; sleep 0.5; shot rtmc-esc-d; texts rtmc-esc >/dev/null; ME=$(status rtmc-esc)
+for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc-one; sleep 0.5; shot rtmc-one-b; sleep 0.5; shot rtmc-one-c; sleep 0.5; shot rtmc-one-d; texts rtmc-one >/dev/null; M1=$(status rtmc-one)
 # RT-MC measured instead of looked at. The selection is canvas paint: no node, no log line, so it is counted.
 # The colour is discovered from the pre/rtmc diff, then counted in each frame. The single-caret frame is the
 # control that stops an area-only answer passing, because 2 carets x 3 glyphs and 1 caret x 6 glyphs have the
@@ -217,10 +217,19 @@ for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot
 # reader can see which one carried it.
 RTDEC=$(bash "$(dirname "$0")/rt_mc_decide.sh" "$OUT/rtmc-pre.png" "$OUT/rtmc.png" "$OUT/rtmc4.png" "$OUT/rtmc-esc.png" "$OUT/rtmc-one.png")
 RTDEC2=$(bash "$(dirname "$0")/rt_mc_decide.sh" "$OUT/rtmc-pre-b.png" "$OUT/rtmc-b.png" "$OUT/rtmc4-b.png" "$OUT/rtmc-esc-b.png" "$OUT/rtmc-one-b.png")
+RTDEC3=$(bash "$(dirname "$0")/rt_mc_decide.sh" "$OUT/rtmc-pre-c.png" "$OUT/rtmc-c.png" "$OUT/rtmc4-c.png" "$OUT/rtmc-esc-c.png" "$OUT/rtmc-one-c.png")
+RTDEC4=$(bash "$(dirname "$0")/rt_mc_decide.sh" "$OUT/rtmc-pre-d.png" "$OUT/rtmc-d.png" "$OUT/rtmc4-d.png" "$OUT/rtmc-esc-d.png" "$OUT/rtmc-one-d.png")
 MOK=$(rtmc_status_ok "$M0" "$M3" "$M4" "$ME" "$M1" && echo 1 || echo 0)
 POK1=$(sed -n 's/^ok=\([0-9]\).*/\1/p' <<< "$RTDEC")
 POK2=$(sed -n 's/^ok=\([0-9]\).*/\1/p' <<< "$RTDEC2")
-POK=$([ "${POK1:-0}" = 1 ] || [ "${POK2:-0}" = 1 ] && echo 1 || echo 0)
+POK3=$(sed -n 's/^ok=\([0-9]\).*/\1/p' <<< "$RTDEC3")
+POK4=$(sed -n 's/^ok=\([0-9]\).*/\1/p' <<< "$RTDEC4")
+# TWO SHOTS CLOSE PRESENCE, NOT ABSENCE. A caret that blinks half a second on and half off can miss a single 0.5 s pair
+# twice running, and the row would then say "not drawn" about a caret that is drawn - a claim on the product that was never
+# established. So each state is captured FOUR times over about 1.5 s, more than one full blink cycle, and the decision is
+# taken four times: PASS when any of the four says ok (present in any frame), and only when all four say not-ok is the
+# absence claimed at all - which is what those four frames are for.
+POK=$([ "${POK1:-0}" = 1 ] || [ "${POK2:-0}" = 1 ] || [ "${POK3:-0}" = 1 ] || [ "${POK4:-0}" = 1 ] && echo 1 || echo 0)
 # Two halves, in this order, because they fail differently: the status line (MainActivity:85) carries the
 # caret model - "(N selected) [K carets]" - so a wrong model is a wrong count or a lost extra caret; the
 # pixels carry the drawing, so a right model with wrong pixels is a paint bug. One row, two named verdicts.
@@ -231,7 +240,7 @@ POK=$([ "${POK1:-0}" = 1 ] || [ "${POK2:-0}" = 1 ] && echo 1 || echo 0)
 if [ -z "${M0}${M3}${M4}${ME}${M1}" ]; then
   resn RT-MC "Arabic line 33, hardware keys only: the status line must show (3 selected) [2 carets], then (4 selected) [2 carets], then neither after Esc, against a one-caret control" 0 "no status line was read in any of the five frames (rtmc-pre, rtmc, rtmc4, rtmc-esc, rtmc-one), so the caret model was never observed: no verdict"
 else
-res RT-MC "Arabic line 33, hardware keys only (Ctrl+G 33 Enter, Home, Ctrl+Alt+Down, Home, Shift+Left x3 then x4, Esc, then x3 on the single caret): the status line must show (3 selected) [2 carets], then (4 selected) [2 carets], then neither after Esc, against a one-caret (3 selected) control; and the drawn selection must cover twice the rows of that control, grow with the fourth glyph and fall under a tenth after Esc" $([ "$MOK" = 1 ] && [ "$POK" = 1 ] && echo 1 || echo 0) "model=$MOK [$M0 | $M3 | $M4 | $ME | $M1] paint=$POK (first pair ok=${POK1:-?}, second pair ok=${POK2:-?}) [$RTDEC] [$RTDEC2]"
+res RT-MC "Arabic line 33, hardware keys only (Ctrl+G 33 Enter, Home, Ctrl+Alt+Down, Home, Shift+Left x3 then x4, Esc, then x3 on the single caret): the status line must show (3 selected) [2 carets], then (4 selected) [2 carets], then neither after Esc, against a one-caret (3 selected) control; and the drawn selection must cover twice the rows of that control, grow with the fourth glyph and fall under a tenth after Esc" $([ "$MOK" = 1 ] && [ "$POK" = 1 ] && echo 1 || echo 0) "model=$MOK [$M0 | $M3 | $M4 | $ME | $M1] paint=$POK over four frames per state, ok=${POK1:-?}/${POK2:-?}/${POK3:-?}/${POK4:-?} [$RTDEC] [$RTDEC2] [$RTDEC3] [$RTDEC4]"
 fi
 key esc
 # RT-MC-LTR: the same model check on LTR lines. It lived in rt_mc.sh, which was removed with the scripts that
