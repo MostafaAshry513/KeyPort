@@ -144,6 +144,11 @@ CHECKS = [
     # device guard's first cut in land_keyboard_flow.sh.
     ('sourced before called', [PY, 'tools/qa/sourced_before_call.py'], {}),
     ('sourced before called self-test', [PY, 'tools/qa/sourced_before_call.py', '--self-test'], {}),
+    # A GUARD WHOSE ID LIST DRIFTED FROM THE SCRIPT'S OWN ROWS IS A GUARD THAT SILENTLY COVERS LESS every time somebody
+    # adds a row. Nothing in this tree could see that before this check; 84 scripts emit rows and carry no guard at all,
+    # which is the surface the fifteen guarded ones were chosen from.
+    ('device guard ids', [PY, 'tools/qa/device_guard_ids_check.py'], {}),
+    ('device guard ids self-test', [PY, 'tools/qa/device_guard_ids_check.py', '--self-test'], {}),
     # AN EXIT STATUS IS THE VERDICT; A PIPELINE'S LAST COMMAND'S STATUS IS NOT. A check was reported as passing on a
     # tree where it exits 1, because the status came from `... | tail -2; echo rc=$?` - tail's status. The same shape
     # one line up is a workflow step that pipes a check and then decides on the step. This reds on the two shapes that

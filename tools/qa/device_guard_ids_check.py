@@ -26,9 +26,12 @@ GUARD = re.compile(r'device_guard_rows\s+"([^"]*)"\s+([^#\n]*)')
 # COMMAND POSITION ONLY. The first cut matched the word "res" anywhere, so a comment saying "the rows BELOW IS" and a
 # lib that writes a literal 'ID' both counted as rows. A call starts a command: at the start of a line, or after ; & |,
 # then or else.
-EMIT = re.compile(r'(?:^\s*|[;&|]\s*|\bthen\s+|\belse\s+)res[nm]?\s+"?([A-Z][A-Z0-9_-]+)"?', re.M)
+EMIT = re.compile(r'(?:^\s*|[;&|]\s*|\bthen\s+|\belse\s+|\)\s*)res[nm]?\s+"?([A-Z][A-Z0-9_-]+)"?', re.M)
 EMITVAR = re.compile(r'\bres[nm]?\s+"?\$')
 SRC = re.compile(r'^\s*(?:\.|source)\s+(.+)$')
+# THE ARRAY IS THE ID LIST, and a reader that ignores it calls a script's own rows "never written". term_cwd_identity and
+# term_newroot_explicit both declare ROWS=(...) and emit through a loop over it; the ids are right there, written out.
+ROWARRAY = re.compile(r'^\s*ROWS=\(([^)]*)\)', re.M)
 LIBTAIL = re.compile(r'([^\s"\']*\.inc\.sh)')
 DEF = re.compile(r'^(?:function\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*\(\)', re.M)
 HEREDOC = re.compile(r'<<-?\s*[\'"]?([A-Za-z_][A-Za-z0-9_]*)[\'"]?')
@@ -65,7 +68,11 @@ def top_level(lines, hd):
 
 def emitted(script, lines, hd, top):
     """(literal ids, lines with a variable id, include ids) for one script."""
-    ids, var, inc_ids = set(), [], set()
+    ids, var, inc_ids, inc_called = set(), [], set(), set()
+    for m in ROWARRAY.finditer('\n'.join(lines)):
+        for w in m.group(1).split():
+            if EMIT.fullmatch(w.strip('"')) is None and re.fullmatch(r'[A-Z][A-Z0-9_-]+', w.strip('"')):
+                ids.add(w.strip('"'))
     for i, l in enumerate(lines):
         if i in hd or GUARD.search(l):
             continue
@@ -87,7 +94,10 @@ def emitted(script, lines, hd, top):
         t = LIBTAIL.search(m.group(1))
         if not t:
             continue
-        p = os.path.join(os.path.dirname(script), t.group(1))
+        # THE PATH IS RESOLVED BY ITS TAIL, not by joining the whole word: the commonest form is
+        # . "$(dirname "$0")/f19_pair.inc.sh", and joining that gives a path that does not exist, which made every
+        # include look absent and its ids unresolvable-by-accident rather than unresolvable-by-reading.
+        p = os.path.join(os.path.dirname(script), os.path.basename(t.group(1)))
         if not os.path.isfile(p):
             continue
         body = open(p, errors='replace').read()
@@ -95,8 +105,9 @@ def emitted(script, lines, hd, top):
         if not fn:
             continue
         if any(re.search(r'(?<![\w.-])%s\b' % re.escape(f), '\n'.join(lines[i + 1:])) for f in fn):
+            inc_called.add(os.path.basename(p))
             inc_ids |= set(EMIT.findall(body))
-    return ids, var, inc_ids
+    return ids, var, inc_ids, inc_called
 
 
 NOGUARD = []
@@ -106,14 +117,17 @@ def scan(scripts):
     bad = []
     for dirpath, _d, names in os.walk(scripts):
         for n in sorted(names):
-            if not n.endswith('.sh') or os.sep + 'lib' + os.sep in os.path.join(dirpath, n):
+            if (not n.endswith('.sh') or os.sep + 'lib' + os.sep in os.path.join(dirpath, n)
+                    or n.endswith('_selftest.sh')):
                 # A LIB IS A FRAGMENT. It defines the emitters; it does not write rows under its own ids, and judging it
-                # here reported every lib that mentions a literal as a script with no guard.
+                # here reported every lib that mentions a literal as a script with no guard. A selftest is not a row
+                # script either: its device_guard_rows calls are the fixture's own test calls, aimed at ids that exist
+                # only inside the fixture.
                 continue
             p = os.path.join(dirpath, n)
             lines = open(p, errors='replace').read().split('\n')
             hd = heredoc_lines(lines)
-            ids, var, inc_ids = emitted(p, lines, hd, top_level(lines, hd))
+            ids, var, inc_ids, inc_called = emitted(p, lines, hd, top_level(lines, hd))
             guard = [GUARD.search(l) for l in lines if GUARD.search(l)]
             if not guard:
                 # OUTSIDE THIS CHECK'S POPULATION, AND COUNTED RATHER THAN PASSED OVER. The batch that adds the guard to
@@ -129,6 +143,10 @@ def scan(scripts):
                     bad.append((p, 'unresolved', 'an emitter call takes a variable id at line %s, so this reader '
                                 'cannot say what this script writes; its guard is unchecked'
                                 % ', '.join(str(v) for v in var)))
+                    continue
+                if inc_called and not inc_ids:
+                    bad.append((p, 'unresolved', 'an include it calls (%s) writes ids this reader cannot resolve, so '
+                                'whether its guard covers them is unchecked' % ', '.join(sorted(inc_called))))
                     continue
                 miss, extra = sorted(want - listed), sorted(listed - want)
                 if miss or extra:
