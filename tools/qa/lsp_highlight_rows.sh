@@ -41,7 +41,8 @@ CTRL=113; SHIFT=59
 ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ $ADB shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 key()   { $ADB shell input keyevent "${K[$1]}"; sleep 0.6; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
+# text adb refused never reached the app, so nothing was typed: the caller must not read the screen as if it had
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'" || return $?; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 # A DUMP THAT IS PROVEN TO BE THIS ATTEMPT'S. uiautomator writes /sdcard/u.xml and fails without saying so when it cannot
 # get an idle state; the file from the previous dump then survives, so a reader that simply cats it re-reads the same stale

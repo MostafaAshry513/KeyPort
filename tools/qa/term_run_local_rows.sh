@@ -78,7 +78,8 @@ palrun() { # dumpname : open the palette, type the command, and press Enter only
   grep -q 'Run Current File' "$OUT/$1.xml" || return 1
   key enter; sleep 2
 }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+# text adb refused never reached the app, so nothing was typed: the caller must not read the screen as if it had
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'" || return $?; sleep 0.8; }
 dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
 . "$(dirname "$0")/lib/anr.inc.sh"
 

@@ -68,7 +68,8 @@ key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map
 # moving this line by seven made the same Ctrl+Enter look like a new finding and its old entry look deleted, and dev B had
 # to hand-move the baseline. Naming the key retires the entry instead of maintaining it.
 centry(){ adb shell input keycombination $CTRL ${K[enter]}; sleep 1; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+# text adb refused never reached the app, so nothing was typed: the caller must not read the screen as if it had
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'" || return $?; sleep 0.8; }
 line()  { txt "$1"; key enter; sleep 1; }
 KBOK=0
 kbup()  { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
