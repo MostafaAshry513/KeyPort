@@ -142,6 +142,14 @@ app_start() { # a cold app with no remembered root: pm clear takes the grant and
 # coordinates: the picker's layout is the system's and it changes between images.
 saf_pick_folder() { # -> 0 when the picker finished on $FOLDER, 1 with PICK_WHY
   PICK_WHY=
+  # THE PICKER REMEMBERS WHERE IT WAS, SO A ROW THAT ASSUMES A VIRGIN DEVICE ABSTAINS ON ANY RUNNER THAT HAS TOUCHED IT.
+  # Measured on a6724940: the system picker opened inside Documents/kpproj from a previous session, the Download row the
+  # step below looks for was not in the listing, and the row came back NO-SIGNAL on a build where the behaviour it
+  # measures was present and failing. Its state is cleared first so the chord opens at the roots, and whether that
+  # worked is recorded in the evidence rather than assumed: a runner where pm clear is refused says so and takes the
+  # same path a person would, through the drawer.
+  PICKER_STATE=cleared
+  $ADB shell pm clear com.google.android.documentsui >/dev/null 2>&1 || PICKER_STATE="not-cleared (pm clear refused)"
   $ADB shell input keycombination $CTRL $SHIFT ${K[o]} >/dev/null; sleep 3   # Ctrl+Shift+O = "File: Open Folder" (MainActivity.kt:347)
   local i
   for i in $(seq 1 25); do
@@ -306,8 +314,9 @@ elif saf_pick_folder; then
   WELCOME_LEFT=$(grep -c "Don.t show this again" "$OUT/fo-open.xml" 2>/dev/null || true); WELCOME_LEFT=${WELCOME_LEFT:-0}
   if [ "$WELCOME_LEFT" -gt 0 ]; then
     res FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project: the picker finished on ${FOLDER} and the app came back, but its own window still carries the Welcome page ('Don't show this again' nodes: $WELCOME_LEFT), so the open did not take the page down" 0 \
-      "boot.xml (the page before the chord), fo-open.xml (the page after it), picker-done.xml"
+      "boot.xml (the page before the chord), fo-open.xml (the page after it), picker-done.xml; picker state before the chord: $PICKER_STATE"
     resn FO-FILE "not run: the Welcome page was still on screen after the folder open, so no tree was there to open a.py from" 0 "fo-open.xml"
+    # (the picker's own state is named in FO-OPEN's evidence below)
     shot fo-open
   elif ! tree_up fo-open; then
     # A DRAWER THAT NEVER OPENED IS THE MISSING STATE, NOT A PRODUCT VERDICT: the folder may well have become the project
@@ -323,7 +332,7 @@ elif saf_pick_folder; then
   A=$(tree_has fo-open a.py); B=$(tree_has fo-open b.py); P=$(tree_has fo-open "$PARENT_ONLY")
   res FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project, and the open takes the Welcome page down with it (sidebar '${FOLDER}': $SIDE; tree rows a.py: $A, b.py: $B; the parent's own $PARENT_ONLY in the tree: $P; the page was up in boot.xml and is gone from fo-open.xml: 'Don't show this again' nodes $WELCOME_UP -> $WELCOME_LEFT$TAP_NOTE)" \
     $([ "$SIDE" = 1 ] && [ "$A" = 1 ] && [ "$B" = 1 ] && [ "$P" = 0 ] && echo 1 || echo 0) \
-    "picker-open.xml picker-downloads.xml picker-downloads-$TAP_TRY.xml picker-inside.xml picker-done.xml fo-open.xml fo-open.png"
+    "picker-open.xml picker-downloads.xml picker-downloads-$TAP_TRY.xml picker-inside.xml picker-done.xml fo-open.xml fo-open.png; picker state before the chord: $PICKER_STATE"
   # FO-FILE IS A VERDICT ONCE THE PICKER HAS FINISHED. The folder was chosen and the app came back to its own screen, so
   # a tree with no a.py row in it is the product not listing the folder it was given - not a harness gap. That is the
   # difference between this branch and the NO-SIGNAL below it, where the picker never reached a folder at all.
