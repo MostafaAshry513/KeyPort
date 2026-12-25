@@ -615,7 +615,13 @@ FFOCUS=$(ed_focused 05pre)
 # event away before the app ever saw it, so a typing window that carries those lines is a lossy injection and nothing the
 # row reads afterwards is a statement about the editor. Counted from this run's own logcat, and from THIS row's window of
 # it only: tlines starts at the mark taken just before the typing, so a drop from an earlier row cannot be attributed here.
-FDROPS=$(tlines | grep -c "Dropped event because it is stale" 2>/dev/null || echo 0)
+# ZERO DROPS IS THE ASSUMPTION THIS ROW RESTS ON, SO IT HAS TO BE A READING. tlines reads a window of
+# $OUT/logcat-full.txt from the mark taken before the typing, and a failed read of that file produced zero drops - which is
+# exactly what a clean transport also produces, so a lossy injection could be read as the editor refusing input. The window
+# is kept as a file and checked before its zero is believed; an unreadable window is NO-SIGNAL naming it, never a verdict.
+tlines > "$OUT/f08-window.txt" 2>/dev/null || true
+FDROPS=$(grep -c "Dropped event because it is stale" "$OUT/f08-window.txt" 2>/dev/null || echo 0)
+FDSEEN=1; [ -s "$OUT/f08-window.txt" ] || FDSEEN=0
 if [ "$FB0" != "$LW" ]; then
   # THE ACCUSATION FOLLOWS THE EVIDENCE. The line did not arrive; what decides who is accused is the transport's own
   # answer beside the focus reading, never the shape of the buffer alone.
@@ -624,7 +630,12 @@ if [ "$FB0" != "$LW" ]; then
   # which. Keyed on the drops first, so a lossy injection can never be read as the product refusing input.
   # ZERO DELIVERED IS NOT A MEASUREMENT OF THE EDITOR. A transport that put nothing at all into the buffer has told this
   # row nothing about what the editor does with input, and the row says so instead of accusing the product: NO-SIGNAL.
-  if [ "$FDROPS" -gt 0 ] && [ "${#FB0}" -lt "$FINJ" ]; then FV=2
+  if [ "$FDSEEN" = 0 ]; then
+    # THE WINDOW WAS NOT READ AT ALL, so neither the drop count nor the delivered length can be attributed: the row has no
+    # transport reading and no product reading, and it says which file was empty instead of guessing between them.
+    resn F08-RUN "palette runs a command" "not measured: the log window this row reads the transport from (f08-window.txt, taken from logcat-full.txt after mark ${TMARK:-0}) was empty, so the drop count of $FDROPS and the ${#FB0} delivered characters are the silence of a file that was not read, not the app's behaviour"
+    FV=2
+  elif [ "$FDROPS" -gt 0 ] && [ "${#FB0}" -lt "$FINJ" ]; then FV=2
   elif [ "${#FB0}" = 0 ]; then FV=2
   else FV=$(f08_verdict "$([ "$FTVRC" = 0 ] && echo 1 || echo 0)" "$FBADINJ" "$FFOCUS"); fi
   if [ "$FV" = 2 ]; then
