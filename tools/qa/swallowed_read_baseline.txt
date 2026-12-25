@@ -21,7 +21,6 @@
 # their date and their reason rather than fixed inside this patch, which owns neither row.
 anr_stall_cell.sh|CELL_REPLAY_DUMPS|a numeric comparison
 anr_stall_cell.sh|ondump|a numeric comparison
-caret_rows.sh|CR0|a verdict call
 completion_ime_rows.sh|NM|a verdict call
 completion_ime_rows.sh|PYT_N|a verdict call
 dump_selftest.sh|n|a numeric comparison

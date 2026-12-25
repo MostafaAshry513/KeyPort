@@ -504,7 +504,11 @@ if [ -r "$OUT/04pal.xml" ]; then
 else
   PN0="unread (04pal.xml is absent or unreadable)"
 fi
-CR0=$(grep -o 'text="[^"]*: [^"]*"' "$OUT/04pal.xml" 2>/dev/null | wc -l | tr -d ' '); CR0=${CR0:-0}
+if [ -r "$OUT/04pal.xml" ]; then
+  CR0=$(grep -o 'text="[^"]*: [^"]*"' "$OUT/04pal.xml" | wc -l | tr -d ' ')
+else
+  CR0="unread (04pal.xml is absent or unreadable)"
+fi
 # A PALETTE THAT DID NOT OPEN IS ONLY A READING OF THE CHORD IF THE EDITOR HAD FOCUS WHEN THE CHORD WAS TYPED.
 # CARET-READY carries that state; when it did not hold, this row says so instead of reddening the palette.
 # A WELCOME PANEL STILL UP IS A PRECONDITION OF THIS ROW, NOT A READING OF THE CHORD. `dismiss_welcome 04w || true` above
