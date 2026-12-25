@@ -72,4 +72,4 @@ ts_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it y
 ts_settings_popup.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
 ux1_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
 ux2_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
-viewer_fit.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
+pal_rail_rows.sh 1  # NOT convertible yet: it carries a gate entry whose script_sha256 is checked against this file, so moving resn out of it moves the certified bytes and the gate refuses to run its rows until a run re-certifies it - Allowance until 2027-01-31
