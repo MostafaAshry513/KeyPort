@@ -752,7 +752,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "lsp.gotoDefinition" to { lspDefinition() }, "lsp.typeDefinition" to { lspTypeDefinition() }, "lsp.references" to { lspReferences() }, "lsp.rename" to { lspRename() },
         "lsp.format" to { lspFormat() }, "lsp.hover" to { hoverAtCursor() },
         "git.status" to { openPalette(PalMode.GIT) }, "git.diff" to { openDiffView() }, "go.outline" to { outline() }, "go.selectBlock" to { selectBlock() }, "go.bracket" to { jumpBracket() }, "go.encloseBrackets" to { selectEnclosingBrackets() },
-        "remote.tree" to { toggleRemoteTree() }, "remote.browse" to { openPalette(PalMode.REMOTE) },
+        "remote.tree" to { toggleRemoteTree() }, "remote.browse" to { openPalette(PalMode.REMOTE) }, "remote.quickOpen" to { openPalette(PalMode.RFILES) }, "remote.grep" to { openPalette(PalMode.RGREP) },
         "terminal.new" to { newTerminal() }, "terminal.close" to { closeTerminal() },
         "markdown.preview" to { showPreview() },
     ) }
@@ -3104,13 +3104,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             if (alt && !ctrl && focus == Focus.EDITOR) {
                 when (event.keyCode) {
                     KeyEvent.KEYCODE_Z -> { keyRan("view.toggleWrap"); toggleWrap(); return true }
-                    KeyEvent.KEYCODE_O -> { outline(); return true }
+                    KeyEvent.KEYCODE_O -> { keyRan("go.outline"); outline(); return true }
                     KeyEvent.KEYCODE_F -> if (shift) { lspFormat(); return true }
                     KeyEvent.KEYCODE_H -> { hoverAtCursor(); return true }
-                    KeyEvent.KEYCODE_P -> { openPalette(PalMode.RFILES); return true }
-                    KeyEvent.KEYCODE_E -> { toggleRemoteTree(); return true }
+                    KeyEvent.KEYCODE_P -> { keyRan("remote.quickOpen"); openPalette(PalMode.RFILES); return true }
+                    KeyEvent.KEYCODE_E -> { keyRan("remote.tree"); toggleRemoteTree(); return true }
                     KeyEvent.KEYCODE_D -> { keyRan("git.diff"); openDiffView(); return true }
-                    KeyEvent.KEYCODE_G -> { openPalette(PalMode.RGREP); return true }
+                    KeyEvent.KEYCODE_G -> { keyRan("remote.grep"); openPalette(PalMode.RGREP); return true }
                     KeyEvent.KEYCODE_DPAD_UP -> { keyRan(if (shift) "edit.duplicateUp" else "edit.moveLineUp"); if (shift) editOp { EditOps.duplicateUp(it) } else editOp { EditOps.moveLines(it, -1) }; return true }
                     KeyEvent.KEYCODE_DPAD_DOWN -> { keyRan(if (shift) "edit.duplicateLine" else "edit.moveLineDown"); if (shift) editOp { EditOps.duplicate(it) } else editOp { EditOps.moveLines(it, 1) }; return true }
                 }
@@ -3132,9 +3132,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             // stay where they are.
             if (alt && !ctrl && focus != Focus.EDITOR) {
                 when (event.keyCode) {
-                    KeyEvent.KEYCODE_G -> { openPalette(PalMode.RGREP); return true }
-                    KeyEvent.KEYCODE_P -> { openPalette(PalMode.RFILES); return true }
-                    KeyEvent.KEYCODE_E -> { toggleRemoteTree(); return true }
+                    KeyEvent.KEYCODE_G -> { keyRan("remote.grep"); openPalette(PalMode.RGREP); return true }
+                    KeyEvent.KEYCODE_P -> { keyRan("remote.quickOpen"); openPalette(PalMode.RFILES); return true }
+                    KeyEvent.KEYCODE_E -> { keyRan("remote.tree"); toggleRemoteTree(); return true }
                 }
             }
             // A GLOBAL CHORD IS ANSWERED WHEREVER THE FOCUS IS, AND AN EDITOR CHORD IS NOT.

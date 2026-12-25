@@ -217,7 +217,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: The host suite, the same 49 checks the push runs
+      # NO COUNT IN THE NAME: it said 49 while the registry held 182 entries, and a number in a comment rots
+      # exactly as a doc row does. The registry is the list; this step runs whatever is in it.
+      - name: The host suite, the same checks the push runs
         env:
           # THE SAME TWO NAMES qa-host.yml MAPS, AND FOR THE SAME REASON. ref_lint's tree_ref check asks which branch is
           # being tested - a row held on a tree that carries it - and without TREE_REF that check does not run at all.
