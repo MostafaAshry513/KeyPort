@@ -746,6 +746,9 @@ CHECKS = [
     # EXIT 2 HAS TWO STATES AND ONE CODE: a run that measured nothing, and a run that measured and cannot be judged. A
     # gap run with six PASS rows was reported as having measured nothing.
     ('exit tail sentence self-test', bash('EXIT_TAIL_SELFTEST=1 bash tools/qa/lib/exit_tail.inc.sh'), {}),
+    # A DEVICE THAT DROPS BETWEEN TWO CALLS MAKES THE NEXT READ EMPTY, and a row that reads that as the product has
+    # reported a failure about a screen it never saw.
+    ('device guard self-test', bash('DEVICE_GUARD_SELFTEST=1 bash tools/qa/lib/device_guard.inc.sh'), {}),
 ]
 
 

@@ -212,6 +212,13 @@ trap 'abstain_the_rest $?' EXIT
 # header-only ledger the trap exists to prevent.
 provenance_or_abstain || exit 2
 
+# THE DEVICE HAS TO BE THERE BEFORE ANY OF THIS IS JUDGED. A device that drops between two calls answers the next one with
+# nothing, and a row that reads that as the product has reported a failure about a screen it never saw. The guard asks once,
+# and a leg without a device writes one NO-SIGNAL row per cell instead of measuring an absent screen. It runs AFTER the
+# libraries are sourced, because the abstention it writes goes through resn().
+. "$(dirname "$0")/lib/device_guard.inc.sh"
+device_guard || { device_guard_abstain $ROWS; echo "lsp: no device - ${DEVICE_GUARD_WHY}"; exit 2; }
+
 # THE SCREEN READERS ARE THE TREE'S OWN, not a copy: screen.inc.sh provides dump(), texts() and tapt(), and its header is
 # the record of why a second copy of them is the defect rather than the shortcut. It is sourced BEFORE the input helpers
 # below, which are this script's and win by being defined later.

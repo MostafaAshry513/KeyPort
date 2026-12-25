@@ -87,6 +87,13 @@ trap 'abstain_the_rest $?' EXIT
 # ORDER MATTERS: the trap is installed BEFORE anything that can exit, because a precondition that exits first would
 # leave the header-only ledger this trap exists to prevent. Every check that can exit belongs below this line.
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
+
+# THE DEVICE HAS TO BE THERE BEFORE ANY OF THIS IS JUDGED. A device that drops between two calls answers the next one with
+# nothing, and a row that reads that as the product has reported a failure about a screen it never saw. The guard asks once,
+# and a leg without a device writes one NO-SIGNAL row per cell instead of measuring an absent screen. It runs AFTER the
+# libraries are sourced, because the abstention it writes goes through resn().
+. "$(dirname "$0")/lib/device_guard.inc.sh"
+device_guard || { device_guard_abstain $ROWS; echo "lsp: no device - ${DEVICE_GUARD_WHY}"; exit 2; }
 anr_suppress "$OUT" setup || true
 . "$(dirname "$0")/lib/ready.inc.sh"       # fresh(): the cold start, in the one place that owns it
 . "$(dirname "$0")/lib/openfile.inc.sh"   # openfile(): picker -> USE THIS FOLDER -> ALLOW -> the file in the app sidebar

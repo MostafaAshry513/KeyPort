@@ -64,6 +64,13 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 ADB=${ADB:-adb}
 . "$(dirname "$0")/lib/rows.inc.sh"        # resn(): the shared no-signal writer
+
+# THE DEVICE HAS TO BE THERE BEFORE ANY OF THIS IS JUDGED. A device that drops between two calls answers the next one with
+# nothing, and a row that reads that as the product has reported a failure about a screen it never saw. The guard asks once,
+# and a leg without a device writes one NO-SIGNAL row per cell instead of measuring an absent screen. It runs AFTER the
+# libraries are sourced, because the abstention it writes goes through resn().
+. "$(dirname "$0")/lib/device_guard.inc.sh"
+device_guard || { device_guard_abstain $ROWS; echo "lsp: no device - ${DEVICE_GUARD_WHY}"; exit 2; }
 . "$(dirname "$0")/lib/row_cells.inc.sh"   # res(): the shared writer
 . "$(dirname "$0")/lib/anr.inc.sh"         # crashed(): the windowed crash reader
 . "$(dirname "$0")/lib/text_attrs.inc.sh"  # text_attrs_center(): the quote-aware node reader
