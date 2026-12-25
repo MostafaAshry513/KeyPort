@@ -3,9 +3,11 @@
 # Written 2026-12-25, the day the checker was built: 13 sites in 10 files, which collapse to 11 keys because two
 # rows in paste_rows.sh grep the same pattern. The number is not an acceptance: each line is a grep whose string is
 # a proper prefix of a longer one the tree greps for, so the row can read a line that means something else. They are
-# recorded so that a NEW one reds on the push that adds it, and they are worked down one at a time -
-# restore_enc_rows.sh first, because `restore branch=hot-only` against `restore branch=hot-only-remote` cannot tell
-# the two restore kinds apart and that is the path a red hides in.
+# recorded so that a NEW one reds on the push that adds it, and they are worked down one at a time.
+#
+# 2026-12-25, same day: restore_enc_rows.sh came off this file, because `restore branch=hot-only` is a prefix of
+# `restore branch=hot-only-remote` (MainActivity logs both for different restore paths) and both counts in that row
+# now anchor the pattern with `$`. 12 sites in 9 files, 10 keys.
 #
 # A LINE MAY ONLY LEAVE THIS FILE WHEN THE GREP IS FIXED. A stale line - one whose site no longer matches - is a red,
 # not a note: a baseline nobody prunes stops describing the tree and starts excusing it.
@@ -20,4 +22,3 @@ md_snippet_rows.sh|Col 1|Col 10
 paste_rows.sh|KeyPort|KeyPortLsp
 qa_matrix.sh|Terminal|TerminalPane
 qa_touch.sh|link|link-violation ok
-restore_enc_rows.sh|restore branch=hot-only|restore branch=hot-only-remote

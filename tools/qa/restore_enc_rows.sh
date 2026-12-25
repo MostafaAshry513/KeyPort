@@ -428,7 +428,9 @@ if [ "$R16" = 1 ]; then
   R16TAB=$(grep -c "$LOCAL16" "$OUT/r16r.xml")
   PIDA16=$(proc_anchor)
   PIDOK16=0; case "$PIDB16" in *none*) : ;; *) [ "$PIDB16" != "$PIDA16" ] && PIDOK16=1 ;; esac
-  BR16H=$(tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -c 'restore branch=hot-only')
+  # Anchored: `restore branch=hot-only` is a prefix of `restore branch=hot-only-remote`, which MainActivity logs
+  # for the other restore path, so an unanchored count here also counts the remote branch's line.
+  BR16H=$(tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -c 'restore branch=hot-only$')
   BR16R=$(tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -c 'restore branch=reopen')
   BR16E="restore branch lines after the restart: hot-only=$BR16H reopen=$BR16R; process before the kill [$PIDB16] after the restart [$PIDA16]"
   if [ "$R16TYPED" -lt 1 ]; then
@@ -529,7 +531,7 @@ else
     RSB=0; for i in $(seq 1 30); do sleep 1; texts r16br >/dev/null; grep -qE 'Ln [0-9]+, Col' "$OUT/r16br.xml" && { RSB=1; break; }; done
     sleep 2; shot r16b-after-restart
     BOMMARK=$(grep -c 'ZMbom16' "$OUT/r16br.xml")
-    BBRH=$(tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -c 'restore branch=hot-only')
+    BBRH=$(tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -c 'restore branch=hot-only$')
     BBRR=$(tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -c 'restore branch=reopen')
     BBRE="restore branch lines after the restart: hot-only=$BBRH reopen=$BBRR"
     if [ "$BOMTYPED" -lt 1 ]; then
