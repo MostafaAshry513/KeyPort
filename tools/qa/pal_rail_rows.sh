@@ -45,7 +45,7 @@ alive() { adb shell pidof $PKG >/dev/null; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
-. . "$(cd "$(dirname "$0")" && pwd)/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
+. "$(cd "$(dirname "$0")" && pwd)/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
 # see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
 resn() { # id feature evidence : NO-SIGNAL. The row's subject was not in this run, so it measured nothing and

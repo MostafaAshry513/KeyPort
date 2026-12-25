@@ -92,7 +92,7 @@ ROWS=(KFLOW-OPEN KFLOW-SAVE KFLOW-TERM KFLOW-RETURN KFLOW-GRANT)
 # asserts without moving any entry's closure or script hash. LAND_OPEN still overrides it for a probe dispatch.
 . "$(dirname "$0")/lib/land_open_mode.inc.sh"
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
-. . "$(dirname "$0")/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
+. "$(dirname "$0")/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 OPENMODE=${LAND_OPEN:-${LAND_OPEN_MODE:-}}   # required: see the refusal after stop_before_app, below
 FEAT=(

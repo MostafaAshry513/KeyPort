@@ -104,6 +104,7 @@ READY_PATTERN='Ln [0-9]+, Col'
 # already pointed at "the predicate lib/row_cells.inc.sh's res and resm already carry". So the copies go.
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # the row_cells helpers and the evidence rule; res() and resm() below are this file's own copies
 . "$(dirname "$0")/lib/rows.inc.sh"   # resn(): NO-SIGNAL, capture-never-judge, and the 3-argument arity
+. "$(dirname "$0")/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0
@@ -226,6 +227,7 @@ echo "fixture status: $S0 (fold.py open: $FIXOK)" >> "$OUT/results.md"
 if want FOLD0 || want FOLD4; then
 # baseline line count of the fixture via paste into a new tab (used by FOLD4)
 adb shell input keycombination $CTRL 29; sleep 0.3; ctrl c; sleep 0.3; ctrl n; sleep 0.5; NL0=$(pasteln); shot 201-baseline-paste; ctrl w; sleep 0.5; ctrl w; sleep 0.3
+device_guard_rows "fold_rows rows" FOLD0 FOLD1 FOLD10 FOLD11 FOLD12-CARET FOLD12-DOWN FOLD12-FOLD FOLD12-MARKER FOLD12-UNFOLD FOLD13 FOLD14 FOLD2 FOLD3-REPLACE FOLD3-TYPE FOLD4 FOLD5 FOLD6 FOLD7 FOLD8 FOLD9 && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
 want FOLD0 && res FOLD0 "fixture opens and paste baseline works (lines after Ctrl+End: $NL0)" $([ -n "$NL0" ] && echo 1 || echo 0) "see 201-baseline-paste.png; if 0 the tab handling (Ctrl+W on a dirty tab asks twice) needs tuning"
 open_fixture ro1; want_close
 fi

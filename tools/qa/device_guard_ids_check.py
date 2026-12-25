@@ -26,7 +26,7 @@ GUARD = re.compile(r'device_guard_rows\s+"([^"]*)"\s+([^#\n]*)')
 # COMMAND POSITION ONLY. The first cut matched the word "res" anywhere, so a comment saying "the rows BELOW IS" and a
 # lib that writes a literal 'ID' both counted as rows. A call starts a command: at the start of a line, or after ; & |,
 # then or else.
-EMIT = re.compile(r'(?:^\s*|[;&|]\s*|\bthen\s+|\belse\s+|\)\s*)res[nm]?\s+"?([A-Z][A-Z0-9_-]+)"?', re.M)
+EMIT = re.compile(r'(?:^\s*|[;&|]\s*|\bthen\s+|\belse\s+|\)\s*)res[nm]?\s+"?([A-Z][A-Za-z0-9_-]+)"?', re.M)
 EMITVAR = re.compile(r'\bres[nm]?\s+"?\$')
 SRC = re.compile(r'^\s*(?:\.|source)\s+(.+)$')
 # THE ARRAY IS THE ID LIST, and a reader that ignores it calls a script's own rows "never written". term_cwd_identity and

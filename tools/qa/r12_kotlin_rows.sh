@@ -11,7 +11,7 @@ PKG=app.keyport.ide
 # lib/panel.inc.sh, so the two are sourced together - and asserted, because an include that landed and a call that resolves
 # are different facts (the skipaf bug of run 49084523868). Before the first device interaction below, not after it.
 . "$(dirname "$0")/lib/panel.inc.sh"
-. . "$(dirname "$0")/lib/device_guard.inc.sh   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
+. "$(dirname "$0")/lib/device_guard.inc.sh   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 . "$(dirname "$0")/lib/sshkey.inc.sh"
 for _fn in ensure_panel ensure_hidden sshkey_authorize; do
   declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so a lib was not sourced" >&2; exit 3; }

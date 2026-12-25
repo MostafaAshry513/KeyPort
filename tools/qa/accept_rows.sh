@@ -37,6 +37,7 @@ adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
+. "$(dirname "$0")/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 calt()  { adb shell input keycombination $CTRL $ALT ${K[$1]}; sleep 1; }
@@ -146,6 +147,7 @@ if [ -n "$PUB" ]; then
   : # authorized_keys written and read back by sshkey_authorize
   markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3; shot sp12ssh0; texts sp12ssht >/dev/null; logwait_new "KeyPort : ssh: shell open" 30; SSHOK=$?; shot sp12ssh; sleep 1; texts sshhdr >/dev/null; HDR=$(grep -c 'qa@10.0.2.2' $OUT/sshhdr.xml); shot ssh-live-header; line "exit"; sleep 2
 else SSHOK=1; fi
+device_guard_rows "accept_rows rows" ACCEPT-AL ACCEPT-CLEAN ACCEPT-ESC ACCEPT-ESC-CLOSED ACCEPT-FILE ACCEPT-FILE-FOO-DOT ACCEPT-FILE-NO-SUBJECT ACCEPT-FUZZY ACCEPT-MID ACCEPT-MID-OTHER ACCEPT-PY ACCEPT-PY-OK ACCEPT-PY-Z ACCEPT-RESTART ACCEPT-TAB ACCEPT-Z ACCEPT-ZZ TS-INSTALL TSPRE && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
 want TSPRE && res TSPRE "ssh key authorized and shell opens (prereq for SP10/SP12)" $([ "$SSHOK" = 0 ] && echo 1 || echo 0) "pub key found: $([ -n "$PUB" ] && echo yes || echo no)"
 
 # ===== ts real-host rows: the TypeScript language server over SSH on the CI runner (a real Linux host, QA-accepted) =====

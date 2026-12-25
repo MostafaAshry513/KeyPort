@@ -52,6 +52,7 @@ alive() { adb shell pidof $PKG >/dev/null; }
 # local one first, and refuses a file older than the request, an empty or non-hierarchy file, or a device that cannot
 # report its clock.
 . "$(dirname "$0")/lib/dump.inc.sh"
+. "$(dirname "$0")/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 for _fn in ensure_panel ensure_hidden; do
   declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so lib/panel.inc.sh was not sourced" >&2; exit 3; }
@@ -128,6 +129,7 @@ W3=$(grep -c 'text="Welcome"' "$OUT/w3.xml"); U3=$(grep -ci 'text="untitled' "$O
 WCMISS=""
 for _w in w1 w2 w3; do [ -s "$OUT/$_w.xml" ] || WCMISS="${WCMISS}${WCMISS:+, }$_w.xml"; done
 if [ -n "$WCMISS" ]; then
+device_guard_rows "gap_rows rows" GAP-APK-ABI GAP-FLING GAP-FLING-DRAG GAP-FLING-MIDGLIDE GAP-FLING-TWICE GAP-FS-BANNER-GRANTED GAP-FS-DENIED GAP-FS-DENIED-PORT GAP-FS-LAND-PANES GAP-FS-MANIFEST GAP-FS-PALETTE GAP-FS-PORT-BANNER-WRAP GAP-FS-PORT-F13 GAP-FS-PORT-NOTERM GAP-FS-PORT-OVERLAP GAP-FS-PROMPT GAP-FS-PROMPT-ONCE GAP-FS-PROMPT-PORT GAP-FS-READ GAP-FS-REVOKE GAP-LINE-JOIN GAP-PTY-IME GAP-SETTINGS-FULLSCREEN GAP-SPLIT-NONTEXT GAP-TERM-BASIC GAP-THEME-APPWIDE GAP-WELCOME-CLOSE GAP-WELCOME-RELAUNCH-CLOSED GAP-WELCOME-RELAUNCH-NEVER GAP-WELCOME-RELAUNCH-REENABLE && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
   resn GAP-WELCOME-CLOSE "THE PAIR, BOTH WAYS: a start with nothing to restore shows Welcome, Ctrl+W on it leaves an empty editor with nothing respawning right after and 4 s later" 0 "not measured: ${WCMISS} was not written by this run, so the zero counts this row asserts (Welcome x$W2/$W3, untitled x$U2/$U3) would be a dump that was never taken rather than a tab that did not come back; the dumps it did write are named in the cell"
 else
 res GAP-WELCOME-CLOSE "THE PAIR, BOTH WAYS. A start with nothing to restore shows Welcome ($WT, expect 1+): that is the launch's own tab, and the guard must not suppress it. Ctrl+W on it must then leave an empty editor with nothing respawning: right after (Welcome x$W2, untitled x$U2, status '$S2') and 4 s later (Welcome x$W3, untitled x$U3, status '$S3'), the second reading taken after restoreSession's background callback lands - which is exactly where the closed tab used to come back, because that callback called startDoc() whenever docs was empty" $([ "$WT" -ge 1 ] && [ "$U2" = 0 ] && [ "$W2" = 0 ] && [ "$U3" = 0 ] && [ "$W3" = 0 ] && echo 1 || echo 0) "w1.xml w2.xml w3.xml gap-welcome-close.png"

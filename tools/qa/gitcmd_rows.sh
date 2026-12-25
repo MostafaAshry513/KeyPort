@@ -87,6 +87,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 . "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
 . "$(dirname "$0")/lib/openfile.inc.sh"   # openfile(): picker -> USE THIS FOLDER -> ALLOW -> the file in the app sidebar
+. "$(dirname "$0")/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 anr_suppress "$OUT" setup || true
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -208,6 +209,7 @@ for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime
 KBOK=1   # the palette prompt leaves the soft keyboard up; shot() and dump() hide it from here on
 # --- the app's ssh key, authorized on the throwaway sshd, then the shell the remote git commands ride on
 fresh clear; sshkey_authorize; PUB="$SSHKEY_PUB"   # key generated, authorized and read back by lib/sshkey.inc.sh
+device_guard_rows "gitcmd_rows rows" GITCMD-AMEND GITCMD-AMEND-PUSHED GITCMD-BRANCH-DELETE GITCMD-BRANCH-DELETE-FORCE GITCMD-BRANCH-DELETE-UNMERGED GITCMD-BRANCH-DELETE-UPSTREAM GITCMD-COMMIT GITCMD-FAILURE-DOC GITCMD-FETCH GITCMD-KEY GITCMD-LOG-NEWEST GITCMD-LOG-ORDER GITCMD-LOG-SHOW GITCMD-SSH GITCMD-STASH-APPLY GITCMD-STASH-DROP GITCMD-UNDO-COMMIT GITCMD-UNDO-COMMIT-PUSHED && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
 res GITCMD-KEY "the app generated an ssh key for the test server" $([ -n "$PUB" ] && echo 1 || echo 0) "pub key present: $([ -n "$PUB" ] && echo yes || echo no)"
 markl; palcmd "Terminal: SSH connect"; sleep 1; txt "$GITCMD_USER@10.0.2.2"; key enter; sleep 3
 logwait_new "KeyPort : ssh: shell open" 30; SSHOK=$?

@@ -29,6 +29,7 @@ adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
+. "$(dirname "$0")/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 calt()  { adb shell input keycombination $CTRL $ALT ${K[$1]}; sleep 1; }
@@ -140,6 +141,7 @@ DOCW=""
 
 # SP1 wrap on, wrap off, then fold must still work (FoldingLayout reinstalled)
 wrapk; wrapk; goto 4; foldk; goto 3; key down; key down; N=$(LN); shot sp1
+device_guard_rows "split_rows rows" GIT-SCROLL GIT-WRAP GIT-WRAP-CLIP GIT-WRAP-PERF GIT-WRAP-PERF-1000 GIT-WRAP-PERF-ABS GIT-WRAP-PERF-CTRL GIT-WRAP-PERF-FLOOR RT-MC RT-MC-LTR SH-1-key SH-1-ssh SH-2 SHIM SP1 SP10 SP11 SP12 SP12pre SP13 SP16 SP2 SP3 SP4 SP4b SP5 SP6 SP8 SP9 SPISO SPLIT-FOLD-14 SPLIT-FOLD-15 && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
 res SP1 "wrap on then off, fold still works (Down x2 from line 3 expects Ln 8, got Ln $N)" $([ "$N" = 8 ] && echo 1 || echo 0) "see sp1.png; FAIL with a 'Turn off word wrap' toast means the layout was not reinstalled"
 unfoldall
 # SP2 split mirror: type left, right shows it
