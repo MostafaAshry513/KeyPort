@@ -10,6 +10,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 . "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
+. "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the NO-SIGNAL rows a failed fixture writes
 . "$(dirname "$0")/lib/panel.inc.sh"   # ensure_panel/ensure_hidden: the panel is a toggle, so read it
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
@@ -143,7 +144,14 @@ if [ -n "$PUB" ]; then
   : # authorized_keys written and read back by sshkey_authorize
   markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3; shot sp12ssh0; texts sp12ssht >/dev/null; logwait_new "KeyPort : ssh: shell open" 30; SSHOK=$?; shot sp12ssh; sleep 1; texts sshhdr >/dev/null; HDR=$(grep -c 'qa@10.0.2.2' $OUT/sshhdr.xml); shot ssh-live-header; line "exit"; sleep 2
 else SSHOK=1; fi
+# TWO DIFFERENT SUBJECTS IN ONE ROW, the same split ts_settings_popup carries. No public key in the app's key file means
+# the authorization step never ran and the SSH connect was never attempted - this box's setup, not the product. The key
+# present and the shell not opening is the app failing at something this row names, and that stays a FAIL.
+if [ -z "$PUB" ]; then
+  precondition_row "TSPRE" "ssh key authorized and shell opens (prereq for SP10/SP12)" "no public key was written into the app's key file (pub key found: no), so the authorization step never ran and the SSH connect was never attempted. This is a harness fact, not a product finding"
+else
 res TSPRE "ssh key authorized and shell opens (prereq for SP10/SP12)" $([ "$SSHOK" = 0 ] && echo 1 || echo 0) "pub key found: $([ -n "$PUB" ] && echo yes || echo no)"
+fi
 
 # ===== ts real-host rows: the TypeScript language server over SSH on the CI runner (a real Linux host, QA-accepted) =====
 # Install for user qa under ~/.npm-global, which the app's ssh login PATH (RemoteLsp PATH_PREFIX) includes; fall back to a system-wide install (/usr/local/bin is on that PATH too).

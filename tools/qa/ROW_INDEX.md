@@ -1779,18 +1779,18 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERMSCROLL-UP | term_scroll_rows.sh | 95 | asserting | - | - | F06 |
 | TREE | run_f01_f22.sh | 2457 | manual | - | TREE_ROW | F03 |
 | TREE | run_f01_f22.sh | 2487 | asserting | - | P5 | F03 |
-| TS-COMPLETE | ts_rows.sh | 225 | manual | - | - | - |
-| TS-COMPLETE | ts_rows.sh | 227 | asserting | - | RHIT | - |
-| TS-COMPLETE | ts_rows.sh | 229 | asserting | - | RHIT (proximity) | - |
-| TS-COMPLETE-FAST | ts_rows.sh | 192 | asserting | - | - | - |
-| TS-DIAG | ts_rows.sh | 163 | asserting | - | - | - |
-| TS-HOVER | ts_rows.sh | 170 | asserting | - | - | - |
+| TS-COMPLETE | ts_rows.sh | 233 | manual | - | - | - |
+| TS-COMPLETE | ts_rows.sh | 235 | asserting | - | RHIT | - |
+| TS-COMPLETE | ts_rows.sh | 237 | asserting | - | RHIT (proximity) | - |
+| TS-COMPLETE-FAST | ts_rows.sh | 200 | asserting | - | - | - |
+| TS-DIAG | ts_rows.sh | 171 | asserting | - | - | - |
+| TS-HOVER | ts_rows.sh | 178 | asserting | - | - | - |
 | TS-INSTALL | accept_rows.sh | 157 | asserting | - | - | R02 |
-| TS-INSTALL | ts_rows.sh | 154 | asserting | - | - | R02 |
-| TS-RESTART | ts_rows.sh | 240 | asserting | - | RHIT (proximity) | - |
-| TS-RESTART-COMPLETE | ts_rows.sh | 245 | asserting | - | RHIT (proximity) | - |
+| TS-INSTALL | ts_rows.sh | 162 | asserting | - | - | R02 |
+| TS-RESTART | ts_rows.sh | 248 | asserting | - | RHIT (proximity) | - |
+| TS-RESTART-COMPLETE | ts_rows.sh | 253 | asserting | - | RHIT (proximity) | - |
 | TSPRE | accept_rows.sh | 149 | asserting | - | - | R02 |
-| TSPRE | ts_rows.sh | 146 | asserting | - | - | R02 |
+| TSPRE | ts_rows.sh | 153 | asserting | - | - | R02 |
 | TSS-ESC-TAB | ts_settings_popup.sh | 224 | manual | - | - | - |
 | TSS-ESC-TAB | ts_settings_popup.sh | 226 | asserting | - | - | - |
 | TSS-FILE | ts_settings_popup.sh | 233 | asserting | - | - | - |
