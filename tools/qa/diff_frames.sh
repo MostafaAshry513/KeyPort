@@ -21,6 +21,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 # side of this commit are not comparable; no row's verdict should differ, and a row that does is a finding.
 . "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
 . "$(dirname "$0")/lib/panel.inc.sh"   # ensure_panel/ensure_hidden: the panel is a toggle, so read it
+. "$(dirname "$0")/lib/row_evidence.inc.sh"   # row_evidence_missing: a row cannot stand on a file this run never wrote
 
 # THE HELPERS THIS SCRIPT'S SSHKEY ROUTES NEED. lib/sshkey.inc.sh reads the terminal panel state through ensure_panel /
 # ensure_hidden instead of pressing Ctrl+J and Ctrl+` blind, so the lib and the assertion have to be here, at top level,
@@ -62,6 +63,13 @@ res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  fi
+  # AN INSTRUMENT OWES THE SAME STATEMENT A ROW DOES WHEN ITS OUTPUT IS READ BY A MACHINE. diff_frames is run by host_all
+  # and its rows land in a ledger that cannot see exit codes, so a row citing a frame the run never wrote is a promise about
+  # a file nothing opened. The cell sanitiser below runs after this, so the sentence it writes is flattened like any other.
+  if ! row_evidence_missing "$4"; then
+    local measured=$r; [ "$r" = PASS ] && measured="PASS (a row cannot stand on a file that does not exist)"
+    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
   fi
   echo "| $1 | $2 | $r | $(cell "$4") |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 tap_text() {

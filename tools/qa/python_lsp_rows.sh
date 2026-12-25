@@ -247,6 +247,13 @@ res() { # id feature ok evidence
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   fi
   [ "${PICKER_USED:-0}" = 1 ] && set -- "$1" "$2" "$3" "${4:+$4; }picker $(picker_cell)"
+  # AN INSTRUMENT OWES THE SAME STATEMENT A ROW DOES. This script's evidence cell is read by the same person for the same
+  # reason, and a cell naming an artifact the run never wrote is a promise about a file nothing opened. Where this
+  # instrument's cells cite nothing the guard is inert; where they do, it is the whole of the rule.
+  if ! row_evidence_missing "$4"; then
+    local measured=$r; [ "$r" = PASS ] && measured="PASS (a row cannot stand on a file that does not exist)"
+    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
+  fi
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 ROWN=0; ROWPASS=0
@@ -367,6 +374,7 @@ tapt()  { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $
 ADB=${ADB:-adb}
 . "$(dirname "$0")/lib/safpick.inc.sh"   # the picker scroll: the list's own bounds and movement, not a coordinate and a count
 . "$(dirname "$0")/lib/editor_point.inc.sh"   # the editor tap point, read from the dump instead of 400 600
+. "$(dirname "$0")/lib/row_evidence.inc.sh"   # row_evidence_missing: a row cannot stand on a file this run never wrote
 SAF_WHY=
 alive() { $ADB shell pidof $PKG >/dev/null; }
 
