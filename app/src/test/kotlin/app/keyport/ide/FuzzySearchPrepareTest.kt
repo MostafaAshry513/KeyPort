@@ -50,4 +50,30 @@ class FuzzySearchPrepareTest {
         assertEquals("two filter() calls prepared twice", 2, FuzzySearch.prepareCount)
         assertEquals("every candidate was scored, so every candidate is in the ranking", list.size, first.size)
     }
+
+    @Test fun oneFilterBuildsOneLineAndTheLineCarriesTheCountTheRowReads() {
+        // the device row can see nothing else about this change: the matching behaviour is the same as before, so the
+        // one line per list is what makes the claim measurable outside a JVM test
+        val lines = ArrayList<String>()
+        FuzzySearch.log = { lines.add(it) }
+        try {
+            FuzzySearch.resetPrepareCount()
+            FuzzySearch.filter("somefile", paths(50), 8)
+            assertEquals("one line per list build, not one per candidate", 1, lines.size)
+            assertEquals("fuzzy: prepare=1 items=50 prefix='somefile'", lines[0])
+        } finally {
+            FuzzySearch.log = {}
+        }
+    }
+
+    @Test fun aListThatIsNotBuiltLogsNothing() {
+        val lines = ArrayList<String>()
+        FuzzySearch.log = { lines.add(it) }
+        try {
+            FuzzySearch.filter("somefile", paths(10), 0)
+            assertEquals("limit 0 builds no list, so there is nothing to report", 0, lines.size)
+        } finally {
+            FuzzySearch.log = {}
+        }
+    }
 }

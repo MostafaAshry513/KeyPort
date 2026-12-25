@@ -94,6 +94,15 @@ object FuzzySearch {
      * FuzzySearchPrepareTest counts it for one filter() over lists of 1, 5, 50 and 500 candidates and requires 1 each,
      * because "once" and "once per candidate" agree only at one candidate.
      */
+    /**
+     * WHERE THE ONE LINE PER LIST BUILD GOES. FuzzySearch stays Android-free - the JVM test reads the count through this
+     * same line - and the line is the only thing a device row can assert: the claim this change makes is that the query
+     * is prepared ONCE for a list, and ACCEPT-FUZZY cannot see it, because the matching behaviour it asserts was the
+     * same before and after. One line per filter() call, never one per candidate: "prepare" is the number the row
+     * checks (it must be 1), "items" is the list size it was built for, and the prefix says which keystroke asked.
+     */
+    @Volatile var log: (String) -> Unit = {}
+
     internal var prepareCount: Int = 0
         private set
 
@@ -172,6 +181,7 @@ object FuzzySearch {
 
     fun filter(query: String, candidates: List<String>, limit: Int): List<Match> {
         if (limit <= 0) return emptyList()
+        val preparedBefore = prepareCount
         val p = prepare(query)
         val out = ArrayList<Match>()
         for ((i, c) in candidates.withIndex()) {
@@ -179,6 +189,7 @@ object FuzzySearch {
             out.add(Match(i, c, r.first, r.second))
         }
         out.sortWith(compareByDescending<Match> { it.score }.thenBy { it.text.length }.thenBy { it.index })
+        log("fuzzy: prepare=${prepareCount - preparedBefore} items=${candidates.size} prefix='${query.take(24)}'")
         return if (out.size > limit) out.subList(0, limit).toList() else out
     }
 }

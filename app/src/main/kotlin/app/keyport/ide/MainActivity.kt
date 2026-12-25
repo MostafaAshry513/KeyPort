@@ -1851,6 +1851,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         renamePreviewOn = prefs.getBoolean("renamePreview", false)
         linkAccessDefault = prefs.getString("linkAccess", "terminal") ?: "terminal"
         Syntax.log = { android.util.Log.i("KeyPort", it) }
+        FuzzySearch.log = { android.util.Log.i("KeyPort", it) }
         // THE GRAMMARS LOAD OFF THIS THREAD (Syntax.init), so a document opened before they register is drawn plain.
         // This is where it gets its language back: the callback runs on the main thread once both indexes are in.
         // IT ATTACHES TO THE BUFFER ON SCREEN, NOT TO THE ONE THAT EXISTED AT FIRST FRAME. The user may have typed,
