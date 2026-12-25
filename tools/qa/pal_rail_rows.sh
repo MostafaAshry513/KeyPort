@@ -10,6 +10,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the NO-SIGNAL rows a failed fixture writes
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 # THE LEDGER NAMES THE BUILD IT MEASURED. Without this line a solo run's ledger cannot say which apk was on the device,
@@ -161,7 +162,17 @@ texts c1 >/dev/null; S1=$(grep -c 'Close settings' "$OUT/c1.xml")
 adb shell input keyevent 111; sleep 2
 texts c2 >/dev/null; S2=$(grep -c 'Close settings' "$OUT/c2.xml")
 txt zq; sleep 1; C1=$(col c3)
+# THE DUMP'S ARRIVAL IS ITS OWN FACT. The tap target and the two panel counts are read out of c1/c2/c3, and a dump that
+# never came back makes every one of them a fact about a file that does not exist - the row then reds as if the rail were
+# not drawn. A missing dump is the harness. A dump that DID come back and does not carry the rail's own node is the app not
+# drawing the rail, which is the product, and it stays a FAIL.
+DUMPMISSING=""
+for d in c1 c2 c3; do { [ -s "$OUT/$d.xml" ] && grep -q '<node' "$OUT/$d.xml" 2>/dev/null; } || DUMPMISSING="$DUMPMISSING $d"; done
+if [ -n "$DUMPMISSING" ]; then
+  precondition_row "PALRAIL-CTRL" "control: rail Settings, tap derived from the dump, opens the panel, Esc closes it, typed 'zq' lands in the editor" "the screen dump(s)$DUMPMISSING never came back, so the tap target and the panel counts are facts about a dump that does not exist. This is a harness fact, not a product finding - a dump that did come back without the rail's node would be the app not drawing it, and that stays a FAIL"
+else
 res PALRAIL-CTRL "control: rail Settings, tap derived from the dump (target ${CX:-none},${CY:-none}, layout width ${CW:-?}, exposed ${CE:-?}; $RDIAG; keyboard put down first: $IMEOK) opens the panel (Close settings nodes $S1, expect 1+), Esc closes it ($S2, expect 0), typed 'zq' lands in the editor (Col $C0 -> $C1, expect +2)" $([ "${S1:-0}" -ge 1 ] && [ "${S2:-1}" = 0 ] && [ -n "$C0" ] && [ "$C1" = $((C0+2)) ] && echo 1 || echo 0) "palrail-ctrl-settings.png c1.xml c2.xml"
+fi
 # NO ALLOWANCE FOR PALRAIL-ESC ANY MORE, AND THIS IS A DELETION RATHER THAN A RENEWAL. The declaration was dated 2026-12-18
 # and expired, and an expired declaration reds its leg whether or not the row is exercised - which is how it redded run
 # 50454143448 while the row itself PASSED. The exemption existed for a window where the IME clipped the rail and there was
