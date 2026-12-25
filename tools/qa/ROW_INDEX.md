@@ -185,19 +185,19 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BAR-SEL-CTRL-A-TYPE | bar_clipboard_rows.sh | 215 | control | - | - | - |
 | BAR-SEL-DRAWN | bar_clipboard_rows.sh | 67 | manual | - | - | - |
 | BAR-SEL-DRAWN | bar_clipboard_rows.sh | 232 | manual | - | - | - |
-| BC0 | breadcrumb_rows.sh | 153 | asserting | - | - | R13 |
-| BC1 | breadcrumb_rows.sh | 128 | asserting | - | - | R13 |
-| BC2 | breadcrumb_rows.sh | 133 | asserting | - | - | R13 |
-| BC3 | breadcrumb_rows.sh | 138 | asserting | - | - | R13 |
-| BC4 | breadcrumb_rows.sh | 143 | asserting | - | - | R13 |
-| BC5 | breadcrumb_rows.sh | 158 | asserting | - | - | R13 |
-| BCPRE | breadcrumb_rows.sh | 123 | asserting | - | - | R13 |
-| BIG-CAP | bigfile_rows.sh | 626 | asserting | - | BIG_SIZE | R01a |
-| BIG-CAP-GOTO | bigfile_rows.sh | 1038 | asserting | - | KENTER (proximity; the row reads BIG_SIZE) | R01a |
-| BIG-NO-EDIT | bigfile_rows.sh | 878 | asserting | - | - | R01a |
-| BIG-SCROLL | bigfile_rows.sh | 785 | asserting | - | - | R01a |
-| BIG-SCROLL | bigfile_rows.sh | 802 | asserting | - | - | R01a |
-| BIG-SCROLL | bigfile_rows.sh | 807 | asserting | - | - | R01a |
+| BC0 | breadcrumb_rows.sh | 148 | asserting | - | - | R13 |
+| BC1 | breadcrumb_rows.sh | 123 | asserting | - | - | R13 |
+| BC2 | breadcrumb_rows.sh | 128 | asserting | - | - | R13 |
+| BC3 | breadcrumb_rows.sh | 133 | asserting | - | - | R13 |
+| BC4 | breadcrumb_rows.sh | 138 | asserting | - | - | R13 |
+| BC5 | breadcrumb_rows.sh | 153 | asserting | - | - | R13 |
+| BCPRE | breadcrumb_rows.sh | 118 | asserting | - | - | R13 |
+| BIG-CAP | bigfile_rows.sh | 622 | asserting | - | BIG_SIZE | R01a |
+| BIG-CAP-GOTO | bigfile_rows.sh | 1034 | asserting | - | KENTER (proximity; the row reads BIG_SIZE) | R01a |
+| BIG-NO-EDIT | bigfile_rows.sh | 874 | asserting | - | - | R01a |
+| BIG-SCROLL | bigfile_rows.sh | 781 | asserting | - | - | R01a |
+| BIG-SCROLL | bigfile_rows.sh | 798 | asserting | - | - | R01a |
+| BIG-SCROLL | bigfile_rows.sh | 803 | asserting | - | - | R01a |
 | BOOT | preview_scale.sh | 201 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 113 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 141 | asserting | - | BOOT_ROWS (proximity) | - |
@@ -372,38 +372,38 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | EF24-pre | qa_features.sh | 116 | asserting | - | - | - |
 | EF25 | qa_features.sh | 128 | asserting | - | - | - |
 | EF26 | qa_features.sh | 130 | asserting | - | - | - |
-| ENC-ROUNDTRIP | bigfile_rows.sh | 959 | asserting | - | - | F19 |
+| ENC-ROUNDTRIP | bigfile_rows.sh | 955 | asserting | - | - | F19 |
 | ENV-ADB | lib/env_precondition.inc.sh | 90 | asserting | - | - | - |
 | ENV-APP | lib/env_precondition.inc.sh | 108 | asserting | - | - | - |
 | ENV-KVM | lib/env_precondition.inc.sh | 73 | asserting | - | - | - |
 | ENV-SSHD | lib/env_precondition.inc.sh | 178 | asserting | - | - | - |
 | ERR-SHOWN | term_pane_facts.sh | 244 | asserting | - | - | F06 |
-| EXTERNAL-CHANGE | bigfile_rows.sh | 563 | asserting | - | - | R01a |
+| EXTERNAL-CHANGE | bigfile_rows.sh | 559 | asserting | - | - | R01a |
 | F01-CLEAN-START | run_f01_f22.sh | 849 | manual | - | FRESH_RC | F01 |
 | F01-CLEAN-START | run_f01_f22.sh | 851 | asserting | - | FRESH_RC (proximity) | F01 |
 | F01-CLOSETAB | run_f01_f22.sh | 886 | asserting | - | - | F01 |
-| F01-LASTTAB-EMPTY | paste_rows.sh | 261 | manual | - | - | F01 |
-| F01-LASTTAB-EMPTY | paste_rows.sh | 263 | manual | - | - | F01 |
-| F01-LASTTAB-EMPTY | paste_rows.sh | 269 | manual | - | NE | F01 |
-| F01-LASTTAB-EMPTY | paste_rows.sh | 273 | manual | - | NE (proximity) | F01 |
-| F01-LASTTAB-EMPTY | paste_rows.sh | 281 | manual | - | NE (proximity) | F01 |
-| F01-LASTTAB-EMPTY | paste_rows.sh | 283 | manual | - | NE (proximity) | F01 |
-| F01-LASTTAB-EMPTY | paste_rows.sh | 293 | manual | - | NEC | F01 |
-| F01-LASTTAB-EMPTY | paste_rows.sh | 295 | asserting | - | NEC | F01 |
-| F01-LASTTAB-EMPTY-CTL | paste_rows.sh | 301 | control | - | NEC (proximity) | F01 |
+| F01-LASTTAB-EMPTY | paste_rows.sh | 255 | manual | - | - | F01 |
+| F01-LASTTAB-EMPTY | paste_rows.sh | 257 | manual | - | - | F01 |
+| F01-LASTTAB-EMPTY | paste_rows.sh | 263 | manual | - | NE | F01 |
+| F01-LASTTAB-EMPTY | paste_rows.sh | 267 | manual | - | NE (proximity) | F01 |
+| F01-LASTTAB-EMPTY | paste_rows.sh | 275 | manual | - | NE (proximity) | F01 |
+| F01-LASTTAB-EMPTY | paste_rows.sh | 277 | manual | - | NE (proximity) | F01 |
+| F01-LASTTAB-EMPTY | paste_rows.sh | 287 | manual | - | NEC | F01 |
+| F01-LASTTAB-EMPTY | paste_rows.sh | 289 | asserting | - | NEC | F01 |
+| F01-LASTTAB-EMPTY-CTL | paste_rows.sh | 295 | control | - | NEC (proximity) | F01 |
 | F01-LASTTAB-NOTE | run_f01_f22.sh | 941 | manual | - | NT1 | F01 |
 | F01-LASTTAB-NOTE | run_f01_f22.sh | 943 | asserting | - | NT1 (proximity) | F01 |
 | F01-LASTTAB-NOTE | run_f01_f22.sh | 945 | manual | - | NT1 (proximity) | F01 |
 | F01-LASTTAB-NOTE-CTL | run_f01_f22.sh | 947 | control | - | NT1 (proximity) | F01 |
-| F01-LASTTAB-PASTE | paste_rows.sh | 192 | manual | - | - | F01 |
-| F01-LASTTAB-PASTE | paste_rows.sh | 200 | manual | - | NT9 | F01 |
-| F01-LASTTAB-PASTE | paste_rows.sh | 206 | manual | - | NT9 (proximity) | F01 |
-| F01-LASTTAB-PASTE | paste_rows.sh | 208 | manual | - | NT9 (proximity) | F01 |
-| F01-LASTTAB-PASTE | paste_rows.sh | 210 | manual | - | NT9 (proximity) | F01 |
-| F01-LASTTAB-PASTE | paste_rows.sh | 214 | manual | - | NTP | F01 |
-| F01-LASTTAB-PASTE | paste_rows.sh | 226 | manual | - | NTF | F01 |
-| F01-LASTTAB-PASTE | paste_rows.sh | 231 | asserting | - | NTF (proximity) | F01 |
-| F01-LASTTAB-PASTE-CTL | paste_rows.sh | 237 | control | - | NTF (proximity) | F01 |
+| F01-LASTTAB-PASTE | paste_rows.sh | 186 | manual | - | - | F01 |
+| F01-LASTTAB-PASTE | paste_rows.sh | 194 | manual | - | NT9 | F01 |
+| F01-LASTTAB-PASTE | paste_rows.sh | 200 | manual | - | NT9 (proximity) | F01 |
+| F01-LASTTAB-PASTE | paste_rows.sh | 202 | manual | - | NT9 (proximity) | F01 |
+| F01-LASTTAB-PASTE | paste_rows.sh | 204 | manual | - | NT9 (proximity) | F01 |
+| F01-LASTTAB-PASTE | paste_rows.sh | 208 | manual | - | NTP | F01 |
+| F01-LASTTAB-PASTE | paste_rows.sh | 220 | manual | - | NTF | F01 |
+| F01-LASTTAB-PASTE | paste_rows.sh | 225 | asserting | - | NTF (proximity) | F01 |
+| F01-LASTTAB-PASTE-CTL | paste_rows.sh | 231 | control | - | NTF (proximity) | F01 |
 | F01-LASTTAB-REFUSE | run_f01_f22.sh | 903 | manual | - | FRESH_RC | F01 |
 | F01-LASTTAB-REFUSE | run_f01_f22.sh | 905 | manual | - | FRESH_RC (proximity) | F01 |
 | F01-LASTTAB-REFUSE | run_f01_f22.sh | 907 | manual | - | NT1 | F01 |
@@ -1448,28 +1448,28 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R12-GO-DEF | r12_rows.sh | 417 | asserting | - | - | R12 |
 | R12-GO-DIAG | r12_rows.sh | 409 | asserting | - | - | R12 |
 | R12-HOVER | r12_rows.sh | 359 | asserting | - | R_CALL (proximity) | R12 |
-| R12-KT-CTL | r12_kotlin_rows.sh | 135 | control | - | - | R12 |
-| R12-KT-CTL | r12_kotlin_rows.sh | 137 | control | - | - | R12 |
-| R12-KT-DEF | r12_kotlin_rows.sh | 228 | manual | - | - | R12 |
-| R12-KT-DEF | r12_kotlin_rows.sh | 230 | asserting | - | - | R12 |
-| R12-KT-DEF | r12_kotlin_rows.sh | 233 | manual | - | - | R12 |
-| R12-KT-DEF | r12_kotlin_rows.sh | 238 | asserting | - | - | R12 |
+| R12-KT-CTL | r12_kotlin_rows.sh | 134 | control | - | - | R12 |
+| R12-KT-CTL | r12_kotlin_rows.sh | 136 | control | - | - | R12 |
+| R12-KT-DEF | r12_kotlin_rows.sh | 227 | manual | - | - | R12 |
+| R12-KT-DEF | r12_kotlin_rows.sh | 229 | asserting | - | - | R12 |
+| R12-KT-DEF | r12_kotlin_rows.sh | 232 | manual | - | - | R12 |
+| R12-KT-DEF | r12_kotlin_rows.sh | 237 | asserting | - | - | R12 |
+| R12-KT-DEF | r12_kotlin_rows.sh | 240 | asserting | - | - | R12 |
 | R12-KT-DEF | r12_kotlin_rows.sh | 241 | asserting | - | - | R12 |
 | R12-KT-DEF | r12_kotlin_rows.sh | 242 | asserting | - | - | R12 |
 | R12-KT-DEF | r12_kotlin_rows.sh | 243 | asserting | - | - | R12 |
-| R12-KT-DEF | r12_kotlin_rows.sh | 244 | asserting | - | - | R12 |
-| R12-KT-DEF | r12_kotlin_rows.sh | 245 | manual | - | - | R12 |
-| R12-KT-DIAG | r12_kotlin_rows.sh | 261 | manual | - | - | R12 |
-| R12-KT-DIAG | r12_kotlin_rows.sh | 263 | asserting | - | - | R12 |
-| R12-KT-DIAG | r12_kotlin_rows.sh | 265 | manual | - | - | R12 |
-| R12-KT-DIAG | r12_kotlin_rows.sh | 267 | asserting | - | - | R12 |
-| R12-KT-DIAG | r12_kotlin_rows.sh | 269 | asserting | - | - | R12 |
-| R12-KT-PRE | r12_kotlin_rows.sh | 168 | manual | - | - | R12 |
-| R12-KT-PRE | r12_kotlin_rows.sh | 172 | asserting | - | - | R12 |
-| R12-KT-PRE | r12_kotlin_rows.sh | 174 | asserting | - | - | R12 |
-| R12-KT-PRE | r12_kotlin_rows.sh | 182 | asserting | - | - | R12 |
-| R12-KT-PRE | r12_kotlin_rows.sh | 200 | manual | - | - | R12 |
-| R12-KT-PRE | r12_kotlin_rows.sh | 203 | asserting | - | - | R12 |
+| R12-KT-DEF | r12_kotlin_rows.sh | 244 | manual | - | - | R12 |
+| R12-KT-DIAG | r12_kotlin_rows.sh | 260 | manual | - | - | R12 |
+| R12-KT-DIAG | r12_kotlin_rows.sh | 262 | asserting | - | - | R12 |
+| R12-KT-DIAG | r12_kotlin_rows.sh | 264 | manual | - | - | R12 |
+| R12-KT-DIAG | r12_kotlin_rows.sh | 266 | asserting | - | - | R12 |
+| R12-KT-DIAG | r12_kotlin_rows.sh | 268 | asserting | - | - | R12 |
+| R12-KT-PRE | r12_kotlin_rows.sh | 167 | manual | - | - | R12 |
+| R12-KT-PRE | r12_kotlin_rows.sh | 171 | asserting | - | - | R12 |
+| R12-KT-PRE | r12_kotlin_rows.sh | 173 | asserting | - | - | R12 |
+| R12-KT-PRE | r12_kotlin_rows.sh | 181 | asserting | - | - | R12 |
+| R12-KT-PRE | r12_kotlin_rows.sh | 199 | manual | - | - | R12 |
+| R12-KT-PRE | r12_kotlin_rows.sh | 202 | asserting | - | - | R12 |
 | R12-OUTLINE | r12_rows.sh | 319 | asserting | - | - | R12 |
 | R12-RENAME | r12_rows.sh | 335 | asserting | - | R_CALL | R12 |
 | R12INSTALL | r12_rows.sh | 301 | asserting | - | - | R12 |
@@ -1531,12 +1531,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | RCLOSE-DIRTY | reopen_rows.sh | 199 | asserting | - | - | F01 |
 | RCLOSE-EMPTY | reopen_rows.sh | 230 | manual | - | - | F01 |
 | RCLOSE-EMPTY | reopen_rows.sh | 238 | asserting | - | - | F01 |
-| RD-DIRTY | subfolder_restart_dirty.sh | 245 | manual | - | - | R18 |
-| RD-DIRTY | subfolder_restart_dirty.sh | 420 | asserting | - | LAYOUT_N | R18 |
-| RD-RESTART | subfolder_restart_dirty.sh | 244 | manual | - | - | R18 |
-| RD-RESTART | subfolder_restart_dirty.sh | 259 | asserting | - | - | R18 |
-| RD-SWITCH | subfolder_restart_dirty.sh | 236 | asserting | - | - | R18 |
-| RD-SWITCH | subfolder_restart_dirty.sh | 240 | manual | - | - | R18 |
+| RD-DIRTY | subfolder_restart_dirty.sh | 237 | manual | - | - | R18 |
+| RD-DIRTY | subfolder_restart_dirty.sh | 412 | asserting | - | LAYOUT_N | R18 |
+| RD-RESTART | subfolder_restart_dirty.sh | 236 | manual | - | - | R18 |
+| RD-RESTART | subfolder_restart_dirty.sh | 251 | asserting | - | - | R18 |
+| RD-SWITCH | subfolder_restart_dirty.sh | 228 | asserting | - | - | R18 |
+| RD-SWITCH | subfolder_restart_dirty.sh | 232 | manual | - | - | R18 |
 | REMOTE-LIST | remote_open_probe.sh | 253 | asserting | - | - | F06 |
 | REMOTE-LIST | remote_open_probe.sh | 264 | asserting | - | - | F06 |
 | REMOTE-LIST | remote_open_probe.sh | 266 | asserting | - | - | F06 |

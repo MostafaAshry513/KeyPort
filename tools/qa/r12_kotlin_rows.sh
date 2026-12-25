@@ -20,7 +20,8 @@ adb wait-for-device; adb root; adb wait-for-device
 R12_HELPERS_ONLY=1 source "$(dirname "$0")/r12_rows.sh" "$APK" "$ROOT/setup"
 . "$(dirname "$0")/lib/count.inc.sh"   # a read that failed is not a 0: xml_count leaves the variable empty and names the dump
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail
-. "$(dirname "$0")/lib/row_window.inc.sh"   # ROWLOG: crashed() now requires the window, and this file keeps its own resn()
+. "$(dirname "$0")/lib/row_window.inc.sh"   # ROWLOG: crashed() now requires the window
+. "$(dirname "$0")/lib/rows.inc.sh"   # resn: the shared NO-SIGNAL emitter, with the crash path it fails on
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 stamp_provenance || true
 trap 'flush_rows; kill "$LCPID" 2>/dev/null || true; if [ -f /home/qa/.local/bin/kotlin-language-server.disabled ]; then sudo mv /home/qa/.local/bin/kotlin-language-server.disabled /home/qa/.local/bin/kotlin-language-server; fi' EXIT
@@ -55,8 +56,6 @@ launches() { wc -l < /home/qa/kotlin-launches.log 2>/dev/null || echo 0; }
 # helper set stops at res/resm, so this driver carries its own copy rather than borrowing a name that is not there.
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
 # see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
-resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 # A server that ran and died writes launches and leaves its reason on stderr (no JVM, wrong class file), which looks
 # exactly like a product red from the row's side. Carry the last line with the verdict so the next run says which.
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0); }

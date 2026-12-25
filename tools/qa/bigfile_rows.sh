@@ -34,6 +34,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib/dump.inc.sh"
 . "$HERE/lib/text_attrs.inc.sh"
 . "$HERE/lib/row_cells.inc.sh"
+. "$(dirname "$0")/lib/rows.inc.sh"   # resn: the shared NO-SIGNAL emitter, with the crash path it fails on
 . "$HERE/lib/storage.inc.sh"
 . "$HERE/lib/provenance.inc.sh"
 
@@ -171,11 +172,6 @@ blocked_all() { local why=$1 i
   { printf 'aborted=pre-rows %s\n' "$why"; } >> "$OUT/paths.txt"
   for i in "${!ROWS[@]}"; do resn "${ROWS[$i]}" "${FEAT[${ROWS[$i]}]}" "not run: $why"; done
   return 1; }
-resn() { local r=MANUAL
-  if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
-  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; mark_written "$1"; row_window_close; }
-
 PROBE_WHY=""
 probe() { local name=$1 i=0
   PROBE_WHY=""
