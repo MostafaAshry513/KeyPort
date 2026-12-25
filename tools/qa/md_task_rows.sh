@@ -75,18 +75,28 @@ adb shell mkdir -p /sdcard/Documents/kpproj
 adb push "$OUT/tasks.md" /sdcard/Documents/kpproj/tasks.md >/dev/null
 adb shell am force-stop com.google.android.documentsui; fresh clear
 
-DEV_MD=$(adb shell "wc -c < /sdcard/Documents/kpproj/tasks.md 2>/dev/null" | tr -dc '0-9'); DEV_MD=${DEV_MD:-0}
+# The device copy's size, read the same way: an adb call that returns nothing is a device that did not answer, not a
+# file of zero bytes, and the comparison below is between two sizes.
+DEV_MD=$(adb shell "wc -c < /sdcard/Documents/kpproj/tasks.md 2>/dev/null" | tr -dc '0-9'); [ -n "$DEV_MD" ] || DEV_MD="unread"
 # THE FIXTURE IS CHECKED AS A DOCUMENT, NOT AS "MORE THAN ZERO BYTES". A generator that stops early leaves a file that
 # "> 0" calls a fixture, and then every row below reports on a document that is not the one it describes - the md_image
 # leg spent a day on exactly that, where a printf ate "%20" and the fixture lost its third image. So the host byte count
 # is read, the line the rows below depend on is looked for, and the device copy has to match the host's size.
-MD_HOST=$(wc -c < "$OUT/tasks.md" 2>/dev/null | tr -dc '0-9'); MD_HOST=${MD_HOST:-0}
-BOX_LINE=$(grep -c '^- \[x\] done item$' "$OUT/tasks.md" 2>/dev/null); BOX_LINE=${BOX_LINE:-0}
+# THE STATUS IS KEPT, NOT SWALLOWED. This row wrote tasks.md into its own $OUT minutes earlier, so a failed read is the
+# write not landing or the file being removed - an anomaly about the row's own setup, not a tasks.md without its checked
+# item, and never a zero. Both reads say "unread" when they cannot be read.
+if [ -r "$OUT/tasks.md" ]; then
+  MD_HOST=$(wc -c < "$OUT/tasks.md" | tr -dc '0-9'); [ -n "$MD_HOST" ] || MD_HOST="unread"
+  BOX_LINE=$(grep -c '^- \[x\] done item$' "$OUT/tasks.md"); _blrc=$?
+  [ "$_blrc" -le 1 ] || BOX_LINE="unread"
+else
+  MD_HOST="unread"; BOX_LINE="unread"
+fi
 # NO FILE ON THE DEVICE IS THIS BOX'S STATE, NOT THE PRODUCT'S. This row now carries the host-side comparison the markdown
 # batch added, and that comparison stays a FAIL - a fixture that lost a line is a fixture defect. What it could not say is
 # the case below it: the file was never pushed at all, and then every clause is a fact about a file that does not exist.
 if [ "${DEV_MD:-0}" -gt 0 ] 2>/dev/null; then
-res MD-TASK-FIXTURE "precondition, read from the device: tasks.md is $DEV_MD bytes there against $MD_HOST written on the host, and it carries the checked item the box rows read ($BOX_LINE). Every row below is conditional on it" $([ "$DEV_MD" = "$MD_HOST" ] && [ "$BOX_LINE" -ge 1 ] 2>/dev/null && echo 1 || echo 0) "see the ls output in this run's log"
+res MD-TASK-FIXTURE "precondition, read from the device: tasks.md is $DEV_MD bytes there against $MD_HOST written on the host, and it carries the checked item the box rows read ($BOX_LINE). Every row below is conditional on it" $([ "$DEV_MD" = "$MD_HOST" ] && [ "$BOX_LINE" != unread ] && [ "$BOX_LINE" -ge 1 ] 2>/dev/null && echo 1 || echo 0) "see the ls output in this run's log"
 else
   precondition_row "MD-TASK-FIXTURE" "precondition, read from the device: the fixture is on the device with the bytes this run pushed" "tasks.md reads ${DEV_MD:-nothing} on the device, so the push never landed. This is a harness fact, not a product finding"
 fi

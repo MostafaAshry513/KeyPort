@@ -38,8 +38,6 @@ lsp_rename_cross_rows.sh|now|a numeric comparison
 lsp_typedef_rows.sh|fcount|a numeric comparison
 md_ident_complete_rows.sh|DEV|a verdict call
 md_link_rows.sh|DEV_MD|a verdict call
-md_snippet_rows.sh|DEV|a verdict call
-md_task_rows.sh|DEV_MD|a verdict call
 merged_flip_rows.sh|RP_OK|a verdict call
 parse_notice_rows.sh|fcount|a numeric comparison
 paste_rows.sh|n|a numeric comparison
@@ -73,7 +71,3 @@ md_image_rows.sh|SPACE_DEV|a verdict call
 # md_task_rows.sh:83 - MD_HOST, the host byte count, read at :89 against the device copy.
 # md_task_rows.sh:84 - BOX_LINE, the checked item the box rows read, read at :89.
 md_image_rows.sh|ESC_NAME|a numeric comparison
-md_snippet_rows.sh|PK_HOST|a verdict call
-md_snippet_rows.sh|TAIL_LINE|a verdict call
-md_task_rows.sh|MD_HOST|a verdict call
-md_task_rows.sh|BOX_LINE|a verdict call

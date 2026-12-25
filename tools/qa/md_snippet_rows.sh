@@ -142,18 +142,29 @@ adb push "$OUT/ctrl.zzz" /sdcard/Documents/kpproj/ctrl.zzz >/dev/null
 adb push "$OUT/probe.py" /sdcard/Documents/kpproj/probe.py >/dev/null
 adb shell am force-stop com.google.android.documentsui; fresh clear
 
-DEV=$(adb shell "wc -c < /sdcard/Documents/kpproj/probe.kt 2>/dev/null" | tr -dc '0-9'); DEV=${DEV:-0}
+# The device copy's size, read the same way: an adb call that returns nothing is a device that did not answer, not a
+# file of zero bytes, and the comparison below is between two sizes.
+DEV=$(adb shell "wc -c < /sdcard/Documents/kpproj/probe.kt 2>/dev/null" | tr -dc '0-9'); [ -n "$DEV" ] || DEV="unread"
 # THE FIXTURE IS CHECKED AS A DOCUMENT, NOT AS "MORE THAN ZERO BYTES". The tail line is not decoration: MD-SNIPPET-EDITOR-TEXT
 # reads the editor node's last line and compares it to this file's last line, so a fixture that lost its tail would make
 # the guard compare against the wrong line and pass or fail for a reason that is not the product. The host byte count is
 # read, the tail line is looked for, and the device copy has to match the host's size.
-PK_HOST=$(wc -c < "$OUT/probe.kt" 2>/dev/null | tr -dc '0-9'); PK_HOST=${PK_HOST:-0}
-TAIL_LINE=$(grep -c '^fun tail(): Int = 0$' "$OUT/probe.kt" 2>/dev/null); TAIL_LINE=${TAIL_LINE:-0}
+# THE STATUS IS KEPT, NOT SWALLOWED. This row wrote probe.kt into its own $OUT minutes earlier, so a read that fails
+# here does not mean "the fixture lost its tail line" - it means the write did not land, or something removed the file
+# between the two. That is an anomaly about the row's own setup, never a zero, and a zero would report the app's
+# silence when the app was never given the chance to speak. Both reads say "unread" when they cannot be read.
+if [ -r "$OUT/probe.kt" ]; then
+  PK_HOST=$(wc -c < "$OUT/probe.kt" | tr -dc '0-9'); [ -n "$PK_HOST" ] || PK_HOST="unread"
+  TAIL_LINE=$(grep -c '^fun tail(): Int = 0$' "$OUT/probe.kt"); _tlrc=$?
+  [ "$_tlrc" -le 1 ] || TAIL_LINE="unread"
+else
+  PK_HOST="unread"; TAIL_LINE="unread"
+fi
 # NO FILE ON THE DEVICE IS THIS BOX'S STATE, NOT THE PRODUCT'S. This row now carries the host-side comparison the markdown
 # batch added, and that comparison stays a FAIL - a fixture that lost a line is a fixture defect. What it could not say is
 # the case below it: the file was never pushed at all, and then every clause is a fact about a file that does not exist.
 if [ "${DEV:-0}" -gt 0 ] 2>/dev/null; then
-res MD-SNIPPET-FIXTURE "precondition, read from the device: probe.kt is $DEV bytes there against $PK_HOST written on the host, it carries the tail line the end guard compares against ($TAIL_LINE), and ctrl.zzz was pushed beside it" $([ "$DEV" = "$PK_HOST" ] && [ "$TAIL_LINE" -ge 1 ] 2>/dev/null && echo 1 || echo 0) "see the ls output in this run's log"
+res MD-SNIPPET-FIXTURE "precondition, read from the device: probe.kt is $DEV bytes there against $PK_HOST written on the host, it carries the tail line the end guard compares against ($TAIL_LINE), and ctrl.zzz was pushed beside it" $([ "$DEV" = "$PK_HOST" ] && [ "$TAIL_LINE" != unread ] && [ "$TAIL_LINE" -ge 1 ] 2>/dev/null && echo 1 || echo 0) "see the ls output in this run's log"
 else
   precondition_row "MD-SNIPPET-FIXTURE" "precondition, read from the device: the fixture is on the device with the bytes this run pushed" "probe.kt reads ${DEV:-nothing} on the device, so the push never landed. This is a harness fact, not a product finding"
 fi

@@ -1042,45 +1042,45 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-LINK-PICKER | md_link_rows.sh | 107 | asserting | - | REFUSED | F16 |
 | MD-LINK-UNSUPPORTED | md_link_rows.sh | 115 | manual | - | REFUSED (proximity) | F16 |
 | MD-LINK-UNSUPPORTED | md_link_rows.sh | 142 | asserting | - | - | F16 |
-| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 261 | asserting | - | - | F15 |
-| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 267 | asserting | - | - | F15 |
-| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 270 | manual | - | - | F15 |
-| MD-SNIPPET-EDITOR-TEXT | md_snippet_rows.sh | 222 | asserting | - | - | F15 |
-| MD-SNIPPET-FIXTURE | md_snippet_rows.sh | 156 | asserting | - | DEV | F15 |
-| MD-SNIPPET-KT | md_snippet_rows.sh | 238 | asserting | - | - | F15 |
-| MD-SNIPPET-KT | md_snippet_rows.sh | 246 | asserting | - | - | F15 |
-| MD-SNIPPET-KT | md_snippet_rows.sh | 249 | manual | - | - | F15 |
-| MD-SNIPPET-OPEN | md_snippet_rows.sh | 211 | asserting | - | - | F15 |
-| MD-SNIPPET-PICKER | md_snippet_rows.sh | 183 | asserting | - | REFUSED | F15 |
-| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 283 | asserting | - | - | F15 |
-| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 290 | asserting | - | - | F15 |
-| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 293 | manual | - | - | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 339 | manual | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 344 | asserting | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 355 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 357 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 366 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 371 | control | - | - | F15 |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 272 | asserting | - | - | F15 |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 278 | asserting | - | - | F15 |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 281 | manual | - | - | F15 |
+| MD-SNIPPET-EDITOR-TEXT | md_snippet_rows.sh | 233 | asserting | - | - | F15 |
+| MD-SNIPPET-FIXTURE | md_snippet_rows.sh | 167 | asserting | - | DEV | F15 |
+| MD-SNIPPET-KT | md_snippet_rows.sh | 249 | asserting | - | - | F15 |
+| MD-SNIPPET-KT | md_snippet_rows.sh | 257 | asserting | - | - | F15 |
+| MD-SNIPPET-KT | md_snippet_rows.sh | 260 | manual | - | - | F15 |
+| MD-SNIPPET-OPEN | md_snippet_rows.sh | 222 | asserting | - | - | F15 |
+| MD-SNIPPET-PICKER | md_snippet_rows.sh | 194 | asserting | - | REFUSED | F15 |
+| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 294 | asserting | - | - | F15 |
+| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 301 | asserting | - | - | F15 |
+| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 304 | manual | - | - | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 350 | manual | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 355 | asserting | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 366 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 368 | manual | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 377 | manual | - | - | F15 |
 | MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 382 | control | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 384 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 311 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 393 | control | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 395 | manual | - | - | F15 |
 | MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 322 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 324 | asserting | - | PY_ITEMS | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 326 | asserting | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 330 | manual | - | PY_ITEMS (proximity) | F15 |
-| MD-TASK-BOX | md_task_rows.sh | 174 | manual | - | - | F16 |
-| MD-TASK-BOX | md_task_rows.sh | 176 | asserting | - | - | F16 |
-| MD-TASK-EDITOR-TEXT | md_task_rows.sh | 134 | asserting | - | - | F16 |
-| MD-TASK-FIXTURE | md_task_rows.sh | 89 | asserting | - | DEV_MD | F16 |
-| MD-TASK-NEST | md_task_rows.sh | 184 | manual | - | - | F16 |
-| MD-TASK-NEST | md_task_rows.sh | 188 | asserting | - | - | F16 |
-| MD-TASK-NEST | md_task_rows.sh | 191 | asserting | - | - | F16 |
-| MD-TASK-OPEN | md_task_rows.sh | 147 | asserting | - | - | F16 |
-| MD-TASK-TICK | md_task_rows.sh | 219 | manual | - | - | F16 |
-| MD-TASK-TICK | md_task_rows.sh | 221 | manual | - | - | F16 |
-| MD-TASK-TICK | md_task_rows.sh | 223 | asserting | - | - | F16 |
-| MD-TASK-TICK-PANE | md_task_rows.sh | 211 | manual | - | - | F16 |
-| MD-TASK-TICK-PANE | md_task_rows.sh | 213 | asserting | - | - | F16 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 333 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 335 | asserting | - | PY_ITEMS | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 337 | asserting | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 341 | manual | - | PY_ITEMS (proximity) | F15 |
+| MD-TASK-BOX | md_task_rows.sh | 184 | manual | - | - | F16 |
+| MD-TASK-BOX | md_task_rows.sh | 186 | asserting | - | - | F16 |
+| MD-TASK-EDITOR-TEXT | md_task_rows.sh | 144 | asserting | - | - | F16 |
+| MD-TASK-FIXTURE | md_task_rows.sh | 99 | asserting | - | DEV_MD | F16 |
+| MD-TASK-NEST | md_task_rows.sh | 194 | manual | - | - | F16 |
+| MD-TASK-NEST | md_task_rows.sh | 198 | asserting | - | - | F16 |
+| MD-TASK-NEST | md_task_rows.sh | 201 | asserting | - | - | F16 |
+| MD-TASK-OPEN | md_task_rows.sh | 157 | asserting | - | - | F16 |
+| MD-TASK-TICK | md_task_rows.sh | 229 | manual | - | - | F16 |
+| MD-TASK-TICK | md_task_rows.sh | 231 | manual | - | - | F16 |
+| MD-TASK-TICK | md_task_rows.sh | 233 | asserting | - | - | F16 |
+| MD-TASK-TICK-PANE | md_task_rows.sh | 221 | manual | - | - | F16 |
+| MD-TASK-TICK-PANE | md_task_rows.sh | 223 | asserting | - | - | F16 |
 | NAV1 | qa_touch.sh | 940 | asserting | - | P3 | - |
 | NAV2 | qa_touch.sh | 970 | asserting | - | - | - |
 | NAV2 | qa_touch.sh | 972 | manual | - | NAV2NODES | - |
