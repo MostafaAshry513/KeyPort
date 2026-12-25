@@ -46,6 +46,18 @@ object SymbolOutline {
     )
     private val docker = listOf(Rule("stage", Regex("^\\s*FROM\\s+\\S+(?:\\s+AS\\s+(\\S+))?", RegexOption.IGNORE_CASE)))
 
+    /**
+     * RUBY, NOW THAT THE GRAMMAR SHIPS. languageFor had no "rb" case, so a .rb file had no outline and no breadcrumb
+     * while the same tree coloured it and Ctrl+/ commented it: the language became real in the extension table, the
+     * grammar index and the comment table, and not here. `def self.x` keeps the name the reader is looking for, and
+     * `?`/`!`/`=` are part of a Ruby method's name, not punctuation after it.
+     */
+    private val ruby = listOf(
+        Rule("class", Regex("^\\s*class\\s+([A-Z][A-Za-z0-9_:]*)")),
+        Rule("module", Regex("^\\s*module\\s+([A-Z][A-Za-z0-9_:]*)")),
+        Rule("def", Regex("^\\s*def\\s+(?:self\\.)?([A-Za-z_][A-Za-z0-9_]*[?!=]?)")),
+    )
+
     fun languageFor(fileName: String): String? {
         val n = fileName.substringAfterLast('/').lowercase()
         if (n == "dockerfile" || n.startsWith("dockerfile.") || n == "containerfile") return "docker"
@@ -55,7 +67,8 @@ object SymbolOutline {
             "go" -> "go"; "rs" -> "rust"
             "c", "h", "cc", "cpp", "cxx", "hpp", "hh", "hxx" -> "c"
             "sh", "bash", "zsh" -> "shell"; "sql" -> "sql"
-            "py", "pyi", "pyw" -> "python"; "md", "markdown" -> "markdown"; "yaml", "yml" -> "yaml"; "toml" -> "toml"
+            "py", "pyi", "pyw" -> "python"; "rb" -> "ruby"
+            "md", "markdown" -> "markdown"; "yaml", "yml" -> "yaml"; "toml" -> "toml"
             else -> null
         }
     }
@@ -70,7 +83,7 @@ object SymbolOutline {
             "toml" -> toml(lines)
             else -> generic(lines, when (lang) {
                 "kotlin" -> kotlin; "java" -> java; "js" -> js; "go" -> go; "rust" -> rust
-                "c" -> c; "shell" -> shell; "sql" -> sql; else -> docker
+                "c" -> c; "shell" -> shell; "sql" -> sql; "ruby" -> ruby; else -> docker
             }, lang, maxSymbols)
         }
     }
@@ -78,21 +91,27 @@ object SymbolOutline {
     private fun generic(lines: List<String>, rules: List<Rule>, lang: String, max: Int): List<Symbol> {
         val out = ArrayList<Symbol>()
         var inBlock = false
-        val hashComments = lang == "shell" || lang == "docker"
+        // RUBY'S # IS A COMMENT LIKE THE SHELL'S: without this a commented-out `# def old_helper` became a symbol
+        val hashComments = lang == "shell" || lang == "docker" || lang == "ruby"
+        // =begin ... =end is Ruby's other comment, and the only one that is not a line prefix
+        val rubyDoc = lang == "ruby"
         val sqlc = lang == "sql"
         for ((i, raw) in lines.withIndex()) {
             val l = raw.trimEnd('\r')
             val t = l.trimStart()
-            if (inBlock) { if (t.contains("*/")) inBlock = false; continue }
+            if (inBlock) { if (t.contains("*/") || (rubyDoc && t.startsWith("=end"))) inBlock = false; continue }
             if (t.startsWith("/*") && !hashComments) { if (!t.contains("*/")) inBlock = true; continue }
             if (t.startsWith("//") || t.startsWith("*") || (hashComments && t.startsWith("#")) || (sqlc && t.startsWith("--"))) continue
+            if (rubyDoc && t.startsWith("=begin")) { inBlock = true; continue }
             if (l.length > 400) continue
             for (r in rules) {
                 val m = r.re.find(l) ?: continue
                 val name = m.groups[r.group]?.value ?: (if (lang == "docker") "stage ${out.size + 1}" else continue)
                 if (lang == "java" && r.kind == "method" && name in setOf("if", "for", "while", "switch", "catch", "return", "new", "else", "synchronized")) continue
                 val indent = l.length - t.length
-                out.add(Symbol(name.trim(), r.kind, i, minOf(indent / 4, 6)))
+                // RUBY INDENTS BY TWO. A four-space step collapsed a method inside a class inside a module to level 0,
+                // so the outline showed a flat list for the language whose nesting is the point.
+                out.add(Symbol(name.trim(), r.kind, i, minOf(indent / if (lang == "ruby") 2 else 4, 6)))
                 break
             }
             if (out.size >= max) break
