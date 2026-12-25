@@ -155,6 +155,12 @@ data class Settings(
     val linkAccess: String = "terminal",
     val autosaveDelayMs: Int = 1000,
     val showWelcome: Boolean = true
+    /**
+     * F2 shows the rename plan and waits for a second Enter before writing anything. OFF BY DEFAULT: the flag-off path is
+     * the path that exists today, byte for byte, so this cannot change a build that does not ask for it. See lspRename for
+     * what the preview shows and what it does not prove.
+     */
+    val renamePreview: Boolean = false
 ) {
     companion object {
         const val FONT_MIN = 8f
@@ -186,6 +192,7 @@ data class Settings(
         append("  \"autosaveDelayMs\": $autosaveDelayMs,\n")
         append("  \"linkAccess\": ").append(MiniJson.quote(linkAccess)).append(",\n")
         append("  \"showWelcome\": $showWelcome\n")
+        append("  \"renamePreview\": $renamePreview\n")
         append("}\n")
     }
 }
@@ -215,6 +222,7 @@ object SettingsCodec {
                 "autosaveDelayMs" -> if (v is Number) s = s.copy(autosaveDelayMs = v.toInt()) else w.add("autosaveDelayMs: expected number")
                 "linkAccess" -> if (v is String) s = s.copy(linkAccess = v) else w.add("linkAccess: expected string")
                 "showWelcome" -> if (v is Boolean) s = s.copy(showWelcome = v) else w.add("showWelcome: expected boolean")
+                "renamePreview" -> if (v is Boolean) s = s.copy(renamePreview = v) else w.add("renamePreview: expected boolean")
                 else -> w.add("unknown setting '$k'")
             }
         }

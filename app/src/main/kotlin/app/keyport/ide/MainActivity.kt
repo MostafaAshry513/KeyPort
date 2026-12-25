@@ -215,6 +215,8 @@ class MainActivity : ComponentActivity() {
 
     private var themeName by mutableStateOf("darcula")
     private var showWelcomeOn by mutableStateOf(true)
+    /** F2 previews the rename plan and waits for a second Enter. Off unless settings.json asks for it; see Settings.renamePreview. */
+    private var renamePreviewOn by mutableStateOf(false)
     private var ed1: CodeEditor? = null
     private var ed2: CodeEditor? = null
     private var otherDoc by mutableStateOf<Doc?>(null)
@@ -1838,6 +1840,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         themeName = prefs.getString("theme", "darcula") ?: "darcula"
         Pal.name = themeName
         showWelcomeOn = prefs.getBoolean("showWelcome", true)
+        renamePreviewOn = prefs.getBoolean("renamePreview", false)
         linkAccessDefault = prefs.getString("linkAccess", "terminal") ?: "terminal"
         Syntax.log = { android.util.Log.i("KeyPort", it) }
         // THE GRAMMARS LOAD OFF THIS THREAD (Syntax.init), so a document opened before they register is drawn plain.
@@ -5087,6 +5090,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         autosave = s.autosave != AutosaveMode.OFF
         linkAccessDefault = s.linkAccess
         showWelcomeOn = s.showWelcome
+        renamePreviewOn = s.renamePreview
         prefs.edit().putBoolean("showWelcome", s.showWelcome).putFloat("font", fontSize).putInt("tab", tabSize).putBoolean("insertSpaces", s.insertSpaces).putBoolean("autosave", autosave).putBoolean("wrap", wrap).putString("linkAccess", linkAccessDefault).apply()
         listOf(ed1, ed2).forEach { it?.setTextSize(fontSize); it?.tabWidth = tabSize; it?.setWordwrap(wrap, true, true) }
         if (s.theme != themeName && s.theme in Syntax.themes) {
@@ -5427,18 +5431,24 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 // half of it. The server answers a cross-file rename with the open file's text among the changes, so
                 // this is the same apply it always did, and the other files follow the same rules the folder replace
                 // uses - an unsaved tab is left alone, and what could not be written is named.
-                val applied = runOnUiThreadResult {
+                // THE BUFFER WRITE IS A FUNCTION, because the preview must not do it until the second Enter. It is the same
+                // Fresh.ifUnchanged guard either way, and that is the point: a preview shown for a buffer that changed under
+                // the request would be a promise the apply then breaks, so the guard runs where the write happens.
+                fun applyBuffer(): Boolean = runOnUiThreadResult {
                     Fresh.ifUnchanged(snap, doc.content.toString()) {
                         doc.content.replace(0, doc.content.length, renamed)
                         true
                     } ?: false
                 }
-                if (!applied) {
+                fun bufferRefused() {
                     lspSay("rename", "stale", l, c, uri, snap, "edits=" + ed.size)
                     runOnUiThread { toast("Rename not applied: the file changed meanwhile. Run it again") }
-                    return@lspPython
                 }
-                if (plan.otherFiles.isEmpty()) {
+                // WITH THE PREVIEW OFF THIS RUNS HERE AND NOW, exactly where it always did.
+                if (!renamePreviewOn && !applyBuffer()) { bufferRefused(); return@lspPython }
+                // WITH THE PREVIEW ON A SINGLE-FILE RENAME IS PREVIEWED TOO: the buffer is the whole plan, and skipping the
+                // preview for it would be the one case where F2 wrote before the second Enter.
+                if (plan.otherFiles.isEmpty() && !renamePreviewOn) {
                     lspSay("rename", "ok", l, c, uri, snap, "edits=" + ed.size)
                     runOnUiThread { toast("Renamed (${ed.size} edits)") }
                     return@lspPython
@@ -5468,6 +5478,17 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                         if (out == null) { skips.add(label to ProjectReplace.Skip.CHANGED_SINCE_PLAN); continue }
                         pending.add(Pending(u, label, raw, EncodingTools.encode(out, dec.info)))
                     } catch (e: Throwable) { skips.add(label to ProjectReplace.Skip.WRITE_FAILED) }
+                }
+                // THE WRITE HALF IS A FUNCTION for the same reason: with the preview on it is entered from the list's
+                // first row, and with it off it is called at the bottom of this block, so there is one write path.
+                fun doApply() {
+                // THE BUFFER ONLY, when the plan touches no other file: the same two lines the flag-off path speaks, so a
+                // row reads one vocabulary whichever way the plan was entered.
+                if (renamePreviewOn && pending.isEmpty()) {
+                    if (!applyBuffer()) { bufferRefused(); return }
+                    lspSay("rename", "ok", l, c, uri, snap, "edits=" + ed.size)
+                    runOnUiThread { toast("Renamed (${ed.size} edits)") }
+                    return
                 }
                 // ONE SNAPSHOT FOR THE WHOLE RENAME, and only the files that actually reached the disk: an undo that
                 // put two of three files back would leave the project with two spellings of the same name, which is
@@ -5519,6 +5540,43 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     val names = written.take(3).joinToString(", ") + if (written.size > 3) " and ${written.size - 3} more" else ""
                     toast("Renamed here (unsaved) and in ${written.size} files: $names" + (if (followed > 0) " ($followed open tab(s) updated)" else "") + ProjectReplace.skipNote(skips.map { it.first }) + ". Undo: palette 'Undo Last Replace'")
                 }
+                }
+                if (renamePreviewOn) {
+                    // THE PREVIEW IS PHASE A AND NOTHING ELSE: every file has been read and transformed above, and not one
+                    // byte has been written - not to the buffer and not to the disk. Its rows reuse the vocabulary the apply
+                    // already speaks (ProjectReplace.Skip, skipLine, skipNote), so "this file was skipped and why" has one
+                    // way of being said and not two.
+                    val rows = ArrayList<PRow>()
+                    ed.firstOrNull()?.let { e ->
+                        rows.add(PRow(doc.name + ":" + (e.range.start.line + 1) + "  this buffer (unsaved)  ->  " + n) { jumpTo(e.range) })
+                    }
+                    for (q in pending) {
+                        val before = EncodingTools.decode(q.old).text.split("\n")
+                        val after = EncodingTools.decode(q.new).text.split("\n")
+                        // The edit's own start line: pylsp sends one whole-document edit per file, so this is the line the
+                        // rename begins on, and the before/after text is that line in the old bytes and in the new ones.
+                        val line = we?.changes?.get(q.uri)?.firstOrNull()?.range?.start?.line ?: 0
+                        logSaid("rename.previewfile", "file=" + q.label + " line=" + (line + 1) +
+                            " before=\"" + (before.getOrNull(line) ?: "") + "\" after=\"" + (after.getOrNull(line) ?: "") + "\"")
+                        rows.add(PRow(q.label + ":" + (line + 1) + "  " + (before.getOrNull(line) ?: "").trim() + "  ->  " + (after.getOrNull(line) ?: "").trim()) {
+                            openAt(Uri.parse(q.uri), line + 1)
+                        })
+                    }
+                    // ONE LINE FOR THE PREVIEW ITSELF, so a row can tell "the plan was shown" from "the plan was applied"
+                    // without reading the list: nothing is written before this line, and rename.write only after it.
+                    lspSay("rename", "preview", l, c, uri, snap, "files=" + pending.size + " skipped=" + skips.size)
+                    skips.forEach { (label, why) -> logSaid("replace.skip", ProjectReplace.skipLine(label, why)) }
+                    runOnUiThread {
+                        val head = ArrayList<PRow>()
+                        head.add(PRow((if (pending.isEmpty()) "Apply rename (this buffer only)" else
+                            "Apply rename: " + pending.size + " file(s), " + skips.size + " skipped" +
+                            ProjectReplace.skipNote(skips.map { it.first }))) { doApply() })
+                        head.addAll(rows)
+                        showList(head, "Rename plan: " + pending.size + " file(s)")
+                    }
+                    return@lspPython
+                }
+                doApply()
             }
         }
     }
