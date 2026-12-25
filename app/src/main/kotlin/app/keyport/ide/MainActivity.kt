@@ -252,6 +252,9 @@ class MainActivity : ComponentActivity() {
     private fun showSidePanel(p: SidePanel) {
         sidePanel = p
         sidebar = true
+        // The icon rail is on screen beside the Welcome page, so a tap on the Explorer icon there has to land
+        // somewhere: without this it flipped a flag whose drawer the page suppresses (see clearWelcomeForTree).
+        if (p == SidePanel.EXPLORER) clearWelcomeForTree()
         panelNote = ""
         // Cleared on a panel switch rather than in panelBegin(), because a write to this state during composition would
         // be undone by the panel that owns it after composition and put the two in a recomposition loop.
@@ -3765,13 +3768,17 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     }
 
     private fun toggleSidebar() {
-        sidebar = !sidebar
+        val opening = !sidebar
+        sidebar = opening
+        // "Ctrl+B File tree" is printed on the Welcome page itself, so the chord has to work while that page is up.
+        if (opening) clearWelcomeForTree()
         if (!sidebar && (focus == Focus.TREE || focus == Focus.PANEL)) goFocus(Focus.EDITOR)
     }
 
     private fun focusTree() {
         sidebar = true; sidePanel = SidePanel.EXPLORER   // the tree lives in the Explorer panel: another open panel would hide it while keys still reach it
-        if (workspace == null && !(showRemoteTree && remoteTree != null)) launchFolderPicker(null) else goFocus(Focus.TREE)
+        if (workspace == null && !(showRemoteTree && remoteTree != null)) launchFolderPicker(null)
+        else { clearWelcomeForTree(); goFocus(Focus.TREE) }
     }
 
     /** Ask for a folder path and open the picker inside it, so the only control left to reach is USE THIS FOLDER. */
@@ -3925,8 +3932,35 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         window.decorView.post { maybeAskAllFiles(false) }
         if (remember) {
             prefs.edit().putString("tree", uri.toString()).putString("tree_root", null).apply()
+            clearWelcomeForTree()
             goFocus(Focus.TREE)
         }
+    }
+
+    /**
+     * THE TREE CANNOT BE SHOWN UNDER THE WELCOME PAGE, so every route that shows it closes an untouched Welcome tab first.
+     *
+     * On a phone the explorer is a floating drawer and that drawer is not composed while the Welcome page is up
+     * (:2187, `sidebar && cfg.screenWidthDp < 600 && !welcomePanelUp()`): the page's own buttons sit inside the drawer's
+     * full-screen tap catcher, so drawing the drawer over the page takes them. The guard is right, and it was only half
+     * the rule. Opening a folder never touched the tabs, so on a fresh install - where the Welcome page is the first
+     * screen - the picker returned, openFolder took the grant, built the Workspace, set `sidebar = true` and moved the
+     * focus to the tree, and every one of those was invisible: the person was back on the Welcome page with no tree, no
+     * project, and a Ctrl+B that toggled a flag with no drawer to draw. The page also advertises that chord ("Ctrl+B File
+     * tree"), and the Explorer icon sits on screen beside it, so all three doors were dead the same way.
+     *
+     * THIS REUSES THE ONE PATH THAT IS ALREADY EXERCISED ON DEVICE. closeWelcomeTabs() is exactly what the page's own
+     * "Don't show this again" button runs, and rows have typed into the editor right after it for weeks - so closing the
+     * page here is not a new editor state, it is the state that button already produces. It closes only a tab that is not
+     * dirty, so a page the user has typed into is left alone (and a typed-into page is not a Welcome page anyway).
+     *
+     * A LAUNCH IS NOT A ROUTE. Nothing here runs on start: a start that restores a project keeps its Welcome page, which
+     * is the rule he set - Welcome on every launch unless "Don't show this again" is saved.
+     */
+    private fun clearWelcomeForTree() {
+        if (!welcomePanelUp()) return
+        android.util.Log.i("KeyPort", "welcome.close reason=tree")
+        closeWelcomeTabs()
     }
 
     /** Enter or tap on local tree row [i]: toggle a folder, open a file. */
