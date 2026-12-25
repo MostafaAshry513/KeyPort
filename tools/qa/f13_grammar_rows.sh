@@ -233,6 +233,17 @@ grammar_row() { # id  file  scope  label
   row "$1" "$4: a $2 file opens and the app resolves $3 (tab '${tab:-none}', log '${line:-none}'; picker $deriv${PICKER_WHY:+; picker: $PICKER_WHY})" \
     "$ok" "$1.xml; logcat '$PKG' tm line: ${line:-none}; picker $deriv${PICKER_WHY:+; picker: $PICKER_WHY}"
 }
+# EVERY FIXTURE A ROW OPENS HAS TO EXIST BEFORE THE FIRST ROW RUNS. openfile pushes /tmp/f13in/<name>, so a name with
+# no printf above is a row that pushes nothing and reports NO-SIGNAL on every run - which reads like an unproven build
+# rather than a missing fixture. That is how F13-TSX and F13-JSX were first written: the rows were added and the two
+# printf lines were not, and the only thing that would have said so is a device run that opened nothing.
+#
+# THE LIST COMES FROM THE ROWS THEMSELVES, not from a second list to keep in step: every grammar_row call names the file
+# it opens, so a row added without its fixture fails here, by name, before a device is touched.
+for _f in $(grep -oE '^grammar_row [A-Za-z0-9-]+[[:space:]]+[A-Za-z0-9._-]+' "$0" | awk '{print $3}'); do
+  [ -f "/tmp/f13in/$_f" ] || { echo "harness: grammar_row opens '$_f' and /tmp/f13in/$_f is never written - the row would push nothing and report NO-SIGNAL" >&2; exit 2; }
+done
+
 grammar_row F13-GO    f13.go     source.go         "Go grammar"
 grammar_row F13-TS    f13.ts     source.ts         "TypeScript grammar"
 grammar_row F13-YAML  f13.yaml   source.yaml       "YAML grammar"
