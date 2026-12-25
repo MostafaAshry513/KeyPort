@@ -41,7 +41,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 # driver landed (54 findings, 4 new) - without them fresh()'s cold-start wait and welcome dismissal die on "command not
 # found" and every row here reads NO-SIGNAL while looking like a product answer. Same shape as save_all_rows and reopen_rows.
 texts()  { screen "$1"; }
-ctrl()   { kc $CTRL ${K[$1]}; }   # ready.inc.sh's fresh() sends Ctrl+N through this; same body as reopen_rows and save_all_rows
+ctrl(){ local k; k=$(keycode_checked "$1") || exit 2; kc $CTRL "$k"; }   # ready.inc.sh's fresh() sends Ctrl+N through this; same body as reopen_rows and save_all_rows
 status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 tapt() { # dumpname ERE : tap the centre of the node whose text matches, 1 when it is there
   dump_to "$1" >/dev/null 2>&1 || return 1
@@ -61,11 +61,11 @@ LCPID=$!
 env_precondition kvm adb || { kill $LCPID 2>/dev/null; exit 2; }
 
 CTRL=113; SHIFT=59; ALT=57
-declare -A K=([p]=44 [t]=48 [w]=51 [enter]=66)
+. "$(dirname "$0")/lib/keycodes.inc.sh"   # keycode_checked(): the one map, instead of a private copy that drifts
 kc()    { adb shell input keycombination "$@"; sleep 1; }
-calt()  { kc $CTRL $ALT ${K[$1]}; }
-cshift(){ kc $CTRL $SHIFT ${K[$1]}; }
-key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
+calt(){ local k; k=$(keycode_checked "$1") || exit 2; kc $CTRL $ALT "$k"; }
+cshift(){ local k; k=$(keycode_checked "$1") || exit 2; kc $CTRL $SHIFT "$k"; }
+key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyevent "$k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 alive() { adb shell pidof $PKG >/dev/null; }
 palcmd() { cshift p; txt "$1"; sleep 1; key enter; sleep 2; }
