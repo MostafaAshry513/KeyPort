@@ -74,26 +74,57 @@ object FuzzySearch {
     }
 
     /** Returns (score, positions) or null when query is not a subsequence. */
-    fun match(query: String, candidate: String): Pair<Int, List<Int>>? {
-        val full = matchCore(query, candidate) ?: return null
-        if (query.isBlank()) return full
+    fun match(query: String, candidate: String): Pair<Int, List<Int>>? =
+        matchPrepared(prepare(query), candidate)
+
+    /**
+     * THE QUERY IS PREPARED ONCE FOR A WHOLE LIST, NOT ONCE PER CANDIDATE. filter() scores every candidate on the
+     * thread that asked for the list, and the old path rebuilt the query's whitespace-stripped and lower-cased forms
+     * inside matchCore - twice per candidate, because match() calls matchCore once for the whole path and once for the
+     * file name. With 5000 paths that is 10000 filter() allocations and 20000 lowercase() calls for one keystroke, all
+     * of them over the same string. Nothing about the scoring changes: this is the same function, given a value that
+     * was already computed.
+     */
+    private class Prepared(val q: String, val lq: String, val blank: Boolean)
+
+    /**
+     * HOW MANY TIMES A QUERY WAS PREPARED, which is the only thing about this change a test can see: the ranking is
+     * identical either way, so FuzzySearchTest cannot tell the two implementations apart and neither can a device. The
+     * claim is arithmetic - one whitespace strip and one lowercase per list, not two of each per candidate - so
+     * FuzzySearchPrepareTest counts it for one filter() over lists of 1, 5, 50 and 500 candidates and requires 1 each,
+     * because "once" and "once per candidate" agree only at one candidate.
+     */
+    internal var prepareCount: Int = 0
+        private set
+
+    internal fun resetPrepareCount() { prepareCount = 0 }
+
+    private fun prepare(query: String): Prepared {
+        prepareCount++
+        val q = query.filter { !it.isWhitespace() }
+        return Prepared(q, q.lowercase(), query.isBlank())
+    }
+
+    private fun matchPrepared(p: Prepared, candidate: String): Pair<Int, List<Int>>? {
+        val full = matchCore(p, candidate) ?: return null
+        if (p.blank) return full
         // whole query inside the file name: strong boost (VS Code quick-open behaviour). A candidate with no
         // separator is all file name, so it is scored the same way - applying the bonus only when a path is attached
         // ranked a bare "map.kt" 40 points below "src/map.kt" for the same prefix.
         val slash = maxOf(candidate.lastIndexOf('/'), candidate.lastIndexOf('\\'))
-        val base = matchCore(query, candidate.substring(slash + 1)) ?: return full
+        val base = matchCore(p, candidate.substring(slash + 1)) ?: return full
         val s = base.first + FILENAME_BONUS
         return if (s > full.first) s to base.second.map { it + slash + 1 } else full
     }
 
-    private fun matchCore(query: String, candidate: String): Pair<Int, List<Int>>? {
-        val q = query.filter { !it.isWhitespace() }
+    private fun matchCore(p: Prepared, candidate: String): Pair<Int, List<Int>>? {
+        val q = p.q
         if (q.isEmpty()) return 0 to emptyList()
         val n = candidate.length
         val m = q.length
         if (m > n) return null
         val lc = candidate.lowercase().let { if (it.length == n) it else candidate }
-        val lq = q.lowercase().let { if (it.length == m) it else q }
+        val lq = p.lq.let { if (it.length == m) it else q }
         // quick subsequence check
         run {
             var qi = 0
@@ -141,9 +172,10 @@ object FuzzySearch {
 
     fun filter(query: String, candidates: List<String>, limit: Int): List<Match> {
         if (limit <= 0) return emptyList()
+        val p = prepare(query)
         val out = ArrayList<Match>()
         for ((i, c) in candidates.withIndex()) {
-            val r = match(query, c) ?: continue
+            val r = matchPrepared(p, c) ?: continue
             out.add(Match(i, c, r.first, r.second))
         }
         out.sortWith(compareByDescending<Match> { it.score }.thenBy { it.text.length }.thenBy { it.index })
