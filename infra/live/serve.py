@@ -178,12 +178,12 @@ h1{font-size:20px;font-weight:600;margin:0 0 6px}
 .agent:first-of-type{border-top:0;padding-top:2px}
 .name{font-weight:600;font-size:14px;margin:0 0 3px;display:flex;align-items:baseline;gap:8px}
 .age{font-size:12px;font-weight:600;color:var(--teal);font-variant-numeric:tabular-nums}
-.age.old{color:var(--red)}
+.age.old{color:#a2681a}
 .now{margin:0 0 5px;font-size:14px;color:var(--ink)}
 .bar{display:flex;align-items:center;gap:8px;margin:0 0 6px}
 .track{flex:1;height:6px;border-radius:999px;background:var(--hair);overflow:hidden}
 .fill{height:100%;background:var(--teal)}
-.fill.unknown{width:100%;background:repeating-linear-gradient(45deg,#8d8678 0 3px,#efeae0 3px 7px);outline:1px dashed #8d8678;outline-offset:1px;opacity:.95}
+.fill.unknown{width:55%;background:repeating-linear-gradient(45deg,#b8b1a3 0 2px,transparent 2px 7px);outline:1px dashed #c3bcae;outline-offset:1px}
 .quiet{font-size:11.5px;color:#8a6d3b;margin:4px 0 0;font-style:italic}
 .legend{font-size:12px;color:var(--ink2);margin:6px 0 14px;max-width:70ch;line-height:1.45}
 .pct{font-size:11px;color:var(--ink2);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -197,7 +197,7 @@ body.stalled h1{color:#b3261e}
 body.stalled #stallbar{display:block}
 </style></head><body>
 <h1>What the KeyPort agents are on now</h1>
-<p class="legend">A hatched bar marked "unknown" means that agent has not stated a count, so the page shows no number rather than a guess. A red age means no transcript turn from that lane for longer than its own recent rhythm. Both are facts about the feed, not verdicts on the agent: a lane that reported and is holding, and a lane stuck inside one long command, both look quiet, and the line under each age is what that lane last said.</p>
+<p class="legend">A hatched bar marked "unknown" means that agent has not stated a count, so the page shows no number rather than a guess. A lane whose age is amber has had no transcript turn for longer than its own recent rhythm; that is a fact about the feed, not a verdict on the agent - a lane that reported and is holding, and a lane inside one long command, both look quiet. Red belongs to the page itself: it means the feed has stopped, and nothing else.</p>
 <p class="sub" id="sub">connecting…</p>
 <p id="stale" style="display:none;margin:0 0 14px;padding:8px 10px;border-radius:8px;background:#fdecea;color:#b3261e;font-size:13px;font-weight:600"></p>
 <div id="stallbar">THE FEED HAS STALLED - no new writing has arrived for <span id="stallage">0s</span>. What you see below is old. Do not read the ages as current.</div>
@@ -226,7 +226,7 @@ function render(){
       var lines=(a.lines&&a.lines.length)?a.lines.join('\\n'):'nothing showable in its last line';
       var wroteAt=a.at?new Date(a.at).getTime():null;
       var quiet=(!stalled&&old&&wroteAt);
-      var note=quiet?'<div class="quiet">no transcript turn from this lane for '+ago(quietFor)+'; it usually turns every '+ago((a.period||20)*1000)+' to '+ago((a.maxgap||60)*1000)+', so the line below is its last one</div>':'';
+      var note=quiet?'<div class="quiet">no transcript turn for '+ago(quietFor)+'; this lane usually turns every '+ago((a.period||20)*1000)+' to '+ago((a.maxgap||60)*1000)+'</div>':'';
       return '<div class="agent"><p class="name">'+a.name+'<span class="age'+(old?' old':'')+'">no turn for '+ago(quietFor)+'</span></p>'
         +'<div class="bar"><div class="track"><div class="fill'+(real?'':' unknown')+'" style="width:'+(real?pct:100)+'%"></div></div>'
         +'<span class="pct">'+(real?a.done+' of '+a.total:'unknown')+'</span></div>'
