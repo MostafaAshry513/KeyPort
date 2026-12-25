@@ -71,24 +71,66 @@ def write_png(path, w, h, rows):
                            + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b''))
 
 
+# ---- JUDGING MODE -------------------------------------------------------------------------------------------
+# THE TOOL DECIDES, SO THE TOOL CAN RED. wf_lint's question is the right one: a helper that only prints can never stop a
+# push, and a row whose verdict reads its numbers is a row judged by a tool that cannot fail. These two modes are the two
+# decisions the Arabic rows make, moved here so the exit status carries them:
+#   --judge caret-bar     the pair differs inside the editor rectangle, and the box is a caret: tall and narrow. When a
+#                         no-input control pair is given and it is not static (a blinking caret), the pair across the press
+#                         must instead hold TWO caret positions - wider than the control's box, which sits inside it.
+#   --judge repaint-text  the pair differs, and the box is wider than a caret bar and wider than the control's: a deleted
+#                         letter was repainted, not a caret moving.
+def judge(a, b, rect, mode, control=None):
+    c = diff(a, b, *rect)
+    k = diff(control[0], control[1], *rect) if control else {'diff': 0, 'bbox': None}
+    cb = c['bbox'] or [0, 0, 0, 0]
+    kb = k['bbox'] or [0, 0, 0, 0]
+    if mode == 'caret-bar':
+        if c['diff'] == 0:
+            return 0, ('the editor rectangle was identical in the two frames either side of a press, so the caret was not '
+                       'redrawn even though the status line moved')
+        if k['diff'] == 0:
+            ok = cb[3] >= 15 and cb[2] <= 80
+            return (1 if ok else 0), ('the frames differ in a %dx%d box at %d,%d %s'
+                                      % (cb[2], cb[3], cb[0], cb[1],
+                                         '(a bar: tall and narrow)' if ok else '(not a caret: too wide or too short to be a bar)'))
+        ok = cb[2] > kb[2] and kb[0] >= cb[0] and kb[0] + kb[2] <= cb[0] + cb[2]
+        return (1 if ok else 0), ('the frame is not static - a no-input control pair differs by %d px in a %dx%d box - and '
+                                  'the pair across the press differs by %d px in a %dx%d box, %s'
+                                  % (k['diff'], kb[2], kb[3], c['diff'], cb[2], cb[3],
+                                     'which holds two caret positions' if ok else 'which is not two caret positions'))
+    if c['diff'] == 0:
+        return 0, ('the editor rectangle did not change across the edit, so the change was never repainted')
+    ok = cb[2] > max(80, kb[2])
+    return (1 if ok else 0), ('the editor rectangle changed in a %dx%d box at %d,%d, %s'
+                              % (cb[2], cb[3], cb[0], cb[1],
+                                 'wider than a caret bar and wider than the control (a repainted glyph)'
+                                 if ok else 'which is caret-sized and not a repainted glyph'))
+
+
 def self_test():
     import tempfile, os
     d = tempfile.mkdtemp()
     a = os.path.join(d, 'a.png'); b = os.path.join(d, 'b.png'); c = os.path.join(d, 'c.png')
-    base = [[200] * 24 for _ in range(12)]
-    write_png(a, 8, 12, base)
+    # A CARET IS TALL: 16 rows of a 24-row line box, 3 px wide - the shape the judging mode calls a bar.
+    base = [[200] * 24 for _ in range(24)]
+    write_png(a, 8, 24, base)
     moved = [list(r) for r in base]
-    for y in range(2, 10):
+    for y in range(4, 20):
         for x in (5, 6, 7):                     # a 3-wide bar: 3 bytes per pixel, 8 px per row
             for k in range(3):
                 moved[y][x * 3 + k] = 10
-    write_png(b, 8, 12, moved)
-    write_png(c, 8, 12, base)
-    r1 = diff(a, b, 0, 0, 8, 12)
-    r2 = diff(a, c, 0, 0, 8, 12)
+    write_png(b, 8, 24, moved)
+    write_png(c, 8, 24, base)
+    r1 = diff(a, b, 0, 0, 8, 24)
+    r2 = diff(a, c, 0, 0, 8, 24)
+    ok_cb, why_cb = judge(a, b, (0, 0, 8, 24), 'caret-bar')
+    ok_tx, why_tx = judge(a, b, (0, 0, 8, 24), 'repaint-text')
     cases = [
-        ('a moved caret is counted', r1['diff'] == 24),
-        ('its box is tall and narrow', r1['bbox'] == [5, 2, 3, 8]),
+        ('the judging mode passes a caret-shaped box', ok_cb == 1),
+        ('the judging mode refuses a caret-shaped box as a repainted glyph', ok_tx == 0),
+        ('a moved caret is counted', r1['diff'] == 48),
+        ('its box is tall and narrow', r1['bbox'] == [5, 4, 3, 16]),
         ('an unchanged frame is 0', r2['diff'] == 0 and r2['bbox'] is None),
     ]
     for name, ok in cases:
@@ -101,6 +143,15 @@ def main():
         return self_test()
     a, b = sys.argv[1], sys.argv[2]
     X, Y, W, H = map(int, sys.argv[3:7])
+    if '--judge' in sys.argv:
+        mode = sys.argv[sys.argv.index('--judge') + 1]
+        control = None
+        if '--control' in sys.argv:
+            i = sys.argv.index('--control')
+            control = (sys.argv[i + 1], sys.argv[i + 2])
+        ok, why = judge(a, b, (X, Y, W, H), mode, control)
+        print('%d|%s' % (ok, why))
+        return 0 if ok else 1
     r = diff(a, b, X, Y, W, H)
     if '--json' in sys.argv:
         print(json.dumps(r))
