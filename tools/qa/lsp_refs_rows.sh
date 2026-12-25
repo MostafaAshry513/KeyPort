@@ -31,11 +31,55 @@ ROWS="F14-REFS-CROSS F14-REFS-NONE F14-REFS-ORDER F14-REFS-STAGED F14-REFS-SAME"
 
 # THE READER IS THE PART THAT CAN BE PROVEN WITHOUT A DEVICE, so it is a function of a log file and nothing else, and
 # --selftest drives it on fixtures. A row whose reader has only ever run on a device is a row nobody can check twice.
+# THE CAPTURE IS THE WHOLE LOG, NOT A TAG FILTER. The app writes its op= lines on tag KeyPortLsp (PureLogic.kt:179) and
+# its stage and keymap lines on KeyPort, so `logcat -s KeyPort` showed the second and could not show the first. The first
+# hardware reading of this surface was void for exactly that reason and looked like a product failure. The three legs that
+# work stream every tag to a file and grep it (lsp_typedef_rows.sh:76), and this row now does the same.
+LOG=$OUT/logcat-full.txt
+
+logcap() { # -> the capture's text, or nothing; logcap_why() is the sentence a row says when there is nothing
+  [ -s "$OUT/logcat-full.txt" ] || return 0
+  cat "$OUT/logcat-full.txt"
+}
 refs_line() { # $1 = log text -> the last "op=refs" line, or nothing
   printf '%s\n' "$1" | grep -o 'op=refs[^"]*' | tail -1
 }
-refs_field() { # $1 = the op=refs line, $2 = field name (result|n|files|copies) -> value or nothing
-  printf '%s\n' "$1" | grep -o " $2=[^ ]*" | tail -1 | cut -d= -f2
+refs_field() { # $1 = the op=refs line, $2 = result|line|col|word|n|files|copies -> value or nothing
+  local l=$1 f=$2
+  [ -n "$l" ] || return 0
+  case "$f" in
+    result) printf '%s\n' "$l" | grep -o ' result=[^ ]*' | tail -1 | cut -d= -f2 ;;
+    word)   printf '%s\n' "$l" | grep -o ' word=[^ ]*'   | tail -1 | cut -d= -f2 ;;
+    # THE CARET IS caret0=L:C - 0-based, the pair the server was sent - and not the `l=`/`c=` an earlier reader assumed.
+    line)   printf '%s\n' "$l" | grep -o ' caret0=[0-9]*:' | tail -1 | cut -d= -f2 | tr -d ':' ;;
+    col)    printf '%s\n' "$l" | grep -o ' caret0=[0-9]*:[0-9]*' | tail -1 | cut -d: -f2 ;;
+    # THE COUNTS ARE NESTED IN detail=. The app appends "n=<rows> files=<n> [copies=<n>]" as the detail value, so the line
+    # reads "... detail=n=3 files=2" and a reader that looks for " n=" with a leading space finds nothing.
+    n)      printf '%s\n' "$l" | grep -o 'detail=[^"]*' | grep -o 'n=[0-9]*'      | head -1 | cut -d= -f2 ;;
+    files)  printf '%s\n' "$l" | grep -o 'detail=[^"]*' | grep -o 'files=[0-9]*'  | head -1 | cut -d= -f2 ;;
+    copies) printf '%s\n' "$l" | grep -o 'detail=[^"]*' | grep -o 'copies=[0-9]*' | head -1 | cut -d= -f2 ;;
+  esac
+}
+refs_state() { # $1 = the capture FILE -> nocapture | nosend | noanswer | error | answer
+  # FOUR STATES, FOUR ANSWERS. "the command never sent a request" and "the request was sent and nothing came back" used to
+  # be the same evidence - no line - and every cell abstained identically. The app already names the first: lspPython logs
+  # result=nodoc|noeditor|unsupported|nostart before it stages anything.
+  local file=$1 log line staged
+  # A CAPTURE THAT WAS NEVER WRITTEN IS NOT A REQUEST THAT WAS NEVER SENT. Reading an absent file with a tolerant command
+  # gives empty text, and empty text used to mean nosend - which is a verdict about the product built from a fact about the
+  # harness. The file is tested before anything is read out of it.
+  if [ ! -s "$file" ]; then printf 'nocapture'; return 0; fi
+  log=$(cat "$file")
+  line=$(refs_line "$log")
+  staged=$(grep -c 'lsp.stage wrote' "$file")
+  if [ -z "$line" ]; then
+    if [ "${staged:-0}" -eq 0 ]; then printf 'nosend'; else printf 'noanswer'; fi
+    return 0
+  fi
+  case "$(refs_field "$line" result)" in
+    error) printf 'error' ;;
+    *)     printf 'answer' ;;
+  esac
 }
 judge_cross() { # $1 = op=refs line -> 0 when the answer names more than one file
   local l=$1
@@ -54,7 +98,7 @@ judge_same() { # $1 = op=refs line, $2 = the line the request came from -> 0 for
   local l=$1 want=$2
   [ -n "$l" ] || return 1
   [ "$(refs_field "$l" result)" = ok ] || return 1
-  [ "$(refs_field "$l" l)" = "$want" ] || return 1
+  [ "$(refs_field "$l" line)" = "$want" ] || return 1
   [ "$(refs_field "$l" n)" = 3 ] || return 1
   [ "$(refs_field "$l" files)" = 1 ] || return 1
 }
@@ -70,10 +114,13 @@ judge_order() { # $1 = the list rows as the dump shows them -> 0 when the defini
 selftest() {
   local bad=0 n=0
   _case() { n=$((n+1)); if ! eval "$2"; then bad=$((bad+1)); echo "FAIL $1"; fi; }
-  local L_OK='I/KeyPort: op=refs result=ok l=6 c=5 uri=file:///x/app.py n=3 files=2'
-  local L_EMPTY='I/KeyPort: op=refs result=empty l=3 c=1 uri=file:///x/app.py n=0 files=1'
-  local L_SAME='I/KeyPort: op=refs result=ok l=6 c=5 uri=file:///x/app.py n=3 files=1'
-  local L_COPY='I/KeyPort: op=refs result=ok l=6 c=5 uri=file:///x/app.py n=3 files=2 copies=1'
+  # THE FIXTURES ARE THE APP'S OWN SHAPE: tag KeyPortLsp, caret0=L:C, and the counts nested in detail= (PureLogic.kt:181).
+  local L_OK='I/KeyPortLsp( 4242): op=refs result=ok caret0=6:5 word=greet uri=file:///x/app.py detail=n=3 files=2'
+  local L_EMPTY='I/KeyPortLsp( 4242): op=refs result=empty caret0=3:1 word=- uri=file:///x/app.py detail=n=0 files=1'
+  local L_SAME='I/KeyPortLsp( 4242): op=refs result=ok caret0=12:5 word=helper uri=file:///x/app.py detail=n=3 files=1'
+  local L_COPY='I/KeyPortLsp( 4242): op=refs result=ok caret0=6:5 word=greet uri=file:///x/app.py detail=n=3 files=2 copies=1'
+  local L_ERR='I/KeyPortLsp( 4242): op=refs result=error caret0=6:5 word=greet uri=file:///x/app.py detail=timeout after 15000 ms'
+  local L_STAGE='I/KeyPort ( 4242): lsp.stage wrote path=/data/x/files/lsp/a/app.py bytes=88 dir=true'
   _case 'a cross-file answer passes CROSS'      'judge_cross "$L_OK"'
   _case 'an empty answer fails CROSS'           '! judge_cross "$L_EMPTY"'
   _case 'an answer naming one file fails CROSS' '! judge_cross "$L_SAME"'
@@ -82,14 +129,27 @@ selftest() {
   _case 'a non-empty answer fails NONE'         '! judge_none "$L_OK"'
   _case 'no line at all fails NONE'             '! judge_none ""'
   _case 'a copy is counted'                     '[ "$(refs_field "$L_COPY" copies)" = 1 ]'
+  _case 'the caret is read from caret0'         '[ "$(refs_field "$L_SAME" line)" = 12 ] && [ "$(refs_field "$L_SAME" col)" = 5 ]'
+  _case 'the counts are read from inside detail=' '[ "$(refs_field "$L_OK" n)" = 3 ] && [ "$(refs_field "$L_OK" files)" = 2 ]'
+  local T; T=$(mktemp -d)
+  printf '%s\n' "$L_OK"    > "$T/ok.txt"
+  printf '%s\n' "$L_STAGE" > "$T/stage.txt"
+  printf '%s\n' "$L_ERR"   > "$T/err.txt"
+  printf '%s\n' "$L_STAGE" "$L_OK" > "$T/answer.txt"
+  _case 'an absent capture is nocapture, not nosend' '[ "$(refs_state "$T/missing.txt")" = nocapture ]'
+  _case 'an empty capture is nocapture'         ': > "$T/empty.txt"; [ "$(refs_state "$T/empty.txt")" = nocapture ]'
+  _case 'a staged capture with no op=refs line is noanswer' '[ "$(refs_state "$T/stage.txt")" = noanswer ]'
+  _case 'an error line is error'                '[ "$(refs_state "$T/err.txt")" = error ]'
+  _case 'an ok line is answer'                  '[ "$(refs_state "$T/answer.txt")" = answer ]'
+  rm -rf "$T"
   _case 'a list in document order passes ORDER' 'judge_order "lib.py:1:7
 app.py:6:5
 app.py:9:5"'
   _case 'a list with the call first fails ORDER' '! judge_order "app.py:6:5
 lib.py:1:7"'
   _case 'an empty list fails ORDER'             '! judge_order ""'
-  local L_SAMEONE='I/KeyPort: op=refs result=ok l=12 c=5 uri=file:///x/app.py n=3 files=1'
-  local L_SAMEELSE='I/KeyPort: op=refs result=ok l=6 c=5 uri=file:///x/app.py n=3 files=1'
+  local L_SAMEONE="$L_SAME"
+  local L_SAMEELSE="$L_OK"
   _case 'a same-file answer passes SAME'        'judge_same "$L_SAMEONE" 12'
   _case 'a same-file answer naming two files fails SAME' '! judge_same "$L_OK" 12'
   _case 'an answer from another line fails SAME' '! judge_same "$L_SAMEELSE" 12'
@@ -139,6 +199,15 @@ provenance_or_abstain || exit 2
 # below, which are this script's and win by being defined later.
 . "$(dirname "$0")/lib/dump.inc.sh"      # dump(): what screen.inc.sh reads through
 . "$(dirname "$0")/lib/screen.inc.sh"    # texts()/tapt()/status(): the readers every row uses
+
+# THE CAPTURE STREAMS EVERY TAG. `logcat -s KeyPort` shows the app's stage and keymap lines and cannot show a single op=
+# line, because those go to tag KeyPortLsp (PureLogic.kt:179) - which is why the first hardware reading of this surface
+# reported "no op=refs line" and looked like a product failure. The three legs that work stream to a file and grep it.
+mkdir -p "$OUT" 2>/dev/null || true
+$ADB logcat -c 2>/dev/null || true
+$ADB logcat -v threadtime > "$OUT/logcat-full.txt" 2>/dev/null &
+LOGCAT_PID=$!
+trap 'kill $LOGCAT_PID 2>/dev/null; abstain_the_rest $?' EXIT
 
 # AN INPUT CALL THAT ERRORED IS NOT A KEYSTROKE THAT DID NOTHING: adb's status and its message are both kept, and a
 # refusal stops the leg instead of letting a row judge a screen this run never drove.
@@ -200,21 +269,30 @@ if ! openfile app.py; then
   exit 0
 fi
 
+# A CAPTURE THAT WROTE NOTHING IS NOT A REQUEST THAT WAS NEVER SENT. logcap_why() is the suite's own sentence for this, and
+# the row says it for all five cells instead of judging a request it never saw.
+CAPWHY=$(logcap_why)
+if [ -n "$CAPWHY" ]; then
+  for r in $ROWS; do resn "$r" "the references answer for this cell" "$CAPWHY"; done
+  exit 0
+fi
+
 # THE CARET GOES TO THE FIRST CALL, line 6, column 5 ('greet' in 'x = greet("a")').
 for i in 1 2 3 4 5 6; do key down; done
 for i in 1 2 3 4; do key right; done
 adb_input "shift f12" input keycombination "$(keycode_checked shift)" "$(keycode_checked f12)"   # the app's own Find References chord
 sleep 4
 
-LOG=$($ADB logcat -d -s KeyPort 2>/dev/null)
+LOG=$(logcap)
 LINE=$(refs_line "$LOG")
+STATE1=$(refs_state "$OUT/logcat-full.txt")
 OK1=0; judge_cross "$LINE" && OK1=1
 WHY1=$(first_failure \
-  "the app logged no references answer at all (no 'op=refs' line), so the chord reached no command or the server never answered" "$([ -n "$LINE" ] && echo 1 || echo 0)" \
+  "$(case "$STATE1" in nocapture) echo "the capture file was never written, so nothing about this request was observed - the logcat stream this row starts did not produce a file, and no cell can judge a request it never saw";; nosend) echo "the request was never sent: the app logged no stage line and no op=refs line, so the command stopped before the send (read its own result: $(printf '%s\n' "$LOG" | grep -o 'op=refs result=[a-z]*' | tail -1 || echo none))";; noanswer) echo "the request was sent and no answer was logged: the app staged the file and logged no op=refs line within the window, which is not the same evidence as a request that was never sent";; *) echo "the app logged no references answer at all (no 'op=refs' line)";; esac)" "$([ -n "$LINE" ] && echo 1 || echo 0)" \
   "the answer was not ok (op=refs: '${LINE:-nothing}')" "$([ "$(refs_field "$LINE" result)" = ok ] && echo 1 || echo 0)" \
   "the count was not 3 for a name used three times (op=refs: '${LINE:-nothing}')" "$([ "$(refs_field "$LINE" n)" = 3 ] && echo 1 || echo 0)" \
   "the answer named one file, so the other file was dropped (op=refs: '${LINE:-nothing}')" "$([ "$(refs_field "$LINE" files)" = 2 ] && echo 1 || echo 0)")
-res F14-REFS-CROSS "Find References lists every place the name is used, including the other file: on the call to greet() in app.py the app answered with 3 locations in 2 files (op=refs: '${LINE:-nothing}')" "$OK1" "the app's own op=refs line with its count and file count${WHY1:+; FIRST FAILURE: $WHY1}; f14-refs-call.png"
+res F14-REFS-CROSS "Find References lists every place the name is used, including the other file: on the call to greet() in app.py the app answered with 3 locations in 2 files (op=refs: '${LINE:-nothing}')" "$OK1" "the app's own op=refs line with its count and file count; the request state read from the capture was '${STATE1}' (nosend = the command never staged, noanswer = staged and nothing came back, error = the server failed, answer = a line to judge)${WHY1:+; FIRST FAILURE: $WHY1}; f14-refs-call.png"
 
 # THE LIST'S ORDER, READ FROM THE DRAWING. The first row the list shows must be the definition in lib.py and the last the
 # call in app.py; a build that sorts by nothing, or by the server's own order, fails this and can still pass CROSS.
@@ -232,13 +310,14 @@ openfile lib.py || true
 key down; key right; key right; key right; key right; key right
 adb_input "shift f12" input keycombination "$(keycode_checked shift)" "$(keycode_checked f12)"
 sleep 4
-LINE2=$(refs_line "$($ADB logcat -d -s KeyPort 2>/dev/null | tail -200)")
+LINE2=$(refs_line "$(logcap | tail -200)")
+STATE2=$(refs_state "$OUT/logcat-full.txt")
 OK2=0; judge_none "$LINE2" && OK2=1
 WHY2=$(first_failure \
   "the app logged no references answer for the unused name (no 'op=refs' line after the second chord)" "$([ -n "$LINE2" ] && echo 1 || echo 0)" \
   "the answer was not empty for a name nothing calls (op=refs: '${LINE2:-nothing}')" "$([ "$(refs_field "$LINE2" result)" = empty ] && echo 1 || echo 0)" \
   "the answer carried locations for a name nothing calls (op=refs: '${LINE2:-nothing}')" "$([ "$(refs_field "$LINE2" n)" = 0 ] && echo 1 || echo 0)")
-res F14-REFS-NONE "a name nothing calls answers no references: on greet()'s own definition the app answered empty with 0 locations, where a search that returns everything answers with something" "$OK2" "the app's own op=refs line for the unused name${WHY2:+; FIRST FAILURE: $WHY2}"
+res F14-REFS-NONE "a name nothing calls answers no references: on greet()'s own definition the app answered empty with 0 locations, where a search that returns everything answers with something" "$OK2" "the app's own op=refs line for the unused name; the request state read from the capture was '${STATE2}'${WHY2:+; FIRST FAILURE: $WHY2}"
 
 # THE ORDINARY CASE: A NAME USED ONLY INSIDE ITS OWN DOCUMENT. CROSS needs two files and NONE needs zero, so a reader that
 # walks other files and forgets the open one passes both. helper() is defined once and called twice in app.py and used
@@ -250,7 +329,8 @@ for i in 1 2 3 4 5 6 7 8 9 10 11; do key down; done
 for i in 1 2 3 4; do key right; done
 adb_input "shift f12" input keycombination "$(keycode_checked shift)" "$(keycode_checked f12)"
 sleep 4
-LINE4=$(refs_line "$($ADB logcat -d -s KeyPort 2>/dev/null | tail -200)")
+LINE4=$(refs_line "$(logcap | tail -200)")
+STATE4=$(refs_state "$OUT/logcat-full.txt")
 OK4=0; judge_same "$LINE4" 12 && OK4=1
 WHY4=$(first_failure \
   "the app logged no references answer for the same-file name (no 'op=refs' line after the chord)" "$([ -n "$LINE4" ] && echo 1 || echo 0)" \
@@ -258,7 +338,7 @@ WHY4=$(first_failure \
   "the answer was not ok (op=refs: '${LINE4:-nothing}')" "$([ "$(refs_field "$LINE4" result)" = ok ] && echo 1 || echo 0)" \
   "the count was not 3 for a name defined once and called twice in the same file (op=refs: '${LINE4:-nothing}')" "$([ "$(refs_field "$LINE4" n)" = 3 ] && echo 1 || echo 0)" \
   "the answer named more than one file, so it listed something the name is not used in (op=refs: '${LINE4:-nothing}')" "$([ "$(refs_field "$LINE4" files)" = 1 ] && echo 1 || echo 0)")
-res F14-REFS-SAME "a name used twice inside its own file answers those uses and no other file: on the call to helper() in app.py the app answered 3 locations in 1 file (op=refs: '${LINE4:-nothing}')" "$OK4" "the app's own op=refs line for a same-file name, with the line the request came from${WHY4:+; FIRST FAILURE: $WHY4}"
+res F14-REFS-SAME "a name used twice inside its own file answers those uses and no other file: on the call to helper() in app.py the app answered 3 locations in 1 file (op=refs: '${LINE4:-nothing}')" "$OK4" "the app's own op=refs line for a same-file name, with the line the request came from; the request state read from the capture was '${STATE4}'${WHY4:+; FIRST FAILURE: $WHY4}"
 
 # THE STAGED COPY, AND WHY THIS ROW USUALLY ABSTAINS. The app stages a document under filesDir/lsp/<dir>/ before the
 # server reads it (MainActivity.kt:4781), and a location whose uri is under that root is a copy no tab owns: the list names
