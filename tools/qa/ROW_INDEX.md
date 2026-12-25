@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 635 carry a guard, 291 derived, 344 proximity (54%), and 18 of the proximity rows name the default the row does read. Of the derived rows, 60 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1865 rows below, 1530 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 321 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 638 carry a guard, 292 derived, 346 proximity (54%), and 18 of the proximity rows name the default the row does read. Of the derived rows, 60 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1867 rows below, 1532 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 321 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -981,11 +981,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MB3-CLOSE | qa_touch.sh | 926 | asserting | - | - | F06 |
 | MB3-OPEN | qa_touch.sh | 921 | asserting | - | - | F06 |
 | MC-SCROLL | fold_mc_rows.sh | 256 | asserting | - | - | - |
-| MD-IMG-CONTROL | md_image_rows.sh | 181 | asserting | - | - | F16 |
-| MD-IMG-DRAWN | md_image_rows.sh | 185 | asserting | - | - | F16 |
-| MD-IMG-ESC | md_image_rows.sh | 207 | asserting | - | - | F16 |
-| MD-IMG-FIXTURE | md_image_rows.sh | 123 | asserting | - | MD_B | F16 |
-| MD-IMG-MISSING | md_image_rows.sh | 197 | asserting | - | - | F16 |
+| MD-IMG-CONTROL | md_image_rows.sh | 187 | asserting | - | - | F16 |
+| MD-IMG-DRAWN | md_image_rows.sh | 191 | asserting | - | - | F16 |
+| MD-IMG-ESC | md_image_rows.sh | 226 | asserting | - | SPACE_DEV (proximity) | F16 |
+| MD-IMG-FIXTURE | md_image_rows.sh | 129 | asserting | - | MD_B | F16 |
+| MD-IMG-MISSING | md_image_rows.sh | 216 | asserting | - | SPACE_DEV (proximity) | F16 |
+| MD-IMG-PERCENT | md_image_rows.sh | 198 | manual | - | - | F16 |
+| MD-IMG-PERCENT | md_image_rows.sh | 203 | asserting | - | SPACE_DEV | F16 |
 | MD-LINK-CONTROL | md_link_rows.sh | 89 | asserting | - | DEV_MD (proximity) | F16 |
 | MD-LINK-FIXTURE | md_link_rows.sh | 71 | asserting | - | DEV_MD | F16 |
 | MD-LINK-OPENS | md_link_rows.sh | 97 | asserting | - | - | F16 |
