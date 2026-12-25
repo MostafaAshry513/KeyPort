@@ -5,6 +5,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/text_attrs.inc.sh"   # text_attrs_count: a node count, not a line count
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -23,6 +24,9 @@ txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; slee
 line()  { txt "$1"; key enter; }                                  # type and submit
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+# texts() PRINTS ONE LINE PER NODE'S text ATTRIBUTE - the unit is a NODE, not a line. `| grep -c PATTERN` therefore counts
+# LINES of this stream, and a node whose value holds a newline (a terminal pane's content-desc, a preview, a buffer) puts
+# several lines into it. For "how many NODES carry this", use lib/text_attrs.inc.sh's text_attrs_count instead.
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl+Shift+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
 # v5: on phone widths a file opened from the tree closes the floating tree by itself, so Ctrl+B is a plain
@@ -155,7 +159,7 @@ for i in $(seq 1 12); do
   sleep 0.5
 done
 shot accept-popup-items
-PIR=$(texts pip 2>/dev/null | grep -c -E '^(mro|one|two)$')
+PIR=$(text_attrs_count "$OUT/pip.xml" '^(mro|one|two)$' text 2>/dev/null || echo 0)   # NODES, not lines of the reader's stream
 adb shell input keyevent $(keycode_of escape); sleep 1   # Esc: dismiss without committing, so this row leaves no text behind for the next
 if [ "$POPUP_OK" = 1 ]; then
   res ACCEPT-POPUP-ITEMS "after A. is typed in sp.py a completion popup with members is showing: items>0, a window reporting showing=true with h>0, and the provider's own publish line (the dump is reported only - the popup is its own window, so 0 rows there is not evidence of absence)" 1 "$PI_EV; dump member rows=$PIR; accept-popup-items.png"

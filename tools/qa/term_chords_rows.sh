@@ -9,6 +9,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 APK=$1; OUT=${2:-tc-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/text_attrs.inc.sh"   # text_attrs_count: a node count, not a line count
 . "$(dirname "$0")/lib/row_window.inc.sh"
 . "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the NO-SIGNAL emitter a log-derived row needs when the capture never ran   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
@@ -95,8 +96,8 @@ res TERMCHORD-G "Ctrl+Shift+G with the terminal focused: git palette opens (tc-g
 # TERMCHORD-SETTINGS: Ctrl+, opens settings.json in the editor and the chord never reaches the shell.
 catfile tc3.txt
 ctrl comma; sleep 2; shot tc-settings
-S=$(texts tc-settings-dump | grep -c 'settings\.json')
-res TERMCHORD-SETTINGS "Ctrl+, with the terminal focused: settings.json opens in the editor ($S dump nodes, expect 1+) and the chord does not reach the shell (tc3.txt empty)" $([ "${S:-0}" -ge 1 ] && [ -z "$(rd tc3.txt)" ] && echo 1 || echo 0) "tc-settings.png /sdcard/Download/tc3.txt"
+S=$(text_attrs_count "$OUT/tc-settings-dump.xml" 'settings\.json' text)   # NODES, not lines of the reader's stream
+res TERMCHORD-SETTINGS "Ctrl+, with the terminal focused: settings.json opens in the editor ($S text nodes holding it, expect 1+) and the chord does not reach the shell (tc3.txt empty)" $([ "${S:-0}" -ge 1 ] && [ -z "$(rd tc3.txt)" ] && echo 1 || echo 0) "tc-settings.png /sdcard/Download/tc3.txt"
 ctrl j; sleep 1; ctrl j; sleep 2; endcat            # recover: back to the terminal, end cat
 
 # ===== THE PROOF PAIR FOR "THE CHORD BELONGS TO THE APP OR TO THE SHELL", one row each way ==================

@@ -239,6 +239,38 @@ with open(sys.argv[2], 'w') as f:
 PYX
 }
 
+text_attrs_count() { # xml python-regex [text|both] : how many NODES have a line of that value matching the regex
+  # THE UNIT IS A NODE, NOT A LINE OF OUTPUT. `texts | grep -c PATTERN` counts LINES of the reader's stream, and the two
+  # agree only while no node's value holds a newline - and they do: a terminal pane publishes its whole visible screen in
+  # one node's content-desc, and a preview or an editor buffer publishes a multi-line value the same way. Then one node
+  # contributes many lines, and a row that meant "how many nodes carry this" gets a number about something else. It bites
+  # both ways: an unanchored pattern reads one three-line node as three nodes (a false PASS on a "one or more" test), and
+  # an anchored one cannot match a value embedded in a longer line (a false FAIL).
+  #
+  # This counts each node once when ANY of its lines matches, which is what a row asking "is a node carrying this on
+  # screen" means. The node pattern is the library's quote-aware one, so a value holding '>' parses whole.
+  python3 - "$1" "$2" "${3:-both}" <<'PYX'
+import html, re, sys
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+x = open(sys.argv[1], errors='ignore').read()
+pat = re.compile(sys.argv[2])
+mode = sys.argv[3]
+n = 0
+for m in re.finditer(NODE, x):
+    tag = m.group(0)
+    t = re.search(r'\btext="([^"]*)"', tag)
+    d = re.search(r'\bcontent-desc="([^"]*)"', tag)
+    vals = []
+    if t:
+        vals.append(html.unescape(t.group(1)))
+    if mode != 'text' and d:
+        vals.append(html.unescape(d.group(1)))
+    if any(pat.search(line) for v in vals for line in v.split('\n')):
+        n += 1
+print(n)
+PYX
+}
+
 text_attrs_center() { # xml python-regex : "x y" of the first node whose text or content-desc matches
   python3 - "$1" "$2" <<'PYX'
 import html, re, sys

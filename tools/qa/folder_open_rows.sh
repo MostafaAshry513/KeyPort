@@ -75,6 +75,8 @@ shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 # text="value = 1&#10;", so a row asserting `^value = 1$` counted 0 on a file that had opened with its own bytes (FO-FILE,
 # run on b477395d - plain `grep -c "value = 1"` on the same dump returns 1). An escaped newline is a multi-line value, so
 # the reader that already unescapes every attribute is the one that should answer, and every row keeps a plain assertion.
+# texts() PRINTS ONE LINE PER NODE - the unit is a NODE, not a line. `| grep -c PATTERN` counts LINES of this stream, and a
+# node whose value holds a newline puts several into it. For "how many NODES carry this", use text_attrs_count.
 texts() { dump "$1" >/dev/null; text_attrs_read "$OUT/$1.xml" "$OUT/$1.textsrc.txt" "${2:-text}"; }
 xml_has() { grep -q -- "$2" "$OUT/$1.xml" 2>/dev/null; }
 status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
@@ -338,7 +340,7 @@ elif saf_pick_folder; then
   # difference between this branch and the NO-SIGNAL below it, where the picker never reached a folder at all.
   if tapt fo-open '^a.py$'; then
     sleep 3; dump fo-file >/dev/null; shot fo-file
-    C=$(texts fo-file | grep -c '^value = 1$'); ST=$(status fo-file)
+    C=$(text_attrs_count "$OUT/fo-file.xml" '^value = 1$' text); ST=$(status fo-file)   # NODES: an anchored line count misses a value inside a longer line
     res FO-FILE "the tree row for a.py opens it in the editor with the fixture's own bytes ('value = 1' node: $C; status '${ST:-none}')" \
       $([ "$C" -ge 1 ] && echo 1 || echo 0) "fo-file.xml fo-file.png"
   else
