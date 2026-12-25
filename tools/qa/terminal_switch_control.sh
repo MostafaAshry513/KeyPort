@@ -164,9 +164,25 @@ run_flow() {
   # setup: the folder, by taps
   cshift o; sleep 3
   probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
-  if ! xml_has picker-open 'KpFlow'; then control_tap picker-doc Documents || { blocked picker "the tap on Documents did not land ($PROBE_WHY)"; return 1; }; sleep 1; fi
-  control_tap picker-folder KpFlow || { blocked picker 'the tap on KpFlow did not land'; return 1; }; sleep 1
-  control_tap picker-use 'USE THIS FOLDER' || { blocked picker 'the tap on USE THIS FOLDER did not land'; return 1; }; sleep 2
+  # TWO DIFFERENT FAILURES, TWO DIFFERENT SENTENCES. control_tap returns 1 when no node carries the label exactly and 2
+  # when the screen could not be read, and the old guard said "the tap did not land" for both with $PROBE_WHY appended -
+  # which is empty on the first path, because the probe SUCCEEDED there. Measured on 2026-12-25: TSW-BEFORE abstained with
+  # "the tap on Documents did not land" and no reason after it, and the ledger could not say whether the picker held no
+  # such row or held a row this reader could not match. Those need different fixes, so they get different sentences, and
+  # the first one carries what the picker did show.
+  picker_tap() { # dump, label -> 0 tapped, 1 the sentence and the labels it did hold, 2 the screen was unreadable
+    control_tap "$1" "$2"; local rc=$?
+    [ "$rc" = 0 ] && return 0
+    if [ "$rc" = 1 ]; then
+      blocked picker "no node on the picker carries the label '$2' exactly; the dump holds: $(grep -o 'text="[^"]*"' "$OUT/$1.xml" 2>/dev/null | sed 's/text="//; s/"$//' | grep -v '^$' | head -12 | tr '\n' '|')"
+    else
+      blocked picker "the screen could not be read before the tap on '$2': ${PROBE_WHY:-no reason}"
+    fi
+    return 1
+  }
+  if ! xml_has picker-open 'KpFlow'; then picker_tap picker-doc Documents || return 1; sleep 1; fi
+  picker_tap picker-folder KpFlow || return 1; sleep 1
+  picker_tap picker-use 'USE THIS FOLDER' || return 1; sleep 2
   probe picker-confirm || { blocked picker-confirm "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
   if xml_has picker-confirm 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
 
