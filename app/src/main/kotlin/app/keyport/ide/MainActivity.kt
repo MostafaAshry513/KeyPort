@@ -5311,10 +5311,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             when {
                 here.isNotEmpty() -> { lspSay("def", "ok", l, c, uri, text, "at=" + (here[0].range.start.line + 1) + ":" + (here[0].range.start.character + 1)); jumpTo(here[0].range) }
                 locs.isNotEmpty() && RemoteLangs.pathFromUri(locs[0].uri) != null && docs.getOrNull(active)?.remote != null -> {
-                    lspSay("def", "ok", l, c, uri, text, "file=" + LspFeatures.refLabel(locs[0].uri, locs.map { it.uri }))
+                    lspSay("def", "ok", l, c, uri, text, "file=" + refLabel(locs[0].uri, locs.map { it.uri }))
                     openRemote(RemoteLangs.pathFromUri(locs[0].uri)!!, locs[0].range.start.line + 1)
                 }
-                locs.isNotEmpty() -> { val name = LspFeatures.refLabel(locs[0].uri, locs.map { it.uri }); lspSay("def", "elsewhere", l, c, uri, text, "file=" + name + ":" + (locs[0].range.start.line + 1)); toast("Defined outside this file: " + name + ":" + (locs[0].range.start.line + 1)) }
+                locs.isNotEmpty() -> { val name = refLabel(locs[0].uri, locs.map { it.uri }); lspSay("def", "elsewhere", l, c, uri, text, "file=" + name + ":" + (locs[0].range.start.line + 1)); toast("Defined outside this file: " + name + ":" + (locs[0].range.start.line + 1)) }
                 else -> { lspSay("def", "empty", l, c, uri, text); sayNoAnswer(cl, doc, uri, "lsp.nodef", "No definition found") }
             }
         }
@@ -5334,7 +5334,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             when {
                 here.isNotEmpty() -> { lspSay("typedef", "ok", l, c, uri, text, "at=" + (here[0].range.start.line + 1) + ":" + (here[0].range.start.character + 1)); jumpTo(here[0].range) }
                 locs.isNotEmpty() && RemoteLangs.pathFromUri(locs[0].uri) != null && docs.getOrNull(active)?.remote != null -> {
-                    lspSay("typedef", "ok", l, c, uri, text, "file=" + LspFeatures.refLabel(locs[0].uri, locs.map { it.uri }))
+                    lspSay("typedef", "ok", l, c, uri, text, "file=" + refLabel(locs[0].uri, locs.map { it.uri }))
                     openRemote(RemoteLangs.pathFromUri(locs[0].uri)!!, locs[0].range.start.line + 1)
                 }
                 // AN ANSWER THAT POINTS SOMEWHERE ELSE IS STILL AN ANSWER, AND IT IS SAID ON THE STATUS LINE. This branch
@@ -5346,7 +5346,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 locs.isNotEmpty() -> {
                     // NAMED SO THE SENTENCE IS NOT AMBIGUOUS: the shortest unique tail of the target's path, which is
                     // the bare file name for every ordinary project and two segments when two files share a name.
-                    val name = LspFeatures.refLabel(locs[0].uri, locs.map { it.uri })
+                    val name = refLabel(locs[0].uri, locs.map { it.uri })
                     val lineNo = locs[0].range.start.line + 1
                     lspSay("typedef", "elsewhere", l, c, uri, text, "file=" + name + ":" + lineNo)
                     say("lsp.typedef", "Type defined outside this file: " + name + ":" + lineNo)

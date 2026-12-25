@@ -17,8 +17,8 @@ class LspDefLabelTest {
     @Test
     fun aUniqueNameIsTheBareFileName() {
         val uris = listOf("file:///sdcard/Documents/kpproj/app.py", "file:///sdcard/Documents/kpproj/lib.py")
-        assertEquals("lib.py", LspFeatures.refLabel(uris[1], uris))
-        assertEquals("app.py", LspFeatures.refLabel(uris[0], uris))
+        assertEquals("lib.py", refLabel(uris[1], uris))
+        assertEquals("app.py", refLabel(uris[0], uris))
     }
 
     /** Two files of the same name, in different directories: the answer has to say which. */
@@ -28,8 +28,8 @@ class LspDefLabelTest {
             "file:///sdcard/Documents/kpproj/pkg1/util.py",
             "file:///sdcard/Documents/kpproj/pkg2/util.py",
         )
-        assertEquals("pkg1/util.py", LspFeatures.refLabel(uris[0], uris))
-        assertEquals("pkg2/util.py", LspFeatures.refLabel(uris[1], uris))
+        assertEquals("pkg1/util.py", refLabel(uris[0], uris))
+        assertEquals("pkg2/util.py", refLabel(uris[1], uris))
     }
 
     /** Three, where two still collide at two segments: only those two grow, the third keeps its short name. */
@@ -40,16 +40,16 @@ class LspDefLabelTest {
             "file:///sdcard/p2/deep/__init__.py",
             "file:///sdcard/p3/other/__init__.py",
         )
-        assertEquals("p1/deep/__init__.py", LspFeatures.refLabel(uris[0], uris))
-        assertEquals("p2/deep/__init__.py", LspFeatures.refLabel(uris[1], uris))
-        assertEquals("other/__init__.py", LspFeatures.refLabel(uris[2], uris))
+        assertEquals("p1/deep/__init__.py", refLabel(uris[0], uris))
+        assertEquals("p2/deep/__init__.py", refLabel(uris[1], uris))
+        assertEquals("other/__init__.py", refLabel(uris[2], uris))
     }
 
     /** One location is its own population, so it needs no directory to be unambiguous. */
     @Test
     fun aSingleAnswerKeepsTheBareFileName() {
         val uris = listOf("file:///sdcard/Documents/kpproj/app.py")
-        assertEquals("app.py", LspFeatures.refLabel(uris[0], uris))
+        assertEquals("app.py", refLabel(uris[0], uris))
     }
 
     /**
@@ -60,7 +60,7 @@ class LspDefLabelTest {
     @Test
     fun theSameFileTwiceIsStillTheBareFileName() {
         val u = "file:///sdcard/Documents/kpproj/app.py"
-        assertEquals("app.py", LspFeatures.refLabel(u, listOf(u, u)))
+        assertEquals("app.py", refLabel(u, listOf(u, u)))
     }
 
     /** The uri scheme is not a path segment, so a name built from the path never reads "file:/sdcard/...". */
@@ -68,7 +68,7 @@ class LspDefLabelTest {
     fun theSchemeIsNotPartOfTheName() {
         val a = "file:///sdcard/a/app.py"
         val b = "file:///sdcard/b/app.py"
-        assertEquals("a/app.py", LspFeatures.refLabel(a, listOf(a, b)))
-        assertEquals("b/app.py", LspFeatures.refLabel(b, listOf(a, b)))
+        assertEquals("a/app.py", refLabel(a, listOf(a, b)))
+        assertEquals("b/app.py", refLabel(b, listOf(a, b)))
     }
 }
