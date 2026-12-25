@@ -63,6 +63,7 @@ class PythonLanguage(
          * answer, a cancelled request - looks identical from there.
          */
         fun log(s: String) { android.util.Log.i("KeyPort", "py-complete $s") }
+
     }
 
     override fun requireAutoComplete(
@@ -115,7 +116,14 @@ class PythonLanguage(
             // prefix matches, and with an empty prefix that is the whole pack; when it threw, the catch below sent the
             // request to the base language and 41 members that had already arrived were never published at all. The plan
             // is now optional: without it every member is published and no snippet is.
-            val plan = runCatching {
+            // A DOT IS NOT A PREFIX. computePrefix walks back over identifier characters, and '.' is not one, so after
+            // `os.` the prefix is empty - and an empty prefix matches EVERY snippet in the pack. Measured on d86b2c24:
+            // typing `o`, `s`, `.` logged jedi items=6, items=1, items=0, and the popup that should have carried the
+            // object's members carried 12 snippets instead. A member access therefore gets no snippet rows: the popup
+            // carries what the engine answered. An explicit completion with nothing typed still gets the pack, which is
+            // the case that makes an empty prefix legitimate.
+            val memberAccess = position.column > 0 && ls + position.column - 1 < full.length && full[ls + position.column - 1] == '.'
+            val plan = if (!snippetsAllowedFor(memberAccess)) null else runCatching {
                 SnippetEngine.publishPlan(prefix.toString(), Snippets.languageForFile(filePath ?: ""), items.map { it[0].toString() })
             }.getOrElse {
                 log("snippets=plan-failed:${it.javaClass.simpleName} message='${it.message?.take(160)}' at=${it.stackTrace.firstOrNull { f -> !f.className.contains("regex") && !f.className.contains("icu") && f.lineNumber > 0 }?.let { f -> f.className.substringAfterLast('.') + ":" + f.lineNumber }} prefix='$prefix'")
@@ -152,3 +160,11 @@ class PythonLanguage(
     }
 
 }
+
+/**
+ * Whether the snippet pack may be offered beside the engine's answer. A member access (`os.`, where the caret sits right
+ * after a dot) gets no snippets at all - the pack is a list of statement bodies, not of members, and the prefix there is
+ * empty, which matched all of them. Everything else keeps the old behaviour, including an explicit completion with
+ * nothing typed, which is exactly when the whole pack is the useful answer. Top-level and pure, so a JVM test can hold it.
+ */
+internal fun snippetsAllowedFor(memberAccess: Boolean): Boolean = !memberAccess

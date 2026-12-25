@@ -1,6 +1,7 @@
 package app.keyport.ide
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -21,6 +22,15 @@ class SnippetPublishTest {
 
     private fun rows(prefix: String, lang: String, words: List<String> = emptyList(), max: Int = 50) =
         SnippetEngine.completionRows(prefix, lang, words, max)
+
+    @Test fun aMemberAccessGetsNoSnippetsAndEverythingElseStillDoes() {
+        // MEASURED ON A DEVICE (d86b2c24): typing `o`, `s`, `.` logged jedi items=6, items=1, items=0, and the popup
+        // that should have carried the object's members carried 12 snippets instead - computePrefix stops at the '.',
+        // so the prefix was empty and an empty prefix matches the whole pack. A dot asks for members, not bodies.
+        assertFalse(snippetsAllowedFor(true))
+        // and the case that makes an empty prefix legitimate is untouched: an explicit completion with nothing typed.
+        assertTrue(snippetsAllowedFor(false))
+    }
 
     @Test fun everyRowReturnedIsASnippetRow() {
         val r = rows("if", "shell", listOf("ifconfig", "IFS", "if"))
