@@ -24,6 +24,37 @@ anywhere else. Each line is something that actually happened, not a precaution.
 - Same rule for any patch whose own text says "land with or after X": if X leaves the generator unable to run,
   the pair is one commit.
 
+## A tables commit cannot be rebased through a series, only regenerated at the tip
+
+Measured on 2026-12-25 with the references series (seven commits on 4854dd38): `git am --3way` applied the first four and
+then failed at 0005, the commit that carried the regenerated tables. The hunks were not wrong - they had been generated at
+the FINAL tree, where the rows below them had moved, so they could not apply to the intermediate tree the series builds on
+the way there. Nothing in the failure says that; it reads like a conflict in generated content, which is the shape this
+file already warns about at the top.
+
+The rule that follows, and it is cheaper than the diagnosis: KEEP THE GENERATED TABLES OUT OF EVERY COMMIT IN A SERIES
+EXCEPT ONE AT THE TIP, and regenerate there. A series that moves row coordinates in commit 3 and lands its tables in
+commit 3 cannot be applied by anyone else; the same series with its tables in one final commit applies with `git am` and
+regenerates once.
+
+Two details that cost a round each:
+- Taking a patch's ROW_INDEX/FEATURE_COVERAGE/GATE/QA_MATRIX counts from an earlier tip is not a fix: those files were
+  generated for that tree's coordinates, and `derived_tables.sh --check` names them stale on the new one.
+- When `derived_tables.sh --stage` refuses, read the generator it names rather than the table. On 4854dd38 it refused
+  because `matrix_counts.py --emit` would not bless three ids another lane had added to `folder_open_rows.sh` without
+  naming them in a feature row - the table was the messenger.
+
+## QA_MATRIX.md is half hand-written: keep the counts, re-apply the clauses
+
+Measured on 2026-12-25, and it is the reverse of the rule above. Taking the head's copy of QA_MATRIX.md to avoid a conflict
+in the generated counts block also takes the head's CHECKS CELLS - and those are hand-written. A series that does it drops
+another lane's clause while keeping its ids, and `matrix_counts.py --emit` then refuses with "folder_open_rows.sh:
+unlisted 0 -> 3", which reads like a defect in the other lane's rows.
+
+So: take the head's COUNTS BLOCK, and re-apply every clause your patch adds to a Checks cell. The file is not one artefact.
+A quick test before you regenerate: grep for an id another lane added recently and it should be in your tree; if it is not,
+you took the head's copy wholesale.
+
 ## Cherry-picking
 
 - From a LOCAL commit, `--author` is required: the original author is preserved and the push refuses.
