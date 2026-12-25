@@ -101,6 +101,7 @@ trap 'abstain_the_rest $?' EXIT
 stamp_provenance || true
 anr_suppress "$OUT" setup || true
 . "$(dirname "$0")/lib/ready.inc.sh"       # fresh(): the cold start, in the one place that owns it
+. "$(dirname "$0")/lib/openfile.inc.sh"   # openfile(): picker -> USE THIS FOLDER -> ALLOW -> the file in the app sidebar
 . "$(dirname "$0")/lib/keycodes.inc.sh"      # keycode_of: the one map. Without this line the helpers below called a function that did not exist and the leg died on its first chord.
 $ADB wait-for-device
 $ADB logcat -c
@@ -362,16 +363,22 @@ $ADB shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
 $ADB shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1
 AFG=$($ADB shell appops get $PKG MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r' | grep -c 'MANAGE_EXTERNAL_STORAGE: allow')
 
-OPENED=0
+# THE OPEN IS THE LIBRARY'S. This leg was written before lib/openfile.inc.sh existed - it is not wrong, it is older than the
+# one way of opening a document - so it carried the picker sequence itself and then guessed from the dump whether the
+# project had loaded. The picker fix that landed as cee34b9a lives in the library, so a leg with its own copy drives an
+# older app and abstains forever, which is what the box measured on the other two legs. openfile() runs the proven
+# sequence, taps app.py in the app's own sidebar, and returns 0 only when the app logged file.open name=app.py.
+# THE INPUT-CALL FAULT IN THIS LEG IS NOT TOUCHED HERE: its 'right' exits 255 on a map that had lost the arm, and the
+# arrows patch restores right 22 and makes the resolver refuse an unknown name instead.
+TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
+OPENED=0; OPEN_WHY=""
 [ "$COLD" = 0 ] && for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 3; done
-  tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
-  tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 4
-  texts openchk >/dev/null 2>&1
-  grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && { OPENED=1; break; }
+  openfile 'app\.py' kpproj && { OPENED=1; break; }
+  OPEN_WHY=${OPENFILE_WHY:-"the open of app.py returned non-zero and gave no reason"}
+  for k in 1 2 3; do tapt "anrw$try$k" '^Wait$' || break; sleep 3; done
 done
 if [ "$COLD" = 1 ] || [ "$OPENED" = 0 ]; then
-  WHY="the project folder never opened through the picker after three tries (openchk.xml), so no file could be renamed (MANAGE_EXTERNAL_STORAGE read back as ${AFG:-unreadable}, 1 = granted)"
+  WHY="app.py was not opened through the library every other leg opens with, so no file could be renamed: ${OPEN_WHY:-the app never reached the editor} (MANAGE_EXTERNAL_STORAGE read back as ${AFG:-unreadable}, 1 = granted)"
   [ "$COLD" = 1 ] && WHY="the app never reached the editor, so nothing below was measured: $FRESH_FAILED"
   resn_sel F14-RENAME-CROSS "renaming a call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone" "$WHY"
   resn_sel F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all" "$WHY"
@@ -385,8 +392,10 @@ if want F14-RENAME-CROSS; then
 clear_hot F14-RENAME-CROSS app.py
 # The caret goes to the call site in app.py (line 3, 'print(greet())': Home then six Rights puts it on the 'g' of
 # greet), and F2 is textDocument/rename. The rename is answered for lib.py too, and this row reads lib.py's bytes.
-TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
-tapt f '^ *app\.py$'; sleep 5; shot f14-cross-open
+# THE FILE IS ALREADY OPEN: openfile() returned 0 only after the app logged file.open name=app.py, and TABFO was read
+# before that open, so tab_is below still waits on a line this open produced. A second tap here would have been a second
+# open of the same document, which logs a file.open line for it and says "opened" with no open having happened.
+sleep 2; shot f14-cross-open
 TABWHY=$(tab_is tabchk-app1 app.py 'from lib import greet' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened app.py: ${TABWHY} - so nothing below was measured"
