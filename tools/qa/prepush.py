@@ -598,8 +598,16 @@ def self_test():
     # THE PASS LOCK, IN BOTH DIRECTIONS: a live pass refuses a second one, and a dead one is cleared rather than wedging the
     # next push forever. A lock nobody can see go red is the same defect class as a check nobody can see go red.
     lock = _lock_path()
-    was = os.path.exists(lock)
-    saved = open(lock).read() if was else None
+    # WHAT THIS BOX HAD, put back at the very end whatever the cases do.
+    original = open(lock).read() if os.path.exists(lock) else None
+    # AND A SEEDED LOCK, SO THE RESTORE PATH RUNS ON EVERY BOX. The restore only happened when a lock file was already
+    # there, so on a clean box the block took the unlink path and the `saved is not None` comparison below decided
+    # nothing - which is why flipping it changed no observable. Seeding makes both the branch and its outcome part of
+    # the test, and the outcome is asserted below instead of being left to the next reader.
+    seeded = '777777 seeded-by-the-self-test here\n'
+    with open(lock, 'w') as fh:
+        fh.write(seeded)
+    was, saved = True, seeded
     try:
         with open(lock, 'w') as fh:
             fh.write('%d %s %s\n' % (os.getpid(), 'now', 'here'))
@@ -637,6 +645,16 @@ def self_test():
                 fh.write(saved)
         elif os.path.exists(lock):
             os.unlink(lock)
+    # THE OUTCOME, NOT THE BRANCH: a pass that found a lock and overwrote it puts the record back. Deleting it instead
+    # would let a concurrent push start while the first is still running, which is the wedging this lock exists to stop.
+    cases.append((os.path.exists(lock) and open(lock).read() == seeded,
+                  'the lock a pass found and overwrote is restored as it was, not deleted'))
+    if original is None:
+        if os.path.exists(lock):
+            os.unlink(lock)
+    else:
+        with open(lock, 'w') as fh:
+            fh.write(original)
     # THE SUMMARY IS THE THING THAT REPLACED READING A CHECK'S OUTPUT, so it is held to both directions here: a green
     # run exits 0, a single red exits non-zero and names the subject. A summary that cannot red is the defect it fixes.
     import io as _io
