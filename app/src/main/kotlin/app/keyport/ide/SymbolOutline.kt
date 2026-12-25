@@ -75,7 +75,7 @@ object SymbolOutline {
             "sh", "bash", "zsh" -> "shell"; "sql" -> "sql"
             "py", "pyi", "pyw" -> "python"; "rb" -> "ruby"
             "md", "markdown" -> "markdown"; "yaml", "yml" -> "yaml"; "toml" -> "toml"
-            "ini", "cfg", "conf", "env" -> "ini"
+            "ini", "cfg", "conf", "env", "service" -> "ini"
             "json", "jsonc" -> "json"
             else -> null
         }

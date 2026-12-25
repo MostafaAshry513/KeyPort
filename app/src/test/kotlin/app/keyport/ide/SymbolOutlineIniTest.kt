@@ -43,6 +43,10 @@ class SymbolOutlineIniTest {
         assertEquals(listOf("key"), SymbolOutline.extract(text, "app.cfg").map { it.name })
         assertEquals(listOf("key"), SymbolOutline.extract(text, "app.conf").map { it.name })
         assertEquals(listOf("key"), SymbolOutline.extract(text, "config.env").map { it.name })
+        // A systemd unit is INI and the colouring already says so (Syntax.scopeFor maps .service to source.toml), so the
+        // outline has to agree with the colouring or the file is coloured with an empty breadcrumb.
+        assertEquals(listOf("Unit", "Description", "Service", "ExecStart"), SymbolOutline.extract(
+            "[Unit]\nDescription=x\n[Service]\nExecStart=/bin/true\n", "app.service").map { it.name })
     }
 
     @Test fun aRealTomlFileStillListsTablesAndNotKeys() {
