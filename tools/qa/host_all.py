@@ -139,6 +139,11 @@ CHECKS = [
     # tree verdict is the two things that made the refusal invisible: the gate step still calls it, and REFUSED is still
     # not a verdict anything counts.
     ('row gate refusal wiring', [PY, 'tools/qa/row_gate_refusal.py', '--judge-wiring'], {}),
+    # A LIB SOURCED BELOW THE CALL THAT NEEDS IT IS A GUARD THAT LOOKS INSTALLED AND DOES NOTHING. bash answers 127,
+    # `guard ... && exit 0` does not fire on 127, and the file is valid shell, so bash -n cannot see it. Found on the
+    # device guard's first cut in land_keyboard_flow.sh.
+    ('sourced before called', [PY, 'tools/qa/sourced_before_call.py'], {}),
+    ('sourced before called self-test', [PY, 'tools/qa/sourced_before_call.py', '--self-test'], {}),
     # AN EXIT STATUS IS THE VERDICT; A PIPELINE'S LAST COMMAND'S STATUS IS NOT. A check was reported as passing on a
     # tree where it exits 1, because the status came from `... | tail -2; echo rc=$?` - tail's status. The same shape
     # one line up is a workflow step that pipes a check and then decides on the step. This reds on the two shapes that
