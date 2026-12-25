@@ -33,14 +33,10 @@ keycode_of() { # final key of a chord -> the keyevent code, or nothing
     # THE FIVE THE FIRST MAP COULD NOT SEND, from the real table: ctrl+/ ctrl+` ctrl++ ctrl+- ctrl+, and the two arrows.
     # A chord this map cannot send is a refusal, and the generator's chord strings are KeyChord.toString()'s - ctrl+plus
     # arrives as ctrl++ and its final key is '+'.
+    shift) printf '59' ;;   # KEYCODE_SHIFT_LEFT, the modifier a chord is written with
+    ctrl) printf '113' ;;   # KEYCODE_CTRL_LEFT, the other one
     up) printf '19' ;;
     down) printf '20' ;;
-    # THE CARET-MOVEMENT KEYS, because two rows drive the caret with them and spelled the numbers themselves:
-    # lsp_typedef_rows.sh and lsp_highlight_rows.sh wrote K[home]=122, K[right]=22, K[left]=21 beside this map. A name
-    # this map cannot answer is a refusal, so the names go in the map rather than beside it.
-    home) printf '122' ;;   # KEYCODE_MOVE_HOME, the line start - NOT KEYCODE_HOME (3), which leaves the app
-    left) printf '21' ;;
-    right) printf '22' ;;
     slash) printf '76' ;;
     grave|backtick) printf '68' ;;
     minus) printf '69' ;;

@@ -141,6 +141,9 @@ adb_input() {
       exit 2 ;;
   esac
 }
+# row_cells.inc.sh calls alive() when it closes a row window, and this driver defines it the way every other
+# row script does: the app is alive when its pid is there.
+alive() { $ADB shell pidof $PKG >/dev/null 2>&1; }
 ctrl()  { local k; k=$(keycode_of "$1") || { echo "harness: ctrl() cannot resolve '$1'" >&2; exit 2; }; adb_input "ctrl $1" input keycombination 113 "$k"; sleep 1; }
 cshift(){ local k; k=$(keycode_of "$1") || { echo "harness: cshift() cannot resolve '$1'" >&2; exit 2; }; adb_input "cshift $1" input keycombination 113 59 "$k"; sleep 1; }
 key()   { local k; k=$(keycode_of "$1") || { echo "harness: key() cannot resolve '$1'" >&2; exit 2; }; adb_input "key $1" input keyevent "$k"; sleep 0.6; }
@@ -179,7 +182,7 @@ fi
 # THE CARET GOES TO THE FIRST CALL, line 6, column 5 ('greet' in 'x = greet("a")').
 for i in 1 2 3 4 5 6; do key down; done
 for i in 1 2 3 4; do key right; done
-adb_input "shift f12" input keycombination 59 142   # KEYCODE_F12 with shift: the app's own Find References chord
+adb_input "shift f12" input keycombination "$(keycode_of shift)" "$(keycode_of f12)"   # the app's own Find References chord
 sleep 4
 
 LOG=$($ADB logcat -d -s KeyPort 2>/dev/null)
@@ -202,11 +205,11 @@ res F14-REFS-ORDER "the references list is in document order: the definition in 
 # THE NEGATIVE CONTROL. Back to the definition of a function nothing calls: the correct answer is no references at all,
 # and a build whose search returns everything answers with something.
 key escape; sleep 1
-adb_input "ctrl o" input keycombination 113 43   # the palette, to reopen at the definition's file
+adb_input "ctrl o" input keycombination "$(keycode_of ctrl)" "$(keycode_of o)"   # the palette, to reopen at the definition's file
 sleep 2
 openfile lib.py || true
 key down; key right; key right; key right; key right; key right
-adb_input "shift f12" input keycombination 59 142
+adb_input "shift f12" input keycombination "$(keycode_of shift)" "$(keycode_of f12)"
 sleep 4
 LINE2=$(refs_line "$($ADB logcat -d -s KeyPort 2>/dev/null | tail -200)")
 OK2=0; judge_none "$LINE2" && OK2=1
