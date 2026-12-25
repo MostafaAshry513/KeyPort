@@ -82,6 +82,16 @@ class MultiAuditTest {
         assertEquals("ab", MultiOps.apply(text, MultiOps.deleteForward(text, listOf(Sel(1, 1)))).first)
     }
 
+    @Test fun aSwallowedDrawingFailureIsSaidOncePerSite() {
+        // Drawing runs on every repaint, so a permanent failure must not write a line per frame. The rule is the gate the
+        // logger reads: first time true, every later time false, and a different site is its own first time.
+        assertTrue(KpEditor.firstDrawFailure("extra caret"))
+        assertFalse(KpEditor.firstDrawFailure("extra caret"))
+        assertFalse(KpEditor.firstDrawFailure("extra caret"))
+        assertTrue(KpEditor.firstDrawFailure("extra selection"))
+        assertFalse(KpEditor.firstDrawFailure("extra selection"))
+    }
+
     @Test fun theArrowStepIsTheCallersWhenItGivesOne() {
         val text = "abcd"
         // The editor passes a step that moves VISUALLY on a line carrying right-to-left text. MultiOps stays pure: it

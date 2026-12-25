@@ -434,6 +434,17 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
      * QA row GIT-WRAP-PERF-ABS reads these lines (tools/qa/split_rows.sh); a release build never logs.
      */
     private val perfLog = (ctx.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
+    companion object {
+        /**
+         * Sites whose drawing failure has already been reported. Process-wide on purpose: "once per session" is what the
+         * reader wants, not once per editor instance, and it keeps the rule testable without constructing an editor.
+         */
+        private val drawFailureSites = java.util.HashSet<String>()
+
+        /** True the first time a drawing site fails, false every time after it. Drawing runs on every repaint. */
+        internal fun firstDrawFailure(site: String): Boolean = drawFailureSites.add(site)
+    }
     private var dmMaxMs = 0L
     private var dmFrames = 0
     private val gmAdd = Paint().apply { color = 0xFF3FB950.toInt(); style = Paint.Style.FILL }
@@ -830,7 +841,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                 chipRects.add(Pair(RectF(x, top, x + w, top + rh), r.startLine))
                 canvas.drawRoundRect(x, top + rh * 0.15f, x + w, top + rh * 0.85f, rh * 0.2f, rh * 0.2f, foldPaint)
                 canvas.drawText(label, x + w / 2f, top + rh * 0.62f, foldText)
-            } catch (_: Exception) { }
+            } catch (t: Exception) { noteDrawFailure("fold chip", t) }
         }
     }
 
@@ -878,6 +889,18 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         }
     }
 
+    /**
+     * True the first time a drawing site fails, false every time after it. Drawing runs on every repaint, so a permanent
+     * failure on one line would otherwise write a line per frame; the caller logs only when this says yes. Pure and
+     * internal so the rule itself can be tested on the JVM without an Android log.
+     */
+
+    /** A drawing failure that is swallowed anyway, said once: which site, and what threw, without a stack trace. */
+    private fun noteDrawFailure(site: String, t: Throwable) {
+        if (!firstDrawFailure(site)) return
+        android.util.Log.w("KeyPort", "draw: $site failed and was swallowed (" + t.javaClass.simpleName + ": " + t.message + ") - this site will not be logged again this session")
+    }
+
     private fun drawExtras(canvas: Canvas) {
         if (extras.isEmpty()) return
         val rh = rowHeight.toFloat()
@@ -917,7 +940,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                                     canvas.drawRect(fx + xl, top, fx + xr, top + rh, selPaint)
                                     true
                                 }
-                            } catch (_: Exception) { }
+                            } catch (t: Exception) { noteDrawFailure("extra selection", t) }
                         }
                         val y = yEnd
                         if (ln != b.line) { val xe = getCharOffsetX(ln, lineLen); canvas.drawRect(xe, y - rh, xe + rh * 0.4f, y, selPaint) }
@@ -927,7 +950,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                 val x = getCharOffsetX(h.line, h.column)
                 val y = getCharOffsetY(h.line, h.column)
                 canvas.drawRect(x, y - rh, x + 3f, y, caretPaint)
-            } catch (_: Exception) { }
+            } catch (t: Exception) { noteDrawFailure("extra caret", t) }
         }
     }
 }
