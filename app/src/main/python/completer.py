@@ -48,6 +48,29 @@ def _clamp(source, line, column):
     return ln, col
 
 
+def _script(source, path, root):
+    """A jedi Script for this buffer, asked in the project the file lives in when the app can name one.
+
+    ONE CONSTRUCTION, BECAUSE THERE ARE TWO QUESTIONS. complete() and signature() ask jedi about the same buffer at the
+    same position, and only complete() was given the root: measured on jedi 0.19.2, in /tmp/proj/sub/app.py with
+    `import mymodule` and mymodule.py at /tmp/proj, get_signatures answered 0 signatures without the project and
+    ['greet(name, punct="!")'] with it, while complete answered 0 and 6 items the same way. The signature bar was
+    empty in exactly the files where the popup worked, and nothing said so - an empty bar reads as "not inside a call".
+    """
+    project = None
+    if root:
+        try:
+            project = jedi.Project(root)
+        except Exception:
+            project = None
+    # project=None IS NOT THE SAME AS OMITTING IT: passing it disables the inference jedi does from the path and the
+    # working directory, and the popup emptied - measured, `os.pa` answered 32 items without the keyword and 0 with
+    # project=None. The keyword is passed only when there is a root to pass.
+    if project is None:
+        return jedi.Script(source, path=path or None)
+    return jedi.Script(source, path=path or None, project=project)
+
+
 def complete(source, line, column, path, fuzzy=False, root=None):
     """line is 1-based, column is 0-based. Returns a list of (name, type, description).
 
@@ -62,19 +85,7 @@ def complete(source, line, column, path, fuzzy=False, root=None):
     root rather than its own directory, which is why this is a project and not a path.
     """
     line, column = _clamp(source, line, column)
-    project = None
-    if root:
-        try:
-            project = jedi.Project(root)
-        except Exception:
-            project = None
-    # project=None IS NOT THE SAME AS OMITTING IT: passing it disables the inference jedi does from the path and the
-    # working directory, and the popup emptied - measured, `os.pa` answered 32 items without the keyword and 0 with
-    # project=None. The keyword is passed only when there is a root to pass.
-    if project is None:
-        script = jedi.Script(source, path=path or None)
-    else:
-        script = jedi.Script(source, path=path or None, project=project)
+    script = _script(source, path, root)
     out = []
     for c in script.complete(line, column, fuzzy=fuzzy)[:80]:
         out.append((c.name, c.type, _description(c)))
@@ -82,15 +93,19 @@ def complete(source, line, column, path, fuzzy=False, root=None):
 
 
 
-def signature(source, line, column, path):
+def signature(source, line, column, path, root=None):
     """The signature of the call the caret is inside, or "" when it is not inside one.
 
     line is 1-based and column is 0-based, the same convention as complete(). This is the in-process answer for the case
     where the language server is not there: a plain folder, a server still starting, or a folder with no Python project
     at all. jedi answers the same question the server does, from the same stubs, without a process to wait for.
+
+    root is the folder the file lives in, the same value complete() takes and for the same reason: a call into a module
+    that lives at the project root resolves only when jedi is told the root, so the bar stayed empty in the files where
+    the popup already worked.
     """
     try:
-        sigs = jedi.Script(source, path=path or None).get_signatures(line, column)
+        sigs = _script(source, path, root).get_signatures(line, column)
     except Exception:
         return ""
     if not sigs:

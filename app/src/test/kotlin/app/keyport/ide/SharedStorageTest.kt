@@ -36,6 +36,15 @@ class SharedStorageTest {
         assertNull(SharedStorage.pathOf("/sdcard/Download/sp.py"))
     }
 
+    @Test fun theJediRootIsTheWorkspaceThenTheFilesFolderThenNothing() {
+        val doc = "content://com.android.externalstorage.documents/document/primary%3ADownload%2Fproj%2Fsp.py"
+        assertEquals("/sdcard/proj", SharedStorage.rootFor("/sdcard/proj", doc))
+        assertEquals("/storage/emulated/0/Download/proj", SharedStorage.rootFor(null, doc))
+        assertNull("no workspace and no shared-storage document: no root, and jedi is asked as it was before",
+            SharedStorage.rootFor(null, "content://com.google.android.apps.docs.storage/document/abc"))
+        assertNull(SharedStorage.rootFor(null, null))
+    }
+
     @Test fun aPathThatClimbsOutOfTheVolumeIsRefused() {
         assertNull(SharedStorage.pathOf("content://com.android.externalstorage.documents/document/primary%3A..%2F..%2Fdata%2Fsecret"))
     }

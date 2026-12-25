@@ -36,6 +36,19 @@ object SharedStorage {
     /** The folder a document lives in, which is what jedi needs as its project root. */
     fun folderOf(uri: String?): String? = pathOf(uri)?.let { if (it.contains('/')) it.substringBeforeLast('/') else it }
 
+    /**
+     * The project root to hand jedi for a document: the open workspace when there is one, else the file's own folder.
+     *
+     * THE PRECEDENCE IS THE DECISION, so it lives here where a JVM test can hold it. Both jedi questions take this value -
+     * the popup's completion and the signature bar - and the bar was built without it, so a call into a module at the
+     * project root answered nothing there while the popup answered the module's names. A workspace root wins because a
+     * module at the root is the case the root exists for; when no workspace is open, the file's own folder is still
+     * better than the tab's name, which has no directory at all. Null means "no root", and jedi is then asked exactly as
+     * it was before this existed.
+     */
+    fun rootFor(workspaceRoot: String?, uri: String?): String? =
+        workspaceRoot ?: folderOf(uri)
+
     /** %3A and %2F are how a document id travels inside a URI; every other escape is left as it arrives. */
     private fun decode(s: String): String? = runCatching {
         s.replace("%3A", ":", ignoreCase = true).replace("%2F", "/", ignoreCase = true)

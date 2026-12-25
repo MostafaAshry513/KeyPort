@@ -4652,6 +4652,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     }
 
     /** TextMate highlighting; remote tabs (TypeScript/JavaScript/Go/Kotlin on the server) also get LSP member completion. */
+    /**
+     * The project root jedi is told about for this document, for both questions it answers.
+     *
+     * One call site for the value, so the popup and the signature bar cannot drift apart again: the bar was added with
+     * no root at all while the popup had one, and the two disagree only in the files where the answer matters.
+     */
+    private fun jediRootFor(doc: Doc): String? = SharedStorage.rootFor(projectFsPath(), doc.uri?.toString())
+
     private fun editorLanguage(doc: Doc): io.github.rosemoe.sora.lang.Language {
         // THE DOCUMENT'S NAME GOES WITH THE SCOPE. A language is chosen from the scope, but the snippet pack is chosen
         // from the file's extension, and this call passed only the scope - so Syntax.language's wrapper test was
@@ -4666,8 +4674,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             // environment's sys.path, and a tab NAME has neither: the open workspace's root when there is one, else the
             // file's own folder, else nothing - and nothing is what it had before, so an unknown root changes no
             // behaviour.
-            val pythonRoot = projectFsPath() ?: SharedStorage.folderOf(doc.uri?.toString())
-            lang = Syntax.language(doc.scope, filePath, pythonRoot = pythonRoot)
+            lang = Syntax.language(doc.scope, filePath, pythonRoot = jediRootFor(doc))
         } else {
             val uri = lspUri(doc)
             // Passive clientFor everywhere on the completion path: no error toasts and no retry-storm per keystroke.
@@ -4810,8 +4817,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                         // from
                         // changes. dev C owns the language-server path in this function: if a hunk of this and a hunk
                         // of its ever meet, its side goes first and this one is rebased onto it.
+                        // THE BAR IS ASKED IN THE SAME PROJECT AS THE POPUP. jedi answers get_signatures from the
+                        // document's directory or from sys.path, and this call passed neither: a tab name has no
+                        // directory and nothing supplied the root, so a call into a module at the project root answered
+                        // "" and the bar looked like "not inside a call". Measured on jedi 0.19.2: the same buffer at the
+                        // same position answers 0 signatures without the root and greet(name, punct="!") with it.
                         val jsig = runCatching {
-                            PythonRuntime.module?.callAttr("signature", text, line + 1, col, doc.name)?.toString()
+                            PythonRuntime.module?.callAttr("signature", text, line + 1, col, doc.name, jediRootFor(doc))?.toString()
                         }.getOrNull().orEmpty()
                         android.util.Log.i("KeyPort", "sig: jedi fallback sigs='${jsig.take(120)}'")
                         runOnUiThread {
