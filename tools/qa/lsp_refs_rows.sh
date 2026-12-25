@@ -27,7 +27,7 @@ set -u
 APK=${1:-}; OUT=${2:-lsp-refs-out}
 PKG=app.keyport.ide
 ADB=${ADB:-adb}
-ROWS="F14-REFS-CROSS F14-REFS-NONE F14-REFS-ORDER F14-REFS-STAGED"
+ROWS="F14-REFS-CROSS F14-REFS-NONE F14-REFS-ORDER F14-REFS-STAGED F14-REFS-SAME"
 
 # THE READER IS THE PART THAT CAN BE PROVEN WITHOUT A DEVICE, so it is a function of a log file and nothing else, and
 # --selftest drives it on fixtures. A row whose reader has only ever run on a device is a row nobody can check twice.
@@ -49,6 +49,14 @@ judge_none() { # $1 = op=refs line -> 0 when the answer is empty for a name used
   [ -n "$l" ] || return 1
   [ "$(refs_field "$l" result)" = empty ] || return 1
   [ "$(refs_field "$l" n)" = 0 ] || return 1
+}
+judge_same() { # $1 = op=refs line, $2 = the line the request came from -> 0 for a name used twice in its own file
+  local l=$1 want=$2
+  [ -n "$l" ] || return 1
+  [ "$(refs_field "$l" result)" = ok ] || return 1
+  [ "$(refs_field "$l" l)" = "$want" ] || return 1
+  [ "$(refs_field "$l" n)" = 3 ] || return 1
+  [ "$(refs_field "$l" files)" = 1 ] || return 1
 }
 judge_order() { # $1 = the list rows as the dump shows them -> 0 when the definition comes before the call
   local dump=$1 first last
@@ -80,6 +88,13 @@ app.py:9:5"'
   _case 'a list with the call first fails ORDER' '! judge_order "app.py:6:5
 lib.py:1:7"'
   _case 'an empty list fails ORDER'             '! judge_order ""'
+  local L_SAMEONE='I/KeyPort: op=refs result=ok l=12 c=5 uri=file:///x/app.py n=3 files=1'
+  local L_SAMEELSE='I/KeyPort: op=refs result=ok l=6 c=5 uri=file:///x/app.py n=3 files=1'
+  _case 'a same-file answer passes SAME'        'judge_same "$L_SAMEONE" 12'
+  _case 'a same-file answer naming two files fails SAME' '! judge_same "$L_OK" 12'
+  _case 'an answer from another line fails SAME' '! judge_same "$L_SAMEELSE" 12'
+  _case 'an empty answer fails SAME'            '! judge_same "$L_EMPTY" 12'
+  _case 'no line at all fails SAME'             '! judge_same "" 12'
   echo "lsp_refs_rows selftest: $((n-bad)) passed, $bad failed"
   [ "$bad" = 0 ]
 }
@@ -160,7 +175,7 @@ DIR=/sdcard/Documents/kpproj
 # the other LSP fixtures use, so the palette's file list and the tree's rows look the same as theirs.
 mkdir -p "$OUT/kp-refs"
 printf 'def greet(name):\n    return "hi " + name\n' > "$OUT/kp-refs/lib.py"
-printf 'from lib import greet\n\ndef once_only():\n    return 1\n\nx = greet("a")\ny = greet("b")\n' > "$OUT/kp-refs/app.py"
+printf 'from lib import greet\n\ndef once_only():\n    return 1\n\nx = greet("a")\ny = greet("b")\n\ndef helper():\n    return 1\n\np = helper()\nq = helper()\n' > "$OUT/kp-refs/app.py"
 $ADB shell mkdir -p $DIR
 $ADB push "$OUT/kp-refs/lib.py" $DIR/lib.py >/dev/null
 $ADB push "$OUT/kp-refs/app.py" $DIR/app.py >/dev/null
@@ -180,6 +195,7 @@ if ! openfile app.py; then
   resn F14-REFS-CROSS "the app lists the other files a reference lives in" "the harness could not open app.py from the app's own tree, so no references answer was ever asked for"
   resn F14-REFS-NONE "a name used once answers no references" "the harness could not open app.py, so the negative control was never asked"
   resn F14-REFS-ORDER "the list is in document order" "the harness could not open app.py, so no list was drawn"
+  resn F14-REFS-SAME "a name used twice inside its own file answers those two uses and no other file" "the harness could not open app.py, so the same-file request was never asked"
   resn F14-REFS-STAGED "a location in the server's copy names that copy instead of opening it" "the harness could not open app.py, so no answer was taken"
   exit 0
 fi
@@ -223,6 +239,26 @@ WHY2=$(first_failure \
   "the answer was not empty for a name nothing calls (op=refs: '${LINE2:-nothing}')" "$([ "$(refs_field "$LINE2" result)" = empty ] && echo 1 || echo 0)" \
   "the answer carried locations for a name nothing calls (op=refs: '${LINE2:-nothing}')" "$([ "$(refs_field "$LINE2" n)" = 0 ] && echo 1 || echo 0)")
 res F14-REFS-NONE "a name nothing calls answers no references: on greet()'s own definition the app answered empty with 0 locations, where a search that returns everything answers with something" "$OK2" "the app's own op=refs line for the unused name${WHY2:+; FIRST FAILURE: $WHY2}"
+
+# THE ORDINARY CASE: A NAME USED ONLY INSIDE ITS OWN DOCUMENT. CROSS needs two files and NONE needs zero, so a reader that
+# walks other files and forgets the open one passes both. helper() is defined once and called twice in app.py and used
+# nowhere else, so the correct answer is 3 locations in 1 file, and the request comes from the second call.
+adb_input "ctrl o" input keycombination "$(keycode_checked ctrl)" "$(keycode_checked o)"   # the palette, back to app.py
+sleep 2
+openfile app.py || true
+for i in 1 2 3 4 5 6 7 8 9 10 11; do key down; done
+for i in 1 2 3 4; do key right; done
+adb_input "shift f12" input keycombination "$(keycode_checked shift)" "$(keycode_checked f12)"
+sleep 4
+LINE4=$(refs_line "$($ADB logcat -d -s KeyPort 2>/dev/null | tail -200)")
+OK4=0; judge_same "$LINE4" 12 && OK4=1
+WHY4=$(first_failure \
+  "the app logged no references answer for the same-file name (no 'op=refs' line after the chord)" "$([ -n "$LINE4" ] && echo 1 || echo 0)" \
+  "the request did not come from line 12, so the caret was not on the second call and the answer is about something else (op=refs: '${LINE4:-nothing}')" "$([ "$(refs_field "$LINE4" l)" = 12 ] && echo 1 || echo 0)" \
+  "the answer was not ok (op=refs: '${LINE4:-nothing}')" "$([ "$(refs_field "$LINE4" result)" = ok ] && echo 1 || echo 0)" \
+  "the count was not 3 for a name defined once and called twice in the same file (op=refs: '${LINE4:-nothing}')" "$([ "$(refs_field "$LINE4" n)" = 3 ] && echo 1 || echo 0)" \
+  "the answer named more than one file, so it listed something the name is not used in (op=refs: '${LINE4:-nothing}')" "$([ "$(refs_field "$LINE4" files)" = 1 ] && echo 1 || echo 0)")
+res F14-REFS-SAME "a name used twice inside its own file answers those uses and no other file: on the call to helper() in app.py the app answered 3 locations in 1 file (op=refs: '${LINE4:-nothing}')" "$OK4" "the app's own op=refs line for a same-file name, with the line the request came from${WHY4:+; FIRST FAILURE: $WHY4}"
 
 # THE STAGED COPY, AND WHY THIS ROW USUALLY ABSTAINS. The app stages a document under filesDir/lsp/<dir>/ before the
 # server reads it (MainActivity.kt:4781), and a location whose uri is under that root is a copy no tab owns: the list names
