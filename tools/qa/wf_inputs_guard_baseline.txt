@@ -1,0 +1,17 @@
+# The unguarded context.payload.inputs reads on the tree when this check landed, 2026-12-25.
+# Each line is a file and how many it carries. The count may only come down: a rise is a new crash on any
+# event that has no inputs object (schedule, push, workflow_call), and an entry that no longer reproduces is
+# stale and must be lowered in the same commit. The reason each is carried rather than fixed: every one of these
+# twelve workflows is dispatch-only today, so the read is safe by accident - and a trigger is a one-line change.
+.github/workflows/capture-features.yml 1
+.github/workflows/qa-emulator.yml 2
+.github/workflows/qa-fold.yml 3
+.github/workflows/qa-full-gate.yml 3
+.github/workflows/qa-guest2.yml 1
+.github/workflows/qa-landscape.yml 1
+.github/workflows/qa-r15a.yml 1
+.github/workflows/qa-r16a.yml 1
+.github/workflows/qa-release.yml 4
+.github/workflows/qa-rows.yml 20
+.github/workflows/qa-split.yml 8
+.github/workflows/qa-touch.yml 1
