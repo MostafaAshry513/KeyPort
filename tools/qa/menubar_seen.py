@@ -16,7 +16,9 @@ Exit 0 when every expected group was seen in some dump, 1 when one is missing, 2
 import re
 import sys
 
-NODE = re.compile(r'<node [^>]*>')
+# THE QUOTE-AWARE PATTERN, the same one lib/text_attrs.inc.sh carries: a node attribute can hold a '>' (a shell
+# redirect in a menu label is ordinary text), and the plain `<node [^>]*>` stops there, so that node arrives truncated.
+NODE = re.compile(r'''<node(?:[^>"']|"[^"]*"|'[^']*')*>''')
 TEXT = re.compile(r' text="([^"]*)"')
 BOUNDS = re.compile(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"')
 

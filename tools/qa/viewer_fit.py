@@ -7,7 +7,9 @@ UNPROVEN until it has run on a real viewer dump: the selectors come from BigView
 import re, sys, html, os
 x = open(sys.argv[1], errors='ignore').read(); label = sys.argv[2] if len(sys.argv) > 2 else ''
 nodes = []
-for m in re.finditer(r'<node [^>]*>', x):
+# quote-aware, as lib/text_attrs.inc.sh matches: a '>' inside an attribute value is ordinary viewer text, and the plain
+# pattern stops there and loses the node's label.
+for m in re.finditer(r'''<node(?:[^>"']|"[^"]*"|'[^']*')*>''', x):
     n = m.group(0); t = re.search(r' text="([^"]*)"', n); b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
     if b: nodes.append((html.unescape(t.group(1)) if t else '',) + tuple(map(int, b.groups())))
 W = max([n[3] for n in nodes] or [0])
