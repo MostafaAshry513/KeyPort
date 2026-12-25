@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 641 carry a guard, 288 derived, 353 proximity (55%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 60 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1897 rows below, 1559 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 324 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1895 rows below, 1557 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 324 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1555,10 +1555,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | RCLOSE-DIRTY | reopen_rows.sh | 199 | asserting | - | - | F01 |
 | RCLOSE-EMPTY | reopen_rows.sh | 230 | manual | - | - | F01 |
 | RCLOSE-EMPTY | reopen_rows.sh | 238 | asserting | - | - | F01 |
-| RD-DIRTY | subfolder_restart_dirty.sh | 245 | manual | - | - | R18 |
-| RD-DIRTY | subfolder_restart_dirty.sh | 420 | asserting | - | LAYOUT_N | R18 |
-| RD-RESTART | subfolder_restart_dirty.sh | 244 | manual | - | - | R18 |
-| RD-RESTART | subfolder_restart_dirty.sh | 259 | asserting | - | - | R18 |
+| RD-DIRTY | subfolder_restart_dirty.sh | 419 | asserting | - | LAYOUT_N | R18 |
+| RD-RESTART | subfolder_restart_dirty.sh | 258 | asserting | - | - | R18 |
 | RD-SWITCH | subfolder_restart_dirty.sh | 236 | asserting | - | - | R18 |
 | RD-SWITCH | subfolder_restart_dirty.sh | 240 | manual | - | - | R18 |
 | REMOTE-LIST | remote_open_probe.sh | 253 | asserting | - | - | F06 |

@@ -240,11 +240,10 @@ run_flow() {
     resn RD-SWITCH "${FEAT['RD-SWITCH']}" "command-absent; cause: the palette lists no entry for 'File: Open Subfolder' on this build, so the ENTER after this dump closed the palette and returned focus to the editor - the keys that follow it are logged focus=EDITOR edFocus=true and reached the open document, not the tree; the app's only root-setting path is 'File: Open Folder' (the system picker) and 'Go: Recent Folders'; list-typed.xml list-root.xml"
     # A PICKER THAT CANNOT SET THE ROOT IS NOT THE TWO ROWS' FAILURE. blocked() would write ROWS[STAGE] - still RD-SWITCH,
     # already written above - as a red and the rest "not run"; each row is written once, with the reason it has none.
-    if ! pick_sub; then
-      resn RD-RESTART "${FEAT['RD-RESTART']}" "not run: the picker could not set the child root ($PROBE_WHY)"
-      resn RD-DIRTY "${FEAT['RD-DIRTY']}" "not run: the picker could not set the child root ($PROBE_WHY)"
-      return 1
-    fi
+    # THE BRANCH THAT STOOD HERE NEVER RAN AND IS GONE. It read `if ! pick_sub; then ... fi`, and nothing in tools/qa
+    # defines pick_sub - not this file, not anything it sources, not any other script - so the refusal it guarded was
+    # never taken and the two rows below never inherited it. Removed rather than defined: the rows above already write
+    # their own NO-SIGNAL when the subfolder route is unavailable, which is the fact this branch was reaching for.
     frame picker-sub-root
   fi
 
