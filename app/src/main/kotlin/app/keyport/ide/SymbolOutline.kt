@@ -76,6 +76,7 @@ object SymbolOutline {
             "py", "pyi", "pyw" -> "python"; "rb" -> "ruby"
             "md", "markdown" -> "markdown"; "yaml", "yml" -> "yaml"; "toml" -> "toml"
             "ini", "cfg", "conf", "env" -> "ini"
+            "json", "jsonc" -> "json"
             else -> null
         }
     }
@@ -89,6 +90,7 @@ object SymbolOutline {
             "yaml" -> topKeys(lines, "^([A-Za-z0-9_.\"'-]+)\\s*:", "key")
             "toml" -> toml(lines)
             "ini", "env" -> ini(lines)
+            "json" -> json(lines)
             else -> generic(lines, when (lang) {
                 "kotlin" -> kotlin; "java" -> java; "js" -> js; "go" -> go; "rust" -> rust
                 "c" -> c; "shell" -> shell; "sql" -> sql; "ruby" -> ruby; else -> docker
@@ -189,6 +191,32 @@ object SymbolOutline {
             else sec.find(l)?.let { Symbol(it.groupValues[1], "table", i, 0) }
                 ?: key.find(l)?.let { Symbol(it.groupValues[1], "key", i, 1) }
         }
+    }
+
+    /**
+     * JSON: the keys, in file order, nested by their indentation.
+     *
+     * A .json file had no outline at all while every other config format in the tree had one, and a package.json or a
+     * settings file is navigated by its keys - the breadcrumb for the one file a project's scripts live in was empty.
+     * Only keys are listed, never values, and a key that shares its line with an object (`"scripts": {"build": "x"}`)
+     * contributes only itself: this is a line-shaped heuristic like every other rule here, and a minified file has no
+     * outline worth reading in any editor.
+     */
+    private fun json(lines: List<String>): List<Symbol> {
+        val key = Regex("^\\s*\"((?:[^\"\\\\]|\\\\.)+)\"\\s*:")
+        val hits = lines.mapIndexedNotNull { i, l ->
+            key.find(l)?.let { m ->
+                val lead = l.takeWhile { c -> c == ' ' || c == '\t' }
+                Triple(m.groupValues[1], i, lead.count { c -> c == ' ' } + 2 * lead.count { c -> c == '\t' })
+            }
+        }
+        // THE LEVEL IS THE RANK OF THE INDENTATION, not the indentation divided by a guess. Every key of a JSON object
+        // sits one step in from the brace that opens it, so a two-space file would put every top-level key at level 1
+        // and a four-space file would put a nested key at 2 where a two-space file puts it at 1 - the outline would be
+        // wrong about the shape of the file for one of the two widths. Ranking the distinct indents the file actually
+        // uses gives the same nesting whatever the width, and makes the shallowest key level 0.
+        val ranks = hits.map { it.third }.distinct().sorted().withIndex().associate { (i, v) -> v to i }
+        return hits.map { Symbol(it.first, "key", it.second, (ranks[it.third] ?: 0).coerceAtMost(6)) }
     }
 
     private fun toml(lines: List<String>): List<Symbol> {
