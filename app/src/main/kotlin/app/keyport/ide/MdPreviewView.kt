@@ -244,9 +244,15 @@ object MdPreviewView {
             is MdItem.Para -> Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp,
                 modifier = Modifier.placed(it).padding(vertical = 4.dp))
             is MdItem.Code -> Text(it.code, color = Pal.text2, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                // A CODE LINE IS NOT PROSE: wrapping it breaks mid-token and takes the indentation with it, so the reader
+                // cannot tell where the line actually ends. The line stays one line and the block pans sideways instead,
+                // which is what the editor does with the same file. softWrap off is what makes the height one line; the
+                // scroll is what keeps the rest reachable.
+                softWrap = false,
                 // a tap copies the WHOLE block, not the chunk under the finger: the id joins the chunks back together
                 modifier = Modifier.fillMaxWidth().background(Pal.panel)
                     .then(if (onCopyCode != null && it.blockId >= 0) Modifier.clickable { onCopyCode(it.blockId) } else Modifier)
+                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 8.dp)
                     .padding(top = if (it.opensBlock) 8.dp else 0.dp, bottom = if (it.closesBlock) 8.dp else 0.dp))
             is MdItem.Checkbox -> Row(Modifier.placed(it).then(
