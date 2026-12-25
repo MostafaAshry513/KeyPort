@@ -75,6 +75,21 @@ ADB=${ADB:-adb}
 # must have written, and this script's cells carry names in prose as well as frames. Declaring the outputs keeps a quoted
 # name from being read as an artifact while a frame the row names and never takes still reds.
 ROW_OUTPUTS="results.md logcat-full.txt rows-selected.txt hot-*.tsv openchk.xml cxcaret.xml cxctlcaret.xml cxtabcaret.xml cxtabccaret.xml cxren.xml f14-cross-open.png f14-cross-caret.png f14-cross-renamed.png f14-cross-ctl-open.png f14-cross-ctl-renamed.png f14-tab-app-open.png f14-tab-lib-open.png f14-tab-renamed.png f14-tab-switched.png f14-tabc-app-open.png f14-tabc-lib-open.png f14-tabc-renamed.png"
+# A SCRIPT THAT IS KILLED HAS WRITTEN NOTHING, AND NOTHING IS NOT A VERDICT. Run 51757134828's typedef job ended with a
+# ledger carrying the header and the provenance line and no row at all, and the gate could only say "0 PASS rows" - true
+# and useless, because the cells that abstain had nothing to abstain in. The traps below are the last word on every path
+# out of this script, a kill included: a cell that never ran says so in its own row. A row that did run is never
+# overwritten - the trap skips any id already in the ledger.
+abstain_the_rest() {
+  local code=$1 r
+  for r in $ROWS; do
+    grep -q "| $r |" "$OUT/results.md" 2>/dev/null && continue
+    resn "$r" "the claim this cell makes about the product" "the script ended (exit $code) before this cell ran, so it has no reading: nothing was measured for it and the absence of a row here is not a pass"
+  done
+}
+trap 'exit 143' TERM
+trap 'exit 130' INT
+trap 'abstain_the_rest $?' EXIT
 stamp_provenance || true
 anr_suppress "$OUT" setup || true
 . "$(dirname "$0")/lib/ready.inc.sh"       # fresh(): the cold start, in the one place that owns it

@@ -29,6 +29,23 @@ ADB=${ADB:-adb}
 . "$(dirname "$0")/lib/anr.inc.sh"         # crashed(): the windowed crash reader
 . "$(dirname "$0")/lib/text_attrs.inc.sh"  # text_attrs_center(): the quote-aware node reader
 . "$(dirname "$0")/lib/provenance.inc.sh"  # stamp_provenance: the ledger names its build
+# A SCRIPT THAT IS KILLED HAS WRITTEN NOTHING, AND NOTHING IS NOT A VERDICT. Run 51757134828's typedef job ended with a
+# ledger carrying the header and the provenance line and no row at all, and the gate could only say "0 PASS rows" - true
+# and useless, because the cells that abstain had nothing to abstain in. The traps below are the last word on every path
+# out of this script, a kill included: a cell that never ran says so in its own row. A row that did run is never
+# overwritten - the trap skips any id already in the ledger.
+abstain_the_rest() {
+  local code=$1 r
+  for r in $ROWS; do
+    grep -q "| $r |" "$OUT/results.md" 2>/dev/null && continue
+    resn "$r" "the claim this cell makes about the product" "the script ended (exit $code) before this cell ran, so it has no reading: nothing was measured for it and the absence of a row here is not a pass"
+  done
+}
+trap 'exit 143' TERM
+trap 'exit 130' INT
+trap 'abstain_the_rest $?' EXIT
+# ORDER MATTERS: the trap is installed BEFORE anything that can exit, because a precondition that exits first would
+# leave the header-only ledger this trap exists to prevent. Every check that can exit belongs below this line.
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 anr_suppress "$OUT" setup || true
 . "$(dirname "$0")/lib/ready.inc.sh"       # fresh(): the cold start, in the one place that owns it
