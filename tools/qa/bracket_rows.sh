@@ -210,7 +210,19 @@ ctrl s; sleep 2; devfile
 PRE=$(grep -c "^i$U(a\[b\]c)\$" "$OUT/dev-br.js")
 RS=$(rotstate)
 [ -n "$IME_WHY" ] && RS="$RS $IME_WHY"
+# THE FIXTURE ROW SPLITS ITS OWN FAILURE IN TWO. Two of its three clauses are this box's: the device copy of br.js not
+# holding this run's lines is a failed push, and land=0 is a wm size the emulator did not take - neither measured the
+# product, so both are NO-SIGNAL. The third, the keyboard not coming up on a landscape screen whose copy DID match, is the
+# app failing at something this row names, and it stays a FAIL. Erring toward FAIL is deliberate: a false red costs a
+# reader a look, a false green costs the feature.
+BRHARNESS=""
+[ "${PRE:-0}" = 1 ] || BRHARNESS="the device copy of br.js did not hold this run's unique lines (matches: ${PRE:-0}), so the push never landed and no row below could measure the feature"
+[ -n "$BRHARNESS" ] || echo "$RS" | grep -q 'land=1' || BRHARNESS="the device never reported landscape ($RS), so the screen below was not the one these rows are about"
+if [ -n "$BRHARNESS" ]; then
+  precondition_row "BRACKET-FIXTURE" "fixture open in landscape with the keyboard up, the device copy of br.js holding this run's unique lines" "$BRHARNESS. This is a harness fact, not a product finding"
+else
 res BRACKET-FIXTURE "fixture open in landscape with the keyboard up ($RS; land=1 and ime=up required), the device copy of br.js holds this run's unique lines (i$U line: $PRE match, expect 1)" $(echo "$RS" | grep -q 'land=1' && echo "$RS" | grep -q 'ime=up' && [ "$PRE" = 1 ] && echo 1 || echo 0) "geo.txt (dumpsys input_method and wm size, appended by the row) and dev-br.js (the device copy of br.js, pulled to the host and grepped)"
+fi
 
 # A FIXTURE THAT FAILED ENDS THE SCRIPT. On the box's twelve-script run BRACKET-FIXTURE failed - the app was not in
 # landscape with the keyboard up - and the twelve rows behind it ran anyway, ten of them reporting "landscape, keyboard

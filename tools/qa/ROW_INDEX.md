@@ -15,7 +15,7 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 640 carry a guard, 287 derived, 353 proximity (55%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 60 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+Counts, computed from the rows below: 641 carry a guard, 288 derived, 353 proximity (55%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 60 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
 The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1897 rows below, 1559 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 324 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
@@ -202,21 +202,21 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BOOT | preview_scale.sh | 201 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 130 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 158 | asserting | - | BOOT_ROWS (proximity) | - |
-| BRACKET-AUTOCLOSE | bracket_rows.sh | 290 | asserting | - | - | - |
-| BRACKET-ENCLOSE | bracket_rows.sh | 323 | asserting | - | - | - |
-| BRACKET-ENTER | bracket_rows.sh | 304 | asserting | - | - | - |
-| BRACKET-FIXTURE | bracket_rows.sh | 213 | asserting | - | - | - |
-| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 258 | manual | - | CH (proximity) | F18 |
-| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 260 | asserting | - | CH | F18 |
-| BRACKET-JUMP-COMMENT | bracket_rows.sh | 277 | asserting | - | CH (proximity) | F18 |
-| BRACKET-JUMP-NONE | bracket_rows.sh | 281 | asserting | - | - | F18 |
-| BRACKET-JUMP-SAME | bracket_rows.sh | 269 | asserting | - | CH (proximity) | F18 |
-| BRACKET-JUMP-STRING | bracket_rows.sh | 273 | asserting | - | CH (proximity) | F18 |
-| BRACKET-NOSTRING | bracket_rows.sh | 332 | asserting | - | - | - |
-| BRACKET-ONECHAR | bracket_rows.sh | 339 | asserting | - | - | - |
-| BRACKET-PLAINCLOSE | bracket_rows.sh | 345 | asserting | - | - | - |
-| BRACKET-SOFTKEY-HAND | bracket_rows.sh | 347 | manual | - | - | - |
-| BRACKET-SURROUND | bracket_rows.sh | 312 | asserting | - | - | - |
+| BRACKET-AUTOCLOSE | bracket_rows.sh | 302 | asserting | - | - | - |
+| BRACKET-ENCLOSE | bracket_rows.sh | 335 | asserting | - | - | - |
+| BRACKET-ENTER | bracket_rows.sh | 316 | asserting | - | - | - |
+| BRACKET-FIXTURE | bracket_rows.sh | 224 | asserting | - | PRE | - |
+| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 270 | manual | - | CH (proximity) | F18 |
+| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 272 | asserting | - | CH | F18 |
+| BRACKET-JUMP-COMMENT | bracket_rows.sh | 289 | asserting | - | CH (proximity) | F18 |
+| BRACKET-JUMP-NONE | bracket_rows.sh | 293 | asserting | - | - | F18 |
+| BRACKET-JUMP-SAME | bracket_rows.sh | 281 | asserting | - | CH (proximity) | F18 |
+| BRACKET-JUMP-STRING | bracket_rows.sh | 285 | asserting | - | CH (proximity) | F18 |
+| BRACKET-NOSTRING | bracket_rows.sh | 344 | asserting | - | - | - |
+| BRACKET-ONECHAR | bracket_rows.sh | 351 | asserting | - | - | - |
+| BRACKET-PLAINCLOSE | bracket_rows.sh | 357 | asserting | - | - | - |
+| BRACKET-SOFTKEY-HAND | bracket_rows.sh | 359 | manual | - | - | - |
+| BRACKET-SURROUND | bracket_rows.sh | 324 | asserting | - | - | - |
 | CARET-READY | caret_rows.sh | 477 | asserting | - | ED00 (proximity; the row reads ANRROW) | F08 |
 | CLOBBER-CTRL | clobber_rows.sh | 114 | control | - | - | F19 |
 | CLOBBER-CTRL | clobber_rows.sh | 125 | control | - | - | F19 |
