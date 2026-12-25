@@ -5386,11 +5386,24 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val locs = kotlinx.coroutines.runBlocking { f.references(uri, l, c) }
         val lines = text.split("\n")
         runOnUiThread {
-            val rows = locs.filter { it.uri == uri }.map { r ->
+            // A REFERENCE IN ANOTHER FILE IS STILL A REFERENCE. This list dropped every location whose uri was not the open
+            // document, so "find references" answered for one file and said nothing about the rest - the half of the answer an
+            // IDE is asked for most often. Other files are now listed with their own name and open at the line on Enter; the
+            // same-file rows keep the line text they always had, because that is what a reader scans first. The count in the
+            // app's own line names the files as well as the locations, so a row can read both without a screenshot.
+            val here = locs.filter { it.uri == uri }
+            val there = locs.filter { it.uri != uri }
+            val files = 1 + there.map { it.uri }.distinct().size
+            val rows = here.map { r ->
                 PRow("${r.range.start.line + 1}:${r.range.start.character + 1}  ${lines.getOrNull(r.range.start.line)?.trim()?.take(70) ?: ""}") { jumpTo(r.range) }
+            } + there.map { r ->
+                // openAt takes a ONE-BASED line and subtracts one itself (MainActivity.kt:6771), while an LSP range is
+                // zero-based, so the line is converted here: passing r.range.start.line would land every jump one line high.
+                PRow(r.uri.substringAfterLast('/') + ":${r.range.start.line + 1}:${r.range.start.character + 1}") { openAt(Uri.parse(r.uri), r.range.start.line + 1) }
             }
-            lspSay("refs", if (rows.isEmpty()) "empty" else "ok", l, c, uri, text, "n=" + rows.size)
-            if (rows.isEmpty()) say("lsp.norefs", "No references") else showList(rows, "${rows.size} references")
+            lspSay("refs", if (rows.isEmpty()) "empty" else "ok", l, c, uri, text, "n=" + rows.size + " files=" + files)
+            if (rows.isEmpty()) say("lsp.norefs", "No references")
+            else showList(rows, "${rows.size} references" + (if (there.isEmpty()) "" else " in $files files"))
         }
     }
 
