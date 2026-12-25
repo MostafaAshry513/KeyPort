@@ -29,7 +29,13 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> 
 # KEYS BY NAME. A keycode written as a number is a key nobody can read and a wrong one does not fail - 135 and 133 are one
 # digit apart and F5 and F1 are a whole test apart. The names are the same ones the other rows use.
 CTRL=113; SHIFT=59
-declare -A K=([j]=38 [p]=44 [enter]=66 [back]=4 [f5]=135 [b]=30 [e]=33 [f9]=138 [f11]=140)
+. "$(dirname "$0")/lib/keycodes.inc.sh"   # keycode_checked(): the one map, instead of a private copy that drifts
+# The three senders this row uses, resolving each key through the one map. The private copy this file carried
+# sent F9 as 138 and F11 as 140 where Android has 139 and 141, so its F9 row pressed F8 and its F11 row
+# pressed F10 - a wrong key that did not fail. keycode_checked exits 2 naming a key it cannot resolve.
+ctrl()  { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycombination $CTRL "$k"; sleep "${2:-2}"; }
+cshift(){ local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycombination $CTRL $SHIFT "$k"; sleep "${2:-2}"; }
+key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyevent "$k"; sleep "${2:-2}"; }
 adb wait-for-device
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
@@ -72,7 +78,7 @@ fi
 sleep 2
 $ADB shell input text 'bandmark'; sleep 1
 # Ctrl+J opens the terminal panel (view.toggleTerminal).
-$ADB shell input keycombination $CTRL ${K[j]}; sleep 2
+ctrl j 2
 
 L=$(layout)
 if ! printf '%s' "$L" | grep -q 'band='; then
@@ -129,16 +135,16 @@ fi
 # window looked like, and they must not come back as a condition: a row that required band>0 here would go red for a layout
 # the app no longer cares about, and would hide the case that matters.
 $ADB logcat -c; sleep 1
-$ADB shell input keycombination $CTRL ${K[f5]}; sleep 3
+ctrl f5 3
 RAN=$(grep -o 'keymap run=[a-z.]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
 PDB=$(grep -o 'debug.pdb [a-z]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
 # THE SESSION MOVES THE FOCUS INTO THE TERMINAL, SO THE THREE DEBUG KEYS ARE PRESSED AFTER IT STARTS. Measured on d9009139:
 # Ctrl+F5 started pdb and then two F9 presses logged `result=none` with no `bp line=` at all, because the session had put the
 # focus in the terminal - the whitelist covered F5 and stopped there. These two presses prove the key left the terminal route
 # and reached its command; whether the breakpoint lands is the bp rows' question, not this one's.
-$ADB shell input keyevent ${K[f9]}; sleep 2
+key f9 2
 RAN9=$(grep -o 'keymap run=[a-z.]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
-$ADB shell input keyevent ${K[f11]}; sleep 2
+key f11 2
 RAN11=$(grep -o 'keymap run=[a-z.]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
 if printf '%s' "$RAN" | grep -q 'run=debug.start' && printf '%s' "$RAN9" | grep -q 'run=debug.toggleBreakpoint' && printf '%s' "$RAN11" | grep -q 'run=debug.step'; then
   res TERM-BAND-DEBUGKEY "the debug keys reach the app with the focus in the terminal" 1 "from the band (band=${BAND}, full=0 - the geometry is quoted as information, not as the condition this row tests): Ctrl+F5 gave keymap run=debug.start (${PDB:-no debug.pdb line yet}), F9 gave run=debug.toggleBreakpoint and F11 gave run=debug.step - all three left the terminal route instead of being swallowed"
@@ -147,15 +153,15 @@ else
 fi
 
 # --- TERM-BAND-FULL: the toggle gives the terminal the whole column back ------------------------------------------------
-$ADB shell input keycombination $CTRL $SHIFT ${K[p]}; sleep 1   # Ctrl+Shift+P: the command palette
+cshift p 1   # Ctrl+Shift+P: the command palette
 $ADB shell input text 'Terminal%sFull'; sleep 1
-$ADB shell input keyevent ${K[enter]}; sleep 2                      # Enter
+key enter 2   # Enter
 # THE PALETTE LEAVES THE KEYBOARD UP, AND A SQUEEZED WINDOW HIDES THE TERMINAL BY DESIGN. Measured on d9009139: running the
 # toggle from the palette gave `term=0 band=0 full=1` with the editor still on screen, which is the squeezed state - IME up,
 # focus in the palette, so Squeeze.squeezed is true and showTerm is false whatever the toggle did. Reading the layout there
 # charges the toggle with a defect it does not have. One Back closes the keyboard, and the squeeze field is quoted in every
 # evidence cell so a squeezed reading can never be mistaken for a toggle that did nothing.
-$ADB shell input keyevent ${K[back]}; sleep 3                       # Back: close the palette's keyboard
+key back 3   # Back: close the palette's keyboard
 L2=$(layout)
 BAND2=$(printf '%s' "$L2" | sed -n 's/.* band=\([0-9]*\).*/\1/p')
 FULL2=$(printf '%s' "$L2" | sed -n 's/.* full=\([0-9]*\).*/\1/p')
@@ -178,7 +184,7 @@ BEFORE=$BAND
 $ADB shell input tap 400 300; sleep 3        # a tap on the pane raises the IME in landscape
 LIME=$(layout)
 BAND_IME=$(printf '%s' "$LIME" | sed -n 's/.* band=\([0-9]*\).*/\1/p')
-$ADB shell input keyevent ${K[back]}; sleep 3          # BACK closes the IME
+key back 3   # BACK closes the IME
 LRET=$(layout)
 BAND_RET=$(printf '%s' "$LRET" | sed -n 's/.* band=\([0-9]*\).*/\1/p')
 if [ "${BAND_IME:-$BEFORE}" = "$BEFORE" ] && [ "${BAND_RET:-x}" = "$BEFORE" ]; then
@@ -203,8 +209,8 @@ elif [ "$W" -ge 600 ]; then
   resn TERM-BAND-DRAWER "the floating sidebar sits above the terminal, not below it" \
     "the window is ${W}dp wide, so the sidebar is docked beside the editor and DrawerTop's terminal term is never used - this row needs a window under 600dp wide (portrait on a phone, or a small landscape) to have anything to measure"
 else
-  $ADB shell input keycombination $CTRL ${K[b]}; sleep 2   # Ctrl+B: the sidebar
-  $ADB shell input keycombination $CTRL $SHIFT ${K[e]}; sleep 2   # Ctrl+Shift+E: the explorer, so the panel has a header
+  ctrl b 2   # Ctrl+B: the sidebar
+  cshift e 2   # Ctrl+Shift+E: the explorer, so the panel has a header
   D=$(dump banddrawer)
   # The sidebar's own header text and the terminal's header text, with the top of each node's bounds.
   SIDE_TOP=$(printf '%s' "$D" | grep -o 'text="Files"[^>]*bounds="\[[0-9]*,[0-9]*\]' | head -1 | sed -n 's/.*bounds="\[[0-9]*, *\([0-9]*\)\].*/\1/p')
@@ -225,11 +231,11 @@ fi
 # This row puts the terminal in exactly that state - the toggle the FULL row already proved - and asks the same three keys
 # for the same three answers. It sits at the end of the script because it leaves the terminal full-screen, and a state
 # change that late cannot reach a row that has already written its verdict.
-$ADB shell input keycombination $CTRL ${K[b]}; sleep 1              # the drawer row above left the sidebar open
-$ADB shell input keycombination $CTRL $SHIFT ${K[p]}; sleep 1       # the command palette
+ctrl b 1   # the drawer row above left the sidebar open
+cshift p 1   # the command palette
 $ADB shell input text 'Terminal%sFull'; sleep 1
-$ADB shell input keyevent ${K[enter]}; sleep 2
-$ADB shell input keyevent ${K[back]}; sleep 3                       # Back closes the palette's keyboard
+key enter 2
+key back 3   # Back closes the palette's keyboard
 LF=$(layout)
 BANDF=$(printf '%s' "$LF" | sed -n 's/.* band=\([0-9]*\).*/\1/p')
 FULLF=$(printf '%s' "$LF" | sed -n 's/.* full=\([0-9]*\).*/\1/p')
@@ -239,11 +245,11 @@ if [ "${SQF:-1}" != 0 ] || [ "${FULLF:-0}" != 1 ]; then
     "the layout after the toggle reads squeeze=${SQF:-?} full=${FULLF:-?} band=${BANDF:-?} (${LF}), so the terminal does not own the column and this row has nothing to measure - a keyboard that was still up would hide the terminal for a reason that is not the toggle"
 else
   $ADB logcat -c; sleep 1
-  $ADB shell input keycombination $CTRL ${K[f5]}; sleep 3
+  ctrl f5 3
   GF1=$(grep -o 'keymap run=[a-z.]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
-  $ADB shell input keyevent ${K[f9]}; sleep 2
+  key f9 2
   GF2=$(grep -o 'keymap run=[a-z.]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
-  $ADB shell input keyevent ${K[f11]}; sleep 2
+  key f11 2
   GF3=$(grep -o 'keymap run=[a-z.]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
   if printf '%s' "$GF1" | grep -q 'run=debug.start' && printf '%s' "$GF2" | grep -q 'run=debug.toggleBreakpoint' && printf '%s' "$GF3" | grep -q 'run=debug.step'; then
     res TERM-BAND-DEBUGKEY-FULL "the debug keys reach the app from a full-screen terminal too" 1 "with the terminal full-screen (band=${BANDF:-0}, full=${FULLF:-1}): Ctrl+F5 gave keymap run=debug.start, F9 gave run=debug.toggleBreakpoint and F11 gave run=debug.step - the same three answers the band leg got, so the route is decided by which pane owns the chord and not by how the terminal is docked"

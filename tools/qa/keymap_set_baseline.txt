@@ -26,6 +26,4 @@ tools/qa/rotate_rows.sh:53  declare -A K
 tools/qa/run_f01_f22.sh:58  declare -A K
 tools/qa/save_all_rows.sh:67  declare -A K
 tools/qa/symbol_rows.sh:187  declare -A K
-tools/qa/term_band_rows.sh:32  declare -A K
-tools/qa/term_text_rows.sh:163  declare -A K
 tools/qa/tree_rows.sh:21  declare -A K
