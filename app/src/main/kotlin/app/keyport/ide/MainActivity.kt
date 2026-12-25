@@ -2915,6 +2915,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 !previewFind) {
                 previewOutline = !previewOutline
                 previewOutlineSel = 0
+                previewLinkSel = -1
                 return true
             }
             // ALT+L WALKS THE PANE'S LINKS FROM THE KEYBOARD. A link in the pane is clickable by touch only, which leaves
@@ -2952,7 +2953,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 if (c > 31 && c != 127) { previewQuery = previewQuery + c.toChar(); previewFindPos = -1; return true }
             }
             if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_F && event.isCtrlPressed) {
-                previewFind = !previewFind; previewQuery = ""; return true
+                previewFind = !previewFind; previewQuery = ""; previewLinkSel = -1; return true
             }
             if (event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
                 KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_Q -> closePreview()

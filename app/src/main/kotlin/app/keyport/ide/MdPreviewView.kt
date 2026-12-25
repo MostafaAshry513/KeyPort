@@ -190,7 +190,7 @@ object MdPreviewView {
             // the first heading there is nothing to name, so in both cases the bar draws nothing rather than guessing.
             val stickyAt = MdSticky.headingUnder(display.items, state.firstVisibleItemIndex)
             val sticky = MdSticky.label(display.items, stickyAt)
-            if (sticky.isNotEmpty()) {
+            if (sticky.isNotEmpty() && !outlineActive) {
                 Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(Pal.panel).padding(horizontal = 10.dp, vertical = 3.dp)) {
                     Text(sticky, color = Pal.text2, fontSize = 12.sp, maxLines = 1)
                 }
