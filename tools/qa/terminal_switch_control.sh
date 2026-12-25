@@ -118,6 +118,21 @@ PYC
   [ -n "$xy" ] || return 1
   adb shell input tap $xy; sleep 1.5; return 0
 }
+
+# picker_tap DUMP LABEL : 0 tapped, 1 the picker holds no such label (and the sentence names the ones it does), 2 the
+# screen could not be read. TOP LEVEL ON PURPOSE: a helper defined inside the function that calls it is invisible to
+# helper_defs_check - measured on 2026-12-25, which reported "terminal_switch_control.sh calls picker_tap, which nothing
+# in this tree defines" for a definition that sat four lines above the call.
+picker_tap() { # dump, label -> 0 tapped, 1 the sentence and the labels it did hold, 2 the screen was unreadable
+  control_tap "$1" "$2"; local rc=$?
+  [ "$rc" = 0 ] && return 0
+  if [ "$rc" = 1 ]; then
+    blocked picker "no node on the picker carries the label '$2' exactly; the dump holds: $(grep -o 'text="[^"]*"' "$OUT/$1.xml" 2>/dev/null | sed 's/text="//; s/"$//' | grep -v '^$' | head -12 | tr '\n' '|')"
+  else
+    blocked picker "the screen could not be read before the tap on '$2': ${PROBE_WHY:-no reason}"
+  fi
+  return 1
+}
 wait_line() { local want=$1 secs=${2:-12} prefix=$3 i
   sleep 1
   for i in $(seq 1 "$secs"); do
@@ -170,16 +185,6 @@ run_flow() {
   # "the tap on Documents did not land" and no reason after it, and the ledger could not say whether the picker held no
   # such row or held a row this reader could not match. Those need different fixes, so they get different sentences, and
   # the first one carries what the picker did show.
-  picker_tap() { # dump, label -> 0 tapped, 1 the sentence and the labels it did hold, 2 the screen was unreadable
-    control_tap "$1" "$2"; local rc=$?
-    [ "$rc" = 0 ] && return 0
-    if [ "$rc" = 1 ]; then
-      blocked picker "no node on the picker carries the label '$2' exactly; the dump holds: $(grep -o 'text="[^"]*"' "$OUT/$1.xml" 2>/dev/null | sed 's/text="//; s/"$//' | grep -v '^$' | head -12 | tr '\n' '|')"
-    else
-      blocked picker "the screen could not be read before the tap on '$2': ${PROBE_WHY:-no reason}"
-    fi
-    return 1
-  }
   if ! xml_has picker-open 'KpFlow'; then picker_tap picker-doc Documents || return 1; sleep 1; fi
   picker_tap picker-folder KpFlow || return 1; sleep 1
   picker_tap picker-use 'USE THIS FOLDER' || return 1; sleep 2
