@@ -17,6 +17,7 @@ mkdir -p "$OUT"; OUT=$(realpath "$OUT")
 HERE=$(cd "$(dirname "$0")" && pwd)
 : > "$OUT/results.md"    # the ledger file exists before the provenance stamp appends to it
 . "$HERE/lib/anr.inc.sh"
+. "$HERE/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 . "$HERE/lib/ready.inc.sh"
 . "$HERE/lib/dump.inc.sh"
 . "$HERE/lib/panel.inc.sh"
@@ -420,6 +421,7 @@ run_flow() {
     blocked explicit "the notice did not outlive a keystroke: switched.xml carried it before the key and switched-kept.xml does not (notice_after_key=$NOTICE_KEPT, notice_before_key=$NOTICE), so the notice reaches the screen only until the next key - which is the state the fix exists to end, and the clause is about the notice surviving the keys typed after the switch (switched.xml switched-kept.xml events.txt)" fail
     return 1
   fi
+device_guard_rows "term_newroot_explicit rows" TERM-EXPLICIT TERM-CONTINUES TERM-NEWROOT && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
   res TERM-EXPLICIT "${FEAT['TERM-EXPLICIT']}" 1 "events.txt term-cwd-event.txt switched.xml switched-kept.xml (one node in switched.xml carries both 'Terminals keep the folder they started in' and the chord 'Ctrl+Shift+' - notice_verdict=$NOTICE - and the same node still carries it in switched-kept.xml, taken after a key the app logged itself: 'dpad-key code=${KEY_CODE:-none} ... focus=${KEY_FOCUS:-none}' appeared after the press (key_delivery=$KEY_SEEN), so a key was delivered and the notice outlived it (notice_after_key=$NOTICE_KEPT); the two dumps hash ${PRE_SHA} and ${KEPT_SHA}, recorded rather than judged, because this screen does not change for a keystroke; it names no path for the running shell; the app's own event line for the switch: $EVENT_LINE, which says which site spoke and not what the user saw)"
 
   # ---- TERM-CONTINUES: the command was still running when the root moved -------------------------------------------

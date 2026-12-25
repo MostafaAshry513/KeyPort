@@ -45,6 +45,7 @@ alive() { adb shell pidof $PKG >/dev/null; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
+. . "$(cd "$(dirname "$0")" && pwd)/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
 # see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
 resn() { # id feature evidence : NO-SIGNAL. The row's subject was not in this run, so it measured nothing and
@@ -162,6 +163,7 @@ texts c1 >/dev/null; S1=$(grep -c 'Close settings' "$OUT/c1.xml")
 adb shell input keyevent 111; sleep 2
 texts c2 >/dev/null; S2=$(grep -c 'Close settings' "$OUT/c2.xml")
 txt zq; sleep 1; C1=$(col c3)
+device_guard_rows "pal_rail_rows rows" PALRAIL-CTRL PALRAIL-ESC PALRAIL-IME411 && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
 # THE DUMP'S ARRIVAL IS ITS OWN FACT. The tap target and the two panel counts are read out of c1/c2/c3, and a dump that
 # never came back makes every one of them a fact about a file that does not exist - the row then reds as if the rail were
 # not drawn. A missing dump is the harness. A dump that DID come back and does not carry the rail's own node is the app not

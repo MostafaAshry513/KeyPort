@@ -13,6 +13,7 @@ mkdir -p "$OUT"; OUT=$(realpath "$OUT")
 HERE=$(cd "$(dirname "$0")" && pwd)
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
 . "$HERE/lib/anr.inc.sh"
+. "$HERE/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 . "$HERE/lib/ready.inc.sh"
 . "$HERE/lib/row_cells.inc.sh"
 . "$HERE/lib/text_attrs.inc.sh"
@@ -148,6 +149,8 @@ run_flow() {
     blocked before "the pane never drew 'outer = 1' within 12s on the granted root, so this harness cannot read a command's output at all here - leg 2 would say nothing (tsw-before.txt, pane attribute ${PANE_CLASS:-none})"
     return 1
   fi
+  frame before
+device_guard_rows "terminal_switch_control rows" TSW-BEFORE TSW-SWITCH TSW-AFTER && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
   # THE FRAME IS NAMED WHAT THE CELL CITES. It was `frame before`, which writes before.png, while the cell named
   # tsw-before.png - so the row measured PASS, its evidence gate looked for a file this run never wrote, and the verdict
   # came back NO-SIGNAL on every run. The name in the cell was the intended one (it matches tsw-before.txt, which

@@ -15,6 +15,7 @@ mkdir -p "$OUT"; OUT=$(realpath "$OUT")
 HERE=$(cd "$(dirname "$0")" && pwd)
 : > "$OUT/results.md"    # the ledger file exists before the provenance stamp appends to it
 . "$HERE/lib/anr.inc.sh"
+. "$HERE/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 . "$HERE/lib/ready.inc.sh"
 . "$HERE/lib/row_cells.inc.sh"
 . "$HERE/lib/storage.inc.sh"
@@ -263,6 +264,7 @@ run_flow() {
   xml_has back-after 'KpFlow' || { blocked back 'the tree does not show KpFlow after choosing the destination, so the project did not return to the granted root (back-after.xml)' fail; return 1; }
   xml_has back-after 'flow.py' || { blocked back 'the tree does not show the granted root own file flow.py, so the project did not return to the granted root (back-after.xml)' fail; return 1; }
   if xml_has back-after 'inner.py'; then blocked back 'the tree still shows the child file inner.py, so the project is still in sub/ (back-after.xml)' fail; return 1; fi
+device_guard_rows "subfolder_back_to_root rows" SUB-BACK && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
   res SUB-BACK "${FEAT['SUB-BACK']}" 1 "back-list.xml back-after.xml back.png (the destination listed from sub/, and the granted root's own files after choosing it)"
   return 0
 }

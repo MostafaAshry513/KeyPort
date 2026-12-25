@@ -11,6 +11,7 @@ PKG=app.keyport.ide
 # lib/panel.inc.sh, so the two are sourced together - and asserted, because an include that landed and a call that resolves
 # are different facts (the skipaf bug of run 49084523868). Before the first device interaction below, not after it.
 . "$(dirname "$0")/lib/panel.inc.sh"
+. . "$(dirname "$0")/lib/device_guard.inc.sh   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 . "$(dirname "$0")/lib/sshkey.inc.sh"
 for _fn in ensure_panel ensure_hidden sshkey_authorize; do
   declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so a lib was not sourced" >&2; exit 3; }
@@ -132,6 +133,7 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
     APP_DOWN_OK=1
     if [ "$PAFTER" -eq $((PBEFORE + 1)) ]; then
       CTL=1
+device_guard_rows "r12_kotlin_rows rows" R12-KT-CTL R12-KT-PRE R12-KT-DEF R12-KT-DIAG && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
       res R12-KT-CTL 'the launch counter moves when the wrapper is run' 1 "wrapper --kp-probe appended exactly one line ($PBEFORE->$PAFTER) with the app stopped, and the app's own check prints $APPCHECK; see probe.txt"
     else
       res R12-KT-CTL 'the launch counter moves when the wrapper is run' 0 "wrapper --kp-probe did not append exactly one line ($PBEFORE->$PAFTER; app-check=$APPCHECK; probe.txt: $(head -c 120 "$OUT/probe.txt" | tr '\n' ' ')): the counter cannot tell an app that never launched from a log nothing writes to"

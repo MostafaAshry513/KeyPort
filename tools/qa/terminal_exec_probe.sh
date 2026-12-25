@@ -21,6 +21,7 @@ mkdir -p "$OUT"; OUT=$(realpath "$OUT")
 HERE=$(cd "$(dirname "$0")" && pwd)
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
 . "$HERE/lib/anr.inc.sh"
+. "$HERE/lib/device_guard.inc.sh"   # device_guard_rows: a device that left writes NO-SIGNAL for the rows it took with it
 . "$HERE/lib/ready.inc.sh"
 # term_verified.inc.sh reads the terminal node through dump(), and ready.inc.sh deliberately does NOT define one. Run
 # 49079835794 stopped at TEP-EXEC with "the terminal did not reach a prompt (exit 2)" while its logcat shows the shell
@@ -238,6 +239,7 @@ run_flow() {
   fi
   printf '%s\n' "$(app_read "files/witness-$TAG.txt")" > "$OUT/witness.txt"
   grep -q WITNESSOK "$OUT/witness.txt" || { blocked witness "the witness file exists but does not hold the line the command wrote: '$(tr -d '\n' < "$OUT/witness.txt")'"; return 1; }
+device_guard_rows "terminal_exec_probe rows" TEP-WITNESS TEP-ACCESS TEP-CWD-ROOT TEP-CWD-SUB && exit 0   # DEVICE GONE IS NO-SIGNAL, APP DEAD IS STILL A FAIL: lib/device_guard.inc.sh
   res TEP-WITNESS "${FEAT[0]}" 1 "witness.txt (read back through run-as from the app's own files directory)"
 
   # ---- 1. the precondition: can the shell write the shared test folder at all? ------------------------------------
