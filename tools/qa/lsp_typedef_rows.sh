@@ -40,6 +40,22 @@ ADB=${ADB:-adb}
 # The frames and dumps the cells below name. row_evidence_missing() reads any .xml/.png/.txt token in an evidence cell as
 # a file this run must have written, so the list is the contract: a frame named and never taken reds the row.
 ROW_OUTPUTS="results.md logcat-full.txt openchk.xml openpal.xml tdcaret.xml tdjump.xml tdctlcaret.xml tdctlcaret2.xml f14-td-open.png f14-td-caret.png f14-td-jumped.png f14-tdc-caret.png f14-tdc-after.png f14-tde-open.png f14-tde-caret.png tabchk-tde.xml tdecaret.xml"
+# A SCRIPT THAT IS KILLED HAS WRITTEN NOTHING, AND NOTHING IS NOT A VERDICT. Run 51757134828's typedef job ended with a
+# results file carrying the header and the provenance line and no row at all, so the gate downstream could only say
+# "0 PASS rows, every row measured nothing" - true, and useless: the cells that abstain had nothing to abstain in. The
+# exit below is the last word on every path that leaves this script, including a kill, so a cell that never ran says so
+# in its own row instead of vanishing. It writes only for ids that are not already in the ledger, so a row that did run
+# is never overwritten by the sentence about a run that ended.
+abstain_the_rest() {
+  local code=$1 r
+  for r in $ROWS; do
+    grep -q "| $r |" "$OUT/results.md" 2>/dev/null && continue
+    resn "$r" "the claim this cell makes about the product" "the script ended (exit $code) before this cell ran, so it has no reading: nothing was measured for it and the absence of a row here is not a pass"
+  done
+}
+trap 'abstain_the_rest $?' EXIT
+# ORDER MATTERS: the trap is installed BEFORE anything that can exit, because a precondition that exits first would
+# leave the header-only ledger this trap exists to prevent. Every check that can exit belongs below this line.
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 anr_suppress "$OUT" setup || true
 . "$(dirname "$0")/lib/ready.inc.sh"       # fresh(): the cold start, in the one place that owns it
