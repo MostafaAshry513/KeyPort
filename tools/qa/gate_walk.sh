@@ -38,6 +38,8 @@ adb() {
 }
 
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/device_select.inc.sh"   # device_select_require(): one device, or this leg measures nothing
+device_select_require
 . "$(dirname "$0")/lib/welcome.sh"  # the one copy of the "is this still the start document" guard
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"

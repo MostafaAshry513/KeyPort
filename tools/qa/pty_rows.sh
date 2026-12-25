@@ -21,6 +21,8 @@ CTRL=113; SHIFT=59; ALT=57
 # looking like a product answer. Where this driver defines its own copy of a helper, that copy is below and wins.
 . "$(dirname "$0")/lib/screen.inc.sh"   # texts/status/tapt/txt/ctrl: the helpers the cold start calls, in one home
 . "$(dirname "$0")/lib/dump.inc.sh"     # dump_to(): what the screen helpers read through
+. "$(dirname "$0")/lib/device_select.inc.sh"   # device_select_require(): one device, or this leg measures nothing
+device_select_require
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 palcmd()  { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }

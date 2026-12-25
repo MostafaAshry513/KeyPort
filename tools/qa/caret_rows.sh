@@ -38,6 +38,8 @@ APK=$(apk_arg "$@") || exit 2; OUT=${2:-caret-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 . "$(dirname "$0")/lib/anr.inc.sh"
+. "$(dirname "$0")/lib/device_select.inc.sh"   # device_select_require(): one device, or this leg measures nothing
+device_select_require
 . "$(dirname "$0")/lib/storage.inc.sh"
 . "$(dirname "$0")/lib/precondition.inc.sh"
 . "$(dirname "$0")/lib/env_precondition.inc.sh"

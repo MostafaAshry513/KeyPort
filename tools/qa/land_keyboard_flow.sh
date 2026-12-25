@@ -34,6 +34,8 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 . "$(dirname "$0")/lib/type_verified.inc.sh"  # tv_type: the typed line is read back before Enter
 . "$(dirname "$0")/lib/term_verified.inc.sh"  # vline/pane_state: the terminal's own input line and pane
 . "$(dirname "$0")/lib/panel.inc.sh"          # ensure_panel/ensure_hidden: Ctrl+J is a toggle, so read the state
+. "$(dirname "$0")/lib/device_select.inc.sh"   # device_select_require(): one device, or this leg measures nothing
+device_select_require
 
 
 CTRL=113; SHIFT=59; TAB=61; ENTER=66; DOWN=20; RIGHT=22; BACK=4; DEL=67; MOVE_END=123

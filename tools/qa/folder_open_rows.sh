@@ -38,6 +38,8 @@ PARENT_ONLY=kp_saf_parent.py  # a file in Downloads beside the folder, never ins
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 . "$(dirname "$0")/lib/anr.inc.sh"          # anr_suppress: the ANR dialog would cover the screen a row reads
+. "$(dirname "$0")/lib/device_select.inc.sh"   # device_select_require(): one device, or this leg measures nothing
+device_select_require
 . "$(dirname "$0")/lib/storage.inc.sh"      # storage_grant: pm clear takes the all-files grant with it
 . "$(dirname "$0")/lib/env_precondition.inc.sh"   # env_precondition: a leg that cannot reach the device measured the host
 . "$(dirname "$0")/lib/row_cells.inc.sh"    # res(): the asserting emitter, with the device guard and the evidence check

@@ -32,6 +32,8 @@ adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
+. "$(dirname "$0")/lib/device_select.inc.sh"   # device_select_require(): one device, or this leg measures nothing
+device_select_require
 # THROUGH keycode_checked(), WHICH REFUSES A NAME THE MAP CANNOT SEND. These five expanded ${K[$1]} unquoted, so `ctrl zz`
 # built `adb shell input keycombination 113`, exit 0 and no message: Ctrl pressed alone, which on the device reads exactly
 # like a chord that did something and a row that then measures the app's response to it. The name is now resolved where
