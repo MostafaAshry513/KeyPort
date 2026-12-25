@@ -63,11 +63,21 @@ import shutil
 import sys
 import tempfile
 
-SRC = re.compile(r'(?m)^\s*\.\s+"?(?:\$\(dirname\s+"\$(?:\{BASH_SOURCE\[0\]\}|0)"\)|\.)/([^"\s]+)"?')
+# THE THREE SOURCE FORMS. The path always follows the last `)/` of the word, so one pattern reads all of them:
+#   . "$(dirname "$0")/lib/x.inc.sh"
+#   . "$(dirname "${BASH_SOURCE[0]}")/lib/x.inc.sh"
+#   . "$(cd "$(dirname "$0")" && pwd)/lib/x.inc.sh"
+SRC = re.compile(r'(?m)^\s*\.\s+"?(?:[^\n]*?\)/|\./)([^"\s]+)"?')
 
 
 def closure(start):
-    """The arm plus every file it sources, transitively, following both source forms."""
+    """The arm plus every file it sources, transitively, in all three source forms this tree uses.
+
+    THE THIRD FORM IS THE ONE THAT MATTERED. `"$(dirname "$0")/lib/x.sh"` and `"$(dirname "${BASH_SOURCE[0]}")/lib/x.sh"`
+    were read; `. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"` was not. caret_rows.sh sources its emitters that
+    way, so its closure came back without row_cells.inc.sh and resm read as a name the arm references and no file
+    defines - unrepresentable in a manifest, which is how this was found: by trying to write one for that arm.
+    """
     seen, order = set(), []
 
     def visit(p):
@@ -86,7 +96,10 @@ def closure(start):
 def defined(path, kind, name):
     text = open(path, encoding='utf-8', errors='replace').read()
     if kind == 'const':
-        return re.search(r'(?m)^' + re.escape(name) + r'=', text) is not None
+        # A MID-LINE ASSIGNMENT IS A DEFINITION. `adb logcat ... & LCPID=$!` and `if ...; then SAF12=...; fi` define the
+        # name the row then reads, and requiring column 0 made three constants of a real arm undecidable: they could not
+        # be `need` (not defined) and could not be `unused` (they are referenced), so a truthful manifest redded.
+        return re.search(r'(?m)(?:^|[;&|]\s*|then\s+)' + re.escape(name) + r'=', text) is not None
     return re.search(r'(?m)^\s*(?:function\s+)?' + re.escape(name) + r'\(\)\s*\{', text) is not None
 
 
@@ -108,7 +121,7 @@ def _no_comments(text):
     return '\n'.join(out)
 
 
-def referenced(path, kind, name, reach=None):
+def referenced(path, kind, name, reach=None, allow_default=True):
     text = _no_comments(open(path, encoding='utf-8', errors='replace').read())
     if reach is not None:
         # keep only the arm's top-level lines and the bodies of functions it actually runs - for constants too: a
@@ -120,7 +133,17 @@ def referenced(path, kind, name, reach=None):
                 or any(a <= i <= b and fn in reach for fn, (a, b) in fns.items())]
         text = '\n'.join(keep)
     if kind == 'const':
-        return re.search(r'\$\{?' + re.escape(name) + r'\b', text) is not None
+        if allow_default:
+            return re.search(r'\$\{?' + re.escape(name) + r'\b', text) is not None
+        # A READ THAT CARRIES ITS OWN FALLBACK IS NOT A USE. `${SAF12:-}` and `${ANRROW:-0}` are the arm working with the
+        # name unset, which is the rule unassigned_reads_check already applies to reads with a default. Without this,
+        # such a name is unrepresentable in a manifest: referenced, so it cannot be `unused`, and defined nowhere, so it
+        # cannot be `need`. With it, `unused` is the honest verdict and the reason says which default carries it.
+        for m in re.finditer(r'\$\{?' + re.escape(name) + r'\b', text):
+            tail = text[m.end():m.end() + 2]
+            if not (tail.startswith(':-') or tail.startswith(':=') or tail.startswith(':+') or tail.startswith(':}')):
+                return True
+        return False
     # A DEFINITION LINE IS NOT A CALL. Without this the name matches its own `name() {` line, every defined helper reads as
     # referenced, and the dropped-call case passes - which is the case this check exists for, so the arm would be green
     # with its guard gone. The definition lines are removed before the call search.
@@ -237,7 +260,9 @@ def check(arms_dir='tools/qa/arms', root='.'):
                 continue
             used_somewhere = any(referenced(f, kind, name, reach) for f in files)
             if verdict == 'unused':
-                if used_somewhere:
+                # A DEFAULTED READ DOES NOT MAKE `unused` WRONG. It is the arm handling the name being absent, so the
+                # element is genuinely not needed - and saying so is what keeps the name representable at all.
+                if any(referenced(f, kind, name, reach, allow_default=False) for f in files):
                     bad.append('%s: %s is marked unused and the arm\'s closure references it, so the decision is wrong'
                                % (at, name))
                 continue
@@ -261,7 +286,10 @@ def check(arms_dir='tools/qa/arms', root='.'):
         seen = {(k, n) for _, k, n, _, _, _ in elems if k in ('const', 'func')}
         for kind in ('const', 'func'):
             pat = r'(?m)^([A-Z][A-Z0-9_]{2,})=' if kind == 'const' else r'(?m)^([a-z_][a-z0-9_]*)\(\)\s*\{'
-            for nm in re.findall(pat, open(mono, encoding='utf-8', errors='replace').read()):
+            # ONE FINDING PER NAME, NOT PER ASSIGNMENT LINE. run_f01_f22.sh assigns ANRROW on six lines (one per row
+            # that sets it), so a missing decision reported itself six times - the same finding, repeated, which reads
+            # as six holes and buries the five real ones beside it.
+            for nm in dict.fromkeys(re.findall(pat, open(mono, encoding='utf-8', errors='replace').read())):
                 if (kind, nm) not in seen:
                     bad.append('%s: the monolith defines %s %s and this manifest does not decide it - a definition with '
                                'no line is how a dropped element hides' % (rel, kind, nm))
