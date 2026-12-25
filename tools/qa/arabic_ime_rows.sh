@@ -310,6 +310,23 @@ fi
 ctrl s; sleep 3
 ARS=$(dgrep '^مرحبا بكم في كيبورت')
 arun=$(grep -c '^مرحبا بكم في كيبورت' /tmp/sp.py)
+# ---- the four arrow offsets, from a letter that lands where the offset says ------------------------------------------
+# THE REFERENCE, MEASURED ON AN Android EditText (tap, arrow, type x): Arabic "مرحبا" tapped at offset 4 - Right -> 3,
+# Left -> 5; English "hello" tapped at 3 - Right -> 4. The rule behind it: in right-to-left text Right walks BACK toward
+# the start of the line and Left walks forward, which is the opposite of what the same key does in left-to-right text.
+# Each offset is read from the status line AND proved by a letter: the caret is parked at the offset, an x is typed, and
+# the editor's own text has to carry the x at that index. A status read alone cannot say the number means the place.
+ARH=$(goto $ARLN; key home; sleep 1; texts aro1 >/dev/null; status aro1)
+for i in 1 2 3; do key left; done; sleep 1; texts aro4 >/dev/null; AR4=$(status aro4)
+txt x; sleep 1; texts arox >/dev/null; ARX2=$(edtext arox); ctrl z; sleep 1
+adb shell input keyevent 22; sleep 0.8; texts aro3 >/dev/null; AR3=$(status aro3)          # Right from 4 -> 3
+adb shell input keyevent 21; sleep 0.8; adb shell input keyevent 21; sleep 0.8; texts aro5 >/dev/null; AR5=$(status aro5)  # back to 4, then Left -> 5
+ENH=$(goto 1; key home; sleep 1; texts eno1 >/dev/null; status eno1)
+key right; key right; sleep 1; texts eno3 >/dev/null; EN3=$(status eno3)
+txt x; sleep 1; texts enox >/dev/null; ENX2=$(edtext enox); ctrl z; sleep 1
+adb shell input keyevent 22; sleep 0.8; texts eno4 >/dev/null; EN4=$(status eno4)           # Right from 3 -> 4
+adb shell input keyevent 21; sleep 0.8; adb shell input keyevent 21; sleep 0.8; texts eno2 >/dev/null; EN2=$(status eno2)  # back to 3, then Left -> 2
+res AR-ARROW-OFFSET "the arrow that walks the caret follows the text's own direction, measured against the platform: the Arabic line read '$AR4' after Home and three Lefts, then '$AR3' after Right and '$AR5' after Left (expected Col 4, Col 3, Col 5); the English line read '$EN3' after Home and two Rights, then '$EN4' after Right and '$EN2' after Left (expected Col 3, Col 4, Col 2). Each offset is proved by a letter and not by the number alone: the x typed at Arabic Col 4 left the editor holding '${ARX2:-<no editor text>}' (expected 'مرحxبا'), and the x typed at English Col 3 left '${ENX2:-<no editor text>}' (expected 'imxport os') - a status line that moved while the letter landed somewhere else fails this row" $(echo "$AR4" | grep -q 'Col 4$' && echo "$AR3" | grep -q 'Col 3$' && echo "$AR5" | grep -q 'Col 5$' && echo "$EN3" | grep -q 'Col 3$' && echo "$EN4" | grep -q 'Col 4$' && echo "$EN2" | grep -q 'Col 2$' && printf '%s' "$ARX2" | grep -q 'مرحxبا' && printf '%s' "$ENX2" | grep -q 'imxport os' && echo 1 || echo 0) "aro1.xml aro4.xml arox.xml aro3.xml aro5.xml eno1.xml eno3.xml enox.xml eno4.xml eno2.xml (the status line and the editor's own text at each offset)"
 res AR-SAVE-ARABIC "NOT THE SOFT-KEYBOARD PATH: after Ctrl+S the device file still holds the Arabic line exactly as the fixture wrote it (device matches $ARS, fixture $arun, expect equal and >=1); a line that lost a letter or came back reordered is a FAIL" $([ "${ARS:-0}" -ge 1 ] && [ "$ARS" = "$arun" ] && echo 1 || echo 0) "dev-sp.py (the device file pulled to the host) grepped against the pushed fixture"
 
 shot ar-land
