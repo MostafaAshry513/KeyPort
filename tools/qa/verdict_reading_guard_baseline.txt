@@ -88,7 +88,6 @@ counter|r12_rows.sh|R_CALL|presence|$(grep -c 'sum2(3)' /home/qa/c.ts 2>/dev/nul
 counter|r12_rows.sh|F1|presence|$(grep -cE '^ +return 1' /home/qa/f.ts 2>/de  # r12_rows.sh:380 -> use at :381
 read|r15a_rows.sh|S327PKG|s327.xml  # r15a_rows.sh:153 -> use at :155
 read|r16_rows.sh|QP_SETTLE|logcat-full.txt  # r16_rows.sh:210 -> use at :241
-read|replace_bytes_rows.sh|NL|crlf-after.py  # replace_bytes_rows.sh:189 -> use at :190
 read|restore_enc_rows.sh|ENC16P2|r16bpost.xml  # restore_enc_rows.sh:555 -> use at :563
 counter|revert_rows.sh|BAD|absence|$(grep -c '| FAIL |' "$OUT/results.md" || tr  # revert_rows.sh:262 -> use at :265
 read|rotate_rows.sh|PRE_LINE_COUNT|logcat-full.txt  # rotate_rows.sh:259 -> use at :330
