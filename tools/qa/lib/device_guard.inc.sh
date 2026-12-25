@@ -33,3 +33,10 @@ device_guard_rows() {
     done
     return 0
 }
+#
+# HOW THIS LINE GETS INSERTED WRONG, BECAUSE IT DID. Thirteen scripts were given
+#   . . "$(dirname "$0")/lib/device_guard.inc.sh"
+# by a mechanical insert that prefixed a dot to a line already beginning with one. That line passes bash -n, and it sources
+# nothing: the dot is read as the filename, the source fails, device_guard_rows stays undefined, the call returns 127 and
+# `&& exit 0` does not fire on 127 - so the script runs its rows with a guard that parsed, ran and did nothing. If you add
+# this source line to a script, read the line you just wrote: exactly one leading dot, and a path that exists.
