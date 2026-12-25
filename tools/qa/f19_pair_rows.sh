@@ -10,6 +10,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 # same steps plus the 'Welcome' panel accepted as ready and a clock bound instead of thirty dumps. The ANR pattern is
 # unchanged, so no row's verdict should differ; the wait is clock-bounded, so runtimes either side of this commit are not
 # comparable, and a row that changes is a finding.
+. "$(dirname "$0")/lib/text_attrs.inc.sh"   # text_attrs_center(): the quote-aware node reader
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
@@ -91,20 +92,9 @@ tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE)
   # rc 2 means the dump could not be certified, and that is a PRECONDITION rather than a tap that missed: reporting
   # "the command did not take" when the screen was never read sends the next reader to the palette for nothing.
   dump_to "$1" || return 2
-  python3 - "$OUT/$1.xml" "$2" <<'PYX'
-import html,re,sys
-x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-    # The dump is XML, so a label the screen shows as "Edit: Line Endings -> CRLF" arrives as "-&gt;". Match against
-    # the UNESCAPED text: a pattern written the way the screen shows it is the only kind a reader can check by looking,
-    # and a pattern written against the escaping fails silently - the tap does not happen and the row reports NO-SIGNAL.
-    tt = html.unescape(t.group(1)) if t else None
-    dd = html.unescape(d.group(1)) if d else None
-    if b and ((tt and pat.search(tt)) or (dd and pat.search(dd))):
-        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
-sys.exit(1)
-PYX
+  # THE NODE IS READ BY THE ONE QUOTE-AWARE READER. This block already unescaped entities, and `<node [^>]*>` still
+  # stopped at the first '>' including one inside an attribute value: text_attrs_center() does both halves.
+  text_attrs_center "$OUT/$1.xml" "$2"
 }
 # The package list comes from the shared dump helper, not from a bare uiautomator call: this one used its own device path
 # (/sdcard/fg.xml), so it never read another row's screen, but it threw the exit status away like every other bare call and

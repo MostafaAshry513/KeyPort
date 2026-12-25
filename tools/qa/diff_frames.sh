@@ -227,7 +227,9 @@ uirows() { KP_DENSITY="${KP_DENSITY:-280}" KP_PKG="${KP_PKG:-app.keyport.ide}" p
 import re,sys,html
 x=open(sys.argv[1],errors='ignore').read(); mode=sys.argv[2]
 nodes=[]
-for m in re.finditer(r'<node [^>]*>',x):
+# QUOTE-AWARE, as lib/text_attrs.inc.sh matches: a row's text can hold a '>' and the plain pattern stopped there,
+# which dropped the node's bounds and shifted every row this compares.
+for m in re.finditer(r'''<node(?:[^>"']|"[^"]*"|'[^']*')*>''',x):
     n=m.group(0); t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
     p=re.search(r'package="([^"]*)"',n)
     if b: nodes.append((html.unescape(t.group(1)) if t else '',)+tuple(map(int,b.groups()))+(p.group(1) if p else '',))

@@ -30,9 +30,6 @@
 # yet rather than a violation.
 #
 # The list may only shrink.
-diff_frames.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2026-12-31
-f13_grammar_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-07
-f19_pair_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-07
 gap_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-07
 gate_walk.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-07
 landscape_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-07
