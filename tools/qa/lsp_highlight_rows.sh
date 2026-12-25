@@ -71,15 +71,20 @@ CTRL=113; SHIFT=59
 # turns into abstention rows) instead of a verdict about a screen this run never drove.
 adb_input() { # adb_input <label> <input words...>
   local label=$1; shift
-  local out st
+  local out st w empty=0
+  for w in "$@"; do [ -n "$w" ] || empty=1; done
+  if [ "$empty" = 1 ]; then
+    printf "harness: the input call for '%s' has an empty argument - argv was: adb shell %s - a key name the map cannot resolve becomes an empty word, and adb refuses the whole call rather than pressing nothing; this leg stops instead of judging a screen it never drove\n" "$label" "$*" >&2
+    exit 2
+  fi
   out=$("$ADB" shell "$@" 2>&1); st=$?
   if [ "$st" -ne 0 ]; then
-    echo "harness: the input call for '$label' did not parse - adb exited $st saying '${out:-nothing}'; an input call that errored is not a keystroke that did nothing, so this leg stops instead of judging a screen it never drove" >&2
+    printf "harness: the input call for '%s' failed - argv was: adb shell %s - adb exited %s and said: %s\n" "$label" "$*" "$st" "$(printf '%s' "$out" | tr '\n' '|')" >&2
     exit 2
   fi
   case "$out" in
     *"Argument expected"*|*"requires at least"*|*"Unknown command"*|*"Exception"*|*"Error:"*)
-      echo "harness: the input call for '$label' was refused: adb said '${out}'; that is not a keystroke that did nothing, so this leg stops instead of judging a screen it never drove" >&2
+      printf "harness: the input call for '%s' was refused - argv was: adb shell %s - adb exited %s and said: %s\n" "$label" "$*" "$st" "$(printf '%s' "$out" | tr '\n' '|')" >&2
       exit 2 ;;
   esac
 }
@@ -254,9 +259,9 @@ if [ -n "$TABWHY" ]; then
   resn F14-HIGHLIGHT-CONTROL "a name that appears once answers one range after a name that answered three" "$WHY"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
-adb_input "home" input keyevent "$(keycode_of home)"; sleep 1                # Home
-for i in 1 2 3 4 5; do adb_input "shift right" input keycombination "$SHIFT" "$(keycode_of right)"; sleep 0.2; done   # Shift+Right: select 'greet'
-adb_input "right" input keyevent "$(keycode_of right)"; sleep 1               # Right: collapse, caret inside the word
+adb_input "home" input keyevent "$(keycode_checked home)"; sleep 1                # Home
+for i in 1 2 3 4 5; do adb_input "shift right" input keycombination "$SHIFT" "$(keycode_checked right)"; sleep 0.2; done   # Shift+Right: select 'greet'
+adb_input "right" input keyevent "$(keycode_checked right)"; sleep 1               # Right: collapse, caret inside the word
 LG=$(wait_log 'word=greet' 20); W1=$?
 # lspLogEnabled GATES EVERY id= LINE, AND IT IS FLAG_DEBUGGABLE - these rows run app-debug.apk, so it is on, but a build
 # that is not debuggable writes nothing at all and an absent highlight.ranges would then be "I did not look", not "nothing
@@ -276,10 +281,10 @@ res F14-HIGHLIGHT "the identifier under the caret is asked about and answered: w
 # A name that appears once. The server still reports the caret's own occurrence, so the answer is ONE range and not zero
 # (measured on this fixture). The differential is the pair - three for greet, then one for only_once - so a paint that
 # never clears leaves three and a constant cannot be both.
-adb_input "ctrl g" input keycombination "$CTRL" "$(keycode_of g)"; sleep 1      # Ctrl+G (G is 35; 46 is R, and Ctrl+R is not a prompt)
+adb_input "ctrl g" input keycombination "$CTRL" "$(keycode_checked g)"; sleep 1      # Ctrl+G (G is 35; 46 is R, and Ctrl+R is not a prompt)
 txt "6"; key enter; sleep 3                                 # line 6: only_once = 1
-adb_input "home" input keyevent "$(keycode_of home)"; sleep 1
-adb_input "right" input keyevent "$(keycode_of right)"; sleep 1
+adb_input "home" input keyevent "$(keycode_checked home)"; sleep 1
+adb_input "right" input keyevent "$(keycode_checked right)"; sleep 1
 L2=$(wait_log 'word=only_once' 20); W2=$?
 shot f14-hl-once
 res F14-HIGHLIGHT-CONTROL "a name that appears once answers one range after a name that answered three: the buffer held 'greet' and the server answered three ranges, then the buffer held 'only_once' and the server answered one ($L2), so a build that answers everything, answers nothing, or reuses the previous word cannot satisfy both" $([ "$W1" = 0 ] && [ "$W2" = 0 ] && echo "$LG" | grep -q 'ranges=3 word=greet' && echo "$L2" | grep -q 'ranges=1 word=only_once' && echo 1 || echo 0) "the two id=highlight.ranges lines in order, and the editor screenshot after the caret moved; f14-hl-once.png; tab identity: $(tabsig) in $(tabdumps) dump(s)"

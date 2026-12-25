@@ -37,6 +37,11 @@ case_ 'keycode_of f9'        "$(keycode_of f9 || echo none)" 139
 case_ 'keycode_of f12'       "$(keycode_of f12 || echo none)" 142
 case_ 'keycode_of grave'     "$(keycode_of grave || echo none)" 68
 case_ 'keycode_of plus'      "$(keycode_of '+' || echo none)" 81
+case_ 'keycode_of left'       "$(keycode_of left || echo none)" 21
+case_ 'keycode_of right'      "$(keycode_of right || echo none)" 22
+case_ 'keycode_of home'       "$(keycode_of home || echo none)" 122
+case_ 'keycode_checked right'              "$(keycode_checked right)" 22
+case_ 'keycode_checked refuses an unknown name' "$( (keycode_checked nosuchkey) >/dev/null 2>&1; echo $? )" 2
 case_ 'keycode_of an unknown key' "$(keycode_of nosuchkey || echo none)" none
 
 if [ "$fail" = 0 ]; then echo "keymap keycode map self-test: passed"; exit 0; fi

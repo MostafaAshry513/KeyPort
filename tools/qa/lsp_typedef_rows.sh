@@ -85,15 +85,20 @@ CTRL=113; SHIFT=59
 # turns into abstention rows) instead of a verdict about a screen this run never drove.
 adb_input() { # adb_input <label> <input words...>
   local label=$1; shift
-  local out st
+  local out st w empty=0
+  for w in "$@"; do [ -n "$w" ] || empty=1; done
+  if [ "$empty" = 1 ]; then
+    printf "harness: the input call for '%s' has an empty argument - argv was: adb shell %s - a key name the map cannot resolve becomes an empty word, and adb refuses the whole call rather than pressing nothing; this leg stops instead of judging a screen it never drove\n" "$label" "$*" >&2
+    exit 2
+  fi
   out=$("$ADB" shell "$@" 2>&1); st=$?
   if [ "$st" -ne 0 ]; then
-    echo "harness: the input call for '$label' did not parse - adb exited $st saying '${out:-nothing}'; an input call that errored is not a keystroke that did nothing, so this leg stops instead of judging a screen it never drove" >&2
+    printf "harness: the input call for '%s' failed - argv was: adb shell %s - adb exited %s and said: %s\n" "$label" "$*" "$st" "$(printf '%s' "$out" | tr '\n' '|')" >&2
     exit 2
   fi
   case "$out" in
     *"Argument expected"*|*"requires at least"*|*"Unknown command"*|*"Exception"*|*"Error:"*)
-      echo "harness: the input call for '$label' was refused: adb said '${out}'; that is not a keystroke that did nothing, so this leg stops instead of judging a screen it never drove" >&2
+      printf "harness: the input call for '%s' was refused - argv was: adb shell %s - adb exited %s and said: %s\n" "$label" "$*" "$st" "$(printf '%s' "$out" | tr '\n' '|')" >&2
       exit 2 ;;
   esac
 }
@@ -309,7 +314,7 @@ if [ -n "$TABWHY" ]; then
 fi
 ctrl g; sleep 1
 txt "7"; key enter; sleep 3
-adb_input "home" input keyevent "$(keycode_of home)"; sleep 1
+adb_input "home" input keyevent "$(keycode_checked home)"; sleep 1
 shot f14-td-caret
 SELWHY=$(caret_is tdcaret "Ln 7, Col 1" "-")
 if [ -n "$SELWHY" ]; then
@@ -318,7 +323,7 @@ if [ -n "$SELWHY" ]; then
   resn F14-TYPEDEF-CONTROL "a position the server answers nothing for jumps nowhere and leaves the caret where it was" "$WHY"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
-adb_input "cshift y" input keycombination "$CTRL" "$SHIFT" "$(keycode_of y)"; sleep 1     # Ctrl+Shift+Y: type definition (Y is 53)
+adb_input "cshift y" input keycombination "$CTRL" "$SHIFT" "$(keycode_checked y)"; sleep 1     # Ctrl+Shift+Y: type definition (Y is 53)
 TD=$(wait_log 'op=typedef result=ok' 25); W1=$?
 shot f14-td-jumped
 texts tdjump >/dev/null 2>&1
@@ -342,7 +347,7 @@ res F14-TYPEDEF "Ctrl+Shift+Y jumps to the type of the expression under the care
 # here while the row above still passes. That is the difference between "the jump works" and "the jump is an answer".
 ctrl g; sleep 1
 txt "5"; key enter; sleep 3
-adb_input "home" input keyevent "$(keycode_of home)"; sleep 1
+adb_input "home" input keyevent "$(keycode_checked home)"; sleep 1
 shot f14-tdc-caret
 CSELWHY=$(caret_is tdctlcaret "Ln 5, Col 1" "-")
 if [ -n "$CSELWHY" ]; then
@@ -350,7 +355,7 @@ if [ -n "$CSELWHY" ]; then
   resn F14-TYPEDEF-CONTROL "a position the server answers nothing for jumps nowhere and leaves the caret where it was" "$WHY"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
-adb_input "cshift y" input keycombination "$CTRL" "$SHIFT" "$(keycode_of y)"; sleep 1
+adb_input "cshift y" input keycombination "$CTRL" "$SHIFT" "$(keycode_checked y)"; sleep 1
 TE=$(wait_log 'op=typedef result=empty' 25); W2=$?
 shot f14-tdc-after
 texts tdctlcaret2 >/dev/null 2>&1
@@ -389,14 +394,14 @@ else
   else
     ctrl g; sleep 1
     txt "4"; key enter; sleep 3
-    adb_input "home" input keyevent "$(keycode_of home)"; sleep 1
-    adb_input "right" input keyevent "$(keycode_of right)"; adb_input "right" input keyevent "$(keycode_of right)"; adb_input "right" input keyevent "$(keycode_of right)"; adb_input "right" input keyevent "$(keycode_of right)"; sleep 1
+    adb_input "home" input keyevent "$(keycode_checked home)"; sleep 1
+    adb_input "right" input keyevent "$(keycode_checked right)"; adb_input "right" input keyevent "$(keycode_checked right)"; adb_input "right" input keyevent "$(keycode_checked right)"; adb_input "right" input keyevent "$(keycode_checked right)"; sleep 1
     shot f14-tde-caret
     TDECARET=$(caret_is tdecaret "Ln 4, Col 5" "-")
     if [ -n "$TDECARET" ]; then
       resn F14-TYPEDEF-ELSEWHERE "$TDEWHAT" "the caret is not on the instance this row asks about: ${TDECARET} - the walk needs Ln 4, Col 5 ('y = Thing()'), so no type definition was requested and nothing below was measured"
     else
-      adb_input "cshift y" input keycombination "$CTRL" "$SHIFT" "$(keycode_of y)"; sleep 1
+      adb_input "cshift y" input keycombination "$CTRL" "$SHIFT" "$(keycode_checked y)"; sleep 1
       TE=$(wait_log 'op=typedef result=elsewhere' 25); W3=$?
       TELINE=$(grep -m1 'Type defined outside this file:' "$OUT/logcat-full.txt" 2>/dev/null || true)
       LOGNAME=$(printf '%s' "${TE:-}" | sed -n 's/.*file=\([^:]*\):.*/\1/p')

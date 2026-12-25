@@ -37,6 +37,14 @@ keycode_of() { # final key of a chord -> the keyevent code, or nothing
     ctrl) printf '113' ;;   # KEYCODE_CTRL_LEFT, the other one
     up) printf '19' ;;
     down) printf '20' ;;
+    # THE THREE THE ARROWS LEGS PRESS AND THE MAP NEVER NAMED. Measured on the tip: keycode_of right, keycode_of left and
+    # keycode_of home each exited 1 and printed nothing, while ten call sites press them through a bare
+    # `"$(keycode_of right)"` that discards both the status and the emptiness. The word became empty, adb received
+    # `shell input keyevent ""`, adb exited 255 and the leg refused before any cell ran. KEYCODE_DPAD_LEFT 21,
+    # KEYCODE_DPAD_RIGHT 22, KEYCODE_MOVE_HOME 122 from the platform table, the same table up and down came from.
+    left) printf '21' ;;
+    right) printf '22' ;;
+    home) printf '122' ;;
     slash) printf '76' ;;
     grave|backtick) printf '68' ;;
     minus) printf '69' ;;
@@ -56,4 +64,14 @@ keycode_of() { # final key of a chord -> the keyevent code, or nothing
       if [ -n "${K[$k]:-}" ]; then printf '%s' "${K[$k]}"; return 0; fi
       return 1 ;;
   esac
+}
+
+# keycode_checked <name> - the checked spelling of keycode_of, for call sites that build an argv word directly.
+# `adb_input "right" input keyevent "$(keycode_of right)"` discards the resolver's exit status and its emptiness, so an
+# unknown name reaches adb as an empty word and adb refuses the whole call; that is a harness fault reported as adb's.
+# keycode_checked refuses here instead, with the name in the sentence, and never lets an empty word out.
+keycode_checked() {
+  local c
+  c=$(keycode_of "$1") || { echo "harness: keycode_checked has no keycode for '$1' - the map in lib/keycodes.inc.sh answers ${#K[@]} names and none of them is that; an empty keycode is a word that presses nothing, not a key that did nothing" >&2; exit 2; }
+  printf '%s' "$c"
 }

@@ -127,17 +127,22 @@ provenance_or_abstain || exit 2
 
 # AN INPUT CALL THAT ERRORED IS NOT A KEYSTROKE THAT DID NOTHING: adb's status and its message are both kept, and a
 # refusal stops the leg instead of letting a row judge a screen this run never drove.
-adb_input() {
+adb_input() { # adb_input <label> <input words...>
   local label=$1; shift
-  local out st
+  local out st w empty=0
+  for w in "$@"; do [ -n "$w" ] || empty=1; done
+  if [ "$empty" = 1 ]; then
+    printf "harness: the input call for '%s' has an empty argument - argv was: adb shell %s - a key name the map cannot resolve becomes an empty word, and adb refuses the whole call rather than pressing nothing; this leg stops instead of judging a screen it never drove\n" "$label" "$*" >&2
+    exit 2
+  fi
   out=$("$ADB" shell "$@" 2>&1); st=$?
   if [ "$st" -ne 0 ]; then
-    echo "harness: the input call for '$label' did not parse - adb exited $st saying '${out:-nothing}'; an input call that errored is not a keystroke that did nothing, so this leg stops" >&2
+    printf "harness: the input call for '%s' failed - argv was: adb shell %s - adb exited %s and said: %s\n" "$label" "$*" "$st" "$(printf '%s' "$out" | tr '\n' '|')" >&2
     exit 2
   fi
   case "$out" in
-    *"Argument expected"*|*"requires at least"*|*"Unknown command"*|*"Error:"*)
-      echo "harness: the input call for '$label' was refused: adb said '${out}'; that is not a keystroke that did nothing, so this leg stops" >&2
+    *"Argument expected"*|*"requires at least"*|*"Unknown command"*|*"Exception"*|*"Error:"*)
+      printf "harness: the input call for '%s' was refused - argv was: adb shell %s - adb exited %s and said: %s\n" "$label" "$*" "$st" "$(printf '%s' "$out" | tr '\n' '|')" >&2
       exit 2 ;;
   esac
 }
@@ -182,7 +187,7 @@ fi
 # THE CARET GOES TO THE FIRST CALL, line 6, column 5 ('greet' in 'x = greet("a")').
 for i in 1 2 3 4 5 6; do key down; done
 for i in 1 2 3 4; do key right; done
-adb_input "shift f12" input keycombination "$(keycode_of shift)" "$(keycode_of f12)"   # the app's own Find References chord
+adb_input "shift f12" input keycombination "$(keycode_checked shift)" "$(keycode_checked f12)"   # the app's own Find References chord
 sleep 4
 
 LOG=$($ADB logcat -d -s KeyPort 2>/dev/null)
@@ -205,11 +210,11 @@ res F14-REFS-ORDER "the references list is in document order: the definition in 
 # THE NEGATIVE CONTROL. Back to the definition of a function nothing calls: the correct answer is no references at all,
 # and a build whose search returns everything answers with something.
 key escape; sleep 1
-adb_input "ctrl o" input keycombination "$(keycode_of ctrl)" "$(keycode_of o)"   # the palette, to reopen at the definition's file
+adb_input "ctrl o" input keycombination "$(keycode_checked ctrl)" "$(keycode_checked o)"   # the palette, to reopen at the definition's file
 sleep 2
 openfile lib.py || true
 key down; key right; key right; key right; key right; key right
-adb_input "shift f12" input keycombination "$(keycode_of shift)" "$(keycode_of f12)"
+adb_input "shift f12" input keycombination "$(keycode_checked shift)" "$(keycode_checked f12)"
 sleep 4
 LINE2=$(refs_line "$($ADB logcat -d -s KeyPort 2>/dev/null | tail -200)")
 OK2=0; judge_none "$LINE2" && OK2=1

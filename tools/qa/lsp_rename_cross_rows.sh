@@ -116,15 +116,20 @@ CTRL=113; SHIFT=59
 # turns into abstention rows) instead of a verdict about a screen this run never drove.
 adb_input() { # adb_input <label> <input words...>
   local label=$1; shift
-  local out st
+  local out st w empty=0
+  for w in "$@"; do [ -n "$w" ] || empty=1; done
+  if [ "$empty" = 1 ]; then
+    printf "harness: the input call for '%s' has an empty argument - argv was: adb shell %s - a key name the map cannot resolve becomes an empty word, and adb refuses the whole call rather than pressing nothing; this leg stops instead of judging a screen it never drove\n" "$label" "$*" >&2
+    exit 2
+  fi
   out=$("$ADB" shell "$@" 2>&1); st=$?
   if [ "$st" -ne 0 ]; then
-    echo "harness: the input call for '$label' did not parse - adb exited $st saying '${out:-nothing}'; an input call that errored is not a keystroke that did nothing, so this leg stops instead of judging a screen it never drove" >&2
+    printf "harness: the input call for '%s' failed - argv was: adb shell %s - adb exited %s and said: %s\n" "$label" "$*" "$st" "$(printf '%s' "$out" | tr '\n' '|')" >&2
     exit 2
   fi
   case "$out" in
     *"Argument expected"*|*"requires at least"*|*"Unknown command"*|*"Exception"*|*"Error:"*)
-      echo "harness: the input call for '$label' was refused: adb said '${out}'; that is not a keystroke that did nothing, so this leg stops instead of judging a screen it never drove" >&2
+      printf "harness: the input call for '%s' was refused - argv was: adb shell %s - adb exited %s and said: %s\n" "$label" "$*" "$st" "$(printf '%s' "$out" | tr '\n' '|')" >&2
       exit 2 ;;
   esac
 }
@@ -247,8 +252,8 @@ goto_greet() {
   # `input keycombination` REFUSES ONE KEYCODE ("requires at least 2 keycodes"), so a single move is a keyevent.
   # Written as keycombination this loop threw on every iteration and the caret never left column 1, which is the
   # `Ln 3, Col 1 (5 selected)` the status bar reported while the row waited for column 7.
-  for i in 1 2 3 4 5 6; do adb_input "right" input keyevent "$(keycode_of right)"; sleep 0.2; done
-  for i in 1 2 3 4 5; do adb_input "shift right" input keycombination "$SHIFT" "$(keycode_of right)"; sleep 0.3; done
+  for i in 1 2 3 4 5 6; do adb_input "right" input keyevent "$(keycode_checked right)"; sleep 0.2; done
+  for i in 1 2 3 4 5; do adb_input "shift right" input keycombination "$SHIFT" "$(keycode_checked right)"; sleep 0.3; done
 }
 
 # THE APP'S OWN ANSWER, READ BEFORE ANYTHING IS TYPED. statusText() writes the line, the column and, when there is a
@@ -468,7 +473,7 @@ fi
 pull lib.py ctl-lib-before.py; pull other.py ctl-other-before.py; pull app.py ctl-app-before.py
 CL0=$(md5 "ctl-lib-before.py"); CO0=$(md5 "ctl-other-before.py"); CA0=$(md5 "ctl-app-before.py")
 $ADB shell input keyevent 122; sleep 1                      # Home, caret on 'x'
-adb_input "shift right" input keycombination "$SHIFT" "$(keycode_of right)"; sleep 1          # Shift+Right: select 'x'
+adb_input "shift right" input keycombination "$SHIFT" "$(keycode_checked right)"; sleep 1          # Shift+Right: select 'x'
 # THE CONTROL NEEDS ITS OWN PRECONDITION, BECAUSE ITS PASS IS 'NOTHING HAPPENED'. A caret that never reached 'x' also
 # writes no file, so without this the row passes on a rename of nothing at all.
 CSELWHY=$(caret_is cxctlcaret "Ln 1, Col 1" "(1 selected)")
@@ -550,7 +555,7 @@ T0=$(grep -c 'id=rename.tabs' "$OUT/logcat-full.txt" 2>/dev/null)
 T0G=$?      # grep -c exits 1 for a real zero and 2 when the file could not be read: a failed read is not a zero
 LTAB=$(grep 'id=rename.tabs' "$OUT/logcat-full.txt" | tail -1)
 shot f14-tab-renamed
-adb_input "ctrl tab" input keycombination "$CTRL" "$(keycode_of tab)"; sleep 3   # Ctrl+Tab: back to lib.py's tab
+adb_input "ctrl tab" input keycombination "$CTRL" "$(keycode_checked tab)"; sleep 3   # Ctrl+Tab: back to lib.py's tab
 shot f14-tab-switched
 TABWHY=$(tab_is tabchk-switch lib.py '    return' 15 0 1)
 if [ -n "$TABWHY" ]; then
