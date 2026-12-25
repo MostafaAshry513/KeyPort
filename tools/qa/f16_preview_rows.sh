@@ -95,6 +95,11 @@ printf '# Table\n\n| alpha | bravo | charlie | delta |\n| --- | --- | --- | --- 
 # THE COMMENT FIXTURE carries an authoring note, the shape a template README opens with, and a task item AFTER it - so
 # the row can also show that blanking the note did not move the line the checkbox ticks.
 printf '# Comments\n\n<!-- a note to the author\nspanning two lines -->\n\nReal words after the note.\n\n- [ ] boxed item\n' > "$OUT/f16comment.md"
+# THE EMOJI FIXTURE PUTS THE PLAIN HEADING FIRST ON PURPOSE. GitHub slugs a heading whose title starts with an emoji as
+# "-utilities" (the emoji is dropped and the space after it becomes a hyphen, nothing trims it), and a build that trimmed
+# that hyphen would resolve "#-utilities" to the FIRST heading whose trimmed slug matches - the plain "## Utilities"
+# above it. So the wrong build lands on the plain section and the row reads the body marker it must not.
+printf '# Anchors\n\n[jump to the emoji heading](#-utilities)\n\n## Utilities\n\nplain body marker\n\nbody line two\n\nbody line three\n\nbody line four\n\n## \xf0\x9f\x94\xa8 Utilities\n\nemoji body marker\n\n[plain spelling](#utilities)\n' > "$OUT/f16emoji.md"
 # THE ANCHOR FIXTURE has a table of contents at the top and its target twenty sections down, with a paragraph under each
 # heading so the two cannot both be on one screen. A jump that does nothing and a jump that works are therefore told
 # apart by what is on screen afterwards, not by whether the pane moved at all.
@@ -102,13 +107,14 @@ printf '# Comments\n\n<!-- a note to the author\nspanning two lines -->\n\nReal 
   for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24; do
     printf '## section %s\n\nbody of section %s, one line of prose so the heading above it is not the whole screen.\n\n' "$i" "$i"
   done; } > "$OUT/f16anchor.md"
-echo "== fixtures on the host:"; ls -l "$OUT/f16.md" "$OUT/f16long.md" "$OUT/f16anchor.md" "$OUT/f16table.md" "$OUT/f16comment.md" 2>&1
+echo "== fixtures on the host:"; ls -l "$OUT/f16.md" "$OUT/f16long.md" "$OUT/f16anchor.md" "$OUT/f16table.md" "$OUT/f16comment.md" "$OUT/f16emoji.md" 2>&1
 adb shell mkdir -p /sdcard/Documents/kpproj
 adb push "$OUT/f16.md" /sdcard/Documents/kpproj/f16.md >/dev/null
 adb push "$OUT/f16long.md" /sdcard/Documents/kpproj/f16long.md >/dev/null
 adb push "$OUT/f16anchor.md" /sdcard/Documents/kpproj/f16anchor.md >/dev/null
 adb push "$OUT/f16table.md" /sdcard/Documents/kpproj/f16table.md >/dev/null
 adb push "$OUT/f16comment.md" /sdcard/Documents/kpproj/f16comment.md >/dev/null
+adb push "$OUT/f16emoji.md" /sdcard/Documents/kpproj/f16emoji.md >/dev/null
 DEV_MD=$(adb shell "wc -c < /sdcard/Documents/kpproj/f16.md 2>/dev/null" | tr -dc '0-9'); DEV_MD=${DEV_MD:-0}
 DEV_LONG=$(adb shell "wc -c < /sdcard/Documents/kpproj/f16long.md 2>/dev/null" | tr -dc '0-9'); DEV_LONG=${DEV_LONG:-0}
 res F16-PREVIEW-FIXTURE "precondition, read from the device: f16.md is $DEV_MD bytes there and f16long.md is $DEV_LONG, so the rows below have a file to open" $([ "$DEV_MD" -gt 0 ] && [ "$DEV_LONG" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "see the ls output in this run's log"
@@ -340,6 +346,38 @@ MM_LATE=$(grep -o -E 'text="[^"]*section 2[0-4]"' "$OUT/f16-anchor-miss.xml" | w
 MM_TOAST=$(grep -o 'No heading in this document matches' "$OUT/f16-anchor-miss.xml" | wc -l)
 MM_ALIVE=0; alive && MM_ALIVE=1
 res F16-PREVIEW-ANCHOR-MISS "a link to a heading that does not exist moves nothing and says so: after tapping it the pane is still at the top ('section 1' on screen $MM_TOP, no section-2x heading $MM_LATE - both were true before the tap too: $MISS_TOP / $MISS_LATE) and the app is alive ($MM_ALIVE). The toast 'No heading in this document matches #no-such-heading' is counted as evidence ($MM_TOAST) and is not the criterion, because a Toast lives in its own window and some builds never expose it to the dump. Read together with F16-PREVIEW-ANCHOR this pair says a good anchor moves and a bad one does not; this row alone would pass on a build where anchors do nothing" $([ "$MM_TOP" -ge 1 ] && [ "$MM_LATE" -eq 0 ] && [ "$MM_ALIVE" = 1 ] && echo 1 || echo 0) "see f16-anchor-miss.png; top $MM_TOP, late $MM_LATE, toast nodes $MM_TOAST"
+fi
+fi
+
+# AN EMOJI HEADING'S ANCHOR, BOTH DIRECTIONS. GitHub slugs "## \xf0\x9f\x94\xa8 Utilities" as "-utilities" - read off the rendered
+# page for microsoft/PowerToys, where the id is "user-content--utilities" - and a build that trims the hyphen resolves
+# "#-utilities" to the first heading whose trimmed slug matches, which in this fixture is the PLAIN "## Utilities" placed
+# above it. So one tap discriminates: the right build shows the emoji section's body marker and not the plain one.
+# The second tap is the other direction: "#utilities" must land on the PLAIN heading, so a build that resolves anything
+# to anything fails here instead of passing the first assertion.
+EMO=0; open_md 'f16emoji\.md' 'emoji body marker' && EMO=1
+LANG_EMO=$(editor_lang ed)
+if [ "$EMO" != 1 ] || [ "$LANG_EMO" != "Markdown" ]; then
+  resn F16-PREVIEW-ANCHOR-EMOJI "an emoji heading's anchor resolves to that heading and the trimmed spelling does not" "f16emoji.md did not open as a markdown buffer (opened=$EMO, status line '$LANG_EMO'), so no pane was measured. Not a product finding - see F16-PREVIEW-FIXTURE and F16-PREVIEW-FILE"
+else
+cshift v; sleep 4; shot f16-emoji-top; texts f16-emoji-top >/dev/null
+E_XY=$(text_attrs_tap "$OUT/f16-emoji-top.xml" 'jump to the emoji heading' || true)
+if [ -z "$E_XY" ]; then
+  resn F16-PREVIEW-ANCHOR-EMOJI "an emoji heading's anchor resolves to that heading and the trimmed spelling does not" "the pane drew no node carrying 'jump to the emoji heading', so there was nothing to tap. Not a product finding - the pane and the fixture are checked by F16-PREVIEW-ANCHOR"
+else
+adb shell input tap $E_XY; sleep 2
+shot f16-emoji-jump; texts f16-emoji-jump >/dev/null
+E_EMOJI=$(grep -o 'emoji body marker' "$OUT/f16-emoji-jump.xml" | wc -l)
+E_PLAIN=$(grep -o 'plain body marker' "$OUT/f16-emoji-jump.xml" | wc -l)
+P_XY=$(text_attrs_tap "$OUT/f16-emoji-jump.xml" 'plain spelling' || true)
+P_PLAIN=0; P_EMOJI=0
+if [ -n "$P_XY" ]; then
+  adb shell input tap $P_XY; sleep 2
+  shot f16-emoji-plain; texts f16-emoji-plain >/dev/null
+  P_PLAIN=$(grep -o 'plain body marker' "$OUT/f16-emoji-plain.xml" | wc -l)
+  P_EMOJI=$(grep -o 'emoji body marker' "$OUT/f16-emoji-plain.xml" | wc -l)
+fi
+res F16-PREVIEW-ANCHOR-EMOJI "an emoji heading's anchor resolves to that heading and the trimmed spelling does not: tapping '#-utilities' put the emoji section on screen ('emoji body marker' $E_EMOJI) and NOT the plain section above it ('plain body marker' $E_PLAIN, expect 0 - a build that trimmed the hyphen lands on the plain heading first, which is the failure this row exists for); and the other direction holds too, because tapping '#utilities' then put the plain section on screen ('plain body marker' $P_PLAIN) and not the emoji one ('emoji body marker' $P_EMOJI, expect 0), so a build that resolved every anchor to the same heading cannot pass both" $([ "$E_EMOJI" -ge 1 ] && [ "$E_PLAIN" -eq 0 ] && [ "$P_PLAIN" -ge 1 ] && [ "$P_EMOJI" -eq 0 ] && echo 1 || echo 0) "see f16-emoji-top.png, f16-emoji-jump.png, f16-emoji-plain.png; emoji tap: emoji $E_EMOJI plain $E_PLAIN; plain tap: plain $P_PLAIN emoji $P_EMOJI"
 fi
 fi
 
