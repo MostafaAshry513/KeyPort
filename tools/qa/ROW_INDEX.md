@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 662 carry a guard, 293 derived, 369 proximity (56%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 60 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1933 rows below, 1595 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 324 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 661 carry a guard, 293 derived, 368 proximity (56%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 60 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 1935 rows below, 1597 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 324 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -769,33 +769,33 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GAP-FLING-TWICE | gap_rows.sh | 265 | manual | - | FT2 (proximity) | - |
 | GAP-FLING-TWICE | gap_rows.sh | 267 | manual | - | FT2 (proximity) | - |
 | GAP-FLING-TWICE | gap_rows.sh | 269 | asserting | - | LNT | - |
-| GAP-FS-BANNER-GRANTED | gap_rows.sh | 697 | manual | - | FSCAT (proximity) | F23 |
-| GAP-FS-BANNER-GRANTED | gap_rows.sh | 699 | asserting | - | FSCAT (proximity) | F23 |
+| GAP-FS-BANNER-GRANTED | gap_rows.sh | 741 | manual | - | FSCAT (proximity) | F23 |
+| GAP-FS-BANNER-GRANTED | gap_rows.sh | 743 | asserting | - | FSCAT (proximity) | F23 |
 | GAP-FS-DENIED | gap_rows.sh | 512 | manual | - | - | F23 |
 | GAP-FS-DENIED | gap_rows.sh | 519 | asserting | - | FSTERM | F23 |
-| GAP-FS-DENIED-PORT | gap_rows.sh | 538 | manual | - | FSTERM (proximity) | F23 |
-| GAP-FS-LAND-PANES | gap_rows.sh | 610 | asserting | - | - | F23 |
+| GAP-FS-DENIED-PORT | gap_rows.sh | 583 | manual | - | - | F23 |
+| GAP-FS-LAND-PANES | gap_rows.sh | 654 | asserting | - | - | F23 |
 | GAP-FS-MANIFEST | gap_rows.sh | 483 | asserting | - | - | F23 |
-| GAP-FS-PALETTE | gap_rows.sh | 643 | asserting | - | - | F23 |
-| GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 589 | asserting | - | - | F23 |
-| GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 591 | manual | - | - | F23 |
-| GAP-FS-PORT-F13 | gap_rows.sh | 634 | asserting | - | - | F23 |
-| GAP-FS-PORT-F13 | gap_rows.sh | 636 | manual | - | - | F23 |
-| GAP-FS-PORT-NOTERM | gap_rows.sh | 600 | asserting | - | - | F23 |
-| GAP-FS-PORT-NOTERM | gap_rows.sh | 602 | manual | - | - | F23 |
-| GAP-FS-PORT-OVERLAP | gap_rows.sh | 620 | asserting | - | - | F23 |
-| GAP-FS-PORT-OVERLAP | gap_rows.sh | 622 | manual | - | - | F23 |
+| GAP-FS-PALETTE | gap_rows.sh | 687 | asserting | - | - | F23 |
+| GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 633 | asserting | - | - | F23 |
+| GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 635 | manual | - | - | F23 |
+| GAP-FS-PORT-F13 | gap_rows.sh | 678 | asserting | - | - | F23 |
+| GAP-FS-PORT-F13 | gap_rows.sh | 680 | manual | - | - | F23 |
+| GAP-FS-PORT-NOTERM | gap_rows.sh | 644 | asserting | - | - | F23 |
+| GAP-FS-PORT-NOTERM | gap_rows.sh | 646 | manual | - | - | F23 |
+| GAP-FS-PORT-OVERLAP | gap_rows.sh | 664 | asserting | - | - | F23 |
+| GAP-FS-PORT-OVERLAP | gap_rows.sh | 666 | manual | - | - | F23 |
 | GAP-FS-PROMPT | gap_rows.sh | 500 | asserting | - | - | F23 |
 | GAP-FS-PROMPT-ONCE | gap_rows.sh | 504 | asserting | - | - | F23 |
 | GAP-FS-PROMPT-PORT | gap_rows.sh | 498 | manual | - | - | F23 |
-| GAP-FS-READ | gap_rows.sh | 683 | asserting | - | FSCAT | F23 |
-| GAP-FS-READ | gap_rows.sh | 688 | manual | - | FSCAT (proximity) | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 744 | manual | - | - | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 801 | asserting | - | - | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 803 | manual | - | - | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 805 | asserting | - | FSREVH | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 807 | asserting | - | FSREVZ | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 811 | manual | - | FSREVZ (proximity) | F23 |
+| GAP-FS-READ | gap_rows.sh | 727 | asserting | - | FSCAT | F23 |
+| GAP-FS-READ | gap_rows.sh | 732 | manual | - | FSCAT (proximity) | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 788 | manual | - | - | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 845 | asserting | - | - | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 847 | manual | - | - | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 849 | asserting | - | FSREVH | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 851 | asserting | - | FSREVZ | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 855 | manual | - | FSREVZ (proximity) | F23 |
 | GAP-LINE-JOIN | gap_rows.sh | 344 | asserting | - | CL1 | - |
 | GAP-PTY-IME | gap_rows.sh | 365 | manual | - | CL1 (proximity) | - |
 | GAP-PTY-IME | gap_rows.sh | 369 | asserting | - | CL1 (proximity) | - |
@@ -1426,17 +1426,18 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R08-RESTORED | run_f01_f22.sh | 2439 | manual | - | R8RB (proximity) | R08 |
 | R08-USER-BINDING | run_f01_f22.sh | 2403 | asserting | - | - | R08 |
 | R09-BYTES-CRLF | replace_bytes_rows.sh | 115 | manual | - | - | R09 |
-| R09-BYTES-CRLF | replace_bytes_rows.sh | 190 | asserting | - | A0 (proximity) | R09 |
+| R09-BYTES-CRLF | replace_bytes_rows.sh | 195 | manual | - | A0 (proximity) | R09 |
+| R09-BYTES-CRLF | replace_bytes_rows.sh | 197 | asserting | - | A0 (proximity) | R09 |
 | R09-CASE | replace_bytes_rows.sh | 118 | manual | - | - | R09 |
-| R09-CASE | replace_bytes_rows.sh | 231 | asserting | - | - | R09 |
+| R09-CASE | replace_bytes_rows.sh | 239 | asserting | - | - | R09 |
 | R09-MULTI | replace_bytes_rows.sh | 117 | manual | - | - | R09 |
-| R09-MULTI | replace_bytes_rows.sh | 213 | asserting | - | - | R09 |
+| R09-MULTI | replace_bytes_rows.sh | 221 | asserting | - | - | R09 |
 | R09-NOMATCH | replace_bytes_rows.sh | 116 | manual | - | - | R09 |
-| R09-NOMATCH | replace_bytes_rows.sh | 200 | asserting | - | A0 (proximity) | R09 |
+| R09-NOMATCH | replace_bytes_rows.sh | 208 | asserting | - | - | R09 |
 | R09-REPLACE | run_f01_f22.sh | 2383 | asserting | - | - | R09 |
 | R09-REPLACE-AGAIN | replace_bytes_rows.sh | 121 | manual | - | - | R09 |
-| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 343 | manual | - | - | R09 |
-| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 345 | asserting | - | B0 | R09 |
+| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 351 | manual | - | - | R09 |
+| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 353 | asserting | - | B0 | R09 |
 | R09-REPLACE-AGAIN-CONTROL | replace_bytes_rows.sh | 122 | manual | - | - | R09 |
 | R09-REPLACE-AGAIN-CONTROL | replace_bytes_rows.sh | 175 | manual | - | C2 (proximity) | R09 |
 | R09-REPLACE-AGAIN-CONTROL | replace_bytes_rows.sh | 177 | asserting | - | A0 | R09 |
@@ -1445,18 +1446,18 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R09-REPLACE-FROM-SEL-CONTROL | replace_bytes_rows.sh | 120 | manual | - | - | R09 |
 | R09-REPLACE-FROM-SEL-CONTROL | replace_bytes_rows.sh | 158 | asserting | - | C2 | R09 |
 | R09-SKIP-NAMED | replace_bytes_rows.sh | 123 | manual | - | - | R09 |
-| R09-SKIP-NAMED | replace_bytes_rows.sh | 302 | manual | - | - | R09 |
-| R09-SKIP-NAMED | replace_bytes_rows.sh | 304 | asserting | - | K0 | R09 |
+| R09-SKIP-NAMED | replace_bytes_rows.sh | 310 | manual | - | - | R09 |
+| R09-SKIP-NAMED | replace_bytes_rows.sh | 312 | asserting | - | K0 | R09 |
 | R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 124 | manual | - | - | R09 |
-| R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 311 | manual | - | K0 (proximity) | R09 |
-| R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 313 | asserting | - | K0 (proximity) | R09 |
+| R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 319 | manual | - | K0 (proximity) | R09 |
+| R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 321 | asserting | - | K0 (proximity) | R09 |
 | R09-UNDO | run_f01_f22.sh | 2385 | asserting | - | - | R09 |
 | R09-UNDO-STACK | replace_bytes_rows.sh | 125 | manual | - | - | R09 |
-| R09-UNDO-STACK | replace_bytes_rows.sh | 253 | manual | - | - | R09 |
-| R09-UNDO-STACK | replace_bytes_rows.sh | 262 | asserting | - | - | R09 |
+| R09-UNDO-STACK | replace_bytes_rows.sh | 261 | manual | - | - | R09 |
+| R09-UNDO-STACK | replace_bytes_rows.sh | 270 | asserting | - | - | R09 |
 | R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 126 | manual | - | - | R09 |
-| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 254 | manual | - | - | R09 |
-| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 271 | asserting | - | - | R09 |
+| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 262 | manual | - | - | R09 |
+| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 279 | asserting | - | - | R09 |
 | R11A-CTL-PALETTE | r11a_hunk_rows.sh | 527 | control | - | - | R11 |
 | R11A-CTL-PALETTE | r11a_hunk_rows.sh | 536 | manual | - | - | R11 |
 | R11A-CTL-PANEL | r11a_hunk_rows.sh | 344 | manual | - | - | R11 |
@@ -1496,13 +1497,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R11A-PART-STAGE | r11a_partial_rows.sh | 234 | manual | - | - | R11 |
 | R11A-PART-START | r11a_partial_rows.sh | 188 | asserting | - | - | R11 |
 | R11A-SSH | r11a_hunk_rows.sh | 248 | asserting | - | - | R11 |
-| R12-COMP | r12_rows.sh | 418 | asserting | - | F1 (proximity) | R12 |
-| R12-DEF | r12_rows.sh | 384 | asserting | - | - | R12 |
-| R12-DIAG | r12_rows.sh | 364 | asserting | - | R_CALL (proximity) | R12 |
-| R12-FORMAT | r12_rows.sh | 405 | asserting | - | F1 | R12 |
-| R12-GO-DEF | r12_rows.sh | 441 | asserting | - | - | R12 |
-| R12-GO-DIAG | r12_rows.sh | 433 | asserting | - | - | R12 |
-| R12-HOVER | r12_rows.sh | 376 | asserting | - | R_CALL (proximity) | R12 |
+| R12-COMP | r12_rows.sh | 426 | asserting | - | F1 (proximity) | R12 |
+| R12-DEF | r12_rows.sh | 392 | asserting | - | - | R12 |
+| R12-DIAG | r12_rows.sh | 372 | asserting | - | R_CALL (proximity) | R12 |
+| R12-FORMAT | r12_rows.sh | 413 | asserting | - | F1 | R12 |
+| R12-GO-DEF | r12_rows.sh | 449 | asserting | - | - | R12 |
+| R12-GO-DIAG | r12_rows.sh | 441 | asserting | - | - | R12 |
+| R12-HOVER | r12_rows.sh | 384 | asserting | - | R_CALL (proximity) | R12 |
 | R12-KT-CTL | r12_kotlin_rows.sh | 135 | control | - | - | R12 |
 | R12-KT-CTL | r12_kotlin_rows.sh | 137 | control | - | - | R12 |
 | R12-KT-DEF | r12_kotlin_rows.sh | 228 | manual | - | - | R12 |
@@ -1526,7 +1527,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R12-KT-PRE | r12_kotlin_rows.sh | 200 | manual | - | - | R12 |
 | R12-KT-PRE | r12_kotlin_rows.sh | 203 | asserting | - | - | R12 |
 | R12-OUTLINE | r12_rows.sh | 336 | asserting | - | - | R12 |
-| R12-RENAME | r12_rows.sh | 352 | asserting | - | R_CALL | R12 |
+| R12-RENAME | r12_rows.sh | 357 | manual | - | - | R12 |
+| R12-RENAME | r12_rows.sh | 359 | asserting | - | R_CALL | R12 |
 | R12INSTALL | r12_rows.sh | 318 | asserting | - | - | R12 |
 | R12PRE | r12_rows.sh | 317 | asserting | - | - | R12 |
 | R15-FIXTURE | tablet_rows.sh | 124 | asserting | - | - | R15 |

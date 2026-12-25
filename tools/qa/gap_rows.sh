@@ -528,19 +528,64 @@ res GAP-FS-DENIED "no grant: the terminal opens (header nodes $FSTERM, expect 1+
 # that strip to wrap in rather than the display, and no node in the dump held its words at all. A dump that describes the
 # keyboard is not a measurement of the portrait layout.
 adb shell wm size 1080x2400 >/dev/null 2>&1; sleep 4; hideime; sleep 1; texts fs-dp >/dev/null
+# THE SIDEBAR OPENS ON WHATEVER SECTION WAS LAST ACTIVE, AND THE RAIL IS A TOGGLE. Ctrl+B is "View: Toggle Sidebar"
+# (MainActivity.kt:522) and it flips `sidebar` without choosing a section, so from a document tab it reopens on Search, Git
+# or Run as easily as on Files - the box pressed it and got "Find in files". And tapping the ACTIVE rail item CLOSES the
+# sidebar (:2441: `if (sidebar && sidePanel == p) toggleSidebar() else showSidePanel(p)`), so "press Ctrl+B then always tap
+# Files" would shut the panel it just opened. A row that presses the chord and then reads the folder list is therefore
+# reading a view it never checked: the section is named from the panel body's own words here, the Files label is tapped
+# only when the list is not already on screen, and a body that never shows the project row says what it did show.
+side_showing() { # dump name -> a short list of what the panel body holds, for the cell
+  local f="$OUT/$1.xml"
+  [ -s "$f" ] || { echo "the dump $1.xml was not written"; return; }
+  grep -o 'text="[^"]*"' "$f" | sed 's/text="//;s/"$//' | grep -vE '^(Files|Search|Git|Run|Devices|Welcome)$' | grep -v '^$' | head -6 | tr '\n' '/'
+}
+rail_tap() { # label, dump name -> taps that rail label's own box; 1 with RAIL_WHY when the label is not in the dump
+  RAIL_WHY=""
+  local b
+  b=$(python3 - "$OUT/$2.xml" "$1" <<'PYX'
+import re,sys
+try: x=open(sys.argv[1],errors='ignore').read()
+except OSError: print(''); raise SystemExit
+lab=sys.argv[2]
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0)
+    t=re.search(r' text="([^"]*)"',n)
+    if not t or t.group(1)!=lab: continue
+    b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if b: print(*b.groups()); break
+else: print('')
+PYX
+)
+  if [ -z "$b" ]; then RAIL_WHY="no rail label '$1' in $2.xml"; return 1; fi
+  set -- $b
+  adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )); sleep 2; return 0
+}
 DRW_UP=0
 for k in 1 2 3 4; do
   [ "$(grep -o "text=\"$PROJ\"" "$OUT/fs-dp.xml" 2>/dev/null | wc -l)" -ge 1 ] && { DRW_UP=1; break; }
   adb shell input keycombination $CTRL 30; sleep 2; hideime; texts fs-dp >/dev/null
 done
-shot gap-fs-denied-port; DPSZ=$(adb shell wm size | tr -d '\r\n'); DPB=$(grep -o 'read and write shared storage' "$OUT/fs-dp.xml" | wc -l); DPL=$(grep -o 'text="Allow all files access"' "$OUT/fs-dp.xml" | wc -l)
+# THE FOUR PRESSES ABOVE CANNOT FIX A WRONG SECTION, and pressing the chord again would close the panel: the loop is done,
+# so the section is read and the Files label is tapped once if the list is not there.
+SIDE_WHY=""
+if [ "$DRW_UP" != 1 ]; then
+  SIDE_WHY="the panel body held no '$PROJ' row after 4 Ctrl+B presses; what it did show: $(side_showing fs-dp)"
+  if rail_tap 'Files' fs-dp; then
+    texts fs-dp >/dev/null
+    grep -q "text=\"$PROJ\"" "$OUT/fs-dp.xml" 2>/dev/null && DRW_UP=1
+  else
+    SIDE_WHY="$SIDE_WHY; $RAIL_WHY"
+  fi
+fi
+shot gap-fs-denied-port; DPSZ=$(adb shell wm size | tr -d '\r\n'); DPB=$(grep -c 'read and write shared storage' "$OUT/fs-dp.xml"); DPL=$(grep -c 'text="Allow all files access"' "$OUT/fs-dp.xml")
 DPWIN=$(grep -o 'bounds="\[0,0\]\[[0-9]*,[0-9]*\]"' "$OUT/fs-dp.xml" | head -1)
 resm GAP-FS-DENIED-PORT "portrait view of the denied banner (display size at shot: $DPSZ, expect Override size: 1080x2400 - the display, not the content: the app is edge-to-edge and its own root node reads ${DPWIN:-none} in fs-dp.xml, with the status bar and nav bar taking their space out of the content inside it; banner nodes $DPB, link nodes $DPL, each expect 1): judge gap-fs-denied-port.png for whether the banner wraps or clips; restored to landscape afterwards" 1 "fs-dp.xml gap-fs-denied-port.png"
 # GAP-FS-PORT-OVERLAP: portrait, explorer drawer open over a terminal that shows its header and the all-files banner. All bounds come from the UI dump.
 bx() { python3 - "$1" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2]); hits=[]
-for m in re.finditer(r'<node [^>]*>',x):
+for m in re.finditer(r'<node(?:[^>"\']|"[^"]*"|\'[^\']*\')*>',x):   # the quote-aware node match: a bare one stops at the first '>' and a node's text can hold one
     n=m.group(0); t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
     if t and b and pat.search(t.group(1)): hits.append(b.groups())
 print(len(hits), *(hits[0] if hits else (0,0,0,0)))
@@ -567,8 +612,7 @@ PO_PRE_D=$([ "$HC" = 1 ] && [ "$BC" = 1 ] && [ "$LC" = 1 ] && echo 1 || echo 0)
 # on screen with the drawer shut. Renaming this assignment and leaving those three reads on it is the bug this commit had
 # in its first cut: three components read an unset variable, and OVERLAP would have gone red for a reason nothing measured.
 PO_PRE=$([ "$HC" = 1 ] && [ "$BC" = 1 ] && [ "$LC" = 1 ] && [ "$KC" = 1 ] && echo 1 || echo 0)
-DRW_NOTE="the explorer drawer was never proven open in portrait (4 Ctrl+B presses, last dump fs-dp.xml: kpproj $KC, header $HC, banner $BC, link $LC); the landscape dump from the same denied state holds the project row, so the missing state is the drawer and not the grant"
-DRW_NOTE="the explorer drawer was never proven open in portrait (4 Ctrl+B presses, last dump fs-dp.xml: root row $PROJ $KC, header $HC, banner $BC, link $LC); the landscape dump from the same denied state holds the project row, so the missing state is the drawer and not the grant"
+DRW_NOTE="the explorer drawer was never proven open in portrait: Ctrl+B is View: Toggle Sidebar (MainActivity.kt:522) and reopens the last active section rather than Files, and the floating drawer is composed only when sidebar && screenWidthDp < 600 && !welcomePanelUp() (MainActivity.kt:2173ff), so with Welcome up it cannot appear at all; last dump fs-dp.xml after 4 Ctrl+B presses and one Files tap: root row $PROJ $KC, header $HC, banner $BC, link $LC${SIDE_WHY:+; $SIDE_WHY}"
 PO_TOP=$([ "$PO_PRE" = 1 ] && [ "$KT" -ge "$HB" ] && [ "$KT" -ge "$BB" ] && echo 1 || echo 0)
 PO_VIS=$([ "$PO_PRE" = 1 ] && [ "$BL" -ge 0 ] && [ "$BR" -le "$SW" ] && [ "$HL" -ge 0 ] && [ "$HR" -le "$SW" ] && echo 1 || echo 0)
 PO_LNK=$([ "$PO_PRE" = 1 ] && [ "$LB" -le "$KT" ] && [ "$LL" -ge 0 ] && [ "$LR" -le "$SW" ] && echo 1 || echo 0)
@@ -593,7 +637,7 @@ fi
 # guard 1: no terminal showing, drawer open: the drawer top is not pushed down
 texts po-r >/dev/null; read KC2 x <<<"$(bx "$OUT/po-r.xml" "^$PROJ")"
 [ "$KC2" = 1 ] && { adb shell input tap $((SW-30)) $((SH-300)); sleep 2; }
-ctrl j; sleep 3; tapt gd-f '^Files$' >/dev/null 2>&1; sleep 2; texts gd-0 >/dev/null; read GC0 GL0 GT0 GR0 GB0 <<<"$(bx "$OUT/gd-0.xml" "^$PROJ")"; read GH0 x <<<"$(bx "$OUT/gd-0.xml" "$HDRP")"
+ctrl j; sleep 3; texts gd-pre >/dev/null; grep -q "text=\"$PROJ\"" "$OUT/gd-pre.xml" 2>/dev/null || { rail_tap 'Files' gd-pre; sleep 1; }; sleep 1; texts gd-0 >/dev/null; read GC0 GL0 GT0 GR0 GB0 <<<"$(bx "$OUT/gd-0.xml" "^$PROJ")"; read GH0 x <<<"$(bx "$OUT/gd-0.xml" "$HDRP")"
 adb shell input tap $((SW-30)) $((SH-300)); sleep 2; fresh; sleep 4; texts gd-1 >/dev/null; read GH1 x <<<"$(bx "$OUT/gd-1.xml" "$HDRP")"; [ "$GH1" = 1 ] || { ctrl j; sleep 4; }
 GDOK=$([ "$GC0" = 1 ] && [ "$GH0" = 0 ] && [ "$GT0" -lt "$HB" ] && echo 1 || echo 0)
 if [ "$DRW_UP" = 1 ]; then
