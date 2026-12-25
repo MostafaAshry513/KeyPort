@@ -149,7 +149,7 @@ def self_test():
                   bool(got) and "died after it began" in got[0], True))
     append(p, "end", "3", ts="2026-12-23T02:31:00Z", outcome="success", records=1)
     got = problems(read(p))
-    cases.append(("an end with no start is reported", any("no start line" in g for g in got), True))
+    cases.append(("an end with no start is reported", "no start line" in '\n'.join(got), True))
     # THE POINT OF WRITING THE START LINE FIRST: the process is killed between the two appends, and what survives is
     # still evidence that it began.
     p2 = os.path.join(d, "killed.jsonl")
