@@ -37,6 +37,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/rows.inc.sh"         # resn(): the NO-SIGNAL emitter, capture-never-judge
 . "$(dirname "$0")/lib/dump.inc.sh"         # dump(): the screen, with the retries a first-frame dump needs
 . "$(dirname "$0")/lib/text_attrs.inc.sh"   # the one node reader: text vs content-desc, and a node whose text holds a '>'
+. "$(dirname "$0")/lib/panel_named.inc.sh"   # panel_named(): which section the app is on, read from the app's own window-focus line
 . "$(dirname "$0")/lib/ready.inc.sh"        # dismiss_welcome(): the Welcome page would sit over the tree
 anr_suppress "$OUT" setup || true
 # PROVENANCE BEFORE THE HEADER, so the line it stamps lands inside the table rather than above it.
@@ -289,7 +290,7 @@ if saf_pick_folder; then
     # A DRAWER THAT NEVER OPENED IS THE MISSING STATE, NOT A PRODUCT VERDICT: the folder may well have become the project
     # behind a shut drawer and this row cannot see it. Naming it is the difference between "nothing measured" and "the
     # product lost the folder".
-    TREE_WHY="the explorer never came on screen after the picker (4 Ctrl+B presses; fo-open.xml carries no sidebar header, so it was a shut drawer and not an empty project), so whether the chosen folder became the project was not measured"
+    TREE_WHY="the explorer never came on screen after the picker (4 Ctrl+B presses; fo-open.xml carries no sidebar header, so it was a shut drawer and not an empty project), so whether the chosen folder became the project was not measured; the app named $(panel_named "$OUT/logcat-full.txt") when its window last took focus, so the section it was on is named rather than inferred from the rail"
     resn FO-OPEN "$TREE_WHY" 0 "fo-open.xml"
     resn FO-FILE "not run: $TREE_WHY" 0 "fo-open.xml"
     shot fo-open
@@ -314,8 +315,11 @@ if saf_pick_folder; then
   fi
   fi
 else
-  resn FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project" "$PICK_WHY"
-  resn FO-FILE "the tree row for a.py opens it in the editor with the fixture's own bytes" "not run: $PICK_WHY"
+  # THE SECTION IS NAMED HERE TOO, because this is the path the run that raised this question took: a picker that did not
+  # come up while the app sat on its first screen reads the same as one that came up and lost the result unless the cell
+  # says which section the app was on.
+  resn FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project" "$PICK_WHY; the app named $(panel_named "$OUT/logcat-full.txt") when its window last took focus"
+  resn FO-FILE "the tree row for a.py opens it in the editor with the fixture's own bytes" "not run: $PICK_WHY; the app named $(panel_named "$OUT/logcat-full.txt") when its window last took focus"
 fi
 
 # ===== FO-OPEN-CTL: the reader that decides both rows above, judged on three literal screens. =====

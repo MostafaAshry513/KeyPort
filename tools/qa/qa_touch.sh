@@ -228,6 +228,7 @@ logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" &
 # seconds under GMS spam on this image (19,116 lines in 40s in gate 47824214907), so a count taken from it can lose
 # the line it is counting and a row whose verdict is "this line exists" would red for the buffer, not the app.
 . "$(dirname "$0")/lib/logcount.inc.sh"   # logmark / logcount / logcount_whole; a count without a mark refuses
+. "$(dirname "$0")/lib/panel_named.inc.sh"   # panel_named(): which section the app is on, from its own window-focus line
 . "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the NO-SIGNAL rows, one shape
 # EVERY ROW READS ITS OWN WINDOW, NOT THE WHOLE RUN. A verdict used to read the whole streaming capture and a live pidof, so
 # evidence from outside the row could decide it: on the qa_touch solo that blocked the merge, TV1 and TV5 came back FAIL with
@@ -1118,24 +1119,27 @@ else
 fi
 tapt abdev '^Devices$'; sleep 1
 AB2_D=1; texts ab2 >/dev/null || AB2_D=0; shot AB-devices
-if [ "$AB2_D" = 1 ]; then
-res AB2 "Devices panel shows the room controls (Pair devices row)" $(grep -q 'text="Pair devices (room code)..."' "$OUT/ab2.xml" && echo 1 || echo 0) "AB-devices.png"
+if [ "$AB2_D" = 1 ] && [ -s "$OUT/ab2.xml" ]; then
+AB2N=$(grep -c 'text="Pair devices (room code)..."' "$OUT/ab2.xml")
+res AB2 "Devices panel shows the room controls (Pair devices row: $AB2N node(s), expect 1+; the app named $(panel_named "$OUT/logcat-full.txt") after the section was tapped, expect panel=devices)" $([ "${AB2N:-0}" -ge 1 ] && echo 1 || echo 0) "ab2.xml; AB-devices.png"
 else
   resn AB2 "not measured: the display could not be read: $(dump_reason)" 0 "ab2.xml; no dump"
 fi
 tapt abgit '^Git$'; sleep 1; shot AB-git
 tapt abrun '^Run$'; sleep 1; shot AB-run
 AB3_D=1; texts ab3 >/dev/null || AB3_D=0
-if [ "$AB3_D" = 1 ]; then
-res AB3 "Run panel lists run actions (Run current file F5)" $(grep -q 'text="Run current file"' "$OUT/ab3.xml" && echo 1 || echo 0) "AB-run.png, AB-git.png"
+if [ "$AB3_D" = 1 ] && [ -s "$OUT/ab3.xml" ]; then
+AB3N=$(grep -c 'text="Run current file"' "$OUT/ab3.xml")
+res AB3 "Run panel lists run actions (Run current file: $AB3N node(s), expect 1+; the app named $(panel_named "$OUT/logcat-full.txt") after the section was tapped, expect panel=run)" $([ "${AB3N:-0}" -ge 1 ] && echo 1 || echo 0) "ab3.xml; AB-run.png, AB-git.png"
 else
   resn AB3 "not measured: the display could not be read: $(dump_reason)" 0 "ab3.xml; no dump"
 fi
 AB3R=$(grep -c 'text="Run current file"' "$OUT/ab3.xml")
 adb shell input keycombination $CTRL 30; sleep 1   # Ctrl+B hides
-AB4_D=1; texts ab4 >/dev/null || AB4_D=0; AB4R=$(grep -c 'text="Run current file"' "$OUT/ab4.xml" 2>/dev/null || true)
-if [ "$AB4_D" = 1 ]; then
-res AB4 "Ctrl+B again hides the sidebar panel (Run panel's own row before $AB3R, expect 1+; after $AB4R, expect 0; the icon rail always stays)" $([ "${AB3R:-0}" -ge 1 ] && [ "${AB4R:-9}" = 0 ] && echo 1 || echo 0) "ab3.xml ab4.xml"
+AB4_D=1; texts ab4 >/dev/null || AB4_D=0
+if [ "$AB4_D" = 1 ] && [ -s "$OUT/ab4.xml" ]; then
+AB4R=$(grep -c 'text="Run current file"' "$OUT/ab4.xml")
+res AB4 "Ctrl+B again hides the sidebar panel (Run panel's own row before $AB3R, expect 1+; after $AB4R, expect 0; the icon rail always stays; the app named $(panel_named "$OUT/logcat-full.txt") after the chord, expect panel=none while the sidebar is shut)" $([ "${AB3R:-0}" -ge 1 ] && [ "${AB4R:-9}" = 0 ] && echo 1 || echo 0) "ab3.xml ab4.xml"
 else
   resn AB4 "not measured: the display could not be read: $(dump_reason)" 0 "ab4.xml; no dump"
 fi
@@ -1166,9 +1170,10 @@ else
 fi
 SB1H=$(grep -c 'Ctrl+Shift+O to open a folder' "$OUT/sb1.xml")
 tapt sbfiles '^Files$'; sleep 1.5
-texts sb2 >/dev/null; SB2H=$(grep -c 'Ctrl+Shift+O to open a folder' "$OUT/sb2.xml"); shot SB-closed
-if [ "$SIDE_UP" = 1 ]; then
-res SB2 "tapping the box of the section that is open (Files) closes the sidebar (Explorer panel hint nodes before $SB1H, expect 1+; after $SB2H, expect 0)" $([ "${SB1H:-0}" -ge 1 ] && [ "${SB2H:-9}" = 0 ] && echo 1 || echo 0) "SB-closed.png sb1.xml sb2.xml"
+texts sb2 >/dev/null; shot SB-closed
+if [ "$SIDE_UP" = 1 ] && [ -s "$OUT/sb2.xml" ]; then
+SB2H=$(grep -c 'Ctrl+Shift+O to open a folder' "$OUT/sb2.xml")
+res SB2 "tapping the box of the section that is open (Files) closes the sidebar (Explorer panel hint nodes before $SB1H, expect 1+; after $SB2H, expect 0; the app named $(panel_named "$OUT/logcat-full.txt") after the tap, expect panel=none while the sidebar is shut)" $([ "${SB1H:-0}" -ge 1 ] && [ "${SB2H:-9}" = 0 ] && echo 1 || echo 0) "SB-closed.png sb1.xml sb2.xml"
 else
   resn SB2 "not measured: $SIDE_NOTE" 0 "sb2.xml; the sidebar is the missing state, not the product"
 fi
