@@ -342,10 +342,21 @@ elif saf_pick_folder; then
   # THE LINE THE APP WRITES WHEN IT RECEIVES THE TREE, read from the mark taken before the open. It is the positive half:
   # the dump below can show a sidebar and rows without saying the app got the result, and the harness has spent whole runs
   # reading its own mistake in the product's language. A row that asserts only the dump has no witness for the grant.
-  TREE_LOG=$(tail -n +$((FO_LOG0+1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'welcome.close reason=tree'); TREE_LOG=${TREE_LOG:-0}
-  res FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project, and the open takes the Welcome page down with it: the app's own line says it received the tree ('welcome.close reason=tree' $TREE_LOG time(s) after line $FO_LOG0 of this run's log, MainActivity.kt:3965), the sidebar names '${FOLDER}' ($SIDE), the tree lists a.py ($A) and b.py ($B) and not the parent's own $PARENT_ONLY ($P), and the page was up in boot.xml and is gone from fo-open.xml: 'Don't show this again' nodes $WELCOME_UP -> $WELCOME_LEFT$TAP_NOTE" \
-    $([ "$SIDE" = 1 ] && [ "$A" = 1 ] && [ "$B" = 1 ] && [ "$P" = 0 ] && [ "${TREE_LOG:-0}" -ge 1 ] && echo 1 || echo 0) \
-    "picker-open.xml picker-downloads.xml picker-downloads-$TAP_TRY.xml picker-inside.xml picker-done.xml fo-open.xml fo-open.png logcat-full.txt; picker state before the chord: $PICKER_STATE"
+  # THE READ IS PART OF THE ROW, NOT A PRELUDE TO IT. A log that is missing or empty would make the count 0, and the row
+  # would then report the app as never having received the tree - a product fact nobody observed. So the read is tested
+  # before anything judges on it, and its failure is the row's own NO-SIGNAL in the words of the file it could not read.
+  if [ -s "$OUT/logcat-full.txt" ]; then
+    TREE_LOG=$(tail -n +$((FO_LOG0+1)) "$OUT/logcat-full.txt" | grep -c 'welcome.close reason=tree')
+  else
+    TREE_LOG=""
+  fi
+  if [ -z "$TREE_LOG" ]; then
+    resn FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project, and the open takes the Welcome page down with it" "the run's own log ($OUT/logcat-full.txt) is missing or empty, so the app's 'welcome.close reason=tree' line was never read: the dump still shows what the screen held (sidebar '${FOLDER}' $SIDE, tree rows a.py $A b.py $B), but nothing here says the app received the tree, and a count of 0 would be this row's own failed read rather than the app's silence" "fo-open.xml"
+  else
+    res FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project, and the open takes the Welcome page down with it: the app's own line says it received the tree ('welcome.close reason=tree' $TREE_LOG time(s) after line $FO_LOG0 of this run's log, MainActivity.kt:3965), the sidebar names '${FOLDER}' ($SIDE), the tree lists a.py ($A) and b.py ($B) and not the parent's own $PARENT_ONLY ($P), and the page was up in boot.xml and is gone from fo-open.xml: 'Don't show this again' nodes $WELCOME_UP -> $WELCOME_LEFT$TAP_NOTE" \
+      $([ "$SIDE" = 1 ] && [ "$A" = 1 ] && [ "$B" = 1 ] && [ "$P" = 0 ] && [ "$TREE_LOG" -ge 1 ] && echo 1 || echo 0) \
+      "picker-open.xml picker-downloads.xml picker-downloads-$TAP_TRY.xml picker-inside.xml picker-done.xml fo-open.xml fo-open.png logcat-full.txt; picker state before the chord: $PICKER_STATE"
+  fi
   # FO-FILE IS A VERDICT ONCE THE PICKER HAS FINISHED. The folder was chosen and the app came back to its own screen, so
   # a tree with no a.py row in it is the product not listing the folder it was given - not a harness gap. That is the
   # difference between this branch and the NO-SIGNAL below it, where the picker never reached a folder at all.
