@@ -160,6 +160,14 @@ res() { # id feature ok evidence
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   fi
+  # A ROW CANNOT STAND ON A FILE THIS RUN NEVER WROTE. The evidence cell is a literal this script writes, so without this
+  # the verdict below is a promise about a file nothing opened: measured on this tree, a local writer of this shape wrote
+  # PASS for a row citing gone.xml, gone.raw and gone.txt with none of the three on disk. The shared writer has applied
+  # this rule since 2026-12-13; this copy did not, which is the whole of the defect.
+  if ! row_evidence_missing "$4"; then
+    local measured=$r; [ "$r" = PASS ] && measured="PASS (a row cannot stand on a file that does not exist)"
+    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
+  fi
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 # resn IS NOT DEFINED HERE. lib/rows.inc.sh provides it, and it does what this body did and one thing more: it
 # writes the app's state at the row's end and any crash in the row's window into the evidence, which is the reading
@@ -301,3 +309,4 @@ fi
 res F01-LASTTAB-EMPTY-CTL "the F01-LASTTAB-EMPTY verdict refuses a buffer that kept the closed tab's text and a strip that still has a tab" $([ "$(f01_lasttab_empty_ok 0 'kpLeak9')" = 0 ] && [ "$(f01_lasttab_empty_ok 1 '')" = 0 ] && [ "$(f01_lasttab_empty_ok '' '')" = 0 ] && [ "$(f01_lasttab_empty_ok 0 '')" = 1 ] && echo 1 || echo 0) "0 tabs with 'kpLeak9' -> 0, 1 tab with an empty buffer -> 0, no count -> 0, 0 tabs and an empty buffer -> 1"
 
 . "$(dirname "$0")/lib/exit_tail.inc.sh"
+. "$(dirname "$0")/lib/row_evidence.inc.sh"   # row_evidence_missing: a row cannot stand on a file this run never wrote
