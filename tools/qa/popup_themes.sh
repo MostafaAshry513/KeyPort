@@ -16,6 +16,7 @@ adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
+. "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the NO-SIGNAL rows a failed fixture writes
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 calt()  { adb shell input keycombination $CTRL $ALT ${K[$1]}; sleep 1; }
@@ -91,6 +92,17 @@ for try in 1 2 3; do
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
 tapt t '^ *sp.py$'; sleep 3; want_close
+# THE FIXTURE IS PROVED BEFORE THE FOUR THEMES ARE JUDGED. These rows are manual - a person reads the screenshots - but the
+# cell claims "completion popup after typing A. in sp.py", and with a refused folder or a missed tap that claim is about a
+# screen that was never the fixture. sp.py is Python, so the status line naming Python is the proof; a tree row cannot
+# produce it. NO-SIGNAL here means the screenshots are of the wrong document, which is exactly what the reader needs to know.
+texts popup-open >/dev/null 2>&1
+if ! grep -q 'text="Python' "$OUT/popup-open.xml" 2>/dev/null; then
+  _WHY="sp.py is not the open document: after the picker chain and the tree tap the status line names no Python grammar (popup-open.xml), so the four screenshots below are of a blank or previous document. This is a harness fact, not a product finding"
+  for T in darcula ayu-dark solarized_dark quietlight; do precondition_row "POPUP-THEME-$T" "theme $T: completion popup after typing A. in sp.py (first row selected, more rows below)" "$_WHY"; done
+  echo "QA NO-SIGNAL: the fixture never opened, so the four POPUP-THEME rows are not product findings on this build"
+  kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 0
+fi
 # warmup: the first jedi call after a cold start can take far longer than a UI wait (chaquopy + jedi
 # import + first parse). Burn one completion first, then remove the probe text. Also proves the popup
 # mechanism before any theme change (popup-warmup.png). No ctrl-p reopen per theme: reopening the same
