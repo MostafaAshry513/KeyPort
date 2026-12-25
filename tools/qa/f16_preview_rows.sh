@@ -36,9 +36,10 @@ adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113; SHIFT=59
-declare -A K=([pagedown]=93 [a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [space]=62 [1]=8 [2]=9)
+declare -A K=([down]=20 [up]=19 [pagedown]=93 [a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [space]=62 [1]=8 [2]=9)
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+alt()   { adb shell input keycombination 57 ${K[$1]}; sleep 1; }
 key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.5; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.7; }   # single-quoted for the device shell: ( ) & ; < > | are literal
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
@@ -60,6 +61,9 @@ status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 status_node() { texts "$1" | grep -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 editor_lang() { status_node "$1" | sed -E 's/[[:space:]]*Ln [0-9]+, Col.*$//'; }
 tap_text() { local xy; xy=$(text_attrs_tap "$OUT/$1.xml" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+log_mark() { wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0; }
+# left edge of the node whose text is exactly this, for the alignment row's differential
+left_of() { text_attrs_bounds "$OUT/$1.xml" "text=\"$2\"" 2>/dev/null | cut -d' ' -f1; }
 tapt() { dump "$1" >/dev/null 2>&1; tap_text "$1" "$2"; }
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
@@ -69,7 +73,12 @@ fresh
 # THE FIXTURES ARE FILES, and they are written on the host so the markdown in them is exactly what a user would write.
 # Two of them: the short one for the five block types, and a long one for the scroll row, which cannot measure a
 # position on a document that never fills a screen.
-printf '# Heading\n- item one\n\n    code line\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\n[link](https://x.io)\n' > "$OUT/f16.md"
+# Two tables, identical in shape, differing only in the author's alignment: the first is plain (every column left),
+# the second right-aligns its last column. The alignment row compares the same cell of the same column across the two,
+# so a pane that ignores `---:` draws them at the same x and a pane that honours it does not.
+# The third table has five columns and exists for the fit row: with fixed-width cells it ran past the edge of a phone
+# screen with no way to reach it.
+printf '# Heading\n- item one\n\n    code line\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\n| p | q |\n| --- | --- |\n| P | Q |\n\n| m | n |\n| :--- | ---: |\n| M | N |\n\n| c1 | c2 | c3 | c4 | c5 |\n| --- | --- | --- | --- | --- |\n| w1 | w2 | w3 | w4 | w5 |\n\n[link](https://x.io)\n' > "$OUT/f16.md"
 { printf '# Long\n\n'; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24; do printf '## section %s\n\n' "$i"; done; } > "$OUT/f16long.md"
 echo "== fixtures on the host:"; ls -l "$OUT/f16.md" "$OUT/f16long.md" 2>&1
 adb shell mkdir -p /sdcard/Documents/kpproj
@@ -143,6 +152,58 @@ CELL1=$(grep -o 'text="1"' "$OUT/f16-preview.xml" | wc -l); CELLA=$(grep -o 'tex
 LINK=$(grep -o 'text="link"' "$OUT/f16-preview.xml" | wc -l); RAWLINK=$(grep -o 'text="\[link\](https://x.io)"' "$OUT/f16-preview.xml" | wc -l)
 res F16-PREVIEW-BLOCKS "the pane draws the other four: list item 'item one' ($ITEM, no '- item one' bullet text $DASH), the indented code line ($CODE), table cells ($CELLA 'a', $CELL1 '1') with no '|' anywhere in the pane ($PIPE), link text 'link' ($LINK, no raw URL $RAWLINK)" $([ "$ITEM" -ge 1 ] && [ "$DASH" -eq 0 ] && [ "$CODE" -ge 1 ] && [ "$CELL1" -ge 1 ] && [ "$PIPE" -eq 0 ] && [ "$LINK" -ge 1 ] && echo 1 || echo 0) "see f16-preview.png"
 
+# THE AUTHOR'S COLUMN ALIGNMENT, as a differential: the same cell of the same column in two tables that differ only in
+# their alignment row. A pane that ignores it draws "Q" and "N" at the same left edge; a pane that honours it puts the
+# right-aligned one further right. Comparing across tables keeps the measure independent of the text's own width.
+LQ=$(left_of f16-preview '^Q$'); LN=$(left_of f16-preview '^N$')
+res F16-PREVIEW-ALIGN "a right-aligned column is drawn right-aligned: the same cell of the same column sits at x=${LN:-none} in the table whose row says ---: and at x=${LQ:-none} in the plain table beside it, so the pane honours the author's alignment" $([ -n "$LQ" ] && [ -n "$LN" ] && [ "$LN" -gt "$LQ" ] 2>/dev/null && echo 1 || echo 0) "left edges in f16-preview.xml: plain 'Q' ${LQ:-none}, right-aligned 'N' ${LN:-none}; see f16-preview.png"
+
+# A WIDE TABLE HAS TO FIT THE SCREEN. Five columns of 110.dp is 550.dp before padding, which on a phone is past the
+# edge with no horizontal scroll to reach it. The measure is the pane's own right edge against the last cell's right
+# edge, both read from the same dump, so a cell drawn off-screen fails here rather than looking fine in a screenshot.
+# the screen's own width, from the dump's root node, so the bound is the device's rather than a number written here
+SCREEN_W=$(head -1 "$OUT/f16-preview.xml" | grep -o 'bounds="\[0,0\]\[[0-9]*' | grep -o '[0-9]*$')
+SCREEN_W=${SCREEN_W:-1080}
+LAST_R=$(text_attrs_bounds "$OUT/f16-preview.xml" 'text="w5"' 2>/dev/null | cut -d' ' -f3)
+W5=$(text_attrs_bounds "$OUT/f16-preview.xml" 'text="w5"' 2>/dev/null | cut -d' ' -f1)
+res F16-PREVIEW-TABLEFIT "a five-column table fits the screen: the last cell 'w5' is drawn at x=${W5:-none} with its right edge at ${LAST_R:-none} against a screen ${SCREEN_W} wide, so the row is inside the pane rather than past its edge. Before this the cells were a fixed 110.dp each, which put five columns beyond a phone's width with no way to reach them" $([ -n "$W5" ] && [ -n "$LAST_R" ] && [ "$LAST_R" -le "$SCREEN_W" ] 2>/dev/null && echo 1 || echo 0) "left edge ${W5:-none}, right edge ${LAST_R:-none} in f16-preview.xml; see f16-preview.png"
+
+# COPYING A CODE BLOCK FROM THE PANE. A README's install commands are the text a phone user copies most, and the
+# clipboard cannot be read back from outside the app on every API level, so the signal is the app's own line: the
+# handler logs md-copy with the block id, its line count and its character count. The control is the whole log before
+# the tap, which must carry no md-copy line at all - a toast alone would not say WHAT was copied.
+COPY_BEFORE=$(grep -c 'md-copy ' "$OUT/logcat-full.txt" 2>/dev/null || true)
+MK_COPY=$(log_mark)
+tapt f16-copy '^code line$'; sleep 2; shot f16-copy-after
+COPY_LINE=$(tail -n +"$((MK_COPY + 1))" "$OUT/logcat-full.txt" 2>/dev/null | grep -o 'md-copy .*' | tail -1)
+res F16-PREVIEW-COPY "tapping a code block in the pane copies that block: the app logs '$COPY_LINE' after the tap on the fixture's one-line block (expect block id, lines=1, chars=9), and the log carried ${COPY_BEFORE:-0} md-copy line(s) before it, which is the control" $([ -n "$COPY_LINE" ] && echo "$COPY_LINE" | grep -q 'lines=1 chars=9' && [ "${COPY_BEFORE:-0}" = 0 ] && echo 1 || echo 0) "see f16-copy-after.png; log: ${COPY_LINE:-none}"
+
+# FIND IN THE PANE, increment one: the strip opens, counts, and closes on its own Esc. THREE QUERIES, and the two that
+# matter are not the obvious one:
+#   "c"          - the count is not 1 (the code block and the c1..c5 header row), so a strip that always prints "1 match"
+#                  cannot pass;
+#   "##"         - PRESENT in the markdown source and ABSENT from the rendered text, so 0 matches is what proves the
+#                  search reads what the reader sees. Without this query the row would pass on a build that searched the
+#                  raw markdown, because "c" is in both;
+#   "kubernetes" - absent entirely, the ordinary no-match state.
+# The control is the pane before Ctrl+F: no strip at all, so a permanently drawn strip cannot pass either.
+FIND_BEFORE=$(grep -o 'text="Find: ' "$OUT/f16-preview.xml" | wc -l)
+ctrl f; sleep 1; txt "c"; sleep 2; shot f16-find; texts f16-find >/dev/null
+FIND_STRIP=$(grep -o 'text="Find: [^"]*"' "$OUT/f16-find.xml" | head -1)
+FIND_COUNT=$(grep -o 'text="[^"]*match[^"]*"' "$OUT/f16-find.xml" | head -1)
+key del; sleep 1; txt "##"; sleep 2; shot f16-find-hash; texts f16-find-hash >/dev/null
+HASH_COUNT=$(grep -o 'text="[^"]*match[^"]*"' "$OUT/f16-find-hash.xml" | head -1)
+key del; key del; sleep 1; txt "kubernetes"; sleep 2; shot f16-find-none; texts f16-find-none >/dev/null
+NONE_COUNT=$(grep -o 'text="[^"]*match[^"]*"' "$OUT/f16-find-none.xml" | head -1)
+res F16-PREVIEW-FIND "Ctrl+F opens a find strip that counts what the document actually holds, and it searches the RENDERED text rather than the markdown: 'c' reads '${FIND_COUNT:-none}' (two items, so not the one-sided 1), '##' - present in the source and absent from the rendered text - reads '${HASH_COUNT:-none}', and a word that is nowhere reads '${NONE_COUNT:-none}'. No strip existed before the key (${FIND_BEFORE:-0} nodes)" $([ "${FIND_BEFORE:-0}" = 0 ] && echo "$FIND_COUNT" | grep -q '2 matches' && echo "$HASH_COUNT" | grep -q 'no matches' && echo "$NONE_COUNT" | grep -q 'no matches' && echo 1 || echo 0) "see f16-find.png, f16-find-hash.png, f16-find-none.png; strip: ${FIND_STRIP:-none}; c: ${FIND_COUNT:-none}; ##: ${HASH_COUNT:-none}; kubernetes: ${NONE_COUNT:-none}"
+
+# ESC CLOSES THE STRIP, NOT THE PANE: a reader who searched and found nothing wants the document back, not the preview
+# gone. The pane is still drawing its fixture after the key, and the strip is not.
+key esc; sleep 1; shot f16-find-esc; texts f16-find-esc >/dev/null
+FIND_GONE=$(grep -o 'text="Find: ' "$OUT/f16-find-esc.xml" | wc -l)
+PANE_STILL=$(grep -o 'text="[^"]*Heading' "$OUT/f16-find-esc.xml" | wc -l)
+res F16-PREVIEW-FIND-ESC "Esc closes the find strip and leaves the pane open: the strip is gone (${FIND_GONE:-0} nodes) and the document is still drawn ('Heading' present ${PANE_STILL:-0} times), so Esc in a search does not throw away the preview" $([ "${FIND_GONE:-0}" = 0 ] && [ "${PANE_STILL:-0}" -ge 1 ] 2>/dev/null && echo 1 || echo 0) "see f16-find-esc.png"
+
 key esc; sleep 2; shot f16-after-esc; texts f16-after-esc >/dev/null
 BACK_P=$(grep -o 'text="[^"]*|' "$OUT/f16-after-esc.xml" | wc -l)
 BACK_ST=$(status f16-after-esc)
@@ -158,6 +219,42 @@ LANG_LONG=$(editor_lang ed)
 if [ "$LONG" != 1 ] || [ "$LANG_LONG" != "Markdown" ]; then
   resn F16-PREVIEW-SCROLL "the pane reopens where the reader left it" "f16long.md did not open as a markdown buffer (opened=$LONG, status line '$LANG_LONG'), so no pane was measured. Not a product finding - see F16-PREVIEW-FIXTURE and F16-PREVIEW-FILE"
 else
+# A HEADING IS WHERE THE READER DECIDES THEY WANT THE SOURCE. The pane opens at the top of f16long.md, where
+# "section 5" is on screen - the fixture is "# Long", a blank, then "## section N" and a blank per section, so
+# section 5 is line 11. The tap closes the pane and puts the caret on that line, so the instrument is the status
+# bar's own Ln read from the EDITOR dump after the tap, and the control is the same reading before it, which must
+# not already be Ln 11. A row that only read the pane would pass on a tap that did nothing at all.
+cshift v; sleep 4; texts f16-jump-before >/dev/null 2>&1
+JUMP_BEFORE=$(status_node f16-jump-before)
+tapt f16-jump '^section 5$'; sleep 2; shot f16-jump-after; texts ed2 >/dev/null 2>&1
+JUMP_AFTER=$(status_node ed2)
+res F16-PREVIEW-JUMP "tapping a heading in the pane sends the reader to that line in the source: the caret is on Ln 11, Col 1 (statusText is one-based) after tapping 'section 5' in f16long.md ('$JUMP_AFTER'), and it was not there before the tap ('$JUMP_BEFORE'), which is the control. The pane is closed by the tap, so Esc is not needed and the editor is what the dump shows" $([ "$JUMP_AFTER" = "Ln 11, Col 1" ] && [ "$JUMP_BEFORE" != "Ln 11, Col 1" ] && echo 1 || echo 0) "before: f16-jump-before.xml ('$JUMP_BEFORE'); after: f16-jump-after.png, editor dump ('$JUMP_AFTER')"
+# FIND, INCREMENT TWO: Enter walks the matches and the strip says where the reader is. f16long.md has 24 headings
+# carrying "section", so the position is deterministic: the first Enter must read 1/24 and the second 2/24, and before
+# any Enter the strip must carry no position at all - that absence is the control, because a strip that printed 1/24 on
+# its own would pass a row that never pressed the key.
+cshift v; sleep 4
+ctrl f; sleep 1; txt "section"; sleep 2; shot f16-find-long; texts f16-find-long >/dev/null
+FPOS0=$(grep -o 'text="[^"]*/24"' "$OUT/f16-find-long.xml" | head -1)
+key enter; sleep 1; shot f16-find-1; texts f16-find-1 >/dev/null
+FPOS1=$(grep -o 'text="[^"]*/24"' "$OUT/f16-find-1.xml" | head -1)
+key enter; sleep 1; shot f16-find-2; texts f16-find-2 >/dev/null
+FPOS2=$(grep -o 'text="[^"]*/24"' "$OUT/f16-find-2.xml" | head -1)
+res F16-PREVIEW-FIND-NEXT "Enter walks the matches and brings each into view: in f16long.md, whose 24 headings carry 'section', the strip reads '${FPOS1:-none}' after the first Enter and '${FPOS2:-none}' after the second, and carried no position before any key ('${FPOS0:-none}'), which is the control" $([ -z "$FPOS0" ] && echo "$FPOS1" | grep -q '1/24' && echo "$FPOS2" | grep -q '2/24' && echo 1 || echo 0) "see f16-find-long.png, f16-find-1.png, f16-find-2.png; positions: before '${FPOS0:-none}', 1st '${FPOS1:-none}', 2nd '${FPOS2:-none}'"
+# FIND, INCREMENT TWO, THE HALF THAT MAKES IT USEFUL: Enter must SHOW the match. The strip position alone can be
+# right while the reader stares at the same paragraph, so this row walks to a late match and asks the dump where the
+# pane is: 19 more Enters from 2/24 land on 21/24, whose heading must be on screen while the first heading is gone.
+# Section 1 and section 21 are told apart by the closing quote, since "section 1" is a prefix of "section 10".
+for i in $(seq 1 19); do key enter; sleep 0.3; done; sleep 1
+shot f16-find-scrolled; texts f16-find-scrolled >/dev/null
+FPOS3=$(grep -o 'text="[^"]*/24"' "$OUT/f16-find-scrolled.xml" | head -1)
+SEEN21=$(grep -c 'text="section 21"' "$OUT/f16-find-scrolled.xml")
+SEEN1=$(grep -c 'text="section 1"' "$OUT/f16-find-scrolled.xml")
+res F16-PREVIEW-FIND-SCROLL "Enter brings the match into view, not just into the counter: after walking to the 21st match in f16long.md the strip reads '${FPOS3:-none}' and 'section 21' is drawn (${SEEN21:-0} nodes) while 'section 1' - the heading the pane was showing before any Enter - is gone (${SEEN1:-0} nodes), so the position cannot advance while the pane stays put" $([ "$SEEN21" -ge 1 ] 2>/dev/null && [ "${SEEN1:-1}" = 0 ] 2>/dev/null && echo "$FPOS3" | grep -q '21/24' && echo 1 || echo 0) "see f16-find-scrolled.png; position: '${FPOS3:-none}'; section 21 nodes: ${SEEN21:-0}; section 1 nodes: ${SEEN1:-0}"
+# back to the top of the pane before it closes, because the scroll row below opens the same file and expects the top
+key esc; sleep 1; key home; sleep 1
+# Esc closes the strip, Esc again closes the pane: the scroll row below opens it where it expects it
+key esc; sleep 1; key esc; sleep 2
 cshift v; sleep 4; shot f16-scroll-top; texts f16-scroll-top >/dev/null
 TOP1=$(grep -o 'text="[^"]*section 1' "$OUT/f16-scroll-top.xml" | wc -l)
 key pagedown; sleep 1; key pagedown; sleep 1; key pagedown; sleep 2
@@ -169,6 +266,141 @@ cshift v; sleep 4; shot f16-scroll-reopen; texts f16-scroll-reopen >/dev/null
 AGAIN1=$(grep -o 'text="[^"]*section 1' "$OUT/f16-scroll-reopen.xml" | wc -l)
 AGAINLATE=$(grep -o -E 'text="[^"]*section (1[0-9]|2[0-4])' "$OUT/f16-scroll-reopen.xml" | wc -l)
 res F16-PREVIEW-SCROLL "the pane reopens where the reader left it: 'section 1' is on screen at the top ($TOP1), gone after three pages ($MID1) with a later heading in its place ($MIDLATE), and still gone after Esc and Ctrl+Shift+V ($AGAIN1) with the later heading still there ($AGAINLATE). The first three numbers are the control: a reader that cannot see a heading, or a pane that did not scroll, cannot satisfy them" $([ "$TOP1" -ge 1 ] && [ "$MID1" -eq 0 ] && [ "$MIDLATE" -ge 1 ] && [ "$AGAIN1" -eq 0 ] && [ "$AGAINLATE" -ge 1 ] && echo 1 || echo 0) "top: f16-scroll-top.png; after three pages: f16-scroll-mid.png; after reopen: f16-scroll-reopen.png"
+# FRONT MATTER IS METADATA, NOT CONTENT. A document that opens with --- and closes it over key: value lines drew its
+# own metadata as a level-2 heading, because the closing --- is a setext underline: the pane showed "title: Release
+# notes layout: page" in bold above the first real heading. The editor is the control - the file really does carry
+# "layout: page" - so a pane without it is the preview dropping it, not the fixture missing it. The tap at the end is
+# the other half of the claim: blanking those lines must not move the line numbers, or a heading tap lands above the
+# heading it was aimed at.
+printf -- '---\ntitle: Release notes\nlayout: page\n---\n\n## The chapter\n\nReal content here.\n' > "$OUT/fm.md"
+adb push "$OUT/fm.md" /sdcard/Documents/kpproj/fm.md >/dev/null
+DEV_FM=$(adb shell "wc -c < /sdcard/Documents/kpproj/fm.md 2>/dev/null" | tr -dc '0-9'); DEV_FM=${DEV_FM:-0}
+FM=0; open_md 'fm\.md' 'The chapter' && FM=1
+if [ "$FM" = 1 ]; then
+  texts edfm >/dev/null 2>&1
+  META_ED=$(grep -c 'layout:' "$OUT/edfm.xml" 2>/dev/null || true); META_ED=${META_ED:-0}
+  cshift v; sleep 4; shot f16-fm; texts f16-fm >/dev/null
+  META_PANE=$(grep -c 'layout:' "$OUT/f16-fm.xml" 2>/dev/null || true); META_PANE=${META_PANE:-0}
+  TITLE_PANE=$(grep -c 'text="title: Release notes' "$OUT/f16-fm.xml" 2>/dev/null || true); TITLE_PANE=${TITLE_PANE:-0}
+  CHAP=$(grep -c 'text="The chapter"' "$OUT/f16-fm.xml" 2>/dev/null || true); CHAP=${CHAP:-0}
+  tapt f16-fm '^The chapter$'; texts edfm2 >/dev/null 2>&1
+  FM_LINE=$(status_node edfm2)
+  res F16-PREVIEW-FRONTMATTER "the pane renders a document from its content and not from its metadata: fm.md is ${DEV_FM} bytes on the device and its editor carries 'layout:' (${META_ED} nodes), while the pane carries it ${META_PANE} times and the metadata heading 'title: Release notes' ${TITLE_PANE} times, with 'The chapter' drawn (${CHAP} nodes). Tapping that heading then lands on '${FM_LINE}', which is Ln 6 - the heading's own line - so dropping the block did not move the line numbers the tap depends on" $([ "$DEV_FM" -gt 0 ] 2>/dev/null && [ "${META_ED:-0}" -ge 1 ] 2>/dev/null && [ "${META_PANE:-1}" = 0 ] && [ "${TITLE_PANE:-1}" = 0 ] && [ "${CHAP:-0}" -ge 1 ] 2>/dev/null && [ "$FM_LINE" = "Ln 6, Col 1" ] && echo 1 || echo 0) "see f16-fm.png; editor 'layout:' nodes: ${META_ED:-0}; pane 'layout:' nodes: ${META_PANE:-0}; pane 'title:' nodes: ${TITLE_PANE:-0}; chapter nodes: ${CHAP:-0}; tap landed on '${FM_LINE}'"
+else
+  resn F16-PREVIEW-FRONTMATTER "the pane renders a document from its content and not from its metadata" "fm.md did not open as a markdown buffer (status line '$LANG_LONG'), so no pane was measured. Not a product finding - see F16-PREVIEW-FIXTURE and F16-PREVIEW-FILE"
+fi
+
+# INLINE HTML, THE TAGS THE PANE CAN DRAW. A README that writes <b>Note:</b> or a <br> shows the markup today. The
+# whitelist draws b/strong/i/em as the spans they are and br as a line break, and leaves every other tag VISIBLE - so
+# this row asserts both halves: the tags that are drawn are gone from the pane, and the tag that is not understood is
+# still there. The editor is the control: the file really carries "<b>", so a pane without it is the preview drawing
+# the tag rather than a fixture that never had one.
+printf -- '<b>Note:</b> first<br>second\n\n<span>kept</span> visible\n\n<a href="https://example.com">the page</a>\n' > "$OUT/html.md"
+adb push "$OUT/html.md" /sdcard/Documents/kpproj/html.md >/dev/null
+DEV_HTML=$(adb shell "wc -c < /sdcard/Documents/kpproj/html.md 2>/dev/null" | tr -dc '0-9'); DEV_HTML=${DEV_HTML:-0}
+HT=0; open_md 'html\.md' 'Note:' && HT=1
+if [ "$HT" = 1 ]; then
+  texts edht >/dev/null 2>&1
+  TAG_ED=$(grep -c '<b>' "$OUT/edht.xml" 2>/dev/null || true); TAG_ED=${TAG_ED:-0}
+  cshift v; sleep 4; shot f16-html; texts f16-html >/dev/null
+  TAG_PANE=$(grep -c '<b>' "$OUT/f16-html.xml" 2>/dev/null || true); TAG_PANE=${TAG_PANE:-0}
+  BR_PANE=$(grep -c '<br>' "$OUT/f16-html.xml" 2>/dev/null || true); BR_PANE=${BR_PANE:-0}
+  NOTE=$(grep -c 'Note:' "$OUT/f16-html.xml" 2>/dev/null || true); NOTE=${NOTE:-0}
+  SPAN=$(grep -c '<span>' "$OUT/f16-html.xml" 2>/dev/null || true); SPAN=${SPAN:-0}
+  LINKTEXT=$(grep -c 'text="the page"' "$OUT/f16-html.xml" 2>/dev/null || true); LINKTEXT=${LINKTEXT:-0}
+  ANCHOR_PANE=$(grep -c '<a href' "$OUT/f16-html.xml" 2>/dev/null || true); ANCHOR_PANE=${ANCHOR_PANE:-0}
+  # THE ANCHOR IS PROVEN BY THE TAP, not by a node: a URL is not in a dump, but which activity is resumed afterwards is
+  # the surface the app produces when a link works. This is the last row in the script for that reason - it leaves.
+  BEFORE=$(adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity' | tr -d '\r')
+  tapt f16-html '^the page$'; sleep 6
+  AFTER=$(adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity' | tr -d '\r')
+  LEFT=$(echo "$AFTER" | grep -q 'app.keyport.ide' && echo 0 || echo 1)
+  res F16-PREVIEW-HTML "the pane draws the inline HTML it understands and keeps the rest visible: html.md is ${DEV_HTML} bytes and its editor carries '<b>' (${TAG_ED} nodes), while the pane carries '<b>' ${TAG_PANE} times and '<br>' ${BR_PANE} times with the bold text drawn as 'Note:' (${NOTE} nodes), the tag it cannot draw, '<span>', is still there (${SPAN} nodes), and an anchor is drawn as its words with its address taking the tap ('the page' ${LINKTEXT} nodes, '<a href' ${ANCHOR_PANE} in the pane, resumed before '$BEFORE' after '$AFTER') - so a tag is either drawn or kept, never silently swallowed" $([ "$DEV_HTML" -gt 0 ] 2>/dev/null && [ "${TAG_ED:-0}" -ge 1 ] 2>/dev/null && [ "${TAG_PANE:-1}" = 0 ] && [ "${BR_PANE:-1}" = 0 ] && [ "${NOTE:-0}" -ge 1 ] 2>/dev/null && [ "${SPAN:-0}" -ge 1 ] 2>/dev/null && [ "${LINKTEXT:-0}" -ge 1 ] 2>/dev/null && [ "${ANCHOR_PANE:-1}" = 0 ] && [ "$LEFT" = 1 ] && echo 1 || echo 0) "see f16-html.png; editor '<b>' nodes: ${TAG_ED:-0}; pane '<b>': ${TAG_PANE:-0}; pane '<br>': ${BR_PANE:-0}; pane 'Note:': ${NOTE:-0}; pane '<span>': ${SPAN:-0}; pane 'the page': ${LINKTEXT:-0}; pane '<a href': ${ANCHOR_PANE:-0}; resumed after the tap: '$AFTER'"
+else
+  resn F16-PREVIEW-HTML "the pane draws the inline HTML it understands and keeps the rest visible" "html.md did not open as a markdown buffer (status line '$LANG_LONG'), so no pane was measured. Not a product finding"
+fi
+
+# THE HEADING THE READER IS UNDER, at the pane's top edge - and it must not lie. Three states, because the empty ones
+# are where a sticky header goes wrong: at the top of the document there is no heading above the reader yet, so the bar
+# must draw nothing (the first heading appears ONCE, as the document, not twice); after End the last item is at the top,
+# so the bar names the heading above it and must sit ABOVE that item on screen; and Home returns to the empty state, so
+# the bar is not a label that stays once it has appeared.
+STICKY=0; open_md 'f16long\.md' 'section 1' && STICKY=1
+if [ "$STICKY" = 1 ]; then
+  cshift v; sleep 4; shot f16-sticky-top; texts f16-sticky-top >/dev/null
+  LONG_TOP=$(grep -c 'text="Long"' "$OUT/f16-sticky-top.xml" 2>/dev/null || true); LONG_TOP=${LONG_TOP:-0}
+  S23_BEFORE=$(grep -c 'text="section 23"' "$OUT/f16-sticky-top.xml" 2>/dev/null || true); S23_BEFORE=${S23_BEFORE:-0}
+  key end; sleep 3; shot f16-sticky-end; texts f16-sticky-end >/dev/null
+  S23=$(grep -c 'text="section 23"' "$OUT/f16-sticky-end.xml" 2>/dev/null || true); S23=${S23:-0}
+  S24=$(grep -c 'text="section 24"' "$OUT/f16-sticky-end.xml" 2>/dev/null || true); S24=${S24:-0}
+  Y_BAR=$(text_attrs_bounds "$OUT/f16-sticky-end.xml" 'text="section 23"' 2>/dev/null | head -1 | cut -d' ' -f2)
+  Y_DOC=$(text_attrs_bounds "$OUT/f16-sticky-end.xml" 'text="section 24"' 2>/dev/null | head -1 | cut -d' ' -f2)
+  key home; sleep 3; shot f16-sticky-back; texts f16-sticky-back >/dev/null
+  S23_AFTER=$(grep -c 'text="section 23"' "$OUT/f16-sticky-back.xml" 2>/dev/null || true); S23_AFTER=${S23_AFTER:-0}
+  key esc; sleep 2
+  ABOVE=$([ -n "${Y_BAR:-}" ] && [ -n "${Y_DOC:-}" ] && [ "${Y_BAR:-0}" -lt "${Y_DOC:-0}" ] 2>/dev/null && echo 1 || echo 0)
+  res F16-PREVIEW-STICKY "the pane names the heading the reader is under and says nothing when there is nothing to name: at the top the first heading appears once ('Long' ${LONG_TOP} nodes) and 'section 23' nowhere (${S23_BEFORE}), after End the bar names 'section 23' (${S23} nodes) above the document's own top item 'section 24' (${S24} nodes, bar y ${Y_BAR:-none} above doc y ${Y_DOC:-none}), and Home takes it away again (${S23_AFTER}) - so the label cannot stay on after the reader has moved" $([ "$LONG_TOP" = 1 ] && [ "${S23_BEFORE:-1}" = 0 ] && [ "${S23:-0}" -ge 1 ] 2>/dev/null && [ "${S24:-0}" -ge 1 ] 2>/dev/null && [ "$ABOVE" = 1 ] && [ "${S23_AFTER:-1}" = 0 ] && echo 1 || echo 0) "see f16-sticky-top.png, f16-sticky-end.png, f16-sticky-back.png; 'Long' at top: ${LONG_TOP:-0}; section 23 at top: ${S23_BEFORE:-0}; section 23 after End: ${S23:-0}; section 24 after End: ${S24:-0}; y bar ${Y_BAR:-none} vs doc ${Y_DOC:-none}; section 23 after Home: ${S23_AFTER:-0}"
+else
+  resn F16-PREVIEW-STICKY "the pane names the heading the reader is under and says nothing when there is nothing to name" "f16long.md did not open as a markdown buffer (status line '$LANG_LONG'), so no pane was measured. Not a product finding"
+fi
+
+# A HEADING UNDER A LIST ITEM IS ITS OWN MARKER. "- Title" followed by a setext rule used to draw a bullet with nothing
+# beside it, then the heading underneath - a stray dot. The marker is a node of its own, so the row can count it: the
+# pane must carry no bullet node at all here while the heading is drawn once, and the second item's bullet must still
+# be there, so a fix that dropped every marker fails.
+printf -- '- Title\n  =====\n- next\n' > "$OUT/setext.md"
+adb push "$OUT/setext.md" /sdcard/Documents/kpproj/setext.md >/dev/null
+DEV_ST=$(adb shell "wc -c < /sdcard/Documents/kpproj/setext.md 2>/dev/null" | tr -dc '0-9'); DEV_ST=${DEV_ST:-0}
+ST=0; open_md 'setext\.md' 'Title' && ST=1
+if [ "$ST" = 1 ]; then
+  cshift v; sleep 4; shot f16-setext; texts f16-setext >/dev/null
+  DOT=$(printf '\xe2\x80\xa2')   # the bullet glyph as UTF-8 bytes: the dump carries the character, not an escape
+  DOTS=$(grep -c "text=\"$DOT \"" "$OUT/f16-setext.xml" 2>/dev/null || true); DOTS=${DOTS:-0}
+  TITLE=$(grep -c 'text="Title"' "$OUT/f16-setext.xml" 2>/dev/null || true); TITLE=${TITLE:-0}
+  NEXT=$(grep -c 'text="next"' "$OUT/f16-setext.xml" 2>/dev/null || true); NEXT=${NEXT:-0}
+  key esc; sleep 2
+  res F16-PREVIEW-LISTHEAD "a heading under a list item draws as a heading, without the empty bullet it used to leave above it: setext.md is ${DEV_ST} bytes, the pane draws 'Title' ${TITLE} times and 'next' ${NEXT} times with ${DOTS} bullet nodes, so the item that has a heading for a first block shows no marker while the ordinary item after it still does" $([ "$DEV_ST" -gt 0 ] 2>/dev/null && [ "${TITLE:-0}" -ge 1 ] 2>/dev/null && [ "${NEXT:-0}" -ge 1 ] 2>/dev/null && [ "${DOTS:-9}" = 1 ] && echo 1 || echo 0) "see f16-setext.png; 'Title' nodes: ${TITLE:-0}; 'next' nodes: ${NEXT:-0}; bullet nodes: ${DOTS:-0} (exactly one is expected: the second item's)"
+else
+  resn F16-PREVIEW-LISTHEAD "a heading under a list item draws as a heading, without the empty bullet above it" "setext.md did not open as a markdown buffer (status line '$LANG_LONG'), so no pane was measured. Not a product finding"
+fi
+
+# THE OUTLINE: every heading in the document, so a section thousands of lines down is one key away - a tap can only
+# reach a heading the reader can already see. Alt+O is the editor's own outline key, on the pane's surface. Three
+# things are asserted and the last two are the ones an outline gets wrong: the chosen heading goes to the TOP of the
+# pane (not merely somewhere on screen, read as the document's first heading gone above it), and Esc leaves the pane
+# exactly where it was.
+OL=0; open_md 'f16long\.md' 'section 1' && OL=1
+if [ "$OL" = 1 ]; then
+  cshift v; sleep 4; texts f16-ol-before >/dev/null
+  S24_BEFORE=$(grep -c 'text="section 24"' "$OUT/f16-ol-before.xml" 2>/dev/null || true); S24_BEFORE=${S24_BEFORE:-0}
+  alt o; sleep 2; shot f16-ol-open; texts f16-ol-open >/dev/null
+  S24_OPEN=$(grep -c 'text="section 24"' "$OUT/f16-ol-open.xml" 2>/dev/null || true); S24_OPEN=${S24_OPEN:-0}
+  key down; sleep 1; key enter; sleep 3; shot f16-ol-jumped; texts f16-ol-jumped >/dev/null
+  LONG_AFTER=$(grep -c 'text="Long"' "$OUT/f16-ol-jumped.xml" 2>/dev/null || true); LONG_AFTER=${LONG_AFTER:-0}
+  S1_AFTER=$(grep -c 'text="section 1"' "$OUT/f16-ol-jumped.xml" 2>/dev/null || true); S1_AFTER=${S1_AFTER:-0}
+  S24_AFTER=$(grep -c 'text="section 24"' "$OUT/f16-ol-jumped.xml" 2>/dev/null || true); S24_AFTER=${S24_AFTER:-0}
+  Y_S1=$(text_attrs_bounds "$OUT/f16-ol-jumped.xml" 'text="section 1"' 2>/dev/null | head -1 | cut -d' ' -f2)
+  Y_S2=$(text_attrs_bounds "$OUT/f16-ol-jumped.xml" 'text="section 2"' 2>/dev/null | head -1 | cut -d' ' -f2)
+  AT_TOP=$([ -n "${Y_S1:-}" ] && [ -n "${Y_S2:-}" ] && [ "${Y_S1:-0}" -lt "${Y_S2:-0}" ] 2>/dev/null && echo 1 || echo 0)
+  key home; sleep 2; texts f16-ol-home >/dev/null
+  alt o; sleep 2; key esc; sleep 2; shot f16-ol-esc; texts f16-ol-esc >/dev/null
+  LONG_ESC=$(grep -c 'text="Long"' "$OUT/f16-ol-esc.xml" 2>/dev/null || true); LONG_ESC=${LONG_ESC:-0}
+  S24_ESC=$(grep -c 'text="section 24"' "$OUT/f16-ol-esc.xml" 2>/dev/null || true); S24_ESC=${S24_ESC:-0}
+  # AND A HEADING BEYOND THE FIRST SCREEN OF THE LIST IS REACHABLE: 24 headings do not fit, so the list slides with
+  # the selection. Twenty Downs from the top land on 'section 19' (index 20 of [Long, section 1..24]) and Enter must
+  # put it at the top with the document's first headings gone above it.
+  alt o; sleep 2
+  for i in $(seq 1 20); do key down; done; sleep 1
+  key enter; sleep 3; shot f16-ol-deep; texts f16-ol-deep >/dev/null
+  DEEP=$(grep -c 'text="section 19"' "$OUT/f16-ol-deep.xml" 2>/dev/null || true); DEEP=${DEEP:-0}
+  DEEP_LONG=$(grep -c 'text="Long"' "$OUT/f16-ol-deep.xml" 2>/dev/null || true); DEEP_LONG=${DEEP_LONG:-0}
+  DEEP_S1=$(grep -c 'text="section 1"' "$OUT/f16-ol-deep.xml" 2>/dev/null || true); DEEP_S1=${DEEP_S1:-0}
+  key esc; sleep 2
+  res F16-PREVIEW-OUTLINE "Alt+O in the pane lists the document's headings and Enter puts the chosen one at the top: 'section 24' is off screen before the key (${S24_BEFORE}) and in the outline after it (${S24_OPEN}), Enter on 'section 1' leaves it drawn (${S1_AFTER}) with the document's first heading gone above it ('Long' ${LONG_AFTER}) and the outline closed ('section 24' ${S24_AFTER}), above 'section 2' on screen (y ${Y_S1:-none} vs ${Y_S2:-none}), and Esc closes the outline without moving the pane ('Long' back at ${LONG_ESC}, outline gone ${S24_ESC}), and a heading past the first screen of the list is reachable - twenty Downs then Enter draws 'section 19' (${DEEP}) with 'Long' (${DEEP_LONG}) and 'section 1' (${DEEP_S1}) gone above it" $([ "${S24_BEFORE:-1}" = 0 ] && [ "${S24_OPEN:-0}" -ge 1 ] 2>/dev/null && [ "${S1_AFTER:-0}" -ge 1 ] 2>/dev/null && [ "${LONG_AFTER:-1}" = 0 ] && [ "${S24_AFTER:-1}" = 0 ] && [ "$AT_TOP" = 1 ] && [ "${LONG_ESC:-0}" -ge 1 ] 2>/dev/null && [ "${S24_ESC:-1}" = 0 ] && [ "${DEEP:-0}" -ge 1 ] 2>/dev/null && [ "${DEEP_LONG:-1}" = 0 ] && [ "${DEEP_S1:-1}" = 0 ] && echo 1 || echo 0) "see f16-ol-open.png, f16-ol-jumped.png, f16-ol-esc.png; section 24 before/after opening/after Enter: ${S24_BEFORE:-0}/${S24_OPEN:-0}/${S24_AFTER:-0}; 'Long' after Enter: ${LONG_AFTER:-0}; 'section 1' after Enter: ${S1_AFTER:-0}; y ${Y_S1:-none} vs ${Y_S2:-none}; after Esc: 'Long' ${LONG_ESC:-0}, outline ${S24_ESC:-0}; deep jump: 'section 19' ${DEEP:-0}, 'Long' ${DEEP_LONG:-0}, 'section 1' ${DEEP_S1:-0}"
+else
+  resn F16-PREVIEW-OUTLINE "Alt+O in the pane lists the document's headings and Enter puts the chosen one at the top" "f16long.md did not open as a markdown buffer (status line '$LANG_LONG'), so no pane was measured. Not a product finding"
+fi
+
 fi
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"

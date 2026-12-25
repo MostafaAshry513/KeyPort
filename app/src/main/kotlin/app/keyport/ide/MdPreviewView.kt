@@ -32,6 +32,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
@@ -88,6 +89,16 @@ object MdPreviewView {
             val last = (count - 1).coerceAtLeast(0)
             scope?.launch { s.scrollToItem(last) }
         }
+
+        /**
+         * Put an item at the top of the pane. The find strip uses this: Enter on a match has to SHOW the match, or the
+         * reader is told "2/24" while looking at the same paragraph they started on. Indices are the pane's own items,
+         * which is what MdFind.matches returns, so no translation happens here.
+         */
+        fun scrollTo(index: Int) {
+            val s = state ?: return
+            scope?.launch { s.scrollToItem(index.coerceAtLeast(0)) }
+        }
     }
 
     /**
@@ -136,19 +147,74 @@ object MdPreviewView {
 
     @Composable
     fun Preview(display: MdDisplay, controller: Controller, onClose: (() -> Unit)? = null, onOpenLink: (String) -> Unit = {},
-                onToggle: ((line: Int, checked: Boolean) -> Unit)? = null) {
+                onToggle: ((line: Int, checked: Boolean) -> Unit)? = null,
+                onJump: ((line: Int) -> Unit)? = null,
+                onCopyCode: ((blockId: Int) -> Unit)? = null,
+                findActive: Boolean = false, findQuery: String = "", findPos: Int = -1,
+                outlineActive: Boolean = false, outlineSel: Int = 0) {
         val state = rememberLazyListState(initialFirstVisibleItemIndex = controller.startIndex)
         val scope = rememberCoroutineScope()
         SideEffect { controller.attach(state, scope, display.items.size) }
         Box(Modifier.fillMaxSize().background(Pal.bg)) {
             LazyColumn(state = state, modifier = Modifier.fillMaxSize().padding(16.dp)) {
-                items(display.items.size, key = { it }) { i -> Item(display.items[i], onOpenLink, onToggle) }
+                items(display.items.size, key = { it }) { i -> Item(display.items[i], onOpenLink, onToggle, onJump, onCopyCode) }
                 if (display.placeholder) {
                     // Deliberate, not a blank pane: the top of the document is already readable and the
                     // line below says the rest is on its way.
                     item {
                         Text("Rendering preview\u2026", color = Pal.text2, fontSize = 12.sp,
                             modifier = Modifier.padding(top = 10.dp))
+                    }
+                }
+            }
+            // THE FIND STRIP SITS AT THE BOTTOM, so it never moves the document under the reader's eye and never shifts
+            // the list the way an inserted row would. The count is the whole of this increment; navigation is the next.
+            if (findActive) {
+                val hits = remember(display, findQuery) { MdFind.matches(display.items, findQuery) }
+                val count = when {
+                    findQuery.isBlank() -> "type to search"
+                    hits.isEmpty() -> "no matches"
+                    hits.size == 1 -> "1 match"
+                    else -> hits.size.toString() + " matches"
+                }
+                // the position, once Enter has been pressed: "2/7" says where in the document the reader is
+                val where = if (findPos >= 0 && hits.isNotEmpty()) "  " + (findPos + 1) + "/" + hits.size else ""
+                Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Pal.panel).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                    Text("Find: " + (if (findQuery.isEmpty()) "\u2588" else findQuery), color = fg, fontSize = 13.sp)
+                    Text("   " + count + where, color = Pal.text2, fontSize = 13.sp)
+                }
+            }
+            // THE HEADING THE READER IS UNDER, at the top edge, so a long README has a position. It is the nearest
+            // heading ABOVE the first visible item: a heading that is itself at the top is already on screen, and above
+            // the first heading there is nothing to name, so in both cases the bar draws nothing rather than guessing.
+            val stickyAt = MdSticky.headingUnder(display.items, state.firstVisibleItemIndex)
+            val sticky = MdSticky.label(display.items, stickyAt)
+            if (sticky.isNotEmpty()) {
+                Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(Pal.panel).padding(horizontal = 10.dp, vertical = 3.dp)) {
+                    Text(sticky, color = Pal.text2, fontSize = 12.sp, maxLines = 1)
+                }
+            }
+            // THE OUTLINE: every heading in the document, so a section thousands of lines down is one key away. It is
+            // drawn over the pane rather than replacing it, and Esc leaves the pane exactly where the reader was.
+            if (outlineActive) {
+                val heads = remember(display) { MdOutline.headings(display.items) }
+                // THE WINDOW FOLLOWS THE SELECTION. Drawing the first fourteen only meant a document with more headings
+                // than that could be walked with the arrow keys but never seen: the highlight moved off the bottom of a
+                // list that never scrolled. The window slides so the chosen heading is always on it.
+                val win = MdOutline.window(outlineSel, heads.size, 14)
+                Column(Modifier.align(Alignment.TopStart).fillMaxWidth().background(Pal.panel).padding(vertical = 4.dp)) {
+                    win.forEach { i ->
+                        val at = heads[i]
+                        val chosen = i == outlineSel
+                        Text(
+                            MdOutline.label(display.items, at),
+                            color = if (chosen) Pal.hi else Pal.text2,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            modifier = Modifier.fillMaxWidth()
+                                .background(if (chosen) Pal.line else Color.Transparent)
+                                .padding(start = (6 + (MdOutline.level(display.items, at) - 1) * 10).dp, top = 3.dp, bottom = 3.dp),
+                        )
                     }
                 }
             }
@@ -163,16 +229,24 @@ object MdPreviewView {
         else this.padding(start = (it.depth * 10).dp)
 
     @Composable
-    private fun Item(it: MdItem, onOpenLink: (String) -> Unit, onToggle: ((line: Int, checked: Boolean) -> Unit)? = null) {
+    private fun Item(it: MdItem, onOpenLink: (String) -> Unit, onToggle: ((line: Int, checked: Boolean) -> Unit)? = null,
+                     onJump: ((line: Int) -> Unit)? = null,
+                onCopyCode: ((blockId: Int) -> Unit)? = null,
+                findActive: Boolean = false, findQuery: String = "", findPos: Int = -1) {
         val fg = Pal.text
         when (it) {
             is MdItem.Heading -> Text(styled(it.pieces, onOpenLink), color = Pal.hi,
                 fontSize = (28 - it.level * 3).coerceAtLeast(14).sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.placed(it).padding(top = 12.dp, bottom = 6.dp))
+                // a heading is where a reader decides they want the source: the tap closes the pane and puts the caret
+                // on that line. Not on a heading the parser could not place (line -1), which would jump to line 1.
+                modifier = Modifier.placed(it).padding(top = 12.dp, bottom = 6.dp)
+                    .then(if (onJump != null && it.line >= 0) Modifier.clickable { onJump(it.line) } else Modifier))
             is MdItem.Para -> Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp,
                 modifier = Modifier.placed(it).padding(vertical = 4.dp))
             is MdItem.Code -> Text(it.code, color = Pal.text2, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                // a tap copies the WHOLE block, not the chunk under the finger: the id joins the chunks back together
                 modifier = Modifier.fillMaxWidth().background(Pal.panel)
+                    .then(if (onCopyCode != null && it.blockId >= 0) Modifier.clickable { onCopyCode(it.blockId) } else Modifier)
                     .padding(horizontal = 8.dp)
                     .padding(top = if (it.opensBlock) 8.dp else 0.dp, bottom = if (it.closesBlock) 8.dp else 0.dp))
             is MdItem.Checkbox -> Row(Modifier.placed(it).then(
@@ -189,10 +263,23 @@ object MdPreviewView {
                 Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp)
             }
             is MdItem.TableRow -> Row(Modifier.placed(it).padding(vertical = 2.dp)) {
-                for (c in it.cells) Text(styled(c, onOpenLink),
-                    color = if (it.header) Pal.hi else fg,
-                    fontWeight = if (it.header) FontWeight.Bold else null,
-                    fontSize = 13.sp, modifier = Modifier.width(110.dp).padding(2.dp))
+                it.cells.forEachIndexed { ci, c ->
+                    // the author's column alignment, applied inside the same fixed-width cell: a right-aligned column
+                    // is right-aligned on screen, which is what a numeric table means
+                    Text(styled(c, onOpenLink),
+                        color = if (it.header) Pal.hi else fg,
+                        fontWeight = if (it.header) FontWeight.Bold else null,
+                        fontSize = 13.sp,
+                        textAlign = when (it.align.getOrNull(ci)) {
+                            MdAlign.CENTER -> TextAlign.Center
+                            MdAlign.RIGHT -> TextAlign.End
+                            else -> TextAlign.Start
+                        },
+                        // THE COLUMNS SHARE THE WIDTH THEY HAVE. A fixed 110.dp cell put a five-column table past the
+                        // edge of a phone screen with no way to reach it; weight divides the row instead, so a wide table
+                        // fits and a narrow one spreads. The alignment above still lands inside the cell it belongs to.
+                        modifier = Modifier.weight(1f).padding(2.dp))
+                }
             }
             is MdItem.Rule -> Text("\u2500".repeat(30), color = Color(0xFF5A5D63),
                 modifier = Modifier.placed(it).padding(vertical = 6.dp))

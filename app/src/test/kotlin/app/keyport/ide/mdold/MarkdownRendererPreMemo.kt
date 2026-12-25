@@ -4,7 +4,7 @@ package app.keyport.ide.mdold
  * BASELINE FIXTURE, not production code.
  *
  * This is app/src/main/kotlin/app/keyport/ide/MarkdownRenderer.kt exactly as it shipped at commit
- * 726b28c, with nothing changed but the package line. It exists so MarkdownMemoDiffTest can parse the
+ * 726b28c, with nothing changed but the package line. It exists so MarkdownMemoDiffSuite can parse the
  * same corpus with the parser that shipped before the inline-scanner memoisation and with the current
  * one, and assert the results are identical: a cache that changes a parse is worse than the scans it
  * saved, and only a differential test can see that.

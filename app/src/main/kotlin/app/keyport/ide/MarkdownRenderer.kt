@@ -32,7 +32,11 @@ enum class MdAlign { NONE, LEFT, CENTER, RIGHT }
 data class MdListItem(val blocks: List<MdBlock>, val checked: Boolean? = null, val line: Int = -1)
 
 sealed class MdBlock {
-    data class Heading(val level: Int, val spans: List<MdSpan>) : MdBlock()
+    /**
+     * [line] is the document line the heading is written on, so the pane can send the reader back to it. -1 means the
+     * parser could not place it (a slice whose offset was lost), and nothing may jump to that.
+     */
+    data class Heading(val level: Int, val spans: List<MdSpan>, val line: Int = -1) : MdBlock()
     data class Paragraph(val spans: List<MdSpan>) : MdBlock()
     data class CodeBlock(val language: String?, val code: String, val fenced: Boolean) : MdBlock()
     data class BlockQuote(val blocks: List<MdBlock>) : MdBlock()
@@ -79,7 +83,7 @@ class MarkdownParser {
     private val refs = HashMap<String, Pair<String, String?>>()
 
     fun parse(src: String): List<MdBlock> {
-        val lines = src.replace("\r\n", "\n").replace('\r', '\n').split('\n').map { expandTabs(it) }
+        val lines = withoutFrontMatter(src.replace("\r\n", "\n").replace('\r', '\n').split('\n').map { expandTabs(it) })
         refs.clear()
         var inFence = false
         for (l in lines) {
@@ -93,7 +97,43 @@ class MarkdownParser {
         return parseBlocks(lines)
     }
 
+    /**
+     * YAML front matter is metadata, not content, and rendering it as prose is worse than not rendering it: the block
+     * opens with `---` and closes with `---`, and that closing rule is a setext underline, so a README that starts
+     * `title: ...` drew its own metadata as a level-2 heading in bold at the top of the pane.
+     *
+     * The lines are BLANKED rather than removed. Every later block's line number is what a heading tap jumps to, so
+     * dropping three lines would send the reader three lines above the heading they tapped. A blank line draws nothing
+     * and takes part in no block, so the numbering survives untouched.
+     *
+     * The guard matters as much as the rule: a document that merely opens with a horizontal rule must keep it, so the
+     * block only counts as front matter when at least one `key: value` line sits between the two rules, and only when
+     * the opening rule is the first line of the file, which is the only place front matter can be.
+     */
+    private fun withoutFrontMatter(lines: List<String>): List<String> {
+        if (lines.isEmpty() || lines[0].trim() != "---") return lines
+        var close = -1
+        var keys = 0
+        var i = 1
+        while (i < lines.size && i <= 80) {
+            val t = lines[i].trim()
+            if (t == "---") { close = i; break }
+            if (reFrontKey.containsMatchIn(t)) keys++
+            i++
+        }
+        if (close < 0 || keys == 0) return lines
+        val out = lines.toMutableList()
+        for (k in 0..close) out[k] = ""
+        return out
+    }
+
     // ---------------------------------------------------------------- blocks
+
+    /** `key: value` as YAML front matter writes it, used only to tell front matter from a document that opens with a rule. */
+    private val reFrontKey = Regex("^[A-Za-z0-9_.-]+[ \\t]*:")
+
+    /** The inside of `<...>` when it is an HTML tag rather than an autolink: a name, optional attributes, optional /. */
+    private val reHtmlTagShape = Regex("^/?[a-zA-Z][a-zA-Z0-9]*((?:[ \\t][^<>]*)?)/?$")
 
     private val reAtx = Regex("^ {0,3}(#{1,6})(?:[ \\t]+(.*?))?(?:[ \\t]+#+)?[ \\t]*$")
     /** Thematic break test without a backreference regex (that overflowed the stack on long runs). */
@@ -225,7 +265,7 @@ class MarkdownParser {
             val h = reAtx.find(line)
             if (h != null) {
                 val text = h.groupValues[2]
-                out.add(MdBlock.Heading(h.groupValues[1].length, parseInline(text.trim())))
+                out.add(MdBlock.Heading(h.groupValues[1].length, parseInline(text.trim()), if (base < 0) -1 else base + i))
                 i++
                 continue
             }
@@ -291,6 +331,8 @@ class MarkdownParser {
 
             // paragraph (+ setext, + reference definitions)
             val para = ArrayList<String>()
+            val paraStart = i
+            var paraRefs = 0
             var setext = 0
             while (i < lines.size) {
                 val l = lines[i]
@@ -311,12 +353,12 @@ class MarkdownParser {
                 val label = d.groupValues[1].lowercase()
                 val title = listOf(3, 4, 5).map { d.groupValues[it] }.firstOrNull { it.isNotEmpty() }
                 if (!refs.containsKey(label)) refs[label] = d.groupValues[2] to title
-                para.removeAt(0)
+                para.removeAt(0); paraRefs++
             }
             if (para.isEmpty()) continue
             // trim only the end of the paragraph, so inner lines keep the spaces that mean a break
             val text = para.joinToString("\n").trimEnd()
-            if (setext > 0) out.add(MdBlock.Heading(setext, parseInline(text)))
+            if (setext > 0) out.add(MdBlock.Heading(setext, parseInline(text), if (base < 0) -1 else base + paraStart + paraRefs))
             else out.add(MdBlock.Paragraph(parseInline(text)))
         }
         return out
@@ -439,7 +481,100 @@ class MarkdownParser {
     private fun inline(s: String, depth: Int): List<MdSpan> {
         val prev = memoCur
         memoCur = Memo(s)
-        try { return inlineImpl(s, depth) } finally { memoCur = prev }
+        try { return htmlSpans(inlineImpl(s, depth)) } finally { memoCur = prev }
+    }
+
+    /**
+     * INLINE HTML, for the tags the pane can actually draw: br becomes a line break, b/strong and i/em become the
+     * spans they already are, and code becomes monospace. Every other tag is left exactly as the author wrote it,
+     * because a document that shows HTML on purpose - a tutorial, a changelog quoting a snippet - must keep showing it
+     * rather than have it silently vanish.
+     *
+     * <a href> is deliberately NOT in this list yet: the inline parser already turns it into a link whose URL comes out
+     * as the attribute text rather than the href, and layering a second rule on top would hide that defect instead of
+     * fixing it. It is the next thing to look at, and until then the tag stays visible.
+     *
+     * Only text is inspected, never a Code span or a fenced block, so `` `<b>` `` stays a code sample.
+     *
+     * A tag that is never closed stays literal: guessing where it ended would swallow the rest of the reader's
+     * paragraph, and a mismatched close ("<b>a</i>") is literal for the same reason. Nesting is handled by matching a
+     * close against its own name, so "<b>a <i>b</i> c</b>" nests and "<b>a<b>c</b>d</b>" closes the inner one first.
+     */
+    private val reHtmlTag = Regex("<(/?)([a-zA-Z][a-zA-Z0-9]*)((?:[ \\t][^<>]*)?)/?>")
+
+    private fun htmlTag(name: String): Boolean = name == "b" || name == "strong" || name == "i" || name == "em" ||
+        name == "code" || name == "a"
+    private val reHref = Regex("href[ \\t]*=[ \\t]*[\"']([^\"'<> \\t]+)[\"']", RegexOption.IGNORE_CASE)
+
+    private fun htmlSpans(spans: List<MdSpan>): List<MdSpan> {
+        var any = false
+        for (s in spans) if (s is MdSpan.Text && s.text.indexOf('<') >= 0) { any = true; break }
+        if (!any) return spans
+        // ONE PASS OVER THE WHOLE LIST, not per span: the parser hands a tag and the words after it as separate Text
+        // spans, so a per-span pass can never pair them.
+        val root = ArrayList<MdSpan>()
+        val tags = ArrayList<String>()
+        val raws = ArrayList<String>()
+        val bufs = ArrayList<ArrayList<MdSpan>>()
+        fun cur(): ArrayList<MdSpan> = if (bufs.isEmpty()) root else bufs[bufs.size - 1]
+        fun addText(t: String) {
+            if (t.isEmpty()) return
+            val b = cur()
+            val last = b.lastOrNull()
+            if (last is MdSpan.Text) b[b.size - 1] = MdSpan.Text(last.text + t) else b.add(MdSpan.Text(t))
+        }
+        fun close(tag: String, raw: String, children: List<MdSpan>) {
+            when (tag) {
+                "b", "strong" -> cur().add(MdSpan.Bold(children))
+                "i", "em" -> cur().add(MdSpan.Italic(children))
+                "code" -> cur().add(MdSpan.Code(Markdown.plainText(children)))
+                else -> {
+                    // the address from the attribute, the words from between the tags; an anchor with no href is not
+                    // a link, so the author's markup stays visible
+                    val href = reHref.find(raw)?.groupValues?.get(1)
+                    if (href == null) { addText(raw); cur().addAll(children); addText("</a>") }
+                    else cur().add(MdSpan.Link(children, href, null))
+                }
+            }
+        }
+        for (s in spans) {
+            if (s !is MdSpan.Text) { cur().add(htmlSpans(listOf(s)).single()); continue }
+            val text = s.text
+            var i = 0
+            while (i < text.length) {
+                val lt = text.indexOf('<', i)
+                if (lt < 0) { addText(text.substring(i)); break }
+                addText(text.substring(i, lt))
+                val m = reHtmlTag.find(text, lt)
+                if (m == null || m.range.first != lt) { addText("<"); i = lt + 1; continue }
+                val name = m.groupValues[2].lowercase()
+                val closing = m.groupValues[1] == "/"
+                if (!closing && name == "br") { cur().add(MdSpan.LineBreak(true)); i = m.range.last + 1; continue }
+                if (!htmlTag(name) || (!closing && m.value.endsWith("/>"))) { addText(m.value); i = m.range.last + 1; continue }
+                if (!closing) {
+                    tags.add(name); raws.add(m.value); bufs.add(ArrayList()); i = m.range.last + 1; continue
+                }
+                val idx = tags.lastIndexOf(name)
+                if (idx < 0) { addText(m.value); i = m.range.last + 1; continue }
+                // anything opened after it never closed: its opening tag stays visible and its content stays with it
+                while (tags.size - 1 > idx) {
+                    val t = tags.removeAt(tags.size - 1); val raw = raws.removeAt(raws.size - 1)
+                    val b = bufs.removeAt(bufs.size - 1)
+                    addText(raw); cur().addAll(b)
+                }
+                val t = tags.removeAt(tags.size - 1); val raw = raws.removeAt(raws.size - 1)
+                val children = bufs.removeAt(bufs.size - 1)
+                close(t, raw, children)
+                i = m.range.last + 1
+            }
+        }
+        // a tag that is never closed stays visible, with its content after it
+        while (tags.isNotEmpty()) {
+            val raw = raws.removeAt(raws.size - 1); tags.removeAt(tags.size - 1)
+            val b = bufs.removeAt(bufs.size - 1)
+            addText(raw); cur().addAll(b)
+        }
+        return root
     }
 
     private fun inlineImpl(s: String, depth: Int): List<MdSpan> {
@@ -507,6 +642,10 @@ class MarkdownParser {
                         flush(); out.add(MdSpan.Link(listOf(MdSpan.Text(inner)), inner)); i = close + 1
                     } else if (close > 0 && Regex("^[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]+$").matches(inner)) {
                         flush(); out.add(MdSpan.Link(listOf(MdSpan.Text(inner)), "mailto:$inner")); i = close + 1
+                    } else if (close > 0 && reHtmlTagShape.matches(inner)) {
+                        // AN HTML TAG IS ONE TOKEN: left to the character walk, the href inside it was picked up as a
+                        // bare URL and the tag reached the HTML pass split across spans, where it could not be paired.
+                        flush(); buf.append(s, i, close + 1); i = close + 1
                     } else { buf.append(c); i++ }
                 }
                 (c == 'h') && (s.startsWith("http://", i) || s.startsWith("https://", i)) && (i == 0 || !isAlnum(s[i - 1])) -> {

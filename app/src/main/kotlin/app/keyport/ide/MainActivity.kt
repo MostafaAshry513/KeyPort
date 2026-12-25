@@ -406,6 +406,31 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var previewDoc: Doc? = null
     // Scroll handle for the preview's lazy list, which owns its own scroll state.
     private val previewCtl = MdPreviewView.Controller()
+    /** the pane's find strip: whether it is open and what has been typed into it */
+    private var previewFind by mutableStateOf(false)
+    private var previewQuery by mutableStateOf("")
+    /** which match Enter has reached, 0-based into MdFind.matches; -1 until the reader navigates */
+    private var previewFindPos by mutableStateOf(-1)
+
+    /** the pane's outline: whether it is open, and which heading is highlighted (an index into MdOutline.headings) */
+    private var previewOutline by mutableStateOf(false)
+    private var previewOutlineSel by mutableStateOf(0)
+
+    /** The document's headings, in order, for the outline. */
+    private fun previewHeadings(): List<Int> = preview?.let { MdOutline.headings(it.items) } ?: emptyList()
+
+    /** The matches of the current query, over the items the pane is drawing. */
+    private fun previewHits(): List<Int> = preview?.let { MdFind.matches(it.items, previewQuery) } ?: emptyList()
+
+    /** Enter/Shift+Enter in the strip: move to the next or previous match and bring it on screen. */
+    private fun previewFindStep(forward: Boolean) {
+        val hits = previewHits()
+        if (hits.isEmpty()) { previewFindPos = -1; return }
+        val at = if (previewFindPos < 0) (if (forward) 0 else hits.size - 1)
+                 else ((previewFindPos + (if (forward) 1 else -1)) % hits.size + hits.size) % hits.size
+        previewFindPos = at
+        previewCtl.scrollTo(hits[at])
+    }
     /** where each document was last left in the pane: the tab remembers, so a second tab never inherits it */
     private val previewTop = HashMap<String, Int>()
 
@@ -413,6 +438,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
 
     /** closes the pane, keeping the place it was left at for that document */
     private fun closePreview() {
+        previewFind = false
+        previewQuery = ""
+        previewOutline = false
+        previewOutlineSel = 0
         previewDoc?.let { previewTop[previewKey(it)] = previewCtl.top() }
         preview = null
         previewLoader.cancel()
@@ -2193,7 +2222,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                       }
                     }
 
-                    preview?.let { MdPreviewView.Preview(it, previewCtl, onClose = { closePreview() }, onOpenLink = { url -> openMarkdownLink(url) }, onToggle = { line, checked -> togglePreviewTask(line, checked) }) }
+                    preview?.let { MdPreviewView.Preview(it, previewCtl, onClose = { closePreview() }, onOpenLink = { url -> openMarkdownLink(url) }, onToggle = { line, checked -> togglePreviewTask(line, checked) }, onJump = { line -> jumpToSource(line) }, onCopyCode = { id -> copyCodeBlock(id) }, findActive = previewFind, findQuery = previewQuery, findPos = previewFindPos, outlineActive = previewOutline, outlineSel = previewOutlineSel) }
                     bigViewer?.let { BigViewer.Content(it) { bigViewer = null } }
                     diffView?.let { DiffView.Content(it) { diffView = null } }
                     if (openMenu != null) MenuDropdown()
@@ -2847,6 +2876,51 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 (event.isAltPressed && !event.isShiftPressed && event.keyCode == KeyEvent.KEYCODE_F))) { keyRan("view.menuBar"); openMenuBar(); return true }   // Alt+Shift+F is Format Document, not the menu bar
         if (preview != null) {
             keyEaten("preview", event)
+            // THE FIND STRIP OWNS THE KEYS WHILE IT IS OPEN, and Esc closes the strip rather than the pane: a reader who
+            // searched and found nothing presses Esc to get back to the document, not to lose the preview.
+            // THE OUTLINE OWNS THE KEYS WHILE IT IS OPEN, and Esc closes the outline rather than the pane: a reader who
+            // opened it and changed their mind must get their place back, not lose the preview.
+            if (previewOutline && event.action == KeyEvent.ACTION_DOWN) {
+                val heads = previewHeadings()
+                when (event.keyCode) {
+                    KeyEvent.KEYCODE_ESCAPE -> { previewOutline = false; return true }
+                    KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_J -> {
+                        if (heads.isNotEmpty()) previewOutlineSel = (previewOutlineSel + 1) % heads.size
+                        return true
+                    }
+                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_K -> {
+                        if (heads.isNotEmpty()) previewOutlineSel = (previewOutlineSel - 1 + heads.size) % heads.size
+                        return true
+                    }
+                    KeyEvent.KEYCODE_ENTER -> {
+                        // THE CHOSEN HEADING GOES TO THE TOP OF THE PANE, not merely somewhere on screen: that is what
+                        // makes the outline a way to arrive at a section rather than a way to find it.
+                        heads.getOrNull(previewOutlineSel)?.let { previewCtl.scrollTo(it) }
+                        previewOutline = false
+                        return true
+                    }
+                }
+            }
+            // ALT+O IS THE OUTLINE KEY on the editor side (outline(), :5252, which lists a markdown file's headings and
+            // jumps the EDITOR to one). In the pane it is free, and it is the same key for the same idea on the other
+            // surface. Ctrl+Shift+O is NOT used here: that is open-file, and shadowing it while the pane is open would
+            // have broken the one key every open in the QA rows goes through.
+            if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_O && event.isAltPressed &&
+                !previewFind) {
+                previewOutline = !previewOutline
+                previewOutlineSel = 0
+                return true
+            }
+            if (previewFind && event.action == KeyEvent.ACTION_DOWN) {
+                if (event.keyCode == KeyEvent.KEYCODE_ESCAPE) { previewFind = false; previewQuery = ""; return true }
+                if (event.keyCode == KeyEvent.KEYCODE_DEL) { previewQuery = previewQuery.dropLast(1); previewFindPos = -1; return true }
+                if (event.keyCode == KeyEvent.KEYCODE_ENTER) { previewFindStep(!event.isShiftPressed); return true }
+                val c = event.unicodeChar
+                if (c > 31 && c != 127) { previewQuery = previewQuery + c.toChar(); previewFindPos = -1; return true }
+            }
+            if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_F && event.isCtrlPressed) {
+                previewFind = !previewFind; previewQuery = ""; return true
+            }
             if (event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
                 KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_Q -> closePreview()
                 KeyEvent.KEYCODE_V -> if (event.isCtrlPressed) closePreview()
@@ -5525,6 +5599,41 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         preview = previewLoader.load(d.content.toString(), preview) { preview = it }
     }
 
+    /**
+     * A heading tapped in the pane: the reader has found the section they want and now wants the source, so the pane
+     * closes and the caret lands on that line. Nothing is edited and nothing is written - it is a caret move, and the
+     * pane is closed by the same closePreview() the three key routes use, so the remembered position is kept.
+     */
+    private fun jumpToSource(line: Int) {
+        val target = previewDoc ?: return
+        closePreview()
+        val at = docs.indexOfFirst { it === target }
+        if (at >= 0 && at != active) active = at
+        if (line < 0) return
+        val ed = editor ?: return
+        val l = line.coerceIn(0, (ed.text.lineCount - 1).coerceAtLeast(0))
+        val idx = ed.text.indexer.getCharIndex(l, 0)
+        selectRange(idx, idx)
+    }
+
+    /**
+     * A code block tapped in the pane: its text goes to the clipboard and a toast says how much. The pane splits a long
+     * block into chunks so the list stays cheap, so the copy joins every chunk carrying that block's id - a tap copies
+     * the block, never the chunk under the finger.
+     *
+     * The line it logs is the signal a row reads: a clipboard cannot be read back from outside the app on every API
+     * level, and "the toast said copied" is not evidence of what was copied.
+     */
+    private fun copyCodeBlock(blockId: Int) {
+        val shown = preview ?: return
+        val parts = shown.items.filterIsInstance<MdItem.Code>().filter { it.blockId == blockId }.map { it.code }
+        if (parts.isEmpty()) return
+        val text = parts.joinToString("\n")
+        setClipboard(text)
+        toast("Copied " + text.count { it == '\n' }.plus(1) + " lines")
+        android.util.Log.i("KeyPort", "md-copy block=$blockId lines=" + (text.count { it == '\n' } + 1) + " chars=" + text.length)
+    }
+
     private fun showPreview() {
         val d = docs.getOrNull(active) ?: return
         if (d.scope != "text.html.markdown") { toast("Preview works for .md files"); return }
@@ -5536,6 +5645,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // resolver needs the uri itself, and it knows what to do with file:// and with a plain path.
         previewLoader.docPath = MdImages.documentPath(d.uri?.toString()) ?: d.name
         previewDoc = d
+        previewFind = false
+        previewQuery = ""
         previewCtl.startIndex = previewTop[previewKey(d)] ?: 0
         preview = previewLoader.load(d.content.toString(), preview) { preview = it }
     }

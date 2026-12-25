@@ -35,10 +35,15 @@ sealed class MdItem {
     abstract val depth: Int
     abstract val quote: Boolean
 
-    data class Heading(val level: Int, val pieces: List<MdPiece>, override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
+    data class Heading(val level: Int, val pieces: List<MdPiece>, override val depth: Int = 0, override val quote: Boolean = false, val line: Int = -1) : MdItem()
     data class Para(val pieces: List<MdPiece>, override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
     /** A slice of a code block; long blocks are split so one item never holds thousands of lines. */
-    data class Code(val code: String, val opensBlock: Boolean, val closesBlock: Boolean, override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
+    /**
+     * One drawn chunk of a code block. A long block is split into chunks so the list stays cheap, so [blockId] is what
+     * joins them back together: the pane copies the whole block, not the chunk under the finger.
+     */
+    data class Code(val code: String, val opensBlock: Boolean, val closesBlock: Boolean, override val depth: Int = 0,
+                    override val quote: Boolean = false, val blockId: Int = -1) : MdItem()
     data class Bullet(val marker: String, val pieces: List<MdPiece>, override val depth: Int, override val quote: Boolean = false) : MdItem()
 
     /**
@@ -47,7 +52,13 @@ sealed class MdItem {
      * "[x] " - so a README's checklist previewed as punctuation instead of boxes. The pane draws a box now.
      */
     data class Checkbox(val checked: Boolean, val pieces: List<MdPiece>, override val depth: Int, override val quote: Boolean = false, val line: Int = -1) : MdItem()
-    data class TableRow(val cells: List<List<MdPiece>>, val header: Boolean, override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
+    /**
+     * One drawn row of a table. [align] is the column alignment the author wrote (`:---`, `:---:`, `---:`), carried
+     * here because a numeric column right-aligned in the source and left-aligned on screen is the table lying about
+     * itself. Empty means every column is the default.
+     */
+    data class TableRow(val cells: List<List<MdPiece>>, val header: Boolean, override val depth: Int = 0,
+                        override val quote: Boolean = false, val align: List<MdAlign> = emptyList()) : MdItem()
     data class Rule(override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
     /** The first lines of the document, drawn dimmed while the real model is being built. */
     /**
@@ -102,16 +113,29 @@ object MdFlatten {
     const val CODE_CHUNK_LINES = 40
 
     fun display(blocks: List<MdBlock>, docPath: String? = null): List<MdItem> {
+        nextCodeId = 0
         val out = ArrayList<MdItem>(blocks.size)
         walk(blocks, 0, false, out, docPath)
         return out
     }
 
+    /** One id per code block, so the chunks of a long block can be joined back into the text a tap copies. */
+    private var nextCodeId = 0
+
     private fun walk(blocks: List<MdBlock>, depth: Int, quote: Boolean, out: MutableList<MdItem>, docPath: String?) {
         for (b in blocks) when (b) {
-            is MdBlock.Heading -> { out.add(MdItem.Heading(b.level, pieces(b.spans), depth, quote)); images(b.spans, depth, quote, out, docPath) }
-            is MdBlock.Paragraph -> { out.add(MdItem.Para(pieces(b.spans), depth, quote)); images(b.spans, depth, quote, out, docPath) }
+            is MdBlock.Heading -> { out.add(MdItem.Heading(b.level, pieces(b.spans), depth, quote, b.line)); images(b.spans, depth, quote, out, docPath) }
+            is MdBlock.Paragraph -> {
+                // AN IMAGE IS DRAWN AS ITS OWN ITEM, so a paragraph holding nothing but images must not also be drawn:
+                // pieces() contributes nothing for an image, and the pane is a lazy list, so the empty item was a real
+                // row of padding above the picture. Text beside an image still draws its paragraph, which is where the
+                // author's words belong.
+                val text = pieces(b.spans)
+                if (text.any { it.text.isNotBlank() } || b.spans.none { it is MdSpan.Image }) out.add(MdItem.Para(text, depth, quote))
+                images(b.spans, depth, quote, out, docPath)
+            }
             is MdBlock.CodeBlock -> {
+                val id = nextCodeId++
                 val lines = b.code.split('\n')
                 var at = 0
                 while (at < lines.size) {
@@ -123,11 +147,12 @@ object MdFlatten {
                             closesBlock = end == lines.size,
                             depth = depth,
                             quote = quote,
+                            blockId = id,
                         )
                     )
                     at = end
                 }
-                if (lines.isEmpty()) out.add(MdItem.Code("", true, true, depth, quote))
+                if (lines.isEmpty()) out.add(MdItem.Code("", true, true, depth, quote, id))
             }
             is MdBlock.BlockQuote -> walk(b.blocks, depth + 1, true, out, docPath)
             is MdBlock.ListBlock -> b.items.forEachIndexed { i, item ->
@@ -145,14 +170,20 @@ object MdFlatten {
                 if (first is MdBlock.Paragraph) {
                     out.add(MdItem.Bullet(marker, pieces(first.spans), depth, quote))
                     walk(item.blocks.drop(1), depth + 1, quote, out, docPath)
+                } else if (first is MdBlock.Heading) {
+                    // A HEADING IS ITS OWN MARKER. A setext heading under a list item used to draw a bullet with nothing
+                    // beside it and the heading underneath, so the reader saw a stray dot; the heading alone says what
+                    // the item is. Every other first block keeps the marker row, because a code block or a table does
+                    // not say "this is a list item" by itself.
+                    walk(item.blocks, depth + 1, quote, out, docPath)
                 } else {
                     out.add(MdItem.Bullet(marker, emptyList(), depth, quote))
                     walk(item.blocks, depth + 1, quote, out, docPath)
                 }
             }
             is MdBlock.Table -> {
-                out.add(MdItem.TableRow(b.header.map { pieces(it) }, header = true, depth = depth, quote = quote))
-                for (r in b.rows) out.add(MdItem.TableRow(r.map { pieces(it) }, header = false, depth = depth, quote = quote))
+                out.add(MdItem.TableRow(b.header.map { pieces(it) }, header = true, depth = depth, quote = quote, align = b.align))
+                for (r in b.rows) out.add(MdItem.TableRow(r.map { pieces(it) }, header = false, depth = depth, quote = quote, align = b.align))
             }
             is MdBlock.ThematicBreak -> out.add(MdItem.Rule(depth, quote))
         }
@@ -211,6 +242,93 @@ interface MdPreviewLoader {
     fun load(text: String, previous: MdDisplay?, onReady: (MdDisplay) -> Unit): MdDisplay
     /** Drops any in-flight render: its result will not be delivered. */
     fun cancel()
+}
+
+/**
+ * Find inside the pane. The preview is a list of drawn items, not a text buffer, so a search is "which items contain
+ * this text" - case-insensitive, in document order, and empty for an empty query rather than matching everything.
+ *
+ * It lives here, beside the model, because it is pure: the pane draws the count, and a JVM test can hold the matching
+ * to a document without a device.
+ */
+object MdFind {
+
+    /** Item indices whose text contains [query], in document order. An empty or blank query matches nothing. */
+    fun matches(items: List<MdItem>, query: String): List<Int> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        return items.indices.filter { plain(items[it]).contains(q, ignoreCase = true) }
+    }
+
+    /** The text an item draws, so the search reads what the reader sees rather than the markdown source. */
+    fun plain(it: MdItem): String = when (it) {
+        is MdItem.Heading -> pieces(it.pieces)
+        is MdItem.Para -> pieces(it.pieces)
+        is MdItem.Bullet -> it.marker + pieces(it.pieces)
+        is MdItem.Checkbox -> (if (it.checked) "\u2611 " else "\u2610 ") + pieces(it.pieces)
+        is MdItem.Code -> it.code
+        is MdItem.TableRow -> it.cells.joinToString(" ") { c -> pieces(c) }
+        is MdItem.Image -> it.alt
+        else -> ""
+    }
+
+    private fun pieces(ps: List<MdPiece>): String = ps.joinToString("") { it.text }
+}
+
+/**
+ * The heading the reader is under, for the pane's top edge.
+ *
+ * It must not lie: above the first heading there is nothing to name, and a heading that is itself at the top of the
+ * viewport is already on screen, so naming it again would be a duplicate rather than a help. Both of those answer -1.
+ */
+/**
+ * The document's headings, in order, for the pane's outline: a long README on a phone has no other way to reach a
+ * section that is thousands of lines away, because a tap only jumps to a heading the reader can already see.
+ */
+object MdOutline {
+
+    /** Indices into [items] of every heading, in document order. */
+    fun headings(items: List<MdItem>): List<Int> = items.indices.filter { items[it] is MdItem.Heading }
+
+    /** What the outline shows for the heading at [index]: its text, and its level so nesting is visible. */
+    fun label(items: List<MdItem>, index: Int): String {
+        val h = items.getOrNull(index) as? MdItem.Heading ?: return ""
+        return MdFind.plain(h)
+    }
+
+    /**
+     * Which slice of the list to draw so the chosen row is always on it: [span] rows, slid to keep [sel] inside, and
+     * clamped at both ends so the first and last screens are full rather than half empty.
+     */
+    fun window(sel: Int, count: Int, span: Int): IntRange {
+        if (count <= 0 || span <= 0) return 0 until 0
+        val from = (sel - span / 2).coerceAtLeast(0).coerceAtMost((count - span).coerceAtLeast(0))
+        return from until (from + span).coerceAtMost(count)
+    }
+
+    /** The level of the heading at [index], 1-6, or 0 when there is none. */
+    fun level(items: List<MdItem>, index: Int): Int = (items.getOrNull(index) as? MdItem.Heading)?.level ?: 0
+}
+
+object MdSticky {
+
+    /** Index into [items] of the nearest heading above [first], or -1 when there is nothing honest to show. */
+    fun headingUnder(items: List<MdItem>, first: Int): Int {
+        if (first <= 0) return -1
+        var i = first - 1
+        while (i >= 0) {
+            if (items[i] is MdItem.Heading) return i
+            i--
+        }
+        return -1
+    }
+
+    /** The text to show for the heading at [index], or "" when [index] is -1. */
+    fun label(items: List<MdItem>, index: Int): String {
+        if (index < 0 || index >= items.size) return ""
+        val h = items[index] as? MdItem.Heading ?: return ""
+        return MdFind.plain(h)
+    }
 }
 
 object MdPreview {
