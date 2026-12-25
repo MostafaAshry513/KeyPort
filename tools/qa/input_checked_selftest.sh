@@ -53,7 +53,7 @@ export KC_RIGHT
 if [ "${SABOTAGE:-0}" = 1 ]; then KP_INPUT_WATCH_OFF=1; fi
 export KP_INPUT_WATCH_OFF
 
-. "$ROOT/lib/input_checked.inc.sh"
+. "$ROOT/lib/input_checked.inc.sh" "$ROOT/lib/row_evidence.inc.sh"
 
 PASS=0; FAILED=0
 # lib_closure_check NAMED THESE MISSING ONCE IT COULD READ THE SOURCE LINES AND THE COMMAND WORDS. A lib this
@@ -93,7 +93,7 @@ ok 'the failures file holds the transient and not the success' \
 # A FRESH SUBSHELL, because the first refusal wins in one process: unsetting the name in a subshell inherits the parent's
 # copy, so the state is reset before the lib is sourced again.
 ( INPUT_REFUSED=""; INPUT_REFUSED_WHY=""; INPUT_FAILED=0
-  . "$ROOT/lib/input_checked.inc.sh"
+  . "$ROOT/lib/input_checked.inc.sh" "$ROOT/lib/row_evidence.inc.sh"
   adb shell "input text 'x'" >/dev/null 2>&1
   printf '%s' "$INPUT_REFUSED" > "$TMP/ref-one-arg" )
 ok 'the one-argument spelling `adb shell "input text ..."` is checked' \
@@ -126,7 +126,7 @@ j=s.find('  # A ROW AFTER A COLD START THAT NEVER ARRIVED HAS NO READING.')
 assert i>0 and j>i, 'the refusal branch was not found to delete'
 open(sys.argv[2],'w').write(s[:i]+s[j:])
 PYX
-cp "$ROOT/lib/row_cell_text.inc.sh" "$ROOT/lib/input_checked.inc.sh" "$cd2/lib/"
+cp "$ROOT/lib/row_cell_text.inc.sh" "$ROOT/lib/input_checked.inc.sh" "$ROOT/lib/row_evidence.inc.sh" "$cd2/lib/"
 cat > "$cd2/run.sh" <<'EOS'
 set -u
 OUT="$1"
