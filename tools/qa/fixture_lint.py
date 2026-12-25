@@ -623,6 +623,18 @@ SELFTEST_TREE = {
 }
 
 
+def printed_codes(out):
+    """The finding codes the linter actually printed, read out of its own RED lines.
+
+    The printer writes 'RED %-14s', so the padded spelling and the plain spelling of the same code are both substrings of
+    the same line - two ways of asking one question. The self-test asked both, joined by 'and', which meant either half
+    alone answered for the pair: flip one and the other still found the code, so the negation of a clause changed
+    nothing. Asking the printed set once removes the redundant spelling and the prefix hazard with it ('arg' is not
+    satisfied by a printed 'argument').
+    """
+    return set(re.findall(r'^RED\s+(\S+)', out, re.M))
+
+
 def self_test():
     """Every rule reds on a tree built to break it, and the clean parts of the same tree stay green."""
     import tempfile
@@ -644,12 +656,23 @@ def self_test():
                                    '--baseline', base_path] + (['--check'] if do_check else []),
                                   capture_output=True, text=True)
             out = proc.stdout
-            missing = [c for c in want_codes if ('RED %-14s' % c) not in out and ('RED %s' % c) not in out]
+            printed = printed_codes(out)
+            missing = [c for c in want_codes if c not in printed]
             ok = not missing
             print(('  PASS  ' if ok else '  FAIL  ') + name + ('' if ok else '   [missing %s]\n%s' % (missing, out)))
             if not ok:
                 fails += 1
 
+        # THE CODE PARSE IS THE ASSERTION'S ONLY EYE, so it gets its own case: the padded and plain spellings both read,
+        # and a code that merely starts with a wanted one does not satisfy it.
+        padded = printed_codes('RED arg            sid  a message\nRED baseline       tools/qa/x  baseline 1, now 2\n')
+        plain = printed_codes('RED a-code-longer-than-fourteen sid  a message\n')
+        prefix = printed_codes('RED argument       sid  a message\n')
+        if padded == {'arg', 'baseline'} and plain == {'a-code-longer-than-fourteen'} and 'arg' not in prefix:
+            print('  PASS  a printed code is read in either spelling, and a longer code does not answer for its prefix')
+        else:
+            print('  FAIL  the printed-code parse: %r %r %r' % (padded, plain, prefix))
+            fails += 1
         expect('a recording whose reader disagrees with its assertion reds (equality)', ['equality'], do_check=True)
         expect('a SCREEN reader whose answer disagrees with the recording reds (equality)', ['equality'], do_check=True)
         expect('a screen reader that takes a second argument and is given none reds', ['arg'])
