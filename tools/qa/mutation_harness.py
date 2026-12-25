@@ -75,6 +75,62 @@ _INFLIGHT = {}
 # restore-on-kill subject read that as the harness failing to restore.
 _SCRATCH = set()
 
+# A COPY WRITTEN BESIDE ITS SUBJECT IS A FILE IN THE WORKTREE, AND A KILLED PASS LEAVES IT THERE. A finally does not run on
+# SIGKILL, and the pre-push pass kills a subject on the wall clock, so the copy outlives the process that wrote it. On
+# 2026-12-25 one appeared as a 1518-line _hmut_row_population_check.py and was swept into a 98KB patch by `git add -A
+# tools/qa`; it was caught by a reader, not by a check. The prefixes above make a leftover harmless to the NEXT run, but
+# they cannot make it absent from the tree between the kill and that run - which is the window a directory staging sees.
+# So the copy is written into a temporary directory OUTSIDE the tree: nothing stages it, no instrument walks it, and a
+# killed pass leaves the worktree exactly as it was. A .gitignore line would hide the next one instead of stopping it.
+#
+# THE COPY STILL HAS TO RUN AS IF IT SAT BESIDE ITS SUBJECT. A copy written to /tmp and run from there loses the
+# subject's import path - proven 2026-12-18: control_assert.py's flipped copy exits non-zero from /tmp and
+# byte-identically to its baseline from tools/qa - and a subject that derives its own directory from __file__ would
+# look in the wrong place. So the copy is executed by a wrapper that sets __file__ to the subject's real path and puts
+# that directory on sys.path: the code under test is the mutated one, and everything it derives from its own location
+# is what it derives in place.
+_OPERATOR_TMP = None
+_OPERATOR_WRAPPER = None
+
+WRAPPER_SOURCE = """\
+import os, sys
+copy, real = sys.argv[1], sys.argv[2]
+sys.argv = [real] + sys.argv[3:]
+sys.path.insert(0, os.path.dirname(os.path.abspath(real)))
+src = open(copy, encoding='utf-8', errors='replace').read()
+g = {'__file__': real, '__name__': '__main__', '__doc__': None, '__package__': None, '__builtins__': __builtins__}
+exec(compile(src, real, 'exec'), g)
+"""
+
+
+def operator_copy_dir():
+    """The temporary directory the operator writes its copies into: outside the tree, so nothing can stage one."""
+    global _OPERATOR_TMP, _OPERATOR_WRAPPER
+    if _OPERATOR_TMP is None or not os.path.isdir(_OPERATOR_TMP):
+        _OPERATOR_TMP = tempfile.mkdtemp(prefix='qa-operator-')
+        _OPERATOR_WRAPPER = os.path.join(_OPERATOR_TMP, '_run_copy.py')
+        with open(_OPERATOR_WRAPPER, 'w') as f:
+            f.write(WRAPPER_SOURCE)
+    return _OPERATOR_TMP
+
+
+def operator_copy(stem, prefix):
+    """A path outside the tree for the mutated copy of <stem>.py."""
+    return os.path.join(operator_copy_dir(), '%s%s.py' % (prefix, stem))
+
+
+def drop_operator_dir():
+    """Remove the out-of-tree directory the copies were written into.
+
+    Best effort, and not a guarantee: a SIGKILL leaves it in /tmp, which is the point - it is not in the tree, so
+    nothing stages it, and the next run makes its own directory rather than reusing whatever a killed one left.
+    """
+    global _OPERATOR_TMP, _OPERATOR_WRAPPER
+    if _OPERATOR_TMP:
+        shutil.rmtree(_OPERATOR_TMP, ignore_errors=True)
+    _OPERATOR_TMP = None
+    _OPERATOR_WRAPPER = None
+
 
 def _tracked(path):
     """True when git knows this path, so a scratch copy may never take its name."""
@@ -221,12 +277,13 @@ def install_traps():
     import atexit
     import signal
     atexit.register(restore_inflight)
+    atexit.register(drop_operator_dir)
     for name in ('SIGTERM', 'SIGINT', 'SIGHUP'):
         sig = getattr(signal, name, None)
         if sig is None:
             continue
         try:
-            signal.signal(sig, lambda s, f: (restore_inflight(), sys.exit(128 + s)))
+            signal.signal(sig, lambda s, f: (restore_inflight(), drop_operator_dir(), sys.exit(128 + s)))
         except (ValueError, OSError):
             pass
 
@@ -300,9 +357,18 @@ def run(cmd, env=None):
         return 124, 'timeout after %ds' % TIMEOUT
 
 
-def py_command(path):
+def py_command(path, real=None):
+    """The command that runs a subject, or a mutated copy of one.
+
+    A copy is run through the wrapper, which gives it the subject's own __file__ and import path; the baseline is run
+    directly. `real` is the subject the copy was made from, and passing it is what makes the two runs comparable.
+    """
     text = open(path, errors='replace').read()
-    return [PY, path, '--self-test'] if '--self-test' in text else [PY, path]
+    args = ['--self-test'] if '--self-test' in text else []
+    if real is None:
+        return [PY, path] + args
+    operator_copy_dir()
+    return [PY, _OPERATOR_WRAPPER, path, real] + args
 
 
 def flip_candidates(src):
@@ -416,7 +482,7 @@ def check_python(path, name_silent=False):
         return False, 'no comparison inside self_test to flip: this self-test cannot be made to fail', None
     base_lines = set(out.splitlines())
     stem = os.path.basename(path)[:-3]
-    mut = os.path.join(QA, '_mut_%s.py' % stem)
+    mut = operator_copy(stem, '_mut_')
     suspects, silent, insensitive, red, unmeasured = [], 0, 0, [], []
     try:
         for ci, (line, seg, mutated) in enumerate(cands, 1):
@@ -456,7 +522,7 @@ def check_python(path, name_silent=False):
                 unmeasured.append((line, 'the comparison at this node is unchanged in the mutated copy, so the flip is a '
                                          'no-op'))
                 continue
-            rc2, out2 = run(py_command(mut))
+            rc2, out2 = run(py_command(mut, real=path))
             if rc2 != 0:
                 red.append('line %d: %s -> %s' % (line, before[:60], after[:60]))
                 continue
@@ -1375,8 +1441,7 @@ def check_helper(kind, path):
         if not cands:
             return False, 'no invertible comparison inside the declared helper %s()' % target, None
         stem = os.path.basename(path)[:-3]
-        mut = free_scratch(os.path.join(QA, '_hmut_%s.py' % stem))
-        _SCRATCH.add(mut)
+        mut = operator_copy(stem, '_hmut_')
         try:
             for line, seg, mutated in cands:
                 with open(mut, 'w') as f:
@@ -1384,7 +1449,7 @@ def check_helper(kind, path):
                 landed = open(mut, errors='replace').read()
                 if landed != mutated:
                     return False, 'the mutated copy on disk is not what was written (line %d)' % line, None
-                rc2, _ = run(py_command(mut))
+                rc2, _ = run(py_command(mut, real=path))
                 if rc2 != 0:
                     before = src.splitlines()[line - 1].strip()
                     after = landed.splitlines()[line - 1].strip()

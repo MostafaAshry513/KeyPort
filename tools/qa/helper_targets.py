@@ -357,7 +357,8 @@ TARGETS = {
     # pre-push pass would skip. Breaking it has to red the guard, or the guard is not reading the thing it claims.
     'prepush.py':                   ('missing', 3),
     # TWO SUBJECTS THAT DRIVE THEMSELVES AS A SUBPROCESS, which is why their count is not a count of calls. The helper
-    # operator writes its mutated copy as _hmut_<stem>.py beside the subject and runs that copy's --self-test, so a
+    # operator writes its mutated copy as _hmut_<stem>.py outside the tree and runs that copy's --self-test with the
+    # subject's own __file__ and import path, so a
     # comparison flipped inside the function named here is executed by the very process the cases spawn - the flip lands
     # where the case reads it even though self_test never calls it in-process. The declared name is the function every
     # case goes through: lint() for the reader pinner (three cases, each a whole corpus read) and validate() for the
