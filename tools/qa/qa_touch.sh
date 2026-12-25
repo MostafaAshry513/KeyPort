@@ -71,7 +71,7 @@ PYX
 panebounds() { python3 - "$OUT/$1.xml" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read()
-for m in re.finditer(r'<node [^>]*>',x):
+for m in re.finditer(r'''<node(?:[^>"']|"[^"]*"|'[^']*')*>''',x):
     n=m.group(0)
     if 'TerminalPane' in n:
         b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)

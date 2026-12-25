@@ -82,7 +82,7 @@ pane_focus() { # $1 dump name; echoes the TerminalPane node's focused attribute,
   python3 - "$OUT/$1.xml" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read()
-for m in re.finditer(r'<node [^>]*>',x):
+for m in re.finditer(r'''<node(?:[^>"']|"[^"]*"|'[^']*')*>''',x):
     n=m.group(0)
     if 'app.keyport.ide.TerminalPane' not in n: continue
     v=re.search(r' focused="([^"]*)"',n); print(v.group(1) if v else 'absent'); sys.exit(0)

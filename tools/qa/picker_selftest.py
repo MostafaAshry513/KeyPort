@@ -68,7 +68,7 @@ def cur_xml():
     return x.replace("%SCROLL%", str(cur.get("n", 0)))
 
 def node_at(xml, px, py):
-    for m in re.finditer(r"<node [^>]*>", xml):
+    for m in re.finditer(r"<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>", xml):
         n = m.group(0)
         b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
         if not b:

@@ -520,7 +520,7 @@ resm GAP-FS-DENIED-PORT "portrait view of the denied banner (display size at sho
 bx() { python3 - "$1" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2]); hits=[]
-for m in re.finditer(r'<node [^>]*>',x):
+for m in re.finditer(r'''<node(?:[^>"']|"[^"]*"|'[^']*')*>''',x):
     n=m.group(0); t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
     if t and b and pat.search(t.group(1)): hits.append(b.groups())
 print(len(hits), *(hits[0] if hits else (0,0,0,0)))

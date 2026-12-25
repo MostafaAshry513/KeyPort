@@ -30,16 +30,5 @@
 # yet rather than a violation.
 #
 # The list may only shrink.
-gap_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-07
-gate_walk.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-07
-landscape_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-07
 lib/notice_verdict.py 1  # the module docstring QUOTES the pattern while describing why it does not use it; the parse itself is quote-aware now - Allowance until 2027-03-03
 
-maestro/run_maestro.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-14
-picker_selftest.py 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-14
-python_lsp_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-21
-qa_guest2.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-21
-qa_touch.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-21
-stack_restore_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-28
-term_probe_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-28
-term_text_rows.sh 1  # converted on its next run touch, and no run has touched it since the library landed - Allowance until 2027-01-28

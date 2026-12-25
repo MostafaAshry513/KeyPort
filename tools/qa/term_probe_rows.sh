@@ -103,7 +103,7 @@ nodes() { grep -c "$2" "$OUT/$1.xml" 2>/dev/null; }   # nodes <dump> <regex>: co
 offscreen() { python3 - "$OUT/$1.xml" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); n=0
-for m in re.finditer(r'<node [^>]*>',x):
+for m in re.finditer(r'''<node(?:[^>"']|"[^"]*"|'[^']*')*>''',x):
     t=m.group(0)
     if not re.search(r' text="[^"]+"',t): continue
     b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',t)

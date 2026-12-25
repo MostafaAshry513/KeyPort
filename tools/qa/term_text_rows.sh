@@ -218,7 +218,7 @@ termtext() { # dump-name -> the pane's text, or a non-zero status when there is 
   python3 - "$OUT/$1.xml" <<'PYX'
 import html, re, sys
 x = open(sys.argv[1], errors='ignore').read()
-for m in re.finditer(r'<node [^>]*>', x):
+for m in re.finditer(r'''<node(?:[^>"']|"[^"]*"|'[^']*')*>''', x):
     n = m.group(0)
     if 'class="app.keyport.ide.TerminalPane"' not in n:
         continue
