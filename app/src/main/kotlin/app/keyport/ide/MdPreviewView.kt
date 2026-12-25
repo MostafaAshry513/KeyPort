@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -196,10 +195,16 @@ object MdPreviewView {
                 Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp)
             }
             is MdItem.TableRow -> Row(Modifier.placed(it).padding(vertical = 2.dp)) {
+                // AN EQUAL SHARE OF THE PANE, NOT A FIXED 110dp. Every cell was 110dp wide, so a four-column table was
+                // 440dp inside a pane 32dp narrower than the screen: the last column lay past the right edge with
+                // nothing to scroll, and the author's fourth column could not be read at all. A weighted cell cannot
+                // leave the pane, and the columns still line up across rows without a shared scroll state because the
+                // parser pads every row to the header's cell count (a short row arrives as ["1", "", ""]).
+                // What this does not do: a very wide table gets taller rather than sideways-scrollable.
                 for (c in it.cells) Text(styled(c, onOpenLink),
                     color = if (it.header) Pal.hi else fg,
                     fontWeight = if (it.header) FontWeight.Bold else null,
-                    fontSize = 13.sp, modifier = Modifier.width(110.dp).padding(2.dp))
+                    fontSize = 13.sp, modifier = Modifier.weight(1f).padding(2.dp))
             }
             is MdItem.Rule -> Text("\u2500".repeat(30), color = Color(0xFF5A5D63),
                 modifier = Modifier.placed(it).padding(vertical = 6.dp))
