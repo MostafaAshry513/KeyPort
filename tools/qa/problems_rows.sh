@@ -299,11 +299,22 @@ res PROBLEM-NEXT "Alt+F8 moves the caret to the next problem: from 1:1 in a file
 # sends, so every push is behind by construction. A run without that mutation never sees the server behind, and the row
 # then abstains saying the marker was not exercised - it does not pass on the absence of the state.
 BEHCLAIM="when the problems on screen describe an older buffer than the one in the editor the count says so: the app logs op=diags result=behind with published below sent, and the bar reads '<n> problems (server behind)'"
-BEHLINE=$(grep -m1 'op=diags result=' "$OUT/logcat-full.txt" 2>/dev/null || true)
-BEHCOUNT=$(grep -c 'op=diags result=behind' "$OUT/logcat-full.txt" 2>/dev/null || true)
-shot pbehind
-BARTEXT=$(texts pbehind 2>/dev/null | grep -m1 -E 'problems|server behind' || true)
-if [ -z "$BEHLINE" ]; then
+CAPWHY=$(logcap_why)
+if [ -n "$CAPWHY" ]; then
+  resn LSP-BEHIND "$BEHCLAIM" "$CAPWHY"
+else
+  # grep EXIT 2 IS NOT "NO MATCH": a capture that is there and cannot be read would otherwise read as "the server
+  # was never behind", which is the same false abstention the logcap_why guard above exists to prevent - the file has
+  # lines, so logcap_why is silent, and only the read's own exit says the read failed.
+  BEHRC=0
+  BEHLINE=$(grep -m1 'op=diags result=' "$OUT/logcat-full.txt" 2>/dev/null) || BEHRC=$?
+  BEHCRC=0
+  BEHCOUNT=$(grep -c 'op=diags result=behind' "$OUT/logcat-full.txt" 2>/dev/null) || BEHCRC=$?
+  shot pbehind
+  BARTEXT=$(texts pbehind 2>/dev/null | grep -m1 -E 'problems|server behind' || true)
+  if [ "${BEHRC:-0}" -ge 2 ] || [ "${BEHCRC:-0}" -ge 2 ]; then
+    resn LSP-BEHIND "$BEHCLAIM" "logcat-full.txt is there and the read failed (grep exit ${BEHRC}/${BEHCRC}), so this run cannot say whether the server was behind; the capture being readable is the precondition, not the app's answer"
+  elif [ -z "$BEHLINE" ]; then
   resn LSP-BEHIND "$BEHCLAIM" "the capture holds no op=diags line at all, so the server published nothing in this run and the marker was never exercised; this is not a verdict on the marker"
 elif [ "${BEHCOUNT:-0}" = 0 ]; then
   resn LSP-BEHIND "$BEHCLAIM" "the server was never behind in this run - every push was about the current buffer ('$BEHLINE') - so the marker had nothing to say. The state is produced by mutations/lsp-behind-version.patch; a run without it measures the absence of the state, not the marker"
@@ -312,6 +323,7 @@ else
   WHYB=$(first_failure \
     "the app logged the server behind ('$BEHLINE') and the bar does not say so (bar text: '${BARTEXT:-nothing}'), so the product knows the list is old and does not tell the reader" "$OKB")
   res LSP-BEHIND "$BEHCLAIM: the app logged '$BEHLINE' and the bar reads '${BARTEXT:-nothing}'" "$OKB" "the op=diags result=behind line with its published and sent versions, and the bar's own text beside it${WHYB:+; FIRST FAILURE: $WHYB}; pbehind.png"
+fi
 fi
 
 # ===== PROBLEM-NEXT-WRAP =====

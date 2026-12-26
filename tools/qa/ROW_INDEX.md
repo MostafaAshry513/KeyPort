@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 699 carry a guard, 290 derived, 409 proximity (59%), and 20 of the proximity rows name the default the row does read. Of the derived rows, 49 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2142 rows below, 1803 name a step, 0 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 332 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 703 carry a guard, 293 derived, 410 proximity (58%), and 20 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2147 rows below, 1815 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 332 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1120,6 +1120,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | LINK8 | qa_touch.sh | 1064 | asserting | - | - | F24 |
 | LINK9 | qa_touch.sh | 1070 | asserting | - | - | F24 |
 | LS-SHOWN | term_pane_facts.sh | 240 | asserting | - | - | F06 |
+| LSP-BEHIND | problems_rows.sh | 304 | manual | lsp-behind-version.patch | - | F14 |
+| LSP-BEHIND | problems_rows.sh | 316 | manual | lsp-behind-version.patch | BEHCRC | F14 |
+| LSP-BEHIND | problems_rows.sh | 318 | manual | lsp-behind-version.patch | BEHCRC | F14 |
+| LSP-BEHIND | problems_rows.sh | 320 | manual | lsp-behind-version.patch | BEHCOUNT | F14 |
+| LSP-BEHIND | problems_rows.sh | 325 | asserting | lsp-behind-version.patch | BEHCOUNT (proximity) | F14 |
 | MA01 | maestro/run_maestro.sh | 125 | asserting | - | - | F01 |
 | MA02 | maestro/run_maestro.sh | 133 | asserting | - | - | F06 |
 | MA03 | maestro/run_maestro.sh | 140 | asserting | - | - | F06 |
@@ -1333,13 +1338,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PROBLEM-NEXT-WRAP | problems_rows.sh | 245 | manual | - | - | F11 |
 | PROBLEM-NEXT-WRAP | problems_rows.sh | 257 | manual | - | TABFO (proximity) | F11 |
 | PROBLEM-NEXT-WRAP | problems_rows.sh | 269 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NEXT-WRAP | problems_rows.sh | 312 | asserting | - | - | F11 |
+| PROBLEM-NEXT-WRAP | problems_rows.sh | 349 | asserting | - | - | F11 |
 | PROBLEM-NONE | problems_rows.sh | 246 | manual | - | - | F11 |
 | PROBLEM-NONE | problems_rows.sh | 258 | manual | - | TABFO (proximity) | F11 |
 | PROBLEM-NONE | problems_rows.sh | 270 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NONE | problems_rows.sh | 322 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NONE | problems_rows.sh | 331 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NONE | problems_rows.sh | 344 | asserting | - | TABFO (proximity) | F11 |
+| PROBLEM-NONE | problems_rows.sh | 359 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NONE | problems_rows.sh | 368 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NONE | problems_rows.sh | 381 | asserting | - | TABFO (proximity) | F11 |
 | PTY0 | pty_rows.sh | 217 | asserting | - | - | F06 |
 | PTY0a | pty_rows.sh | 258 | manual | - | T0GOK | F06 |
 | PTY0a-hw | pty_rows.sh | 261 | manual | - | T0GOK | F06 |
@@ -1765,11 +1770,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R15a-WIDTH | r15a_rows.sh | 158 | asserting | - | - | R15 |
 | R16a-COLD-MEDIAN | r16_rows.sh | 148 | asserting | - | - | R16 |
 | R16a-COLD-STATUSBAR | r16_rows.sh | 152 | asserting | - | - | R16 |
-| R16a-QUICKOPEN | r16_rows.sh | 220 | asserting | - | HIT | CONFLICT: F03 and R16 |
+| R16a-QUICKOPEN | r16_rows.sh | 220 | asserting | - | HIT | R16 |
 | R16a-QUICKOPEN-100 | r16_rows.sh | 277 | manual | - | - | R16 |
-| R16a-QUICKOPEN-1S | r16_rows.sh | 266 | manual | - | - | CONFLICT: F03 and R16 |
-| R16a-QUICKOPEN-1S | r16_rows.sh | 269 | asserting | - | - | CONFLICT: F03 and R16 |
-| R16a-QUICKOPEN-1S-CTL | r16_rows.sh | 273 | control | - | - | CONFLICT: F03 and R16 |
+| R16a-QUICKOPEN-1S | r16_rows.sh | 266 | manual | - | - | R16 |
+| R16a-QUICKOPEN-1S | r16_rows.sh | 269 | asserting | - | - | R16 |
+| R16a-QUICKOPEN-1S-CTL | r16_rows.sh | 273 | control | - | - | R16 |
 | R16a-QUICKOPEN-CTL | r16_rows.sh | 221 | control | - | HIT | R16 |
 | R16a-SOAK | r16_rows.sh | 373 | asserting | - | P0 | R16 |
 | R16a-THEME-CYCLE | r16_rows.sh | 344 | manual | - | - | R16 |
@@ -2124,9 +2129,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | UX2-CLIPARROW | ux2_rows.sh | 261 | manual | - | - | UX2 |
 | UX2-EXITS | ux2_rows.sh | 158 | asserting | - | - | UX2 |
 | UX2-KBSHIFT | ux2_rows.sh | 196 | asserting | - | MOPEN (proximity) | UX2 |
-| UX2-MENUSCROLL | ux2_rows.sh | 174 | asserting | - | MOPEN | CONFLICT: F10 and UX2 |
-| UX2-MENUSCROLL | ux2_rows.sh | 176 | manual | - | MOPEN | CONFLICT: F10 and UX2 |
-| UX2-MENUSCROLL-PRE | ux2_rows.sh | 172 | asserting | - | MOPEN | CONFLICT: F10 and UX2 |
+| UX2-MENUSCROLL | ux2_rows.sh | 174 | asserting | - | MOPEN | UX2 |
+| UX2-MENUSCROLL | ux2_rows.sh | 176 | manual | - | MOPEN | UX2 |
+| UX2-MENUSCROLL-PRE | ux2_rows.sh | 172 | asserting | - | MOPEN | UX2 |
 | UX2-SETTINGS | ux2_rows.sh | 266 | manual | - | - | UX2 |
 | W01-NODES | gate_walk.sh | 178 | asserting | - | - | UX1 |
 | W02-NODES | gate_walk.sh | 181 | asserting | - | - | UX1 |
