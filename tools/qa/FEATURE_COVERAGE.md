@@ -48,7 +48,7 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - AF-FIRSTOPEN: r03_tab_rows.sh:172
 - AF-FIRSTOPEN-EXPLAIN: r03_tab_rows.sh:218
 - AR-BACKSPACE-LAND: arabic_ime_rows.sh:328, arabic_ime_rows.sh:330
-- AR-SOFTKEY-HAND: arabic_ime_rows.sh:466
+- AR-SOFTKEY-HAND: arabic_ime_rows.sh:466, arabic_ime_rows.sh:468
 - DISCARD-ROUTE: r11a_hunk_rows.sh:445, r11a_hunk_rows.sh:456
 - E1: NO DECLARATION
 - E2: NO DECLARATION
@@ -119,6 +119,18 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - L3: landscape_rows.sh:364
 - L4: landscape_rows.sh:404
 - L6: landscape_rows.sh:248, landscape_rows.sh:253, landscape_rows.sh:258, landscape_rows.sh:276
+- MD-COPY-HTML: md_link_rows.sh:174, md_link_rows.sh:177
+- MD-EXPORT-HTML: md_link_rows.sh:229, md_link_rows.sh:232
+- MD-EXPORT-HTML-ASK: md_link_rows.sh:244, md_link_rows.sh:248
+- MD-INSERT-TOC: md_link_rows.sh:187, md_link_rows.sh:190
+- MD-LINK-CHECK: md_link_rows.sh:213, md_link_rows.sh:216
+- MD-RENAME-HEADING: md_link_rows.sh:202, md_link_rows.sh:205
+- MULTI-BACKSPACE-CLUSTER: arabic_ime_rows.sh:511, arabic_ime_rows.sh:514
+- MULTI-RTL-CONTINUATION: arabic_ime_rows.sh:488
+- PY-FORMAT-ON-SAVE: python_lsp_rows.sh:741, python_lsp_rows.sh:745
+- PY-INSERT-DOCSTRING: python_lsp_rows.sh:706, python_lsp_rows.sh:709, python_lsp_rows.sh:712
+- PY-ORGANIZE-IMPORTS: python_lsp_rows.sh:687, python_lsp_rows.sh:690, python_lsp_rows.sh:693
+- PY-RUN-NEAREST-TEST: python_lsp_rows.sh:722, python_lsp_rows.sh:725, python_lsp_rows.sh:728
 - R01-SAF-12MB: run_f01_f22.sh:1624
 - R01-SAF-12MB-TEXT: run_f01_f22.sh:1630, run_f01_f22.sh:1632
 - R01-SAF-2MB: run_f01_f22.sh:1602
@@ -129,28 +141,6 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R01B-SCROLL: run_f01_f22.sh:2084, run_f01_f22.sh:2086, run_f01_f22.sh:2088, run_f01_f22.sh:2090, run_f01_f22.sh:2092
 - R01B-TAIL: run_f01_f22.sh:2191, run_f01_f22.sh:2193
 - R01B-TRUNC: run_f01_f22.sh:2051, run_f01_f22.sh:2053
-- MD-COPY-HTML: md_link_rows.sh:168, md_link_rows.sh:171
-- MD-EXPORT-HTML: md_link_rows.sh:223, md_link_rows.sh:226
-- MD-EXPORT-HTML-ASK: md_link_rows.sh:238, md_link_rows.sh:242
-- MD-INSERT-TOC: md_link_rows.sh:181, md_link_rows.sh:184
-- MD-LINK-CHECK: md_link_rows.sh:207, md_link_rows.sh:210
-- MD-RENAME-HEADING: md_link_rows.sh:196, md_link_rows.sh:199
-- MULTI-BACKSPACE-CLUSTER: arabic_ime_rows.sh:482, arabic_ime_rows.sh:485
-- MULTI-RTL-CONTINUATION: arabic_ime_rows.sh:459
-- PY-FORMAT-ON-SAVE: python_lsp_rows.sh:741, python_lsp_rows.sh:745
-- PY-INSERT-DOCSTRING: python_lsp_rows.sh:706, python_lsp_rows.sh:709, python_lsp_rows.sh:712
-- PY-ORGANIZE-IMPORTS: python_lsp_rows.sh:687, python_lsp_rows.sh:690, python_lsp_rows.sh:693
-- PY-RUN-NEAREST-TEST: python_lsp_rows.sh:722, python_lsp_rows.sh:725, python_lsp_rows.sh:728
-- R01-SAF-12MB: run_f01_f22.sh:1611
-- R01-SAF-12MB-TEXT: run_f01_f22.sh:1617, run_f01_f22.sh:1619
-- R01-SAF-2MB: run_f01_f22.sh:1589
-- R01B-FIND: run_f01_f22.sh:2144, run_f01_f22.sh:2146
-- R01B-GOTO: run_f01_f22.sh:2024, run_f01_f22.sh:2026, run_f01_f22.sh:2028
-- R01B-MODE: run_f01_f22.sh:2033
-- R01B-REFUSED: run_f01_f22.sh:2188, run_f01_f22.sh:2190, run_f01_f22.sh:2192
-- R01B-SCROLL: run_f01_f22.sh:2061, run_f01_f22.sh:2063, run_f01_f22.sh:2065, run_f01_f22.sh:2067
-- R01B-TAIL: run_f01_f22.sh:2156, run_f01_f22.sh:2158
-- R01B-TRUNC: run_f01_f22.sh:2038, run_f01_f22.sh:2040
 - R03: NO DECLARATION
 - R04: run_f01_f22.sh:1690
 - R05-CLOSE: run_f01_f22.sh:1248
@@ -172,6 +162,7 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R16a-THEME-CYCLE: r16_rows.sh:344, r16_rows.sh:346
 - R16a-THEME-SURVIVE: r16_rows.sh:353, r16_rows.sh:355, r16_rows.sh:357, r16_rows.sh:359
 - R16a-TREE-5000: r16_rows.sh:192, r16_rows.sh:194
+- SNIPPET-YAML-TOML-JSON: md_snippet_rows.sh:609
 - TABS-NEW-IN-VIEW: run_f01_f22.sh:2558
 - TREE: run_f01_f22.sh:2525, run_f01_f22.sh:2555
 - TT5: qa_touch.sh:766, qa_touch.sh:768, qa_touch.sh:770
@@ -180,13 +171,4 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - TV3: qa_touch.sh:477, qa_touch.sh:478, qa_touch.sh:479
 - TV4: qa_touch.sh:495, qa_touch.sh:496
 - TV5: qa_touch.sh:462, qa_touch.sh:463, qa_touch.sh:464
-- SNIPPET-YAML-TOML-JSON: md_snippet_rows.sh:430
-- TABS-NEW-IN-VIEW: run_f01_f22.sh:2506
-- TREE: run_f01_f22.sh:2473, run_f01_f22.sh:2503
-- TT5: qa_touch.sh:747, qa_touch.sh:749, qa_touch.sh:751
-- TV1: qa_touch.sh:437, qa_touch.sh:438, qa_touch.sh:439
-- TV2: qa_touch.sh:460, qa_touch.sh:461, qa_touch.sh:462
-- TV3: qa_touch.sh:467, qa_touch.sh:468, qa_touch.sh:469
-- TV4: qa_touch.sh:485, qa_touch.sh:486
-- TV5: qa_touch.sh:452, qa_touch.sh:453, qa_touch.sh:454
 <!-- END ROW COORDINATES -->

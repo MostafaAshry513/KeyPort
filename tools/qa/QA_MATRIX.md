@@ -200,6 +200,11 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F14 Python LSP: 21 ids, 112 emissions
 - F15 snippets with tab stops: 20 ids, 47 emissions
 - F16 markdown preview: 48 ids, 92 emissions
+- F14b Python feature commands: 4 ids, 11 emissions
+- F14c Markdown feature commands: 6 ids, 12 emissions
+- F14d Snippet packs and grapheme backspace: 2 ids, 3 emissions
+- F14e Continuation bar side: 1 id, 1 emission
+- F17b Autosave after a delay: 2 ids, 3 emissions
 - F17 settings.json live apply: 5 ids, 9 emissions
 - F17b Settings panel and IME restore: 17 ids, 41 emissions
 - F18 bracket jump, outline: 7 ids, 11 emissions
@@ -211,7 +216,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F24 link, room and guest pairing: 12 ids, 12 emissions
 - R01a large file policy: 9 ids, 14 emissions
 - R01b windowed viewer: 7 ids, 19 emissions
-- R02 completion popup, signature: 52 ids, 106 emissions
+- R02 completion popup, signature: 52 ids, 107 emissions
 - R03 tree file operations: 12 ids, 13 emissions
 - R04 remote tree in sidebar: 12 ids, 13 emissions
 - R05 multiple terminals, copy mode: 5 ids, 9 emissions
@@ -236,7 +241,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 
 - accept_rows.sh: 19 of 19 ids named
 - anr_stall_cell.sh: 1 of 1 ids named
-- arabic_ime_rows.sh: 1 of 8 ids named; unlisted: AR-ARROW-OFFSET, AR-BACKSPACE-LAND, AR-CARET-LAND, AR-FIXTURE, AR-LAND-VIS, AR-SAVE-ARABIC, AR-SOFTKEY-HAND
+- arabic_ime_rows.sh: 3 of 10 ids named; unlisted: AR-ARROW-OFFSET, AR-BACKSPACE-LAND, AR-CARET-LAND, AR-FIXTURE, AR-LAND-VIS, AR-SAVE-ARABIC, AR-SOFTKEY-HAND
 - bigfile_rows.sh: 7 of 7 ids named
 - bracket_rows.sh: 5 of 14 ids named; unlisted: BRACKET-AUTOCLOSE, BRACKET-ENCLOSE, BRACKET-ENTER, BRACKET-FIXTURE, BRACKET-NOSTRING, BRACKET-ONECHAR, BRACKET-PLAINCLOSE, BRACKET-SOFTKEY-HAND, BRACKET-SURROUND
 - breadcrumb_rows.sh: 7 of 7 ids named
@@ -267,10 +272,10 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - maestro/run_maestro.sh: 12 of 16 ids named; unlisted: GT5b, MA04b, MA05, MA06b
 - md_ident_complete_rows.sh: 4 of 4 ids named
 - md_image_rows.sh: 7 of 7 ids named
-- md_link_rows.sh: 5 of 5 ids named
+- md_link_rows.sh: 11 of 11 ids named
 - md_linkcheck_rows.sh: 2 of 2 ids named
 - md_rename_rows.sh: 2 of 2 ids named
-- md_snippet_rows.sh: 13 of 13 ids named
+- md_snippet_rows.sh: 14 of 14 ids named
 - md_task_rows.sh: 7 of 7 ids named
 - md_toc_rows.sh: 2 of 2 ids named
 - merged_flip_rows.sh: 11 of 11 ids named
@@ -281,8 +286,9 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - picker_initial_uri_probe.sh: 3 of 3 ids named
 - problems_rows.sh: 3 of 3 ids named
 - pty_rows.sh: 30 of 30 ids named
+- python_lsp_rows.sh: 4 of 16 ids named; unlisted: PY0, PY1, PY2, PY2N, PY3, PY4, PY4C, PY5, PY6, PY6C, PY7, PYCTL
 - python_tools_rows.sh: 4 of 4 ids named
-- qa_features.sh: 20 of 36 ids named; unlisted: EF03b, EF04, EF08, EF08c, EF08e, EF08s, EF08t, EF08u, EF08x, EF11, EF15, EF16, EF25, EF26, RT5, RT6
+- qa_features.sh: 22 of 38 ids named; unlisted: EF03b, EF04, EF08, EF08c, EF08e, EF08s, EF08t, EF08u, EF08x, EF11, EF15, EF16, EF25, EF26, RT5, RT6
 - qa_touch.sh: 68 of 77 ids named; unlisted: DIRTY1, GT4, LINK2, LINK4, LINK6, NAV1, NAV2, NAV3, SET3
 - r04_rows.sh: 12 of 12 ids named
 - r07_rows.sh: 6 of 6 ids named
@@ -328,9 +334,9 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - ts_rows.sh: 2 of 8 ids named; unlisted: TS-COMPLETE, TS-COMPLETE-FAST, TS-DIAG, TS-HOVER, TS-RESTART, TS-RESTART-COMPLETE
 - ux1_rows.sh: 8 of 8 ids named
 - ux2_rows.sh: 7 of 7 ids named
-- 18 scripts emit ids no feature row touches at all (97 ids), carried by the index: bar_clipboard_rows.sh, fold_mc_rows.sh, fold_open_probe.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, restore_enc_rows.sh, term_probe_rows.sh, ts_settings_popup.sh
+- 17 scripts emit ids no feature row touches at all (85 ids), carried by the index: bar_clipboard_rows.sh, fold_mc_rows.sh, fold_open_probe.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, restore_enc_rows.sh, term_probe_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 51 feature rows naming 898 ids in 1811 emissions; the scripts emit 1080 ids in 2113 emissions, so 182 of the emitted ids are named by no feature row and are listed by script above.
+Counted at this tree: 56 feature rows naming 913 ids in 1842 emissions; the scripts emit 1095 ids in 2146 emissions, so 182 of the emitted ids are named by no feature row and are listed by script above.
 The count above is emitted-minus-named over the emitters this reader derives: declarations read the way doc_rows_check reads them, including the ones a sourced library makes. It is NOT the wiring census in tools/qa/manual_guard.py, which walks the top-level scripts and follows wrappers, so the two emitter sets differ in both directions - a library emits ids the census never sees, and a self-test script declares ids this reader treats as fixtures. Neither total is the other's subset: compare them by id.
 <!-- END ROW COUNTS -->
