@@ -95,6 +95,14 @@ openfile() { # $1 = file name pattern, $2 = the folder the project must be (defa
   # NAVIGATE FROM A KNOWN ROOT, THEN REQUIRE THE FOLDER. The tap this replaces was `&& [ -n "$xy" ] && { tap; }`, which
   # skipped silently when the row was not on screen: the picker then had nothing selected, USE THIS FOLDER was disabled,
   # and the open returned nothing with no line anywhere saying the folder was never reached.
+  # A FOLDER THAT DOES NOT EXIST AND A FOLDER WITH NO MATCHING ROW ARE TWO DIFFERENT ANSWERS. "carries no '$folder' row"
+  # sent the reader looking at the picker when the truth was that nothing had created the folder: eight row scripts
+  # create /sdcard/Documents/kpproj themselves and the r11a pair did not, so its picker entered Documents, found it
+  # empty, and the open was reported as a product refusal. The distinction costs one ls and names the real cause.
+  if ! adb shell "test -d /sdcard/Documents/$folder" >/dev/null 2>&1; then
+    OPENFILE_WHY="the folder this open needs does not exist on the device (/sdcard/Documents/$folder), so the picker had nothing to offer: no script created it before this open"
+    return 1
+  fi
   xy=$(_openfile_xy "oopen1a$RANDOM" '^Documents$') && [ -n "$xy" ] && { adb shell input tap $xy; sleep 2; }
   hit=0
   for tries in 1 2 3; do

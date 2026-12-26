@@ -261,6 +261,18 @@ tapt foc '^Welcome$' || adb shell input tap 400 500; sleep 2
 
 # --- open the fixture repo's file so the remote working folder is the repo the git panel reads
 CDONE=0
+# THE DEVICE FOLDER THE PICKER ASKS FOR. openfile() defaults to kpproj under Documents, and every other row script
+# creates it before it opens anything (accept_rows, arabic_ime_rows, breadcrumb_rows, clobber_rows, bracket_rows do the
+# same mkdir). This one did not, so the picker entered Documents, found it empty, and the open was reported as a product
+# refusal - the run's oopen1b dump carried "No items" and no kpproj row. The fixture the git panel reads is the remote
+# repo this script builds over ssh; this is the local file the editor holds, and it carries the same two changes so the
+# two readings agree.
+adb shell mkdir -p /sdcard/Documents/kpproj >/dev/null 2>&1
+printf 'line 1\nline 2\nline 3 FIRST\n' > /tmp/r11a_local_two.txt
+seq 4 24 | sed 's/.*/line &/' >> /tmp/r11a_local_two.txt
+printf 'line 25 SECOND\n' >> /tmp/r11a_local_two.txt
+seq 26 30 | sed 's/.*/line &/' >> /tmp/r11a_local_two.txt
+adb push /tmp/r11a_local_two.txt /sdcard/Documents/kpproj/two.txt >/dev/null 2>&1
 openfile two.txt
 
 # ===== route 1: the git panel, Ctrl+Enter on the changed file, Enter stages the hunk under the view =====

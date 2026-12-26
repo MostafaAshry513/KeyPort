@@ -227,6 +227,18 @@ rmfile doomed.txt; rmfile newfile.txt
 NEWFILE_LINES=("new one" "new two" "new three")
 mkfile newfile.txt "${NEWFILE_LINES[@]}"
 expect newfile "${NEWFILE_LINES[@]}"
+# THE DEVICE FOLDER THE PICKER ASKS FOR. openfile() defaults to kpproj under Documents, and every other row script
+# creates it before it opens anything (accept_rows, arabic_ime_rows, breadcrumb_rows, clobber_rows, bracket_rows do the
+# same mkdir). This one did not, so the picker entered Documents, found it empty, and the open was reported as a product
+# refusal - the run's oopen1b dump carried "No items" and no kpproj row. The fixture the git panel reads is the remote
+# repo this script builds over ssh; this is the local file the editor holds, and it carries the same two changes so the
+# two readings agree.
+adb shell mkdir -p /sdcard/Documents/kpproj >/dev/null 2>&1
+printf 'line 1\nline 2\nline 3 FIRST\n' > /tmp/r11a_local_newfile.txt
+seq 4 24 | sed 's/.*/line &/' >> /tmp/r11a_local_newfile.txt
+printf 'line 25 SECOND\n' >> /tmp/r11a_local_newfile.txt
+seq 26 30 | sed 's/.*/line &/' >> /tmp/r11a_local_newfile.txt
+adb push /tmp/r11a_local_newfile.txt /sdcard/Documents/kpproj/newfile.txt >/dev/null 2>&1
 openfile newfile.txt
 PANE=0; panel_pane newfile.txt && PANE=1
 if [ "$PANE" = 1 ] && P=$(rowdump R11A-NEW-STAGE st-pane "the hunk pane for the new file"); then
