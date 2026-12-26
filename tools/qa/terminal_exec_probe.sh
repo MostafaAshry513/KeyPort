@@ -21,19 +21,19 @@ APK=$(apk_arg "$@") || exit 2; OUT=${2:-term-exec-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; OUT=$(realpath "$OUT")
 HERE=$(cd "$(dirname "$0")" && pwd)
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
-. "$HERE/lib/anr.inc.sh"
-. "$HERE/lib/ready.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/anr.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"
 # term_verified.inc.sh reads the terminal node through dump(), and ready.inc.sh deliberately does NOT define one. Run
 # 49079835794 stopped at TEP-EXEC with "the terminal did not reach a prompt (exit 2)" while its logcat shows the shell
 # starting ("term: shell started ok=true after=387"): nothing wrote tep-open.xml, so an unreadable pane was read as an
 # unanswered shell. A missing dump is not a terminal that has not answered.
-. "$HERE/lib/dump.inc.sh"
-. "$HERE/lib/panel.inc.sh"
-. "$HERE/lib/row_cells.inc.sh"
-. "$HERE/lib/storage.inc.sh"
-. "$HERE/lib/text_attrs.inc.sh"
-. "$HERE/lib/type_verified.inc.sh"
-. "$HERE/lib/term_verified.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/dump.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/panel.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/storage.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/type_verified.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/term_verified.inc.sh"
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 
@@ -49,7 +49,7 @@ CTRL=113; SHIFT=59; ENTER=66; DOWN=20
 # driver sources calls a helper nothing in its closure defines, and bash answers "command not found" at run time:
 # ready.inc.sh's dismiss_welcome() then never dismisses the welcome overlay and the row reads NO-SIGNAL while
 # looking like a product answer. Where this driver defines its own copy of a helper, that copy is below and wins.
-. "$HERE/lib/screen.inc.sh"   # texts/status/tapt/txt/ctrl: the helpers ready.inc.sh calls, in one home
+. "$(cd "$(dirname "$0")" && pwd)/lib/screen.inc.sh"   # texts/status/tapt/txt/ctrl: the helpers ready.inc.sh calls, in one home
 key() { case "$1" in enter) set -- 66 ;; tab) set -- 61 ;; del) set -- 67 ;; escape) set -- 111 ;; esac; adb shell input keyevent "$1"; }
 # THE CHORD'S FINAL KEY IS A NAME, NOT A CODE. This file used to pass its argument straight to keycombination, so
 # `ctrl p` sent Ctrl+P and `ctrl p` pressed NOTHING - the same helper speaking two contracts, one of them silent, which

@@ -1,4 +1,6 @@
-# count: 141
+# count: 133
+# 141 minus the ten `$HERE/lib/...` lines terminal_exec_probe.sh carried: a path built from a variable cannot be
+# resolved, and the form every other leg uses - $(cd "$(dirname "$0")" && pwd)/lib/... - is the one this check can read.
 # Source lines that build their path from a variable, so source_path_check.py cannot resolve them.
 #
 # THIS IS A RATCHET AND THE NUMBER IS DEBT, NOT A PASS. Each one is a source line nothing checks: the check prints the

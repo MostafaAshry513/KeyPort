@@ -358,6 +358,15 @@ TARGETS = {
     'pty_texts_selftest.sh':        ('lib/text_attrs.inc.sh', 'the node reader every pty row now reads the screen through'),
     # The palette-band row measures with the enclosing-node reader, so a flip in that reader has to make its own cases red.
     'text_attrs_selftest.sh':       ('lib/text_attrs.inc.sh', 'the enclosing-node reader the palette-band row measures with'),
+    # THE ARM, NOT THE FILE THAT DEFINES IT. gap_rows.sh sources lib/row_evidence.inc.sh, but the decision this fixture
+    # judges is the one gap_rows makes: a PASS whose evidence cell cites a file the run did not finish writing is handed to
+    # resn as NO-SIGNAL. So the subject is gap_rows.sh - the caller - and the sabotage switch puts the pre-patch arm back
+    # (row_cell_png_ok shadowed to accept anything), which makes case 2 red.
+    'gap_evidence_selftest.sh':     ('gap_rows.sh', 'the evidence arm the GAP rows go through: resg, which refuses a PASS whose cell cites a file this run did not finish writing'),
+    # THE PREDICATE ITSELF. This one's subject is the library: popup_items_probe, whose answer is whether a window full of
+    # MEMBERS was showing. The sabotage switch restores the pre-patch predicate (items and a showing carrier, members never
+    # consulted), which is the window a dot publishing the snippet pack draws - case 1 reds on it.
+    'popup_items_selftest.sh':      ('lib/popup_items.inc.sh', 'the popup predicate the completion and popup-items rows stand on: popup_items_probe'),
     'input_checked_selftest.sh':    ('lib/input_checked.inc.sh', 'the input watch the shared writer installs for every row that sources it'),
     'keymap_keycodes_selftest.sh':  ('lib/keycodes.inc.sh', 'the keycode map every chord the keymap row presses is resolved through'),
     # kp-237's fixture drives the library's certified dump: the file this call just wrote, or nothing at all.
