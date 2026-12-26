@@ -159,7 +159,11 @@ data class Settings(
     // path that exists today, byte for byte, so this cannot change a build that does not ask for it. See lspRename for what
     // the preview shows and what it does not prove. The comma above is load-bearing: showWelcome is the last parameter of
     // this list, so inserting a parameter after it without one is a syntax error, which is how this line was found.
-    val renamePreview: Boolean = false
+    val renamePreview: Boolean = false,
+    // FORMAT ON SAVE: run the file's formatter before the write, for Python. Off by default, and the flag-off path is the
+    // path that exists today byte for byte. See MainActivity.formatThenWrite for what happens when the formatter cannot
+    // run - the save still happens, and the status line says it was not formatted.
+    val formatOnSave: Boolean = false
 ) {
     companion object {
         const val FONT_MIN = 8f
@@ -195,7 +199,8 @@ data class Settings(
         // between them - invalid JSON, which SettingsCodec.parse rejects, which the round-trip test then reports as a settings
         // value that did not survive. A field appended to an object has to bring its predecessor's comma with it.
         append("  \"showWelcome\": $showWelcome,\n")
-        append("  \"renamePreview\": $renamePreview\n")
+        append("  \"renamePreview\": $renamePreview,\n")
+        append("  \"formatOnSave\": $formatOnSave\n")
         append("}\n")
     }
 }
@@ -226,6 +231,7 @@ object SettingsCodec {
                 "linkAccess" -> if (v is String) s = s.copy(linkAccess = v) else w.add("linkAccess: expected string")
                 "showWelcome" -> if (v is Boolean) s = s.copy(showWelcome = v) else w.add("showWelcome: expected boolean")
                 "renamePreview" -> if (v is Boolean) s = s.copy(renamePreview = v) else w.add("renamePreview: expected boolean")
+                "formatOnSave" -> if (v is Boolean) s = s.copy(formatOnSave = v) else w.add("formatOnSave: expected boolean")
                 else -> w.add("unknown setting '$k'")
             }
         }

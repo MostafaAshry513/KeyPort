@@ -510,6 +510,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * The palette command `File: Toggle Auto Save on the Server (SFTP)` says in words what it turns on.
      */
     private var autosaveRemote = false
+    /** Format the buffer with the file's formatter before the write. Off unless the user asks; Python only. */
+    private var formatOnSave = false
     private val autosave get() = autosaveMode != AutosaveMode.OFF
     private val remoteFs by lazy { RemoteFs(vault) }
     private var remoteList: List<RemoteEntry> = emptyList()
@@ -581,6 +583,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // off, and the palette is how a phone reaches it without a keyboard.
         Cmd("File: Toggle Auto Save (after a delay)", "") { setAutoSaveMode(if (autosaveMode == AutosaveMode.AFTER_DELAY) AutosaveMode.OFF else AutosaveMode.AFTER_DELAY) },
         Cmd("File: Toggle Auto Save on the Server (SFTP)", "") { toggleAutoSaveRemote() },
+        // FORMAT ON SAVE IS THE LAST MANUAL STEP IN THE EDIT-SAVE LOOP once autosave is on. Off by default, and the
+        // status line says when a save went out unformatted, so a reader is never left believing black ran.
+        Cmd("File: Toggle Format on Save (Python)", "") { toggleFormatOnSave() },
         Cmd("Python: Hover Docs at Cursor (pylsp)", "Alt+H") { hoverAtCursor() },
         Cmd("Markdown: Preview", "Ctrl+Shift+V") { showPreview() },
         Cmd("Python: Go to Definition", "F12") { lspDefinition() },
@@ -1692,6 +1697,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 SettingsToggle("Show Welcome on launch", showWelcomeOn) { changeSettings { it.copy(showWelcome = !it.showWelcome) } }
                 SettingsSection("Files")
                 SettingsToggle("Auto save (on focus loss)", autosave) { changeSettings { it.copy(autosave = if (it.autosave == AutosaveMode.OFF) AutosaveMode.ON_FOCUS_CHANGE else AutosaveMode.OFF) } }
+                SettingsToggle("Format Python on save", formatOnSave) { changeSettings { it.copy(formatOnSave = !it.formatOnSave) } }
                 SettingsSection("Second-phone link")
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                     Text("New device access", color = Pal.text, fontSize = 13.sp, modifier = Modifier.padding(end = 10.dp))
@@ -1886,6 +1892,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             ?: if (prefs.getBoolean("autosave", false)) AutosaveMode.ON_FOCUS_CHANGE else AutosaveMode.OFF
         autosaveDelayMs = prefs.getInt("autosaveDelayMs", 1000)
         autosaveRemote = prefs.getBoolean("autosaveRemote", false)
+        formatOnSave = prefs.getBoolean("formatOnSave", false)
         // THE EDIT HOOK IS INSTALLED HERE, ONCE. Every insert and delete in every tab reports through it, and the timer
         // is armed only when the mode wants one, so a build with autosave off pays one null check per keystroke.
         Doc.onEdited = { d -> autoSaveSoon(d) }
@@ -5379,7 +5386,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
 
     private fun settingsFromPrefs(): Settings = Settings(
         fontSize = fontSize, tabSize = tabSize, insertSpaces = IndentStyle.insertSpaces, theme = themeName, wordWrap = wrap,
-        autosave = autosaveMode, autosaveDelayMs = autosaveDelayMs,
+        autosave = autosaveMode, autosaveDelayMs = autosaveDelayMs, formatOnSave = formatOnSave,
         linkAccess = linkAccessDefault, showWelcome = showWelcomeOn,
     )
 
@@ -5397,13 +5404,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         IndentStyle.tabSize = s.tabSize; IndentStyle.insertSpaces = s.insertSpaces; insertSpacesUi = s.insertSpaces
         autosaveMode = s.autosave
         autosaveDelayMs = s.autosaveDelayMs
+        formatOnSave = s.formatOnSave
         linkAccessDefault = s.linkAccess
         showWelcomeOn = s.showWelcome
         renamePreviewOn = s.renamePreview
         // renamePreview GOES INTO PREFS WITH THE REST, or the flag is memory only: startup reads it from prefs
         // (onCreate), and nothing else ever writes it, so a settings.json that set it true applied until the next launch and
         // then silently reverted. Found while writing the device reading for the preview, before the reading ran.
-        prefs.edit().putBoolean("showWelcome", s.showWelcome).putBoolean("renamePreview", s.renamePreview).putFloat("font", fontSize).putInt("tab", tabSize).putBoolean("insertSpaces", s.insertSpaces).putString("autosaveMode", autosaveMode.id).putInt("autosaveDelayMs", autosaveDelayMs).putBoolean("autosaveRemote", autosaveRemote).putBoolean("autosave", autosave).putBoolean("wrap", wrap).putString("linkAccess", linkAccessDefault).apply()
+        prefs.edit().putBoolean("showWelcome", s.showWelcome).putBoolean("renamePreview", s.renamePreview).putFloat("font", fontSize).putInt("tab", tabSize).putBoolean("insertSpaces", s.insertSpaces).putString("autosaveMode", autosaveMode.id).putInt("autosaveDelayMs", autosaveDelayMs).putBoolean("autosaveRemote", autosaveRemote).putBoolean("formatOnSave", formatOnSave).putBoolean("autosave", autosave).putBoolean("wrap", wrap).putString("linkAccess", linkAccessDefault).apply()
         listOf(ed1, ed2).forEach { it?.setTextSize(fontSize); it?.tabWidth = tabSize; it?.setWordwrap(wrap, true, true) }
         if (s.theme != themeName && s.theme in Syntax.themes) {
             themeName = s.theme
@@ -5846,6 +5854,65 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         say("test.run", "pytest " + target.nodeId)
         android.util.Log.i("KeyPort", "test.run node='" + node + "' doc='" + doc.name + "' remote=false")
         runInTerminal("python3 -m pytest -q " + shq(node), dir.absolutePath, local = true)
+    }
+
+    private fun toggleFormatOnSave() {
+        formatOnSave = !formatOnSave
+        prefs.edit().putBoolean("formatOnSave", formatOnSave).apply()
+        toast(if (formatOnSave) "Format Python on save ON" else "Format Python on save off")
+        android.util.Log.i("KeyPort", "format.onSave enabled=" + formatOnSave)
+    }
+
+    /**
+     * FORMAT THEN WRITE: the save the user asked for, with the formatter's answer folded into it.
+     *
+     * WHY THIS IS NOT `lspFormat()` FOLLOWED BY `write()`. `lspPython` returns before it ever calls its lambda when there
+     * is no document, no editor, no server for the file or no client to start - so a save that waited for that lambda
+     * would, in exactly the states where formatting cannot work, save NOTHING. A save must not be able to disappear
+     * because a formatter did not run, so the write is unconditional here and the format is the optional part.
+     *
+     * AND IT IS NOT SILENT WHEN THE FORMAT DID NOT HAPPEN. `format.unformatted` on the said channel says the file was
+     * saved without formatting and why, which is the channel this app already speaks on; a reader who turned the flag on
+     * must not be left believing black ran when it did not. A successful format says `format.saved`.
+     *
+     * THE BUFFER IS RE-READ WHEN THE ANSWER ARRIVES, not trusted from before the request: the user can type while the
+     * formatter works, and `applyFormat` returns null when the edits no longer fit the text, in which case the save
+     * writes what the user has rather than a stale reformat of what they had.
+     */
+    private fun formatThenWrite(doc: Doc) {
+        if (!hasLspFor(doc)) { say("format.unformatted", "Saved without formatting: no language server for this file"); write(doc); return }
+        val uri = lspUri(doc)
+        val langId = lspLangId(doc)
+        val snap = doc.content.toString()
+        Thread {
+            try {
+                val c = clientFor(doc) ?: throw IllegalStateException("the language server did not start")
+                lspSync(c, uri, snap, langId)
+                val res = kotlinx.coroutines.runBlocking {
+                    LspFeatures(c.asRpc(), 15_000).formatChecked(uri, tabSize.coerceIn(Settings.TAB_MIN, Settings.TAB_MAX), IndentStyle.insertSpaces)
+                }
+                val err = res.exceptionOrNull()
+                val edits = res.getOrNull()
+                runOnUiThread {
+                    if (err != null) {
+                        say("format.unformatted", "Saved without formatting: " + (err.message ?: err.javaClass.simpleName))
+                        write(doc)
+                        return@runOnUiThread
+                    }
+                    val now = doc.content.toString()
+                    val out = LspFeatures.applyFormat(now, edits ?: emptyList())
+                    if (out == null || out == now) { write(doc); return@runOnUiThread }
+                    doc.content.replace(0, doc.content.length, out)
+                    say("format.saved", "Formatted and saved")
+                    write(doc)
+                }
+            } catch (e: Throwable) {
+                runOnUiThread {
+                    say("format.unformatted", "Saved without formatting: " + (e.message ?: e.javaClass.simpleName))
+                    write(doc)
+                }
+            }
+        }.start()
     }
 
     private fun organizeImports() {
@@ -8106,7 +8173,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (doc.readOnly) { toast("Read-only: ${doc.note ?: "large file"}"); return }
         val rp = doc.remote
         if (rp != null && !saveAs) { saveRemote(doc, auto = false); return }
-        if (doc.uri == null || saveAs) launchSavePicker(doc.name) else write(doc)
+        if (doc.uri == null || saveAs) launchSavePicker(doc.name)
+        else if (formatOnSave && doc.scope == "source.python") formatThenWrite(doc)
+        else write(doc)
     }
 
     private fun diskMtimeOf(uri: Uri): Long = runCatching {
