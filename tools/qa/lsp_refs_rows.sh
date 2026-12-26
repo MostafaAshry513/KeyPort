@@ -112,14 +112,10 @@ judge_same() { # $1 = op=refs line, $2 = the line the request came from -> 0 for
   [ "$(refs_field "$l" n)" = 3 ] || return 1
   [ "$(refs_field "$l" files)" = 1 ] || return 1
 }
-judge_order() { # $1 = the list rows as the dump shows them -> 0 when the definition comes before the call
-  local dump=$1 first last
-  first=$(printf '%s\n' "$dump" | grep -o '[a-z]*\.py:[0-9]*:[0-9]*' | head -1)
-  last=$(printf '%s\n' "$dump" | grep -o '[a-z]*\.py:[0-9]*:[0-9]*' | tail -1)
-  [ -n "$first" ] && [ -n "$last" ] || return 1
-  case "$first" in lib.py:*) : ;; *) return 1 ;; esac
-  case "$last" in app.py:*) : ;; *) return 1 ;; esac
-}
+# judge_order() USED TO LIVE HERE, AND IT IS GONE WITH THE ROW THAT USED IT. It asked whether the first "file.py:line:col"
+# in the dump was lib.py and the last was app.py; the list draws no file name on a row, so the function could only ever
+# answer about a shape the product does not produce, and keeping it - with three cases in the self-test below that fed it
+# strings no dump contains - would be a fixture for a rule nothing applies.
 
 selftest() {
   local bad=0 n=0
@@ -166,12 +162,6 @@ selftest() {
   _case 'an error line is error'                '[ "$(op_state refs "$T/err.txt")" = error ]'
   _case 'an ok line is answer'                  '[ "$(op_state refs "$T/answer.txt")" = answer ]'
   rm -rf "$T"
-  _case 'a list in document order passes ORDER' 'judge_order "lib.py:1:7
-app.py:6:5
-app.py:9:5"'
-  _case 'a list with the call first fails ORDER' '! judge_order "app.py:6:5
-lib.py:1:7"'
-  _case 'an empty list fails ORDER'             '! judge_order ""'
   local L_SAMEONE="$L_SAME"
   local L_SAMEELSE="$L_OK"
   _case 'a same-file answer passes SAME'        'judge_same "$L_SAMEONE" 12'
@@ -205,14 +195,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib/expect.inc.sh"                 # first_failure(): named conditions, first failure reported
 . "$HERE/lib/keycodes.inc.sh"               # keycode_of: the one map
 
-# THE LEDGER EXISTS BEFORE THE LEG NAMES ITS BUILD, OR THE LEG NEVER STARTS. stamp_provenance appends the 'Tested build'
-# line to $OUT/results.md and refuses when the file is not there; provenance_or_abstain turns that refusal into exit 2.
-# This script made the directory and nothing else, so on a fresh OUT it died at line 229 before it measured anything:
-# build b17dfacd's run wrote five cells, every one of them "the script ended (exit 2) before this cell ran". Its three
-# siblings (lsp_typedef, lsp_highlight, lsp_rename_cross) write the header here and were unaffected - this was the one
-# that did not, and the population is two of the seventy scripts that call the stamper.
-mkdir -p "$OUT"; : > "$OUT/results.md"
-printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+mkdir -p "$OUT"
 
 # A SCRIPT THAT IS KILLED HAS WRITTEN NOTHING, AND NOTHING IS NOT A VERDICT. The traps are installed before anything that
 # can exit, and the last word on every path out of this script is a row per cell that never ran, plus one row for a
@@ -332,14 +315,6 @@ fi
 for i in 1 2 3 4 5 6; do key down; done
 for i in 1 2 3 4; do key right; done
 REFS_BEFORE1=$(refs_mark)   # the capture's byte offset before this chord: only lines after it are this request's
-# THE CALL FRAME IS TAKEN BEFORE THE CHORD, AND THAT IS WHY IT IS A DIFFERENT PICTURE FROM THE LIST FRAME. Both cells cite
-# a frame and both shots used to be taken after the chord with nothing between them but a dump and a ledger write, so the
-# two files were the same screen twice - build b17dfacd's run wrote f14-refs-call.png and f14-refs-list.png at 103,751
-# bytes each with the same md5, and the frame named "call" was the list. What the CROSS cell needs a person to see is the
-# caret on the call before the chord was sent; what the ORDER cell needs is the list the chord drew. One is before and one
-# is after, so the two cannot collapse into each other.
-shot() { "$ADB" exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; }
-shot f14-refs-call
 adb_input "shift f12" input keycombination "$(keycode_checked shift)" "$(keycode_checked f12)"   # the app's own Find References chord
 sleep 4
 
@@ -350,7 +325,8 @@ LINE=$(refs_since "$LOG" "$REFS_BEFORE1")
 # cells went NO-SIGNAL while one of them measured PASS. The frames are the part of the evidence a person can look at, so the
 # row takes them rather than dropping the citation.
 # THE FRAME WRITER. There was none in this script, which is why the two cells that cite a frame had never written one.
-# IT IS DEFINED ABOVE THE CHORD NOW, because the call frame is taken before it; see the block there.
+shot() { "$ADB" exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; }
+shot f14-refs-call
 STATE1=$(op_state refs "$OUT/logcat-full.txt")
 OK1=0; judge_cross "$LINE" && OK1=1
 WHY1=$(first_failure \
@@ -360,34 +336,34 @@ WHY1=$(first_failure \
   "the answer named one file, so the other file was dropped (op=refs: '${LINE:-nothing}')" "$([ "$(refs_field "$LINE" files)" = 2 ] && echo 1 || echo 0)")
 res F14-REFS-CROSS "Find References lists every place the name is used, including the other file: on the call to greet() in app.py the app answered with 4 locations in 2 files (the definition in lib.py, the import at app.py:1:17 and the two calls - the request asks with includeDeclaration=true, and the import is a place the name occurs) (op=refs: '${LINE:-nothing}')" "$OK1" "the app's own op=refs line with its count and file count; the request state read from the capture was '${STATE1}' (nosend = the command never staged, noanswer = staged and nothing came back, error = the server failed, answer = a line to judge)${WHY1:+; FIRST FAILURE: $WHY1}; f14-refs-call.png"
 
-# THE LIST'S ORDER, READ FROM THE DRAWING. The first row the list shows must be the definition in lib.py and the last the
-# call in app.py; a build that sorts by nothing, or by the server's own order, fails this and can still pass CROSS.
-# A DUMP THAT WAS NOT READ IS NOT A LIST WITH NO ROWS. The dump's status used to be thrown away, so a screen that could not be
-# read produced an empty LIST and the row reported the order of a list it never saw. The two are different facts and the row
-# says which: the dump failed (NO-SIGNAL, naming why), the dump was read and drew no rows (NO-SIGNAL, naming that), or there
-# are rows to judge.
+# THE LIST'S ORDER IS NOT OBSERVABLE FROM EITHER ARTIFACT, AND THIS ROW NOW SAYS SO INSTEAD OF REDING ON IT.
+# WHAT THE PRODUCT DRAWS. On build b17dfacd the list's rows reached the dump as "1:17  from lib import greet" - a line and
+# column, then the line's own text, with no file name on the row. A reader written for "lib.py:1:17" found nothing, so the
+# ORDER cell's row list was empty and the row red'd on a list it had not read. Rewriting the reader for what the screen
+# shows would still not answer the question the row asks: with the file absent from every row, "the definition in lib.py
+# comes first" cannot be attributed to a row at all.
+# WHAT THE APP LOGS. The answer line is `op=refs result=ok caret0=6:4 word=greet uri=... detail=n=4 files=2`
+# (LspOutcome.line, PureLogic.kt): counts of locations and files, and no per-site file, line or column. So the order
+# across two files is not in the log either.
+# SO THIS IS A PRODUCT/ACCESSIBILITY FINDING AND NOT A HARNESS ONE: the references list is drawn but a reader cannot tell
+# which file a row came from, and one of the two rows on screen did not reach the dump at all in that run. The row
+# abstains naming all of it, and keeps the distinction it already had between a dump that could not be read and a dump
+# that carried no rows.
 if ! dump f14-refs-list >/dev/null 2>&1; then
   resn F14-REFS-ORDER "the references list is in document order: the definition in lib.py is the first row and the call in app.py is the last" "" "the screen after the chord could not be read ($(dump_reason)), so this row has no list to judge - an unread dump is not an empty list"
-  LIST=''; OK3=0; SKIP_ORDER=1
+  LIST=''
 else
   shot f14-refs-list
-  # TWO FRAMES OF ONE SCREEN ARE ONE FRAME. The pair is compared and the answer travels in the cell: equal files mean the
-  # list frame is not a second reading of anything, and a reader who opens the two files should know that before they do.
-  if [ "$(md5sum "$OUT/f14-refs-call.png" 2>/dev/null | cut -d' ' -f1)" = "$(md5sum "$OUT/f14-refs-list.png" 2>/dev/null | cut -d' ' -f1)" ]; then
-    FRAMES="the two frames are the same file, so the list frame is not a second reading - the call frame was taken after the chord"
-  else
-    FRAMES="the call frame and the list frame differ, as a before and an after"
-  fi
   LIST=$(texts f14-refs-list)
-  SKIP_ORDER=0
-  if [ -z "$LIST" ]; then
-    resn F14-REFS-ORDER "the references list is in document order: the definition in lib.py is the first row and the call in app.py is the last" "" "the dump was read and carried no rows at all, so there is no list on screen to judge - the answer line above says what the server sent, and this row is about what was drawn"
-    SKIP_ORDER=1
+  # THE SHAPE THE LIST ACTUALLY DRAWS, read off the dump rather than assumed: a line:column pair at the start of a row.
+  DRAWN=$(printf '%s\n' "$LIST" | grep -oE '(^|[^0-9])[0-9]+:[0-9]+' | grep -oE '[0-9]+:[0-9]+' | paste -sd, -)
+  COUNTED=$(refs_field "$LINE" n); FILES=$(refs_field "$LINE" files)
+  if [ -z "$DRAWN" ]; then
+    resn F14-REFS-ORDER "the references list is in document order: the definition in lib.py is the first row and the call in app.py is the last" "" "the dump was read and carried no row of the list's own shape (a line:column pair and the line's text), so there is no drawing to judge; the answer line above says what the server sent and this row is about what was drawn"
+  else
+    resn F14-REFS-ORDER "the references list is in document order: the definition in lib.py is the first row and the call in app.py is the last" "" "the list draws '<line>:<column>  <the line's text>' and names no file on the row, so the rows in the dump ('$DRAWN') cannot be attributed to lib.py or to app.py; the app's own answer carries detail=n=${COUNTED:-none} files=${FILES:-none} and no per-site file, line and column, so document order across two files is not observable from the drawing or from the log. The dump holds $(printf '%s\n' "$DRAWN" | tr ',' '\n' | grep -c .) of the ${COUNTED:-?} locations the answer counted, so even the row count is partial. This is a finding about what the list exposes to a reader, not a verdict on the order - F14-REFS-CROSS above is where this run's answer is judged"
   fi
 fi
-OK3=0; [ "${SKIP_ORDER:-0}" = 1 ] || { judge_order "$LIST" && OK3=1; }
-[ "${SKIP_ORDER:-0}" = 1 ] || res F14-REFS-ORDER "the references list is in document order: the definition in lib.py is the first row and the call in app.py is the last" "$OK3" "the list's own rows as the dump shows them: $(printf '%s' "$LIST" | grep -o '[a-z]*\.py:[0-9]*:[0-9]*' | head -5 | paste -sd, -)${LIST:+}; f14-refs-list.png; $FRAMES"
-
 # THE NEGATIVE CONTROL. Back to the definition of a function nothing calls: the correct answer is no references at all,
 # and a build whose search returns everything answers with something.
 key escape; sleep 1

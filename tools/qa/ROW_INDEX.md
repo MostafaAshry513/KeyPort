@@ -15,7 +15,7 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 695 carry a guard, 306 derived, 389 proximity (56%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 57 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+Counts, computed from the rows below: 693 carry a guard, 304 derived, 389 proximity (56%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 56 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
 The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2016 rows below, 1664 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 338 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
@@ -603,20 +603,20 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F14-HIGHLIGHT-DRAWN | lsp_highlight_rows.sh | 351 | manual | - | - | F14 |
 | F14-HOVER | run_f01_f22.sh | 1814 | manual | - | SAF_NAMED (proximity) | F14 |
 | F14-HOVER | run_f01_f22.sh | 1816 | asserting | - | SAF_NAMED (proximity) | F14 |
-| F14-REFS-CROSS | lsp_refs_rows.sh | 315 | manual | - | - | F14 |
-| F14-REFS-CROSS | lsp_refs_rows.sh | 361 | asserting | - | - | F14 |
-| F14-REFS-NONE | lsp_refs_rows.sh | 316 | manual | - | - | F14 |
-| F14-REFS-NONE | lsp_refs_rows.sh | 410 | asserting | - | SKIP_ORDER | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 317 | manual | - | - | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 370 | manual | - | - | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 384 | manual | - | - | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 389 | asserting | - | SKIP_ORDER | F14 |
-| F14-REFS-SAME | lsp_refs_rows.sh | 318 | manual | - | - | F14 |
-| F14-REFS-SAME | lsp_refs_rows.sh | 437 | manual | - | - | F14 |
-| F14-REFS-SAME | lsp_refs_rows.sh | 446 | asserting | - | SKIP_SAME | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 319 | manual | - | - | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 464 | asserting | - | COPIES | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 466 | manual | - | COPIES (proximity) | F14 |
+| F14-REFS-CROSS | lsp_refs_rows.sh | 298 | manual | - | - | F14 |
+| F14-REFS-CROSS | lsp_refs_rows.sh | 337 | asserting | - | - | F14 |
+| F14-REFS-NONE | lsp_refs_rows.sh | 299 | manual | - | - | F14 |
+| F14-REFS-NONE | lsp_refs_rows.sh | 386 | asserting | - | - | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 300 | manual | - | - | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 353 | manual | - | - | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 362 | manual | - | - | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 364 | manual | - | - | F14 |
+| F14-REFS-SAME | lsp_refs_rows.sh | 301 | manual | - | - | F14 |
+| F14-REFS-SAME | lsp_refs_rows.sh | 413 | manual | - | - | F14 |
+| F14-REFS-SAME | lsp_refs_rows.sh | 422 | asserting | - | SKIP_SAME | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 302 | manual | - | - | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 440 | asserting | - | COPIES | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 442 | manual | - | COPIES (proximity) | F14 |
 | F14-RENAME | run_f01_f22.sh | 1828 | manual | - | SAF_NAMED (proximity) | F14 |
 | F14-RENAME | run_f01_f22.sh | 1832 | manual | - | RDLG | F14 |
 | F14-RENAME | run_f01_f22.sh | 1835 | asserting | - | RDLG | F14 |
