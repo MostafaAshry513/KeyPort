@@ -51,9 +51,21 @@ class KpCompletionWindow(editor: CodeEditor) : EditorAutoCompletion(editor) {
      * this beside the count so one line answers both.
      */
     @Volatile private var lastHideReason: String = "-"
+    // WHEN IT HAPPENED, AND WHETHER ANYTHING WAS ON SCREEN. A reason carried forward with no age reads as this key's own
+    // work: the device line said `hide=unspecified` at a Tab press whose popup was not up, and the nearest hide with that
+    // reason was 1.35 seconds earlier - two popup-hide-notshowing lines, not this key. The age and the wasShowing flag
+    // are what let a reader tell "this key hid the list" from "the last hide was a while ago and this key had nothing to
+    // hide"; the count matches the popup-hide line it belongs to, so the two can be read together.
+    @Volatile private var lastHideAtMs: Long = 0L
+    @Volatile private var lastHideWasShowing: Boolean = false
+    @Volatile private var lastHideN: Int = 0
 
     override fun hide(reason: String) {
+        val was = isShowing
         lastHideReason = reason
+        lastHideAtMs = System.currentTimeMillis()
+        lastHideWasShowing = was
+        if (was) lastHideN++
         super.hide(reason)
     }
 
@@ -71,7 +83,8 @@ class KpCompletionWindow(editor: CodeEditor) : EditorAutoCompletion(editor) {
                 event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN)
         ) {
             val count = runCatching { layout.getCompletionList().getAdapter()?.getCount() ?: -1 }.getOrDefault(-1)
-            android.util.Log.i("KeyPort", "commit-key k=${event.keyCode} showing=$isShowing inProgress=$isCompletionInProgress sel=$currentSelection thread=${completionThread != null} count=$count hide=$lastHideReason")
+            val hideAgo = if (lastHideAtMs == 0L) -1L else System.currentTimeMillis() - lastHideAtMs
+            android.util.Log.i("KeyPort", "commit-key k=${event.keyCode} showing=$isShowing inProgress=$isCompletionInProgress sel=$currentSelection thread=${completionThread != null} count=$count hide=$lastHideReason hideAgoMs=$hideAgo hideShowing=$lastHideWasShowing hideN=$lastHideN")
         }
         // Sora's default Esc only clears the selection and never dismisses this window, so Esc-then-Enter
         // committed the selected item. Ide behaviour: Esc closes the popup and nothing else.
