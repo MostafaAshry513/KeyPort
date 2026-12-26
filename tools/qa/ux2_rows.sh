@@ -22,6 +22,11 @@ adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
+# THE RULE HAS TO EXIST IN THIS FILE TOO. This script writes its own rows and never sourced the file that
+# defines row_evidence_missing, so the gate in its writers below would be a command not found rather than a
+# refusal. row_evidence.inc.sh defines no writer and no flatten, so nothing it brings can shadow this file.
+. "$(dirname "$0")/lib/row_evidence.inc.sh"   # row_evidence_missing(): the names in a cell this run did not write
+declare -F row_evidence_missing >/dev/null || { echo "FATAL: row_evidence_missing is not defined, so a lib was not sourced" >&2; exit 3; }
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 calt()  { adb shell input keycombination $CTRL $ALT ${K[$1]}; sleep 1; }
@@ -53,7 +58,14 @@ res() { # id feature ok evidence
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
+  # A ROW MAY NOT STAND ON A FILE THIS RUN NEVER WROTE. row_cells' res applies that rule, but this writer is a
+  # local copy and never called it; the row keeps its reason and gains the names it could not stand on, so the
+  # cell says which file and why the verdict changed. Read at the write, so a rewritten argument is what is read.
+  local why="$4"
+  if ! row_evidence_missing "$4"; then
+    why="$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; not a product finding, so this row is NO-SIGNAL]"
+  fi
+  echo "| $1 | $2 | $r | $why |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
 # see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
@@ -64,7 +76,14 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
 # resn is resm under a second name: same verdict column (MANUAL unless the app died or crashed);
 # the only difference is that the evidence is prefixed NO-SIGNAL. It is not a stronger or weaker row.
 resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
+  # A ROW MAY NOT STAND ON A FILE THIS RUN NEVER WROTE. row_cells' res applies that rule, but this writer is a
+  # local copy and never called it; the row keeps its reason and gains the names it could not stand on, so the
+  # cell says which file and why the verdict changed. Read at the write, so a rewritten argument is what is read.
+  local why="$4"
+  if ! row_evidence_missing "$4"; then
+    why="$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; not a product finding, so this row is NO-SIGNAL]"
+  fi
+  echo "| $1 | $2 | $r | NO-SIGNAL: $why |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 . "$(dirname "$0")/ux2_exits_pred.sh"   # the UX2-EXITS verdict, tested in ux2_exits_selftest.sh
 . "$(dirname "$0")/ux2_menuscroll_pred.sh"   # the UX2-MENUSCROLL verdict, tested in ux2_menuscroll_selftest.sh
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }

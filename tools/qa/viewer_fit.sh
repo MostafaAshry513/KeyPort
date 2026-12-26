@@ -9,6 +9,11 @@ mkdir -p "$OUT"; : > "$OUT/results.md"; : > "$OUT/bdfit.txt"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
+# THE RULE HAS TO EXIST IN THIS FILE TOO. This script writes its own rows and never sourced the file that
+# defines row_evidence_missing, so the gate in its writers below would be a command not found rather than a
+# refusal. row_evidence.inc.sh defines no writer and no flatten, so nothing it brings can shadow this file.
+. "$(dirname "$0")/lib/row_evidence.inc.sh"   # row_evidence_missing(): the names in a cell this run did not write
+declare -F row_evidence_missing >/dev/null || { echo "FATAL: row_evidence_missing is not defined, so a lib was not sourced" >&2; exit 3; }
 anr_suppress "$OUT" setup || true
 printf '| Row | What it shows | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -31,7 +36,14 @@ res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
+  # A ROW MAY NOT STAND ON A FILE THIS RUN NEVER WROTE. row_cells' res applies that rule, but this writer is a
+  # local copy and never called it; the row keeps its reason and gains the names it could not stand on, so the
+  # cell says which file and why the verdict changed. Read at the write, so a rewritten argument is what is read.
+  local why="$4"
+  if ! row_evidence_missing "$4"; then
+    why="$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; not a product finding, so this row is NO-SIGNAL]"
+  fi
+  echo "| $1 | $2 | $r | $why |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 tap_text() {
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
   python3 - "$OUT/$1.xml" "$2" <<'PYX'

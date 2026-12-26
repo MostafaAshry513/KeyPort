@@ -162,6 +162,11 @@ LCPID=$!
 env_precondition kvm adb || { kill $LCPID 2>/dev/null; exit 2; }
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # keycode_checked(): the one map, instead of a private copy that drifts
+# THE RULE HAS TO EXIST IN THIS FILE TOO. This script writes its own rows and never sourced the file that
+# defines row_evidence_missing, so the gate in its writers below would be a command not found rather than a
+# refusal. row_evidence.inc.sh defines no writer and no flatten, so nothing it brings can shadow this file.
+. "$(dirname "$0")/lib/row_evidence.inc.sh"   # row_evidence_missing(): the names in a cell this run did not write
+declare -F row_evidence_missing >/dev/null || { echo "FATAL: row_evidence_missing is not defined, so a lib was not sourced" >&2; exit 3; }
 ctrl()  { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL "$k"; sleep 1; }
 cshift(){ local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL $SHIFT "$k"; sleep 1; }
 key()   { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keyevent "$k"; sleep 0.5; }
@@ -190,7 +195,14 @@ res()   { # a row that could not read its screen has no reading of the feature: 
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
+  # A ROW MAY NOT STAND ON A FILE THIS RUN NEVER WROTE. row_cells' res applies that rule, but this writer is a
+  # local copy and never called it; the row keeps its reason and gains the names it could not stand on, so the
+  # cell says which file and why the verdict changed. Read at the write, so a rewritten argument is what is read.
+  local why="$4"
+  if ! row_evidence_missing "$4"; then
+    why="$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; not a product finding, so this row is NO-SIGNAL]"
+  fi
+  echo "| $1 | $2 | $r | $why |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
 # see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
 resn() { # id what reason -> the row measured nothing; this is NOT a product failure and NOT a pass
@@ -198,7 +210,14 @@ resn() { # id what reason -> the row measured nothing; this is NOT a product fai
   # writes (bracket_rows.sh, gap_rows.sh, fling_probe.sh). This script writes the verdict the harness already writes
   # rather than a fourth one: a second name for one verdict is how a ledger counts the same row twice.
   local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || { dump_last_ok && r=FAIL; }; crashed "${ROWLOG:-}" && r=FAIL; fi
-  echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL: $3"; row_window_close; }
+  # A ROW MAY NOT STAND ON A FILE THIS RUN NEVER WROTE. row_cells' res applies that rule, but this writer is a
+  # local copy and never called it; the row keeps its reason and gains the names it could not stand on, so the
+  # cell says which file and why the verdict changed. Read at the write, so a rewritten argument is what is read.
+  local why="$3"
+  if ! row_evidence_missing "$3"; then
+    why="$3 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; not a product finding, so this row is NO-SIGNAL]"
+  fi
+  echo "| $1 | $2 | $r | NO-SIGNAL: $why |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL: $3"; row_window_close; }
 resx() { # id what dumpname reason -> the screen was never obtained
   # INVALID IS ITS OWN VERDICT: a condition never seen is NO-SIGNAL, a screen never obtained is INVALID, and neither is
   # green. It is not a product failure either, so the rows that did read a screen keep the verdicts they earned.

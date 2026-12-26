@@ -94,7 +94,14 @@ resn() { # id feature evidence : PRECONDITION. The row ran and could not reach t
   # ends with it running, and without the reading nobody can tell which one they are looking at.
   local r=MANUAL a=yes; if adb get-state >/dev/null 2>&1; then if ! alive; then a=no; if dump_last_ok; then r=FAIL; else a="unknown (pidof failed while the dump was failing)"; fi; fi; crashed "${ROWLOG:-}" && r=FAIL; fi
   [ "${PICKER_USED:-0}" = 1 ] && set -- "$1" "$2" "${3:+$3; }picker $(picker_cell)"
-  echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a) |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close
+  # A ROW MAY NOT STAND ON A FILE THIS RUN NEVER WROTE. row_cells' res applies that rule, but this writer is a
+  # local copy and never called it; the row keeps its reason and gains the names it could not stand on, so the
+  # cell says which file and why the verdict changed. Read at the write, so a rewritten argument is what is read.
+  local why="$3"
+  if ! row_evidence_missing "$3"; then
+    why="$3 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; not a product finding, so this row is NO-SIGNAL]"
+  fi
+  echo "| $1 | $2 | $r | NO-SIGNAL: $why (app alive at row end: $a) |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close
 }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 

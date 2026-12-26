@@ -172,7 +172,14 @@ res_srv() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 # A row that could not reach its subject says so instead of writing PASS or FAIL about a screen it never read.
 resn() { # id feature ok evidence
-  echo "| $1 | $2 | MANUAL | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 MANUAL NO-SIGNAL"; row_window_close; }
+  # A ROW MAY NOT STAND ON A FILE THIS RUN NEVER WROTE. row_cells' res applies that rule, but this writer is a
+  # local copy and never called it; the row keeps its reason and gains the names it could not stand on, so the
+  # cell says which file and why the verdict changed. Read at the write, so a rewritten argument is what is read.
+  local why="$4"
+  if ! row_evidence_missing "$4"; then
+    why="$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; not a product finding, so this row is NO-SIGNAL]"
+  fi
+  echo "| $1 | $2 | MANUAL | NO-SIGNAL: $why |" >> "$OUT/results.md"; echo "$1 MANUAL NO-SIGNAL"; row_window_close; }
 tap_text() {
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
@@ -283,7 +290,7 @@ if wait_panel_row pan0 entry_ok; then
   if pane_armed pane1; then
     res PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 1 "frame r11a-pane-panel.png; pane title in dump: yes, after ${PANEWAIT}s of waiting (pane1.xml); the panel's row for the fixture file was on screen before the keys, ${ROWWAIT}s after it opened (pan0.xml, frame r11a-panel.png)"
   elif [ "$PRE1" = 0 ]; then
-    resn PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 0 "pan0.xml, the dump taken after the chord, carries no panel row for two.txt (frame r11a-panel.png), so this arm cannot say whether the chord reached the panel at all; the pane title never appeared in ${PANEWAIT}s"
+    resn PANEL-ROUTE "Ctrl+Enter on the panel row for two.txt opens the diff route for that file with hunk staging armed" 0 "pan0.xml, the dump taken after the chord, carries no panel row for the fixture file (frame r11a-panel.png), so this arm cannot say whether the chord reached the panel at all; the pane title never appeared in ${PANEWAIT}s"
   else
     res PANEL-ROUTE "Ctrl+Enter on the panel row for two.txt opened no staging pane: pane1.xml carries no 'stage a hunk' with the 'Enter stages this hunk' hint after the chord (frame r11a-pane-panel.png), on the identical keys and waits that opened the discard pane in DISCARD-ROUTE in the same arm (frame r11a-pane-discard.png)" 0 "pane1.xml, dumped every 2s for ${PANEWAIT}s after the chord, never carried a hunk-staging title; the panel's own row for that file was on screen before the keys were sent, ${ROWWAIT}s after it opened (pan0.xml, frame r11a-panel.png), so the panel was loaded and up when the chord arrived. Where its selection was, a dump cannot say: no node carries selected=true and the only focused node is the CodeEditor"
   fi
@@ -292,7 +299,7 @@ if wait_panel_row pan0 entry_ok; then
     resn PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 0 "the chord was never sent: $PANEL_GOTO_WHY, so nothing reached the panel's row and no pane could open"
   fi
 else
-  resn PANEL-ENTRY "the git panel's row is a real unstaged porcelain entry for two.txt, not the text of git's stderr" 0 "the git panel never rendered its own row for two.txt: dumped every 2s for ${ROWWAIT}s after it opened (pan0.xml), so the row had nothing to read and nothing was sent into the panel"
+  resn PANEL-ENTRY "the git panel's row is a real unstaged porcelain entry for two.txt, not the text of git's stderr" 0 "the git panel never rendered its own row for that file: dumped every 2s for ${ROWWAIT}s after it opened (pan0.xml), so the row had nothing to read and nothing was sent into the panel"
   resn PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 0 "the chord was never sent: the panel had not rendered its file row in ${ROWWAIT}s (pan0.xml), and a chord sent into a list that holds only Refresh invokes a null action and can open nothing"
 fi
 # THE BLOCK KEYS BELONG TO THE PANE, SO THEY ARE NOT SENT WHEN THE PANE IS NOT THERE. Run 50792902840's chord was never
@@ -423,7 +430,7 @@ if panel_goto 'Refresh'; then
 fi
 if [ "$READY3" = 0 ]; then
   resn DISCARD-ROUTE "Ctrl+Enter on the panel row opens the pane that offers the discard key" 0 \
-    "the panel never showed two.txt as an UNSTAGED row: pp3.xml, dumped every 2s for ${ROWWAIT}s after Refresh, and no chord was sent. The pane this route would otherwise open is the unstage view of a file with nothing staged - run 50773545175's empty pane - so sending it would measure nothing. The file still holds both changes ('line 3 FIRST' x$(work_has "line 3 FIRST"), 'line 25 SECOND' x$(work_has "line 25 SECOND"))"
+    "the panel never showed the fixture file as an UNSTAGED row: pp3.xml, dumped every 2s for ${ROWWAIT}s after Refresh, and no chord was sent. The pane this route would otherwise open is the unstage view of a file with nothing staged - run 50773545175's empty pane - so sending it would measure nothing. The file still holds both changes ('line 3 FIRST' x$(work_has "line 3 FIRST"), 'line 25 SECOND' x$(work_has "line 25 SECOND"))"
   resn R11A-DISCARD "discard route: D twice throws away the block under the view and leaves the other change in the file" 0 \
     "nothing was sent: the panel never showed the file as an unstaged row in ${ROWWAIT}s (pp3.xml), so D was not measured. The file still holds both changes ('line 3 FIRST' x$(work_has "line 3 FIRST"), 'line 25 SECOND' x$(work_has "line 25 SECOND"))"
 else

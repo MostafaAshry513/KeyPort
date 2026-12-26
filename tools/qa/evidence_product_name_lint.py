@@ -235,6 +235,14 @@ def main(argv):
               "names that file - the emitter will look for it in this run's output directory, find nothing, and turn "
               "the row into NO-SIGNAL. Name the product file in the claim and the artifact in the evidence"
               % (f, n, rid, tok))
+    # A COUNT WITH NO NAMES IS THE DEFECT THIS CHECK EXISTS TO FIND, ONE LEVEL UP. The two latent cells were counted in
+    # the summary line and never printed, so a reader had "2 more" and nothing to look at. They are printed here with the
+    # reason they are latent, and they are not errors: no evidence check runs on their emitter, so they break nothing
+    # today - they would break the row the day that writer moves to the shared one.
+    for f_, n_, rid_, tok_ in latent:
+        print("::warning file=tools/qa/%s,line=%d::row %s cites %s in its evidence cell, and its emitter runs no "
+              "evidence check, so the cell is latent today and would turn the row into NO-SIGNAL the day that writer "
+              "moves to the shared one" % (f_, n_, rid_, tok_))
     if judged == 0:
         print("evidence product names: 0 call site(s) judged - a scan that looked at nothing is not a clean tree, so "
               "this is a red and not a pass")

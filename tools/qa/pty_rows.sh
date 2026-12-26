@@ -126,8 +126,15 @@ resn() { # id feature why : the row could not reach its subject; never a PASS, n
   # lib/rows.inc.sh carries this for the non-gated scripts and row_cells.inc.sh carries res() and resm(); this file needs
   # the NO-SIGNAL writer for the injection case and does not source rows.inc.sh, so the contract is repeated here.
   local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$3"; local e=$ROWCELL
-  echo "| $i | $f | $r | NO-SIGNAL: $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
+  # A ROW MAY NOT STAND ON A FILE THIS RUN NEVER WROTE. row_cells' res applies that rule, but this writer is a
+  # local copy and never called it; the row keeps its reason and gains the names it could not stand on, so the
+  # cell says which file and why the verdict changed. Read at the write, so a rewritten argument is what is read.
+  local why="$3"
+  if ! row_evidence_missing "$3"; then
+    why="$3 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; not a product finding, so this row is NO-SIGNAL]"
+  fi
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $why"; local e=$ROWCELL
+  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"   # text_attrs_read(): text and content-desc, one reader
 . "$(cd "$(dirname "$0")" && pwd)/lib/pick.inc.sh"   # pick_one(): one candidate, or a refusal that names every one
@@ -442,7 +449,7 @@ K2=$(logmark); txt zqx; sleep 1; SFOCUS=$(focus_of_key "$K2" 54); key esc; sleep
 if [ "$SRC" = 0 ]; then
   res PTY12-SETTINGS "Ctrl+, with the terminal focused opens settings.json (tab text present: 1)" 1 "PTY12-settings.png a3.txt; the settings tab readable after ${STS:-never} s (polled, limit 8 s, each poll a full dump); keyboard measured in: $KB"
 elif [ "$SFOCUS" = EDITOR ]; then
-  resn PTY12-SETTINGS "Ctrl+, with the terminal focused opens settings.json" "the chord moved the app's focus off the terminal into the editor (the app's own log for the key typed after it reads focus=EDITOR), but this profile's dump does not carry settings.json within 8 s (a3.txt), so the row cannot read the tab it is about. That is the dump and not the chord. keyboard measured in: $KB"
+  resn PTY12-SETTINGS "Ctrl+, with the terminal focused opens settings.json" "the chord moved the app's focus off the terminal into the editor (the app's own log for the key typed after it reads focus=EDITOR), but this profile's dump does not carry the settings tab within 8 s (a3.txt), so the row cannot read the tab it is about. That is the dump and not the chord. keyboard measured in: $KB"
 elif [ -z "$SFOCUS" ]; then
   resn PTY12-SETTINGS "Ctrl+, with the terminal focused opens settings.json" "the app logged no dpad-key line for the key typed after the chord (logcat-full.txt from line $K2), so this run cannot say where the chord went. keyboard measured in: $KB"
 else
