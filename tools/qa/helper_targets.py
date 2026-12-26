@@ -347,6 +347,9 @@ TARGETS = {
     # The population finder is the helper: with its `len(named) > 0` inverted, no step is a check, both fixture
     # populations come back empty, and the self-test reds - which is what makes this file's cases provable.
     'skippable_steps_check.py':     ('walk', 1),
+    # classify() is where the rule lives: with its `len(args) < slot + 1` inverted, every well-formed call reads as
+    # short, every finding becomes unjudged, and the self-test's both-directions case reds.
+    'emitter_slot_shape_check.py':  ('classify', 1),
     # It declares lib/consume.inc.sh, which is not on the tree: the pair the fixture actually drives is f19_pair.inc.sh,
     # extracted from it by the test. A declaration naming a file that does not exist is a leg that cannot fire, which is
     # what the harness now reds on.

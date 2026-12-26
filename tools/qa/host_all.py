@@ -574,6 +574,13 @@ CHECKS = [
     # A SKIPPED CHECK IS INDISTINGUISHABLE FROM A PASSING ONE, AND UNTIL NOW THE POPULATION WAS A HAND-KEPT TABLE.
     # tools/qa/skippable_steps.md carried the rule and a count nothing read, so every step moved out of a job needed a
     # person to notice the table was wrong. This finds the population in the workflows and prints the number.
+    # THE REASON IN THE FEATURE SLOT AND A FILENAME WHERE THE REASON BELONGS. The emitter takes (id, feature, status,
+    # evidence); the arity check counts arguments and the flag check looks for a bare 0 or 1 in the feature slot, and
+    # neither can see the two slots swap their jobs. This reads the slot the emitter itself prints in its Feature
+    # column, and names the near shapes it cannot decide instead of staying silent about them.
+    ('a reason in the feature slot and a filename in the evidence slot', bash(
+        'python3 tools/qa/emitter_slot_shape_check.py --self-test\n'
+        'python3 tools/qa/emitter_slot_shape_check.py'), {}),
     ('skippable steps are counted from the workflows', bash(
         'python3 tools/qa/skippable_steps_check.py --self-test\n'
         'python3 tools/qa/skippable_steps_check.py'), {}),
