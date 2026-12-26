@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 699 carry a guard, 290 derived, 409 proximity (59%), and 20 of the proximity rows name the default the row does read. Of the derived rows, 49 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2153 rows below, 1796 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 343 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2150 rows below, 1802 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 334 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -218,9 +218,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ASP-TAB-GUARD | stack_restore_rows.sh | 366 | asserting | - | - | F17b |
 | ASP-WARMUP | stack_restore_rows.sh | 264 | manual | - | - | F17b |
 | ASP-WARMUP | stack_restore_rows.sh | 266 | asserting | - | - | F17b |
-| AUTOSAVE-AFTER-DELAY | qa_features.sh | 244 | asserting | - | DLY (proximity) | F17b |
-| AUTOSAVE-AFTER-DELAY | qa_features.sh | 247 | manual | - | DLY (proximity) | F17b |
-| AUTOSAVE-REMOTE-ARMED | qa_features.sh | 252 | asserting | - | DLY (proximity) | F17b |
+| AUTOSAVE-AFTER-DELAY | qa_features.sh | 241 | asserting | - | DLY (proximity) | F17b |
+| AUTOSAVE-AFTER-DELAY | qa_features.sh | 244 | manual | - | DLY (proximity) | F17b |
+| AUTOSAVE-REMOTE-ARMED | qa_features.sh | 249 | asserting | - | DLY (proximity) | F17b |
 | BAR-CLIP-COPY | bar_clipboard_rows.sh | 72 | manual | - | - | - |
 | BAR-CLIP-COPY | bar_clipboard_rows.sh | 265 | asserting | - | CC2 | - |
 | BAR-CLIP-PASTE | bar_clipboard_rows.sh | 73 | manual | - | - | - |
@@ -403,39 +403,36 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | EF01 | qa_features.sh | 69 | asserting | - | - | F10 |
 | EF02 | qa_features.sh | 71 | asserting | - | - | F10 |
 | EF03 | qa_features.sh | 73 | asserting | - | - | F10 |
-| EF03b | qa_features.sh | 75 | asserting | - | - | - |
-| EF04 | qa_features.sh | 77 | asserting | - | - | - |
-| EF05 | qa_features.sh | 79 | asserting | - | - | F04 |
-| EF06 | qa_features.sh | 81 | asserting | - | - | F10 |
-| EF07 | qa_features.sh | 83 | asserting | - | - | F10 |
-| EF08 | qa_features.sh | 85 | manual | - | - | - |
-| EF08c | qa_features.sh | 89 | asserting | - | - | - |
-| EF08e | qa_features.sh | 93 | asserting | - | - | - |
-| EF08s | qa_features.sh | 95 | asserting | - | - | - |
-| EF08t | qa_features.sh | 97 | asserting | - | - | - |
-| EF08u | qa_features.sh | 87 | asserting | - | - | - |
-| EF08x | qa_features.sh | 91 | asserting | - | - | - |
-| EF09 | qa_features.sh | 181 | manual | - | - | F10 |
-| EF09 | qa_features.sh | 183 | asserting | - | - | F10 |
-| EF09 | qa_features.sh | 185 | asserting | - | - | F10 |
-| EF09-CTL | qa_features.sh | 187 | control | - | - | F10 |
-| EF10 | qa_features.sh | 190 | manual | - | - | F10 |
-| EF11 | qa_features.sh | 192 | asserting | - | - | - |
-| EF12 | qa_features.sh | 195 | asserting | - | - | F08 |
-| EF13 | qa_features.sh | 197 | asserting | - | - | F08 |
-| EF14 | qa_features.sh | 199 | asserting | - | - | F11 |
-| EF15 | qa_features.sh | 201 | manual | - | - | F08 |
-| EF16 | qa_features.sh | 211 | asserting | - | - | - |
-| EF17 | qa_features.sh | 213 | asserting | - | - | - |
-| EF18 | qa_features.sh | 215 | asserting | - | - | - |
-| EF19 | qa_features.sh | 218 | asserting | - | - | F01 |
-| EF20 | qa_features.sh | 220 | asserting | - | - | F01 |
-| EF24 | qa_features.sh | 101 | asserting | - | - | - |
-| EF24-CTL | qa_features.sh | 111 | control | - | - | F20 |
-| EF24-hot | qa_features.sh | 113 | asserting | - | - | - |
-| EF24-pre | qa_features.sh | 108 | asserting | - | - | - |
-| EF25 | qa_features.sh | 120 | asserting | - | - | - |
-| EF26 | qa_features.sh | 122 | asserting | - | - | - |
+| EF05 | qa_features.sh | 77 | asserting | - | - | F04 |
+| EF06 | qa_features.sh | 79 | asserting | - | - | F10 |
+| EF07 | qa_features.sh | 81 | asserting | - | - | F10 |
+| EF08c | qa_features.sh | 86 | asserting | - | - | F10 |
+| EF08e | qa_features.sh | 90 | asserting | - | - | F10 |
+| EF08s | qa_features.sh | 92 | asserting | - | - | F10 |
+| EF08t | qa_features.sh | 94 | asserting | - | - | F10 |
+| EF08u | qa_features.sh | 84 | asserting | - | - | F10 |
+| EF08x | qa_features.sh | 88 | asserting | - | - | F10 |
+| EF09 | qa_features.sh | 178 | manual | - | - | F10 |
+| EF09 | qa_features.sh | 180 | asserting | - | - | F10 |
+| EF09 | qa_features.sh | 182 | asserting | - | - | F10 |
+| EF09-CTL | qa_features.sh | 184 | control | - | - | F10 |
+| EF10 | qa_features.sh | 187 | manual | - | - | F10 |
+| EF11 | qa_features.sh | 189 | asserting | - | - | - |
+| EF12 | qa_features.sh | 192 | asserting | - | - | F08 |
+| EF13 | qa_features.sh | 194 | asserting | - | - | F08 |
+| EF14 | qa_features.sh | 196 | asserting | - | - | F11 |
+| EF15 | qa_features.sh | 198 | manual | - | - | F08 |
+| EF16 | qa_features.sh | 208 | asserting | - | - | - |
+| EF17 | qa_features.sh | 210 | asserting | - | - | - |
+| EF18 | qa_features.sh | 212 | asserting | - | - | - |
+| EF19 | qa_features.sh | 215 | asserting | - | - | F01 |
+| EF20 | qa_features.sh | 217 | asserting | - | - | F01 |
+| EF24 | qa_features.sh | 98 | asserting | - | - | - |
+| EF24-CTL | qa_features.sh | 108 | control | - | - | F20 |
+| EF24-hot | qa_features.sh | 110 | asserting | - | - | - |
+| EF24-pre | qa_features.sh | 105 | asserting | - | - | - |
+| EF25 | qa_features.sh | 117 | asserting | - | - | - |
+| EF26 | qa_features.sh | 119 | asserting | - | - | - |
 | ENC-ROUNDTRIP | bigfile_rows.sh | 989 | asserting | - | - | F19 |
 | ENV-ADB | lib/env_precondition.inc.sh | 104 | asserting | - | - | - |
 | ENV-APP | lib/env_precondition.inc.sh | 123 | asserting | - | - | - |
@@ -1833,8 +1830,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | RT-MC | split_rows.sh | 293 | asserting | - | POK4 | R07 |
 | RT-MC-LTR | split_rows.sh | 305 | manual | - | - | R07 |
 | RT-MC-LTR | split_rows.sh | 307 | asserting | - | - | R07 |
-| RT5 | qa_features.sh | 155 | asserting | - | - | - |
-| RT6 | qa_features.sh | 158 | asserting | - | - | - |
+| RT5 | qa_features.sh | 152 | asserting | - | - | - |
+| RT6 | qa_features.sh | 155 | asserting | - | - | - |
 | SA2-NOOP | save_all_rows.sh | 155 | asserting | - | NAMED (proximity) | F19 |
 | SA2-OPEN | save_all_rows.sh | 107 | manual | - | ROW_EXPECT_DEAD (proximity) | F19 |
 | SA2-OPEN | save_all_rows.sh | 112 | manual | - | - | F19 |

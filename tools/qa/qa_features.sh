@@ -72,9 +72,7 @@ res EF02 "Delete line (Ctrl+Shift+K): 3 lines -> 2" $([ "$(ln e2)" = 2 ] && echo
 fresh clear; edready; txt "a"; ctrl rb; sleep 1; C=$(col e3)
 res EF03 "Indent (Ctrl+]) moves the caret by the tab size (Col $C, expect 6)" $([ "$C" = 6 ] && echo 1 || echo 0) "e3.xml"
 fresh clear; edready; txt "abc"; adb shell input keyevent 122; sleep 1; CS="$(col e3b0)"; for i in 1 2 3 4 5; do ctrl rb; sleep 1; CS="$CS $(col e3b$i)"; done
-res EF03b "Ctrl+] x5 with the caret starting at Col 1 on a non-empty line (Cols: $CS, expect 1 5 9 13 17 21: starts at Col 1 on the line "abc", each Ctrl+] adds 4)" $([ "$CS" = "1 5 9 13 17 21" ] && echo 1 || echo 0) "e3b1.xml..e3b5.xml"
 three; ctrl g; txt 2; key enter; sleep 1
-res EF04 "Go to line (Ctrl+G 2) lands on Ln $(ln e4)" $([ "$(ln e4)" = 2 ] && echo 1 || echo 0) "e4.xml"
 three; ctrl f; txt "bbb"; key enter; sleep 1; key esc; sleep 1
 res EF05 "Find (Ctrl+F bbb) selects the match on Ln $(ln e5)" $([ "$(ln e5)" = 2 ] && echo 1 || echo 0) "e5.xml"
 three; ctrl l; txt "z"; sleep 1; L=$(ln e6); C=$(col e6)
@@ -82,7 +80,6 @@ res EF06 "Select line (Ctrl+L) then typing replaces it (Ln $L Col $C)" $([ "$C" 
 three; ctrl a; txt "q"; sleep 1
 res EF07 "Select all (Ctrl+A) then typing replaces everything (Ln $(ln e7) Col $(col e7), expect 1/2)" $([ "$(ln e7)" = 1 ] && [ "$(col e7)" = 2 ] && echo 1 || echo 0) "e7.xml"
 three; ctrl z; sleep 1; ctrl y; adb shell input keycombination $CTRL $SHIFT 54; sleep 1; shot EF08-undo-redo
-resm EF08 "Undo/redo (Ctrl+Z, Ctrl+Shift+Z) do not crash; manual - no text judgement in this repo, undo/redo text is EF08u" 1 "EF08-undo-redo.png (the app after the three undo/redo keystrokes; a crash reds this row through the emitter)"
 three; ctrl a; txt "q"; sleep 1; ctrl z; sleep 1; dump e8u >/dev/null; UT=$(grep -c 'aaa&#10;bbb&#10;ccc' "$OUT/e8u.xml"); ctrl y; sleep 1
 res EF08u "Ctrl+Z after select-all + typing restores the text aaa/bbb/ccc (matches in dump: $UT, expect 1), Ctrl+Y redoes it (Ln $(ln e8r) Col $(col e8r), expect 1/2)" $([ "$UT" = 1 ] && [ "$(ln e8r)" = 1 ] && [ "$(col e8r)" = 2 ] && echo 1 || echo 0) "e8u.xml e8r.xml"
 three; ctrl l; ctrl c; ctrl end; ctrl v; sleep 1

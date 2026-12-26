@@ -5,13 +5,13 @@ Legend: PASS-run = a script row asserts it and it has passed on an emulator run;
 | --- | --- | --- | --- | --- | --- |
 | Launch | clean start, welcome panel, session restore, hot exit | y | - | run_f01_f22 F01-*, F20-*; qa_touch HF0 | PASS-run (F01-*, F20-*), ROW (HF0) |
 | All-files access | first run with no grant: Ctrl+Shift+O opens the picker, and a folder picked without the grant gets the app's own explanation - what the grant covers, what stays closed, what declining leaves working - with both buttons, and no Settings jump the app did not put a sentence in front of | y | - | r03_tab_rows.sh AF-FIRSTOPEN, AF-FIRSTOPEN-EXPLAIN | PASS-run (AF-FIRSTOPEN, run 47871215653), ROW (AF-FIRSTOPEN-EXPLAIN) |
-| Editing | type, Backspace, Enter, select all, undo/redo | y | tap caret | type and selection-replace: EF06 (Ctrl+L, typing replaces the line, Ln/Col checked) and HF1 (typing on first launch reaches the editor); select all: EF07 (Ctrl+A, typing replaces everything); undo/redo: EF08u (Ctrl+Z restores the text, Ctrl+Y redoes it); Backspace deleting one character on the hardware-key path: AR-BACKSPACE-LAND (landscape, land=1 required, IME dismissed: one Backspace drops the caret column by exactly one and the saved line loses exactly one letter, a second the next, two undos restore); the soft-keyboard path is claimed by no machine row - the only row that says it is AR-SOFTKEY-HAND, a manual hand test, because the runner's Gboard has no Arabic subtype and adb cannot inject non-ASCII; plain Enter as a newline: ACCEPT-ESC (Enter with the completion popup closed gives Ln+1 Col 1, read from the status line - that row reads no text) and ACCEPT-FILE-FOO-DOT for the text of the line above (it greps the saved buffer for `^foo\.$` and requires exactly one; in a shard where ESC did not run it reports NO-SIGNAL by name rather than passing on a count nobody took), also ACCEPT-Z and ACCEPT-ZZ (status line; ACCEPT-FILE greps `^z$` and `^foo\.zz$` for those two). Not cited: EF08 is a manual row that defers to e2e_flows and asserts nothing, GT1 measures touch caret placement rather than an edit. The e2e names E1-E7 are declared nowhere in this repo and the doc's only per-id statement about them is that E2 covers find/replace, so they stay marked <!-- gap: E1-E7 --> | PASS-run, ROW |
+| Editing | type, Backspace, Enter, select all, undo/redo | y | tap caret | type and selection-replace: EF06 (Ctrl+L, typing replaces the line, Ln/Col checked) and HF1 (typing on first launch reaches the editor); select all: EF07 (Ctrl+A, typing replaces everything); undo/redo: EF08u (Ctrl+Z restores the text, Ctrl+Y redoes it); Backspace deleting one character on the hardware-key path: AR-BACKSPACE-LAND (landscape, land=1 required, IME dismissed: one Backspace drops the caret column by exactly one and the saved line loses exactly one letter, a second the next, two undos restore); the soft-keyboard path is claimed by no machine row - the only row that says it is AR-SOFTKEY-HAND, a manual hand test, because the runner's Gboard has no Arabic subtype and adb cannot inject non-ASCII; plain Enter as a newline: ACCEPT-ESC (Enter with the completion popup closed gives Ln+1 Col 1, read from the status line - that row reads no text) and ACCEPT-FILE-FOO-DOT for the text of the line above (it greps the saved buffer for `^foo\.$` and requires exactly one; in a shard where ESC did not run it reports NO-SIGNAL by name rather than passing on a count nobody took), also ACCEPT-Z and ACCEPT-ZZ (status line; ACCEPT-FILE greps `^z$` and `^foo\.zz$` for those two). Not cited: the frame row that deferred to e2e_flows and asserted nothing was retired into the buffer row above, so undo/redo has one claim and not two, GT1 measures touch caret placement rather than an edit. The e2e names E1-E7 are declared nowhere in this repo and the doc's only per-id statement about them is that E2 covers find/replace, so they stay marked <!-- gap: E1-E7 --> | PASS-run, ROW |
 | Editing | duplicate, delete, move line, indent, comment, select next/line | y | - | run_f01_f22 F10-* (move), R07-*; qa_features EF01-EF03, EF06 | partial; comment NONE (needs file content read) |
 | Multi-cursor | add cursor above/below, Ctrl+D, Esc | y | - | R07-* | PASS-run |
 | Multi-caret | backspace removes the same grapheme cluster with two carets as with one (landed 2026-12-26, 584e5f39f) | y | - | arabic_ime_rows.sh MULTI-BACKSPACE-CLUSTER | ROW (written, not yet run) |
 | Multi-caret | the continuation bar sits on the side the line ends on (RTL vs LTR), read from the app's rtl-cont line (landed 2026-12-26, 584e5f39f) | y | - | arabic_ime_rows.sh MULTI-RTL-CONTINUATION | ROW (written, not yet run) |
 | Find / replace | Ctrl+F, Ctrl+H, replace all, flags | y | - | e2e E2; qa_features EF05 | ROW |
-| Go to line / bracket / outline / block range | Ctrl+G, Ctrl+Shift+\, Alt+O | y | - | qa_features EF04; jump-bracket, outline, block range NONE | partial |
+| Go to line / bracket / outline / block range | Ctrl+G, Ctrl+Shift+\, Alt+O | y | - | F04-GOTO (Ctrl+G lands on the typed line, read from the status line's own Ln); the older qa_features row for the same chord was retired into it; jump-bracket, outline, block range NONE | partial |
 | Tabs | new, close, switch, overflow, restore | y | tap switch | F01-*, TABS-NEW-IN-VIEW, qa_touch GT3, qa_features EF19-EF20 | PASS-run (kbd), MANUAL (touch) |
 | Files | open file (SAF), save, save as, open folder, tree, recent files/folders, Quick Open | y | tree tap | F10-*, F03, TREE; EF12, EF15 | PASS-run; Save As, Recent folders NONE |
 | VIEW intent | open with KeyPort, cold/warm, session race, unreadable uri | - | - | r15a_rows (R15a-VIEW-TEXT, R15a-VIEW-FILE), qa_touch TV1-TV5 | FAIL/unknown (see the R15a-* rows), ROW |
@@ -37,7 +37,7 @@ Legend: PASS-run = a script row asserts it and it has passed on an emulator run;
 | Crash/leak | logcat crash gate on every row | - | - | all scripts | PASS-run |
 
 Not testable on the emulator: real Gboard composing/commit, multi-touch, text-selection handles, hardware back gesture, other file managers' chooser UI. Those need the user's phone.
-New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, TT, GT, HF), exit-1-on-FAIL in every script, MANUAL for non-assertions.
+New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, select, undo, sort, tab size), qa_touch.sh (TV, TT, GT, HF), exit-1-on-FAIL in every script, MANUAL for non-assertions.
 
 <!-- BEGIN ROW COORDINATES: generated by tools/qa/doc_citations.py, do not edit by hand -->
 - ACCEPT-ESC: accept_rows.sh:209
@@ -60,25 +60,23 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - EF01: qa_features.sh:69
 - EF02: qa_features.sh:71
 - EF03: qa_features.sh:73
-- EF04: qa_features.sh:77
-- EF05: qa_features.sh:79
-- EF06: qa_features.sh:81
-- EF07: qa_features.sh:83
-- EF08: qa_features.sh:85
-- EF08u: qa_features.sh:87
-- EF09: qa_features.sh:181, qa_features.sh:183, qa_features.sh:185
-- EF10: qa_features.sh:190
-- EF11: qa_features.sh:192
-- EF12: qa_features.sh:195
-- EF13: qa_features.sh:197
-- EF14: qa_features.sh:199
-- EF15: qa_features.sh:201
-- EF16: qa_features.sh:211
-- EF17: qa_features.sh:213
-- EF18: qa_features.sh:215
-- EF19: qa_features.sh:218
-- EF20: qa_features.sh:220
+- EF05: qa_features.sh:77
+- EF06: qa_features.sh:79
+- EF07: qa_features.sh:81
+- EF08u: qa_features.sh:84
+- EF09: qa_features.sh:178, qa_features.sh:180, qa_features.sh:182
+- EF10: qa_features.sh:187
+- EF11: qa_features.sh:189
+- EF12: qa_features.sh:192
+- EF13: qa_features.sh:194
+- EF15: qa_features.sh:198
+- EF16: qa_features.sh:208
+- EF17: qa_features.sh:210
+- EF18: qa_features.sh:212
+- EF19: qa_features.sh:215
+- EF20: qa_features.sh:217
 - F03: run_f01_f22.sh:2429
+- F04-GOTO: caret_rows.sh:799, caret_rows.sh:801, caret_rows.sh:846, caret_rows.sh:848
 - F06-FOCUS: run_f01_f22.sh:1050
 - F06-KEYGEN: run_f01_f22.sh:1062
 - F12-REMOTE-TYPE: run_f01_f22.sh:1679
