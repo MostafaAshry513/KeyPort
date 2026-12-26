@@ -17,3 +17,4 @@
 # NO ENTRIES. The one real entry this file carried - the pick_sub orphan in subfolder_restart_dirty.sh - was the defect
 # itself, not a reader limit, and it is fixed at the source: the branch that called an undefined helper is gone. The file
 # stays because the shape is still the place a classified backlog goes, and an entry that stops reproducing still reds.
+tools/qa/folder_grant_guard_selftest.sh|undefined|resn   # static-reader-limit: the guard block is driven inside a `bash -c` string, and the stub that answers resn is defined in that string. The call is real at runtime and the stub is there; this reader does not parse a quoted program, and defining a second resn at the file's top level would be the shadowing definition fresh_def_lint reds. Written by review 08ca0951.

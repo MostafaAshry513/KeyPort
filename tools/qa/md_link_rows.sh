@@ -31,6 +31,7 @@ ctrl()  { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombi
 cshift(){ local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL $SHIFT "$k"; sleep 1; }
 key()   { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keyevent "$k"; sleep 0.5; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.7; }
+goto()  { ctrl g; txt "$1"; key enter; sleep 1; }   # goto.line, the same helper the other row scripts define for themselves
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 alive() { adb shell pidof $PKG >/dev/null; }
 
