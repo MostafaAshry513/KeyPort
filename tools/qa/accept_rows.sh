@@ -84,7 +84,14 @@ resn() { # id feature evidence : NO-SIGNAL. The row's subject was not in this ru
   # never a PASS, never a verdict on the feature. Its status is the word NO-SIGNAL so control_assert cannot
   # count it, and its text says what was not measured.
   local r=NO-SIGNAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  echo "| $1 | $2 | $r | $3 |" >> "$OUT/results.md"; echo "$1 $r"; row_window_close
+  # A ROW MAY NOT STAND ON A FILE THIS RUN NEVER WROTE. row_cells' res applies that rule and this local writer
+  # never called it, so a cell naming a dump the run did not produce was written as a row all the same. The names
+  # it could not stand on are added to the cell, and the row says why.
+  local why="$3"
+  if ! row_evidence_missing "$3"; then
+    why="$3 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; not a product finding]"
+  fi
+  echo "| $1 | $2 | $r | $why |" >> "$OUT/results.md"; echo "$1 $r"; row_window_close
 }
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
   local r=MANUAL; if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
