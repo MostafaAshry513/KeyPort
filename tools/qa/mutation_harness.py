@@ -2272,9 +2272,18 @@ def main(argv):
     # pty_vline_selftest.sh the first time this ratchet was asked to walk one subject on its own. A declaration whose
     # subject has left the tree is caught by the enumeration above, which counts the harnesses and reports the gap, so
     # nothing here is lost by scoping to the population.
-    population = {os.path.basename(p) for _k, p in subs}
+    # AND A SLICE CANNOT SAY A DECLARATION IS STALE. Run 51912273548's host-checks job redded with
+    # "STALE-ABSTENTION pty_vline_selftest.sh ... it is not on the tree" while the file was on the tree and still
+    # abstaining - the walk there was one SHARD of eight, so every declaration whose subject sat in another slice
+    # looked stale. The same shape as the --only bug, one layer out: a pass may only judge the declarations it walked,
+    # and "did not abstain" is a fact about a subject only when the subject was walked at all.
+    population = {os.path.basename(p) for _k, p in walk}
+    whole = len(walk) == len(subs) and not filtered
     abs_named, abs_stale, abs_new = abstention_split([n for n, _w in abstained],
                                                     {n for n in ABSTENTIONS if n in population})
+    if not whole:
+        # A SLICE IS NOT THE TREE. It judges the abstentions it saw and says nothing about the rest.
+        abs_stale = []
     for n, w in abstained:
         if n in abs_named:
             print('  declared %-34s abstained, declared here: %s' % (n, w))
