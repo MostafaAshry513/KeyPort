@@ -44,7 +44,6 @@ anr_trace_read.py
 debug_row_selftest.sh
 doc_rows_check_selftest.sh
 dump_selftest.sh
-env_precondition_selftest.sh
 f13_grammar_selftest.sh
 first_of_many_check.py
 gate_walk_selftest.sh
