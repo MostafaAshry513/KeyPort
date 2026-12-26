@@ -213,7 +213,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - R06 split editor: 41 ids, 86 emissions
 - R07 multi-cursor: 8 ids, 11 emissions
 - R08 keymap, keybindings.json: 8 ids, 32 emissions
-- R09 replace in files: 14 ids, 33 emissions
+- R09 replace in files: 14 ids, 41 emissions
 - R10 tasks and run configs: 2 ids, 2 emissions
 - R11 git depth: 31 ids, 71 emissions
 - R12 LSP over SSH: 15 ids, 34 emissions
@@ -321,6 +321,6 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - 19 scripts emit ids no feature row touches at all (104 ids), carried by the index: arabic_ime_rows.sh, bar_clipboard_rows.sh, fold_mc_rows.sh, fold_open_probe.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, restore_enc_rows.sh, term_probe_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 51 feature rows naming 881 ids in 1701 emissions; the scripts emit 1064 ids in 1997 emissions, so 183 of the emitted ids are named by no feature row and are listed by script above.
+Counted at this tree: 51 feature rows naming 881 ids in 1709 emissions; the scripts emit 1064 ids in 2005 emissions, so 183 of the emitted ids are named by no feature row and are listed by script above.
 The count above is emitted-minus-named over the emitters this reader derives: declarations read the way doc_rows_check reads them, including the ones a sourced library makes. It is NOT the wiring census in tools/qa/manual_guard.py, which walks the top-level scripts and follows wrappers, so the two emitter sets differ in both directions - a library emits ids the census never sees, and a self-test script declares ids this reader treats as fixtures. Neither total is the other's subset: compare them by id.
 <!-- END ROW COUNTS -->
