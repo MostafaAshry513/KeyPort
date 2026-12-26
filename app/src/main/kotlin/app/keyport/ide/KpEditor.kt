@@ -19,6 +19,8 @@ import io.github.rosemoe.sora.widget.CodeEditor
 class KpEditor(ctx: Context) : CodeEditor(ctx) {
     /** Called whenever the extra-caret list changes (the status bar shows the caret count). */
     var onExtrasChanged: (() -> Unit)? = null
+    /** Alt+Click could not place or remove a caret: the message names the reason, so the host can say it. */
+    var onCaretRefused: ((String) -> Unit)? = null
     /** Set when a snippet was inserted from the completion popup, so the activity can keep its tab-stop session. */
     var onSnippetInserted: ((SnippetSession) -> Unit)? = null
     var extras: List<Sel> = emptyList()
@@ -228,9 +230,12 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         // through Sora's own handler - so it has to ask for the same thing or the two modes disagree about what Left
         // means on the same line.
         val step: ((Int) -> Int)? = if (key == 'L' || key == 'R') { off -> arrowStep(off, key, str) } else null
-        val sels = MultiOps.move(str, all(), key, extend, step)
+        // A SELECTION COLLAPSES TOWARDS ITS VISUAL EDGE, not its logical one. On a left-to-right line those are the
+        // same; on a right-to-left line the two ends' X are compared to decide which end the arrow is heading for.
+        val collapse: ((Sel, Char) -> Int)? = if (key == 'L' || key == 'R') { s, k -> collapseEdge(s, k) } else null
+        val sels = MultiOps.moveWithCollapse(str, all(), key, extend, step, collapse)
         val prim = primary()
-        val moved = MultiOps.move(str, listOf(prim), key, extend, step).first()
+        val moved = MultiOps.moveWithCollapse(str, listOf(prim), key, extend, step, collapse).first()
         guarded {
             setPrimary(moved)
             lastPrim = moved
@@ -255,6 +260,23 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         return text.indexer.getCharIndex(IntPair.getFirst(next), IntPair.getSecond(next))
     }
 
+    /**
+     * The edge a non-empty selection collapses to for [key]: LEFT goes to the visually left end, RIGHT to the visually
+     * right end. Comparing X matters only on a line carrying right-to-left text. A selection that spans lines has no
+     * single pair of X on one row, so it keeps the logical edges Sora uses when a single caret collapses it.
+     */
+    private fun collapseEdge(s: Sel, key: Char): Int {
+        val a = text.indexer.getCharPosition(s.start)
+        val b = text.indexer.getCharPosition(s.end)
+        if (a.line != b.line) return if (key == 'L') s.start else s.end
+        if (!text.getLine(a.line).mayNeedBidi() || layout == null) return if (key == 'L') s.start else s.end
+        val xa = getCharOffsetX(a.line, a.column)
+        val xb = getCharOffsetX(b.line, b.column)
+        val left = if (xa <= xb) s.start else s.end
+        val right = if (xa <= xb) s.end else s.start
+        return if (key == 'L') left else right
+    }
+
     /** Extra carets must never sit in a hidden (folded) line: drop the ones a fold just swallowed. */
     fun dropHiddenExtras() {
         val fl = layout as? FoldingLayout ?: return
@@ -277,6 +299,38 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         n ?: return
         guarded { extras = extras + primary(); setPrimary(n) }
         postInvalidate()
+    }
+
+    /**
+     * Alt+Click at [offset]: add an extra caret there or remove the caret already there. The primary caret is the one
+     * Sora's cursor reports to every single-caret reader, so placing an extra caret leaves it untouched; removing the
+     * primary promotes a surviving caret. A refusal names its reason through [onCaretRefused] and changes nothing.
+     */
+    fun toggleCaret(offset: Int): Boolean {
+        val prim = primary()
+        return when (val result = MultiOps.toggleCaret(text.toString(), prim, extras, offset)) {
+            is CaretToggle.Refused -> {
+                onCaretRefused?.invoke(result.reason)
+                false
+            }
+            is CaretToggle.Changed -> {
+                guarded {
+                    extras = result.extras
+                    if (result.primary != prim) setPrimary(result.primary)
+                }
+                postInvalidate()
+                true
+            }
+        }
+    }
+
+    /** The offset under a view point, clamped to the document, for Alt+Click's hit test. */
+    private fun offsetAt(x: Float, y: Float): Int? {
+        if (text.lineCount == 0) return null
+        val hit = getPointPositionOnScreen(x, y)
+        val line = IntPair.getFirst(hit).coerceIn(0, text.lineCount - 1)
+        val column = IntPair.getSecond(hit).coerceIn(0, text.getColumnCount(line))
+        return text.indexer.getCharIndex(line, column)
     }
 
     /** Ctrl+D: first press selects the word, later presses add the next occurrence as a new cursor. */
@@ -772,6 +826,11 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     /** A plain tap (finger up near where it went down, short press): the host makes sure the soft keyboard is showing. */
     var onTapped: (() -> Unit)? = null
     private var downX = 0f; private var downY = 0f; private var downT = 0L
+    /** An Alt+Click gesture owns the touch stream from its down to its up/cancel, so Sora never moves the primary. */
+    private var altClick = false
+    private var altClickX = 0f
+    private var altClickY = 0f
+    private var altClickMoved = false
 
     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
         if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN || keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP)
@@ -782,6 +841,29 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     override fun onTouchEvent(e: MotionEvent): Boolean {
         // Any touch (including the fold gutter, which returns early below) makes this pane the focus owner.
         if (e.actionMasked == MotionEvent.ACTION_DOWN) { if (!hasFocus()) requestFocus(); onTouched?.invoke(); downX = e.x; downY = e.y; downT = e.eventTime }
+        // ALT+CLICK BELONGS TO THE EXTRA CARETS. It is taken here, before Sora's gesture detector, because a normal tap
+        // replaces the primary selection and the SelectionChangeEvent that follows drops every extra caret: the click
+        // would then be handled with all the carets it was meant to extend already gone. The whole gesture is consumed
+        // and only its up, within touch slop, toggles one hit-tested offset; dragging with Alt held does nothing.
+        if (e.actionMasked == MotionEvent.ACTION_DOWN && (e.metaState and android.view.KeyEvent.META_ALT_ON) != 0 && e.pointerCount == 1) {
+            altClick = true; altClickMoved = false; altClickX = e.x; altClickY = e.y
+            return true
+        }
+        if (altClick) {
+            val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+            when (e.actionMasked) {
+                MotionEvent.ACTION_MOVE -> if (e.pointerCount != 1 || Math.abs(e.x - altClickX) > slop || Math.abs(e.y - altClickY) > slop) altClickMoved = true
+                MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP -> altClickMoved = true
+                MotionEvent.ACTION_UP -> {
+                    altClick = false
+                    if (!altClickMoved && e.pointerCount == 1 && Math.abs(e.x - altClickX) <= slop && Math.abs(e.y - altClickY) <= slop) {
+                        offsetAt(e.x, e.y)?.let { toggleCaret(it) }
+                    }
+                }
+                MotionEvent.ACTION_CANCEL -> altClick = false
+            }
+            return true
+        }
         if (e.actionMasked == MotionEvent.ACTION_UP) {
             val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
             if (Math.abs(e.x - downX) <= slop && Math.abs(e.y - downY) <= slop && e.eventTime - downT < 500) onTapped?.invoke()

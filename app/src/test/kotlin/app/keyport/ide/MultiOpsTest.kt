@@ -156,4 +156,70 @@ class MultiOpsTest {
     @Test fun anEmptyNeedleFindsNothing() {
         assertNull(MultiOps.nextOccurrence("abc", listOf(Sel(0, 0)), ""))
     }
+
+    @Test fun twoCaretsOnOneLineStayTwoEntriesAndBothType() {
+        val text = "abcdef"
+        val sels = listOf(Sel(2, 2), Sel(5, 5))
+        assertEquals("the caret list must not collapse same-line entries", sels, MultiOps.normalize(sels))
+        val (after, carets) = MultiOps.apply(text, MultiOps.typed(sels, "x"))
+        assertEquals("abxcdexf", after)
+        assertEquals(listOf(3, 7), carets)
+    }
+
+    @Test fun toggleCaretAddsASecondCaretOnOneLineWithoutMovingThePrimary() {
+        assertEquals(
+            CaretToggle.Changed(Sel(2, 2), listOf(Sel(5, 5))),
+            MultiOps.toggleCaret("abcdef", Sel(2, 2), emptyList(), 5),
+        )
+    }
+
+    @Test fun toggleCaretRemovesAnExtraAndLeavesThePrimaryAlone() {
+        assertEquals(
+            CaretToggle.Changed(Sel(2, 2), emptyList()),
+            MultiOps.toggleCaret("abcdef", Sel(2, 2), listOf(Sel(5, 5)), 5),
+        )
+    }
+
+    @Test fun toggleCaretRemovesThePrimaryAndPromotesTheNextSurvivor() {
+        assertEquals(
+            CaretToggle.Changed(Sel(5, 5), listOf(Sel(8, 8))),
+            MultiOps.toggleCaret("abcdefghi", Sel(2, 2), listOf(Sel(5, 5), Sel(8, 8)), 2),
+        )
+    }
+
+    @Test fun toggleCaretRefusesToRemoveTheOnlyCaret() {
+        assertEquals(
+            CaretToggle.Refused("the last caret stays"),
+            MultiOps.toggleCaret("abc", Sel(1, 1), emptyList(), 1),
+        )
+    }
+
+    @Test fun toggleCaretRefusesInsideOrAtTheEdgeOfASelection() {
+        val selection = Sel(1, 3)
+        assertEquals(CaretToggle.Refused("the click is inside a selection"), MultiOps.toggleCaret("abcdef", selection, emptyList(), 2))
+        assertEquals(CaretToggle.Refused("the click is inside a selection"), MultiOps.toggleCaret("abcdef", selection, emptyList(), 1))
+        assertEquals(CaretToggle.Refused("the click is inside a selection"), MultiOps.toggleCaret("abcdef", selection, emptyList(), 3))
+    }
+
+    @Test fun arrowsMoveBothCaretsOnOneLine() {
+        val text = "abcdef"
+        assertEquals(listOf(Sel(2, 2), Sel(5, 5)), MultiOps.move(text, listOf(Sel(1, 1), Sel(4, 4)), 'R', false))
+        assertEquals(listOf(Sel(0, 0), Sel(3, 3)), MultiOps.move(text, listOf(Sel(1, 1), Sel(4, 4)), 'L', false))
+    }
+
+    @Test fun addLineWorksWhenTwoCaretsShareTheReferenceLine() {
+        val text = "abcdef\nghijkl"
+        assertEquals(Sel(11, 11), MultiOps.addLine(text, listOf(Sel(1, 1), Sel(4, 4)), true))
+        assertEquals(Sel(1, 1), MultiOps.addLine(text, listOf(Sel(8, 8), Sel(11, 11)), false))
+    }
+
+    @Test fun theCollapseEdgeHookChoosesTheEdgeForEachSelection() {
+        val text = "abcdef"
+        // A reversed mapping stands for a right-to-left line, where the logical start is the visual right edge.
+        val hook: (Sel, Char) -> Int = { s, key -> if (key == 'L') s.end else s.start }
+        assertEquals(listOf(Sel(3, 3)), MultiOps.moveWithCollapse(text, listOf(Sel(1, 3)), 'L', false, null, hook))
+        assertEquals(listOf(Sel(1, 1)), MultiOps.moveWithCollapse(text, listOf(Sel(1, 3)), 'R', false, null, hook))
+        // Extending a selection still moves its head; the hook is a collapse rule, not a movement rule.
+        assertEquals(listOf(Sel(1, 4)), MultiOps.moveWithCollapse(text, listOf(Sel(1, 3)), 'R', true, null, hook))
+    }
 }

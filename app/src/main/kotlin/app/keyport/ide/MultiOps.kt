@@ -10,6 +10,16 @@ data class Sel(val anchor: Int, val head: Int) {
 /** One text replacement: [start, end) becomes [text]. */
 data class Rep(val start: Int, val end: Int, val text: String)
 
+/**
+ * The result of Alt+Click toggling a caret. [Changed] carries the complete caret set so the caller does not have to
+ * guess which entry was the primary; [Refused] names why the click changed nothing, so the host can say it instead of
+ * silently keeping only the first caret.
+ */
+sealed class CaretToggle {
+    data class Changed(val primary: Sel, val extras: List<Sel>) : CaretToggle()
+    data class Refused(val reason: String) : CaretToggle()
+}
+
 /** Pure multi-cursor logic on plain strings. No Android types, so it can be unit tested on the JVM. */
 object MultiOps {
     /** Sort by start and merge overlapping or touching-empty ranges. Returns merged list. */
@@ -24,6 +34,43 @@ object MultiOps {
             } else out.add(x)
         }
         return out
+    }
+
+    /**
+     * Alt+Click at [offset]: remove the caret there when one already exists, otherwise add an extra caret there and
+     * leave [primary] exactly where it is. The primary is the caret every single-caret reader in the editor uses, so
+     * adding an extra caret never moves it; the only time it changes is when the click removes the primary itself, and
+     * then a surviving caret is promoted.
+     *
+     * Two empty carets on one line at different offsets are two entries, not one: [normalize] keeps them apart and
+     * only merges overlapping ranges or the same empty position. A click on the edge of, or inside, a non-empty
+     * selection is refused with a reason instead of producing a caret that normalize would immediately swallow.
+     */
+    fun toggleCaret(text: String, primary: Sel, extras: List<Sel>, offset: Int): CaretToggle {
+        if (offset !in 0..text.length) return CaretToggle.Refused("the click is outside the document")
+        val all = normalize(extras + primary)
+        val primaryAtClick = primary.empty && primary.head == offset
+        val extraAtClick = extras.any { it.empty && it.head == offset }
+
+        if (primaryAtClick || extraAtClick) {
+            if (extraAtClick && !primaryAtClick) {
+                // Removing an extra never moves the primary, even when the two are on the same line.
+                return CaretToggle.Changed(primary, extras.filterNot { it.empty && it.head == offset })
+            }
+            val rest = all.filterNot { it.empty && it.head == offset }
+            if (rest.isEmpty()) return CaretToggle.Refused("the last caret stays")
+            // Prefer the caret that followed the removed primary, wrapping to the previous one at the end. The order is
+            // the normalized offset order, so the choice is deterministic and the promoted caret is one of the
+            // surviving entries rather than a copy at the clicked offset.
+            val removedIndex = all.indexOfFirst { it.empty && it.head == offset }
+            val nextIndex = if (removedIndex < 0) 0 else minOf(removedIndex, rest.lastIndex)
+            val promoted = rest[nextIndex]
+            return CaretToggle.Changed(promoted, rest.filter { it != promoted })
+        }
+
+        val covered = all.any { !it.empty && it.start <= offset && offset <= it.end }
+        if (covered) return CaretToggle.Refused("the click is inside a selection")
+        return CaretToggle.Changed(primary, extras + Sel(offset, offset))
     }
 
     /**
@@ -149,10 +196,26 @@ object MultiOps {
      * person pressing an arrow expects the caret to move one position in the direction they pressed. Without it this
      * stays pure logical movement, which is what the JVM tests and every other caller get.
      */
-    fun move(text: String, sels: List<Sel>, key: Char, extend: Boolean, step: ((Int) -> Int)? = null): List<Sel> = normalize(sels.map { s ->
+    fun move(text: String, sels: List<Sel>, key: Char, extend: Boolean, step: ((Int) -> Int)? = null): List<Sel> =
+        moveWithCollapse(text, sels, key, extend, step, null)
+
+    /**
+     * [move] with a collapse-edge hook. [collapseEdge] answers which offset a non-empty selection collapses to on
+     * LEFT/RIGHT. The editor passes one that compares the two ends' X on the same line, because on a right-to-left line
+     * the logical start is not the visual left edge. Without it the historical logical edges are used (LEFT -> start,
+     * RIGHT -> end), which keeps every existing pure caller and test unchanged.
+     */
+    fun moveWithCollapse(
+        text: String,
+        sels: List<Sel>,
+        key: Char,
+        extend: Boolean,
+        step: ((Int) -> Int)?,
+        collapseEdge: ((Sel, Char) -> Int)?,
+    ): List<Sel> = normalize(sels.map { s ->
         val nh = when (key) {
-            'L' -> if (!extend && !s.empty) s.start else (step?.invoke(s.head) ?: prevCp(text, s.head))
-            'R' -> if (!extend && !s.empty) s.end else (step?.invoke(s.head) ?: nextCp(text, s.head))
+            'L' -> if (!extend && !s.empty) collapseEdge?.invoke(s, 'L') ?: s.start else (step?.invoke(s.head) ?: prevCp(text, s.head))
+            'R' -> if (!extend && !s.empty) collapseEdge?.invoke(s, 'R') ?: s.end else (step?.invoke(s.head) ?: nextCp(text, s.head))
             'H' -> lineStart(text, s.head)
             else -> lineEnd(text, s.head)
         }

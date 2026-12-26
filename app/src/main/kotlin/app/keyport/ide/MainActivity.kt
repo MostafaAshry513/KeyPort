@@ -2383,6 +2383,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.typefaceText = Fonts.mono(this@MainActivity)
         ed.colorScheme = Syntax.colorScheme()
         ed.onExtrasChanged = { if (ed === editor) cursorText = statusText(ed) }
+        // Alt+Click that could not place or remove a caret says why on the status line instead of changing nothing quietly.
+        ed.onCaretRefused = { msg -> if (ed === editor) say("edit.altClick", msg) }
         // THE POPUP'S SNIPPETS JOIN THE SAME SESSION AS THE TAB TRIGGER. The item selected the first stop already, so the
         // session is advanced past it - exactly what snippetTab does after its own insert - and the next Tab reaches the
         // second placeholder. One mechanism, two ways in: a snippet typed and Tabbed, and a snippet picked from Ctrl+Space.
