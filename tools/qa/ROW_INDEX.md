@@ -603,20 +603,20 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F14-HIGHLIGHT-DRAWN | lsp_highlight_rows.sh | 351 | manual | - | - | F14 |
 | F14-HOVER | run_f01_f22.sh | 1814 | manual | - | SAF_NAMED (proximity) | F14 |
 | F14-HOVER | run_f01_f22.sh | 1816 | asserting | - | SAF_NAMED (proximity) | F14 |
-| F14-REFS-CROSS | lsp_refs_rows.sh | 308 | manual | - | - | F14 |
-| F14-REFS-CROSS | lsp_refs_rows.sh | 347 | asserting | - | - | F14 |
-| F14-REFS-NONE | lsp_refs_rows.sh | 309 | manual | - | - | F14 |
-| F14-REFS-NONE | lsp_refs_rows.sh | 389 | asserting | - | SKIP_ORDER | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 310 | manual | - | - | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 356 | manual | - | - | F14 |
+| F14-REFS-CROSS | lsp_refs_rows.sh | 315 | manual | - | - | F14 |
+| F14-REFS-CROSS | lsp_refs_rows.sh | 354 | asserting | - | - | F14 |
+| F14-REFS-NONE | lsp_refs_rows.sh | 316 | manual | - | - | F14 |
+| F14-REFS-NONE | lsp_refs_rows.sh | 396 | asserting | - | SKIP_ORDER | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 317 | manual | - | - | F14 |
 | F14-REFS-ORDER | lsp_refs_rows.sh | 363 | manual | - | - | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 368 | asserting | - | SKIP_ORDER | F14 |
-| F14-REFS-SAME | lsp_refs_rows.sh | 311 | manual | - | - | F14 |
-| F14-REFS-SAME | lsp_refs_rows.sh | 416 | manual | - | - | F14 |
-| F14-REFS-SAME | lsp_refs_rows.sh | 425 | asserting | - | SKIP_SAME | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 312 | manual | - | - | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 443 | asserting | - | COPIES | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 445 | manual | - | COPIES (proximity) | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 370 | manual | - | - | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 375 | asserting | - | SKIP_ORDER | F14 |
+| F14-REFS-SAME | lsp_refs_rows.sh | 318 | manual | - | - | F14 |
+| F14-REFS-SAME | lsp_refs_rows.sh | 423 | manual | - | - | F14 |
+| F14-REFS-SAME | lsp_refs_rows.sh | 432 | asserting | - | SKIP_SAME | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 319 | manual | - | - | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 450 | asserting | - | COPIES | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 452 | manual | - | COPIES (proximity) | F14 |
 | F14-RENAME | run_f01_f22.sh | 1828 | manual | - | SAF_NAMED (proximity) | F14 |
 | F14-RENAME | run_f01_f22.sh | 1832 | manual | - | RDLG | F14 |
 | F14-RENAME | run_f01_f22.sh | 1835 | asserting | - | RDLG | F14 |
@@ -1582,28 +1582,28 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R12-GO-DEF | r12_rows.sh | 458 | asserting | - | - | R12 |
 | R12-GO-DIAG | r12_rows.sh | 450 | asserting | - | - | R12 |
 | R12-HOVER | r12_rows.sh | 393 | asserting | - | R_CALL (proximity) | R12 |
-| R12-KT-CTL | r12_kotlin_rows.sh | 157 | control | - | - | R12 |
-| R12-KT-CTL | r12_kotlin_rows.sh | 159 | control | - | - | R12 |
-| R12-KT-DEF | r12_kotlin_rows.sh | 250 | manual | - | - | R12 |
-| R12-KT-DEF | r12_kotlin_rows.sh | 252 | asserting | - | - | R12 |
-| R12-KT-DEF | r12_kotlin_rows.sh | 255 | manual | - | - | R12 |
+| R12-KT-CTL | r12_kotlin_rows.sh | 165 | control | - | - | R12 |
+| R12-KT-CTL | r12_kotlin_rows.sh | 167 | control | - | - | R12 |
+| R12-KT-DEF | r12_kotlin_rows.sh | 258 | manual | - | - | R12 |
 | R12-KT-DEF | r12_kotlin_rows.sh | 260 | asserting | - | - | R12 |
-| R12-KT-DEF | r12_kotlin_rows.sh | 263 | asserting | - | - | R12 |
-| R12-KT-DEF | r12_kotlin_rows.sh | 264 | asserting | - | - | R12 |
-| R12-KT-DEF | r12_kotlin_rows.sh | 265 | asserting | - | - | R12 |
-| R12-KT-DEF | r12_kotlin_rows.sh | 266 | asserting | - | - | R12 |
-| R12-KT-DEF | r12_kotlin_rows.sh | 267 | manual | - | - | R12 |
-| R12-KT-DIAG | r12_kotlin_rows.sh | 283 | manual | - | - | R12 |
-| R12-KT-DIAG | r12_kotlin_rows.sh | 285 | asserting | - | - | R12 |
-| R12-KT-DIAG | r12_kotlin_rows.sh | 287 | manual | - | - | R12 |
-| R12-KT-DIAG | r12_kotlin_rows.sh | 289 | asserting | - | - | R12 |
-| R12-KT-DIAG | r12_kotlin_rows.sh | 291 | asserting | - | - | R12 |
-| R12-KT-PRE | r12_kotlin_rows.sh | 190 | manual | - | - | R12 |
-| R12-KT-PRE | r12_kotlin_rows.sh | 194 | asserting | - | - | R12 |
-| R12-KT-PRE | r12_kotlin_rows.sh | 196 | asserting | - | - | R12 |
+| R12-KT-DEF | r12_kotlin_rows.sh | 263 | manual | - | - | R12 |
+| R12-KT-DEF | r12_kotlin_rows.sh | 268 | asserting | - | - | R12 |
+| R12-KT-DEF | r12_kotlin_rows.sh | 271 | asserting | - | - | R12 |
+| R12-KT-DEF | r12_kotlin_rows.sh | 272 | asserting | - | - | R12 |
+| R12-KT-DEF | r12_kotlin_rows.sh | 273 | asserting | - | - | R12 |
+| R12-KT-DEF | r12_kotlin_rows.sh | 274 | asserting | - | - | R12 |
+| R12-KT-DEF | r12_kotlin_rows.sh | 275 | manual | - | - | R12 |
+| R12-KT-DIAG | r12_kotlin_rows.sh | 291 | manual | - | - | R12 |
+| R12-KT-DIAG | r12_kotlin_rows.sh | 293 | asserting | - | - | R12 |
+| R12-KT-DIAG | r12_kotlin_rows.sh | 295 | manual | - | - | R12 |
+| R12-KT-DIAG | r12_kotlin_rows.sh | 297 | asserting | - | - | R12 |
+| R12-KT-DIAG | r12_kotlin_rows.sh | 299 | asserting | - | - | R12 |
+| R12-KT-PRE | r12_kotlin_rows.sh | 198 | manual | - | - | R12 |
+| R12-KT-PRE | r12_kotlin_rows.sh | 202 | asserting | - | - | R12 |
 | R12-KT-PRE | r12_kotlin_rows.sh | 204 | asserting | - | - | R12 |
-| R12-KT-PRE | r12_kotlin_rows.sh | 222 | manual | - | - | R12 |
-| R12-KT-PRE | r12_kotlin_rows.sh | 225 | asserting | - | - | R12 |
+| R12-KT-PRE | r12_kotlin_rows.sh | 212 | asserting | - | - | R12 |
+| R12-KT-PRE | r12_kotlin_rows.sh | 230 | manual | - | - | R12 |
+| R12-KT-PRE | r12_kotlin_rows.sh | 233 | asserting | - | - | R12 |
 | R12-OUTLINE | r12_rows.sh | 345 | asserting | - | - | R12 |
 | R12-RENAME | r12_rows.sh | 366 | manual | - | - | R12 |
 | R12-RENAME | r12_rows.sh | 368 | asserting | - | R_CALL | R12 |

@@ -205,7 +205,14 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib/expect.inc.sh"                 # first_failure(): named conditions, first failure reported
 . "$HERE/lib/keycodes.inc.sh"               # keycode_of: the one map
 
-mkdir -p "$OUT"
+# THE LEDGER EXISTS BEFORE THE LEG NAMES ITS BUILD, OR THE LEG NEVER STARTS. stamp_provenance appends the 'Tested build'
+# line to $OUT/results.md and refuses when the file is not there; provenance_or_abstain turns that refusal into exit 2.
+# This script made the directory and nothing else, so on a fresh OUT it died at line 229 before it measured anything:
+# build b17dfacd's run wrote five cells, every one of them "the script ended (exit 2) before this cell ran". Its three
+# siblings (lsp_typedef, lsp_highlight, lsp_rename_cross) write the header here and were unaffected - this was the one
+# that did not, and the population is two of the seventy scripts that call the stamper.
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 
 # A SCRIPT THAT IS KILLED HAS WRITTEN NOTHING, AND NOTHING IS NOT A VERDICT. The traps are installed before anything that
 # can exit, and the last word on every path out of this script is a row per cell that never ran, plus one row for a

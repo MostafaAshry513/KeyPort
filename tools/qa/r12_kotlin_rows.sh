@@ -31,7 +31,11 @@ R12_HELPERS_ONLY=1 source "$(dirname "$0")/r12_rows.sh" "$APK" "$ROOT/setup"
 for _fn in row_evidence_missing row_cell_parses_xml; do
   declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so a lib was not sourced" >&2; exit 3; }
 done
-provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
+# THE STAMP MOVED BELOW THE LEDGER IT WRITES INTO, AND THAT IS THE WHOLE FIX. This driver's ledger is $ROOT/results.md,
+# written at the header below, and its per-arm ledgers do not exist until an arm starts; the stamp sat above both, where
+# $OUT is unset and $ROOT/results.md does not exist yet, so provenance_or_abstain could only exit 2 - a fresh run of this
+# leg died before it opened a ledger. The other scripts that stamp before their arms start are unaffected because they
+# write their ledger first; this one now does too.
 # THIS ONE LOOKS DIFFERENT ON PURPOSE. Its rows live in an arm file that flush_rows appends to the root ledger, so that
 # copy has to happen BEFORE the sweep - a sweep that runs first reads a ledger this arm's rows are not in yet. And the
 # language server it disables for the run has to come back whatever else happens. So the chain is called with flush_rows
@@ -62,6 +66,10 @@ sudo -u qa touch /home/qa/kotlin-launches.log /home/qa/kotlin-stderr.log
 # Extra stdlib-resolution diagnostics are recorded, not mistaken for the planted diagnostic.
 sudo -u qa sh -c 'printf "rootProject.name = \"r12-kotlin\"\n" > /home/qa/settings.gradle.kts'
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$ROOT/results.md"
+# THE ROOT LEDGER IS THE ONE THAT CARRIES THE BUILD LINE. An arm's ledger is appended to it by flush_rows, so a reader of
+# the root file can date every row in it; the arms do not stamp, and a second Tested build line inside a flushed arm
+# would read as a second run.
+OUT="$ROOT" provenance_or_abstain || exit 2
 ALL_OK=1
 # How many times the server wrapper has run: the one fact that says whether a missing definition or diagnostic had a
 # server behind it at all. The app maps source.kotlin to kotlin-language-server (RemoteLsp.kt:21), so in the live arm a
