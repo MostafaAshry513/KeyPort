@@ -233,9 +233,14 @@ object LspFreshness {
  * version 1 kept its old entry, so the very first push of the new document could read as behind a buffer it had nothing
  * to do with. Keeping the map here rather than in the activity is what makes that testable - the rule is three lines,
  * and a JVM test holds all three.
+ *
+ * CONCURRENT, BECAUSE TWO THREADS OWN DIFFERENT HALVES OF IT. The server's pushes arrive on the LSP reader thread, which
+ * calls note(); the chrome and the close path read it on the UI thread. A plain HashMap here would be the same defect as
+ * a stale version - an intermittent wrong answer from a marker whose whole job is telling current from stale - and the
+ * map beside it in the activity (lspDiags) is a ConcurrentHashMap for exactly this reason.
  */
 class DiagBook {
-    private val published = HashMap<String, Int>()
+    private val published = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
     fun note(uri: String, version: Int?) {
         if (version == null) published.remove(uri) else published[uri] = version

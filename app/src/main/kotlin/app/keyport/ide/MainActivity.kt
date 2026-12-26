@@ -5155,6 +5155,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private val lspOpen = HashSet<String>()
     private val lspVersions = HashMap<String, Int>()
 
+    /** The version this app last sent for a uri, read under lspLock: lspSync writes the map under that lock, and the
+     *  diagnostics path runs on the reader thread while the chrome runs on the UI thread. Narrow read, not a wider lock. */
+    private fun lspSentVersion(uri: String): Int? = synchronized(lspLock) { lspVersions[uri] }
+
     /**
      * What pylsp is told once, at initialize. Both choices were measured against the real server (python-lsp-server
      * 1.15.0 with the pip set in app/build.gradle.kts) before they were made:
@@ -5406,7 +5410,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // about; this app counts its own on every sync. When the published version is below the sent one, the squiggles
         // and the problems list describe text the user has already changed - and until this line nothing could tell that
         // list from a current one.
-        val sent = lspVersions[uri]
+        val sent = lspSentVersion(uri)
         val behind = LspFreshness.behind(version, sent)
         if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG,
             "op=diags result=" + (if (behind) "behind" else "current") +
@@ -5414,7 +5418,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         noteLspSyncOk(uri)   // a push for this uri means the server has read text that reached it
         runOnUiThread {
             val activeUri = docs.getOrNull(active)?.let { lspUri(it) }
-            lspBehind = activeUri != null && lspDiagBook.behind(activeUri, lspVersions[activeUri])
+            lspBehind = activeUri != null && lspDiagBook.behind(activeUri, lspSentVersion(activeUri))
             for (doc in listOfNotNull(docs.getOrNull(active), otherDoc).distinct()) {
             if (doc.remote != null && RemoteLangs.forScope(doc.scope) != null && lspUri(doc) == uri) applyProblems(doc, ds.map { Diag(it.range.start.line, it.range.start.character, if (it.severity == 1) 1 else 2, it.message, it.source, it.code, if (it.code == "E999") "parse" else null) })
             }
@@ -5439,7 +5443,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         lspDiagBook.forget(uri)   // a closed document has no diagnostics, and must not keep the version it last had
         runOnUiThread {
             val a = docs.getOrNull(active)?.let { lspUri(it) }
-            lspBehind = a != null && lspDiagBook.behind(a, lspVersions[a])
+            lspBehind = a != null && lspDiagBook.behind(a, lspSentVersion(a))
         }
         Thread {   // the lock can be held while a server starts, so never take it on the UI thread
             val c = (if (key != null) synchronized(remoteStartLock) { remoteLsp[key] } else lsp) ?: return@Thread
