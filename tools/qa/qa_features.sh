@@ -220,5 +220,37 @@ for i in 1 2; do ctrl w; sleep 0.8; done; texts e20 >/dev/null; N=$(grep -o 'unt
 res EF20 "Ctrl+W closes two of them (untitled nodes $N, expect 1; a dirty-close prompt would show instead)" $([ "$N" -ge 1 ] && [ "$N" -le 2 ] && echo 1 || echo 0) "e20.xml"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
 # No exit on a FAIL row: a script that fails its own job here cannot serve a mutation leg, where a FAIL row is
-# the expected outcome, and the assert (control_assert.py) is the only judge of whether a red was the right red.
-exit 0
+# the expected outcome, and the assert (control_assert.py) is the only ju# ===== AUTOSAVE-AFTER-DELAY and AUTOSAVE-REMOTE-ARMED (2026-12-26 features, report 2026-12-26-02008e7.md) =====
+# The after-delay autosave and the server autosave landed with JVM rule tests only. These two rows read the app's own
+# lines (autosave.mode / autosave.delay / autosave.remote) and, for the local file, the bytes on the device: the marker
+# typed into a real file must be in that file after the delay the app itself reports.
+. "$(dirname "$0")/lib/safpick.inc.sh"   # picker_scroll_to(): taps a row in the Document picker by its own bounds
+printf 'autosave fixture\n' > "$OUT/autosave.txt"
+adb push "$OUT/autosave.txt" /sdcard/Download/autosave.txt >/dev/null
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/autosave.txt >/dev/null 2>&1; sleep 2
+pal 'File: Toggle Auto Save (after a delay)'; sleep 2
+AMODE=$(grep -o 'autosave.mode mode=[a-zA-Z]* delay=[0-9]*' "$OUT/logcat-full.txt" | tail -1)
+adb shell am force-stop com.google.android.documentsui
+ctrl o; sleep 4
+if picker_scroll_to 'autosave.txt'; then
+  sleep 4; adb shell input tap 400 600; sleep 2
+  MARK="zzauto$RANDOM"
+  txt "$MARK"; sleep 1
+  DLY=$(printf '%s' "$AMODE" | sed -n 's/.*delay=\([0-9]*\).*/\1/p'); DLY=${DLY:-0}
+  for i in $(seq 1 $(( DLY / 1000 + 8 ))); do sleep 1; done
+  DEV=$(adb exec-out cat /sdcard/Download/autosave.txt 2>/dev/null | tr -d '\r')
+  HIT=$(printf '%s' "$DEV" | grep -c "$MARK")
+  ALOG=$(grep -o "autosave.delay doc='[^']*' target=disk delay=[0-9]*" "$OUT/logcat-full.txt" | tail -1)
+  res AUTOSAVE-AFTER-DELAY "after a delay, a local file is written without Ctrl+S: the app reported '$AMODE', the timer fired ('$ALOG') and the marker '$MARK' is in the device file ($HIT)" \
+    $([ -n "$AMODE" ] && [ -n "$ALOG" ] && [ "$HIT" -ge 1 ] && echo 1 || echo 0) "logcat autosave.mode/autosave.delay lines; /sdcard/Download/autosave.txt"
+else
+  resn AUTOSAVE-AFTER-DELAY "after a delay, a local file is written without Ctrl+S" "autosave.txt did not open through the Document picker: $PICKER_WHY"
+fi
+# The server half's SWITCH is a machine signal of its own; the refusal needs an SFTP server and is a device leg.
+pal 'File: Toggle Auto Save on the Server (SFTP)'; sleep 2
+RLOG=$(grep -o 'autosave.remote enabled=[a-z]* delay=[0-9]*' "$OUT/logcat-full.txt" | tail -1)
+res AUTOSAVE-REMOTE-ARMED "Auto Save on the Server names the state it put the app in and the delay it will use: '$RLOG'" \
+  $([ -n "$RLOG" ] && echo 1 || echo 0) "logcat autosave.remote line"
+pal 'File: Toggle Auto Save on the Server (SFTP)'; sleep 1
+
+kill $LCPID 2>/dev/null; cat "$OUT/results.md"

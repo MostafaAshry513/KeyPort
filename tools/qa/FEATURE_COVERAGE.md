@@ -18,6 +18,7 @@ Legend: PASS-run = a script row asserts it and it has passed on an emulator run;
 | Large files | 2 MB light mode, 12 MB read-only viewer, goto in viewer, first lines drawn (MANUAL) | y | - | R01-SAF-2MB, R01-SAF-12MB, R01-SAF-12MB-TEXT, R01B-FIND, R01B-GOTO, R01B-MODE, R01B-REFUSED, R01B-SCROLL, R01B-TAIL, R01B-TRUNC | PASS-run |
 | Encoding / line endings | CRLF keep, windows-1252, reopen with encoding, LF/CRLF commands | y | - | F19-*; commands NONE | partial |
 | Settings | settings.json, keybindings.json, theme, font size, tab size, insertSpaces, wordWrap, autosave | y | - | F17-*, F20-*, R08-KEYBINDINGS, R08-USER-BINDING; qa_features EF16-EF18; fontSize/tabSize effects NONE | partial |
+| Settings | autosave after a delay (local file written without Ctrl+S) and autosave on the server armed with its delay (landed 2026-12-26, 02008e7aa) | y | - | qa_features.sh AUTOSAVE-AFTER-DELAY, AUTOSAVE-REMOTE-ARMED | ROW (written, not yet run) |
 | Themes | cycle (Ctrl+Alt+T), lazy themes | y | - | F17-*, R16a-THEME-CYCLE, R16a-THEME-SURVIVE | PASS-run (cycle) |
 | Fold | fold/unfold, all, wrap interaction, panes | y | gutter tap | fold_rows FOLD0-FOLD2, FOLD4-FOLD11, FOLD13, FOLD14, FOLD3-TYPE, FOLD3-REPLACE, FOLD12-CARET, FOLD12-DOWN, FOLD12-FOLD, FOLD12-MARKER, FOLD12-UNFOLD | PASS-run (30e); needs rerun on later builds |
 | Split view | split, focus panes, shared doc | y | tap pane | R06-SPLIT-MIRROR, R06-FOCUS, R06-TERMINAL, R06-TYPE-LEFT, R06-TYPE-RIGHT; landscape L4 | PASS-run (kbd) |
@@ -49,6 +50,10 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - AF-FIRSTOPEN-EXPLAIN: r03_tab_rows.sh:218
 - AR-BACKSPACE-LAND: arabic_ime_rows.sh:313, arabic_ime_rows.sh:315
 - AR-SOFTKEY-HAND: arabic_ime_rows.sh:451
+- AR-BACKSPACE-LAND: arabic_ime_rows.sh:314, arabic_ime_rows.sh:316
+- AR-SOFTKEY-HAND: arabic_ime_rows.sh:439
+- AUTOSAVE-AFTER-DELAY: qa_features.sh:244, qa_features.sh:247
+- AUTOSAVE-REMOTE-ARMED: qa_features.sh:252
 - DISCARD-ROUTE: r11a_hunk_rows.sh:433, r11a_hunk_rows.sh:444
 - E1: NO DECLARATION
 - E2: NO DECLARATION
