@@ -210,6 +210,10 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib/rows.inc.sh"                   # resn(): the shared no-signal writer
 . "$HERE/lib/logcount.inc.sh"             # count_read(): the ledger count that can say the read failed
 . "$HERE/lib/row_cells.inc.sh"              # res(): the shared writer
+# THE ARTIFACTS THE CELLS BELOW NAME, DECLARED SO THE GATE CAN CHECK THEM. row_evidence.inc.sh reads a file token in an
+# evidence cell and refuses a row that stands on a file this run never wrote; with ROW_OUTPUTS set it checks these names
+# and ignores a file mentioned in prose, so a run that lost its device cannot report a frame it never took.
+ROW_OUTPUTS="results.md logcat-full.txt f14-refs-call.png f14-refs-list.png"
 . "$HERE/lib/anr.inc.sh"                    # crashed(): the windowed crash reader
 . "$HERE/lib/text_attrs.inc.sh"             # text_attrs_center(): the quote-aware node reader
 . "$HERE/lib/provenance.inc.sh"             # stamp_provenance / provenance_or_abstain

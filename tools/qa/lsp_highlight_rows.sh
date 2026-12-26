@@ -59,6 +59,9 @@ ADB=${ADB:-adb}
 . "$(dirname "$0")/lib/rows.inc.sh"        # resn(): the shared no-signal writer
 . "$(dirname "$0")/lib/logcount.inc.sh"   # logcount_capture: a count that can say the read failed
 . "$(dirname "$0")/lib/row_cells.inc.sh"   # res(): the shared writer
+# THE ARTIFACTS THE CELLS BELOW NAME, DECLARED SO THE GATE CAN CHECK THEM. Same rule as the refs leg: a cell that cites
+# a frame is refused when this run never wrote that frame, and prose that mentions a file is not a claim.
+ROW_OUTPUTS="results.md logcat-full.txt f14-hl-greet.png f14-hl-once.png"
 . "$(dirname "$0")/lib/anr.inc.sh"         # crashed(): the windowed crash reader
 . "$(dirname "$0")/lib/text_attrs.inc.sh"  # text_attrs_center(): the quote-aware node reader
 . "$(dirname "$0")/lib/provenance.inc.sh"  # stamp_provenance: the ledger names its build
