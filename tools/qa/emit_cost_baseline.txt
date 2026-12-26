@@ -1,10 +1,7 @@
-# Accepted durations for the document emitters, one per line: name <TAB> seconds <TAB> rows.
-# Measured by tools/qa/emit_cost_check.py --accept on the machine that runs the host set.
-# emit_cost_check.py --check reds when an emitter exceeds its accepted duration by 3x.
-index emission	1.25	896
-# THE CONTROL LINE IS THE BOX FACTOR, NOT A NEW ACCEPTANCE. `control` is the reference workload's own duration on the
-# machine that measured the line, and --check scales each budget by how much slower this box is than that one, so a
-# loaded or slower machine no longer reds as if the code had regressed. The accepted emitter durations are NOT
-# re-taken by it: the code's cost is still the cost the reference box accepted. Measured on the QA box 2026-12-25;
-# a later --accept on the reference machine replaces both numbers at once, which is the right way to move it.
-control	0.126	0
+# Accepted durations for the document emitters, one per line: name <TAB> seconds <TAB> rows <TAB> iqr.
+# Measured by tools/qa/emit_cost_check.py --accept: the median of 5 runs, with its interquartile range.
+# emit_cost_check.py --check reds when an emitter exceeds its accepted duration by 3x, after the control
+# (the same files read from the same tree) scales the budget in either direction.
+index emission	3.85	1095	0.02
+control	0.416	0	0.002
+# accepted on / (ext4) at tree b8749636
