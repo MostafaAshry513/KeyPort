@@ -124,7 +124,52 @@ stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }
 land() { adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; }
 port() { adb shell settings put system user_rotation 0; sleep 3; }
 stlnr() { local v=""; for i in 1 2 3; do v=$(stln "$1"); [ -n "$v" ] && break; sleep 1; done; echo "$v"; }
-tapup() { adb shell input tap 400 600; sleep 2; }
+# THE WARMUP TAP IS DERIVED FROM THE EDITOR'S OWN RECTANGLE, NOT A LITERAL. 400,600 was a fixed point with nothing behind
+# it: on 32402453 the app logged file.open name=pct.md seven seconds before a chord row typed into it and reported that the
+# editor had refused the keys, so three rows measured a document that was never this script's fixture. WHICH ACTION OPENED
+# pct.md IS NOT ESTABLISHED, and this comment does not claim one: the box's own dump puts 400,600 outside the pct.md row it
+# quoted ([237,551][352,599]), so either the tree moved between the dump and the tap or the tap hit another row. The patch
+# does not need to know. A point that is not derived from the editor's own bounds can land in the tree, a popup or the
+# palette, and the answer is to stop guessing - the same fault as the terminal taps in gap_rows.sh
+# (todo-01MAMYTVMW6YSM8Q89JE0ZG4DW), where a literal 1200,700 is off-screen on a 1080-wide display.
+edmid() { # dump name -> "x y w h" for the middle of the editor node; rc 2 when the node is too small, 1 when there is none
+  texts "$1" >/dev/null 2>&1
+  python3 - "$OUT/$1.xml" <<'PYR'
+import sys, re
+try:
+    x = open(sys.argv[1], errors='ignore').read()
+except OSError:
+    raise SystemExit(1)
+for m in re.finditer(r'<node(?:[^>"\']|"[^"]*"|\'[^\']*\')*>', x):
+    n = m.group(0)
+    if 'CodeEditor' not in n:
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if not b:
+        raise SystemExit(1)
+    x0, y0, x1, y1 = map(int, b.groups())
+    w, h = x1 - x0, y1 - y0
+    if w < 200 or h < 200:   # a clipped or one-pixel node is not a place to tap
+        raise SystemExit(2)
+    print(x0 + w // 2, y0 + h // 2, w, h)
+    raise SystemExit(0)
+raise SystemExit(1)
+PYR
+}
+tapup() { # taps the middle of the editor's own rectangle; TAPUP_OK=1 only when that rectangle was there and usable
+  local pt rc
+  TAPUP_OK=0; TAPUP_WHY=""; TAPUP_AT=""
+  pt=$(edmid tup); rc=$?
+  case "$rc" in
+    0) ;;
+    2) TAPUP_WHY="the editor node in tup.xml is smaller than 200x200 px, so it is a clipped or partial node and not a place to tap"; return 1 ;;
+    *) TAPUP_WHY="no CodeEditor node was in the dump (tup.xml), so there is no rectangle to tap in the middle of"; return 1 ;;
+  esac
+  set -- $pt
+  adb shell input tap "$1" "$2" >/dev/null 2>&1; sleep 2
+  TAPUP_OK=1; TAPUP_AT="$1,$2 (editor ${3}x${4} at $(($1 - ${3} / 2)),$(($2 - ${4} / 2)))"
+  return 0
+}
 adot()  { adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; }   # "A." (capital: class A is defined)
 # THE TRIGGER IS READ BACK FROM THE EDITOR, NOT ASSUMED. adot sends Shift+A then period, and a keystroke dropped on a busy
 # frame leaves a buffer the row then judges as if a dot had been typed - every row here is about what a dot offers. trig
@@ -187,7 +232,8 @@ mfp_why() {
 # warmup: the completion rows that used to run first live in completion_ime_rows.sh. Tap into the editor so
 # focus and caret are set (the first keystroke after opening a file can be dropped) and the IME is up: every
 # row below is a FLIPPED-popup row and only flips with the soft keyboard showing.
-tapup; sleep 1
+TAPWHY=""; tapup || TAPWHY="the warmup tap could not be placed, so nothing below it has an editor to type into: $TAPUP_WHY; "
+sleep 1
 # THE FIXTURE IS PROVED BEFORE THE TWO ROWS THAT ASSUME IT. ACCEPT-ESC-FLIP and ACCEPT-TAB-FLIP take the editor for
 # granted and read a popup out of it; with no project open or the wrong tab in front they red on a screen that was never
 # sp.py. sp.py is Python, so the status line naming Python is the proof, and a tree row cannot produce it.
@@ -201,7 +247,7 @@ grep -q 'text="Python' "$OUT/mf-open.xml" 2>/dev/null || MFWHY="sp.py is not the
 # the sp.py it pushed: a stray python tab in front would satisfy the grammar and answer a question about a document that
 # does not hold this script's fixture. The tab or tree row naming sp.py is the other half.
 [ -n "$MFWHY" ] || grep -q 'text="sp\.py"' "$OUT/mf-open.xml" 2>/dev/null || MFWHY="the status line names Python, but no tab or tree node on this screen names sp.py (mf-open.xml): the document in front cannot be shown to be the .py fixture this script pushes, so a dot typed here is a dot in some other buffer"
-MFWHY="$TPWHY$MFWHY"
+MFWHY="$TAPWHY$TPWHY$MFWHY"
 # ACCEPT-ESC-FLIP: the Esc accept-guard through the FLIPPED popup (EOF, with the IME and any open popup READ before
 # the chord and quoted in the cell, not assumed): Esc closes the popup,
 # the A. line is untouched, caret unchanged (Col 3); Enter after is a plain newline.
