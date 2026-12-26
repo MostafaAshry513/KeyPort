@@ -122,7 +122,7 @@ class S11PureTest {
         val src = java.io.File("src/main/jniLibs/x86_64/libbusybox.so")
         val dir = java.nio.file.Files.createTempDirectory("kp11").toFile()
         val bb = java.io.File(dir, "libbusybox.so"); src.copyTo(bb); bb.setExecutable(true)
-        org.junit.Assume.assumeTrue(runCatching { ProcessBuilder(bb.path, "--help").start().waitFor() >= 0 }.getOrDefault(false))
+        org.junit.Assume.assumeTrue(BusyBoxProbe.runs(bb))
         val apps = java.io.File(dir, "bin")
         val a = LocalShell.installApplets(bb.path, apps)!!
         val marker = java.io.File(apps, "marker").also { it.writeText("x") }

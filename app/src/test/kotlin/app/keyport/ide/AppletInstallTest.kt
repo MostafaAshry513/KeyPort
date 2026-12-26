@@ -48,7 +48,7 @@ class AppletInstallTest {
         assertTrue("the shipped busybox is missing", src.exists() && src.length() > 500_000)
         val dir = java.nio.file.Files.createTempDirectory("kp").toFile()
         val bb = java.io.File(dir, "libbusybox.so"); src.copyTo(bb); bb.setExecutable(true)
-        val ok = runCatching { ProcessBuilder(bb.path, "--help").start().waitFor() >= 0 }.getOrDefault(false)
+        val ok = BusyBoxProbe.runs(bb)
         assumeTrue("this host cannot run the bundled busybox", ok)
         return bb
     }

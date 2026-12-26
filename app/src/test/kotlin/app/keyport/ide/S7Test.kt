@@ -110,7 +110,7 @@ class S7Test {
         assertTrue(java.io.File("src/main/jniLibs/arm64-v8a/libbusybox.so").length() > 500_000)
         val dir = java.nio.file.Files.createTempDirectory("kp").toFile()
         val bb = java.io.File(dir, "libbusybox.so"); src.copyTo(bb); bb.setExecutable(true)
-        assumeTrue("host cannot run it", runCatching { ProcessBuilder(bb.path, "--help").start().waitFor() >= 0 }.getOrDefault(false))
+        assumeTrue("host cannot run it", BusyBoxProbe.runs(bb))
         val applets = java.io.File(dir, "bin")
         val run = LocalShell.installApplets(bb.path, applets)
         assertEquals(java.io.File(applets, "busybox").path, run)
