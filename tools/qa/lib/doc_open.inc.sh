@@ -14,8 +14,10 @@
 #   2. The Ctrl+P palette is not an open idiom for a fresh install. It lists the project's files; with no folder open it
 #      has nothing to list. A row that relies on it is measuring the welcome tab and calling it a product failure.
 #
-# WHAT A CALLER GETS. doc_open_file pushes a fixture under /sdcard/Download, grants the appop, starts the document with
-# the read grant and an explicit component, and waits for the tab to appear in a certified dump. It returns 0 with the
+# WHAT A CALLER GETS. doc_open_file opens a fixture that is ALREADY under /sdcard/Download - it does not push one, and
+# this header said it did until 2026-12-26, which is why term_band_rows opened a file nobody had planted and abstained
+# seven rows on it. The caller plants the fixture; this file grants the appop, starts the document with the read grant
+# and an explicit component, and waits for the tab to appear in a certified dump. It returns 0 with the
 # dump's text on stdout, or 1 with DOC_OPEN_WHY set - never a silent success, because "the file is open" is the premise
 # every row in these files rests on and a premise that fails quietly turns into a product verdict.
 #
@@ -36,7 +38,9 @@ doc_uri() { # name-under-Download -> content URI
   printf 'content://com.android.externalstorage.documents/document/primary%%3ADownload%%2F%s' "$1"
 }
 
-# Push a fixture and open it. Returns 0 when a certified dump shows the tab, 1 with DOC_OPEN_WHY otherwise.
+# Open a fixture that the caller has already put under /sdcard/Download. Returns 0 when a certified dump shows the tab,
+# 1 with DOC_OPEN_WHY otherwise - and the two reasons it can give are "not on the device" (the caller's planting) and
+# "never appeared in a dump" (the app's side), which are different facts about different things.
 # Write the current reason where a caller that captured stdout can still find it.
 doc_open_note() { printf '%s' "${DOC_OPEN_WHY:-}" > "$(doc_open_reason_file)" 2>/dev/null || true; }
 

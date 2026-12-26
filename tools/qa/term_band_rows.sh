@@ -62,14 +62,27 @@ adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
 sleep 2
 adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
-# doc_open_file pushes its own fixture, grants the appop and opens it; the marker is then typed into the editor, so the
-# dump has a text node that can only come from the document being on screen.
-# THE PREMISE IS CHECKED, NOT SWALLOWED. doc_open_file's own contract says a failed premise must never become a product
-# verdict - it returns 1 with DOC_OPEN_WHY set for exactly this - and this row used to discard that with `|| true`. Every
-# band row below either reads the layout line or looks for the marker typed into the editor, so a document that never
-# opened turns into "the terminal still owns the column" about a screen the app was never on.
-if ! doc_open_file kp_band.txt; then
-  BAND_WHY="the document these rows need never opened (${DOC_OPEN_WHY:-doc_open_file gave no reason}), so the editor beside the band was never on screen and no row here can judge the layout"
+# THE FIXTURE IS PLANTED HERE, BECAUSE doc_open_file DOES NOT PLANT IT. Its header said it pushed a fixture under
+# /sdcard/Download and its body only tests that one is there, so this driver opened a file it never put on the device: on
+# 2026-12-26 all seven band rows abstained with "the fixture /sdcard/Download/kp_band.txt is not on the device, so there
+# is nothing to open" - a sentence that reads like a fact about the product and is a fact about this script. Every other
+# opener in this tree pushes what it opens (qa_touch, r15a_rows, preview_scale, doc_intent_rows, anr_stall_cell); this
+# was the one that did not.
+# THE FIXTURE CARRIES NO MARKER. The rows type 'bandmark' into the editor, and a dump that finds it has to have got it
+# from the keystrokes rather than from the file - so the file holds lines and nothing else.
+BAND_FIX=/tmp/kp_band.txt
+{ for i in $(seq 1 40); do echo "band line $i"; done; } > "$BAND_FIX"
+# THE TWO FAILURES ARE TWO FACTS AND THE CELL SAYS WHICH. A fixture that never reached the device is this script's
+# premise missing; a fixture that is there and a document that never opened is the app not reaching the editor. The rows
+# abstain either way - doc_open_file's contract says a failed premise must never become a product verdict - and a reader
+# can tell from the cell which of the two to go and fix.
+BAND_WHY=""
+if ! $ADB push "$BAND_FIX" /sdcard/Download/kp_band.txt > "$OUT/band-push.txt" 2>&1; then
+  BAND_WHY="the fixture was never planted: pushing $BAND_FIX to /sdcard/Download/kp_band.txt failed ($(tail -1 "$OUT/band-push.txt" 2>/dev/null)), so there was nothing to open and no row here measured the band"
+elif ! doc_open_file kp_band.txt; then
+  BAND_WHY="the fixture is on the device and the document never opened (${DOC_OPEN_WHY:-doc_open_file gave no reason}), so the editor beside the band was never on screen and no row here can judge the layout"
+fi
+if [ -n "$BAND_WHY" ]; then
   for id in TERM-BAND-GEOMETRY TERM-BAND-EDITOR TERM-BAND-STATUS TERM-BAND-DEBUGKEY TERM-BAND-DEBUGKEY-FULL TERM-BAND-FULL TERM-BAND-IME TERM-BAND-DRAWER; do
     resn "$id" "the terminal band in landscape" "$BAND_WHY"
   done
