@@ -749,7 +749,7 @@ esctap_ok() { # tapped(=/=yes)  status-line -> nosignal | 1 | 0
 }
 ESV=$(esctap_ok "$TAPG" "$LA")
 if [ "$ESV" = nosignal ]; then
-  resn ACCEPT-ESC-TAP "popup open -> Esc: popup closed, then the tab strip is tappable and the editor still responds" "the tab-strip tap did not land (tapped=no: no node matching '^ *(● )?sp.py$' in the dump), so 'the editor still responds' was never measured - a tap that missed is not a stuck overlay (status read anyway: '$LA')"
+  resn ACCEPT-ESC-TAP "popup open -> Esc: popup closed, then the tab strip is tappable and the editor still responds" "" "the tab-strip tap did not land (tapped=no: no node matching '^ *(● )?sp.py$' in the dump), so 'the editor still responds' was never measured - a tap that missed is not a stuck overlay (status read anyway: '$LA'); see esctap-closed.png"
 else
   res ACCEPT-ESC-TAP "popup open -> Esc: popup closed (esctap-closed.png) -> tap the sp.py tab strip right after (tapped=$TAPG): editor still responds (status '$LA', expect a Ln/Col read), no stuck overlay" "$ESV" "see esctap-closed.png"
 fi
