@@ -207,7 +207,7 @@ fresh clear
 fgapp() {
   local i p
   for i in $(seq 1 12); do
-    tapt anr1 'Wait|Close app|OK' >/dev/null 2>&1 || true
+    tapt anr1 '^Wait$|^OK$' >/dev/null 2>&1 || true
     adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1
     sleep 2
     texts pre0 >/dev/null 2>&1

@@ -77,7 +77,7 @@ adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sle
 { adb shell wm size; adb shell wm density; } > "$OUT/geometry.txt" 2>&1
 grep -q 'Override size: 2400x1080' "$OUT/geometry.txt" || { echo "geometry not applied: $OUT/geometry.txt does not carry Override size: 2400x1080" >&2; exit 3; }
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 '^Wait$|^OK$' || break; done; adb shell input keyevent 3; sleep 2
 
 # helpers (keycodes: [ 71, ] 72, Home 122, End 123, Tab 61, Esc 111)
 foldk()   { adb shell input keycombination $CTRL $SHIFT 71; sleep 1; }       # Ctrl+Shift+[

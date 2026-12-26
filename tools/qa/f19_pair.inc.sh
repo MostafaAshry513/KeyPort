@@ -95,7 +95,7 @@ openfix() { # file  expected-state  dump-suffix
   local st; st=$(EOLSTATE "$OUT/e19f$3.xml")
   if [ "$st" != "$2" ]; then
     r=1
-    tapt "anr$3" 'Wait|Close app' >/dev/null 2>&1 || true
+    tapt "anr$3" '^Wait$|^OK$' >/dev/null 2>&1 || true
     adb shell am force-stop com.google.android.documentsui >/dev/null 2>&1 || true
     sleep 2
     saf_open "$1" 4; tap_editor "e19tap${3}r" || echo "  $EDITOR_TAP_WHY" >&2; sleep 1

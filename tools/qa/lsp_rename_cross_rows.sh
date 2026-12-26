@@ -506,7 +506,7 @@ $ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL |
 $ADB shell settings put global window_animation_scale 0; $ADB shell settings put global transition_animation_scale 0; $ADB shell settings put global animator_duration_scale 0
 COLD=0
 fresh || COLD=1
-for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
+for i in 1 2 3; do tapt anr0 '^Wait$|^OK$' || break; done
 
 # THE ALL-FILES GRANT, AS SETUP, AND READ BACK BEFORE A KEY IS SENT. `fresh` starts the app on a cleared profile, which
 # revokes MANAGE_EXTERNAL_STORAGE; on a build without it the app opens Settings' "All files access" page instead of the

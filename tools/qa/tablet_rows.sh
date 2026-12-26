@@ -113,7 +113,7 @@ printf 'def one():\n    return 1\n\ndef two():\n    return 2\n\nclass A:\n    de
 for i in $(seq 1 30); do echo "# line $i" >> /tmp/lt.py; done
 adb push /tmp/lt.py $D/lt.py >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$D/lt.py >/dev/null 2>&1
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 15; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 15; for i in 1 2 3; do tapt anr0 '^Wait$|^OK$' || break; done
 # the app must be in front before any key: no HOME here
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
 GRANT=0; GSEEN=
@@ -153,7 +153,7 @@ fi
 adb shell wm size 1600x2560 >/dev/null 2>&1; adb shell wm density 240 >/dev/null 2>&1; sleep 4
 adb shell am force-stop $PKG; sleep 1
 geo tablet
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; for i in 1 2 3; do tapt anr1 'Wait|Close app|OK' || break; done
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; for i in 1 2 3; do tapt anr1 '^Wait$|^OK$' || break; done
 openf || { safopen; openf; }
 sleep 2; shot 400-tablet-editor; C1=$(stcount s400)
 want_open; sleep 2; shot 401-tablet-tree; C2=$(stcount s401)
@@ -186,7 +186,7 @@ resm R15TAB-LAYOUT "tablet width: the editor keeps most of the width beside a do
 adb shell wm size 1080x1100 >/dev/null 2>&1; adb shell wm density 420 >/dev/null 2>&1; sleep 4
 adb shell am force-stop $PKG; sleep 1
 geo split-like
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; for i in 1 2 3; do tapt anr2 'Wait|Close app|OK' || break; done
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; for i in 1 2 3; do tapt anr2 '^Wait$|^OK$' || break; done
 openf || { safopen; openf; }
 sleep 2; shot 410-short-editor; C4=$(stcount s410); L3=$(lastlay); layres short-editor
 want_open; sleep 2; shot 411-short-tree; C5=$(stcount s411); layres short-tree
@@ -209,7 +209,7 @@ resm R15SHORT-LAYOUT "short window: menu bar and tab strip readable without eati
 adb shell wm size 2400x1080 >/dev/null 2>&1; adb shell wm density 420 >/dev/null 2>&1; sleep 4
 adb shell am force-stop $PKG; sleep 1
 geo landscape-914x411
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; for i in 1 2 3; do tapt anr3 'Wait|Close app|OK' || break; done
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; for i in 1 2 3; do tapt anr3 '^Wait$|^OK$' || break; done
 openf || { safopen; openf; }
 # The sidebar must be CLOSED here: docked at 914dp it takes 914*0.28 = 255dp, the editor column drops to 613dp and
 # the row overflows by design, which would hide the very band this frame exists to catch. Closed, the cap is

@@ -88,7 +88,7 @@ tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   local ok=1 secs=0
-  for i in $(seq 1 30); do secs=$i; sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && { ok=0; break; }; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done
+  for i in $(seq 1 30); do secs=$i; sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && { ok=0; break; }; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr '^Wait$|^OK$'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done
   sleep 1
   # THE LINE THE BOOT VERDICT RESTS ON IS READ FROM THE ARTIFACT, not from the loop variable: a wait that broke on a
   # dump it then overwrote would be certifying a screen it no longer holds.
@@ -276,7 +276,7 @@ rfile() { palcmd "File: New File"; sleep 2
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 '^Wait$|^OK$' || break; done; adb shell input keyevent 3; sleep 2
 
 SSHOK=1; TSBIN=""
 if anywant "$TS_TAGS $GO_TAGS"; then

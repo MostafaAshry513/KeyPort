@@ -102,7 +102,7 @@ $ADB shell settings put global window_animation_scale 0; $ADB shell settings put
 # picker's absence as the product's answer, which is the shape every NO-SIGNAL here is meant to avoid.
 COLD=0
 fresh || COLD=1
-for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
+for i in 1 2 3; do tapt anr0 '^Wait$|^OK$' || break; done
 
 # ---- the folder, through the picker, exactly as the other local rows do it ----
 OPENED=0
