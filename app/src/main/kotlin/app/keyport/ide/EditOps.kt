@@ -122,6 +122,32 @@ object EditOps {
         ed.setSelectionRegion(a + n, 0, b + n, ed.len(b + n))
     }
 
+    /**
+     * Copy the selected text immediately after itself, keep the copy selected, and leave the whole edit as one undo
+     * step. With no selection there is no text to copy, so this returns false and changes nothing.
+     */
+    fun duplicateSelection(ed: CodeEditor): Boolean {
+        val c = ed.cursor
+        if (!c.isSelected) return false
+        val t = ed.text
+        val a = c.left
+        val b = c.right
+        val copy = t.substring(a, b)
+        if (copy.isEmpty()) return false
+        val insertAt = t.indexer.getCharPosition(b)
+        t.beginBatchEdit()
+        try {
+            t.insert(insertAt.line, insertAt.column, copy)
+        } finally {
+            t.endBatchEdit()
+        }
+        val start = t.indexer.getCharPosition(b)
+        val end = t.indexer.getCharPosition(b + copy.length)
+        ed.setSelectionRegion(start.line, start.column, end.line, end.column)
+        ed.ensureSelectionVisible()
+        return true
+    }
+
     /** Shift+Alt+Up: copy the line(s) above, caret stays on the upper copy. */
     fun duplicateUp(ed: CodeEditor) {
         val (a, b) = ed.range()
