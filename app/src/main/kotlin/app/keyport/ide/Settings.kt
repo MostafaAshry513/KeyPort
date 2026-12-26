@@ -434,7 +434,7 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
         )
 
         val EDITOR_SCOPED: Set<String> = setOf(
-            "edit.selectNext", "edit.selectLine", "edit.toggleComment", "edit.deleteLine", "edit.duplicateLine",
+            "edit.selectNext", "edit.selectLine", "edit.toggleComment", "edit.toggleBlockComment", "edit.deleteLine", "edit.duplicateLine",
             "edit.moveLineUp", "edit.moveLineDown", "edit.redo", "edit.indent", "edit.outdent", "find.replace",
             // UNDO, CUT, COPY, PASTE AND SELECT-ALL ARE BUFFER COMMANDS. They act on a caret and a selection, and a pane
             // has neither, so running them from the panel or the tree would silently edit or overwrite a document the
@@ -462,7 +462,7 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
             "ctrl+shift+f" to "search.project", "ctrl+g" to "goto.line", "ctrl+z" to "edit.undo", "ctrl+shift+z" to "edit.redo",
             "ctrl+y" to "edit.redo", "ctrl+x" to "edit.cut", "ctrl+c" to "edit.copy", "ctrl+v" to "edit.paste",
             "ctrl+a" to "edit.selectAll", "ctrl+d" to "edit.selectNext", "ctrl+l" to "edit.selectLine",
-            "ctrl+/" to "edit.toggleComment", "ctrl+shift+k" to "edit.deleteLine",
+            "ctrl+/" to "edit.toggleComment", "shift+alt+a" to "edit.toggleBlockComment", "ctrl+shift+k" to "edit.deleteLine",
             "ctrl+shift+d" to "edit.duplicateLine", "alt+up" to "edit.moveLineUp",
             "alt+down" to "edit.moveLineDown", "tab" to "edit.indent", "shift+tab" to "edit.outdent",
             "ctrl+b" to "view.toggleSidebar", "ctrl+`" to "view.toggleTerminal",

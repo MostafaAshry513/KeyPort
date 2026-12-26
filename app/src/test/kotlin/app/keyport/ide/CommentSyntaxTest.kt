@@ -21,6 +21,20 @@ class CommentSyntaxTest {
         assertEquals("/*" to "*/", CommentSyntax.block("source.css"))
     }
 
+    @Test fun theCFamilyAndSqlGetTheSlashStarBlock() {
+        for (scope in listOf(
+            "source.kotlin", "source.java", "source.js", "source.js.jsx", "source.ts", "source.tsx",
+            "source.c", "source.cpp", "source.go", "source.rust", "source.sql",
+        )) assertEquals(scope, "/*" to "*/", CommentSyntax.block(scope))
+    }
+
+    @Test fun aLanguageWithoutABlockCommentPointsAtTheLineChord() {
+        assertEquals("This language has no block comment; Ctrl+/ comments lines", CommentSyntax.noBlockComment("source.python"))
+        assertEquals("This language has no block comment; Ctrl+/ comments lines", CommentSyntax.noBlockComment("source.shell"))
+        assertEquals("JSON has no comments", CommentSyntax.noBlockComment("source.json"))
+        assertEquals("This file has no language, so there is no block comment to add", CommentSyntax.noBlockComment(null))
+    }
+
     @Test fun theLineCommentLanguagesAreUnchanged() {
         assertEquals("# ", CommentSyntax.linePrefix("source.python"))
         assertEquals("# ", CommentSyntax.linePrefix("source.yaml"))

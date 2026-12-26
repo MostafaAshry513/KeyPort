@@ -49,6 +49,15 @@ object EditOps {
     }
 
     /**
+     * The dedicated block-comment command (Shift+Alt+A). Ctrl+/ still prefers a line prefix where the language has one,
+     * so this is the only route to `/* */` in a C-family file and to `<!-- -->` in HTML, XML and Markdown.
+     */
+    fun toggleBlockComment(ed: CodeEditor, scope: String?): Boolean {
+        val b = CommentSyntax.block(scope) ?: return false
+        return toggleBlock(ed, b.first, b.second)
+    }
+
+    /**
      * Wraps the selected lines in block delimiters, or takes them out when they are already wrapped. One undo step.
      *
      * A SELECTION THAT IS ONLY HALF WRAPPED GOES ONE WAY AND ONLY ONE WAY: it becomes fully wrapped. The two ends are
