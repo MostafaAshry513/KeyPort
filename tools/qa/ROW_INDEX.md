@@ -470,21 +470,21 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F01-WELCOME-CLOSE | run_f01_f22.sh | 881 | manual | - | FRESH_RC (proximity) | - |
 | F01-WELCOME-CLOSE | run_f01_f22.sh | 883 | asserting | - | FRESH_RC (proximity) | - |
 | F03 | run_f01_f22.sh | 2390 | asserting | - | - | F03 |
-| F03-RESTART-CTL | folder_open_rows.sh | 871 | control | - | WSET_F (proximity) | F03 |
-| F03-RESTART-WELCOME-DOOR | folder_open_rows.sh | 831 | manual | - | - | F03 |
-| F03-RESTART-WELCOME-DOOR | folder_open_rows.sh | 833 | asserting | - | - | F03 |
-| F03-RESTART-WELCOME-NEVER | folder_open_rows.sh | 853 | manual | - | WSET_F | F03 |
-| F03-RESTART-WELCOME-NEVER | folder_open_rows.sh | 855 | asserting | - | WSET_F | F03 |
-| F03-TREE-KB-CTL | folder_open_rows.sh | 767 | control | - | - | F03 |
-| F03-TREE-KB-ENTER | folder_open_rows.sh | 632 | manual | - | IA (proximity) | F03 |
-| F03-TREE-KB-ENTER | folder_open_rows.sh | 635 | asserting | - | IA | F03 |
-| F03-TREE-KB-EXPAND | folder_open_rows.sh | 678 | manual | - | - | F03 |
-| F03-TREE-KB-EXPAND | folder_open_rows.sh | 681 | asserting | - | - | F03 |
-| F03-TREE-KB-FOCUS | folder_open_rows.sh | 577 | asserting | - | - | F03 |
-| F03-TREE-KB-HIDE | folder_open_rows.sh | 706 | asserting | - | - | F03 |
-| F03-TREE-KB-MOVE | folder_open_rows.sh | 605 | manual | - | - | F03 |
-| F03-TREE-KB-MOVE | folder_open_rows.sh | 608 | asserting | - | - | F03 |
-| F03-TREE-KB-SHOW | folder_open_rows.sh | 554 | asserting | - | - | F03 |
+| F03-RESTART-CTL | folder_open_rows.sh | 876 | control | - | WSET_F (proximity) | F03 |
+| F03-RESTART-WELCOME-DOOR | folder_open_rows.sh | 836 | manual | - | - | F03 |
+| F03-RESTART-WELCOME-DOOR | folder_open_rows.sh | 838 | asserting | - | - | F03 |
+| F03-RESTART-WELCOME-NEVER | folder_open_rows.sh | 858 | manual | - | WSET_F | F03 |
+| F03-RESTART-WELCOME-NEVER | folder_open_rows.sh | 860 | asserting | - | WSET_F | F03 |
+| F03-TREE-KB-CTL | folder_open_rows.sh | 772 | control | - | - | F03 |
+| F03-TREE-KB-ENTER | folder_open_rows.sh | 637 | manual | - | IA (proximity) | F03 |
+| F03-TREE-KB-ENTER | folder_open_rows.sh | 640 | asserting | - | IA | F03 |
+| F03-TREE-KB-EXPAND | folder_open_rows.sh | 683 | manual | - | - | F03 |
+| F03-TREE-KB-EXPAND | folder_open_rows.sh | 686 | asserting | - | - | F03 |
+| F03-TREE-KB-FOCUS | folder_open_rows.sh | 582 | asserting | - | - | F03 |
+| F03-TREE-KB-HIDE | folder_open_rows.sh | 711 | asserting | - | - | F03 |
+| F03-TREE-KB-MOVE | folder_open_rows.sh | 610 | manual | - | - | F03 |
+| F03-TREE-KB-MOVE | folder_open_rows.sh | 613 | asserting | - | - | F03 |
+| F03-TREE-KB-SHOW | folder_open_rows.sh | 559 | asserting | - | - | F03 |
 | F04-FIND | run_f01_f22.sh | 1955 | asserting | - | - | F04 |
 | F04-FIND-REQUERY | run_f01_f22.sh | 987 | manual | - | RQB1 | - |
 | F04-FIND-REQUERY | run_f01_f22.sh | 989 | asserting | - | RQB2 | - |
@@ -771,20 +771,20 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | FIXTURE | r11a_partial_rows.sh | 161 | asserting | - | - | - |
 | FIXTURE2 | r11a_hunk_rows.sh | 468 | asserting | - | - | - |
 | FIXTURE3 | r11a_hunk_rows.sh | 416 | asserting | - | - | - |
-| FO-FILE | folder_open_rows.sh | 334 | manual | - | WELCOME_UP | F03 |
-| FO-FILE | folder_open_rows.sh | 344 | manual | - | WELCOME_LEFT | F03 |
-| FO-FILE | folder_open_rows.sh | 353 | manual | - | WELCOME_LEFT (proximity) | F03 |
-| FO-FILE | folder_open_rows.sh | 391 | asserting | - | - | F03 |
-| FO-FILE | folder_open_rows.sh | 399 | asserting | - | - | F03 |
-| FO-FILE | folder_open_rows.sh | 402 | manual | - | - | F03 |
-| FO-FILE | folder_open_rows.sh | 411 | manual | - | - | F03 |
-| FO-OPEN | folder_open_rows.sh | 333 | manual | - | WELCOME_UP | F03 |
-| FO-OPEN | folder_open_rows.sh | 342 | asserting | - | WELCOME_LEFT | F03 |
-| FO-OPEN | folder_open_rows.sh | 352 | manual | - | WELCOME_LEFT (proximity) | F03 |
-| FO-OPEN | folder_open_rows.sh | 371 | manual | - | - | F03 |
-| FO-OPEN | folder_open_rows.sh | 373 | asserting | - | - | F03 |
-| FO-OPEN | folder_open_rows.sh | 410 | manual | - | - | F03 |
-| FO-OPEN-CTL | folder_open_rows.sh | 424 | control | - | - | F03 |
+| FO-FILE | folder_open_rows.sh | 339 | manual | - | WELCOME_UP | F03 |
+| FO-FILE | folder_open_rows.sh | 349 | manual | - | WELCOME_LEFT | F03 |
+| FO-FILE | folder_open_rows.sh | 358 | manual | - | WELCOME_LEFT (proximity) | F03 |
+| FO-FILE | folder_open_rows.sh | 396 | asserting | - | - | F03 |
+| FO-FILE | folder_open_rows.sh | 404 | asserting | - | - | F03 |
+| FO-FILE | folder_open_rows.sh | 407 | manual | - | - | F03 |
+| FO-FILE | folder_open_rows.sh | 416 | manual | - | - | F03 |
+| FO-OPEN | folder_open_rows.sh | 338 | manual | - | WELCOME_UP | F03 |
+| FO-OPEN | folder_open_rows.sh | 347 | asserting | - | WELCOME_LEFT | F03 |
+| FO-OPEN | folder_open_rows.sh | 357 | manual | - | WELCOME_LEFT (proximity) | F03 |
+| FO-OPEN | folder_open_rows.sh | 376 | manual | - | - | F03 |
+| FO-OPEN | folder_open_rows.sh | 378 | asserting | - | - | F03 |
+| FO-OPEN | folder_open_rows.sh | 415 | manual | - | - | F03 |
+| FO-OPEN-CTL | folder_open_rows.sh | 429 | control | - | - | F03 |
 | FOCUSCTL | r06_focus_rows.sh | 182 | control | - | FOCUS_OFF | - |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 100 | manual | - | AFG | - |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 106 | asserting | - | AFG | - |

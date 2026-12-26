@@ -328,10 +328,15 @@ app_start
 # cannot tell "the open took the page down" from "there was no page", and a build that never showed the page would pass
 # the assertion below by having nothing to clear.
 WELCOME_UP=$(grep -o "Don.t show this again" "$OUT/boot.xml" 2>/dev/null | wc -l); WELCOME_UP=${WELCOME_UP:-0}
+# THE FEATURE COLUMN CARRIES THE FEATURE, AND THE REASON GOES IN THE EVIDENCE COLUMN. Five calls in this block passed a
+# reason as the feature text with the dump name alone as the evidence: the ledger then reads "| FO-OPEN | the explorer
+# never came on screen ... | MANUAL | fo-open.xml |", so a reader sees a reason where the row's subject should be and a
+# file name where the reason should be. The reason was never lost - it was in the wrong column - which is why nothing
+# red'd, and it is the same shape as the sites that put a sentence in the status slot.
 if [ "$WELCOME_UP" -eq 0 ]; then
   WELCOME_WHY="NO-SIGNAL: the app's first screen did not carry the Welcome page ('Don't show this again' nodes in boot.xml: 0), so whether the folder open takes that page down was not measured"
-  resn FO-OPEN "$WELCOME_WHY" 0 "boot.xml"
-  resn FO-FILE "not run: $WELCOME_WHY" 0 "boot.xml"
+  resn FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project, and the open takes the Welcome page down with it" 0 "$WELCOME_WHY; evidence: boot.xml"
+  resn FO-FILE "the tree row for a.py opens it in the editor with the fixture's own bytes" 0 "not run: $WELCOME_WHY; evidence: boot.xml"
 elif saf_pick_folder; then
   sleep 3; dump fo-open >/dev/null
   # THE PAGE STILL BEING THERE IS A FAIL, NOT A MISSING STATE. The open was accepted - the picker finished on the folder -
@@ -341,7 +346,7 @@ elif saf_pick_folder; then
   if [ "$WELCOME_LEFT" -gt 0 ]; then
     res FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project: the picker finished on ${FOLDER} and the app came back, but its own window still carries the Welcome page ('Don't show this again' nodes: $WELCOME_LEFT), so the open did not take the page down" 0 \
       "boot.xml (the page before the chord), fo-open.xml (the page after it), picker-done.xml; picker state before the chord: $PICKER_STATE"
-    resn FO-FILE "not run: the Welcome page was still on screen after the folder open, so no tree was there to open a.py from" 0 "fo-open.xml"
+    resn FO-FILE "the tree row for a.py opens it in the editor with the fixture's own bytes" 0 "not run: the Welcome page was still on screen after the folder open, so no tree was there to open a.py from; evidence: fo-open.xml"
     # (the picker's own state is named in FO-OPEN's evidence below)
     shot fo-open
   elif ! tree_up fo-open; then
@@ -349,8 +354,8 @@ elif saf_pick_folder; then
     # behind a shut drawer and this row cannot see it. Naming it is the difference between "nothing measured" and "the
     # product lost the folder".
     TREE_WHY="the explorer never came on screen after the picker (4 Ctrl+B presses; fo-open.xml carries no sidebar header, so it was a shut drawer and not an empty project), so whether the chosen folder became the project was not measured; the app named $(panel_named "$OUT/logcat-full.txt") when its window last took focus, so the section it was on is named rather than inferred from the rail"
-    resn FO-OPEN "$TREE_WHY" 0 "fo-open.xml"
-    resn FO-FILE "not run: $TREE_WHY" 0 "fo-open.xml"
+    resn FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project, and the open takes the Welcome page down with it" 0 "$TREE_WHY; evidence: fo-open.xml"
+    resn FO-FILE "the tree row for a.py opens it in the editor with the fixture's own bytes" 0 "not run: $TREE_WHY; evidence: fo-open.xml"
     shot fo-open
   else
   shot fo-open
