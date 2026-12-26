@@ -347,7 +347,11 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
             // The minimum is about the space above, not the list height: flip whenever the whole list
             // fits above, or at least two rows do. Judging by list height un-flips a narrowed 1-item
             // list on the re-anchor call and the window dies in the empty-rect guard below (QA).
-            if (avail >= curH || avail >= dp * 96) {
+            // TWO ROWS, COUNTED IN ROWS. This floor was dp * 96, which is a fixed dp and not the editor's own row: with
+            // the keyboard up in landscape the rows are ~48px while dp * 96 is ~264px, so the gate demanded five and a
+            // half rows where its own comment says two, refused a flip that had room, and left restY negative - measured
+            // as a completion window shown with h=-24 (invisible, showing=true) on run 51905569094.
+            if (avail >= curH || avail >= rowHeight * 2) {
                 flippedAbove = true;
                 restY = maxH;
                 panelY = aboveY - winH;
@@ -389,7 +393,10 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
         float edgeInset = dp * 4;
         panelX = Math.max(edgeInset, Math.min(panelX, editor.getWidth() - width - edgeInset));
         boolean clamped = (int) panelX != rawPanelX;
-        setMaxHeight((int) restY);
+        // THE SPACE BELOW CAN BE NEGATIVE AND IS NOT A HEIGHT. With the caret on the last fully visible row, panelY
+        // lands half a row past the editor's bottom, so restY is -rowHeight/2; that number went into setMaxHeight and
+        // then into setSize, and a window with a negative height is on screen and invisible while isShowing() is true.
+        setMaxHeight(Math.max(0, (int) restY));
         // The clamp above is the whole point of this branch, so the app states the geometry it produced: the
         // ACCEPT-SIDE-RIGHT row reads the last popup-pos line out of logcat and asserts that the unclamped
         // right edge would have crossed the editor and that the clamped one sits exactly one inset inside it.
@@ -917,7 +924,8 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
                 return;
             }
             updateCompletionWindowPosition();
-            setSize(getWidth(), (int) Math.min(newHeight, maxHeight));
+            // A LIST NEVER ASKS FOR A NEGATIVE HEIGHT: maxHeight is space, and space cannot be less than none.
+            setSize(getWidth(), Math.max(0, (int) Math.min(newHeight, maxHeight)));
             if (flippedAbove) {
                 // The flip anchors the window by its height, but the final height only lands in setSize
                 // above: re-anchor so the bottom edge stays flush with the caret row top. Not done for the

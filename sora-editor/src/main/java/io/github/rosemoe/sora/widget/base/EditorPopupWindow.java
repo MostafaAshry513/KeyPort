@@ -243,6 +243,15 @@ public class EditorPopupWindow {
         int height = bottom - top;
         left += locationBuffer[0];
         top += locationBuffer[1];
+        // A WINDOW WITH NO HEIGHT IS NOT A WINDOW. showAtLocation with a negative or zero height puts a real window on
+        // screen that draws nothing, and every reader of the log then sees showing=true - the success signal - for a
+        // popup the user cannot see. Measured on run 51905569094: `popup-show left=962 top=323 w=787 h=-24 showing=true`,
+        // no dismiss line anywhere, and no completion list on the screenshot. Refusing here is the one place that can
+        // say it, and the line names the numbers so a row can tell "never shown" from "shown and then hidden".
+        if (show && !window.isShowing() && height <= 0) {
+            android.util.Log.i("KeyPort", "popup-skip why=no-height left=" + left + " top=" + top + " w=" + width + " h=" + height + " showing=" + window.isShowing());
+            return;
+        }
         if (window.isShowing()) {
             window.update(left, top, width, height);
             android.util.Log.i("KeyPort", "popup-update left=" + left + " top=" + top + " w=" + width + " h=" + height + " showing=" + window.isShowing());
