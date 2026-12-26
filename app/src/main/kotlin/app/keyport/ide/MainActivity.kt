@@ -5837,13 +5837,18 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             val there = resolved.filter { fileKey(it.uri) != selfKey }
             val files = 1 + there.map { fileKey(it.uri) }.distinct().size
             val copies = resolved.count { it.serverCopy }
+            // EVERY ROW NAMES ITS FILE, THE OPEN DOCUMENT INCLUDED. This list used to print a bare "line:column" for a
+            // location inside the document being searched and a file name only for the others, so four references in two
+            // files read as four anonymous lines. RefRows.label is the rule, and a JVM test holds it.
+            val selfName = docOwningLocation(uri)?.name ?: uri.substringAfterLast('/')
             val rows = here.map { loc ->
-                PRow("${loc.range.start.line + 1}:${loc.range.start.character + 1}  ${lines.getOrNull(loc.range.start.line)?.trim()?.take(70) ?: ""}") { jumpTo(loc.range) }
+                PRow(RefRows.label(selfName, loc.range.start.line + 1, loc.range.start.character + 1) +
+                    "  " + (lines.getOrNull(loc.range.start.line)?.trim()?.take(70) ?: "")) { jumpTo(loc.range) }
             } + there.map { loc ->
                 // openAt takes a ONE-BASED line and subtracts one itself (MainActivity.kt:6771), while an LSP range is
                 // zero-based, so the line is converted here: passing the raw range line would land every jump one line high.
-                PRow(loc.uri.substringAfterLast('/') + ":${loc.range.start.line + 1}:${loc.range.start.character + 1}" +
-                    (if (loc.serverCopy) " (server copy)" else "")) {
+                PRow(RefRows.label(loc.uri.substringAfterLast('/'), loc.range.start.line + 1, loc.range.start.character + 1,
+                    loc.serverCopy)) {
                     // A COPY NO TAB OWNS IS NOT OPENED: an edit there is discarded by the next sync, so the row says where
                     // the location is instead - the same rule as a location with no tab at all.
                     if (loc.serverCopy) say("lsp.refcopy", "That reference is in a language-server copy no open tab owns; it was not opened")

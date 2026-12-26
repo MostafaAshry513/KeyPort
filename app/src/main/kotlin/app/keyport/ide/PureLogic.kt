@@ -176,6 +176,22 @@ object StatusLine {
  * caret0 is what the server is sent - 0-based line and character - not the 1-based Ln/Col the status line shows.
  */
 /**
+ * WHAT A REFERENCES ROW SAYS.
+ *
+ * The list showed line and column and nothing else for a location inside the open document, and the file name only for a
+ * location in another one - so four references in two files read as four anonymous lines, and the reader had to open each
+ * one to find out where it was. Every row names its file now, the open document included, and the position keeps the same
+ * one-based form the row always used.
+ *
+ * The name is the caller's: the row draws whatever it is given, so a caller that wants to disambiguate two files with the
+ * same name can pass a longer name without this rule changing.
+ */
+object RefRows {
+    fun label(file: String, line: Int, column: Int, serverCopy: Boolean = false): String =
+        file + ":" + line + ":" + column + (if (serverCopy) " (server copy)" else "")
+}
+
+/**
  * WHICH LANGUAGE SERVER A DOCUMENT GETS, OR NONE - the decision [MainActivity.clientFor] acts on.
  *
  * PYTHON WAS SPELLED `null` AND SO WAS "NO SERVER AT ALL". clientFor read
