@@ -945,6 +945,9 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         android.util.Log.w("KeyPort", "draw: $site failed and was swallowed (" + t.javaClass.simpleName + ": " + t.message + ") - this site will not be logged again this session")
     }
 
+    /** The last continuation-bar direction logged, so the line is written when the side changes, not on every frame. */
+    @Volatile private var lastContSide: String? = null
+
     private fun drawExtras(canvas: Canvas) {
         if (extras.isEmpty()) return
         val rh = rowHeight.toFloat()
@@ -997,6 +1000,15 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                         if (ln != b.line) {
                             val xe = getCharOffsetX(ln, lineLen)
                             val rtl = lineLen > 0 && content.isRtlAt(ln, lineLen - 1)
+                            // THE SIDE IS A DECISION, AND A ROW CAN ONLY SEE IT IF IT IS SAID. The bar is drawn on the
+                            // canvas, so the only machine signal for MULTI-RTL-CONTINUATION is this line: it names the
+                            // direction the bar was drawn for, on the line it was drawn on. Written when the decision
+                            // changes rather than per frame, because drawing runs on every repaint.
+                            val side = if (rtl) "rtl" else "ltr"
+                            if (side != lastContSide) {
+                                lastContSide = side
+                                android.util.Log.i("KeyPort", "rtl-cont side=" + side + " line=" + ln + " len=" + lineLen)
+                            }
                             val fx0 = CaretGeometry.continuationFillX(rtl, xe, rh * 0.4f)
                             canvas.drawRect(fx0, y - rh, fx0 + rh * 0.4f, y, selPaint)
                         }

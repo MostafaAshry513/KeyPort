@@ -451,6 +451,28 @@ fi
 resm AR-SOFTKEY-HAND "THE SOFT-KEYBOARD PATH, HIS HAND TEST: Arabic typed on his own device's soft keyboard in landscape and in portrait - the letters land, the caret follows them, one Backspace removes one letter. This row cannot be asserted on the runner: it has only Gboard with no Arabic subtype enabled and adb cannot inject non-ASCII, so the row records his verdict and is the only row that claims the soft keyboard" 1 "his hand test on his own device, no artifact kept: this verdict is a judgment taken off-runner and cannot be checked from this archive, so it is a dated allowance (2026-12-17) and not a measurement"restorewm; echo "geometry restored: $(adb shell wm size | tr -d '\r' | tr '\n' ' ') $(adb shell wm density | tr -d '\r' | tr '\n' ' ')"
 resm AR-LAND-VIS "NOT THE SOFT-KEYBOARD PATH (frame only): ar-land.png, judged - the Arabic line renders right to left with the caret after the last letter, nothing clipped at the keyboard edge, the status bar readable" 1 "ar-land.png (REQUIRED)"
 resm AR-SOFTKEY-HAND "THE SOFT-KEYBOARD PATH, HIS HAND TEST: Arabic typed on his own device's soft keyboard in landscape and in portrait - the letters land, the caret follows them, one Backspace removes one letter. This row cannot be asserted on the runner: it has only Gboard with no Arabic subtype enabled and adb cannot inject non-ASCII, so the row records his verdict and is the only row that claims the soft keyboard" 1 "his hand test on his own device, no artifact kept: this verdict is a judgment taken off-runner and cannot be checked from this archive, so it is a dated allowance (2026-12-17) and not a measurement"
+# ===== MULTI-RTL-CONTINUATION: the multi-caret continuation bar sits on the side the line ends on (2026-12-26) =====
+# The bar is drawn on the canvas, so the row reads the app's own statement of the decision: KpEditor logs
+# `rtl-cont side=rtl|ltr line=N len=M` when the side changes. A selection that passes THROUGH an Arabic line draws the bar
+# on that line, and the same shape through English lines draws it on theirs - the two readings together are the claim.
+rcmark() { RCMK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0); }
+rctail() { tail -n +$((RCMK + 1)) "$OUT/logcat-full.txt" 2>/dev/null; }
+rcmark
+goto "$ARLN"; sleep 1; key end; key enter; sleep 1      # a line after the Arabic line, so the Arabic line is a middle line
+goto $((ARLN - 1)); sleep 1                              # the long English line above it
+calt down; sleep 1; calt down; sleep 1                   # three carets: English, Arabic, the new line
+sleep 2
+RTL=$(rctail | grep -o 'rtl-cont side=rtl' | tail -1)
+# and the same shape on English lines: three carets in a fresh tab, the bar on the middle line
+fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2
+line "alpha"; line "beta"; line "gamma"
+adb shell input keycombination $CTRL 122; sleep 1
+calt down; sleep 1; calt down; sleep 1
+sleep 2
+LTR=$(rctail | grep -o 'rtl-cont side=ltr' | tail -1)
+res MULTI-RTL-CONTINUATION "the continuation bar sits on the side the line ends on: a selection through the Arabic line logs '$RTL' and the same shape through English lines logs '$LTR'" \
+  $([ -n "$RTL" ] && [ -n "$LTR" ] && echo 1 || echo 0) "logcat-full.txt rtl-cont lines; fixture sp.py line $ARLN"
+
 # ===== MULTI-BACKSPACE-CLUSTER: two carets remove the same grapheme cluster as one (2026-12-26 feature) =====
 # The fixture is two lines of base letter + combining fatha (U+0628 U+064E), pushed as bytes because adb cannot type a
 # combining mark. One Backspace at the end of a line must take the WHOLE cluster - the base letter goes with the mark,
