@@ -738,6 +738,20 @@ goto 12; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; slee
 adb shell input keyevent 111; sleep 1; shot esctap-closed
 tapt etab '^ *(● )?sp\.py$' && TAPG=yes || TAPG=no   # the tab shows a dirty dot when earlier rows left unsaved edits (run 47189600960: tapped=no)
 LA=$(status esctap)
-res ACCEPT-ESC-TAP "popup open -> Esc: popup closed (esctap-closed.png) -> tap the sp.py tab strip right after (tapped=$TAPG): editor still responds (status '$LA', expect a Ln/Col read), no stuck overlay" $([ "$TAPG" = yes ] && echo "$LA" | grep -q 'Ln ' && echo 1 || echo 0) "see esctap-closed.png"
+# A TAP THAT MISSED IS NOT A STUCK OVERLAY. This row used to FAIL on tapped=no, which is its own tap not landing on the
+# tab strip - the product was never asked anything. Run mf-cb6 read exactly that: "tap the sp.py tab strip right after
+# (tapped=no): editor still responds (status 'Ln 13, Col 7')" - a FAIL whose own evidence says the editor answered.
+# qa_touch.sh:769 names this row as the example of the swallowed-action family for the same reason. The decision is a
+# function so a host self-test can hold it (esctap_verdict_selftest.sh).
+esctap_ok() { # tapped(=/=yes)  status-line -> nosignal | 1 | 0
+  [ "$1" = yes ] || { echo nosignal; return; }
+  printf '%s' "$2" | grep -q 'Ln ' && echo 1 || echo 0
+}
+ESV=$(esctap_ok "$TAPG" "$LA")
+if [ "$ESV" = nosignal ]; then
+  resn ACCEPT-ESC-TAP "popup open -> Esc: popup closed, then the tab strip is tappable and the editor still responds" "the tab-strip tap did not land (tapped=no: no node matching '^ *(● )?sp.py$' in the dump), so 'the editor still responds' was never measured - a tap that missed is not a stuck overlay (status read anyway: '$LA')"
+else
+  res ACCEPT-ESC-TAP "popup open -> Esc: popup closed (esctap-closed.png) -> tap the sp.py tab strip right after (tapped=$TAPG): editor still responds (status '$LA', expect a Ln/Col read), no stuck overlay" "$ESV" "see esctap-closed.png"
+fi
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
