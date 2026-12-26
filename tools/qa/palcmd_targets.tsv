@@ -6,12 +6,12 @@ accept_rows.sh	Terminal: SSH connect	Terminal: SSH connect
 debug_rows.sh	Terminal: SSH connect	Terminal: SSH connect
 diff_frames.sh	Terminal: SSH connect	Terminal: SSH connect
 diff_frames.sh	Terminal: Close Terminal	Terminal: Close Terminal
-diff_frames.sh	Remote: Browse Server Files (SFTP)	Remote: Browse Server Files (SFTP)
 fold_mc_rows.sh	Fold: Fold Block At Caret	Fold: Fold Block At Caret
 gap_rows.sh	Settings: Open Settings	Settings: Open Settings
 gap_rows.sh	Settings: Show Welcome on launch (toggle)	Settings: Show Welcome on launch (toggle)
 ime_dbg.sh	Settings: Open Settings	Settings: Open Settings
 popup_themes.sh	Settings: Open Settings	Settings: Open Settings
+pty_rows.sh	Settings: Open Settings	Settings: Open Settings
 qa_features.sh	Edit: Sort Lines Ascending	Edit: Sort Lines Ascending
 qa_features.sh	toggle auto save	File: Toggle Auto Save (on focus loss)
 qa_matrix.sh	Settings: Open Settings	Settings: Open Settings
@@ -21,15 +21,12 @@ r04_rows.sh	Terminal: SSH connect	Terminal: SSH connect
 r04_rows.sh	Remote: Server Folder in Sidebar	Remote: Server Folder in Sidebar (toggle)
 r11a_hunk_rows.sh	Terminal: SSH connect	Terminal: SSH connect
 r11a_hunk_rows.sh	Terminal: Close Terminal	Terminal: Close Terminal
-r11a_hunk_rows.sh	Remote: Browse Server Files (SFTP)	Remote: Browse Server Files (SFTP)
 r11a_hunk_rows.sh	View: Git Panel	View: Git Panel
 r11a_newfile_rows.sh	Terminal: SSH connect	Terminal: SSH connect
 r11a_newfile_rows.sh	Terminal: Close Terminal	Terminal: Close Terminal
-r11a_newfile_rows.sh	Remote: Browse Server Files (SFTP)	Remote: Browse Server Files (SFTP)
 r11a_newfile_rows.sh	View: Git Panel	View: Git Panel
 r11a_partial_rows.sh	Terminal: SSH connect	Terminal: SSH connect
 r11a_partial_rows.sh	Terminal: Close Terminal	Terminal: Close Terminal
-r11a_partial_rows.sh	Remote: Browse Server Files (SFTP)	Remote: Browse Server Files (SFTP)
 r11a_partial_rows.sh	View: Git Panel	View: Git Panel
 r12_kotlin_rows.sh	Terminal: SSH connect	Terminal: SSH connect
 r12_rows.sh	File: New File	File: New File

@@ -280,7 +280,7 @@ cap_why=$(logcap_why)
 if [ -n "$cap_why" ]; then
   resn BRACKET-JUMP-CHANNEL "$cap_why" 0 "logcat-full.txt in this run"
 else
-  res BRACKET-JUMP-CHANNEL "F18 PRECONDITION (not a verdict): this build writes the structured line the four cases judge with ('channel=ready' in logcat: $CH, expect at least 1). At 0 the app is not logging, so the four cases below cannot measure it" "$CH_OK" "channel=ready count $CH in this run's logcat window"
+  res BRACKET-JUMP-CHANNEL "F18 PRECONDITION (not a verdict): this build writes the structured line the four cases judge with ('channel=ready' in logcat: $CH, expect at least 1). At 0 the app is not logging, so the four cases below cannot measure it" "$CH_OK" "logcat-full.txt (this run's window): channel=ready count $CH"
 fi
 # Every case asserts the app's own op=bracket line, and case 1 must jump while 2, 3 and 4 must not: the positive
 # and the negative in one run, so the four rows cannot all pass on a build where the chord does nothing.
