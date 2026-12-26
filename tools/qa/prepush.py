@@ -1342,7 +1342,8 @@ def summary(names=None, runner=None, path=None, wall=None):
     print('prepush: %d subject(s): %d ran, %d skipped at tree %s, %d not measured here (%s), %d red%s'
           % (len(names), len(names) - skipped - len(red) - unmeasured - len(wall_skipped), skipped, tree, unmeasured,
              ', '.join(sorted(UNMEASURABLE_HERE)) if unmeasured else 'none', len(red),
-             (': ' + ', '.join(red)) if red else ''))
+             (': ' + ', '.join(red)) if red else '')
+          + '  [build NOT checked]')
     if unmeasured:
         # A GREEN THAT DOES NOT COVER WHAT IT LOOKS LIKE IT COVERS. On 2026-12-21 this pass printed "139 subject(s), 0 red"
         # at 10de1fa77 and the host job redded the same tree minutes later on 'every self-test can fail', which is one of

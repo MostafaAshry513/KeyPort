@@ -779,6 +779,7 @@ CHECKS = [
     ('source paths resolve', [PY, 'tools/qa/source_path_check.py', '--scripts', 'tools/qa'], {}),
     ('a count names its subtree', [PY, 'tools/qa/pane_scope_check.py'], {}),
     ('a line count is not a node count', [PY, 'tools/qa/single_line_count_check.py'], {}),
+    ('duplicate top-level declarations in one package', [PY, 'tools/qa/dup_toplevel_check.py'], {}),
     ('the matrix and the scripts agree', [PY, 'tools/qa/doc_rows_check.py', '--doc', 'tools/qa/QA_MATRIX.md', '--scripts',
                                          'tools/qa', '--direction', 'doc'], {}),
     # THE BASE IS NAMED HERE BECAUSE THIS TABLE IS ALSO PREPUSH'S SUBJECT LIST, and a lineage check without a base is a
