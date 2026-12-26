@@ -13,6 +13,7 @@
 # Usage: term_newroot_explicit.sh app-debug.apk outdir
 set -u
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/logcount.inc.sh"   # count_read(): a log field that can say it was not read
 . "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-newroot-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; OUT=$(realpath "$OUT")
@@ -342,11 +343,21 @@ run_flow() {
   # not log it went FAIL with "the switch recorded no term.cwd event", a false red on the exact case the row exists to measure
   # (QA, review of a980a4c1). The same coupling one step softer sat on the KeyPortLsp capture, which made the row NO-SIGNAL on a
   # build where the screen carried the notice and logging was off - both are reported fields now, and neither can stop the row.
-  LSP_N=$(grep -c 'KeyPortLsp' "$OUT/logcat-full.txt" 2>/dev/null)
-  CWD_EV=$(grep -c 'id=term.cwd' "$OUT/logcat-full.txt" 2>/dev/null)
+  # A FIELD THAT COULD NOT BE READ IS NOT "absent". Both are reported fields rather than gates (see above), so the cost of
+  # the old shape was a RECORD: `grep -c ... 2>/dev/null` with ${X:-0} wrote term_cwd_events=0 and event_line=absent when the
+  # capture could not be read, and a reader of events.txt cannot tell that from a build that stayed silent. The counts come
+  # from the reader, and each unread one writes its own reason beside the field it belongs to.
+  LSP_WHY=""; CWD_WHY=""
+  if count_read "$OUT/logcat-full.txt" 'KeyPortLsp'; then LSP_N=$LC_N; else LSP_N=0; LSP_WHY=$LC_WHY; fi
+  if count_read "$OUT/logcat-full.txt" 'id=term.cwd'; then CWD_EV=$LC_N; else CWD_EV=0; CWD_WHY=$LC_WHY; fi
   grep -m1 'id=term.cwd' "$OUT/logcat-full.txt" 2>/dev/null > "$OUT/term-cwd-event.txt"
-  EVENT_LINE=absent; [ "${CWD_EV:-0}" -ge 1 ] && EVENT_LINE=present
-  { printf 'keyportlsp_lines=%s\nterm_cwd_events=%s\nevent_line=%s\n' "${LSP_N:-0}" "${CWD_EV:-0}" "$EVENT_LINE"; } > "$OUT/events.txt"
+  EVENT_LINE=absent
+  if [ -n "$CWD_WHY" ]; then EVENT_LINE=unread; elif [ "$CWD_EV" -ge 1 ]; then EVENT_LINE=present; fi
+  {
+    printf 'keyportlsp_lines=%s\nterm_cwd_events=%s\nevent_line=%s\n' "$LSP_N" "$CWD_EV" "$EVENT_LINE"
+    if [ -n "$LSP_WHY" ]; then printf 'keyportlsp_unread=%s\n' "$LSP_WHY"; fi
+    if [ -n "$CWD_WHY" ]; then printf 'term_cwd_unread=%s\n' "$CWD_WHY"; fi
+  } > "$OUT/events.txt"
   # THE THREE PARTS OF THE CRITERION, READ FROM ONE NODE. The sentence, the chord and the absence of a path for the running
   # shell are one claim about one piece of text, so a guard that greps the whole dump would pass on a shortcut-list row
   # anywhere on that screen while the notice named no chord (QA: honest today, one added hint away from a false pass).
