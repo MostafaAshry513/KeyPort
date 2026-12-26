@@ -78,6 +78,7 @@ texts() { [ -s "$OUT/$1.xml" ]; }   # the row's own dump guard, stubbed: this fi
 
 # ---- the dumps, in the shape the app's own view hierarchy writes them ----
 mkdump() { # $1 = name, $2 = the buffer, $3 = editor|textview|notext
+  # PAYLOAD kind=synthetic assumption="the app's dump writes the editor's WHOLE buffer into the CodeEditor node's text attribute, and a TextView carries its own text the same way (sora-editor CodeEditor.java:4716-4721 info.setText(getText().toStringBuilder())); a node with neither class carries no text attribute at all"
   python3 - "$OUT/$1.xml" "$2" "$3" <<'PYD'
 import html, sys
 path, buf, shape = sys.argv[1], sys.argv[2], sys.argv[3]
