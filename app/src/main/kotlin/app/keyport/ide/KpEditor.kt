@@ -301,14 +301,19 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         val r = text.indexer.getCharPosition(refOff)
         val t = text.indexer.getCharPosition(targetStart)
         if (r.line == t.line) return targetStart
-        val lay = layout ?: return targetStart
-        val x = getCharOffsetX(r.line, r.column) - measureTextRegionOffset() + offsetX
-        val y = getCharOffsetY(t.line, 0) + offsetY
-        val packed = lay.getCharPositionForLayoutOffset(x, y)
-        val ln = IntPair.getFirst(packed)
-        val cl = IntPair.getSecond(packed)
-        if (ln != t.line) return targetStart
-        return text.indexer.getCharIndex(ln, cl)
+        val lay = layout
+        val len = text.getColumnCount(t.line)
+        return CaretGeometry.caretOnLine(r.column, targetStart, len) {
+            // null is a real state here: the layout is asked for the column at the reference caret's X on the target
+            // line, and there is no layout to ask before the first measure or while one is being replaced. The caller
+            // then keeps the column rather than jumping to the start of the line - see CaretGeometry.caretOnLine.
+            if (lay == null) null else {
+                val x = getCharOffsetX(r.line, r.column) - measureTextRegionOffset() + offsetX
+                val y = getCharOffsetY(t.line, 0) + offsetY
+                val packed = lay.getCharPositionForLayoutOffset(x, y)
+                if (IntPair.getFirst(packed) != t.line) null else IntPair.getSecond(packed)
+            }
+        }
     }
 
     /** Ctrl+D: first press selects the word, later presses add the next occurrence as a new cursor. */
