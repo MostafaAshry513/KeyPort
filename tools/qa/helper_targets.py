@@ -358,11 +358,13 @@ TARGETS = {
     'pty_texts_selftest.sh':        ('lib/text_attrs.inc.sh', 'the node reader every pty row now reads the screen through'),
     # The palette-band row measures with the enclosing-node reader, so a flip in that reader has to make its own cases red.
     'text_attrs_selftest.sh':       ('lib/text_attrs.inc.sh', 'the enclosing-node reader the palette-band row measures with'),
-    # THE ARM, NOT THE FILE THAT DEFINES IT. gap_rows.sh sources lib/row_evidence.inc.sh, but the decision this fixture
-    # judges is the one gap_rows makes: a PASS whose evidence cell cites a file the run did not finish writing is handed to
-    # resn as NO-SIGNAL. So the subject is gap_rows.sh - the caller - and the sabotage switch puts the pre-patch arm back
-    # (row_cell_png_ok shadowed to accept anything), which makes case 2 red.
-    'gap_evidence_selftest.sh':     ('gap_rows.sh', 'the evidence arm the GAP rows go through: resg, which refuses a PASS whose cell cites a file this run did not finish writing'),
+    # THE FILE THE FIXTURE ACTUALLY RUNS. gap_evidence_selftest.sh sources lib/row_evidence.inc.sh and calls
+    # row_evidence_missing itself; it never executes gap_rows.sh, and its relationship to that script is four greps (the
+    # source line, resg, the row_evidence_missing call, and the count of rows that go through resg). Naming gap_rows.sh
+    # here was naming the file the verdict APPLIES to, not the file the fixture RUNS - so the walk tried to flip
+    # comparisons in a script that never ran and nothing could go red. The row that says gap_rows uses the arm is the
+    # greps' job, in the fixture, where they already are.
+    'gap_evidence_selftest.sh':     ('lib/row_evidence.inc.sh', 'the evidence arm itself: row_evidence_missing, which turns a cited file this run did not finish writing into a missing token'),
     # THE PREDICATE ITSELF. This one's subject is the library: popup_items_probe, whose answer is whether a window full of
     # MEMBERS was showing. The sabotage switch restores the pre-patch predicate (items and a showing carrier, members never
     # consulted), which is the window a dot publishing the snippet pack draws - case 1 reds on it.
