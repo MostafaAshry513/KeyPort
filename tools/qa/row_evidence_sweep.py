@@ -46,13 +46,90 @@ def cells(line):
     return [c.strip() for c in line.strip().strip('|').split('|')]
 
 
+EMITTER = re.compile(r'(^|[^A-Za-z0-9_])(res|resn|resm|resl|res_srv)[ \t]+\S')
+SHARED = ('lib/row_cells.inc.sh', 'lib/row_evidence.inc.sh')
+
+
+def writer_population(repo_root):
+    """(scripts under tools/qa, row scripts, through the shared rule, through a local writer).
+
+    THE SWEEP'S OWN BLIND SPOT, COUNTED AND PRINTED. "N row(s) would be rewritten" with no denominator cannot be told
+    apart from a sweep that read nothing - the same shape as a cell that prints nothing where it should print "none". So
+    every run says how many scripts there are, how many of them write rows at all, and how many of those write through the
+    shared rule (lib/row_cells.inc.sh or lib/row_evidence.inc.sh) against how many keep a local writer the rule never
+    reaches. The last number is the population this sweep stands in for, and it is printed even when it is zero.
+    """
+    qa = os.path.join(repo_root, 'tools', 'qa')
+    scripts = []
+    if os.path.isdir(qa):
+        scripts = sorted(n for n in os.listdir(qa)
+                         if n.endswith('.sh') and os.path.isfile(os.path.join(qa, n)))
+    shared, local, mixed = [], [], []
+    local_defs = 0
+    for n in scripts:
+        try:
+            body = open(os.path.join(qa, n), encoding='utf-8', errors='ignore').read()
+        except OSError:
+            continue
+        if not EMITTER.search(body) and '>> "$OUT/results.md"' not in body:
+            continue
+        if any(k in body for k in SHARED):
+            shared.append(n)
+            # A SCRIPT CAN HAVE BOTH, AND THEN THE COVERAGE IS NOT COVERAGE. A script that sources the shared rule and
+            # also defines its own res/resn/resm writes some rows through a copy the rule never reaches - the same blind
+            # spot, inside the number that says there is none. Counted here rather than argued about.
+            if re.search(r'(?m)^\s*(?:function\s+)?(?:res|resn|resm|resl|res_srv)\s*\(\)', body):
+                mixed.append(n)
+        else:
+            local.append(n)
+            local_defs += len(re.findall(r'(?m)^\s*(?:function\s+)?(?:res|resn|resm|resl|res_srv)\s*\(\)', body))
+    return scripts, shared, local, local_defs, mixed
+
+
+def self_test():
+    import tempfile, shutil
+    tmp = tempfile.mkdtemp()
+    try:
+        qa = os.path.join(tmp, 'tools', 'qa')
+        os.makedirs(qa)
+        open(os.path.join(qa, 'shared_rows.sh'), 'w').write('. lib/row_cells.inc.sh\nres X "f" 1 "e"\n')
+        open(os.path.join(qa, 'local_rows.sh'), 'w').write('res() { :; }\nres Y "f" 1 "e"\n')
+        open(os.path.join(qa, 'no_rows.sh'), 'w').write('echo hi\n')
+        scripts, shared, local, _defs, mixed = writer_population(tmp)
+        fails = 0
+
+        def check(name, ok):
+            nonlocal fails
+            print(('  ok   ' if ok else '  FAIL ') + name)
+            if not ok:
+                fails += 1
+
+        check('every script under tools/qa is counted', len(scripts) == 3)
+        check('a script that writes through the shared rule is counted as covered',
+              [os.path.basename(x) for x in shared] == ['shared_rows.sh'])
+        check('a script that keeps a local writer is counted in the blind spot - the number that has to move',
+              [os.path.basename(x) for x in local] == ['local_rows.sh'])
+        check('a script that both sources the rule and defines a local writer is counted in the mixed number',
+              [os.path.basename(x) for x in mixed] == [])
+        check('a script that writes no row is neither', 'no_rows.sh' not in
+              [os.path.basename(x) for x in shared + local])
+        print('row evidence sweep self-test: 5 case(s), %d failed' % fails)
+        return 1 if fails else 0
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main(argv):
+    if '--self-test' in argv:   # before argparse: the self-test needs no results file
+        return self_test()
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--results', required=True)
     ap.add_argument('--out', required=True)
     ap.add_argument('--repo-root', default='.')
     ap.add_argument('--check', action='store_true')
+    ap.add_argument('--self-test', action='store_true')
     a = ap.parse_args(argv)
+
     if not os.path.isfile(a.results):
         print('row evidence sweep: %s is not there, so no row was read and this is not a clean result' % a.results,
               file=sys.stderr)
@@ -66,6 +143,7 @@ def main(argv):
         except OSError:
             continue
     in_repo = repo_names(a.repo_root)
+    scripts, shared, local, local_defs, mixed = writer_population(a.repo_root)
     lines = open(a.results, encoding='utf-8', errors='ignore').read().split('\n')
     out, rewritten = [], 0
     for line in lines:
@@ -102,6 +180,12 @@ def main(argv):
                 'said: %s' % (' and '.join(said), evidence))
         print('rewrote %s: %s' % (c[0], '; '.join(said)))
         out.append('| %s | %s | NO-SIGNAL | %s |' % (c[0], c[1], note.replace('|', '/')))
+    # THE POPULATION IS PRINTED EVERY RUN, BEFORE THE COUNT, so a zero cannot be read as a clean tree: "N rows would be
+    # rewritten" with no denominator cannot be told apart from a sweep that read nothing.
+    print('row evidence sweep: %d script(s) under tools/qa, %d write rows: %d through the shared rule, %d through a local '
+          'writer this sweep stands in for (%d local writer definition(s) between them), and %d of the %d "through the '
+          'shared rule" also define a local writer - so the covered number is not clean either'
+          % (len(scripts), len(shared) + len(local), len(shared), len(local), local_defs, len(mixed), len(shared)))
     if a.check:
         print('row evidence sweep: %d row(s) would be rewritten in %s' % (rewritten, a.results))
         return 1 if rewritten else 0

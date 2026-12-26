@@ -810,6 +810,12 @@ CHECKS = [
     # what keeps the sweep honest: a present file, an absent one, a source file, a device path, a row already saying
     # NO-SIGNAL, and a file written empty, with SABOTAGE=1 turning the sweep into the no-op it replaced.
     ('no row stands on bytes the run never wrote', bash('bash tools/qa/row_evidence_sweep_selftest.sh'), {}),
+    # THE SWEEP ITSELF, NOT ONLY ITS SHELL SELF-TEST: the finding was that no push-triggered job named
+    # row_evidence_sweep.py, so a push could not stop on it. Its --check mode needs a run's results.md and that run's
+    # output directory, which a host does not have (it exits 2 in 2 ms with no results file), so what runs here is the
+    # script's own self-test: the population it prints, and the local-writer number that has to move.
+    ('row evidence sweep population', [PY, 'tools/qa/row_evidence_sweep.py', '--self-test'], {}),
+
     # THE EXIT CHAIN, AND THE THREE THINGS IT CAN DROP. Twenty-three scripts now run one handler at exit: the rows the
     # ledger is missing, the sweep over what those rows cite, and the emulator's own geometry back. The failure this
     # fixture is written against is a chain that drops a link on an error path - a flush that exits non-zero, a sweep
