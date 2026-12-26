@@ -94,6 +94,12 @@ check 'a real dump succeeds, prints the screen and writes it' \
 check 'the stats line names the row, so a failure is attributable' \
   'grep -q "^row=SB1a dump=probe outcome=ok attempts=1 retries=0 reason=ok$" "$OUTDIR/dump-stats.txt" && ! grep -q recovered_from "$OUTDIR/dump-stats.txt"'
 
+# THE EXIT STATUS IS READ OUT OF A SENTENCE, AND `exit 1` IS A PREFIX OF `exit 127`. One pattern, used by the assertion
+# that reads the status and by the case that proves it refuses the longer code: a dump that never ran (127, command not
+# found) must not satisfy a row that says the command ran and exited 1. Loosen this and the case below reds.
+EXIT1_RE='exit 1([^0-9]|$)'
+EXIT1_FIELD_RE='exit_1([^0-9]|$)'
+
 prep failcmd; run failcmd failcmd
 check 'a dump command that fails is a failure, prints nothing, leaves an empty file' \
   '[ "$rc" = 1 ] && grep -q "dump command failed" <<< "$REASON" && [ -z "$PRINTED" ] && [ -f "$OUTDIR/probe.xml" ] && [ ! -s "$OUTDIR/probe.xml" ] && grep -q "failures=1" <<< "$STATS"'
@@ -102,11 +108,18 @@ prep silent; run silent silent
 check 'a dump command that dies silently is retried compressed and the dump lands' \
   '[ "$rc" = 0 ] && grep -q fresh <<< "$PRINTED" && grep -q fresh "$OUTDIR/probe.xml"'
 check 'the failure it recovered from names the exit status, the silence and the compressed retry' \
-  'grep -q "ok_recovered" "$OUTDIR/dump-stats.txt" && grep -q "no_output_at_all_from_uiautomator" "$OUTDIR/dump-stats.txt" && grep -q "exit_1" "$OUTDIR/dump-stats.txt" && grep -q "compressed" "$OUTDIR/dump-stats.txt"'
+  'grep -q "ok_recovered" "$OUTDIR/dump-stats.txt" && grep -q "no_output_at_all_from_uiautomator" "$OUTDIR/dump-stats.txt" && grep -Eq "$EXIT1_FIELD_RE" "$OUTDIR/dump-stats.txt" && grep -q "compressed" "$OUTDIR/dump-stats.txt"'
 
 prep silentfail; run silentfail silentfail
 check 'a silent failure that survives the compressed retry names its exit status instead of an empty reason' \
-  '[ "$rc" = 1 ] && grep -q "exit 1" <<< "$REASON" && grep -q "no output at all from uiautomator" <<< "$REASON" && grep -q "compressed" <<< "$REASON" && [ ! -s "$OUTDIR/probe.xml" ]'
+  '[ "$rc" = 1 ] && grep -Eq "$EXIT1_RE" <<< "$REASON" && grep -q "no output at all from uiautomator" <<< "$REASON" && grep -q "compressed" <<< "$REASON" && [ ! -s "$OUTDIR/probe.xml" ]'
+
+# `exit 1` IS A PREFIX OF `exit 127`. The assertion above reads the exit status out of a sentence, and a grep for the
+# shorter string passes on the longer code - so a dump that failed to run at all (127, command not found) would satisfy a
+# row that says the command ran and exited 1. The case below feeds the tightened pattern the code it must refuse, and the
+# code it must accept; loosen it back to a bare `exit 1` and this reds before the row can pass on the wrong number.
+check 'the exit-status assertion does not accept 127 as 1' \
+  '! grep -Eq "$EXIT1_RE" <<< "the dump exited exit 127 after the compressed retry" && grep -Eq "$EXIT1_RE" <<< "the dump exited exit 1 after the compressed retry"'
 
 prep nowrite; run nowrite nowrite
 check 'a dump that exits 0 and writes nothing is a failure' \
