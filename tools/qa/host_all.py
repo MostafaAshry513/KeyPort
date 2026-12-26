@@ -811,6 +811,17 @@ CHECKS = [
         bash('if SABOTAGE=1 bash tools/qa/exit_chain_selftest.sh >/tmp/exit_chain.sab.log 2>&1; then\n'
              '  echo "::error title=exit_chain_selftest: SABOTAGE=1 exited 0::a chain that skips a step on a failed one must red this self-test"; exit 1\n'
              'fi'), {}),
+    # THE ACCEPT ROWS' TRIGGER READER, AND THE PROOF THAT USED TO LIVE IN A COMMIT MESSAGE. trig() decides three rows'
+    # preconditions (ACCEPT-ESC-FLIP, ACCEPT-TAB-FLIP, ACCEPT-POPUP-ITEMS-FLIP) from the one attribute that holds the
+    # whole buffer, and it was anchored at the START of that attribute for months: the rows typed the trigger at EOF,
+    # the reader asked for it at the beginning, and all three abstained on every run without anything going red. The
+    # fixture lifts the function out of the row script - a copy of it here would stay green through a re-anchor - and
+    # the switch below puts the prefix anchor back, so the cases are shown to tell the two readers apart.
+    ('the accept rows ask whether the buffer ends with the trigger', bash('bash tools/qa/trig_reader_selftest.sh'), {}),
+    ('the trigger reader reds when it is anchored at the start again',
+        bash('if SABOTAGE=1 bash tools/qa/trig_reader_selftest.sh >/tmp/trig_reader.sab.log 2>&1; then\n'
+             '  echo "::error title=trig_reader_selftest: SABOTAGE=1 exited 0::a reader anchored at the start of the attribute must red this self-test"; exit 1\n'
+             'fi'), {}),
 ]
 
 
