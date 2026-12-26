@@ -2895,6 +2895,16 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             if (t.isNotEmpty()) pasteIntoEditor(t)
             return true
         }
+        // CTRL+ARROW MOVES EVERY CARET BY A WORD, and it is answered HERE because here is where several carets exist: the
+        // gate above returns early while one caret is up, and that single-caret path keeps whatever sora's own handler
+        // does. Before this, the editor declined every modified arrow, so with several carets a word move either did
+        // nothing or moved the primary alone. Everything else with a modifier still goes to the system, where the chords
+        // live.
+        if (ctrl && !alt && !event.isMetaPressed && (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            val wordKey = if (k == KeyEvent.KEYCODE_DPAD_LEFT) 'L' else 'R'
+            ed.moveWord(wordKey, shift)
+            return true
+        }
         if (ctrl || alt || event.isMetaPressed) return false
         when (k) {
             KeyEvent.KEYCODE_DEL -> { ed.backspace(); return true }
@@ -2910,8 +2920,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 if (shift || ed.anySelection()) return false
                 ed.type(IndentStyle.unit); return true
             }
-            KeyEvent.KEYCODE_DPAD_LEFT -> { ed.move('L', shift); return true }
-            KeyEvent.KEYCODE_DPAD_RIGHT -> { ed.move('R', shift); return true }
+            KeyEvent.KEYCODE_DPAD_LEFT -> { if (ctrl) ed.moveWord('L', shift) else ed.move('L', shift); return true }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> { if (ctrl) ed.moveWord('R', shift) else ed.move('R', shift); return true }
             KeyEvent.KEYCODE_MOVE_HOME -> { ed.move('H', shift); return true }
             KeyEvent.KEYCODE_MOVE_END -> { ed.move('E', shift); return true }
         }

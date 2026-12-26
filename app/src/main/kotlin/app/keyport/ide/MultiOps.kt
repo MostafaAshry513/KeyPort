@@ -192,6 +192,36 @@ object MultiOps {
         return Sel(at, at)
     }
 
+    /**
+     * Word movement: Ctrl+Left lands at the start of the word before [off], Ctrl+Right at the end of the word after it.
+     *
+     * A WORD IS A LETTER, A DIGIT, AN UNDERSCORE, OR A MARK THAT SITS ON ONE. The mark half is not decoration: an Arabic
+     * letter carries its harakat as separate code points, so a word test that only asks isLetterOrDigit splits مَرْحَبً
+     * into six words and Ctrl+Left walks into the middle of it. The step is the cluster step, so a caret never lands
+     * between a letter and the mark written over it.
+     */
+    fun wordLeft(text: String, off: Int): Int {
+        var i = off.coerceIn(0, text.length)
+        while (i > 0 && !wordEndsAt(text, i)) i = prevCluster(text, i)
+        while (i > 0 && wordEndsAt(text, i)) i = prevCluster(text, i)
+        return i
+    }
+
+    /** The end of the word after [off]: the offset just past its last word character. */
+    fun wordRight(text: String, off: Int): Int {
+        var i = off.coerceIn(0, text.length)
+        while (i < text.length && !wordStartsAt(text, i)) i = nextCluster(text, i)
+        while (i < text.length && wordStartsAt(text, i)) i = nextCluster(text, i)
+        return i
+    }
+
+    private fun wordEndsAt(text: String, off: Int): Boolean = off > 0 && isWordCp(text.codePointBefore(off))
+
+    private fun wordStartsAt(text: String, off: Int): Boolean = off < text.length && isWordCp(text.codePointAt(off))
+
+    private fun isWordCp(cp: Int): Boolean =
+        Character.isLetterOrDigit(cp) || cp == '_'.code || isMark(cp)
+
     /** Next occurrence of [needle] after the last selection, wrapping, skipping ones already selected. */
     fun nextOccurrence(text: String, sels: List<Sel>, needle: String): Sel? {
         if (needle.isEmpty()) return null

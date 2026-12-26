@@ -191,6 +191,62 @@ class MultiOpsTest {
         assertEquals(Sel(12, 17), second)
     }
 
+    @Test fun aWordStepStopsAtTheEdgeOfTheWord() {
+        val text = "hello world"
+        assertEquals(6, MultiOps.wordLeft(text, 11))
+        assertEquals(0, MultiOps.wordLeft(text, 6))
+        assertEquals(11, MultiOps.wordRight(text, 6))
+        assertEquals(5, MultiOps.wordRight(text, 0))
+    }
+
+    @Test fun punctuationAndSpacesAreNotWords() {
+        val text = "foo(bar, baz)"
+        assertEquals(4, MultiOps.wordLeft(text, 8))
+        assertEquals(0, MultiOps.wordLeft(text, 4))
+        assertEquals(12, MultiOps.wordRight(text, 9))
+        assertEquals(3, MultiOps.wordRight(text, 0))
+    }
+
+    @Test fun anArabicWordIsOneWordAndItsHarakatBelongToIt() {
+        // a word test that only asked isLetterOrDigit would split this at every haraka
+        val text = "قل مَرْحَبً ثم"
+        assertEquals(3, MultiOps.wordLeft(text, 12))
+        assertEquals(0, MultiOps.wordLeft(text, 3))
+        assertEquals(11, MultiOps.wordRight(text, 3))
+        assertEquals(2, MultiOps.wordRight(text, 0))
+    }
+
+    @Test fun underscoresArePartOfTheWord() {
+        val text = "a_b c"
+        assertEquals(0, MultiOps.wordLeft(text, 3))
+        assertEquals(5, MultiOps.wordRight(text, 3))
+    }
+
+    @Test fun aWordStepAtEitherEndStaysPut() {
+        assertEquals(0, MultiOps.wordLeft("abc", 0))
+        assertEquals(3, MultiOps.wordRight("abc", 3))
+    }
+
+    @Test fun theWordStepMovesEveryCaretAndMergesTheOnesThatMeet() {
+        // the device row's fixture, as a pure test: three carets at the ends of alpha, beta and gamma
+        val text = "alpha beta gamma"
+        val left: (Int) -> Int = { MultiOps.wordLeft(text, it) }
+        val start = listOf(Sel(5, 5), Sel(10, 10), Sel(16, 16))
+        assertEquals(listOf(Sel(0, 0), Sel(6, 6), Sel(11, 11)), MultiOps.move(text, start, 'L', false, left))
+        // a second press puts two carets on the same offset, and normalize merges them: 3 carets become 2
+        assertEquals(listOf(Sel(0, 0), Sel(6, 6)), MultiOps.move(text, listOf(Sel(0, 0), Sel(6, 6), Sel(11, 11)), 'L', false, left))
+        val right: (Int) -> Int = { MultiOps.wordRight(text, it) }
+        // 5 -> 10, 10 -> 16, 16 stays, and the two carets at 16 merge
+        assertEquals(listOf(Sel(10, 10), Sel(16, 16)), MultiOps.move(text, start, 'R', false, right))
+    }
+
+    @Test fun theWordStepExtendsTheSelectionFromItsAnchor() {
+        val text = "alpha beta gamma"
+        val left: (Int) -> Int = { MultiOps.wordLeft(text, it) }
+        val start = listOf(Sel(5, 5), Sel(10, 10), Sel(16, 16))
+        assertEquals(listOf(Sel(5, 0), Sel(10, 6), Sel(16, 11)), MultiOps.move(text, start, 'L', true, left))
+    }
+
     @Test fun anEmptyNeedleFindsNothing() {
         assertNull(MultiOps.nextOccurrence("abc", listOf(Sel(0, 0)), ""))
     }

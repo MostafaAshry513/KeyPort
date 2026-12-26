@@ -221,6 +221,28 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     fun newline() = applyReps { t, sels -> MultiOps.newline(t, sels) }
     fun paste(clip: String) = applyReps { _, sels -> MultiOps.paste(sels, clip) }
 
+    /**
+     * Ctrl+Left / Ctrl+Right: the same move as the plain arrow, one WORD at a time, for every caret.
+     *
+     * IT GOES THROUGH THE SAME PATH ON PURPOSE. move() already knows how to collapse a selection, how to extend one from
+     * its anchor, and how to move every extra caret with the primary - a separate word-move loop would have to answer all
+     * three again and would answer them differently within a week. All this does is hand move() a different step.
+     */
+    fun moveWord(key: Char, extend: Boolean) {
+        val str = text.toString()
+        val step: (Int) -> Int = if (key == 'L') { off -> MultiOps.wordLeft(str, off) } else { off -> MultiOps.wordRight(str, off) }
+        val sels = MultiOps.move(str, all(), key, extend, step)
+        val prim = primary()
+        val moved = MultiOps.move(str, listOf(prim), key, extend, step).first()
+        guarded {
+            setPrimary(moved)
+            lastPrim = moved
+            extras = sels.filter { !(it.start == moved.start && it.end == moved.end) }
+            ensureSelectionVisible()
+        }
+        postInvalidate()
+    }
+
     fun move(key: Char, extend: Boolean) {
         val str = text.toString()
         // ARROWS MOVE VISUALLY ON A LINE THAT CARRIES RIGHT-TO-LEFT TEXT, and logically everywhere else. Sora's cursor
