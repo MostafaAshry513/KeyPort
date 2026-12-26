@@ -532,6 +532,9 @@ CHECKS = [
     # reds is the one where a missing helper and a dead app write the same row.
     ('row guard self-test', ['bash', 'tools/qa/row_guard_selftest.sh'], {}),
     ('throttle burst line self-test', ['bash', 'tools/qa/throttle_burst_line_selftest.sh'], {}),
+    # ACCEPT-ESC-TAP used to FAIL when its own tab-strip tap missed (run mf-cb6: 'tapped=no' beside a status
+    # line the editor answered with). A tap that missed is NO-SIGNAL naming the tap; this holds the three cases.
+    ('esctap verdict self-test', ['bash', 'tools/qa/esctap_verdict_selftest.sh'], {}),
     # THE RETRY THAT MADE A NO-SIGNAL ROW MEASURABLE HAS TO BE ABLE TO LIE. Run 49376692343's GAP-FS-READ was lost to a
     # swapped key ('sl' for 'ls'); one bounded retry, marked in the cell and counted in the summary, is the fix. This
     # fixture drives all four outcomes with vline stubbed, and a retry that quietly reads as a clean pass reds here.
