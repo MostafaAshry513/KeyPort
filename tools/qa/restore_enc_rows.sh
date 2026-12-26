@@ -569,6 +569,9 @@ else
         if ! adb exec-out cat "$SAVED" > "$OUT/renc16bom-cs.bin" 2>/dev/null; then
           CSWHY="the file Ctrl+S wrote ($SAVED) could not be pulled back off the device, so which route to take was not established"
         elif ! CSMARK=$(python3 -c "import sys;d=open('$OUT/renc16bom-cs.bin','rb').read() if __import__('os').path.exists('$OUT/renc16bom-cs.bin') else b'';print(d.count('ZMbom16'.encode('utf-16-le')))" 2>/dev/null); then
+          # THIS BRANCH CANNOT FIRE FOR A MISSING FILE, AND NOTHING MAY COUNT IT AS A GUARD: the python reads the bytes when
+          # the path exists and prints 0 when it does not, so a missing file exits 0 and is caught by the pull above. What is
+          # left is a python that fails outright - a route check, not a guard.
           CSWHY="the marker count in $OUT/renc16bom-cs.bin could not be taken, so which route Ctrl+S took is not known"
         fi
       else
@@ -594,7 +597,16 @@ else
       fi
       ENC16P2=$(ENCSTATUS "$OUT/r16bpost.xml" 2>/dev/null)
       if [ ! -s "$OUT/renc16bom-out.bin" ]; then
-        resn R-ENC-16LE-BOM-AFTER-RESTORE "no saved file to measure after the restart (route: $ROUTE; ls of both paths empty)" "r16b-saved.png; $BBRE"
+        # THE ABSTENTION CITES ONLY WHAT ITS OWN LEG WROTE. r16b-saved.png is taken on the Save As route alone (shot r16b-saved,
+        # after the SAVE tap), so citing it from the unmeasured route named a file that route never wrote - the
+        # cites-what-it-never-wrote defect standing inside the fix for a different one. The "ls of both paths empty" clause is
+        # the same shape: that is what the Save As route asked (ls, then find), while on the unmeasured route the reason is
+        # CSWHY and no ls was taken at all.
+        if [ "${ROUTE#unmeasured}" != "$ROUTE" ]; then
+          resn R-ENC-16LE-BOM-AFTER-RESTORE "no saved file to measure after the restart (route: $ROUTE)" "$BBRE"
+        else
+          resn R-ENC-16LE-BOM-AFTER-RESTORE "no saved file to measure after the restart (route: $ROUTE; ls of both paths empty)" "r16b-saved.png (the saved-file listing after Save As); $BBRE"
+        fi
       else
         OUTB=$(measure "$OUT/renc16bom-out.bin" "ZMbom16" utf16le); OUTBRC=$?
         if [ "$OUTBRC" = 2 ]; then
