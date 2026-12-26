@@ -175,6 +175,30 @@ object StatusLine {
  * The shape is fixed, keys in this order, one line: op, result, caret0, word, uri, detail.
  * caret0 is what the server is sent - 0-based line and character - not the 1-based Ln/Col the status line shows.
  */
+/**
+ * WHICH LANGUAGE SERVER A DOCUMENT GETS, OR NONE - the decision [MainActivity.clientFor] acts on.
+ *
+ * PYTHON WAS SPELLED `null` AND SO WAS "NO SERVER AT ALL". clientFor read
+ * `val lang = if (scope == "source.python") null else (if (remote) RemoteLangs.forScope(scope) else null)` and then
+ * `if (lang == null) ensureLsp()` - so every local document that was not Python (Markdown, JavaScript, a Kotlin file)
+ * was handed the PYTHON server: completion asked pylsp about a buffer that is not Python, and every language that is not
+ * Python got Python's answers. The two questions are separate, and this is where they are separated, so a JVM test can
+ * hold the rule without a device.
+ *
+ * Python is served by the bundled pylsp wherever the file lives, which is what hasLspFor already says: a remote .py file
+ * is Python before it is remote. Everything else needs a server-side language server for its scope, and a document with
+ * neither gets nothing - null here means "no server", never "Python".
+ */
+object LspTarget {
+    const val PYTHON = "python"
+
+    fun forDoc(scope: String?, remote: Boolean, remoteId: String?): String? = when {
+        scope == "source.python" -> PYTHON
+        remote -> remoteId
+        else -> null
+    }
+}
+
 object LspOutcome {
     const val TAG = "KeyPortLsp"
 

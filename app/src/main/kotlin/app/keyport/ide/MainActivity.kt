@@ -5195,14 +5195,32 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private val remoteStartLock = Any()
     private val lspDiags = java.util.concurrent.ConcurrentHashMap<String, List<Diagnostic>>()
 
-    /** True when features for this tab go through a server-side language server instead of the embedded pylsp. */
-    private fun hasLspFor(doc: Doc) = doc.scope == "source.python" || (doc.remote != null && RemoteLangs.forScope(doc.scope) != null)
+    /** True when features for this tab have a language server at all - the same decision clientFor acts on. */
+    private fun hasLspFor(doc: Doc) = lspTargetOf(doc) != null
     private fun lspLangId(doc: Doc) = if (doc.scope == "source.python") "python" else RemoteLangs.languageId(doc.scope)
 
-    /** The language client for a tab: pylsp for Python, else the server-side one for its language (started on first use). Call off the UI thread. */
+    /** What LspTarget says this tab is served by, as the one rule hasLspFor and clientFor both read. */
+    private fun lspTargetOf(doc: Doc) =
+        LspTarget.forDoc(doc.scope, doc.remote != null, RemoteLangs.forScope(doc.scope)?.id)
+
+    /**
+     * The language client for a tab: pylsp for Python, the server-side one for a remote document's language, and null
+     * when nothing serves it. Call off the UI thread.
+     *
+     * A LOCAL DOCUMENT THAT IS NOT PYTHON HAS NO SERVER, and this used to hand it the Python one: `null` meant Python and
+     * `null` meant no server, so a Markdown or JavaScript tab asked pylsp for completions on a buffer that is not Python.
+     * The decision is LspTarget.forDoc's now, and the refusal is logged rather than silent.
+     */
     private fun clientFor(doc: Doc, explicit: Boolean = true): LspClient? {
-        val lang = if (doc.scope == "source.python") null else (if (doc.remote != null) RemoteLangs.forScope(doc.scope) else null)
-        return if (lang == null) ensureLsp() else ensureRemoteLsp(doc, lang, explicit)
+        val target = lspTargetOf(doc)
+        if (target == null) {
+            if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG,
+                "op=client result=noserver scope=" + doc.scope + " remote=" + (doc.remote != null) + " doc=" + doc.name)
+            return null
+        }
+        if (target == LspTarget.PYTHON) return ensureLsp()
+        val lang = RemoteLangs.forScope(doc.scope) ?: return null
+        return ensureRemoteLsp(doc, lang, explicit)
     }
 
     private val remoteLspFailedAt = HashMap<String, Long>()

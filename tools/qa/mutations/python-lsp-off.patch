@@ -1,12 +1,12 @@
 diff --git a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
 --- a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
-@@ -3244,7 +3244,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
-     /** The language client for a tab: pylsp for Python, else the server-side one for its language (started on first use). Call off the UI thread. */
-     private fun clientFor(doc: Doc, explicit: Boolean = true): LspClient? {
-         val lang = if (doc.scope == "source.python") null else (if (doc.remote != null) RemoteLangs.forScope(doc.scope) else null)
--        return if (lang == null) ensureLsp() else ensureRemoteLsp(doc, lang, explicit)
-+        return if (lang == null) null else ensureRemoteLsp(doc, lang, explicit) // QA mutation python-lsp-off
+@@ -5094,7 +5094,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+                 "op=client result=noserver scope=" + doc.scope + " remote=" + (doc.remote != null) + " doc=" + doc.name)
+             return null
+         }
+-        if (target == LspTarget.PYTHON) return ensureLsp()
++        if (target == LspTarget.PYTHON) return null // QA mutation python-lsp-off
+         val lang = RemoteLangs.forScope(doc.scope) ?: return null
+         return ensureRemoteLsp(doc, lang, explicit)
      }
- 
-     private val remoteLspFailedAt = HashMap<String, Long>()
