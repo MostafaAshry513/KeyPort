@@ -167,6 +167,11 @@ jobs:
         run: python3 tools/qa/wf_lint.py
 
       - name: Manual guard against the ledger
+        # THE LINT ABOVE IS A CHECK, AND THIS IS A DIFFERENT CHECK. Behind it, a lint red skipped the guard entirely and
+        # the night's branch said nothing about the ledger - the same shape as env_reads_check (51877193959) and the
+        # aggregate (51894428011). The lint says the baseline is exact; the guard says the ledger agrees with the rows.
+        # Neither one's verdict is evidence about the other, so the guard runs whatever the lint did.
+        if: always()
         run: |
           if [ -f tools/qa/manual_reasons.json ]; then
             python3 tools/qa/manual_guard.py --scripts tools/qa --ledger ledger-out/ledger.jsonl --reasons tools/qa/manual_reasons.json
