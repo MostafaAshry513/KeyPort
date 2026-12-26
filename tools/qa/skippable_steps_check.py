@@ -23,6 +23,7 @@ USAGE
   python3 tools/qa/skippable_steps_check.py --report      # every step behind another check, no verdict
   python3 tools/qa/skippable_steps_check.py --write-baseline
   python3 tools/qa/skippable_steps_check.py --self-test
+  python3 tools/qa/skippable_steps_check.py --self-test --sabotage   # one expectation false, to watch it fail
 """
 import glob
 import os
@@ -234,8 +235,12 @@ def self_test():
     _b, _p, f_back, _line = judge(root, baseline={('w.yml', 'chained', 'third check'): 'why'})
     ok(len(f_back) == 1 and 'second check' in f_back[0],
        'a step that loses if: always() is a new finding (%r)' % (f_back,))
-    # SABOTAGE=1 makes one expectation false, so mutation_harness.py can prove this file is able to fail.
-    if os.environ.get('SABOTAGE') == '1':
+    # --sabotage makes one expectation false, so a person can watch the file fail. It is a FLAG and not an environment
+    # variable on purpose: a check that reads an unmapped variable is a defect env_reads_check is right to red, and this
+    # one landed red on it once (run 51906059155: "runs skippable_steps_check.py, which reads SABOTAGE, and nothing maps
+    # it there"). The mutation harness does not need the switch - it inverts a comparison inside walk() - so the flag is
+    # for a human proving the file can fail, which is the only reader that wants it.
+    if '--sabotage' in sys.argv[1:]:
         cases.append((False, 'sabotage: this case is deliberately false'))
     for good, label in cases:
         print(('  ok   ' if good else '  FAIL ') + label)
