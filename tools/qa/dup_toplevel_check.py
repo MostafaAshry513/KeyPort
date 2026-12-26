@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Two files declaring the same top-level type in the same package is a compile error, and no patch check can see it.
 
-WHY. `markdown: an HTML comment is not drawn as a paragraph` added `object MdHtml` to MdPreview.kt on a base that did not
-have MdHtml.kt, which already declared it. Both patches applied cleanly - `git apply --check` reads HUNKS, and a second
-declaration in another file is not a hunk conflict - and the chain failed at compileDebugKotlin with `object MdHtml is
-declared twice`. That is the most expensive kind of green: a check that reports clean over a population it cannot see.
+WHY. `object MdHtml` was already on main inside MdPreview.kt, and the copy-html commit added MdHtml.kt beside it, declaring
+the same object a second time. Both patches applied cleanly - `git apply --check` reads HUNKS, and a new file that
+redeclares an existing name is not a hunk conflict - and the chain failed at compileDebugKotlin with `object MdHtml is
+declared twice` from the copy-html commit onward. That is the most expensive kind of green: a check that reports clean over
+a population it cannot see. The class is "a commit added a declaration that already existed", and the defence is a check
+over the whole package, not care at the point of cutting a patch.
 
 WHAT THIS CHECKS, AND NOTHING MORE: top-level `object`, `class` and `interface` declarations, grouped by the PACKAGE the
 file declares rather than by the directory it sits in. Kotlin's redeclaration rule is per package, and a package is written
