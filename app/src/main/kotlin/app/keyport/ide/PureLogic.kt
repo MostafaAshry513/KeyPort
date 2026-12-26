@@ -189,6 +189,27 @@ object StatusLine {
  * is Python before it is remote. Everything else needs a server-side language server for its scope, and a document with
  * neither gets nothing - null here means "no server", never "Python".
  */
+/**
+ * WHETHER THE PROBLEMS ON SCREEN DESCRIBE THE TEXT ON SCREEN.
+ *
+ * The server publishes diagnostics with the version of the document they are about, and this app increments its own
+ * version on every sync, so the two numbers can be compared: a published version below the sent one means the squiggles
+ * and the problems list are about an older buffer. Until now nothing compared them, and a stale list is indistinguishable
+ * from a current one - the same class as a count that reads like an answer because nothing says it is behind.
+ *
+ * A server that sends no version is not behind: null is "not stated", and guessing staleness from silence would put a
+ * warning on every push from every server that omits the field.
+ */
+object LspFreshness {
+    fun behind(published: Int?, sent: Int?): Boolean =
+        published != null && sent != null && published < sent
+
+    /** The problems label the chrome shows: the count, and one sentence when the list is behind the buffer. */
+    fun label(count: Int, behind: Boolean): String =
+        (if (count > 0) count.toString() + " problems" else "") +
+            (if (behind) (if (count > 0) " (server behind)" else "server behind") else "")
+}
+
 object LspTarget {
     const val PYTHON = "python"
 

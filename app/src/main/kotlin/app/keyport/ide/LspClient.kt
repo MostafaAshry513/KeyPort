@@ -128,7 +128,7 @@ object LspFraming {
  * Typical use:
  * ```
  * val lsp = LspClient(LspServers.localSocketServer { port -> pylsp.serve(port) }, rootUri = "file:///data/.../proj")
- * lsp.onDiagnostics = { uri, list -> ... }
+ * lsp.onDiagnostics = { uri, list, version -> ... }
  * Thread { if (lsp.start()) lsp.didOpen(uri, "python", 1, text) }.start()
  * // on each edit:  lsp.didChange(uri, version, listOf(TextChange(l0, c0, l1, c1, "x")))
  * // on completion: val items = lsp.completion(uri, line, col)
@@ -147,7 +147,7 @@ class LspClient(
     private val initializationOptions: Map<String, Any?>? = null,
 ) {
     /** Called on the reader thread whenever the server publishes diagnostics for [uri] (list may be empty = cleared). */
-    @Volatile var onDiagnostics: ((uri: String, diagnostics: List<Diagnostic>) -> Unit)? = null
+    @Volatile var onDiagnostics: ((uri: String, diagnostics: List<Diagnostic>, version: Int?) -> Unit)? = null
 
     /** Called (reader thread) when the connection to the server ends unexpectedly. */
     @Volatile var onDisconnected: (() -> Unit)? = null
@@ -431,8 +431,11 @@ class LspClient(
             val p = msg["params"] as? Map<String, Any?> ?: return
             val uri = p["uri"] as? String ?: return
             val list = (p["diagnostics"] as? List<*>)?.mapNotNull { parseDiagnostic(it) } ?: emptyList()
+            // THE VERSION THE SERVER SAYS IT ANSWERED ABOUT, passed through rather than dropped: it is the only way a
+            // caller can tell a list about the current buffer from a list about the one before it.
+            val version = (p["version"] as? Number)?.toInt()
             diagnostics[uri] = list
-            onDiagnostics?.invoke(uri, list)
+            onDiagnostics?.invoke(uri, list, version)
         }
     }
 

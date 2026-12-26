@@ -2078,10 +2078,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                             if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) { if (oneRow) {
                                 // One chrome row in short landscape: menu groups on the left, file tabs fill the rest.
                                 // Menus, tabs, tab close buttons and every on-screen exit stay; only the second row goes.
-                                MenuBar(if (problems.isNotEmpty()) "${problems.size} problems" else null, if (showTerm && !band) null else ({ TabBar() }))
+                                MenuBar(LspFreshness.label(problems.size, lspBehind).ifEmpty { null }, if (showTerm && !band) null else ({ TabBar() }))
                                 androidx.compose.runtime.SideEffect { tabBarBottom = 0 }
                             } else {
-                                MenuBar(if (squeezed) docs.getOrNull(active)?.let { d -> (if (d.isWelcome && (d.dirty || d.content.isNotEmpty())) "untitled.txt" else d.name) + (if (d.dirty) " \u25CF" else "") + (if (problems.isNotEmpty()) "  ${problems.size} problems" else "") } else null)
+                                MenuBar(if (squeezed) docs.getOrNull(active)?.let { d -> (if (d.isWelcome && (d.dirty || d.content.isNotEmpty())) "untitled.txt" else d.name) + (if (d.dirty) " \u25CF" else "") + (if (problems.isNotEmpty() || lspBehind) "  " + LspFreshness.label(problems.size, lspBehind) else "") } else null)
                                 if (!(showTerm && shortH && !band) && !squeezed) Box(Modifier.onGloballyPositioned { tabBarBottom = it.positionInRoot().y.toInt() + it.size.height }) { TabBar() } else androidx.compose.runtime.SideEffect { tabBarBottom = 0 }
                             } }
                             val doc = docs.getOrNull(active)
@@ -5292,6 +5292,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private val remoteLsp = HashMap<String, LspClient>()
     private val remoteStartLock = Any()
     private val lspDiags = java.util.concurrent.ConcurrentHashMap<String, List<Diagnostic>>()
+    /** The document version each push said it was about, or -1 when the server did not say. */
+    private val lspDiagsVersion = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    /** True when the problems on screen describe an older buffer than the one in the editor. */
+    private var lspBehind by mutableStateOf(false)
 
     /** True when features for this tab have a language server at all - the same decision clientFor acts on. */
     private fun hasLspFor(doc: Doc) = lspTargetOf(doc) != null
@@ -5367,7 +5371,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             t.getOrDefault("").trim().lineSequence().lastOrNull { it.startsWith("/") }
         } else null
         val c = LspClient({ remoteFs.openStdio(RemoteLangs.startCommand(lang, root)) }, rootUri = RemoteLangs.fileUri(root), requestTimeoutMs = 30_000, initializationOptions = RemoteLangs.initializationOptions(lang, tsPath))
-        c.onDiagnostics = { uri, ds -> onServerDiagnostics(uri, ds) }
+        c.onDiagnostics = { uri, ds, version -> onServerDiagnostics(uri, ds, version) }
         val rootUri = RemoteLangs.fileUri(root)
         c.onDisconnected = {
             // Same rule as the local client: a remote server that died leaves every uri it held answering from text it
@@ -5394,10 +5398,23 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     }
 
     /** Server diagnostics for a tab are shown like the Python ones: squiggles in the text and the Problems list. */
-    private fun onServerDiagnostics(uri: String, ds: List<Diagnostic>) {
+    private fun onServerDiagnostics(uri: String, ds: List<Diagnostic>, version: Int?) {
         lspDiags[uri] = ds
+        lspDiagsVersion[uri] = version ?: -1
+        // A PUSH ABOUT AN OLDER BUFFER IS NOT AN ANSWER ABOUT THIS ONE. The server states the version its diagnostics are
+        // about; this app counts its own on every sync. When the published version is below the sent one, the squiggles
+        // and the problems list describe text the user has already changed - and until this line nothing could tell that
+        // list from a current one.
+        val sent = lspVersions[uri]
+        val behind = LspFreshness.behind(version, sent)
+        if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG,
+            "op=diags result=" + (if (behind) "behind" else "current") +
+                " published=" + (version ?: -1) + " sent=" + (sent ?: -1) + " n=" + ds.size + " uri=" + uri)
         noteLspSyncOk(uri)   // a push for this uri means the server has read text that reached it
         runOnUiThread {
+            val activeUri = docs.getOrNull(active)?.let { lspUri(it) }
+            lspBehind = activeUri != null &&
+                LspFreshness.behind(lspDiagsVersion[activeUri]?.takeIf { it >= 0 }, lspVersions[activeUri])
             for (doc in listOfNotNull(docs.getOrNull(active), otherDoc).distinct()) {
             if (doc.remote != null && RemoteLangs.forScope(doc.scope) != null && lspUri(doc) == uri) applyProblems(doc, ds.map { Diag(it.range.start.line, it.range.start.character, if (it.severity == 1) 1 else 2, it.message, it.source, it.code, if (it.code == "E999") "parse" else null) })
             }
