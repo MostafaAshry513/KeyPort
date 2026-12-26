@@ -559,6 +559,12 @@ CHECKS = [
     ('emitter call sites pass the arguments their emitter reads', bash(
         'python3 tools/qa/emitter_args_check.py --self-test\n'
         'python3 tools/qa/emitter_args_check.py'), {}),
+    # A SKIPPED CHECK IS INDISTINGUISHABLE FROM A PASSING ONE, AND UNTIL NOW THE POPULATION WAS A HAND-KEPT TABLE.
+    # tools/qa/skippable_steps.md carried the rule and a count nothing read, so every step moved out of a job needed a
+    # person to notice the table was wrong. This finds the population in the workflows and prints the number.
+    ('skippable steps are counted from the workflows', bash(
+        'python3 tools/qa/skippable_steps_check.py --self-test\n'
+        'python3 tools/qa/skippable_steps_check.py'), {}),
     ('row population matches what the script declares', bash(
         'python3 tools/qa/row_population_check.py --self-test\n'
         'python3 tools/qa/row_population_check.py --list'), {}),
