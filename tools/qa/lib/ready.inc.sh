@@ -203,7 +203,17 @@ fresh() { # [clear] : force-stop (and optionally clear data), start, wait for th
     fi
     if [ -s "${OUT:-}/boot.xml" ] && grep -q "isn't responding\|has stopped" "$OUT/boot.xml"; then
       anr=1
-      tapt anr 'Wait|Close app|OK' >/dev/null 2>&1
+      # WAIT FIRST AND OK SECOND, NEVER CLOSE APP. This line was 'Wait|Close app|OK', and a tap helper presses whichever
+      # node the dump lists first: when that node is Close app the app under test is killed inside the cold start, its pid
+      # changes, and every tap the leg derives from a dump taken before the kill lands on nothing - the rows then report
+      # the product's behaviour on a screen the product never drew. lib/anr.inc.sh has forbidden it in its own words since
+      # 2026-12-08 ("dismisses one by its Wait button only (never Close app - that kills the run)"). This is the one copy
+      # of the idiom inside the library every leg shares, so this line could do it on all 67 scripts that call fresh().
+      # OK STAYS, BECAUSE OK IS NOT CLOSE APP: it dismisses a dialog without killing anything, and on an image whose crash
+      # dialog offers OK instead of Wait it is the only way out that does not take the app with it. On a dialog that offers
+      # only Close app nothing is tapped and the dialog stays, so the cold start ends by its clock and the rows after it
+      # report NO-SIGNAL naming the cold start - which is the honest reading, and not a verdict on an app killed here.
+      tapt anr '^Wait$|^OK$' >/dev/null 2>&1
       adb shell am start -n "$PKG/.MainActivity" >/dev/null
     fi
   done
