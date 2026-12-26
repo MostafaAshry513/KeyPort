@@ -24,6 +24,7 @@ Legend: PASS-run = a script row asserts it and it has passed on an emulator run;
 | SSH/SFTP | connect, browse, quick open, grep, remote edit/save, remote tree, replace | y | - | F11-*, F12-REMOTE-TYPE, R04, R09-REPLACE; no R03 SSH-browse row was ever written (uncovered) <!-- gap: R03 --> | partial; needs the QA server, not the user's VPS |
 | Git (remote) | status, diff, log, blame, stage, commit, pull, push, stash, branch | y | - | status: F13-GIT-LIST (run_f01_f22.sh); log list and the commit it opens: GITCMD-* (gitcmd_rows.sh); stage one hunk, commit row, discard: PANEL-*, PALETTE-*, DISCARD-ROUTE (r11a_hunk_rows.sh); diff pane: GIT-WRAP-* (split_rows.sh). The F13-* citation this row used to carry was wrong: those are the TextMate grammar rows (f13_grammar_rows.sh), so git's coverage was one status row and nothing else | ROW (GITCMD-*), PASS-run (F13-GIT-LIST, PANEL-*/PALETTE-* in r11a_hunk_rows.sh); diff view, blame, branches, pull, push, stash still NONE |
 | Python | completion, diagnostics, hover, definition, references, rename, format, outline, run, pdb debug | y | - | F11-* diag, F14-* (def, rename, format), hover; the run key and pdb need the server | partial |
+| Python | Organize Imports, Insert Docstring, Run Nearest Test, Format on Save (landed 2026-12-26, 584e5f39f) | y | - | python_lsp_rows.sh PY-ORGANIZE-IMPORTS, PY-INSERT-DOCSTRING, PY-RUN-NEAREST-TEST, PY-FORMAT-ON-SAVE | ROW (written, not yet run) |
 | Tasks | tasks.json, run task, rerun, error jump | y | - | uncovered: the task-runner row (F8) was never written, so nothing tests this <!-- gap: F8 --> | NONE |
 | Palette | open, filter, run command, scroll, selection | y | tap row | landscape L3, qa_features EF13 | PASS-run (L3 harness fixed in v3) |
 | Soft keyboard | opens on tap, layout above keyboard, landscape | - | y | qa_touch GT4, TT5; landscape L6 | ROW, needs hw.keyboard=no |
@@ -124,6 +125,20 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R01B-SCROLL: run_f01_f22.sh:2084, run_f01_f22.sh:2086, run_f01_f22.sh:2088, run_f01_f22.sh:2090, run_f01_f22.sh:2092
 - R01B-TAIL: run_f01_f22.sh:2191, run_f01_f22.sh:2193
 - R01B-TRUNC: run_f01_f22.sh:2051, run_f01_f22.sh:2053
+- PY-FORMAT-ON-SAVE: python_lsp_rows.sh:741, python_lsp_rows.sh:745
+- PY-INSERT-DOCSTRING: python_lsp_rows.sh:706, python_lsp_rows.sh:709, python_lsp_rows.sh:712
+- PY-ORGANIZE-IMPORTS: python_lsp_rows.sh:687, python_lsp_rows.sh:690, python_lsp_rows.sh:693
+- PY-RUN-NEAREST-TEST: python_lsp_rows.sh:722, python_lsp_rows.sh:725, python_lsp_rows.sh:728
+- R01-SAF-12MB: run_f01_f22.sh:1611
+- R01-SAF-12MB-TEXT: run_f01_f22.sh:1617, run_f01_f22.sh:1619
+- R01-SAF-2MB: run_f01_f22.sh:1589
+- R01B-FIND: run_f01_f22.sh:2144, run_f01_f22.sh:2146
+- R01B-GOTO: run_f01_f22.sh:2024, run_f01_f22.sh:2026, run_f01_f22.sh:2028
+- R01B-MODE: run_f01_f22.sh:2033
+- R01B-REFUSED: run_f01_f22.sh:2188, run_f01_f22.sh:2190, run_f01_f22.sh:2192
+- R01B-SCROLL: run_f01_f22.sh:2061, run_f01_f22.sh:2063, run_f01_f22.sh:2065, run_f01_f22.sh:2067
+- R01B-TAIL: run_f01_f22.sh:2156, run_f01_f22.sh:2158
+- R01B-TRUNC: run_f01_f22.sh:2038, run_f01_f22.sh:2040
 - R03: NO DECLARATION
 - R04: run_f01_f22.sh:1690
 - R05-CLOSE: run_f01_f22.sh:1248
