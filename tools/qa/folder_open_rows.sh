@@ -365,6 +365,7 @@ fi
 # never came on screen ... | MANUAL | fo-open.xml |", so a reader sees a reason where the row's subject should be and a
 # file name where the reason should be. The reason was never lost - it was in the wrong column - which is why nothing
 # red'd, and it is the same shape as the sites that put a sentence in the status slot.
+GRANT_OK=0   # 1 only when the picker pass above finished on $FOLDER; the tree rows stand on it (guard below)
 if [ -n "$WELCOME_UNREAD" ]; then
   WELCOME_WHY="NO-SIGNAL: the app's first screen could not be read ($WELCOME_UNREAD), so whether the folder open takes that page down was not measured"
   resn FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project, and the open takes the Welcome page down with it" 0 "$WELCOME_WHY; evidence: boot.xml"
@@ -374,6 +375,7 @@ elif [ "$WELCOME_UP" -eq 0 ]; then
   resn FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project, and the open takes the Welcome page down with it" 0 "$WELCOME_WHY; evidence: boot.xml"
   resn FO-FILE "the tree row for a.py opens it in the editor with the fixture's own bytes" 0 "not run: $WELCOME_WHY; evidence: boot.xml"
 elif saf_pick_folder; then
+  GRANT_OK=1
   sleep 3; dump fo-open >/dev/null
   # THE PAGE STILL BEING THERE IS A FAIL, NOT A MISSING STATE. The open was accepted - the picker finished on the folder -
   # so a screen that still shows the Welcome page is the app failing to take it down. That is the regression this row
@@ -573,6 +575,18 @@ tk_leg() { # dump-name  downs  ups : HOME, that many DOWNs, that many UPs, Enter
   dump "$1" >/dev/null; shot "$1"
   doc_line "$1"
 }
+
+# THE TREE ROWS STAND ON THE GRANT. Run fo-main read these cells on a screen the picker still held: tk-show-after.xml
+# and tk-focus-neg.xml carry "USE THIS FOLDER" and Android's "To protect your privacy, choose another folder", the app
+# never got the folder, and every tree row came back FAIL with rows '' - a screen the harness never reached reported as
+# a product finding. When the grant did not land, these rows abstain naming the picker's own reason.
+if [ "$GRANT_OK" != 1 ]; then
+  _GRANT_WHY="${PICK_WHY:-the folder picker pass did not finish on ${FOLDER} (Welcome page up: ${WELCOME_UP:-0})}"
+  for _r in F03-TREE-KB-SHOW F03-TREE-KB-MOVE F03-TREE-KB-FOCUS F03-TREE-KB-HIDE F03-TREE-KB-ENTER F03-TREE-KB-EXPAND F03-RESTART-WELCOME-DOOR F03-RESTART-WELCOME-NEVER; do
+    resn "$_r" "the claim this cell makes about the product" "not run: the project folder was never granted, so no tree was on screen: $_GRANT_WHY"
+  done
+  kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 0
+fi
 
 # ---------- F03-TREE-KB-SHOW ----------
 # The chord is a toggle, so the row reads its own precondition rather than assuming it: the tree has to be hidden before
