@@ -89,6 +89,10 @@ shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/openfile.inc.sh"   # openfile(): picker -> USE THIS FOLDER -> the file in the tree
 . "$(cd "$(dirname "$0")" && pwd)/lib/screen.inc.sh"   # texts(), status(), tapt(): the readers the libs below call
 . "$(cd "$(dirname "$0")" && pwd)/lib/anr.inc.sh"      # crashed(): row_cells' guard asks whether the app died
+# SOURCING IS NOT SETUP: anr.inc.sh defines anr_suppress(), which dismisses the ANR dialog that would otherwise sit over
+# the tree this row reads, and this file never called it. It runs once, after the device is up and before the project is
+# opened, so a dialog left by the previous leg cannot be mistaken for a tree that does not carry the file.
+anr_suppress
 # alive() IS THE DRIVER'S OWN, because it needs $PKG and every driver that uses the row guard defines it. A library that
 # calls it without defining it is the silent failure lib/openfile.inc.sh's header describes: command not found at the
 # first call, the guard's own read returns nothing, and the cell abstains two steps later in the product's language.

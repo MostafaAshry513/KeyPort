@@ -3112,6 +3112,176 @@ jobs:
           echo "hw.keyboard pinned ($n config.ini):"; grep -h '^hw\.keyboard=' "$HOME"/.android/avd/*.avd/config.ini | sort | uniq -c
 
 
+      - name: Run files_tree_arrives_rows.sh on the pinned APK
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: bash tools/qa/files_tree_arrives_rows.sh apk/app-debug.apk ftarrive-out
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE: these scripts exit 0 on a FAIL row by design, so without
+      # this step the ledger could carry FAIL rows while the job called itself success.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job ftarrive ftarrive-out/results.md
+      - name: The population - every declared row has a row
+        if: always()
+        run: python3 tools/qa/row_population_check.py --index --script tools/qa/files_tree_arrives_rows.sh --results ftarrive-out/results.md
+
+      - name: Anchor the results to the tested build
+        if: always()
+        run: |
+          f=ftarrive-out/results.md
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-files_tree_arrives_rows.sh
+          path: ftarrive-out/
+          if-no-files-found: warn
+
+      - name: Run md_linkcheck_rows.sh on the pinned APK
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: bash tools/qa/md_linkcheck_rows.sh apk/app-debug.apk mdlink-out
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE: these scripts exit 0 on a FAIL row by design, so without
+      # this step the ledger could carry FAIL rows while the job called itself success.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job mdlink mdlink-out/results.md
+      - name: The population - every declared row has a row
+        if: always()
+        run: python3 tools/qa/row_population_check.py --index --script tools/qa/md_linkcheck_rows.sh --results mdlink-out/results.md
+
+      - name: Anchor the results to the tested build
+        if: always()
+        run: |
+          f=mdlink-out/results.md
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-md_linkcheck_rows.sh
+          path: mdlink-out/
+          if-no-files-found: warn
+
+      - name: Run md_rename_rows.sh on the pinned APK
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: bash tools/qa/md_rename_rows.sh apk/app-debug.apk mdrename-out
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE: these scripts exit 0 on a FAIL row by design, so without
+      # this step the ledger could carry FAIL rows while the job called itself success.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job mdrename mdrename-out/results.md
+      - name: The population - every declared row has a row
+        if: always()
+        run: python3 tools/qa/row_population_check.py --index --script tools/qa/md_rename_rows.sh --results mdrename-out/results.md
+
+      - name: Anchor the results to the tested build
+        if: always()
+        run: |
+          f=mdrename-out/results.md
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-md_rename_rows.sh
+          path: mdrename-out/
+          if-no-files-found: warn
+
+      - name: Run md_toc_rows.sh on the pinned APK
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: bash tools/qa/md_toc_rows.sh apk/app-debug.apk mdtoc-out
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE: these scripts exit 0 on a FAIL row by design, so without
+      # this step the ledger could carry FAIL rows while the job called itself success.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job mdtoc mdtoc-out/results.md
+      - name: The population - every declared row has a row
+        if: always()
+        run: python3 tools/qa/row_population_check.py --index --script tools/qa/md_toc_rows.sh --results mdtoc-out/results.md
+
+      - name: Anchor the results to the tested build
+        if: always()
+        run: |
+          f=mdtoc-out/results.md
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-md_toc_rows.sh
+          path: mdtoc-out/
+          if-no-files-found: warn
+
+      - name: Run python_tools_rows.sh on the pinned APK
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: bash tools/qa/python_tools_rows.sh apk/app-debug.apk pytools-out
+      # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE: these scripts exit 0 on a FAIL row by design, so without
+      # this step the ledger could carry FAIL rows while the job called itself success.
+      - name: The row gate - something was measured, and none of it failed
+        if: always()
+        run: python3 tools/qa/row_gate.py --job pytools pytools-out/results.md
+      - name: The population - every declared row has a row
+        if: always()
+        run: python3 tools/qa/row_population_check.py --index --script tools/qa/python_tools_rows.sh --results pytools-out/results.md
+
+      - name: Anchor the results to the tested build
+        if: always()
+        run: |
+          f=pytools-out/results.md
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-python_tools_rows.sh
+          path: pytools-out/
+          if-no-files-found: warn
+
       - name: Run md_snippet_rows on the pinned APK
         uses: reactivecircus/android-emulator-runner@v2
         with:

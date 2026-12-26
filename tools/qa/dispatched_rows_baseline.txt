@@ -39,3 +39,8 @@ term_probe_rows.sh             # dispatched by qa-rows.yml; dispatched by qa-row
 term_zoom_rows.sh              # dispatched by qa-rows.yml; dispatched by qa-rows.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
 ts_settings_popup.sh           # dispatched by qa-rows.yml; dispatched by qa-rows.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
 ux2_rows.sh                    # dispatched by qa-rows.yml; dispatched by qa-rows.yml and read by nothing: no run has certified it, so it has no entry and a red in it fails a job no one reads as a row
+files_tree_arrives_rows.sh  qa-rows.yml  | dispatched by the new step in qa-rows.yml (job ftarrive); no gate entry yet, because an entry has to name the run that certified it and this leg has not run once
+md_linkcheck_rows.sh  qa-rows.yml  | dispatched by the new step in qa-rows.yml (job mdlink); no gate entry yet, because an entry has to name the run that certified it and this leg has not run once
+md_rename_rows.sh  qa-rows.yml  | dispatched by the new step in qa-rows.yml (job mdrename); no gate entry yet, because an entry has to name the run that certified it and this leg has not run once
+md_toc_rows.sh  qa-rows.yml  | dispatched by the new step in qa-rows.yml (job mdtoc); no gate entry yet, because an entry has to name the run that certified it and this leg has not run once
+python_tools_rows.sh  qa-rows.yml  | dispatched by the new step in qa-rows.yml (job pytools); no gate entry yet, because an entry has to name the run that certified it and this leg has not run once
