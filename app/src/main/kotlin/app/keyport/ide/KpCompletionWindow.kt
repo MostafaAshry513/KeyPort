@@ -34,8 +34,10 @@ class KpCompletionWindow(editor: CodeEditor) : EditorAutoCompletion(editor) {
                 // before rebuilding it, so a placement asked for in that window threw NullPointerException at the
                 // getCharLayoutOffset call below (report 2026-12-26-584e5f3). These are words appended to a diagnostic
                 // line; the editor must not go down for them, so the line falls back to the two facts that need no
-                // layout. The same guard sits at the top of updateCompletionWindowPosition, which is the caller that
-                // asks first. Held by CompletionNoLayoutTest.
+                // layout. THE CALLER'S GUARD IS THE ONE THAT HOLDS THIS TODAY: updateCompletionWindowPosition returns
+                // before it publishes, so this line is not reached while that guard stands. It is kept as a second
+                // belt for a caller that asks the geometry directly, and CompletionNoLayoutTest holds the caller's
+                // half, not this one - a comment claiming a test it does not have is how a guard stops being real.
                 val layout = editor.layout
                     ?: return "editorTop=${loc[1]} imeTop=${PopupFacts.imeTopPx}"
                 val cp = editor.cursor.left()
