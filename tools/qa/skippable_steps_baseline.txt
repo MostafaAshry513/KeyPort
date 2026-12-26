@@ -1,7 +1,3 @@
 # Steps that carry a checker, have no if: always(), and sit behind another check in the same job.
 # Written by tools/qa/skippable_steps_check.py --write-baseline. The list may only SHRINK: a step that
 # gains if: always() makes its line stale and reds the check, which is the point. <workflow>|<job>|<step>|<why>
-qa-ledger.yml|collect|Collect every completed run's rows into the ledger|it sits behind another check in the same job
-qa-ledger.yml|guard|Manual guard against the ledger|it sits behind another check in the same job
-qa-multi.yml|prep|Every row helper a call site runs is the body the fingerprint recorded|it sits behind another check in the same job
-qa-multi.yml|prep|lsp_highlight_rows.sh|it sits behind another check in the same job

@@ -16,10 +16,14 @@ every push (it is in `host_all.CHECKS`), prints the number, and reds when a step
 `if: always()`. The steps still behind one are carried, one per line with a reason, in
 `tools/qa/skippable_steps_baseline.txt`, and that list may only SHRINK: a step that gains `if: always()` makes its line
 stale and reds, so a fix cannot go unnoticed either. Run `python3 tools/qa/skippable_steps_check.py --report` for the
-current populations. The last printed line, measured at tree 853fdb26:
+current populations. The last printed line, measured at tree 6bb9f629 with every fix in:
 
-    skippable steps: 30 step(s) carry a checker and no if: always(): 4 behind another check (4 carried as debt),
-    26 behind a step that prepares what they measure
+    skippable steps: 27 step(s) carry a checker and no if: always(): 0 behind another check (0 carried as debt),
+    27 behind a step that prepares what they measure
+
+Zero is the number this file was written to reach, and the baseline is now header-only, so the next step that lands
+behind another check reds on the first run instead of joining a list. The 27 that remain are checks with a checkout, a
+build or a download above them, which is the one skip the rule allows.
 
 The four are the ones the next two patches move (qa-ledger's guard, and qa-multi's drift check with the
 continue-on-error writer behind it, which is a finding about the checker rather than about the workflow). When the
