@@ -1,0 +1,164 @@
+package app.keyport.ide
+
+/**
+ * THE MARKDOWN DOCUMENT AS HTML, from the same parse the preview draws.
+ *
+ * The preview renders to a canvas, so a document that reads correctly on the phone could not leave it: there was no way
+ * to get the file into a blog, an email or a ticket except by copying the markdown and rendering it somewhere else. This
+ * turns [Markdown.parse] into one standalone HTML file - inline styles, no scripts, no external requests - which is what
+ * a reader actually wants to paste or attach.
+ *
+ * IT IS DELIBERATELY SMALL. No syntax highlighting (a highlighter is a second parser to keep honest), no ids on headings
+ * (an anchor scheme nobody asked for), no raw HTML passthrough - a `<script>` written in a markdown file stays visible
+ * text, because this output is going to be opened in a browser by someone who did not write the file.
+ */
+object MdHtml {
+
+    private fun esc(s: String): String = buildString {
+        for (c in s) when (c) {
+            '&' -> append("&amp;")
+            '<' -> append("&lt;")
+            '>' -> append("&gt;")
+            '"' -> append("&quot;")
+            else -> append(c)
+        }
+    }
+
+    fun spans(list: List<MdSpan>): String = buildString { for (s in list) append(span(s)) }
+
+    private fun span(s: MdSpan): String = when (s) {
+        is MdSpan.Text -> esc(s.text)
+        is MdSpan.Bold -> "<strong>" + spans(s.children) + "</strong>"
+        is MdSpan.Italic -> "<em>" + spans(s.children) + "</em>"
+        is MdSpan.Strike -> "<del>" + spans(s.children) + "</del>"
+        is MdSpan.Code -> "<code>" + esc(s.text) + "</code>"
+        is MdSpan.Link -> "<a href=\"" + esc(s.url) + "\"" + (s.title?.let { " title=\"" + esc(it) + "\"" } ?: "") + ">" + spans(s.children) + "</a>"
+        is MdSpan.Image -> "<img src=\"" + esc(s.url) + "\" alt=\"" + esc(s.alt) + "\"" + (s.title?.let { " title=\"" + esc(it) + "\"" } ?: "") + ">"
+        is MdSpan.LineBreak -> if (s.hard) "<br>\n" else "\n"
+    }
+
+    fun blocks(list: List<MdBlock>, indent: String = ""): String = buildString {
+        for (b in list) append(block(b, indent))
+    }
+
+    private fun block(b: MdBlock, indent: String): String = when (b) {
+        is MdBlock.Heading -> "$indent<h${b.level}>" + spans(b.spans) + "</h${b.level}>\n"
+        is MdBlock.Paragraph -> "$indent<p>" + spans(b.spans) + "</p>\n"
+        is MdBlock.CodeBlock -> {
+            val cls = b.language?.takeIf { it.isNotBlank() }?.let { " class=\"language-" + esc(it) + "\"" } ?: ""
+            "$indent<pre><code$cls>" + esc(b.code) + "</code></pre>\n"
+        }
+        is MdBlock.BlockQuote -> "$indent<blockquote>\n" + blocks(b.blocks, "$indent  ") + "$indent</blockquote>\n"
+        is MdBlock.ListBlock -> {
+            val tag = if (b.ordered) "ol" else "ul"
+            val start = if (b.ordered && b.start != 1) " start=\"" + b.start + "\"" else ""
+            val open = "$indent<$tag$start>\n"
+            val items = buildString {
+                for (it in b.items) {
+                    // A task item keeps its checkbox state as a disabled input: the tick is information the document
+                    // carries, and dropping it would change what the reader sees.
+                    val mark = when (it.checked) {
+                        null -> ""
+                        true -> "<input type=\"checkbox\" checked disabled> "
+                        false -> "<input type=\"checkbox\" disabled> "
+                    }
+                    val body = blocks(it.blocks, "$indent  ")
+                    append("$indent  <li>").append(mark).append(body.trimStart().removeSuffix("\n"))
+                    append("</li>\n")
+                }
+            }
+            open + items + "$indent</$tag>\n"
+        }
+        is MdBlock.Table -> {
+            val out = StringBuilder()
+            out.append(indent).append("<table>\n").append(indent).append("  <thead>\n").append(indent).append("    <tr>")
+            for ((i, cell) in b.header.withIndex()) {
+                val a = b.align.getOrNull(i) ?: MdAlign.NONE
+                val st = if (a == MdAlign.NONE) "" else " style=\"text-align:" + a.name.lowercase() + "\""
+                out.append("<th$st>").append(spans(cell)).append("</th>")
+            }
+            out.append("</tr>\n").append(indent).append("  </thead>\n")
+            if (b.rows.isNotEmpty()) {
+                out.append(indent).append("  <tbody>\n")
+                for (row in b.rows) {
+                    out.append(indent).append("    <tr>")
+                    for ((i, cell) in row.withIndex()) {
+                        val a = b.align.getOrNull(i) ?: MdAlign.NONE
+                        val st = if (a == MdAlign.NONE) "" else " style=\"text-align:" + a.name.lowercase() + "\""
+                        out.append("<td$st>").append(spans(cell)).append("</td>")
+                    }
+                    out.append("</tr>\n")
+                }
+                out.append(indent).append("  </tbody>\n")
+            }
+            out.append(indent).append("</table>\n").toString()
+        }
+        MdBlock.ThematicBreak -> "$indent<hr>\n"
+    }
+
+    /** What an export produced, and what it could not carry over. A note is a fact the reader has to know. */
+    data class Out(val html: String, val notes: List<String>)
+
+    /**
+     * WHAT THIS EXPORT DOES NOT CARRY, stated rather than discovered: raw HTML in the source is escaped (this output is
+     * opened by someone who did not write the file), and an image or link that points at a path relative to the markdown
+     * file still points there, which only resolves if the HTML is saved beside it.
+     */
+    private fun notesFor(src: String, blocks: List<MdBlock>): List<String> {
+        val notes = ArrayList<String>()
+        if (Regex("<[A-Za-z!/][^>]*>").containsMatchIn(src)) notes.add("raw HTML in the source was escaped, not passed through")
+        var relative = 0
+        fun walkSpans(list: List<MdSpan>) {
+            for (sp in list) when (sp) {
+                is MdSpan.Image -> if (!sp.url.contains("://") && !sp.url.startsWith("data:")) relative++
+                is MdSpan.Link -> if (!sp.url.contains("://") && !sp.url.startsWith("#") && !sp.url.startsWith("mailto:")) relative++
+                is MdSpan.Bold -> walkSpans(sp.children)
+                is MdSpan.Italic -> walkSpans(sp.children)
+                is MdSpan.Strike -> walkSpans(sp.children)
+                else -> {}
+            }
+        }
+        fun walkBlocks(list: List<MdBlock>) {
+            for (b in list) when (b) {
+                is MdBlock.Heading -> walkSpans(b.spans)
+                is MdBlock.Paragraph -> walkSpans(b.spans)
+                is MdBlock.BlockQuote -> walkBlocks(b.blocks)
+                is MdBlock.ListBlock -> for (it in b.items) walkBlocks(it.blocks)
+                is MdBlock.Table -> {
+                    for (c in b.header) walkSpans(c)
+                    for (r in b.rows) for (c in r) walkSpans(c)
+                }
+                else -> {}
+            }
+        }
+        walkBlocks(blocks)
+        if (relative > 0) notes.add("$relative image/link target(s) are relative paths; they resolve only if the HTML is saved beside the markdown")
+        return notes
+    }
+
+    /** A whole standalone document: the blocks above, one small stylesheet, and nothing fetched from anywhere. */
+    fun document(src: String, title: String? = null): Out {
+        val parsed = Markdown.parse(src)
+        val t = title ?: parsed.filterIsInstance<MdBlock.Heading>().firstOrNull()
+            ?.let { Markdown.plainText(it.spans) } ?: "Document"
+        val html = buildString {
+            append("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
+            append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
+            append("<title>").append(esc(t)).append("</title>\n")
+            append("<style>\n")
+            append("body{max-width:46rem;margin:2rem auto;padding:0 1rem;font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1b1b1b}\n")
+            append("pre{background:#f5f5f5;padding:.75rem;overflow:auto;border-radius:4px}\n")
+            append("code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}\n")
+            append("pre code{font-size:.9em}\n")
+            append("blockquote{margin:0;padding-left:1rem;border-left:3px solid #ddd;color:#555}\n")
+            append("table{border-collapse:collapse;margin:1rem 0}\n")
+            append("th,td{border:1px solid #ddd;padding:.35rem .6rem}\n")
+            append("img{max-width:100%}\n")
+            append("hr{border:0;border-top:1px solid #ddd;margin:1.5rem 0}\n")
+            append("</style>\n</head>\n<body>\n")
+            append(blocks(parsed))
+            append("</body>\n</html>\n")
+        }
+        return Out(html, notesFor(src, parsed))
+    }
+}

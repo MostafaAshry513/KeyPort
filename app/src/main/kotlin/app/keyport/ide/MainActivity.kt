@@ -588,6 +588,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("File: Toggle Format on Save (Python)", "") { toggleFormatOnSave() },
         Cmd("Python: Hover Docs at Cursor (pylsp)", "Alt+H") { hoverAtCursor() },
         Cmd("Markdown: Preview", "Ctrl+Shift+V") { showPreview() },
+        // THE PREVIEW DRAWS TO A CANVAS, SO THE DOCUMENT COULD NOT LEAVE THE PHONE except as raw markdown. This is the
+        // export: one standalone HTML file from the same parse, with what it could not carry over said out loud.
+        Cmd("Markdown: Copy HTML", "") { copyMarkdownHtml() },
         Cmd("Python: Go to Definition", "F12") { lspDefinition() },
         Cmd("Python: Go to Type Definition", "Ctrl+Shift+Y") { lspTypeDefinition() },
         Cmd("Python: Find References", "Shift+F12") { lspReferences() },
@@ -5928,6 +5931,30 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      *
      * The insert is one call on the content, so one Ctrl+Z takes the stub back out.
      */
+    /**
+     * THE MARKDOWN DOCUMENT AS HTML, ON THE CLIPBOARD.
+     *
+     * The preview renders to a canvas, so a document that reads correctly here had no way out of the app. This puts one
+     * standalone HTML file on the clipboard - inline styles, no scripts, nothing fetched - which is what a reader wants
+     * to paste into a blog, an email or a ticket.
+     *
+     * IT SAYS WHAT IT LEFT OUT. [MdHtml.Out.notes] names the two things an export cannot carry over: raw HTML in the
+     * source is escaped rather than passed through, and a relative image or link still points at a relative path. Those
+     * go on the said channel with the size, so a reader is never left with an export that silently dropped something.
+     *
+     * PDF IS NOT OFFERED HERE, deliberately: this app ships no PDF engine, and adding a dependency to a document export
+     * is a device-side decision with a build cost, not something a command should smuggle in.
+     */
+    private fun copyMarkdownHtml() {
+        val doc = docs.getOrNull(active) ?: run { say("mdhtml.nodoc", "Copy HTML: no document open"); return }
+        if (doc.scope != "text.html.markdown") { say("mdhtml.notmd", "Copy HTML works on .md files"); return }
+        val out = MdHtml.document(doc.content.toString(), title = doc.name.substringBeforeLast('.'))
+        setClipboard(out.html)
+        val note = if (out.notes.isEmpty()) "" else " (" + out.notes.joinToString("; ") + ")"
+        say("mdhtml.copy", "HTML copied: " + out.html.length + " chars" + note)
+        android.util.Log.i("KeyPort", "mdhtml.copy chars=" + out.html.length + " notes=" + out.notes.size + " doc='" + doc.name + "'")
+    }
+
     private fun insertDocstring() {
         val doc = docs.getOrNull(active) ?: run { say("docstring.nodoc", "Insert Docstring: no document open"); return }
         if (doc.scope != "source.python") { say("docstring.notpython", "Insert Docstring works on .py files"); return }
