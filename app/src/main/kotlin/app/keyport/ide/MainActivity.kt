@@ -598,6 +598,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // THE OTHER HALF OF A CONTENTS LIST: renaming a heading breaks every link that named it, and this renames and
         // rewrites those fragments in one edit - see MdHeadingRename for what it refuses and why.
         Cmd("Markdown: Rename Heading...", "") { renameHeading() },
+        // THE LOOP THE OTHER TWO OPEN: the contents writer and the heading renamer both write `](#anchor)` fragments, and
+        // nothing checked that they resolve. This reads the document the way a tap does and names the dead ones by line.
+        Cmd("Markdown: Check Links", "") { checkMarkdownLinks() },
         Cmd("Python: Go to Definition", "F12") { lspDefinition() },
         Cmd("Python: Go to Type Definition", "Ctrl+Shift+Y") { lspTypeDefinition() },
         Cmd("Python: Find References", "Shift+F12") { lspReferences() },
@@ -6074,6 +6077,45 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             doc.content.replace(0, doc.content.length, r.text)
             say("mdrename.done", "Heading " + r.reason)
         }
+    }
+
+    /**
+     * WHICH LINKS IN THIS DOCUMENT GO NOWHERE.
+     *
+     * The contents writer and the heading renamer both write `](#anchor)` fragments and nothing checked that they resolve,
+     * so a list could be built, a heading renamed, and the first sign of trouble was a tap that did not move the pane.
+     * The decision - which targets to ask about, and what counts as broken - is [MdLinkCheck]'s and is asserted in a JVM
+     * test; what is here is the device half: the file test the check is handed, and the answer.
+     *
+     * THE FILE TEST IS THE PART THAT MUST NOT BE GUESSED. A relative target was already resolved against the document's
+     * own location by [MdLinks.resolve] - the same function a tap goes through - so what arrives here is an absolute path
+     * or a content uri inside the document's tree, and this only answers whether it is there. Asking the filesystem about
+     * the raw `pics/shot.png`, or resolving against the app's working directory, would call every image in every note
+     * missing, which is the failure the check exists to prevent rather than to add.
+     *
+     * IT CHANGES NOTHING, so a read-only tab is not refused: a document that cannot be edited still has links, and the one
+     * thing worse than a dead link is a check that will not look at it. A tab that holds only part of a file has no scope
+     * at all, and that is a different answer from "not a markdown file" - it says which part is missing.
+     */
+    private fun checkMarkdownLinks() {
+        val doc = docs.getOrNull(active) ?: run { say("mdlink.nodoc", "Check Links: no document open"); return }
+        if (doc.scope != "text.html.markdown") {
+            val markdownName = doc.name.lowercase().let { it.endsWith(".md") || it.endsWith(".markdown") }
+            if (markdownName) say("mdlink.partial", "Check Links: this tab holds only part of the file (" + (doc.note ?: "read-only") + "), so the links in the rest are not in it")
+            else say("mdlink.notmd", "Check Links works on .md files")
+            return
+        }
+        val docPath = MdImages.documentPath(doc.uri?.toString())
+        val exists: (String) -> Boolean = { target ->
+            if (target.startsWith("content://")) {
+                runCatching { contentResolver.openInputStream(android.net.Uri.parse(target))?.use { true } ?: false }.getOrDefault(false)
+            } else {
+                java.io.File(target).exists()
+            }
+        }
+        val r = MdLinkCheck.check(doc.content.toString(), docPath, exists)
+        say("mdlink.check", "Check Links: " + MdLinkCheck.summary(r))
+        android.util.Log.i("KeyPort", "mdlink.check checked=" + r.checked + " broken=" + r.broken.size + " skipped=" + r.skipped + " doc='" + doc.name + "' path='" + (docPath ?: "-") + "' at=" + r.broken.joinToString("|") { it.line.toString() + ":" + it.target })
     }
 
     private fun insertToc() {
