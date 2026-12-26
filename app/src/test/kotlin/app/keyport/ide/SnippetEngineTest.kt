@@ -80,7 +80,8 @@ class SnippetEngineTest {
         val packs = mapOf(
             "shell" to Snippets.shell, "sql" to Snippets.sql, "go" to Snippets.go,
             "rust" to Snippets.rust, "java" to Snippets.java, "c" to Snippets.c,
-            "dockerfile" to Snippets.dockerfile
+            "dockerfile" to Snippets.dockerfile, "yaml" to Snippets.yaml,
+            "toml" to Snippets.toml, "json" to Snippets.json
         )
         for ((lang, pack) in packs) {
             assertTrue("$lang has a pack", pack.isNotEmpty())
@@ -100,15 +101,17 @@ class SnippetEngineTest {
         val cases = mapOf(
             "deploy.sh" to "shell", "run.bash" to "shell", "q.sql" to "sql", "main.go" to "go",
             "lib.rs" to "rust", "App.java" to "java", "x.c" to "c", "x.h" to "c", "x.cpp" to "c",
-            "Dockerfile" to "dockerfile", "x.dockerfile" to "dockerfile"
+            "Dockerfile" to "dockerfile", "x.dockerfile" to "dockerfile",
+            "deploy.yml" to "yaml", "x.yaml" to "yaml", "Cargo.toml" to "toml", "package.json" to "json"
         )
         for ((file, lang) in cases) {
             assertEquals("$file", lang, Snippets.canonicalLanguage(file))
             assertTrue("$file reaches a pack", Snippets.forLanguage(Snippets.languageForFile(file)).isNotEmpty())
         }
         // A language with no pack still returns nothing rather than falling back to another language's snippets:
-        // expanding `for` in a YAML file must not insert a shell loop.
-        assertTrue("yaml has no pack", Snippets.forLanguage("source.yaml").isEmpty())
+        // expanding `for` in a Ruby file must not insert a shell loop. (YAML used to be the example here; it has a pack
+        // of its own now, so the control is a language that still has none.)
+        assertTrue("ruby has no pack", Snippets.forLanguage("source.ruby").isEmpty())
         assertTrue("unknown extension has no pack", Snippets.forLanguage(Snippets.languageForFile("notes.zzz")).isEmpty())
     }
 

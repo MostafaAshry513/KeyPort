@@ -649,6 +649,29 @@ object Snippets {
         s("entry", "ENTRYPOINT", "ENTRYPOINT [\"\${1:binary}\"]\$0")
     )
 
+    val yaml: List<Snippet> = listOf(
+        s("kv", "key: value", "\${1:key}: \${2:value}"),
+        s("list", "key with a list", "\${1:key}:", "  - \${2:item}"),
+        s("map", "key with a nested map", "\${1:key}:", "  \${2:child}: \${3:value}"),
+        s("block", "literal block", "\${1:key}: |", "  \${2:text}"),
+        s("anchor", "anchored map", "\${1:name}: &\${2:anchor}", "  \${3:key}: \${4:value}")
+    )
+
+    val toml: List<Snippet> = listOf(
+        s("table", "[table]", "[\${1:table}]"),
+        s("kv", "key = value", "\${1:key} = \"\${2:value}\""),
+        s("arr", "key = [..]", "\${1:key} = [\${2:value}]"),
+        s("itable", "[[array of tables]]", "[[\${1:table}]]"),
+        s("dotted", "dotted key", "\${1:a}.\${2:b} = \${3:value}")
+    )
+
+    val json: List<Snippet> = listOf(
+        s("obj", "object", "{", "  \"\${1:key}\": \${2:value}", "}"),
+        s("arr", "array", "[", "  \${1:value}", "]"),
+        s("kv", "key: value", "\"\${1:key}\": \${2:value}"),
+        s("nil", "key: null", "\"\${1:key}\": null")
+    )
+
     fun canonicalLanguage(lang: String): String {
         val l = lang.lowercase().trimStart('.').substringAfterLast('.')
         return when (l) {
@@ -662,6 +685,9 @@ object Snippets {
             "java" -> "java"
             "c", "h", "cpp", "cc", "cxx", "hpp" -> "c"
             "dockerfile" -> "dockerfile"
+            "yml", "yaml" -> "yaml"
+            "toml" -> "toml"
+            "json", "jsonc" -> "json"
             else -> l
         }
     }
@@ -677,6 +703,9 @@ object Snippets {
         "java" -> java
         "c" -> c
         "dockerfile" -> dockerfile
+        "yaml" -> yaml
+        "toml" -> toml
+        "json" -> json
         else -> emptyList()
     }
 
