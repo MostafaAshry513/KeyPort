@@ -26,10 +26,26 @@
 # checkers are satisfied by one shared implementation.
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/dump.inc.sh"
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/text_attrs_reader.inc.sh"
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/logcount.inc.sh"   # count_read(): a capture that can say it was not read
 _openfile_xy() { # dumpname ERE -> "x y" on stdout, 1 when the dump could not be read or nothing matched
   local tag=$1 pat=$2
   dump_to "$tag" || return 1
   text_attrs_center "$OUT/$tag.xml" "$pat"
+}
+
+# THE TWO COUNTS THAT VERIFY THE TAP ARE READ, AND THE READ IS PROVEN. They came from `adb logcat -d ... 2>/dev/null | grep -c`,
+# which cannot tell "the app logged nothing" from "logcat never answered": both give 0, so a logcat that failed left after equal
+# to before and the row blamed the tap for a document that may well have opened. The capture keeps adb's status, and a capture
+# that did not happen is a NO-SIGNAL naming it rather than a count of zero. An empty log is a reading of zero and says so with
+# --empty-is-zero, so the log holds nothing the product did not write.
+_openfile_logcount() { # <pattern> ; sets LC_N and LC_WHY; 1 when the log was not read or the count could not be taken
+  local pat=$1 lc="${OUT:-${TMPDIR:-/tmp}}/openfile-logcat.txt"
+  LC_N=0; LC_WHY=""
+  if ! adb logcat -d -s KeyPort > "$lc" 2>/dev/null; then
+    LC_WHY="adb logcat exited non-zero, so the app log was not read"
+    return 1
+  fi
+  count_read --empty-is-zero "$lc" "$pat"
 }
 
 openfile() { # $1 = file name pattern, $2 = the folder the project must be (default kpproj)
@@ -169,10 +185,18 @@ openfile() { # $1 = file name pattern, $2 = the folder the project must be (defa
       PID0="$now"
       continue
     fi
-    before=$(adb logcat -d -s KeyPort 2>/dev/null | grep -c "file.open name=$name")
+    if ! _openfile_logcount "file.open name=$name"; then
+      OPENFILE_WHY="the app log could not be read before the tap ($LC_WHY), so there was no count to compare the tap against; no tap was sent"
+      sleep 2; continue
+    fi
+    before=$LC_N
     adb shell input tap $xy; sleep 2
-    after=$(adb logcat -d -s KeyPort 2>/dev/null | grep -c "file.open name=$name")
-    if [ "${after:-0}" -gt "${before:-0}" ]; then OPENDUMP="oopen4b${OPENDUMP_SUFFIX:-}"; return 0; fi
+    if ! _openfile_logcount "file.open name=$name"; then
+      OPENFILE_WHY="the app log could not be read after the tap ($LC_WHY), so whether the click opened a document was not measured; the tap was sent at $xy"
+      sleep 1; continue
+    fi
+    after=$LC_N
+    if [ "$after" -gt "$before" ]; then OPENDUMP="oopen4b${OPENDUMP_SUFFIX:-}"; return 0; fi
     OPENFILE_WHY="the tap at $xy reached the screen but the app logged no 'file.open name=$name' (count before $before, after $after), so the click did not reach a file row and no document was opened"
     sleep 1
   done
