@@ -592,6 +592,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // export: one standalone HTML file from the same parse, with what it could not carry over said out loud.
         Cmd("Markdown: Copy HTML", "") { copyMarkdownHtml() },
         Cmd("Markdown: Export HTML...", "") { exportMarkdownHtml() },
+        // A CONTENTS LIST IS THE CHORE EVERY LONG README HAS: every heading copied, every anchor spelled the way the
+        // preview spells it. MdToc builds it from the preview's own slug function and updates its own block.
+        Cmd("Markdown: Insert Table of Contents", "") { insertToc() },
         Cmd("Python: Go to Definition", "F12") { lspDefinition() },
         Cmd("Python: Go to Type Definition", "Ctrl+Shift+Y") { lspTypeDefinition() },
         Cmd("Python: Find References", "Shift+F12") { lspReferences() },
@@ -6029,6 +6032,28 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 .setNeutralButton("Cancel") { _, _ -> say("mdhtml.cancel", "Export cancelled, nothing written") }
                 .create())
         }
+    }
+
+    /**
+     * INSERT OR UPDATE THE CONTENTS LIST.
+     *
+     * The list, its anchors and its markers are [MdToc]'s and are asserted in a JVM test, including a repeated heading
+     * whose anchors have to be disambiguated the way the preview numbers them. What is here is the buffer edit and the
+     * answer: a refusal says which refusal it was - fewer than two headings, or a document with one marker and not the
+     * other, where replacing between them would eat the document - because "nothing happened" is not an answer a reader
+     * can act on.
+     *
+     * One call on the content, so one Ctrl+Z puts the document back exactly as it was.
+     */
+    private fun insertToc() {
+        val doc = docs.getOrNull(active) ?: run { say("mdtoc.nodoc", "Table of contents: no document open"); return }
+        if (doc.scope != "text.html.markdown") { say("mdtoc.notmd", "Table of contents works on .md files"); return }
+        if (doc.readOnly) { toast("Read-only: " + (doc.note ?: "large file")); return }
+        val r = MdToc.build(doc.content.toString())
+        android.util.Log.i("KeyPort", "mdtoc.build changed=" + r.changed + " entries=" + r.entries + " reason='" + r.reason + "' doc='" + doc.name + "'")
+        if (!r.changed) { say("mdtoc.none", "Table of contents: " + r.reason); return }
+        doc.content.replace(0, doc.content.length, r.text)
+        say("mdtoc.done", "Table of contents " + r.reason + " (" + r.entries + " headings)")
     }
 
     private fun copyMarkdownHtml() {

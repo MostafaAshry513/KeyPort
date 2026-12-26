@@ -364,17 +364,32 @@ object MdAnchors {
     fun find(items: List<MdItem>, fragment: String): Int {
         val want = slug(fragment.removePrefix("#"))
         if (want.isEmpty()) return -1
-        val seen = HashMap<String, Int>()
+        // the headings' own text, not MdFind.plain: this file must not depend on the find work to compile
+        val texts = items.mapNotNull { (it as? MdItem.Heading)?.pieces?.joinToString("") { p -> p.text } }
+        val names = anchors(texts)
+        var h = 0
         for (i in items.indices) {
-            val h = items[i] as? MdItem.Heading ?: continue
-            // the heading's own text, not MdFind.plain: this file must not depend on the find work to compile
-            val base = slug(h.pieces.joinToString("") { it.text })
-            val n = seen[base] ?: 0
-            seen[base] = n + 1
-            val name = if (n == 0) base else "$base-$n"
-            if (name == want) return i
+            if (items[i] !is MdItem.Heading) continue
+            if (names[h] == want) return i
+            h++
         }
         return -1
+    }
+
+    /**
+     * THE ANCHOR EVERY HEADING GETS, IN ONE PLACE. [find] matches fragments against these names and the table-of-contents
+     * writer builds links out of them, so a list it writes is a list this resolves: a second implementation that agrees
+     * today is one that drifts the first time either side is touched, and the failure looks like a dead link rather than
+     * like two functions disagreeing.
+     */
+    fun anchors(texts: List<String>): List<String> {
+        val seen = HashMap<String, Int>()
+        return texts.map { text ->
+            val base = slug(text)
+            val n = seen[base] ?: 0
+            seen[base] = n + 1
+            if (n == 0) base else "$base-$n"
+        }
     }
 }
 
