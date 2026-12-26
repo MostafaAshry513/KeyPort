@@ -1,0 +1,5 @@
+# Emitter calls whose feature slot is a bare variable and whose evidence slot is a bare filename.
+# Written by emitter_slot_shape_check.py --write-baseline. The list may only SHRINK: a site that is
+# fixed makes its line stale and reds. <file>|<row id>|<why>
+tools/qa/folder_open_rows.sh|FO-OPEN|the feature slot is the variable $WELCOME_WHY and the evidence slot is the bare filename "boot.xml": the column that say
+tools/qa/folder_open_rows.sh|FO-OPEN|the feature slot is the variable $TREE_WHY and the evidence slot is the bare filename "fo-open.xml": the column that say
