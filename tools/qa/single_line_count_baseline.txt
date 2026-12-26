@@ -8,6 +8,7 @@ diff_frames.sh 1
 fling_probe.sh 2
 lib/count.inc.sh 1
 lib/dump.inc.sh 1
+lib/logcount.inc.sh 1
 pal_rail_rows.sh 4
 qa_features.sh 6
 qa_guest2.sh 1
