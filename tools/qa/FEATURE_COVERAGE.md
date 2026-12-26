@@ -102,10 +102,10 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - GT1: qa_touch.sh:805, qa_touch.sh:807, qa_touch.sh:809, qa_touch.sh:811
 - GT3: qa_touch.sh:843
 - GT4: qa_touch.sh:848, qa_touch.sh:850
-- GT5: pty_rows.sh:301, pty_rows.sh:302, qa_touch.sh:868, maestro/run_maestro.sh:224
+- GT5: pty_rows.sh:301, pty_rows.sh:302, qa_touch.sh:868, maestro/run_maestro.sh:237, maestro/run_maestro.sh:239
 - GT6: qa_touch.sh:877, qa_touch.sh:879, qa_touch.sh:881
 - GT7: qa_touch.sh:885
-- GT8: qa_touch.sh:887, maestro/run_maestro.sh:230
+- GT8: qa_touch.sh:887, maestro/run_maestro.sh:246
 - HF0: qa_touch.sh:891
 - HF1: qa_touch.sh:893
 - HF2: qa_touch.sh:896
@@ -145,8 +145,8 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R16a-THEME-CYCLE: r16_rows.sh:344, r16_rows.sh:346
 - R16a-THEME-SURVIVE: r16_rows.sh:353, r16_rows.sh:355, r16_rows.sh:357, r16_rows.sh:359
 - R16a-TREE-5000: r16_rows.sh:192, r16_rows.sh:194
-- TABS-NEW-IN-VIEW: run_f01_f22.sh:2545
-- TREE: run_f01_f22.sh:2512, run_f01_f22.sh:2542
+- TABS-NEW-IN-VIEW: run_f01_f22.sh:2558
+- TREE: run_f01_f22.sh:2525, run_f01_f22.sh:2555
 - TT5: qa_touch.sh:766, qa_touch.sh:768, qa_touch.sh:770
 - TV1: qa_touch.sh:447, qa_touch.sh:448, qa_touch.sh:449
 - TV2: qa_touch.sh:470, qa_touch.sh:471, qa_touch.sh:472
