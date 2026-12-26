@@ -117,6 +117,21 @@ judge_same() { # $1 = op=refs line, $2 = the line the request came from -> 0 for
 # answer about a shape the product does not produce, and keeping it - with three cases in the self-test below that fed it
 # strings no dump contains - would be a fixture for a rule nothing applies.
 
+# THE DRAWING, IN THE ORDER IT IS DRAWN. The list names its file on every row now (RefRows.label, kp-refs-row-file), so
+# document order across two files is readable off the screen: the definition in lib.py first and the call in app.py last.
+# This is the rule, kept pure so the selftest drives it without a device, and it is deliberately about the DRAWING - a
+# right count in the wrong order is still red.
+refs_order_ok() { # <named rows: one file:line:col per line> <expected first file> <expected last file> -> reason, empty when ordered
+  local rows="$1" first="$2" last="$3" n f0 fl
+  n=$(printf '%s\n' "$rows" | grep -c .)
+  [ "$n" -ge 2 ] || { printf 'the drawing carries %s named row(s), and order across two files needs at least two' "$n"; return 1; }
+  f0=$(printf '%s\n' "$rows" | head -1 | cut -d: -f1)
+  fl=$(printf '%s\n' "$rows" | tail -1 | cut -d: -f1)
+  [ "$f0" = "$first" ] || { printf 'the first named row is in %s, and document order puts the definition in %s first' "$f0" "$first"; return 1; }
+  [ "$fl" = "$last" ] || { printf 'the last named row is in %s, and document order puts the call in %s last' "$fl" "$last"; return 1; }
+  return 0
+}
+
 selftest() {
   local bad=0 n=0
   _case() { n=$((n+1)); if ! eval "$2"; then bad=$((bad+1)); echo "FAIL $1"; fi; }
@@ -151,6 +166,11 @@ selftest() {
   _case 'and the field that never existed is empty' '[ -z "$(refs_field "op=refs result=ok caret0=12:5" l)" ]'
   _case 'the caret is read from caret0'         '[ "$(refs_field "$L_SAME" line)" = 12 ] && [ "$(refs_field "$L_SAME" col)" = 5 ]'
   _case 'the counts are read from inside detail=' '[ "$(refs_field "$L_OK" n)" = 4 ] && [ "$(refs_field "$L_OK" files)" = 2 ]'
+  _case 'the drawn order with the definition first passes ORDER' '[ -z "$(refs_order_ok "$(printf "lib.py:1:1\napp.py:1:17\napp.py:3:7\napp.py:5:7")" lib.py app.py)" ]'
+  _case 'the same rows reversed fail ORDER' '[ -n "$(refs_order_ok "$(printf "app.py:3:7\nlib.py:1:1")" lib.py app.py)" ]'
+  _case 'a drawing with one named row is not an order' '[ -n "$(refs_order_ok "lib.py:1:1" lib.py app.py)" ]'
+  _case 'no named rows is not an order' '[ -n "$(refs_order_ok "" lib.py app.py)" ]'
+  _case 'the reason names the file that broke the order' 'printf "%s" "$(refs_order_ok "$(printf "app.py:3:7\nlib.py:1:1")" lib.py app.py)" | grep -q "the first named row is in app.py"'
   local T; T=$(mktemp -d)
   printf '%s\n' "$L_OK"    > "$T/ok.txt"
   printf '%s\n' "$L_STAGE" > "$T/stage.txt"
@@ -385,10 +405,22 @@ else
   # THE ROW COUNT AT THE MOMENT OF THE CAPTURE, so a reader can put the frame beside the answer without a second run: the
   # dump and f14-refs-list.png are the same moment, and this is how many rows it carried.
   DRAWN_N=$(printf '%s' "$DRAWN" | tr ',' '\n' | grep -c .)
+  # THE FILE EACH ROW NAMES, which is what makes order across two files observable at all. A build older than the naming
+  # draws rows with no file and is not judged here: that is the abstention below, and it says so.
+  NAMED=$(printf '%s\n' "$LIST" | grep -oE '[A-Za-z0-9_.-]+\.py:[0-9]+:[0-9]+')
+  NAMED_N=$(printf '%s' "$NAMED" | grep -c .)
   if [ -z "$DRAWN" ]; then
     resn F14-REFS-ORDER "the references list is in document order: the definition in lib.py is the first row and the call in app.py is the last" "" "the dump was read and carried no row of the list's own shape (a line:column pair and the line's text), so there is no drawing to judge; the answer line above says what the server sent and this row is about what was drawn"
+  elif [ -z "$NAMED" ]; then
+    resn F14-REFS-ORDER "the references list is in document order: the definition in lib.py is the first row and the call in app.py is the last" "" "${DRAWN_N:-0} row(s) were on screen when f14-refs-list.png was taken (${DRAWN}), and not one of them names a file, so the rows cannot be attributed to lib.py or to app.py and the order is not observable; the answer line above carries detail=n=${COUNTED:-none} files=${FILES:-none}. This is a drawing without names, which is what the list drew before it named its file - not a verdict on the order"
   else
-    resn F14-REFS-ORDER "the references list is in document order: the definition in lib.py is the first row and the call in app.py is the last" "" "${DRAWN_N:-0} row(s) were on screen when f14-refs-list.png was taken, against n=$COUNTED in the answer; the list draws '<line>:<column>  <the line's text>' and names no file on the row, so the rows in the dump ('$DRAWN') cannot be attributed to lib.py or to app.py; the app's own answer carries detail=n=${COUNTED:-none} files=${FILES:-none} and no per-site file, line and column, so document order across two files is not observable from the drawing or from the log. The dump holds $(printf '%s\n' "$DRAWN" | tr ',' '\n' | grep -c .) of the ${COUNTED:-?} locations the answer counted, so even the row count is partial. This is a finding about what the list exposes to a reader, not a verdict on the order - F14-REFS-CROSS above is where this run's answer is judged"
+    ORDWHY=$(refs_order_ok "$NAMED" lib.py app.py)
+    ORDER_ROWS=$(printf '%s' "$NAMED" | paste -sd' ' -)
+    if [ -z "$ORDWHY" ]; then
+      res F14-REFS-ORDER "the references list is in document order: the definition in lib.py is the first row and the call in app.py is the last: the rows as drawn name their files in that order ($ORDER_ROWS), ${NAMED_N} of ${DRAWN_N} drawn row(s) named, against n=${COUNTED:-none} in the answer" 1 "the file:line:col of each row read off the dump, in drawing order: $ORDER_ROWS; f14-refs-list.png is the same moment; the answer line above carries detail=n=${COUNTED:-none} files=${FILES:-none}"
+    else
+      res F14-REFS-ORDER "the references list is in document order: the definition in lib.py is the first row and the call in app.py is the last: the rows as drawn are ($ORDER_ROWS)" 0 "the file:line:col of each row read off the dump, in drawing order: $ORDER_ROWS; FIRST FAILURE: $ORDWHY; f14-refs-list.png is the same moment"
+    fi
   fi
 fi
 # THE NEGATIVE CONTROL. Back to the definition of a function nothing calls: the correct answer is no references at all,
