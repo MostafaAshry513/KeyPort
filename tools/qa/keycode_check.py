@@ -210,7 +210,7 @@ def missing_named_keys(text, where=''):
 
 
 def enclosing_functions(text):
-    """{line number: name} for the top-level function each line sits in, or '-' at file scope.
+    """{line number: name} for the top-level function each line sits in, or 'top' at file scope.
 
     THE KEY USED TO BE path:line:code, AND A LINE IS NOT AN IDENTITY. Any edit that moves a line - a comment, a blank
     line, a new row above - made the same literal look new and its baseline entry look deleted at the same time, so the
@@ -220,7 +220,8 @@ def enclosing_functions(text):
     piece of the script, which is a change worth a red.
 
     A brace count from the function's own line to the line it closes. These scripts do not nest functions, and a literal
-    outside any function is keyed '-' rather than attributed to whichever function happens to precede it.
+    outside any function is keyed 'top' rather than attributed to whichever function happens to precede it, and
+    the key is spelled 'top' rather than '-' because a dash in a key that gets printed reads as a negative index.
     """
     out = {}
     name, depth = None, 0
@@ -235,7 +236,7 @@ def enclosing_functions(text):
             if depth <= 0:
                 name = None
         else:
-            out[ln] = '-'
+            out[ln] = 'top'
     return out
 
 
@@ -267,12 +268,37 @@ def scan(paths):
         seen = {}
         for x in bare_literals(text, where):
             where_, ln, v = tuple(x.split(':'))
-            fn = fns.get(int(ln), '-')
+            fn = fns.get(int(ln), 'top')
             n = seen.get((fn, v), 0) + 1
             seen[(fn, v)] = n
-            literals.append((where_, '%s#%d' % (fn, n), v))
+            literals.append((where_, int(ln), '%s#%d' % (fn, n), v))
         keys += missing_named_keys(text, where)
     return problems, literals, keys
+
+
+def finding_lines(literals, new):
+    """The lines main() prints for the findings the baseline does not carry.
+
+    A FINDING PRINTS A LOCATION, NOT AN IDENTITY. The baseline key is path:function#n:code, which is stable under an
+    edit that moves lines and unreadable as a place: on 2026-12-26 this printed
+    `tools/qa/arabic_ime_rows.sh:-#1:122`, and line 122 of that file holds Python, so a reader who followed it found
+    clean code and concluded the checker was wrong. That is how a working guard gets baselined away. So the line names
+    the file and the line that carries the literal, once per line even when the line carries two codes, and the
+    baseline key follows in brackets for the reader who is about to re-baseline.
+    """
+    by_line = {}
+    for w, ln, ident, v in literals:
+        if '%s:%s:%s' % (w, ident, v) in new:
+            by_line.setdefault((w, ln), []).append((v, ident))
+    out = []
+    for (w, ln), got in sorted(by_line.items()):
+        codes = ', '.join(str(v) for v, _i in got)
+        # NOT `keys`: that name already holds the unnamed-key findings, and assigning it here made the summary print a
+        # character count as a finding count.
+        keylist = ', '.join('%s:%s:%s' % (w, i, v) for v, i in got)
+        out.append('  RED bare keycode literal %s:%d sends %s: write the key\'s name, not its number  '
+                   '[baseline key %s]' % (w, ln, codes, keylist))
+    return out
 
 
 def self_test():
@@ -352,6 +378,33 @@ def self_test():
     case('the verdict moves when the tree and the baseline disagree',
          (debt_moved({'a:1:4'}, {'a:1:4'}), debt_moved({'a:1:4'}, set()), debt_moved(set(), {'a:1:4'})),
          (False, True, True))
+    # THE LOCATION THE REPORT PRINTS, ON A LINE WHOSE NUMBER IS KNOWN. A checker that reports an identity where a
+    # location belongs sends the reader to clean code, and the reader then concludes the checker is wrong - the defect
+    # this case exists for. The planted file carries a bare keycode on line 4 and Python on line 3, so a report that
+    # names anything but 4 is a report that cannot be followed.
+    import tempfile
+    body = ('#!/usr/bin/env bash\n'
+            'echo start\n'
+            'python3 - <<PYX\n'
+            "print('a bare 122 here is inside a heredoc, not a keycode')\n"
+            'adb shell input keycombination $CTRL 122\n')
+    with tempfile.NamedTemporaryFile('w', suffix='.sh', delete=False) as fh:
+        fh.write(body)
+        planted = fh.name
+    try:
+        _problems, lits, _keys = scan([planted])
+        rel = os.path.relpath(planted)
+        lines = finding_lines(lits, {'%s:%s:%s' % (w, i, v) for w, _l, i, v in lits})
+        case('a finding prints the line that carries the literal', True,
+             any('%s:5' % rel in l for l in lines))
+        # THE WHOLE LINE, not just the part before the bracket: the dash lived in the key for weeks and the key is
+        # what got printed, so a case that only reads the place would stay green while the suffix came back.
+        case('and no negative-index suffix anywhere in the line it prints', False,
+             any('-#' in l for l in lines))
+        case('the baseline key is still printed, labelled, for the reader who re-baselines', True,
+             any('[baseline key %s:' % rel in l for l in lines))
+    finally:
+        os.unlink(planted)
     print('keycode check self-test: %d of %d cases as expected' % (ok, ok + bad))
     return 0 if bad == 0 else 1
 
@@ -374,7 +427,7 @@ def main(argv):
     if os.path.exists(BASELINE):
         with open(BASELINE, encoding='utf-8') as f:
             known = {l.strip() for l in f if l.strip() and not l.startswith('#')}
-    now = {'%s:%s:%s' % t for t in literals} | set(keys)
+    now = {'%s:%s:%s' % (w, ident, v) for w, _ln, ident, v in literals} | set(keys)
     new = sorted(now - known)
     gone = sorted(known - now)
     if '--rebaseline' in argv:
@@ -388,8 +441,14 @@ def main(argv):
         return 0
     for p in problems:
         print('  RED %s' % p)
-    for p in new:
-        print('  RED bare keycode literal %s: write the key\'s name, not its number' % p)
+    # A FINDING PRINTS A LOCATION, NOT AN IDENTITY. The baseline key is path:function#n:code, which is stable under an
+    # edit that moves lines - and unreadable as a place: on 2026-12-26 this printed
+    # `tools/qa/arabic_ime_rows.sh:-#1:122`, and line 122 of that file is Python, so a reader who followed it found
+    # clean code and concluded the checker was wrong. That is how a working guard gets baselined away. So the line
+    # prints the file and the line that carries the literal, once per line even when the line carries two codes, and
+    # the baseline key follows it in brackets for the reader who is about to re-baseline.
+    for line in finding_lines(literals, new):
+        print(line)
     for p in gone:
         print('  RED baseline entry %s no longer exists: the debt shrank, so drop the line' % p)
     print('keycode check: %d script(s), %d finding(s), %d bare literal(s) and %d unnamed key(s) against a baseline of %d'
