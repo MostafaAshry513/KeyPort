@@ -1,0 +1,10 @@
+# Uncovered cuts out of tools/qa/run_f01_f22.sh, one path per line. A LINE HERE IS DEBT, NOT A PASS:
+# each of these scripts was cut out of the monolith and has no manifest, so a guard dropped together
+# with its caller is invisible there. Remove a line when the cut gets a manifest - never add one to
+# make a new cut quiet.
+# count: 5
+tools/qa/caret_rows.sh
+tools/qa/f19_pair.inc.sh
+tools/qa/paste_rows.sh
+tools/qa/r07_rows.sh
+tools/qa/rotate_rows.sh

@@ -519,6 +519,11 @@ CHECKS = [
     # caught both is a grep: a shell self-test with no sabotage switch. That half runs here in about a second.
     ('every shell self-test has a sabotage switch', [PY, 'tools/qa/mutation_harness.py', '--switches'], {}),
     ('lib edits state the entries they move self-test', [PY, 'tools/qa/lib_entries_check.py', '--self-test'], {}),
+    # A GUARD NOBODY RUNS IS NOT A GUARD. arm_preamble_check.py shipped as a script that only a human ran, so nothing
+    # could stop a push on it; it is here because host_all.py is what the push-triggered gate runs. Its five uncovered
+    # cuts are recorded in tools/qa/arm_preamble_baseline.txt so it gates on a NEW one instead of reding on day one.
+    ('arm preamble check', [PY, 'tools/qa/arm_preamble_check.py'], {}),
+    ('arm preamble check self-test', [PY, 'tools/qa/arm_preamble_check.py', '--self-test'], {}),
     ('lib closure check', [PY, 'tools/qa/lib_closure_check.py'], {}),
     ('lib closure check self-test', [PY, 'tools/qa/lib_closure_check.py', '--self-test'], {}),
     # A WORKFLOW FILE THAT DOES NOT PARSE TAKES THE WHOLE RUN WITH IT, SILENTLY. On 2026-12-20 every run of
