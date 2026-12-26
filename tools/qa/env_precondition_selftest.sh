@@ -56,6 +56,31 @@ check "ENV-KVM reads PASS with the variable still set" "$(grep_row ENV-KVM | cut
 check "and nothing claims a simulation was honoured" no \
       "$(grep -q 'honoured' "$OUT/results.md" && echo yes || echo no)"
 
+
+# THE BOOT READ HAS THREE OUTCOMES, AND THE PROBE USED TO NAME ONE OF THEM. On 2026-12-26 a box read
+# `adb shell getprop sys.boot_completed` as 1 by hand while this probe reported "adb never reported sys.boot_completed=1"
+# over 30 tries and then 90 - the row blamed the device for a fault in the probe. Three cases, one per outcome, each with
+# a two-try bound so the fixture does not sleep for the retry window.
+echo "the boot read, three outcomes:"
+export ENV_ADB_TRIES=2
+# 1. the same answer with the CR adb adds on some builds - a device that is up
+adb() { case "$*" in *getprop\ sys.boot_completed*) printf '1\r\n' ;; *) : ;; esac; }
+rc=$(run '')
+check "a CR after the 1 is the device saying 1, not a failed read" "$(grep_row ENV-ADB | cut -d'|' -f4 | tr -d ' ')" PASS
+# 2. a device that answers something other than 1: a row about the device, quoting what it read
+adb() { case "$*" in *getprop\ sys.boot_completed*) echo 0 ;; *) : ;; esac; }
+rc=$(run '')
+check "a device that answers 0 reds the row and the row quotes the answer" yes \
+      "$(grep_row ENV-ADB | grep -q "read '0'" && echo yes || echo no)"
+# 3. a command that cannot run: the probe's fault, said as the probe's fault
+adb() { return 1; }
+rc=$(run '')
+check "an adb that cannot run is named as a failed read, not as a device that never booted" yes \
+      "$(grep_row ENV-ADB | grep -q 'could not be run' && echo yes || echo no)"
+unset ENV_ADB_TRIES
+# a device that is up again, for the checks below this block
+adb() { case "$*" in *getprop\ sys.boot_completed*) echo 1 ;; *) : ;; esac; }
+
 rm -f "$KVMFILE"
 # The wiring, statically. A script that sources the include and never calls it writes no harness row at all, and the
 # leg it guards goes back to reporting a starved host as a shortfall - which is what happened when this cut landed

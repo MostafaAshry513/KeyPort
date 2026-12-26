@@ -79,14 +79,24 @@ env_adb() { # adb answers and the device says it finished booting
   if [ "${ENV_SIM:-}" = noadb ]; then
     why="adb hidden by ENV_SIM=noadb"
   else
+    # THREE OUTCOMES, TOLD APART, because "never reported 1" covered all of them and named none: a command that could
+    # not run, a shell that answered nothing, and a device that answered something other than 1. On 2026-12-26 a box read
+    # `adb shell getprop sys.boot_completed` as 1 by hand while this probe ran 30 tries and then 90 and reported "adb
+    # never reported sys.boot_completed=1" - a row about the device, over a fault in the probe. The read is kept whole
+    # (its exit status, its output with the CR and the padding removed) so the reason is the answer rather than a guess.
+    local rc=0 last=""
     for i in $(seq 1 "$tries"); do
-      if "$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -q '^1$'; then ok=1; break; fi
+      out=$("$adb" shell getprop sys.boot_completed 2>"$OUT/env-adb.err"); rc=$?
+      last=$(printf '%s' "${out:-}" | tr -d '\r' | tr -d '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+      [ "$rc" = 0 ] && [ "$last" = 1 ] && { ok=1; break; }
       sleep 1
     done
     if [ "$ok" = 1 ]; then why="adb answered and the device reported sys.boot_completed=1"
-    else why="adb never reported sys.boot_completed=1 within ${tries}s"; fi
+    elif [ "$rc" != 0 ]; then why="adb could not be run for the boot read (exit $rc): $(head -1 "$OUT/env-adb.err" 2>/dev/null | cut -c1-120)"
+    elif [ -z "$last" ]; then why="adb ran and the shell answered nothing for sys.boot_completed within ${tries}s, so the property never came back - not a device that is still booting"
+    else why="adb ran and sys.boot_completed read '${last}' after ${tries}s: the device answered, and the answer is not 1"; fi
   fi
-  why="$why$(env_probe_file env-adb "sys.boot_completed read within ${tries}s: $([ "$ok" = 1 ] && echo 1 || echo never)" "$ok")"
+  why="$why$(env_probe_file env-adb "sys.boot_completed read within ${tries}s: $([ "$ok" = 1 ] && echo 1 || echo "${last:-<no output>} (adb exit $rc)")" "$ok")"
   env_row ENV-ADB "adb answers and the device has finished booting" "$ok" "$why"
   [ "$ok" = 1 ]
 }
