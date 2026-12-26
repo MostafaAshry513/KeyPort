@@ -287,7 +287,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | CT-CLOSED | close_tabs_rows.sh | 132 | asserting | - | - | F01 |
 | CT-OPEN | close_tabs_rows.sh | 103 | manual | - | ROW_EXPECT_DEAD (proximity) | F01 |
 | CT-OPEN | close_tabs_rows.sh | 108 | asserting | - | ROW_EXPECT_DEAD (proximity) | F01 |
-| CWD-AFTER | term_cwd_identity.sh | 257 | asserting | - | - | F06 |
+| CWD-AFTER | term_cwd_identity.sh | 248 | asserting | - | - | F06 |
 | D00 | diff_frames.sh | 206 | asserting | - | - | F12 |
 | D01 | diff_frames.sh | 208 | asserting | - | - | F12 |
 | D02 | diff_frames.sh | 212 | asserting | - | - | F12 |
@@ -430,7 +430,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ENV-APP | lib/env_precondition.inc.sh | 118 | asserting | - | - | - |
 | ENV-KVM | lib/env_precondition.inc.sh | 73 | asserting | - | - | - |
 | ENV-SSHD | lib/env_precondition.inc.sh | 188 | asserting | - | - | - |
-| ERR-SHOWN | term_pane_facts.sh | 256 | asserting | - | - | F06 |
+| ERR-SHOWN | term_pane_facts.sh | 244 | asserting | - | - | F06 |
 | EXTERNAL-CHANGE | bigfile_rows.sh | 575 | asserting | - | - | R01a |
 | F01-CLEAN-START | run_f01_f22.sh | 870 | manual | - | FRESH_RC | F01 |
 | F01-CLEAN-START | run_f01_f22.sh | 872 | asserting | - | FRESH_RC (proximity) | F01 |
@@ -1078,7 +1078,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | LINK7 | qa_touch.sh | 1103 | asserting | - | - | F24 |
 | LINK8 | qa_touch.sh | 1036 | asserting | - | - | F24 |
 | LINK9 | qa_touch.sh | 1042 | asserting | - | - | F24 |
-| LS-SHOWN | term_pane_facts.sh | 244 | asserting | - | - | F06 |
+| LS-SHOWN | term_pane_facts.sh | 232 | asserting | - | - | F06 |
 | MA01 | maestro/run_maestro.sh | 125 | asserting | - | - | F01 |
 | MA02 | maestro/run_maestro.sh | 133 | asserting | - | - | F06 |
 | MA03 | maestro/run_maestro.sh | 140 | asserting | - | - | F06 |
@@ -1217,17 +1217,17 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PICKER-ONE-LAUNCH | picker_guard_rows.sh | 78 | asserting | - | - | F03 |
 | PICKER-ONE-LAUNCH | picker_guard_rows.sh | 81 | asserting | - | - | F03 |
 | PICKER-RESTORE-STRANDED | picker_guard_rows.sh | 145 | manual | - | - | F03 |
-| PICKER-URI-ENTER | picker_initial_uri_probe.sh | 109 | manual | - | - | F03 |
-| PICKER-URI-ENTER | picker_initial_uri_probe.sh | 126 | manual | - | - | F03 |
-| PICKER-URI-ENTER | picker_initial_uri_probe.sh | 128 | asserting | - | - | F03 |
-| PICKER-URI-ENTER | picker_initial_uri_probe.sh | 132 | manual | - | - | F03 |
-| PICKER-URI-OPEN | picker_initial_uri_probe.sh | 100 | manual | - | - | F03 |
-| PICKER-URI-OPEN | picker_initial_uri_probe.sh | 105 | asserting | - | - | F03 |
-| PICKER-URI-OPEN | picker_initial_uri_probe.sh | 107 | manual | - | - | F03 |
-| PICKER-URI-USE | picker_initial_uri_probe.sh | 108 | manual | - | - | F03 |
-| PICKER-URI-USE | picker_initial_uri_probe.sh | 115 | manual | - | - | F03 |
-| PICKER-URI-USE | picker_initial_uri_probe.sh | 122 | asserting | - | - | F03 |
-| PICKER-URI-USE | picker_initial_uri_probe.sh | 131 | manual | - | - | F03 |
+| PICKER-URI-ENTER | picker_initial_uri_probe.sh | 100 | manual | - | - | F03 |
+| PICKER-URI-ENTER | picker_initial_uri_probe.sh | 117 | manual | - | - | F03 |
+| PICKER-URI-ENTER | picker_initial_uri_probe.sh | 119 | asserting | - | - | F03 |
+| PICKER-URI-ENTER | picker_initial_uri_probe.sh | 123 | manual | - | - | F03 |
+| PICKER-URI-OPEN | picker_initial_uri_probe.sh | 91 | manual | - | - | F03 |
+| PICKER-URI-OPEN | picker_initial_uri_probe.sh | 96 | asserting | - | - | F03 |
+| PICKER-URI-OPEN | picker_initial_uri_probe.sh | 98 | manual | - | - | F03 |
+| PICKER-URI-USE | picker_initial_uri_probe.sh | 99 | manual | - | - | F03 |
+| PICKER-URI-USE | picker_initial_uri_probe.sh | 106 | manual | - | - | F03 |
+| PICKER-URI-USE | picker_initial_uri_probe.sh | 113 | asserting | - | - | F03 |
+| PICKER-URI-USE | picker_initial_uri_probe.sh | 122 | manual | - | - | F03 |
 | PREFLIGHT | preview_scale.sh | 63 | asserting | - | - | - |
 | PREFLIGHT | preview_scale.sh | 65 | asserting | - | - | - |
 | PREREQ-SSH | run_f01_f22.sh | 1639 | asserting | - | - | - |
@@ -1713,7 +1713,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SB1 | qa_touch.sh | 1191 | manual | - | - | F03 |
 | SB2 | qa_touch.sh | 1198 | asserting | - | SB1H | F03 |
 | SB2 | qa_touch.sh | 1200 | manual | - | SB1H (proximity) | F03 |
-| SESSION-SAME | term_cwd_identity.sh | 248 | asserting | - | - | F06 |
+| SESSION-SAME | term_cwd_identity.sh | 239 | asserting | - | - | F06 |
 | SET1 | qa_touch.sh | 1000 | asserting | - | NAV2NODES (proximity) | UX1 |
 | SET2 | qa_touch.sh | 1005 | asserting | - | - | UX1 |
 | SET3 | qa_touch.sh | 1012 | asserting | - | - | - |
@@ -1762,8 +1762,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SPLIT-FOLD-14 | split_rows.sh | 197 | asserting | - | - | R13 |
 | SPLIT-FOLD-15 | split_rows.sh | 201 | asserting | - | - | R13 |
 | SUB-BACK | subfolder_back_to_root.sh | 267 | asserting | - | - | R18 |
-| SUB-OPEN | subfolder_switch.sh | 250 | asserting | - | - | R18 |
-| SUB-SWITCH | subfolder_switch.sh | 272 | asserting | - | - | R18 |
+| SUB-OPEN | subfolder_switch.sh | 241 | asserting | - | - | R18 |
+| SUB-SWITCH | subfolder_switch.sh | 263 | asserting | - | - | R18 |
 | SYMBOL-CTRL | symbol_rows.sh | 229 | manual | - | - | F03 |
 | SYMBOL-CTRL | symbol_rows.sh | 240 | manual | - | TABFO (proximity) | F03 |
 | SYMBOL-CTRL | symbol_rows.sh | 256 | manual | - | TABFO (proximity) | F03 |
@@ -1833,8 +1833,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-BAND-IME | term_band_rows.sh | 197 | asserting | - | FULL2 (proximity) | F06c |
 | TERM-BAND-STATUS | term_band_rows.sh | 126 | asserting | - | BAND (proximity) | F06c |
 | TERM-BAND-STATUS | term_band_rows.sh | 128 | asserting | - | BAND | F06c |
-| TERM-CONTINUES | term_newroot_explicit.sh | 456 | asserting | - | SUB_T (proximity) | R18 |
-| TERM-CONTINUES | term_newroot_explicit.sh | 457 | asserting | - | SUB_T (proximity) | R18 |
+| TERM-CONTINUES | term_newroot_explicit.sh | 447 | asserting | - | SUB_T (proximity) | R18 |
+| TERM-CONTINUES | term_newroot_explicit.sh | 448 | asserting | - | SUB_T (proximity) | R18 |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 183 | manual | - | - | - |
 | TERM-CTRLF-BYTES | term_probe_rows.sh | 185 | control | - | - | - |
 | TERM-DEATH-CTL | pty_rows.sh | 679 | control | - | - | F06 |
@@ -1851,11 +1851,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-DEATH-SPENT | pty_rows.sh | 631 | manual | - | DMARK (proximity) | F06 |
 | TERM-DEATH-SPENT | pty_rows.sh | 640 | manual | - | DMARK (proximity) | F06 |
 | TERM-DEATH-SPENT | pty_rows.sh | 642 | asserting | - | DMARK (proximity) | F06 |
-| TERM-EXPLICIT | term_newroot_explicit.sh | 424 | asserting | - | KEY_MARK (proximity) | R18 |
+| TERM-EXPLICIT | term_newroot_explicit.sh | 415 | asserting | - | KEY_MARK (proximity) | R18 |
 | TERM-F5-LOCAL | term_f5_rows.sh | 125 | asserting | - | - | R10 |
 | TERM-FS-READ | term_probe_rows.sh | 167 | asserting | - | - | - |
-| TERM-NEWROOT | term_newroot_explicit.sh | 507 | asserting | - | - | R18 |
-| TERM-NOTICE-UNGRANTED | term_notice_ungranted.sh | 204 | asserting | - | LSP_N (proximity) | F06 |
+| TERM-NEWROOT | term_newroot_explicit.sh | 498 | asserting | - | - | R18 |
+| TERM-NOTICE-UNGRANTED | term_notice_ungranted.sh | 195 | asserting | - | LSP_N (proximity) | F06 |
 | TERM-OPEN-PICKER | term_run_local_rows.sh | 166 | manual | - | - | F06 |
 | TERM-OPEN-PICKER | term_run_local_rows.sh | 177 | manual | - | - | F06 |
 | TERM-OPEN-PICKER | term_run_local_rows.sh | 181 | manual | - | - | F06 |

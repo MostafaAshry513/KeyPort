@@ -42,25 +42,16 @@ tapt() { return 1; }
 # stay MANUAL - and the only difference on the four paths is that clause.
 
 PROBE_ATTEMPTS=0; PROBE_WHY=""
-probe_dump() {
-  local name=$1 dev=/sdcard/u.xml t0 t1 msg rc
-  PROBE_ATTEMPTS=0; PROBE_WHY=""
-  while [ "$PROBE_ATTEMPTS" -lt 3 ]; do
-    PROBE_ATTEMPTS=$((PROBE_ATTEMPTS + 1))
-    if _fresh_dump "$name"; then return 0; fi
-    PROBE_WHY="${_FRESH_DUMP_WHY:-no reason recorded}"; sleep 1
-  done
-  rm -f "$OUT/$name.xml"; adb shell rm -f "$dev" >/dev/null 2>&1
-  t0=$(adb shell date +%s 2>/dev/null | tr -d '\r')
-  msg=$(adb shell uiautomator dump --compressed "$dev" 2>&1); rc=$?
-  if [ "$rc" -eq 0 ]; then
-    adb exec-out cat "$dev" > "$OUT/$name.xml" 2>/dev/null
-    if [ -s "$OUT/$name.xml" ] && grep -q '<hierarchy' "$OUT/$name.xml"; then
-      t1=$(adb shell stat -c %Y "$dev" 2>/dev/null | tr -d '\r')
-      if [ -n "$t0" ] && [ -n "$t1" ] && [ "$t1" -ge "$t0" ] 2>/dev/null; then return 0; fi
-      PROBE_WHY="$PROBE_WHY; the compressed dump is older than the request"
-    else PROBE_WHY="$PROBE_WHY; the compressed dump came back without a hierarchy"; fi
-  else PROBE_WHY="$PROBE_WHY; the compressed dump failed (exit $rc): $(printf '%s' "$msg" | tr -d '\r' | head -1)"; fi
+probe_dump() { # $1 = dump name : 0 with a certified dump, 1 with PROBE_WHY naming what the attempt hit
+  # THE REASON IS THE TREE'S OWN DUMP'S, WORD FOR WORD. This file carried its own three-attempt loop and then one bare
+  # `uiautomator dump --compressed`, and when uiautomator printed nothing its whole diagnosis was "(exit 137): " with
+  # nothing after the colon - the sentence that sent two lanes to a picker that was on screen and correct on 2026-12-25.
+  # lib/dump.inc.sh already retries, asks for --compressed once when the plain dump comes back empty, and names the exit
+  # status, the elapsed seconds, the attempt and whether the command said anything at all. So this asks it, and keeps
+  # the two names its callers read: PROBE_WHY for the sentence, and the return code for the branch.
+  PROBE_WHY=""
+  if dump_to "$1"; then return 0; fi
+  PROBE_WHY="$(dump_reason)"
   return 1
 }
 node_read() { # dump : prints "focused-class<TAB>focused-label<TAB>use-folder-enabled<TAB>breadcrumb" for the reader's own use
