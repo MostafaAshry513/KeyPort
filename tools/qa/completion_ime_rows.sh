@@ -351,6 +351,85 @@ G1=$(adb shell grep -c '^A\.mro()$' /sdcard/Documents/kpproj/sp.py 2>/dev/null);
 NM=$(( ${G1:-0} + ${G2:-0} + ${G3:-0} ))
 adb shell tail -14 /sdcard/Documents/kpproj/sp.py | tr -d '\r' > "$OUT/accept-ime-file.txt" 2>/dev/null || true   # the reading the cell cites, kept in the archive
 res ACCEPT-IME-FILE "saved sp.py holds the committed member lines (A.mro()=$G1 A.one()=$G2 A.two()=$G3 total=$NM, expect 6: IME-MID + IME-EOF + FLIP-KEYS Down+Enter + FLIP-KEYS Tab-commit + FLIP-ONE + LAND)" $([ "$NM" = 6 ] && echo 1 || echo 0) "accept-ime-file.txt (the last 14 lines of the saved sp.py, pulled off the device): $(tr '\n' '|' < "$OUT/accept-ime-file.txt" 2>/dev/null)"
+
+# ---- THE TRANSPORT ITSELF: A KNOWN STRING IN, THE SAME STRING OUT ----
+# A RUN TYPED `pr` AND THE BUFFER HELD `ph`. Run 51879594007's accept-py-throttle.png shows line 42 as `pr` with no
+# caret and line 43 as `ph` with the caret after it, and the status line there reads Ln 43, Col 7 - four spaces of
+# auto-indent and two characters. The row that took that frame sends its burst as ONE `adb shell input text 'pr'`
+# (:438, txt() at :26), so nothing in the row put an `h` in the text. No row in this script could have noticed one
+# either: every row here reads a column, an item count or a popup, and a substituted character keeps all three.
+#
+# WHY THE READ IS THE FILE AND NOT THE FRAME. A screenshot is a picture of a glyph, and the question here is whether the
+# character in the buffer is the character that was typed - so the string is counted after Ctrl+S on the device copy,
+# the same reading ACCEPT-IME-FILE takes one row above.
+#
+# WHY THE STRING IS TYPED TWICE, AND WHY THE SECOND ONE IS `pr`. `abcdef` puts the keyboard's own text path under a
+# string with no member in front of it. `pr` is the pair that came out wrong, and it types into a list that IS up (`p`
+# answers members), so the two halves separate the plain transport from the popup path: a red on the first says nothing
+# arrived as typed, a red on the second says only that the popup path changed a character.
+#
+# WHY Esc BEFORE EVERY Enter. A popup that is up eats Enter as a commit, so a rep would land on the previous line and
+# the count would read as a character fault when it was a line fault. Esc closes the popup (ACCEPT-ESC) and leaves the
+# line alone.
+INF_STR="abcdef"
+INF_WHY=$(ime_ensure_up tapup) || true
+if [ -n "$INF_WHY" ]; then
+  precondition_row "ACCEPT-IN-FIDELITY" "a known string typed with the soft IME up reaches the editor unchanged: 5 lines of 'abcdef' and 5 of 'pr', read back line for line from the saved copy" "the soft IME would not come up before the probe: $INF_WHY"
+else
+  INF0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
+  for i in 1 2 3 4 5; do key esc; key enter; txt "$INF_STR"; done
+  for i in 1 2 3 4 5; do key esc; key enter; txt "pr"; done
+  ctrl s; sleep 3
+  adb shell tail -10 /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' > "$OUT/accept-in-fidelity.txt" 2>/dev/null || : > "$OUT/accept-in-fidelity.txt"
+  INF_N=0; INF_OK=0; INF_BAD=""
+  while IFS= read -r inf_ln; do
+    INF_N=$((INF_N + 1))
+    inf_want="$INF_STR"; [ "$INF_N" -gt 5 ] && inf_want="pr"
+    if [ "$inf_ln" = "$inf_want" ]; then INF_OK=$((INF_OK + 1)); else INF_BAD="$INF_BAD [$INF_N]'${inf_ln}'"; fi
+  done < "$OUT/accept-in-fidelity.txt"
+  # THE APP'S OWN STATEMENT OF WHAT IT RECEIVED, for the case where the buffer and the keystrokes disagree: every
+  # completion request logs the prefix it computed from the text it already holds, so these say whether the wrong
+  # character was in the text before any of the app's own completion code ran.
+  # THE WINDOW IS TESTED BEFORE IT IS READ, AND A FAILED READ IS NAMED RATHER THAN COUNTED AS ZERO. This row exists to stop
+  # rows standing on evidence they never produced, so it may not stand on a window it never wrote: the capture is asked
+  # first (logcap_why is the tree's own sentence for a capture that wrote nothing), then the bounded window's own existence,
+  # and every count keeps grep's exit status. `grep -c` exits 1 when it selected no line, which is a successful read of
+  # zero, and anything above that is a read that failed - the two are told apart here instead of both becoming 0.
+  INFW="$OUT/accept-in-fidelity-window.txt"
+  INF_WHY=$(logcap_why)
+  if [ -z "$INF_WHY" ]; then
+    tail -n +$((INF0 + 1)) "$OUT/logcat-full.txt" > "$INFW" 2>/dev/null || : > "$INFW"
+    [ -s "$INFW" ] || INF_WHY="the bounded window $INFW was not written, or is empty, so the prefixes this row reports were never read"
+  fi
+  INF_EV=''; INF_KP=0; INF_PFX=''
+  if [ -z "$INF_WHY" ]; then
+    INF_EV=$(grep -o "prefix='[^']*'" "$INFW" 2>/dev/null | tail -6 | tr '\n' ' ')
+    inf_rc=0; INF_KP=$(grep -c -w 'KeyPort' "$INFW" 2>/dev/null) || inf_rc=$?
+    [ "$inf_rc" -le 1 ] || INF_WHY="counting the KeyPort lines in $INFW failed (grep exit $inf_rc)"
+  fi
+  if [ -z "$INF_WHY" ]; then
+    inf_rc=0; INF_PFX=$(grep -c "prefix='" "$INFW" 2>/dev/null) || inf_rc=$?
+    [ "$inf_rc" -le 1 ] || INF_WHY="counting the request prefixes in $INFW failed (grep exit $inf_rc)"
+  fi
+  INF_KP=${INF_KP:-0}
+  # NO LINE IS NOT AGREEMENT. The verdict rests on the file, so an empty log does not change it - but a reader of this
+  # cell would otherwise read "prefixes: none" as "the app agreed", and those are different facts: with no request
+  # prefix, nothing here says which characters the app received, and the saved copy is the whole of the evidence.
+  # THE COMPARISON RUNS ONLY ON A READ THAT SUCCEEDED. When it did not, the cell says the window was unread - it does not
+  # say "none", because none is a reading and this is the absence of one.
+  if [ -z "$INF_WHY" ] && [ "${INF_PFX:-0}" -eq 0 ]; then
+    INF_EV="none - the window carried $INF_KP KeyPort line(s) and not one request prefix, so no line here says which characters the app received and the saved copy is the only evidence this row has"
+  fi
+  if [ -n "$INF_WHY" ]; then
+    INF_EV="unread - $INF_WHY"
+  fi
+  if [ "$INF_N" -eq 0 ]; then
+    resn ACCEPT-IN-FIDELITY "a known string typed with the soft IME up reaches the editor unchanged" "the device copy could not be read back after Ctrl+S (accept-in-fidelity.txt is empty), so there is no buffer to compare the typed string against; the window carried $INF_KP KeyPort line(s)"
+  else
+    res ACCEPT-IN-FIDELITY "a known string typed with the soft IME up reaches the editor unchanged: 5 lines of 'abcdef' then 5 of 'pr', each typed through one input text, read back line for line from the saved copy" "$([ "$INF_OK" -eq 10 ] && echo 1 || echo 0)" "lines exactly as typed: $INF_OK of 10 (expect 10); lines read: $INF_N; lines that differ: ${INF_BAD:-none}; last request prefixes the app logged: ${INF_EV:-none}; accept-in-fidelity.txt accept-in-fidelity-window.txt"
+  fi
+fi
+
 # ---- THE PROVIDER'S OWN PUBLISH, AND THE ADAPTER'S COUNT, EACH READ IN A BOUNDED WINDOW ----
 # A popup being up says nothing about what it holds, and its item count says nothing about whether those items are
 # members. Two lines say it: the provider's own publish line (py-complete published jedi=N snippets=M) and the one
