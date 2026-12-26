@@ -1,11 +1,16 @@
 diff --git a/app/src/main/assets/textmate/languages-extra.json b/app/src/main/assets/textmate/languages-extra.json
 deleted file mode 100644
-index 6201930..0000000
+index c4ede90e..00000000
 --- a/app/src/main/assets/textmate/languages-extra.json
 +++ /dev/null
-@@ -1,89 +0,0 @@
+@@ -1,94 +0,0 @@
 -{
 - "languages": [
+-  {
+-   "grammar": "textmate/languages-extra/jsonc/JSONC.tmLanguage.json",
+-   "name": "jsonc",
+-   "scopeName": "source.json.comments"
+-  },
 -  {
 -   "grammar": "textmate/languages-extra/c/c.tmLanguage.json",
 -   "name": "c",

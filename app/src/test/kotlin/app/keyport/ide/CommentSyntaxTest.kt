@@ -34,6 +34,17 @@ class CommentSyntaxTest {
         assertNull(CommentSyntax.block("source.json"))
     }
 
+    @Test fun jsonWithCommentsTakesBothKindsAndPlainJsonStillTakesNone() {
+        // THE PAIR IS THE ASSERTION. A .jsonc file was coloured by no grammar at all and the chord did nothing in it;
+        // now it has the comments the extension is named for, and the file WITHOUT the c keeps saying JSON has none -
+        // mapping the two to one scope would have given plain JSON a comment it must not have.
+        assertEquals("// ", CommentSyntax.linePrefix("source.json.comments"))
+        assertEquals("/*" to "*/", CommentSyntax.block("source.json.comments"))
+        assertNull(CommentSyntax.linePrefix("source.json"))
+        assertNull(CommentSyntax.block("source.json"))
+        assertEquals("JSON has no comments", CommentSyntax.noComment("source.json"))
+    }
+
     @Test fun aLanguageWithNoCommentSaysSoInsteadOfDoingNothing() {
         // the chord returning false in silence is indistinguishable from a key that never reached the editor
         assertEquals("JSON has no comments", CommentSyntax.noComment("source.json"))

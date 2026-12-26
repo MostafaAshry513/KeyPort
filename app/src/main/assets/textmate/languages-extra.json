@@ -1,6 +1,11 @@
 {
  "languages": [
   {
+   "grammar": "textmate/languages-extra/jsonc/JSONC.tmLanguage.json",
+   "name": "jsonc",
+   "scopeName": "source.json.comments"
+  },
+  {
    "grammar": "textmate/languages-extra/c/c.tmLanguage.json",
    "name": "c",
    "scopeName": "source.c"

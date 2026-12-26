@@ -36,7 +36,11 @@ object Syntax {
         "kt" to "source.kotlin", "kts" to "source.kotlin",
         "java" to "source.java",
         "js" to "source.js", "mjs" to "source.js", "cjs" to "source.js",
-        "json" to "source.json",
+        // JSON WITH COMMENTS IS ITS OWN GRAMMAR, NOT THE JSON ONE. A .jsonc file used to resolve to no scope at all -
+        // it opened as plain text - and mapping it to source.json would have coloured it as JSON while refusing the
+        // comments the extension exists for. vscode ships the two as separate grammars (JSONC.tmLanguage.json declares
+        // source.json.comments), and that file is vendored here unmodified.
+        "json" to "source.json", "jsonc" to "source.json.comments",
         "xml" to "text.xml", "svg" to "text.xml",
         "html" to "text.html.basic", "htm" to "text.html.basic",
         "css" to "source.css",
@@ -183,6 +187,7 @@ object Syntax {
         "source.java" -> "Java"
         "source.js" -> "JavaScript"
         "source.json" -> "JSON"
+        "source.json.comments" -> "JSON with Comments"
         "text.xml" -> "XML"
         "text.html.basic" -> "HTML"
         "source.css" -> "CSS"

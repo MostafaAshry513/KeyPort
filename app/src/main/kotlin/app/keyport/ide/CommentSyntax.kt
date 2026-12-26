@@ -14,13 +14,14 @@ object CommentSyntax {
         "source.kotlin", "source.java", "source.js", "source.c", "source.cpp", "source.go", "source.rust", "source.ts",
         "source.tsx", "source.js.jsx" -> "// "
         "source.sql", "source.lua" -> "-- "
+        "source.json.comments" -> "// "
         else -> null
     }
 
     /** The delimiters that comment a block, for the languages whose only comment is a block. */
     fun block(scope: String?): Pair<String, String>? = when (scope) {
         "text.html.basic", "text.xml", "text.html.markdown" -> "<!--" to "-->"
-        "source.css" -> "/*" to "*/"
+        "source.css", "source.json.comments" -> "/*" to "*/"
         else -> null
     }
 
