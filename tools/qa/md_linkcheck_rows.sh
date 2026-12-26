@@ -114,6 +114,12 @@ shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/rows.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/unrun_rows.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/screen.inc.sh"   # texts(), status(), tapt(): the readers the libs below call
+. "$(cd "$(dirname "$0")" && pwd)/lib/anr.inc.sh"      # crashed(): row_cells' guard asks whether the app died
+# alive() IS THE DRIVER'S OWN, because it needs $PKG and every driver that uses the row guard defines it. A library that
+# calls it without defining it is the silent failure lib/openfile.inc.sh's header describes: command not found at the
+# first call, the guard's own read returns nothing, and the cell abstains two steps later in the product's language.
+alive() { adb shell pidof "$PKG" >/dev/null 2>&1 || { sleep 2; adb shell pidof "$PKG" >/dev/null 2>&1; }; }
 
 DIR=/sdcard/Documents/kpproj
 adb shell mkdir -p "$DIR"

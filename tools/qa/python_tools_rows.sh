@@ -104,6 +104,12 @@ shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/storage.inc.sh"     # the all-files grant the folder needs
 . "$(cd "$(dirname "$0")" && pwd)/lib/unrun_rows.inc.sh"  # unrun_rows_flush(): every declared id the ledger is missing
 . "$(cd "$(dirname "$0")" && pwd)/lib/logcount.inc.sh"    # logmark(), logcount_capture(), count_read(): QA's readers
+. "$(cd "$(dirname "$0")" && pwd)/lib/screen.inc.sh"   # texts(), status(), tapt(): the readers the libs below call
+. "$(cd "$(dirname "$0")" && pwd)/lib/anr.inc.sh"      # crashed(): row_cells' guard asks whether the app died
+# alive() IS THE DRIVER'S OWN, because it needs $PKG and every driver that uses the row guard defines it. A library that
+# calls it without defining it is the silent failure lib/openfile.inc.sh's header describes: command not found at the
+# first call, the guard's own read returns nothing, and the cell abstains two steps later in the product's language.
+alive() { adb shell pidof "$PKG" >/dev/null 2>&1 || { sleep 2; adb shell pidof "$PKG" >/dev/null 2>&1; }; }
 
 # THE READERS ARE REQUIRED, AND THEIR ABSENCE IS A HARNESS FAILURE, NOT A VERDICT. exit 2 is this tree's "the harness
 # could not run" (tools/junit.sh carries the same rule), so a run that never started can never be read as a green.
