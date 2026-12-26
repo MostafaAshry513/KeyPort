@@ -19,6 +19,13 @@ M=$(mktemp -d); export M; trap 'rm -rf "$M"' EXIT
 # chain joined with && instead of steps that each run, which is what a failed flush skipping the sweep and the restore
 # looks like. Every case that requires the next step then reds, and prepush runs this file both ways.
 SABOTAGE=${SABOTAGE:-0}
+# THE SWITCH IS READ AND THE READ IS CHECKED BEFORE ANY CASE JUDGES BY IT. ${SABOTAGE:-0} made "nobody set it" and
+# "something set it to a value this file cannot read" the same silent 0 - a zero that means zero and a zero that means
+# the read failed are not the same fact, which is the defect this file exists to catch one level down.
+if ! case "$SABOTAGE" in 0|1) true ;; *) false ;; esac; then
+  echo "FAIL read failed: SABOTAGE='$SABOTAGE' - only 0 or 1 are a reading, so this run cannot say which mode it is in"
+  exit 1
+fi
 exit_chain_run_sabotaged() { # the chain as it looked before this file: one failed step and the rest never run
   local st=${1:-0}
   unrun_rows_on_exit "$st" "" && row_evidence_sweep && exit_chain_restore
