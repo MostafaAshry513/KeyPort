@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# The tree rows in folder_open_rows.sh must abstain when the folder grant did not land.
+#
+# Run fo-main (build c2d8e8b2) reported F03-TREE-KB-SHOW / -FOCUS / -HIDE, F03-RESTART-WELCOME-DOOR and -NEVER as FAIL
+# with the tree's rows ''. The dumps it cites still hold the system picker: tk-show-after.xml / tk-focus-neg.xml carry
+# "USE THIS FOLDER" and Android's "To protect your privacy, choose another folder" - the picker refused the grant and the
+# app never got a folder, so there was no tree to read. The rows were judging a screen the harness never reached.
+#
+# This test reads the guard block out of folder_open_rows.sh and drives it: GRANT_OK=0 must emit NO-SIGNAL for every
+# tree-dependent row and stop; GRANT_OK=1 must emit none of them.
+# Usage: bash tools/qa/folder_grant_guard_selftest.sh
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+SRC=${1:-$HERE/folder_open_rows.sh}
+SABOTAGE=${SABOTAGE:-0}
+
+guard=$(sed -n '/^if \[ "\$GRANT_OK" != 1 \]; then$/,/^fi$/p' "$SRC")
+if [ -z "$guard" ]; then echo "FAIL: the GRANT_OK guard is not in $SRC"; exit 2; fi
+
+run_guard() { # GRANT_OK
+  bash -c '
+    GRANT_OK=$1; PICK_WHY="the picker still holds the screen after USE THIS FOLDER"; WELCOME_UP=1; FOLDER=kp_saf_split
+    OUT=$(mktemp -d); LCPID=""
+    resn() { echo "$1"; }
+    kill() { :; }
+    cat() { :; }
+    '"$guard"'
+  ' _ "$1"
+}
+
+got0=$(run_guard 0 | sort | tr '\n' ' ')
+want0="F03-RESTART-WELCOME-DOOR F03-RESTART-WELCOME-NEVER F03-TREE-KB-ENTER F03-TREE-KB-EXPAND F03-TREE-KB-FOCUS F03-TREE-KB-HIDE F03-TREE-KB-MOVE F03-TREE-KB-SHOW "
+got1=$(run_guard 1 | sort | tr '\n' ' ')
+
+P=0; F=0
+ok() { if [ "$2" = "$3" ]; then P=$((P+1)); echo "PASS $1"; else F=$((F+1)); echo "FAIL $1: want <$2> got <$3>"; fi; }
+if [ "$SABOTAGE" = 1 ]; then ok "sabotage: the no-grant case is expected to emit nothing (flipped on purpose, so this run reds)" "" "$got0"; else
+  ok "no grant: all eight tree-dependent rows abstain" "$want0" "$got0"
+  ok "grant landed: the guard emits nothing" "" "$got1"
+fi
+echo "folder grant guard: $P passed, $F failed"
+[ "$F" = 0 ]

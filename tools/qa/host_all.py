@@ -533,6 +533,9 @@ CHECKS = [
     # ACCEPT-ESC-TAP used to FAIL when its own tab-strip tap missed (run mf-cb6: 'tapped=no' beside a status
     # line the editor answered with). A tap that missed is NO-SIGNAL naming the tap; this holds the three cases.
     ('esctap verdict self-test', ['bash', 'tools/qa/esctap_verdict_selftest.sh'], {}),
+    # Run fo-main's five tree-row FAILs read a screen the picker still held (grant refused): the tree rows must abstain
+    # when the folder grant did not land, not judge rows ''. This drives the guard block in folder_open_rows.sh.
+    ('folder grant guard self-test', ['bash', 'tools/qa/folder_grant_guard_selftest.sh'], {}),
     # THE RETRY THAT MADE A NO-SIGNAL ROW MEASURABLE HAS TO BE ABLE TO LIE. Run 49376692343's GAP-FS-READ was lost to a
     # swapped key ('sl' for 'ls'); one bounded retry, marked in the cell and counted in the summary, is the fix. This
     # fixture drives all four outcomes with vline stubbed, and a retry that quietly reads as a clean pass reds here.
