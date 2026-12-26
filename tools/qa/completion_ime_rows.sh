@@ -46,6 +46,7 @@ device_select_require
 . "$(dirname "$0")/lib/ime.inc.sh"   # ime_ensure_up(): raise the soft keyboard and say whether it came up
 . "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the NO-SIGNAL a row writes when its subject never appeared
 . "$(dirname "$0")/lib/doc_sts.inc.sh"   # doc_sts_line/pos/verdict: the status line carries the language, status() carries only the position
+. "$(dirname "$0")/lib/count.inc.sh"   # dev_count(): a count the device did not give is not a zero
 . "$(dirname "$0")/lib/unrun_rows.inc.sh"   # unrun_rows_flush(): every declared id the ledger is missing, when a stop ends the script
 trap 'unrun_rows_on_exit "$?" "row_evidence_sweep"' EXIT
 
@@ -363,10 +364,26 @@ fi
 
 # saved-file proof: Ctrl+S, then count the committed member lines on the device copy (basic greps summed - ERE alternation is unreliable in toybox)
 ctrl s; sleep 3
-G1=$(adb shell grep -c '^A\.mro()$' /sdcard/Documents/kpproj/sp.py 2>/dev/null); G2=$(adb shell grep -c '^A\.one()$' /sdcard/Documents/kpproj/sp.py 2>/dev/null); G3=$(adb shell grep -c '^A\.two()$' /sdcard/Documents/kpproj/sp.py 2>/dev/null)
-NM=$(( ${G1:-0} + ${G2:-0} + ${G3:-0} ))
+# THE COUNT IS A READING, AND A FAILED READING IS NOT A ZERO. These three counts used to be
+#   G1=$(adb shell grep -c '^A\.mro()$' /sdcard/...)
+# and the local shell strips the quotes, so the DEVICE shell received the parentheses bare: "syntax error: unexpected (",
+# an empty count, ${G1:-0} making it 0, and a FAIL that pointed at the product. lib/count.inc.sh's dev_count reads the
+# file here instead, so the pattern never reaches the device's shell, and it refuses to turn a silence into a number.
+# lib/count.inc.sh's dev_count pulls the file off the device with `adb exec-out cat` and counts it HERE, so no pattern is
+# ever handed to the device's shell - and it refuses an empty or failed read instead of setting the variable to 0.
+SPDEV=/sdcard/Documents/kpproj/sp.py
+GWHY=""; G1=""; G2=""; G3=""; NM=""
+dev_count G1 '^A\.mro\(\)$' "$SPDEV" || GWHY="$COUNT_WHY"
+[ -z "$GWHY" ] && { dev_count G2 '^A\.one\(\)$' "$SPDEV" || GWHY="$COUNT_WHY"; }
+[ -z "$GWHY" ] && { dev_count G3 '^A\.two\(\)$' "$SPDEV" || GWHY="$COUNT_WHY"; }
+[ -z "$GWHY" ] && NM=$(( G1 + G2 + G3 ))
 adb shell tail -14 /sdcard/Documents/kpproj/sp.py | tr -d '\r' > "$OUT/accept-ime-file.txt" 2>/dev/null || true   # the reading the cell cites, kept in the archive
-res ACCEPT-IME-FILE "saved sp.py holds the committed member lines (A.mro()=$G1 A.one()=$G2 A.two()=$G3 total=$NM, expect 6: IME-MID + IME-EOF + FLIP-KEYS Down+Enter + FLIP-KEYS Tab-commit + FLIP-ONE + LAND)" $([ "$NM" = 6 ] && echo 1 || echo 0) "accept-ime-file.txt (the last 14 lines of the saved sp.py, pulled off the device): $(tr '\n' '|' < "$OUT/accept-ime-file.txt" 2>/dev/null)"
+if [ -n "$GWHY" ]; then
+  # A ROW THAT COULD NOT COUNT ITS SUBJECT ABSTAINS AND SAYS WHY. The reason is the device's own answer, not a verdict.
+  precondition_row ACCEPT-IME-FILE "saved sp.py holds the committed member lines" "not measured: $GWHY"
+else
+  res ACCEPT-IME-FILE "saved sp.py holds the committed member lines (A.mro()=$G1 A.one()=$G2 A.two()=$G3 total=$NM, expect 6: IME-MID + IME-EOF + FLIP-KEYS Down+Enter + FLIP-KEYS Tab-commit + FLIP-ONE + LAND)" $([ "$NM" = 6 ] && echo 1 || echo 0) "accept-ime-file.txt (the last 14 lines of the saved sp.py, pulled off the device): $(tr '\n' '|' < "$OUT/accept-ime-file.txt" 2>/dev/null)"
+fi
 
 # ---- THE TRANSPORT ITSELF: A KNOWN STRING IN, THE SAME STRING OUT ----
 # A RUN TYPED `pr` AND THE BUFFER HELD `ph`. Run 51879594007's accept-py-throttle.png shows line 42 as `pr` with no
