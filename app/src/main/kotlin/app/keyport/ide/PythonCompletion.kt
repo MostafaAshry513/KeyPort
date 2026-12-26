@@ -106,8 +106,15 @@ class PythonLanguage(
                     emptyList()
                 }
                 if (fuzzy.isNotEmpty()) {
+                    // THE ORDER IS DECIDED HERE, NOT BY JEDI. jedi answers the second question sorted by name, so the
+                    // member the user meant sat seventh of thirteen for "pth" - behind defpath, fpathconf, fspath,
+                    // get_exec_path, O_PATH and P_DETACH - and Enter commits the first row. FuzzyCompletionRank orders
+                    // the same names by how tightly each one holds the typed characters; see that file for the rules
+                    // and FuzzyCompletionRankTest for jedi's own thirteen names in that order.
+                    val ranked = FuzzyCompletionRank.order(prefix.toString(), fuzzy.map { it[0].toString() })
                     log("jedi fuzzy items=${fuzzy.size} prefix='$prefix'")
-                    items = fuzzy
+                    log("jedi fuzzy-rank kept=${ranked.size} of ${fuzzy.size} first='${fuzzy.getOrNull(ranked.firstOrNull() ?: -1)?.getOrNull(0) ?: "none"}' prefix='$prefix'")
+                    items = ranked.map { fuzzy[it] }
                 }
             }
             // ONE PLAN FOR BOTH HALVES: which snippets to add, and which of jedi's own words the snippets already carry.
