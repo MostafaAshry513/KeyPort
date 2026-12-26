@@ -607,6 +607,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // top of the file was reordered by hand or left unsorted. Pure text, refused rather than guessed - see
         // PythonImports.
         Cmd("Python: Organize Imports", "") { organizeImports() },
+        // RUNNING ONE TEST IS A DAILY LOOP AND THE APP COULD ONLY RUN THE FILE. The id form and its refusals live in
+        // PyTestTarget; this command only decides where the file is and hands the terminal the command.
+        Cmd("Python: Run Nearest Test", "") { runNearestTest() },
         Cmd("Settings: Open Settings", "") { showSettingsUi = true },
         Cmd(AllFilesAccess.PALETTE_LABEL, "") { maybeAskAllFiles(true) },
         Cmd("Settings: Show Welcome on launch (toggle)", "") { changeSettings { it.copy(showWelcome = !it.showWelcome) }; toast("Welcome on launch: " + (if (showWelcomeOn) "on" else "off")) },
@@ -5802,6 +5805,49 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * organized" are different answers to a press that changed nothing, and a reader who cannot tell them apart cannot
      * tell a broken command from a tidy file. The log line carries the same two facts for a row.
      */
+    /**
+     * RUN THE TEST THE CARET IS IN, BY ITS PYTEST NODE ID, IN THE TERMINAL F5 ALREADY USES.
+     *
+     * Which test and which id are [PyTestTarget]'s business and are asserted there: `path::test` at module level,
+     * `path::TestClass::test` inside a class pytest collects, no `[param]` suffix so a parametrised test expands to all
+     * of its cases, and a refusal with the reason for a nested class or a class named outside pytest's Test* default.
+     *
+     * THE BUFFER IS WHAT RUNS, AS IT IS WITH F5. A remote tab has to be saved first - the same refusal, in the same
+     * words - because the terminal runs on the server and the server has the old copy. A local tab is written into the
+     * shell's own run folder exactly as F5 writes it, so the test that runs is the text on screen.
+     *
+     * `python3 -m pytest` AND NOT `pytest`: the module form is found when the console script is not on PATH, which is the
+     * usual state of a phone's shell and of a server reached over SSH with a bare environment.
+     */
+    private fun runNearestTest() {
+        val doc = docs.getOrNull(active) ?: run { say("test.nodoc", "Run test: no document open"); return }
+        if (doc.scope != "source.python") { say("test.notpython", "Run test works on .py files"); return }
+        val caret = editor?.cursor?.leftLine ?: doc.caretLine
+        val found = PyTestTarget.find(doc.content.toString(), caret)
+        val target = found.target ?: run { say("test.notest", "Run test: " + found.reason); return }
+        val rp = doc.remote
+        if (rp != null) {
+            if (doc.dirty) { toast("Save first (Ctrl+S), the server copy is older"); return }
+            val node = rp + "::" + target.nodeId
+            say("test.run", "pytest " + target.nodeId)
+            android.util.Log.i("KeyPort", "test.run node='" + node + "' doc='" + doc.name + "' remote=true")
+            runInTerminal("python3 -m pytest -q " + shq(node), rp.substringBeforeLast('/', "/").ifEmpty { "/" })
+            return
+        }
+        // ONE FOLDER PER TAB, AND THE FILE KEEPS ITS OWN NAME. F5 prefixes the tab id to the name to avoid collisions in
+        // one shared folder, but pytest collects a file by its name (`test_*.py`), and a copy called `abcd1234_test_x.py`
+        // is a file pytest may refuse to look at. A folder per tab keeps the name and still cannot collide.
+        val dir = java.io.File(filesDir, "run/" + doc.hotId.take(8)).apply { mkdirs() }
+        val fileName = doc.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val dest = java.io.File(dir, fileName)
+        try { dest.writeText(doc.content.toString()) }
+        catch (e: Throwable) { say("run.writefail", "Could not write ${dest.name}: ${e.message}"); return }
+        val node = dest.absolutePath + "::" + target.nodeId
+        say("test.run", "pytest " + target.nodeId)
+        android.util.Log.i("KeyPort", "test.run node='" + node + "' doc='" + doc.name + "' remote=false")
+        runInTerminal("python3 -m pytest -q " + shq(node), dir.absolutePath, local = true)
+    }
+
     private fun organizeImports() {
         val doc = docs.getOrNull(active) ?: run { toast("Organize Imports: no document open"); return }
         if (doc.isSettings || doc.isKeys || doc.isTasks) { toast("Organize Imports works on Python files"); return }
