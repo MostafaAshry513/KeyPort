@@ -41,6 +41,7 @@ if [ -z "${start:-}" ]; then
   echo "host_gate_selftest: no '- name: Aggregate (expected' step in $SRC; the block this test exists for was not found"
   exit 2
 fi
+name_line=$start
 runline=$(awk -v s="$start" 'NR>s && $0 ~ /^ *run: \|$/ {print NR; exit}' "$SRC")
 if [ -z "${runline:-}" ]; then
   echo "host_gate_selftest: the aggregate step in $SRC has no 'run: |' block"
@@ -51,6 +52,15 @@ body=$((indent + 2))
 awk -v s="$runline" -v n="$body" 'NR>s { if ($0 ~ "^ {"n"}") { sub("^ {"n"}",""); print } else if ($0 ~ /^[[:space:]]*$/) { print "" } else exit }' "$SRC" > "$tmp/step.sh"
 
 grep -q 'row_population_check.py --index' "$tmp/step.sh" || { echo "host_gate_selftest: the extracted block does not run row_population_check.py --index; it is not the aggregate block"; exit 2; }
+# THE STEP HAS TO RUN WHATEVER THE STEP ABOVE IT DID, AND THAT IS A PROPERTY OF THE STEP, NOT OF ITS SCRIPT. Run
+# 51894428011 is the proof: the evidence-token step above the aggregate redded, the aggregate step was skipped, no table
+# was written, and the run page showed a red aggregate that had read no job's result - gate-static's failure among them.
+# Every case below drives the script, so none of them can see this; the header is where it lives.
+awk -v s="$name_line" 'NR>=s && NR<=s+12' "$SRC" | grep -q 'if: always()' || {
+  echo "host_gate_selftest: the aggregate step in $SRC does not carry 'if: always()', so a red check above it skips the"
+  echo "  one step that reads every other job's result: the run's verdict would be red for a reason the aggregate never saw"
+  exit 1
+}
 # THE HOST READING IS THE SUBJECT. A block that never reads HOST cannot red on it, and this test has to say so as a
 # named failure about the block rather than pass because the fixture happened to be green.
 if ! grep -q 'HOST' "$tmp/step.sh"; then
