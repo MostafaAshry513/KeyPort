@@ -193,6 +193,73 @@ fi
 land; palcmd "Settings: Open Settings"; sleep 2; shot ux1-settings-before; tapt qt 'quietlight'; sleep 2; shot ux1-settings-quietlight
 tapt dk 'darcula'; sleep 2; shot ux1-settings-darcula; adb shell input keyevent 111; sleep 0.6; port
 resm UX1-SETTINGS "landscape: tapping quietlight re-colors the editor behind the panel at once (ux1-settings-*.png)" 1 "see ux1-settings-*.png"
+# ---------- UX1-WELCOME-TREE ----------
+# THE CHORD THE WELCOME PAGE ADVERTISES, ON THE SCREEN IT ADVERTISES IT FROM. MainActivity.kt:3941 states the rule -
+# "Ctrl+B File tree" is printed on the Welcome page itself, so the chord has to work while that page is up - and
+# :4105-4113 records the defect the rule was written for: on a fresh install openFolder set sidebar = true behind the
+# page, and "a Ctrl+B that toggled a flag with no drawer to draw" was one of three doors that were "dead the same way".
+# :4121 clearWelcomeForTree() is the repair and it logs "welcome.close reason=tree".
+#
+# NOTHING MEASURED THAT REPAIR. Every other Ctrl+B in the tree is pressed after a folder is open, and the one place it is
+# pressed without one - folder_open_rows.sh's tree_up() - is a fixture that gives up after four tries and leaves its rows
+# NO-SIGNAL. So if clearWelcomeForTree() broke tomorrow, no row in this project would notice; this is the first one that
+# would. The app's own log line is read beside the screen, because "the drawer is drawn" and "the page closed because of
+# the tree" are different facts and a chord that closed the page for another reason would satisfy the screen alone.
+#
+# A READ THAT FAILED IS NOT A ZERO. grep -c exits 1 when the pattern is simply absent, which is a reading, and 2 when the
+# file could not be read, which is not one. `${n:-0}` turned both into a zero, and this row then compared that zero and
+# reported a verdict about the product - the row was doing the thing it exists to catch. rd() keeps the status, every
+# comparison below is skipped when a read failed, and the row says which read it was.
+RD_WHY=""
+rd() { # file pattern -> sets RD_N (count) and appends to RD_WHY when the read itself failed
+  RD_N=0
+  local rc=0
+  RD_N=$(grep -c -- "$2" "$1") || rc=$?
+  if [ "${rc:-0}" -ge 2 ]; then RD_WHY="$RD_WHY; '$2' could not be read from $1 (grep exit $rc)"; fi
+}
+fresh clear; sleep 3
+texts uwt-before >/dev/null; shot ux1-welcome-tree-before
+rd "$OUT/uwt-before.xml" 'text="Welcome"'; WEL0=$RD_N
+rd "$OUT/uwt-before.xml" 'text="No folder"'; TREE0=$RD_N
+ctrl b; sleep 2
+texts uwt-after >/dev/null; shot ux1-welcome-tree-after
+rd "$OUT/uwt-after.xml" '[Ww]elcome'; WEL1=$RD_N
+rd "$OUT/uwt-after.xml" 'text="No folder"'; TREE1=$RD_N
+rd "$OUT/logcat-full.txt" 'welcome.close reason=tree'; TREELOG=$RD_N
+if [ -n "$RD_WHY" ]; then
+  # THE READ FAILED, SO THIS RUN CANNOT ANSWER. A verdict here would be about a file that was never read, which is the
+  # one thing this row must not produce.
+  resn UX1-WELCOME-TREE "Ctrl+B on the Welcome page opens the tree and closes the page" "not measured: a read this row judges with failed${RD_WHY}"
+  resn UX1-WELCOME-TREE-CTL "the Welcome page does not close on its own" "not measured: a read this row judges with failed${RD_WHY}"
+elif [ ! -s "$OUT/uwt-before.xml" ] || [ ! -s "$OUT/uwt-after.xml" ]; then
+  # A ROW THAT NEVER SAW THE SCREEN BEFORE THE CHORD CANNOT SAY THE CHORD CHANGED IT, and one that never read the screen
+  # after it is judging an empty file. Both are named rather than counted as a pass.
+  resn UX1-WELCOME-TREE "Ctrl+B on the Welcome page opens the tree and closes the page" "not measured: one of this row's two dumps is empty (uwt-before.xml $(wc -c < "$OUT/uwt-before.xml" 2>/dev/null || echo 0) bytes, uwt-after.xml $(wc -c < "$OUT/uwt-after.xml" 2>/dev/null || echo 0) bytes), so the screen before or after the chord was never read"
+  resn UX1-WELCOME-TREE-CTL "the Welcome page does not close on its own" "not measured: the control's own dump (uwt-ctl.xml) could not be taken"
+elif [ "$WEL0" -lt 1 ]; then
+  # THE PAGE HAS TO BE THERE FIRST. A fresh install that came up on something else (a restored tab, a different start
+  # screen) would let a chord that did nothing look like a chord that closed a page nobody had opened.
+  resn UX1-WELCOME-TREE "Ctrl+B on the Welcome page opens the tree and closes the page" "not measured: the Welcome page was not on screen before the chord (uwt-before.xml carries $WEL0 'Welcome' node(s) and $TREE0 'No folder' node(s)), so this is not a fresh install on the page the chord is advertised from"
+  resn UX1-WELCOME-TREE-CTL "the Welcome page does not close on its own" "not measured: the Welcome page was not on screen at the start (uwt-before.xml carries $WEL0 'Welcome' node(s))"
+else
+  res UX1-WELCOME-TREE "Ctrl+B on the Welcome page opens the tree and closes the page" $([ "$WEL1" = 0 ] && [ "$TREE1" -ge 1 ] && [ "$TREELOG" -ge 1 ] && echo 1 || echo 0) "after ctrl b on a fresh install: 'Welcome' nodes $WEL0 -> $WEL1 (expect 0, the page is gone), tree header 'No folder' nodes $TREE0 -> $TREE1 (expect 1+, the drawer is drawn), and the app logged 'welcome.close reason=tree' $TREELOG time(s) - the screen alone would also pass a page that closed for another reason"
+  # THE CONTROL IS WHAT MAKES THE ROW A MEASUREMENT. A second fresh install, read the same way and given the same two
+  # seconds, with no chord pressed: the page has to still be there. A page that closes by itself would make the row above
+  # pass on a build where Ctrl+B does nothing at all.
+  fresh clear; sleep 3
+  texts uwt-ctl >/dev/null; shot ux1-welcome-tree-ctl
+  RD_WHY=""
+  rd "$OUT/uwt-ctl.xml" '[Ww]elcome'; WELC=$RD_N
+  rd "$OUT/logcat-full.txt" 'welcome.close reason=tree'; TCFG=$RD_N
+  if [ -n "$RD_WHY" ]; then
+    resn UX1-WELCOME-TREE-CTL "the Welcome page does not close on its own" "not measured: a read this control judges with failed${RD_WHY}"
+  elif [ ! -s "$OUT/uwt-ctl.xml" ]; then
+    resn UX1-WELCOME-TREE-CTL "the Welcome page does not close on its own" "not measured: the control's own dump (uwt-ctl.xml) is empty, so the page it judges was never read"
+  else
+    res UX1-WELCOME-TREE-CTL "the Welcome page does not close on its own" $([ "$WELC" -ge 1 ] && [ "$TCFG" = "$TREELOG" ] && echo 1 || echo 0) "with no chord pressed: 'Welcome' nodes $WELC (expect 1+, the page is still there) and the 'welcome.close reason=tree' line is at $TCFG, the same count as before the control ran ($TREELOG) - a page that closed itself, or a tree close this row never caused, reds here and not above"
+  fi
+fi
+
 # UX-WELCOME: Welcome on every start with nothing to restore unless "Don't show this again" (startDoc), and closing it leaves no Welcome tab that respawns.
 fresh clear; sleep 3; shot ux1-welcome-first; texts uw0 >/dev/null; W0=$(grep -c 'text="Welcome"' "$OUT/uw0.xml")
 ctrl w; sleep 1.5; shot ux1-welcome-closed; texts uw1 >/dev/null
