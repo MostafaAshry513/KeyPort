@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 698 carry a guard, 289 derived, 409 proximity (59%), and 20 of the proximity rows name the default the row does read. Of the derived rows, 49 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2146 rows below, 1788 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 344 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2147 rows below, 1789 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 344 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1240,8 +1240,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-TOC-CTL | md_toc_rows.sh | 133 | manual | - | - | F16 |
 | MD-TOC-CTL | md_toc_rows.sh | 140 | manual | - | - | F16 |
 | MD-TOC-CTL | md_toc_rows.sh | 142 | control | - | - | F16 |
-| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 511 | asserting | - | - | F14d |
-| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 514 | manual | - | - | F14d |
+| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 520 | manual | - | - | F14d |
+| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 522 | asserting | - | - | F14d |
+| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 526 | manual | - | - | F14d |
 | MULTI-RTL-CONTINUATION | arabic_ime_rows.sh | 488 | asserting | - | - | F14e |
 | NAV1 | qa_touch.sh | 971 | manual | - | P2 | - |
 | NAV1 | qa_touch.sh | 973 | asserting | - | P3 | - |

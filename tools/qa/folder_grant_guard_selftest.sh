@@ -12,10 +12,13 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=${1:-$HERE/folder_open_rows.sh}
-SABOTAGE=${SABOTAGE:-0}
+SABOTAGE=${SABOTAGE:-no}   # "no" and not 0: this is a switch, not a count, and a defaulted counter here reads as a reading
+# THE SOURCE IS READ, SO SAY SO BEFORE READING IT. A tolerant read of a missing file gives an empty block and
+# the test then says the block "is not in" the script, which is a statement about the file it never opened.
+[ -s "$SRC" ] || { echo "FAIL: $SRC is not readable, so no block was driven"; exit 2; }
 
-guard=$(sed -n '/^if \[ "\$GRANT_OK" != 1 \]; then$/,/^fi$/p' "$SRC")
-if [ -z "$guard" ]; then echo "FAIL: the GRANT_OK guard is not in $SRC"; exit 2; fi
+guard=$(sed -n '/^if \[ "\$GRANT_OK" != 1 \]; then$/,/^fi$/p' "$SRC") || { echo "FAIL: could not read $SRC"; exit 2; }
+[ -n "$guard" ] || { echo "FAIL: the GRANT_OK guard is not in $SRC"; exit 2; }
 
 run_guard() { # GRANT_OK
   bash -c '

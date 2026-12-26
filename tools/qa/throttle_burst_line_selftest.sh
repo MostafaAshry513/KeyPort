@@ -16,10 +16,13 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=${1:-$HERE/completion_ime_rows.sh}
-SABOTAGE=${SABOTAGE:-0}
+SABOTAGE=${SABOTAGE:-no}   # "no" and not 0: this is a switch, not a count, and a defaulted counter here reads as a reading
+# THE SOURCE IS READ, SO SAY SO BEFORE READING IT. A tolerant read of a missing file gives an empty block and
+# the test then says the block "is not in" the script, which is a statement about the file it never opened.
+[ -s "$SRC" ] || { echo "FAIL: $SRC is not readable, so no block was driven"; exit 2; }
 
-block=$(sed -n '/^PYT0=\$(wc -l/,/^PYT_POP=""/p' "$SRC")
-if [ -z "$block" ]; then echo "FAIL: the throttle block (PYT0..PYT_POP) is not in $SRC"; exit 2; fi
+block=$(sed -n '/^PYT0=\$(wc -l/,/^PYT_POP=""/p' "$SRC") || { echo "FAIL: could not read $SRC"; exit 2; }
+[ -n "$block" ] || { echo "FAIL: the throttle block (PYT0..PYT_POP) is not in $SRC"; exit 2; }
 
 got=$(python3 - "$block" <<'PYX'
 import sys

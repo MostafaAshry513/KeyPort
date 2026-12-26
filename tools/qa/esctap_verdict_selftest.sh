@@ -12,10 +12,13 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=${1:-$HERE/merged_flip_rows.sh}
-SABOTAGE=${SABOTAGE:-0}
+SABOTAGE=${SABOTAGE:-no}   # "no" and not 0: this is a switch, not a count, and a defaulted counter here reads as a reading
+# THE SOURCE IS READ, SO SAY SO BEFORE READING IT. A tolerant read of a missing file gives an empty block and
+# the test then says the block "is not in" the script, which is a statement about the file it never opened.
+[ -s "$SRC" ] || { echo "FAIL: $SRC is not readable, so no block was driven"; exit 2; }
 
-fn=$(sed -n '/^esctap_ok() {/,/^}/p' "$SRC")
-if [ -z "$fn" ]; then echo "FAIL: esctap_ok is not defined in $SRC"; exit 2; fi
+fn=$(sed -n '/^esctap_ok() {/,/^}/p' "$SRC") || { echo "FAIL: could not read $SRC"; exit 2; }
+[ -n "$fn" ] || { echo "FAIL: esctap_ok is not defined in $SRC"; exit 2; }
 eval "$fn"
 
 P=0; F=0

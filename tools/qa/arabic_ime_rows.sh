@@ -497,19 +497,31 @@ adb push /tmp/cluster.txt /sdcard/Documents/kpproj/cluster.txt >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/cluster.txt >/dev/null 2>&1; sleep 2
 if tree_pick cluster.txt 8; then
   sleep 2
+  # A DUMP THAT WAS NEVER WRITTEN IS NOT A COUNT OF ZERO. These three reads were tolerant of a missing file and the
+  # counts they produced judged the product: an empty cl0.xml gives 0 base letters, the row expects 2, and a harness
+  # failure would have been written as a FAIL about backspace. Each read is now behind a -s on its own file, and a
+  # missing dump turns the cell into a NO-SIGNAL that names the file.
+  CLWHY=""
   texts cl0 >/dev/null 2>&1
-  C0=$(grep -o 'ب' "$OUT/cl0.xml" 2>/dev/null | wc -l | tr -d ' ')
+  [ -s "$OUT/cl0.xml" ] || CLWHY="the first dump cl0.xml was not written, so the cluster count has nothing to read"
+  [ -n "$CLWHY" ] || C0=$(grep -o 'ب' "$OUT/cl0.xml" | wc -l | tr -d ' ')
   adb shell input keycombination $CTRL 122; sleep 1   # Ctrl+Home
   key end; sleep 1                                    # end of line 1
   key del; sleep 1; texts cl1 >/dev/null 2>&1
-  C1=$(grep -o 'ب' "$OUT/cl1.xml" 2>/dev/null | wc -l | tr -d ' ')
+  [ -s "$OUT/cl1.xml" ] || CLWHY="${CLWHY:-the second dump cl1.xml was not written}"
+  [ -n "$CLWHY" ] || C1=$(grep -o 'ب' "$OUT/cl1.xml" | wc -l | tr -d ' ')
   ctrl z; sleep 2                                     # undo the single-caret delete
   adb shell input keycombination $CTRL 122; sleep 1
   key end; sleep 1; calt down; sleep 1                # a second caret on line 2, same column
   key del; sleep 1; texts cl2 >/dev/null 2>&1
-  C2=$(grep -o 'ب' "$OUT/cl2.xml" 2>/dev/null | wc -l | tr -d ' ')
+  [ -s "$OUT/cl2.xml" ] || CLWHY="${CLWHY:-the third dump cl2.xml was not written}"
+  [ -n "$CLWHY" ] || C2=$(grep -o 'ب' "$OUT/cl2.xml" | wc -l | tr -d ' ')
+  if [ -n "$CLWHY" ]; then
+    resn MULTI-BACKSPACE-CLUSTER "Backspace removes the whole grapheme cluster with two carets as with one" "$CLWHY - the counts are not a reading of the product"
+  else
   res MULTI-BACKSPACE-CLUSTER "Backspace removes the whole grapheme cluster with two carets as with one: base letters before $C0 (expect 2), after one caret $C1 (expect 1), after two carets $C2 (expect 0)" \
     $([ "$C0" = 2 ] && [ "$C1" = 1 ] && [ "$C2" = 0 ] && echo 1 || echo 0) "cl0.xml cl1.xml cl2.xml; /tmp/cluster.txt"
+  fi
 else
   resn MULTI-BACKSPACE-CLUSTER "Backspace removes the whole grapheme cluster with two carets as with one" "cluster.txt could not be opened from the tree: $TREE_WHY"
 fi

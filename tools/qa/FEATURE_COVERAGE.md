@@ -125,7 +125,7 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - MD-INSERT-TOC: md_link_rows.sh:187, md_link_rows.sh:190
 - MD-LINK-CHECK: md_link_rows.sh:213, md_link_rows.sh:216
 - MD-RENAME-HEADING: md_link_rows.sh:202, md_link_rows.sh:205
-- MULTI-BACKSPACE-CLUSTER: arabic_ime_rows.sh:511, arabic_ime_rows.sh:514
+- MULTI-BACKSPACE-CLUSTER: arabic_ime_rows.sh:520, arabic_ime_rows.sh:522, arabic_ime_rows.sh:526
 - MULTI-RTL-CONTINUATION: arabic_ime_rows.sh:488
 - PY-FORMAT-ON-SAVE: python_lsp_rows.sh:741, python_lsp_rows.sh:745
 - PY-INSERT-DOCSTRING: python_lsp_rows.sh:706, python_lsp_rows.sh:709, python_lsp_rows.sh:712
