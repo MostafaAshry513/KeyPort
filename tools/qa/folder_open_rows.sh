@@ -44,6 +44,8 @@ device_select_require
 . "$(dirname "$0")/lib/env_precondition.inc.sh"   # env_precondition: a leg that cannot reach the device measured the host
 . "$(dirname "$0")/lib/row_cells.inc.sh"    # res(): the asserting emitter, with the device guard and the evidence check
 . "$(dirname "$0")/lib/rows.inc.sh"         # resn(): the NO-SIGNAL emitter, capture-never-judge
+. "$(dirname "$0")/lib/safpick.inc.sh"     # picker_list_bounds()/picker_labels(): the tree's own list bounds
+. "$(dirname "$0")/lib/tree_pick.inc.sh"     # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 . "$(dirname "$0")/lib/dump.inc.sh"         # dump(): the screen, with the retries a first-frame dump needs
 . "$(dirname "$0")/lib/text_attrs.inc.sh"   # the one node reader: text vs content-desc, and a node whose text holds a '>'
 . "$(dirname "$0")/lib/panel_named.inc.sh"   # panel_named(): which section the app is on, read from the app's own window-focus line
@@ -91,6 +93,10 @@ status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 # '>', so a picker row or a tree row whose label carries one parses as if it carried nothing: the tap never happens and
 # the row reports on a screen it never touched. text_attrs_tap compares the label unescaped, the way the screen shows it.
 tapt() { local xy; xy=$(text_attrs_tap "$OUT/$1.xml" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
+# TREE_PICK'S CONTRACT IS tap_text, AND THIS FILE'S READER IS THE LIBRARY'S. tap_text dumps to $OUT/$1.xml and prints
+# the tap point without tapping; tapt above taps a dump it was handed. The shim is those two library calls in that order,
+# not a second copy of either, so a tree row whose label carries a '>' is read the same way every other row here reads it.
+tap_text() { dump "$1" >/dev/null 2>&1 || return 1; text_attrs_tap "$OUT/$1.xml" "$2"; }
 # THE EXPLORER IS PROVEN ON SCREEN BEFORE A ROW READS IT. In portrait the sidebar is a drawer, and the app comes back from
 # the system picker with it closed: run 51444792330's fo-open.xml holds no sidebar node at all, so FO-OPEN's "sidebar 0,
 # tree rows 0" was a reading of a shut drawer reported as an empty project. The header is the marker in both states - it
@@ -366,7 +372,12 @@ elif saf_pick_folder; then
   # FO-FILE IS A VERDICT ONCE THE PICKER HAS FINISHED. The folder was chosen and the app came back to its own screen, so
   # a tree with no a.py row in it is the product not listing the folder it was given - not a harness gap. That is the
   # difference between this branch and the NO-SIGNAL below it, where the picker never reached a folder at all.
-  if tapt fo-open '^a.py$'; then
+  # THE FILE IS FOUND BY SCROLLING, NOT BY HOPING a.py IS ABOVE THE FOLD. The bare tapt measured whether the row happened
+  # to be on screen, and its else branch then blamed the product - "the tree the app shows after a folder is chosen
+  # carries no row for the file that is in it" - for what may have been a list that never scrolled. tree_pick separates
+  # the two: a list that ENDED without the row is the product not listing the file (a FAIL, as before), and a list still
+  # moving when the swipe bound ran out is this row's own reach (NO-SIGNAL, with the count).
+  if tree_pick a.py 8; then
     sleep 3; dump fo-file >/dev/null; shot fo-file
     C=$(texts fo-file | grep -c '^value = 1$'); ST=$(status fo-file)
     # THE TEXT AND THE CURSOR, BOTH. The fixture's line proves the bytes reached the screen; the editor's own 'Ln n, Col m'
@@ -374,9 +385,17 @@ elif saf_pick_folder; then
     # cannot give - a preview or a diff view would answer the first and not the second.
     res FO-FILE "the tree row for a.py opens it in the editor with the fixture's own bytes ('value = 1' node: $C) and the editor's own cursor line in front of it (status '${ST:-none}')" \
       $([ "$C" -ge 1 ] && [ -n "$ST" ] && echo 1 || echo 0) "fo-file.xml fo-file.png"
-  else
+  elif [ "${TREE_WHY#*the list ended}" != "$TREE_WHY" ] && [ "${B:-0}" -ge 1 ]; then
+    # A LIST THAT ENDED IS ONLY THE PRODUCT'S ANSWER IF THE DUMP IT ENDED ON IS A SCREEN. Two identical dumps is what
+    # tree_pick reads as "the list stopped", and two EMPTY dumps are identical too: a stale or failed dump would end the
+    # loop on its first pass and this branch would then say the app does not list a file it lists. So the FAIL also
+    # requires the same dump to carry the folder's other file - b.py is in the tree, a.py is not, and that is a list that
+    # was read. Without it the row abstains, which is the branch below.
     res FO-FILE "the tree row for a.py opens it in the editor with the fixture's own bytes" 0 \
-      "no tree row named a.py could be tapped after the picker finished on $FOLDER (fo-open.xml): the tree the app shows after a folder is chosen carries no row for the file that is in it, so there was nothing to open"
+      "no tree row named a.py could be tapped after the picker finished on $FOLDER (fo-open.xml): the tree's own list ended without it while the same dump lists b.py ($B) and not the parent's own $PARENT_ONLY ($P), so the tree the app shows after a folder is chosen carries no row for the file that is in it and there was nothing to open ($TREE_WHY)"
+  else
+    resn FO-FILE "the tree row for a.py opens it in the editor with the fixture's own bytes" 0 \
+      "not measured: $TREE_WHY${B:+; the dump the tree was read from lists a.py $A and b.py $B, and a FAIL here would need b.py in a dump that was really taken} - this row cannot tell a tree that does not list a.py from a list it never reached, and it does not blame the product for either; the dumps it took are tp0.xml onward"
   fi
   fi
 else
