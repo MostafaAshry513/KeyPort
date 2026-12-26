@@ -404,7 +404,7 @@ adb push "$OUT/l.png" /sdcard/Documents/kpproj/l.png >/dev/null
 adb push "$OUT/l.png" /sdcard/Documents/kpproj/b.png >/dev/null
 adb push "$OUT/l.png" /sdcard/Documents/kpproj/t.png >/dev/null
 adb push "$OUT/imgblock.md" /sdcard/Documents/kpproj/imgblock.md >/dev/null
-DEV_IB=$(adb shell "wc -c < /sdcard/Documents/kpproj/imgblock.md 2>/dev/null" | tr -dc '0-9'); DEV_IB=${DEV_IB:-0}
+if ! dev_bytes '/sdcard/Documents/kpproj/imgblock.md'; then DEV_IB=0; DEV_IB_WHY="$LC_WHY"; else DEV_IB=$LC_N; DEV_IB_WHY=""; fi
 IB=0; open_md 'imgblock\.md' 'bulletimg' && IB=1
 if [ "$IB" = 1 ]; then
   cshift v; sleep 4; shot f16-imgblock; texts f16-imgblock >/dev/null
@@ -414,7 +414,11 @@ if [ "$IB" = 1 ]; then
   IT=$(grep -o 'taskimg' "$OUT/f16-imgblock.xml" | wc -l); IBO=$(grep -o 'bulletonly' "$OUT/f16-imgblock.xml" | wc -l)
   IBAD=$(grep -o 'cannot read' "$OUT/f16-imgblock.xml" | wc -l)
   key esc; sleep 2
+  if [ -n "$DEV_IB_WHY" ]; then
+    resn F16-PREVIEW-IMG-BLOCK "the picture block fixture is on the device with bytes in it" "$DEV_IB_WHY"
+  else
   res F16-PREVIEW-IMG-BLOCK "a picture that is the whole block draws as the picture and a picture inside a list item is drawn at all: imgblock.md is ${DEV_IB} bytes and the pane carries the heading's image ('logoimg' $IH), the bullet's ('bulletimg' $IBU), the task item's ('taskimg' $IT) and the image-only bullet's ('bulletonly' $IBO), with no 'cannot read' label in the dump ($IBAD, expect 0 - the four pictures are on the device, so a label would mean they were resolved to nothing). Before this, the heading drew an empty heading line above its picture and the list images were dropped entirely" $([ "$DEV_IB" -gt 0 ] 2>/dev/null && [ "${IH:-0}" -ge 1 ] 2>/dev/null && [ "${IBU:-0}" -ge 1 ] 2>/dev/null && [ "${IT:-0}" -ge 1 ] 2>/dev/null && [ "${IBO:-0}" -ge 1 ] 2>/dev/null && [ "${IBAD:-1}" -eq 0 ] 2>/dev/null && echo 1 || echo 0) "see f16-imgblock.png; logoimg ${IH:-0}, bulletimg ${IBU:-0}, taskimg ${IT:-0}, bulletonly ${IBO:-0}, cannot-read ${IBAD:-0}"
+  fi
 else
   resn F16-PREVIEW-IMG-BLOCK "a picture that is the whole block draws as the picture and a picture inside a list item is drawn at all" "imgblock.md did not open as a markdown buffer (status line '$LANG_LONG'), so no pane was measured. Not a product finding"
 fi

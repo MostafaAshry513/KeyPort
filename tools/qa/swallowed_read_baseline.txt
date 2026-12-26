@@ -54,7 +54,6 @@ landscape_rows.sh|OK|a verdict call| LABEL 2 - NOT A READ, and it must not be co
 lib/anr_stall_cell.inc.sh|total|a numeric comparison| LABEL 1 - a read, to convert: wc -l over the run's own raw.jsonl; a failed read is 0 lines and the cell then says the arm captured nothing. Convert with count_read and a reason naming the artifact
 merged_flip_rows.sh|RP_OK|a verdict call| LABEL 2 - NOT A READ, and it must not be converted: python3 -c arithmetic over three values the row already measured; the inputs are variables in this script, not a file, so there is nothing for a reader to open
 pty_rows.sh|TOY2|a verdict call| LABEL 1 - a read, to convert: a marked count of 'term: shell toy started' in the capture; a failed read is 0 and 0 is the state the row asserts
-f16_preview_rows.sh|DEV_IB|a verdict call| LABEL 1 - a read, to convert: a device byte count taken with adb shell wc -c; the same shape the four converted rows had, and dev_bytes is the reader for it
 md_image_rows.sh|ESC_NAME|a numeric comparison| LABEL 1 - a read, to convert: grep -c over $OUT/notes.md, the fixture the row itself wrote; a failed read is 0 matches and 0 is the assertion
 #
 # Added by the widened rules on the re-derived tree, with what a failed read turns each one into.
