@@ -251,9 +251,13 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         // through Sora's own handler - so it has to ask for the same thing or the two modes disagree about what Left
         // means on the same line.
         val step: ((Int) -> Int)? = if (key == 'L' || key == 'R') { off -> arrowStep(off, key, str) } else null
-        val sels = MultiOps.move(str, all(), key, extend, step)
+        // AND COLLAPSING A SELECTION ASKS THE LAYOUT TOO. A bare arrow with a selection does not step from the caret, it
+        // keeps one END of the selection - and on the same line the end that is left on screen is not the end that is
+        // earlier in the string, so the logical rule moved the caret the wrong way. Same answerer, different question.
+        val edge: ((Int, Int, Char) -> Int)? = if (key == 'L' || key == 'R') { a, b, k -> visualEdge(a, b, k) } else null
+        val sels = MultiOps.move(str, all(), key, extend, edge, step)
         val prim = primary()
-        val moved = MultiOps.move(str, listOf(prim), key, extend, step).first()
+        val moved = MultiOps.move(str, listOf(prim), key, extend, edge, step).first()
         guarded {
             setPrimary(moved)
             lastPrim = moved
@@ -270,6 +274,29 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
      * so this only decides WHICH of the two to ask. mayNeedBidi() is the line's own answer (ContentLine counts the
      * characters that affect direction), so a Latin line pays one boolean and never touches a Layout.
      */
+    /**
+     * Which end of the selection [a]..[b] a bare [key] keeps: the one on the side the reader pressed.
+     *
+     * THE LINE'S OWN X, NOT THE STRING'S ORDER. getCharOffsetX already answers where a character sits horizontally (it
+     * is what offsetAtSameX reads), so this is two lookups and no scan. A line that cannot carry bidi text never asks:
+     * mayNeedBidi() is one boolean, and on such a line the earlier offset IS the left one.
+     *
+     * A selection spanning two lines keeps the logical end. The two ends are then on different rows and their X does not
+     * order them - the earlier one is above, not left - so the logical answer is the honest one there.
+     */
+    private fun visualEdge(a: Int, b: Int, key: Char): Int {
+        val pa = text.indexer.getCharPosition(a)
+        val pb = text.indexer.getCharPosition(b)
+        val logical = if (key == 'L') a else b
+        if (pa.line != pb.line) return logical
+        if (!text.getLine(pa.line).mayNeedBidi()) return logical
+        val xa = getCharOffsetX(pa.line, pa.column)
+        val xb = getCharOffsetX(pb.line, pb.column)
+        if (xa == xb) return logical
+        val left = if (xa < xb) a else b
+        return if (key == 'L') left else if (left == a) b else a
+    }
+
     private fun arrowStep(off: Int, key: Char, str: String): Int {
         val at = text.indexer.getCharPosition(off)
         if (!text.getLine(at.line).mayNeedBidi()) return if (key == 'L') MultiOps.prevCp(str, off) else MultiOps.nextCp(str, off)

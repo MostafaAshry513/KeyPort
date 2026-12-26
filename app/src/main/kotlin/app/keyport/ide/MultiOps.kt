@@ -148,16 +148,53 @@ object MultiOps {
      * the plain string can - the editor passes one that steps VISUALLY on a line carrying right-to-left text, because a
      * person pressing an arrow expects the caret to move one position in the direction they pressed. Without it this
      * stays pure logical movement, which is what the JVM tests and every other caller get.
+     *
+     * [edge] answers the other half of the same question: where a bare Left or Right lands when it COLLAPSES a
+     * selection, which is not where it steps from. See [collapseTarget].
      */
-    fun move(text: String, sels: List<Sel>, key: Char, extend: Boolean, step: ((Int) -> Int)? = null): List<Sel> = normalize(sels.map { s ->
+    fun move(
+        text: String,
+        sels: List<Sel>,
+        key: Char,
+        extend: Boolean,
+        edge: ((Int, Int, Char) -> Int)? = null,
+        step: ((Int) -> Int)? = null,
+    ): List<Sel> = normalize(sels.map { s ->
         val nh = when (key) {
-            'L' -> if (!extend && !s.empty) s.start else (step?.invoke(s.head) ?: prevCp(text, s.head))
-            'R' -> if (!extend && !s.empty) s.end else (step?.invoke(s.head) ?: nextCp(text, s.head))
+            'L' -> if (!extend && !s.empty) collapseTarget(s, 'L', edge) else (step?.invoke(s.head) ?: prevCp(text, s.head))
+            'R' -> if (!extend && !s.empty) collapseTarget(s, 'R', edge) else (step?.invoke(s.head) ?: nextCp(text, s.head))
             'H' -> lineStart(text, s.head)
             else -> lineEnd(text, s.head)
         }
         if (extend) Sel(s.anchor, nh) else Sel(nh, nh)
     })
+
+    /**
+     * Where a bare Left or Right puts the caret when it collapses a selection, and the one place the direction the
+     * reader pressed is decided.
+     *
+     * LOGICAL BY DEFAULT, AND THAT IS THE FALLBACK RATHER THAN THE ANSWER. On a line carrying right-to-left text the two
+     * ends of a selection are not the left and the right of it on screen: selecting all of an Arabic line and pressing
+     * Left put the caret at offset 0, which is the RIGHTMOST character of that line, so the caret moved right while the
+     * key pressed was left. What "left" means there is a question only a layout can answer, so the caller that has one
+     * passes [edge]: it is handed the selection's two ends and the key, and returns the offset to keep.
+     */
+    fun collapseTarget(s: Sel, key: Char, edge: ((Int, Int, Char) -> Int)?): Int =
+        answerAt(edge?.invoke(s.start, s.end, key), if (key == 'L') s.start else s.end, s.start, s.end)
+
+    /**
+     * The rule both layout-answered caret positions obey, in one place because it is one rule: when the caller cannot
+     * answer, the pure function's own answer stands ([fallback]); when it can, its answer is clamped into the range this
+     * function owns, so no caller can put a caret outside the line it was moving along ([addLine]) or outside the
+     * selection it was collapsing ([collapseTarget]).
+     *
+     * THE TWO QUESTIONS THEMSELVES ARE NOT ONE. addLine asks the layout for a position on a line the caret is not on -
+     * a hit test, (reference offset, target line start) to offset - and its answer may be any offset on that line.
+     * collapseTarget asks which of two offsets the reader pressed toward, and its answer must be one of the two. A
+     * single signature covering both would have to be "some function of some integers", which names nothing; what they
+     * genuinely share is this policy, and that is what is shared.
+     */
+    private fun answerAt(off: Int?, fallback: Int, lo: Int, hi: Int): Int = (off ?: fallback).coerceIn(lo, hi)
 
     /**
      * Caret one line down/up from the extreme existing caret, same column (clamped). Null if none.
@@ -169,8 +206,8 @@ object MultiOps {
      * character from the left, so a caret added "at column 3" below it lands somewhere else on screen. Without it this
      * stays pure logical movement, which is what the JVM tests and every other caller get.
      *
-     * Whatever [target] answers is clamped into the target line, so a caller cannot hand back an offset in another
-     * line or past the end of this one.
+     * Whatever [target] answers is clamped into the target line by [answerAt], the same rule [collapseTarget] obeys, so a
+     * caller cannot hand back an offset in another line or past the end of this one.
      */
     fun addLine(text: String, sels: List<Sel>, down: Boolean, target: ((Int, Int) -> Int)? = null): Sel? {
         val ref = if (down) sels.maxByOrNull { it.head } else sels.minByOrNull { it.head }
@@ -187,7 +224,7 @@ object MultiOps {
             ns = lineStart(text, ls - 1)
         }
         val ne = lineEnd(text, ns)
-        val at = if (target != null) target(ref.head, ns).coerceIn(ns, ne) else ns + minOf(col, ne - ns)
+        val at = answerAt(target?.invoke(ref.head, ns), ns + minOf(col, ne - ns), ns, ne)
         if (sels.any { it.start <= at && at <= it.end }) return null
         return Sel(at, at)
     }

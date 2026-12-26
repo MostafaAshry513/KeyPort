@@ -113,6 +113,39 @@ class MultiOpsTest {
         assertEquals(listOf(Sel(3, 3)), MultiOps.move("abc", listOf(Sel(1, 3)), 'R', false))
     }
 
+    @Test fun aBareArrowCollapsingASelectionKeepsTheLogicalEndWithoutAHook() {
+        val s = Sel(0, 11)
+        assertEquals(0, MultiOps.collapseTarget(s, 'L', null))
+        assertEquals(11, MultiOps.collapseTarget(s, 'R', null))
+    }
+
+    @Test fun collapsingAsksTheCallerForTheEndTheReaderPressed() {
+        // "مرحبا world" is a right-to-left line, so offset 0 is its RIGHTMOST character: a reader who selects it all and
+        // presses Left keeps offset 11. The logical rule kept offset 0, the far end of the line on screen, so the caret
+        // moved right while the key pressed was left. These two ends disagree, which is the point of the case - on a
+        // Latin line both rules answer the same offset and the test would pass either way.
+        val text = "مرحبا world"
+        val s = Sel(0, 11)
+        val edge: (Int, Int, Char) -> Int = { a, b, k -> if (k == 'L') b else a }
+        assertEquals(listOf(Sel(11, 11)), MultiOps.move(text, listOf(s), 'L', false, edge = edge))
+        assertEquals(listOf(Sel(0, 0)), MultiOps.move(text, listOf(s), 'R', false, edge = edge))
+    }
+
+    @Test fun aHookThatAnswersOutsideTheSelectionIsClampedIntoIt() {
+        // the same clamp addLine puts on its target, through the same helper: a caller cannot put the caret outside the
+        // range this function owns
+        val s = Sel(4, 9)
+        assertEquals(9, MultiOps.collapseTarget(s, 'L') { _, _, _ -> 40 })
+        assertEquals(4, MultiOps.collapseTarget(s, 'L') { _, _, _ -> -3 })
+    }
+
+    @Test fun aBareArrowWithNoSelectionStillStepsAndNeverAsksTheHook() {
+        var asked = 0
+        val edge: (Int, Int, Char) -> Int = { _, _, _ -> asked++; 0 }
+        assertEquals(listOf(Sel(5, 5)), MultiOps.move("مرحبا", listOf(Sel(4, 4)), 'R', false, edge = edge))
+        assertEquals(0, asked)
+    }
+
     @Test fun shiftArrowExtendsFromTheAnchor() {
         assertEquals(listOf(Sel(1, 2)), MultiOps.move("abc", listOf(Sel(1, 1)), 'R', true))
     }
