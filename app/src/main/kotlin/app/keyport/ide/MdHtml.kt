@@ -97,14 +97,14 @@ object MdHtml {
     }
 
     /** What an export produced, and what it could not carry over. A note is a fact the reader has to know. */
-    data class Out(val html: String, val notes: List<String>)
+    data class Out(val html: String, val notes: List<String>, val relativeTargets: Int = 0)
 
     /**
      * WHAT THIS EXPORT DOES NOT CARRY, stated rather than discovered: raw HTML in the source is escaped (this output is
      * opened by someone who did not write the file), and an image or link that points at a path relative to the markdown
      * file still points there, which only resolves if the HTML is saved beside it.
      */
-    private fun notesFor(src: String, blocks: List<MdBlock>): List<String> {
+    private fun notesFor(src: String, blocks: List<MdBlock>): Pair<List<String>, Int> {
         val notes = ArrayList<String>()
         if (Regex("<[A-Za-z!/][^>]*>").containsMatchIn(src)) notes.add("raw HTML in the source was escaped, not passed through")
         var relative = 0
@@ -133,7 +133,7 @@ object MdHtml {
         }
         walkBlocks(blocks)
         if (relative > 0) notes.add("$relative image/link target(s) are relative paths; they resolve only if the HTML is saved beside the markdown")
-        return notes
+        return notes to relative
     }
 
     /** A whole standalone document: the blocks above, one small stylesheet, and nothing fetched from anywhere. */
@@ -159,6 +159,7 @@ object MdHtml {
             append(blocks(parsed))
             append("</body>\n</html>\n")
         }
-        return Out(html, notesFor(src, parsed))
+        val (notes, relative) = notesFor(src, parsed)
+        return Out(html, notes, relative)
     }
 }

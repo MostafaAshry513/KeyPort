@@ -591,6 +591,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // THE PREVIEW DRAWS TO A CANVAS, SO THE DOCUMENT COULD NOT LEAVE THE PHONE except as raw markdown. This is the
         // export: one standalone HTML file from the same parse, with what it could not carry over said out loud.
         Cmd("Markdown: Copy HTML", "") { copyMarkdownHtml() },
+        Cmd("Markdown: Export HTML...", "") { exportMarkdownHtml() },
         Cmd("Python: Go to Definition", "F12") { lspDefinition() },
         Cmd("Python: Go to Type Definition", "Ctrl+Shift+Y") { lspTypeDefinition() },
         Cmd("Python: Find References", "Shift+F12") { lspReferences() },
@@ -5945,6 +5946,91 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * PDF IS NOT OFFERED HERE, deliberately: this app ships no PDF engine, and adding a dependency to a document export
      * is a device-side decision with a build cost, not something a command should smuggle in.
      */
+    /**
+     * THE EXPORT'S DESTINATION, AND THE ONE QUESTION IT ASKS.
+     *
+     * The HTML is written beside the markdown when the tab has a document behind it and the provider allows a new file
+     * there, because that is the only location where the document's relative images and links still resolve. When the
+     * document has relative targets, the reader is asked before that happens - and the question is answerable with no:
+     * "Choose a folder..." sends the export to the picker, and the note the question promised is then said where the
+     * file actually went ([MdExport.elsewhereNote]). A no that silently dropped the note would be the defect the question
+     * exists to prevent, so the note and the question are one function's two ends and a JVM test asserts they cannot
+     * drift apart.
+     *
+     * No question is asked when there is nothing relative: a document of absolute links renders the same wherever its
+     * HTML lands, and a dialog there would train the reader to dismiss the one that matters.
+     */
+    private var pendingHtml: String? = null
+    private var pendingHtmlName = "document.html"
+    private var pendingHtmlRelative = 0
+
+    private val htmlSaveLauncher =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("text/html")) { uri ->
+            val html = pendingHtml
+            pendingHtml = null
+            if (uri == null) { say("mdhtml.cancel", "Export cancelled, nothing written"); return@registerForActivityResult }
+            if (html == null) { say("mdhtml.failed", "Export: there was nothing to write"); return@registerForActivityResult }
+            val ok = runCatching { contentResolver.openOutputStream(uri, "wt")?.use { it.write(html.toByteArray()) } }.isSuccess
+            if (!ok) { say("mdhtml.failed", "Could not write " + pendingHtmlName); return@registerForActivityResult }
+            // A NO IS NOT A SILENCE: the note the question promised is said here, where the file actually went.
+            val note = MdExport.elsewhereNote(pendingHtmlRelative)
+            say("mdhtml.saved", "HTML saved: " + pendingHtmlName + (if (note.isEmpty()) "" else " - " + note))
+            android.util.Log.i("KeyPort", "mdhtml.saved to=picker name='" + pendingHtmlName + "' relative=" + pendingHtmlRelative)
+        }
+
+    /** The folder a document sits in, as a document uri the provider can create a sibling in. */
+    private fun parentDocumentOf(doc: Doc): Uri? = runCatching {
+        val u = doc.uri ?: return@runCatching null
+        val id = android.provider.DocumentsContract.getDocumentId(u)
+        val parentId = id.substringBeforeLast('/', "")
+        if (parentId.isEmpty()) null else android.provider.DocumentsContract.buildDocumentUriUsingTree(u, parentId)
+    }.getOrNull()
+
+    private fun saveHtmlBeside(parent: Uri, name: String, html: String) {
+        val created = runCatching {
+            android.provider.DocumentsContract.createDocument(contentResolver, parent, "text/html", name)
+        }.getOrNull()
+        if (created == null) {
+            // THE FOLDER MAY REFUSE A NEW FILE - a read-only tree, or a provider with no create support. The export does
+            // not disappear with the refusal: the picker opens and the relative-target note travels to that path instead.
+            say("mdhtml.nobeside", "Could not create $name beside the markdown, so choose where to save it")
+            pendingHtml = html; pendingHtmlName = name
+            runCatching { htmlSaveLauncher.launch(name) }
+            return
+        }
+        val ok = runCatching { contentResolver.openOutputStream(created, "wt")?.use { it.write(html.toByteArray()) } }.isSuccess
+        if (!ok) { say("mdhtml.failed", "Could not write $name"); return }
+        say("mdhtml.saved", "HTML saved beside the markdown: $name")
+        android.util.Log.i("KeyPort", "mdhtml.saved to=beside name='" + name + "' bytes=" + html.length)
+    }
+
+    private fun exportMarkdownHtml() {
+        val doc = docs.getOrNull(active) ?: run { say("mdhtml.nodoc", "Export HTML: no document open"); return }
+        if (doc.scope != "text.html.markdown") { say("mdhtml.notmd", "Export HTML works on .md files"); return }
+        val out = MdHtml.document(doc.content.toString(), title = doc.name.substringBeforeLast('.'))
+        val name = MdExport.htmlName(doc.name)
+        pendingHtml = out.html; pendingHtmlName = name; pendingHtmlRelative = out.relativeTargets
+        val parent = parentDocumentOf(doc)
+        val question = MdExport.besideQuestion(out.relativeTargets, doc.name)
+        android.util.Log.i("KeyPort", "mdhtml.export doc='" + doc.name + "' name='" + name + "' relative=" + out.relativeTargets + " beside=" + (parent != null))
+        when {
+            parent == null -> {
+                // No folder behind the tab (an untitled buffer, or a uri with no parent): the picker is the only place
+                // the file can go, and the note travels with it.
+                say("mdhtml.picker", "Choose where to save " + name)
+                runCatching { htmlSaveLauncher.launch(name) }
+            }
+            question == null -> saveHtmlBeside(parent, name, out.html)
+            else -> showTrackedDialog("mdexport", android.app.AlertDialog.Builder(this)
+                .setTitle("Export HTML")
+                .setMessage(question)
+                .setPositiveButton("Save beside it") { _, _ -> saveHtmlBeside(parent, name, out.html) }
+                .setNegativeButton("Choose a folder...") { _, _ -> runCatching { htmlSaveLauncher.launch(name) } }
+                .setNeutralButton("Cancel") { _, _ -> say("mdhtml.cancel", "Export cancelled, nothing written") }
+                .create())
+        }
+    }
+
     private fun copyMarkdownHtml() {
         val doc = docs.getOrNull(active) ?: run { say("mdhtml.nodoc", "Copy HTML: no document open"); return }
         if (doc.scope != "text.html.markdown") { say("mdhtml.notmd", "Copy HTML works on .md files"); return }
