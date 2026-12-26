@@ -852,6 +852,21 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      */
     private fun keyRan(id: String) { android.util.Log.i("KeyPort", "keymap run=$id") }
 
+    /**
+     * A COMMAND A CHORD RAN SAYS SO, AND IT SAYS IT HERE RATHER THAN IN runCmdId.
+     *
+     * runCmdId is the door for three arrivals - the keymap's own dispatch, the Welcome page's shortcut rows, and
+     * anything else that names a command id - so a witness written inside it cannot tell a reader which one fired, and
+     * the comment there already records why it was left undone: KeymapDispatchTest finds a chord's witness by reading the
+     * literals inside keyRan(...) calls, so a second shape in the same call would be read as a witness too.
+     *
+     * This is that shape, in the one place only a chord reaches, with a literal ("chord-run=") that no keyRan call
+     * carries - so the test's population is unchanged and a row can read "keymap chord-run=<id>" and know the chord
+     * reached its command. Ctrl+K Ctrl+S is the first row that needs it: the chord is bound (Settings.kt), the command
+     * exists, the file opens, and until now nothing in the app said the chord had done anything at all.
+     */
+    private fun chordRan(id: String) { android.util.Log.i("KeyPort", "keymap chord-run=$id") }
+
     private fun keymapKey(event: KeyEvent, out: BooleanArray): Boolean {
         if (event.action != KeyEvent.ACTION_DOWN) return false
         if (keyUser == null) reloadKeymap()
@@ -881,6 +896,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         when (r) {
             is DispatchResult.Command -> {
                 keyPendingToast = 0
+                chordRan(r.id)
                 runCmdId(r.id)
                 return true
             }
