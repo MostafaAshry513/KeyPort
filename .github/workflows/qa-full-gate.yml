@@ -853,7 +853,15 @@ jobs:
           # reds (the class cannot grow) and a line whose row is clean reds too (the file can only shrink), so this
           # step is green over known debt and red on the first row that adds any.
           python3 tools/qa/evidence_token_check.py "${args[@]}" --baseline tools/qa/evidence_token_baseline.txt
+      # AND THE VERDICT IS WRITTEN EVEN WHEN A CHECK ABOVE IT FAILED. Run 51894428011 is the proof: the evidence-token
+      # step redded, this step was skipped, no table was written, and the run's page showed a red aggregate that had
+      # never read a single job result - including gate-static's failure, which is the one thing this step exists to
+      # turn into the run's verdict. A check behind a check is a check that can be skipped by a failure that says
+      # nothing about it; the aggregate is the worst place for that, because it is where every other job's result is
+      # supposed to be read. The step's own failure is carried in BAD and exits at the end.
       - name: Aggregate (expected job list is pinned, never discovered)
+        id: agg
+        if: always()
         env:
           BUILD_RUN: ${{ inputs.build_run_id }}
           HOST: ${{ needs.host-checks.result }}
@@ -1077,14 +1085,25 @@ jobs:
       # the reader count words instead of columns so the control reds on the same fixture.
       - name: The table's numbers are the ledgers' numbers
         if: always()
+        env:
+          # THE OUTCOME OF THE STEP THAT WRITES THE TABLE, so the sentence below can name the cause rather than infer it.
+          AGG_OUTCOME: ${{ steps.agg.outcome }}
         run: |
           python3 tools/qa/aggregate_counts.py --self-test
           # THE READER HAS TO REACH ITS SUBJECT. aggregate_counts.py exits 1 with "no aggregate table ... nothing was
           # counted" when it finds no table, so a missing or unreadable artifact is a red here rather than a silent
           # pass - that is the exact failure that made this file unreadable against the real 48127541267 artifact, and
           # it is asserted here rather than assumed.
+          # WHICH OF THE TWO IT IS, WITH EVIDENCE. "The aggregate step above wrote no table" was a guess, and on run
+          # 51894428011 it was the wrong one: the step had been SKIPPED by the evidence check before it, so there was
+          # never going to be a table and the message blamed a writer that had not run. The step's outcome is passed in
+          # so the sentence names the cause - skipped, or ran and wrote nothing - instead of inferring one.
           if [ ! -s aggregate.md ]; then
-            echo "aggregate_counts: aggregate.md is missing or empty, so the aggregate step above wrote no table to check"
+            case "${AGG_OUTCOME:-unknown}" in
+              skipped) echo "aggregate_counts: aggregate.md is missing because the aggregate step was SKIPPED (outcome: skipped) - the table was never written, so nothing here was counted and no job's result was read";;
+              success) echo "aggregate_counts: aggregate.md is missing or empty although the aggregate step reported success - the table it printed is not the file this check reads, and that is a defect in the step, not in the counts";;
+              *)       echo "aggregate_counts: aggregate.md is missing or empty and the aggregate step's outcome is '${AGG_OUTCOME:-unknown}' - the step did not write a table to check";;
+            esac
             exit 1
           fi
           python3 tools/qa/aggregate_counts.py --merged aggregate.md --led res
