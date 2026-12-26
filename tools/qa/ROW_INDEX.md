@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 699 carry a guard, 290 derived, 409 proximity (59%), and 20 of the proximity rows name the default the row does read. Of the derived rows, 49 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2149 rows below, 1791 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 344 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2153 rows below, 1796 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 343 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -424,7 +424,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | EF12 | qa_features.sh | 195 | asserting | - | - | F08 |
 | EF13 | qa_features.sh | 197 | asserting | - | - | F08 |
 | EF14 | qa_features.sh | 199 | asserting | - | - | F11 |
-| EF15 | qa_features.sh | 201 | manual | - | - | - |
+| EF15 | qa_features.sh | 201 | manual | - | - | F08 |
 | EF16 | qa_features.sh | 211 | asserting | - | - | - |
 | EF17 | qa_features.sh | 213 | asserting | - | - | - |
 | EF18 | qa_features.sh | 215 | asserting | - | - | - |
@@ -526,6 +526,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F07-SFTP-SAVE | run_f01_f22.sh | 1666 | asserting | - | - | F07 |
 | F08-PALETTE | caret_rows.sh | 546 | manual | - | WN0 (proximity; the row reads PN0) | F08 |
 | F08-PALETTE | caret_rows.sh | 548 | asserting | - | WN0 (proximity; the row reads PN0) | F08 |
+| F08-RECENT | caret_rows.sh | 1347 | manual | - | - | F08 |
+| F08-RECENT | caret_rows.sh | 1358 | asserting | - | - | F08 |
+| F08-RECENT-CTL | caret_rows.sh | 1348 | manual | - | - | F08 |
+| F08-RECENT-CTL | caret_rows.sh | 1361 | control | - | - | F08 |
 | F08-RUN | caret_rows.sh | 667 | manual | - | TMARK | F08 |
 | F08-RUN | caret_rows.sh | 673 | manual | - | TMARK (proximity) | F08 |
 | F08-RUN | caret_rows.sh | 675 | asserting | - | TMARK (proximity; the row reads ANRROW) | F08 |

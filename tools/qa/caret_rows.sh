@@ -98,7 +98,7 @@ CTRL=113; SHIFT=59; ALT=57
 # A KEY TABLE THAT CANNOT BE READ IS A FIXTURE THAT CANNOT MEASURE, so the table is asserted against the keys this
 # script actually uses before any row runs. A move that drops it again stops the script with a named cause instead
 # of a ledger full of chords that never fired.
-for _k in 1 2 a bsl del enter esc f g j n p w z; do
+for _k in 1 2 a bsl del enter esc e f g j n p w z; do
   [ -n "${K[$_k]:-}" ] || { echo "caret_rows: the key table has no '$_k', so a chord using it would send a modifier and no key; refusing to run rows that cannot measure" >&2; exit 2; }
 done
 
@@ -1295,4 +1295,69 @@ fi
 res_guarded R06-TYPE-PANE-CTL "the R06-TYPE pane verdict passes a pane whose own column advanced by the typing, and reds the world where the chord did nothing, a half-delivered typing, and a line with no panes in it" $([ "$(r06_type_pane_ok 'caret pane=L ln=1 col=7 sel=6-6 | pane=R ln=1 col=2 sel=1-1' 'caret pane=L ln=1 col=9 sel=8-8 | pane=R ln=1 col=4 sel=3-3' R 2)" = 1 ] && [ "$(r06_type_pane_ok 'caret pane=L ln=1 col=7 sel=6-6 | pane=R ln=1 col=2 sel=1-1' 'caret pane=L ln=1 col=9 sel=8-8 | pane=R ln=1 col=2 sel=1-1' R 2)" = 0 ] && [ "$(r06_type_pane_ok 'caret pane=L ln=1 col=7 sel=6-6 | pane=R ln=1 col=2 sel=1-1' 'caret pane=L ln=1 col=8 sel=7-7 | pane=R ln=1 col=3 sel=2-2' R 2)" = 0 ] && [ "$(r06_type_pane_ok 'caret pane=L ln=1 col=7 sel=6-6 | pane=R ln=1 col=2 sel=1-1' 'caret pane=L ln=1 col=9 sel=8-8 | pane=R ln=1 col=4 sel=3-3' L 2)" = 1 ] && [ "$(r06_type_pane_ok 'caret pane=L ln=1 col=7 sel=6-6 | pane=R ln=1 col=2 sel=1-1' 'caret pane=L ln=1 col=7 sel=6-6 | pane=R ln=1 col=4 sel=3-3' L 2)" = 0 ] && [ "$(r06_type_pane_ok '' 'caret pane=L ln=1 col=9 sel=8-8 | pane=R ln=1 col=4 sel=3-3' R 2)" = 2 ] && [ "$(r06_type_pane_ok 'caret pane=L ln=1 col=7 sel=6-6 | pane=R ln=1 col=2 sel=1-1' 'caret ' R 2)" = 2 ] && echo 1 || echo 0) "right pane advanced 2 -> 4 -> 1; the same left column movement with the right column static -> 0 (this is the world where Ctrl+2 did nothing: the left pane took the typing, and the 'bb' count would have passed it); right advanced by 1 of 2 -> 0; left pane advanced 7 -> 9 -> 1 (judged on its own pane); left static while the right advanced -> 0 (the world where Ctrl+1 did nothing); no line before the typing -> 2; a line with no pane fields after it -> 2"
 ctrl bsl; sleep 2; txt "dd"; sleep 1; texts s43 >/dev/null; T4=$(grep -c 'dd' $OUT/s43.xml)
 res_guarded R06-TYPE-AFTER-CLOSE "typing right after closing split with Ctrl+backslash (no tap)" $([ "$T4" -gt 0 ] && echo 1 || echo 0) "dd nodes: $T4 (s43.xml)"
+fi
+
+# --------------------------------------------------------------------------------------------------------
+# EF15 / F08: Ctrl+E lists the files this run opened, and not one it did not
+#
+# WHY THIS ROW IS HERE AND NOT IN qa_features.sh. EF15 was one of two ids in QA_MATRIX.md that no step claimed:
+# qa_features.sh:201 takes a screenshot of this surface and nothing asserts it, so the feature had a picture and no
+# check. The surface is the palette's own list (MainActivity.kt:557 Cmd("Go: Recent Files", "Ctrl+E") {
+# showRecentFiles() }, :8173 showRecentFiles -> showList(..., "Recent files")), so the row belongs in this script with
+# the other palette rows.
+#
+# WHAT MAKES IT A READING AND NOT A SCREENSHOT. Three files exist in one folder and two are opened; the list has to
+# carry the ones that were opened. The control is what stops the first row from being satisfied by any list: a Ctrl+E
+# that listed the folder instead of the recents would carry the third file too, and only the control notices.
+#
+# THE FIXTURE CAN FAIL WITHOUT ACCUSING THE PRODUCT, AND IT SAYS WHICH PART FAILED. The folder is opened by typed path
+# (MainActivity.kt:3953 openFolderAtPathPrompt -> promptInput("Folder path", ...)), not by the SAF picker, so the row
+# does not depend on picker automation. If the prompt did not appear, the tree never showed the folder, or the file
+# never opened, both rows say NO-SIGNAL and name the step that stopped: an empty recent list is then a fact about this
+# fixture, not a verdict about the chord.
+RECF=/sdcard/Documents/kprec
+fresh; dismiss_welcome 08w || true
+adb shell mkdir -p "$RECF"
+adb shell "echo '# one' > $RECF/one.md"
+adb shell "echo '# two' > $RECF/two.md"
+adb shell "echo '# never' > $RECF/never.md"
+cshift p; sleep 1; dump 08rpal >/dev/null
+RECWHY=""
+if [ "$(pal_up 08rpal)" -lt 1 ]; then
+  RECWHY="Ctrl+Shift+P raised no palette (08rpal.xml carries no '> ' prompt node), so the folder this row needs was never opened and the recent list is empty for that reason"
+else
+  line "Open Folder at Path"; sleep 2; dump 08rpath >/dev/null
+  if ! count_occurrences "$OUT/08rpath.xml" "Folder path"; then
+    RECWHY="the folder-path prompt did not appear after File: Open Folder at Path (08rpath.xml could not be read: $LC_WHY)"
+  elif [ "$LC_N" -lt 1 ]; then
+    RECWHY="the folder-path prompt did not appear after File: Open Folder at Path (08rpath.xml carries no 'Folder path' node)"
+  else
+    txt "$RECF"; sleep 1; key enter; sleep 3; dump 08rfolder >/dev/null
+    if ! grep -q 'kprec' "$OUT/08rfolder.xml" 2>/dev/null; then
+      RECWHY="the tree never showed $RECF after the path was submitted (08rfolder.xml carries no 'kprec' node), so no file was opened from it"
+    else
+      ctrl p; sleep 1; txt "one"; sleep 1; key enter; sleep 2; dump 08ropen >/dev/null
+      if ! grep -q 'one\.md' "$OUT/08ropen.xml" 2>/dev/null; then
+        RECWHY="Ctrl+P then 'one' then Enter never opened one.md (08ropen.xml carries no 'one.md' node), so nothing was recorded as recent"
+      fi
+    fi
+  fi
+fi
+if [ -n "$RECWHY" ]; then
+  resn F08-RECENT "Ctrl+E lists the recent files" "$RECWHY"
+  resn F08-RECENT-CTL "Ctrl+E does not list a file that was never opened" "$RECWHY"
+else
+  key esc; sleep 1; ctrl e; sleep 1; dump 08recent >/dev/null
+  # THE LIST'S OWN TITLE IS PART OF THE READING: the palette in LIST mode shows the name it was given ("Recent files"),
+  # so a dump with the title and no rows is a different world from a dump of some other list.
+  TITLE0=0; OURS=0; OTHER=0
+  if count_occurrences "$OUT/08recent.xml" "Recent files"; then TITLE0=$LC_N; fi
+  if count_occurrences "$OUT/08recent.xml" "one\.md"; then OURS=$LC_N; fi
+  if count_occurrences "$OUT/08recent.xml" "never\.md"; then OTHER=$LC_N; fi
+  UP=$(pal_up 08recent)
+  res_guarded F08-RECENT "Ctrl+E lists the recent files" $([ "$UP" -ge 1 ] && [ "$TITLE0" -ge 1 ] && [ "$OURS" -ge 1 ] && echo 1 || echo 0) "08recent.xml: $UP '> ' prompt node(s), $TITLE0 'Recent files' title node(s), $OURS 'one.md' row(s) for the file this run opened; a list that did not open shows 0 in the first count and the row says so rather than accusing the chord"
+  # THE CONTROL MUST GO RED ON A LIST THAT IS NOT A RECENT LIST. never.md exists in the same folder and was never
+  # opened, so a Ctrl+E that showed the folder would carry it, and this row is the only one that would notice.
+  res_guarded F08-RECENT-CTL "Ctrl+E does not list a file that was never opened" $([ "$OTHER" = 0 ] && echo 1 || echo 0) "08recent.xml carries $OTHER 'never.md' node(s) for a file that exists in $RECF and was never opened; 0 is the reading that the list is the app's recent files and not the folder"
+  key esc
 fi
