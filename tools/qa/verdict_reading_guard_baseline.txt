@@ -44,7 +44,6 @@ counter|folder_open_rows.sh|IA|presence|$(tk_idx tk-move-focus a.py || true); IB
 read|gap_rows.sh|FLOGS|logcat-full.txt  # gap_rows.sh:191 -> use at :202
 read|gap_rows.sh|LOGJ|logcat-full.txt  # gap_rows.sh:251 -> use at :259
 read|gap_rows.sh|SH|kp-sh.txt  # gap_rows.sh:393 -> use at :397
-read|gap_rows.sh|FSLS|fs_ls.txt  # gap_rows.sh:648 -> use at :650
 counter|gap_rows.sh|FSREVH|presence|$(printf '%s' "$FSREVC" | grep -c fsprobe-co  # gap_rows.sh:736 -> use at :771
 read|gate_walk.sh|W5T|dev-gate5.py  # gate_walk.sh:181 -> use at :182
 counter|gate_walk.sh|rc|presence|${rc:-0}  # gate_walk.sh:30 -> use at :31

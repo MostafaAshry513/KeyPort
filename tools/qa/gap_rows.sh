@@ -5,6 +5,11 @@
 # Usage: gap_rows.sh app-debug.apk outdir
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
 . "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
+. "$(dirname "$0")/lib/logcount.inc.sh"   # count_read(): the capture's status decides whether there was a read
+# THE CAPTURE'S STATUS DECIDES WHETHER THERE IS A READING; THE FILE'S CONTENTS DECIDE THE COUNT, ZERO INCLUDED. count_read()
+# refuses an empty file by default (a dump with no node is not a reading), and this row wants the other answer: a grant that did
+# not take effect makes `run-as cat` SUCCEED and print nothing, and that must stay the red it is. So the flag names the choice
+# where the choice is made, and only adb failing or grep failing to count makes this row abstain.
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/unrun_rows.inc.sh"   # unrun_rows_flush(): every declared id the ledger is missing, when the script stops
@@ -814,10 +819,28 @@ if [ "$FS_INPUT_OK" = 1 ]; then
   # emptied later in the run and the artifact kept nothing to diagnose a red with (gate 47810249365 named files/fs_ls and
   # files/fs_cat and both were empty). The message states the measured numbers and quotes what ls said, nothing else: the
   # old text asserted "both are 0" beside a cat that read the file.
-  adb shell "run-as $PKG cat files/fs_ls" > "$OUT/fs_ls.txt" 2>&1 || true; adb shell "run-as $PKG cat files/fs_cat" > "$OUT/fs_cat.txt" 2>&1 || true
-  FSLS=$(grep -c "$FSF" "$OUT/fs_ls.txt" || true); FSCAT=$(grep -c fsprobe-content "$OUT/fs_cat.txt" || true)
-  FSLSH=$(tr '\n' ' ' < "$OUT/fs_ls.txt" | cut -c1-120)
+  # THE CAPTURE'S STATUS DECIDES WHETHER THERE IS A READING; THE FILE'S CONTENTS DECIDE THE COUNT, ZERO INCLUDED. Both counts
+  # came from `grep -c ... || true` over captures taken with `... > file 2>&1 || true`, so a capture that could not be taken
+  # read as "found 0, expect 1" - a red accusing the app of not listing a file, from an instrument that never looked - and
+  # `2>&1` put adb's error text INSIDE the capture the row then quotes as what ls said. An empty capture is NOT the same
+  # thing: a grant that did not take effect makes `run-as cat` succeed and print nothing, and that must stay the red it is.
+  # See count_read()'s --empty-is-zero: only adb failing, or grep failing to count, makes this row abstain.
+  FSWHY=""
+  if ! adb shell "run-as $PKG cat files/fs_ls" > "$OUT/fs_ls.txt" 2>/dev/null; then FSWHY="the ls capture could not be taken (adb exited non-zero)"; fi
+  if ! adb shell "run-as $PKG cat files/fs_cat" > "$OUT/fs_cat.txt" 2>/dev/null; then FSWHY="${FSWHY:+$FSWHY; }the cat capture could not be taken (adb exited non-zero)"; fi
+  if count_read --empty-is-zero "$OUT/fs_ls.txt" "$FSF"; then FSLS=$LC_N; else FSLS=0; FSWHY="${FSWHY:+$FSWHY; }the ls count could not be taken ($LC_WHY)"; fi
+  if count_read --empty-is-zero "$OUT/fs_cat.txt" 'fsprobe-content'; then FSCAT=$LC_N; else FSCAT=0; FSWHY="${FSWHY:+$FSWHY; }the cat count could not be taken ($LC_WHY)"; fi
+  # THE EXCERPT IS READ, AND ITS FAILURE IS THE CAPTURE'S FAILURE. `tr < file` with no status prints an empty excerpt
+  # for a capture that is not there, which reads in the cell as "ls said nothing" - a claim about the screen made from a
+  # file that was never read. The excerpt is taken only when the captures were, and the abstention below already carries
+  # the reason when they were not.
+  FSLSH=""
+  [ -n "$FSWHY" ] || FSLSH=$(tr '\n' ' ' < "$OUT/fs_ls.txt" | cut -c1-120)
+  if [ -n "$FSWHY" ]; then
+    resn GAP-FS-READ "after all-files access is granted: ls in the project folder lists $FSF and cat reads its content" 0 "a read failed ($FSWHY), so whether the grant took effect was not measured; fs_ls.txt (the output of run-as cat files/fs_ls) fs_cat.txt (the output of run-as cat files/fs_cat)"
+  else
   res GAP-FS-READ "after all-files access is granted: ls in the project folder lists $FSF (found $FSLS, expect 1) and cat reads its content (found $FSCAT, expect 1); ls said: '${FSLSH}'$FS_RETRY_CELL" $([ "${FSLS:-0}" = 1 ] && [ "${FSCAT:-0}" = 1 ] && echo 1 || echo 0) "fs_ls.txt fs_cat.txt; fs-read-input.txt; fs-read-ls.xml fs-read-cat.xml"
+  fi
   # A ROW THAT NEEDED THE RETRY IS COUNTED, NOT HIDDEN: the summary prints the count even when it is zero, so a run whose
   # summary carries no number is a run from a script that could not count, not a run with no retries.
   [ -z "$FS_RETRY_CELL" ] || RETRY_PASS=$((RETRY_PASS+1))
