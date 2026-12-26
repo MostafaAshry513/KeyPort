@@ -72,6 +72,39 @@ selftest() {
   _case 'an empty capture reads nocapture' '[ "$(op_state rename "$T/empty.txt")" = nocapture ]'
   _case 'the sentences tell the states apart' '[ "$(op_state_sentence nosend rename)" != "$(op_state_sentence noanswer rename)" ]'
   _case 'op=rename and word_of read the real line' 'printf "%s" "$L" | grep -q "op=rename result=" && [ "$(word_of "$L")" = g ]'
+  printf '%s\n' 'cat: /data/data/app.keyport.ide/files/hot/manifest.tsv: No such file or directory' > "$T/noent.txt"
+  printf '%s\n' 'error: device offline' > "$T/offline.txt"
+  _case 'a manifest that exists and was read is a known start state' 'hot_state_after present 0; [ "$HOTSTATE" = known ]'
+  _case 'a manifest that exists and could not be read is not known' 'hot_state_after present 1; [ "$HOTSTATE" = unread ]'
+  _case 'a store directory with no manifest is the cold start state' 'hot_state_after absent 1; [ "$HOTSTATE" = cold ]'
+  _case 'a device that did not answer is not a start state at all' 'hot_state_after denied 1; [ "$HOTSTATE" = unread ]'
+  # THE PROBE ITSELF, WITH A FAKE ADB: "run-as answers" and "the store exists" are two facts, and the first one decides
+  # whether the second is a reading at all.
+  mkdir -p "$T/bin"
+  cat > "$T/bin/adb" <<'FAKEADB'
+#!/usr/bin/env bash
+case "${FAKE_RUNAS:-ok}:$*" in
+  ok:*pwd)            exit 0 ;;
+  ok:*manifest.tsv)   [ "${FAKE_MAN:-no}" = yes ] && exit 0 || exit 1 ;;
+  *)                  exit 1 ;;
+esac
+FAKEADB
+  chmod +x "$T/bin/adb"
+  # SABOTAGE=1 puts the store-only probe back - the shape that made a fresh install read as `denied` - and the cold case
+  # above must then go red, which is what shows these three cases can fail.
+  if [ "${SABOTAGE:-0}" = 1 ]; then
+    hot_probe() {
+      HOTPROBE=denied
+      $ADB shell run-as $PKG ls files/hot/manifest.tsv >/dev/null 2>&1 && { HOTPROBE=present; return 0; }
+      $ADB shell run-as $PKG ls files/hot >/dev/null 2>&1 && HOTPROBE=absent
+      return 0
+    }
+  fi
+  # THE FAKE'S FLAGS ARE EXPORTED, because the fake adb is a child process and a shell variable set for a function call is not
+  # in its environment - the first cut of these three cases failed for exactly that reason, which is the selftest doing its job.
+  _case 'run-as answering with no manifest is cold, hot dir or not' 'ADB="$T/bin/adb"; export FAKE_RUNAS=ok FAKE_MAN=no; PKG=p; hot_probe; [ "$HOTPROBE" = absent ]'
+  _case 'run-as answering with a manifest is present' 'ADB="$T/bin/adb"; export FAKE_RUNAS=ok FAKE_MAN=yes; PKG=p; hot_probe; [ "$HOTPROBE" = present ]'
+  _case 'run-as not answering is denied, not cold' 'ADB="$T/bin/adb"; export FAKE_RUNAS=fail FAKE_MAN=no; PKG=p; hot_probe; [ "$HOTPROBE" = denied ]'
   rm -rf "$T"
   echo "lsp_rename_cross_rows.sh selftest: $((n-bad)) passed, $bad failed"
   [ "$bad" = 0 ]
@@ -79,6 +112,29 @@ selftest() {
 # word_of IS A PURE READER and it is defined here, above the selftest that drives it and above every device step, so
 # the selftest can call it without a device and without a second definition of it.
 word_of() { printf '%s' "$1" | sed -n 's/.* word=\([^ ]*\).*/\1/p'; }   # tolerates anything after the word
+# THE START STATE IS ASKED OF THE FILESYSTEM, NOT READ OUT OF AN ERROR MESSAGE. Classifying "no manifest" by the phrase `No
+# such file` in the device shell's stderr would make every cold run abstain the day a different toybox words it differently -
+# an abstention that recurs for the same reason every time and reads as "nothing measured" rather than "this row cannot
+# measure". So: does the manifest exist, and does the store directory exist beside it? Those are facts, whatever any text says.
+# cat's status then only has to separate a read that returned bytes from one that failed, which is a status, not a phrase.
+hot_probe() { # sets HOTPROBE to present|absent|denied
+  # RUN-AS IS ASKED SEPARATELY FROM THE STORE, because a fresh install has no hot directory at all - the device box uninstalls
+  # between builds, so app data is wiped and files/hot does not exist. Probing the store to decide whether run-as answers made
+  # that the `denied` state, and every clean run then abstained for a reason that is not a failure. `pwd` is a question a
+  # fresh install can answer; the store is a question only a used install can.
+  HOTPROBE=denied
+  $ADB shell run-as $PKG pwd >/dev/null 2>&1 || return 0
+  HOTPROBE=absent
+  $ADB shell run-as $PKG ls files/hot/manifest.tsv >/dev/null 2>&1 && HOTPROBE=present
+  return 0
+}
+hot_state_after() { # <probe> <cat exit> ; sets HOTSTATE - pure, so the selftest drives it without a device
+  case "${1:-denied}" in
+    present) if [ "${2:-1}" = 0 ]; then HOTSTATE=known; else HOTSTATE=unread; fi ;;
+    absent)  HOTSTATE=cold ;;   # the store directory is there and holds no manifest: no tab was ever dirty
+    *)       HOTSTATE=unread ;;  # run-as did not answer: not a verdict about the product
+  esac
+}
 
 if [ "${1:-}" = --selftest ]; then
   . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
@@ -356,23 +412,38 @@ greet_selected() { caret_is "$1" "Ln 3, Col 7" "(5 selected)"; }
 #
 # ONLY THE NAMED DOCUMENTS ARE CLEARED, never the directory: the prefs and the ssh keypair live next door. And the cell says
 # what was cleared, so a reader knows the run started from a known state instead of inferring it.
-HOTLINE=""
+HOTLINE=""; HOTSTATE=known
 clear_hot() {   # $1 cell id, then the document names this cell opens
   local cell=$1; shift
-  local names=" $* " ids="" id _ name
+  local names=" $* " ids="" id _ name left="" rc=0 hw=""
+  HOTPROBE=denied
   $ADB shell am force-stop $PKG >/dev/null 2>&1
-  $ADB shell run-as $PKG cat files/hot/manifest.tsv 2>/dev/null | tr -d '\r' > "$OUT/hot-$cell.tsv"
+  # THE MANIFEST IS READ, AND THE READ IS PROVEN. `cat ... 2>/dev/null | tr` cannot tell a store that holds no unsaved tab from
+  # a manifest that could not be read: both give an empty file, and the cells below then reported a start state they had never
+  # established. A MISSING manifest is the normal cold state - the store writes one only when a tab is dirty - so it is a
+  # reading, not a failure; anything else that stops the cat is unread.
+  hot_probe
+  $ADB shell run-as $PKG cat files/hot/manifest.tsv > "$OUT/hot-$cell.raw" 2>"$OUT/hot-$cell.err" || rc=$?
+  tr -d '\r' < "$OUT/hot-$cell.raw" > "$OUT/hot-$cell.tsv"
+  hot_state_after "$HOTPROBE" "$rc"
   while IFS=$'\t' read -r id _ name; do
     [ -n "$id" ] || continue
     case "$names" in *" $name "*) ids="$ids $id" ;; esac
   done < "$OUT/hot-$cell.tsv"
   for id in $ids; do $ADB shell run-as $PKG rm -f "files/hot/$id.txt" >/dev/null 2>&1; done
   local n; n=$(printf '%s\n' $ids | grep -c . || true); n=${n:-0}
-  if [ -s "$OUT/hot-$cell.tsv" ]; then
-    HOTLINE="$n buffer(s) for $* (ids:$(printf ' %s' $ids))"
-  else
-    HOTLINE="no hot manifest readable, so no buffer was cleared and the start state is unknown"
-  fi
+  # THE CLEAR IS VERIFIED, NOT ASSUMED: the start state is known only once the store no longer carries these documents.
+  for id in $ids; do
+    $ADB shell run-as $PKG ls "files/hot/$id.txt" >/dev/null 2>&1 && left="$left $id"
+  done
+  [ -z "$left" ] || HOTSTATE=hot
+  case "$HOTSTATE" in
+    unread) hw=$(head -1 "$OUT/hot-$cell.err" 2>/dev/null)
+            HOTLINE="the hot manifest could not be read (${hw:-no reason on stderr}), so no buffer was cleared and the start state is unknown" ;;
+    hot)    HOTLINE="the hot copy of id(s)$left is still on the device after the clear, so this run starts from a modified buffer" ;;
+    cold)   HOTLINE="no hot manifest on the device, so no unsaved copy of $* existed (the store writes one only when a tab is dirty)" ;;
+    *)      HOTLINE="$n buffer(s) for $* (ids:$(printf ' %s' $ids))" ;;
+  esac
   fresh || true      # force-stop already happened; this starts the app and waits for the editor
 }
 
@@ -542,7 +613,11 @@ WHY=$(first_failure \
   "the app renamed '${WORD:-nothing}', not 'greet' (op=rename: '${REN:-nothing}'), so lib.py was correctly left alone and this row's subject was never reached" "$WORDOK" \
   "lib.py on disk is not the bytes the rename must produce (cmp against lib-expect.py failed; lib.py md5 $L0 -> $L1)" "$LIBOK" \
   "other.py changed, and renaming a call must write no other file (md5 $O0 -> $O1)" "$OTHEROK")
+if [ "$HOTSTATE" = known ]; then
 res_sel F14-RENAME-CROSS "renaming the call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone: lib.py is the expected transform ($LIBOK expect 1), other.py keeps its md5 ($O0 -> $O1, expect equal), and app.py's own disk bytes are not this row's subject (it is renamed in the unsaved buffer; md5 $A0 -> $A1)" "$([ -z "$WHY" ] && echo 1 || echo 0)" "cmp of lib.py against the bytes the rename must produce, md5 of other.py before and after, and the app's own op=rename line naming the word it took ('${REN:-nothing}')${WHY:+; FIRST FAILURE: $WHY}; f14-cross-open.png, f14-cross-caret.png, f14-cross-renamed.png; tab identity: $(tabsig) in $(tabdumps) dump(s); hot cleared: ${HOTLINE:-none}"
+else
+  resn_sel F14-RENAME-CROSS "renaming the call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone: lib.py is the expected transform ($LIBOK expect 1), other.py keeps its md5 ($O0 -> $O1, expect equal), and app.py's own disk bytes are not this row's subject (it is renamed in the unsaved buffer; md5 $A0 -> $A1)" "not measured: $HOTLINE"
+fi
 
 fi
 # ===== F14-RENAME-CROSS-CONTROL =====
@@ -589,7 +664,11 @@ WHY=$(first_failure \
   "lib.py changed under a rename that names a one-file symbol (md5 $CL0 -> $CL1)" "$CTL_LIB" \
   "other.py changed under a rename that names a one-file symbol (md5 $CO0 -> $CO1)" "$CTL_OTH" \
   "app.py's disk bytes changed under a rename that names a one-file symbol (md5 $CA0 -> $CA1)" "$CTL_APP")
+if [ "$HOTSTATE" = known ]; then
 res_sel F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all: the app answered the rename ('${CTL_REN:-nothing}'), and lib.py, other.py and app.py all keep their md5 (lib $CL0 -> $CL1, other $CO0 -> $CO1, app $CA0 -> $CA1, expect each pair equal), so the row above cannot pass on a build that writes every file in the project" "$([ -z "$WHY" ] && echo 1 || echo 0)" "md5 of all three fixtures before and after a single-file rename${WHY:+; FIRST FAILURE: $WHY}; f14-cross-ctl-open.png, f14-cross-ctl-renamed.png; tab identity: $(tabsig) in $(tabdumps) dump(s); hot cleared: ${HOTLINE:-none}"
+else
+  resn_sel F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all: the app answered the rename ('${CTL_REN:-nothing}'), and lib.py, other.py and app.py all keep their md5 (lib $CL0 -> $CL1, other $CO0 -> $CO1, app $CA0 -> $CA1, expect each pair equal), so the row above cannot pass on a build that writes every file in the project" "not measured: $HOTLINE"
+fi
 
 fi
 # ===== F14-RENAME-TAB =====
@@ -663,7 +742,11 @@ WHY=$(first_failure \
   "the app renamed '${WORD:-nothing}', not 'greet' (op=rename: '${REN:-nothing}'), so no tab of lib.py was ever due a refresh - this row's subject was never reached" "$WORDOK" \
   "the app logged no tab refresh at all (id=rename.tabs count $T0), so this row cannot say the open tab followed the write - it is UNMEASURED, not passing" "$TAB_LOGGED" \
   "saving the open tab of lib.py wrote greet back over the rename, so the tab did not follow the write (cmp against lib-expect.py failed; md5 $L0 -> $L1)" "$TABOK")
+if [ "$HOTSTATE" = known ]; then
 res_sel F14-RENAME-TAB "an open tab of a file the rename wrote follows the write: the app logged the refresh ($LTAB, $T0 line(s)) and saving that tab left the file byte-for-byte the renamed text ($TABOK expect 1 - a stale tab writes greet back over the rename)" "$([ -z "$WHY" ] && echo 1 || echo 0)" "cmp of lib.py after saving its open tab against the bytes the rename must produce, the id=rename.tabs line, and the app's own op=rename line naming the word it took ('${REN:-nothing}')${WHY:+; FIRST FAILURE: $WHY}; f14-tab-app-open.png, f14-tab-lib-open.png, f14-tab-renamed.png, f14-tab-switched.png; tab identity: $(tabsig) in $(tabdumps) dump(s); hot cleared: ${HOTLINE:-none}"
+else
+  resn_sel F14-RENAME-TAB "an open tab of a file the rename wrote follows the write: the app logged the refresh ($LTAB, $T0 line(s)) and saving that tab left the file byte-for-byte the renamed text ($TABOK expect 1 - a stale tab writes greet back over the rename)" "not measured: $HOTLINE"
+fi
 
 fi
 # ===== F14-RENAME-TAB-CONTROL =====
@@ -726,7 +809,11 @@ WHY=$(first_failure \
   "the app logged no replace.skip line at all ($C1 after $C0), so nothing says a tab was considered and skipped - UNMEASURED, not passing" "$([ "${C1:-0}" -gt "${C0:-0}" ] && echo 1 || echo 0)" \
   "a tab was skipped but not named lib.py with reason=unsaved (replace.skip: '${LSK:-nothing}'), so a user would not be told which tab was held back" "$TC_SKIP" \
   "lib.py's bytes changed under a rename that skipped its tab (md5 $M0 -> $M1), which is the write the skip exists to prevent" "$TC_KEPT")
+if [ "$HOTSTATE" = known ]; then
 res_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes: replace.skip named lib.py with the unsaved token ($LSK, $C1 after $C0 before) and lib.py's md5 is unchanged ($M0 -> $M1, expect equal)" "$([ -z "$WHY" ] && echo 1 || echo 0)" "the id=replace.skip line from logcat-full.txt, md5 of lib.py before and after, and the app's own op=rename line naming the word it took ('${REN:-nothing}')${WHY:+; FIRST FAILURE: $WHY}; f14-tabc-app-open.png, f14-tabc-lib-open.png, f14-tabc-renamed.png; tab identity: $(tabsig) in $(tabdumps) dump(s); hot cleared: ${HOTLINE:-none}"
+else
+  resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes: replace.skip named lib.py with the unsaved token ($LSK, $C1 after $C0 before) and lib.py's md5 is unchanged ($M0 -> $M1, expect equal)" "not measured: $HOTLINE"
+fi
 
 fi
 # A PARTIAL LEDGER SAYS SO, in its own output and in a file beside the results, so nothing downstream can read two cells as
