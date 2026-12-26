@@ -24,6 +24,21 @@ ck "an empty mark refuses"                        REFUSED "$(logcount 'link ok' 
 ck "a missing pattern refuses"                    REFUSED "$(logcount_whole '')"
 ck "a mark past the end counts nothing"           0 "$(logcount 'link ok' 999)"
 
+# TELLING A ZERO FROM A FAILED READ. SABOTAGE=1 puts the old shape back - the failure swallowed and the value defaulted to
+# 0 - and the unreadable case below must then go red, which is what shows these cases can fail.
+if [ "${SABOTAGE:-0}" = 1 ]; then
+  logcount_capture() { LC_WHY=""; LC_N=$(grep -c -- "$1" "$OUT/logcat-full.txt" 2>/dev/null || true); LC_N=${LC_N:-0}; return 0; }
+fi
+if logcount_capture 'link ok' -; then ck "a whole-capture count that succeeded" 2 "$LC_N"; else ck "a whole-capture count that succeeded" "rc0" "rc1: $LC_WHY"; fi
+ck "and it carries no reason" "" "$LC_WHY"
+if logcount_capture 'nothing here' -; then ck "a successful read that selected nothing is a zero" 0 "$LC_N"; else ck "a successful read that selected nothing is a zero" "rc0" "rc1"; fi
+ck "and still carries no reason" "" "$LC_WHY"
+if logcount_capture 'link ok' "$M"; then ck "a marked count reads only the window" 1 "$LC_N"; else ck "a marked count reads only the window" "rc0" "rc1: $LC_WHY"; fi
+mkdir -p "$TMP/closed"
+if OUT="$TMP/gone" logcount_capture 'link ok' -; then ck "a capture that is not there is a failed read" "rc1" "rc0 (LC_N=$LC_N)"; else ck "a capture that is not there is a failed read" "rc1" "rc1"; fi
+OUT=$TMP
+if logcount_capture 'link ok' 'x'; then ck "a mark that is not a number is refused" "rc1" "rc0"; else ck "a mark that is not a number is refused" "rc1" "rc1"; fi
+
 # STATIC: every `$(logcount ...)` call site in every script that sources the lib must pass a mark. This is the half
 # that reds a future LINK block written without one; the runtime refusal only fires once it is on a device.
 static_check() { # <dir>: print "file:line:call" for each call site that passes no mark

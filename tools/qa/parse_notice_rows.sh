@@ -41,6 +41,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 ADB=${ADB:-adb}
 . "$(dirname "$0")/lib/rows.inc.sh"
+. "$(dirname "$0")/lib/logcount.inc.sh"   # logcount_capture: a count that can say the read failed
 . "$(dirname "$0")/lib/row_cells.inc.sh"
 . "$(dirname "$0")/lib/anr.inc.sh"
 . "$(dirname "$0")/lib/text_attrs.inc.sh"
@@ -116,7 +117,13 @@ tab_is() {
     if [ -n "$nodetext" ]; then
       grep -qF -- "$mark" "$OUT/$tag.xml" 2>/dev/null && { printf 'text' > "$OUT/tab-signal.txt"; printf '%s' "$n" > "$OUT/tab-dumps.txt"; return 0; }
     elif [ "$sw" = 0 ]; then
-      fcount=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true); fcount=${fcount:-0}
+      # THE POLL COUNTS NOTHING IT COULD NOT READ: a failed read here used to look like "no new file.open line yet" and
+      # the wait went on to time out against an instrument that was never listening.
+      if ! logcount_capture 'file.open name=' -; then
+        printf 'the logcat capture could not be read while waiting for the open, so the wait was measuring nothing: %s' "$LC_WHY"
+        return 1
+      fi
+      fcount=$LC_N
       if [ "$fcount" -gt "$fo0" ]; then
         last=$(grep 'file.open name=' "$OUT/logcat-full.txt" | tail -1)
         case "$last" in *"file.open name=$want"*) printf 'file.open' > "$OUT/tab-signal.txt"; printf '%s' "$n" > "$OUT/tab-dumps.txt"; return 0 ;; esac
@@ -146,7 +153,15 @@ PYX
     printf 'no identity signal after %s dumps in %ss: the dump carries no editor text node and a tab switch logs no file.open line, so this row cannot say which tab is in front (the .py names the dump carries: %s)' "$n" "$secs" "${names:-none}"
     return 1
   fi
-  fcount=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true); fcount=${fcount:-0}
+  # A COUNT IS A READING ONLY WHEN THE READ SUCCEEDED. `grep -c ... || true` with ${fcount:-0} on top turns "the capture
+  # could not be read" into "the app logged no file.open line", which is a product fact this row never observed - and it is
+  # the difference between a NO-SIGNAL and a green. logcount_capture tells a successful zero from a failed read, and the
+  # failed read leaves this function with a sentence instead of a verdict.
+  if ! logcount_capture 'file.open name=' -; then
+    printf 'the logcat capture could not be read, so whether this window holds a file.open line was never observed: %s' "$LC_WHY"
+    return 1
+  fi
+  fcount=$LC_N
   if [ "$fcount" -eq 0 ]; then
     printf 'neither signal names a file after %s dumps in %ss: the dump carries no editor text node and the capture holds no file.open line at all in this window, so the app open was never logged (the .py names the dump carries: %s)' "$n" "$secs" "${names:-none}"
     return 1
