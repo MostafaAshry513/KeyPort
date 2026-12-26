@@ -34,6 +34,8 @@
 ROWS="SYMBOL-OPEN SYMBOL-CTRL"
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
+. "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-symbol-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -230,7 +232,7 @@ fi
 
 # ===== FIXTURE: sym_a.py on screen, caret away from line 1 =====
 TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
-tapt f '^ *sym_a\.py$'; sleep 5; shot sym-open
+tree_pick sym_a.py 8; sleep 5; shot sym-open
 TABWHY=$(tab_is tabchk-syma sym_a.py 'class Alpha:' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened sym_a.py: ${TABWHY} - so nothing below was measured"

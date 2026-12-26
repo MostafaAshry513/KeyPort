@@ -5,6 +5,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # THE TOGGLE IS THE SUBJECT HERE: the Ctrl+` presses below are the subject of the IME-restore rows (one of them measures
 # "on the unfixed tree this RE-OPENS the pane"), so they stay as presses and are not migrated to a state helper.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
+. "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
@@ -163,7 +165,7 @@ open_doc() { # the folder picker -> kpproj -> sp.py, three attempts; leaves sp.p
     cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
     texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
   done
-  tapt t '^ *sp.py$'; sleep 3; want_close
+  tree_pick sp.py 8; sleep 3; want_close
 }
 open_doc
 # accept_settings_popup: ACCEPT-SETTINGS-POPUP gate for the Settings-kills-completion fix.

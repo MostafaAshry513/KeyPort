@@ -34,6 +34,8 @@
 ROWS="PARSE-NOTICE PARSE-NOTICE-CTRL"
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
+. "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-parse-notice-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -217,7 +219,7 @@ fi
 
 # ===== PARSE-NOTICE: pnbad.py, caret on the blank line 3, Ctrl+Shift+Y =====
 TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
-tapt f '^ *pnbad\.py$'; sleep 6; shot pn-open
+tree_pick pnbad.py 8; sleep 6; shot pn-open
 TABWHY=$(tab_is tabchk-pnbad pnbad.py 'x = (' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened pnbad.py: ${TABWHY} - so nothing below was measured"
@@ -252,7 +254,7 @@ res PARSE-NOTICE "an empty type-definition answer on a file that does not parse 
 
 # ===== PARSE-NOTICE-CTRL: pnctl.py parses, has one ordinary problem, caret on its blank line 3 =====
 TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
-tapt g '^ *pnctl\.py$'; sleep 6; shot pnctl-open
+tree_pick pnctl.py 8; sleep 6; shot pnctl-open
 TABWHY=$(tab_is tabchk-pnctl pnctl.py 'print(missing_thing)' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened pnctl.py: ${TABWHY} - so nothing below was measured"

@@ -3,6 +3,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # KeyPort bar-field clipboard/selection rows (kp-bar-clipboard). Usage: bar_clipboard_rows.sh app-debug.apk outdir
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
+. "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
@@ -95,7 +97,7 @@ hasex() { texts "hx$RANDOM" >/dev/null 2>&1; ls -t "$OUT"/hx*.xml 2>/dev/null | 
 tree_open() { texts tq >/dev/null 2>&1; grep -qE 'text="(kpproj|No folder)' "$OUT/tq.xml"; }
 want_open() { tree_open || { ctrl b; sleep 1; }; }
 want_close() { tree_open && { ctrl b; sleep 1; }; return 0; }
-openf() { want_open; sleep 1; tapt tt '^ *lt\.py$'; sleep 3
+openf() { want_open; sleep 1; tree_pick lt.py 8; sleep 3
   for i in $(seq 1 6); do texts "of$i" >/dev/null 2>&1; grep -q 'lt\.py' "$OUT/of$i.xml" && return 0; sleep 1; done
   return 1; }
 safopen() { cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2

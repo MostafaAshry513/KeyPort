@@ -4,6 +4,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
+. "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
@@ -98,7 +100,7 @@ adb shell mkdir -p /sdcard/Documents/kpproj
 for f in nest.py f.py p5.py; do adb push /tmp/$f /sdcard/Documents/kpproj/$f >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/$f >/dev/null 2>&1; done
 adb shell am force-stop com.google.android.documentsui; fresh clear; fresh
 cshift o; sleep 4; tapt fo_a '^Documents$'; tapt fo_b '^kpproj$'; tapt fo_c 'USE THIS FOLDER|Use this folder'; tapt fo_d '^ALLOW$|^Allow$'; sleep 5; shot 00-folder
-for f in f.py p5.py nest.py; do tapt "tr_$f" "^ *$f\$"; sleep 3; done
+for f in f.py p5.py nest.py; do tree_pick "$f" 8; sleep 3; done
 shot 04-general-tree-tabs
 # 1) breadcrumbs: caret inside Outer.Inner.method (line 4)
 ctrl g; txt "4"; key enter; sleep 2; shot 01-breadcrumbs; texts s01 >/dev/null; echo "breadcrumb status line: $(grep -o 'Ln [0-9]*, Col [0-9]*[^"]*' $OUT/s01.xml | head -1)" >> "$OUT/results.md"

@@ -29,6 +29,8 @@
 ROWS="PROBLEM-NEXT PROBLEM-NEXT-WRAP PROBLEM-NONE"
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
+. "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-problems-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -232,7 +234,7 @@ fi
 
 # ===== FIXTURE: pstep.py, caret at 1:1, file checked =====
 TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
-tapt f '^ *pstep\.py$'; sleep 6; shot pstep-open
+tree_pick pstep.py 8; sleep 6; shot pstep-open
 TABWHY=$(tab_is tabchk-pstep pstep.py 'undefined_two' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened pstep.py: ${TABWHY} - so nothing below was measured"
@@ -298,7 +300,7 @@ res PROBLEM-NEXT-WRAP "the step wraps: the second press lands on the second prob
 # pclean.py has no problems. The same key must leave the caret exactly where it was and say so: a build that jumps
 # to line 1 on every press, or that keeps a stale list from the previous file, fails here while the rows above pass.
 TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
-tapt g '^ *pclean\.py$'; sleep 6; shot pclean-open
+tree_pick pclean.py 8; sleep 6; shot pclean-open
 TABWHY=$(tab_is tabchk-pclean pclean.py 'y = x + 1' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened pclean.py: ${TABWHY} - so nothing below was measured"

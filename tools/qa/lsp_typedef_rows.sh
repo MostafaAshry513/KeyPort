@@ -59,6 +59,8 @@ if [ "${1:-}" = --selftest ]; then
   selftest; exit $?
 fi
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
+. "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-lsp-typedef-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -431,7 +433,7 @@ if [ -n "$CAPWHY" ]; then
   resn F14-TYPEDEF-ELSEWHERE "$TDEWHAT" "$CAPWHY"
 else
   TDEFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true); TDEFO=${TDEFO:-0}
-  tapt tde '^ *tdel\.py$'; sleep 5; shot f14-tde-open
+  tree_pick tdel.py 8; sleep 5; shot f14-tde-open
   TDETAB=$(tab_is tabchk-tde tdel.py 'tdel marker' 15 "$TDEFO")
   if [ -n "$TDETAB" ]; then
     resn F14-TYPEDEF-ELSEWHERE "$TDEWHAT" "the app never opened tdel.py, so no type definition was asked for and nothing below was measured: ${TDETAB}"

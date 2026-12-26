@@ -6,6 +6,8 @@
 # (line endings, encoding, trailing bytes), or a replace that matches nothing and writes the file anyway. Both are
 # judged here by reading the file off the device and comparing it with the exact bytes it should hold.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
+. "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -136,7 +138,7 @@ fi
 # The first is the precondition and the second is the subject, so the row does not assume a selection existed.
 # CONTROL: the same command with nothing selected must log replace.sel chars=0 AND replace.fromsel chars=0, so the row
 # cannot pass on a box that is always filled from something else, such as the last search.
-tapt k '^ *seltok\.py$'; sleep 4; shot r09-sel-open
+tree_pick seltok.py 8; sleep 4; shot r09-sel-open
 $ADB shell input keyevent 122; sleep 1                       # Home: start of the line
 for i in 1 2 3 4 5; do $ADB shell input keycombination $SHIFT 22; sleep 0.3; done   # Shift+Right x5 = the token
 shot r09-sel-selected
@@ -180,7 +182,7 @@ fi
 ctrl p; sleep 2                                               # the file palette again, for the rows that follow
 
 # ===== R09-BYTES-CRLF =====
-tapt f '^ *crlf\.py$'; sleep 4; shot r09-crlf-open
+tree_pick crlf.py 8; sleep 4; shot r09-crlf-open
 pull crlf.py crlf-before.py
 B=$(cmp -s "$OUT/crlf-orig.py" "$OUT/crlf-before.py" && echo 1 || echo 0)
 cshift h; sleep 2; shot r09-crlf-find; txt "hello"; key enter; sleep 2; txt "HOLA"; key enter; sleep 4; shot r09-crlf-plan
@@ -199,7 +201,7 @@ res R09-BYTES-CRLF "a replace on a CRLF file changes the token and nothing else:
 fi
 
 # ===== R09-NOMATCH =====
-tapt g '^ *nomatch\.py$'; sleep 4; shot r09-nm-open
+tree_pick nomatch.py 8; sleep 4; shot r09-nm-open
 pull nomatch.py nm-before.py
 S0=$(sha256sum "$OUT/nm-before.py" | cut -d' ' -f1)
 cshift h; sleep 2; txt "absenttoken"; key enter; sleep 2; txt "X"; key enter; sleep 4; shot r09-nm-plan
@@ -226,12 +228,12 @@ res R09-MULTI "a replace across the folder changes every file that holds the tok
 # ignores the toggle goes wrong in a way the user sees later: [aa] on and only the exact case changed leaves
 # half the identifiers renamed, and [Aa] on and every casing changed renames code nobody asked to touch.
 # Both directions are judged, on two copies of the same three-line file.
-tapt h '^ *case1\.py$'; sleep 4; shot r09-case1-open
+tree_pick case1.py 8; sleep 4; shot r09-case1-open
 cshift h; sleep 2; txt "token"; key enter; sleep 2; txt "ID"; key enter; sleep 4; shot r09-case1-plan
 key enter; sleep 5; shot r09-case1-applied
 pull case1.py c1-after.py
 CI=$(cmp -s "$OUT/case1-expect.py" "$OUT/c1-after.py" && echo 1 || echo 0)
-tapt i '^ *case2\.py$'; sleep 4; shot r09-case2-open
+tree_pick case2.py 8; sleep 4; shot r09-case2-open
 cshift h; sleep 2; alt c; sleep 1; shot r09-case2-flags
 txt "token"; key enter; sleep 2; txt "ID"; key enter; sleep 4; shot r09-case2-plan
 key enter; sleep 5; shot r09-case2-applied
@@ -245,7 +247,7 @@ res R09-CASE "the case toggle decides which casings a replace touches: [aa] defa
 # twice and undoes twice, reading the file's bytes off the device after each undo.
 # CONTROL: a third undo with nothing left must leave the bytes alone AND say undo.nothing in the log, so the row cannot
 # pass on a command that silently did nothing.
-tapt j '^ *undo1\.py$'; sleep 4; shot r09-undo-open
+tree_pick undo1.py 8; sleep 4; shot r09-undo-open
 pull undo1.py un-before.py
 S0=$(sha256sum "$OUT/un-before.py" | cut -d' ' -f1)
 cshift h; sleep 2; txt "token"; key enter; sleep 2; txt "AAA"; key enter; sleep 4; shot r09-undo-p1-plan
@@ -288,7 +290,7 @@ fi
 # The subject is the dirty file; the control is the clean one in the SAME run, because "a skip line exists" alone would
 # pass on a build that logs every file in the plan.
 ctrl p; sleep 2
-tapt l '^ *skipme\.py$'; sleep 4; shot r09-skip-open
+tree_pick skipme.py 8; sleep 4; shot r09-skip-open
 txt "x"; sleep 2                                              # an unsaved edit: this tab is now dirty
 pull skipme.py sk-before.py
 S0=$(sha256sum "$OUT/sk-before.py" | cut -d' ' -f1)
@@ -329,7 +331,7 @@ fi
 # write the file. The undo is what makes the second run have anything to do - a re-run against a file that already holds
 # the replacement would find no matches and prove nothing.
 ctrl p; sleep 2
-tapt m '^ *again1\.py$'; sleep 4; shot r09-again-open
+tree_pick again1.py 8; sleep 4; shot r09-again-open
 cshift h; sleep 2; txt "zzz9"; key enter; sleep 2; txt "QQQ"; key enter; sleep 4; shot r09-again-plan1
 key enter; sleep 6; shot r09-again-applied1
 pull again1.py ag-1.py

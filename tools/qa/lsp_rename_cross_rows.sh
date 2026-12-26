@@ -86,6 +86,8 @@ if [ "${1:-}" = --selftest ]; then
 fi
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
+. "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-lsp-rename-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -524,7 +526,7 @@ clear_hot F14-RENAME-CROSS-CONTROL other.py
 # A name that lives in one file only. The open file is renamed in its buffer, which is not a disk write, so NO fixture
 # may change: a build that rewrote every file in the project whenever a rename ran would fail here and pass the row above.
 TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
-tapt g '^ *other\.py$'; sleep 5; shot f14-cross-ctl-open
+tree_pick other.py 8; sleep 5; shot f14-cross-ctl-open
 TABWHY=$(tab_is tabchk-other other.py 'x = 1' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened other.py: ${TABWHY} - so nothing below was measured"
@@ -577,7 +579,7 @@ $ADB push "$OUT/lib-orig.py" $DIR/lib.py >/dev/null; $ADB push "$OUT/app-orig.py
 $ADB push "$OUT/other-orig.py" $DIR/other.py >/dev/null
 ctrl p; sleep 2
 TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
-tapt h '^ *lib\.py$'; sleep 5; shot f14-tab-lib-open
+tree_pick lib.py 8; sleep 5; shot f14-tab-lib-open
 TABWHY=$(tab_is tabchk-lib1 lib.py '    return' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened lib.py: ${TABWHY} - so nothing below was measured"
@@ -587,7 +589,7 @@ if [ -n "$TABWHY" ]; then
 fi
 ctrl p; sleep 2
 TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
-tapt i '^ *app\.py$'; sleep 5; shot f14-tab-app-open
+tree_pick app.py 8; sleep 5; shot f14-tab-app-open
 TABWHY=$(tab_is tabchk-app2 app.py 'from lib import greet' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened app.py: ${TABWHY} - so nothing below was measured"
@@ -647,7 +649,7 @@ clear_hot F14-RENAME-TAB-CONTROL lib.py app.py
 $ADB push "$OUT/lib-orig.py" $DIR/lib.py >/dev/null; $ADB push "$OUT/app-orig.py" $DIR/app.py >/dev/null
 ctrl p; sleep 2
 TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
-tapt j '^ *lib\.py$'; sleep 5; shot f14-tabc-lib-open
+tree_pick lib.py 8; sleep 5; shot f14-tabc-lib-open
 TABWHY=$(tab_is tabchk-lib2 lib.py '    return' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened lib.py: ${TABWHY} - so nothing below was measured"
@@ -657,7 +659,7 @@ fi
 txt "x"; sleep 2                                            # an unsaved edit: this tab is dirty
 ctrl p; sleep 2
 TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
-tapt k '^ *app\.py$'; sleep 5; shot f14-tabc-app-open
+tree_pick app.py 8; sleep 5; shot f14-tabc-app-open
 TABWHY=$(tab_is tabchk-app3 app.py 'from lib import greet' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened app.py: ${TABWHY} - so nothing below was measured"
