@@ -1671,6 +1671,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             val imeWasUp = keyboardUp
             android.util.Log.d("KeyPort", "settings-ime keyboardUp=$keyboardUp bridgeIme=$bridgeIme imeShown=$imeShown imeWasUp=$imeWasUp focus=$focus palReturn=$palReturn")
             val prevFocus = focus   // the terminal may own focus with the IME up: restore it there, not into the file (QA pre-review)
+            // THE PAGE OWNS THE KEYBOARD WHILE IT IS UP. It used to leave the editor holding Android focus behind it, so
+            // the app reported edFocus=true and dropped the keys - a state that lies to every reader of it, including the
+            // row that was meant to catch this. The focus is handed back by restoreFocusAfterSettings on close.
+            editor?.clearFocus()
             androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime())
             keyboardUp = false
             onDispose {
@@ -2933,7 +2937,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // The ANR that opened the arm was a TV_NETWORK(241) that this line could not see at all, so the row could not tell a
         // key that never arrived from a key handled instantly. The format and the fields are unchanged - rows and the
         // subtraction helper read them - and nothing is computed here beyond the template that was already built.
-        android.util.Log.i("KeyPort", "dpad-key code=${event.keyCode} action=${event.action} focus=$focus edFocus=${editor?.hasFocus()} primary=${editor === ed1}")
+        // edFocus IS ANDROID'S ANSWER AND owns IS THE RULE. They disagreed on 584e5f39: with the Settings page covering
+        // the window the line read focus=EDITOR edFocus=true while every key was dropped, so the two states a row has to
+        // tell apart printed the same thing. The rule is FocusOwnership.editorOwns, which the routing below now obeys.
+        android.util.Log.i("KeyPort", "dpad-key code=${event.keyCode} action=${event.action} focus=$focus owns=${FocusOwnership.editorOwns(focus == Focus.EDITOR, showSettingsUi)} edFocus=${editor?.hasFocus()} primary=${editor === ed1}")
         bigViewer?.let { v ->
             keyEaten("bigViewer", event)
             v.handleKey(event)
@@ -3064,6 +3071,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (sigText.isNotEmpty() && focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_ESCAPE) { sigText = ""; sigSeq++ }
         if (event.keyCode == KeyEvent.KEYCODE_J && event.isCtrlPressed && focus != Focus.PALETTE) {
             if (event.action == KeyEvent.ACTION_DOWN) togglePanel()
+            return true
+        }
+        // THE SETTINGS PAGE IS MODAL, AND A KEY IT DOES NOT USE IS REFUSED OUT LOUD. Esc closes it (above) and the chords
+        // that open another surface still run (above), so what reaches here is a key that would otherwise have been typed
+        // into a document nobody can see, or dropped in silence. Saying so is the difference between a refusal and a lie.
+        if (showSettingsUi && event.action == KeyEvent.ACTION_DOWN && !event.isCtrlPressed && !event.isAltPressed) {
+            keyEaten("settings", event)
+            say("settings.modal", "Settings is open - Esc closes it")
             return true
         }
         if (event.keyCode == KeyEvent.KEYCODE_GRAVE && event.isCtrlPressed && event.isShiftPressed) {
@@ -5474,11 +5489,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      */
     private fun claimTerminalAfterSettings() {
         window.decorView.post {
-            termOpen = true
-            goFocus(Focus.TERMINAL)
-            if (term == null) {
-                say("term.nohandoff", "Terminal not ready after closing Settings. Ctrl+J again")
-            }
+            // A FIRST Ctrl+J HAS NO PANE TO CLAIM. termOpen alone draws an empty panel and goFocus has nothing to hand the
+            // keyboard to, so the chord that was meant to open a terminal opened nothing at all - which is the state the
+            // device run found. newTerminal() creates the pane, opens it and claims it, the same call Ctrl+` makes.
+            if (term == null) newTerminal() else { termOpen = true; goFocus(Focus.TERMINAL) }
         }
     }
 
