@@ -15,6 +15,14 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 #   measured. Without the second press, "updates in place" is assumed: a build that appends a second block passes the
 #   first assertion and leaves the document with two contents lists.
 #
+#   DOES THE BLOCK LIST THE DOCUMENT'S OWN H1? YES, and that is settled from the implementation rather than assumed.
+#   MdToc.build takes every heading the parser found with no level filter (MdToc.kt, build()), and MdToc.list indents from
+#   the shallowest heading, so `# Title` is the first link at column 0 with the headings below it indented -
+#   MdTocTest.kt:18-21 asserts exactly `- [Title](#title)` followed by `  - [First part](#first-part)`. So this fixture's
+#   four headings owe four links, and the row asserts the four ANCHORS instead of counting link lines: a count cannot
+#   tell "the H1 is not listed" from "one heading is missing", and a mismatch then reads "#title is not linked" rather
+#   than "4 != 3".
+#
 # THE READERS ARE QA'S AND NEITHER PRINTS: logmark(), logcount_capture <pattern> <mark|-> and count_read <file> <pattern>
 # set LC_N and return 1 with the reason in LC_WHY. Every read here is `if ! reader ...; then NOSIG="$LC_WHY"; else
 # n=$LC_N; fi`, and the reason lines are read from the mark window (tail -n +$((MARK+1))), so a rejection written by an
@@ -24,12 +32,13 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # other row drivers establish; a fixture that never opened is NO-SIGNAL by name rather than a verdict about the feature.
 
 # --- the decisions, at file scope so helper_defs_check can see them ------------------------------------------------
-# THE FIXTURE HAS FOUR HEADINGS (Title, Notes, Other, Notes), so a correct contents list has exactly four link lines.
-# `>= 2` would have passed a build that wrote two links for four headings, which is the shape of a list that dropped half
-# the document; the count is pinned instead, and the evidence names the expected number so a red is readable.
-TOC_LINKS=4
-toc_ok() { # links(n) repeated_anchor(1/0) single_open_marker(1/0) said_done(n)
-  [ "$1" -eq "$TOC_LINKS" ] && [ "$2" = 1 ] && [ "$3" = 1 ] && [ "$4" -ge 1 ]
+# THE FIXTURE HAS FOUR HEADINGS (Title, Notes, Other, Notes), so a correct contents list links four anchors:
+# #title, #notes, #other, and #notes-1 for the second Notes, which is what the preview numbers it to. Each is asserted
+# by name, and the one that is missing is named in the evidence, because "#other is not linked" tells a reader which
+# heading was dropped and "3 != 4" does not.
+TOC_ANCHORS="title notes other notes-1"
+toc_ok() { # title(1/0) notes(1/0) other(1/0) repeated_anchor(1/0) single_open_marker(1/0) said_done(n)
+  [ "$1" = 1 ] && [ "$2" = 1 ] && [ "$3" = 1 ] && [ "$4" = 1 ] && [ "$5" = 1 ] && [ "$6" -ge 1 ]
 }
 toc_refused_ok() { # block_absent(1/0) headings_kept(1/0) said_none(n)
   [ "$1" = 1 ] && [ "$2" = 1 ] && [ "$3" -ge 1 ]
@@ -40,11 +49,12 @@ expect() { # label want got
 SELF_TEST_FAILED=0
 
 if [ "${1:-}" = "--self-test" ]; then
-  expect 'four links, the repeat numbered, one marker, the said line' 1 "$(toc_ok 4 1 1 1 && echo 1 || echo 0)"
-  expect 'half the headings linked: two links for four'               0 "$(toc_ok 2 1 1 1 && echo 1 || echo 0)"
-  expect 'the repeat not numbered: a dead link'                       0 "$(toc_ok 4 0 1 1 && echo 1 || echo 0)"
-  expect 'two opening markers: the block was stacked'                 0 "$(toc_ok 4 1 2 1 && echo 1 || echo 0)"
-  expect 'nothing said on the channel'                                0 "$(toc_ok 4 1 1 0 && echo 1 || echo 0)"
+  expect 'all four anchors, the repeat numbered, one marker, the said line' 1 "$(toc_ok 1 1 1 1 1 1 && echo 1 || echo 0)"
+  expect 'the H1 not listed: #title is not linked'                    0 "$(toc_ok 0 1 1 1 1 1 && echo 1 || echo 0)"
+  expect 'half the headings linked: #other is missing'                0 "$(toc_ok 1 1 0 1 1 1 && echo 1 || echo 0)"
+  expect 'the repeat not numbered: #notes-1 is a dead link'            0 "$(toc_ok 1 1 1 0 1 1 && echo 1 || echo 0)"
+  expect 'two opening markers: the block was stacked'                 0 "$(toc_ok 1 1 1 1 0 1 && echo 1 || echo 0)"
+  expect 'nothing said on the channel'                                0 "$(toc_ok 1 1 1 1 1 0 && echo 1 || echo 0)"
   expect 'a refusal with the bytes held and the reason said'          1 "$(toc_refused_ok 1 1 1 && echo 1 || echo 0)"
   expect 'a refusal that wrote a block anyway'                        0 "$(toc_refused_ok 0 1 1 && echo 1 || echo 0)"
   expect 'a refusal that ate the heading'                             0 "$(toc_refused_ok 1 0 1 && echo 1 || echo 0)"
@@ -101,7 +111,9 @@ done
 open_file() { ctrl p; sleep 1; txt "$1"; sleep 1; key enter; sleep 2; }
 open_name() { dump "$1" >/dev/null; grep -o "text=\"$2\"" "$OUT/$1.xml" | head -1 | sed 's/text="//;s/"$//'; }
 pull() { rm -f "$OUT/$1.pulled"; adb pull "$DIR/$1" "$OUT/$1.pulled" >/dev/null 2>&1 && [ -f "$OUT/$1.pulled" ]; }
-run_command() { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 2; }
+# palcmd NAME: Ctrl+Shift+P, type, Enter. The full command name, never a prefix: palcmd_targets.tsv declares it and
+# palcmd_check.py fails when the ranking stops putting that command first for the query.
+palcmd() { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 2; }
 
 # --- MD-TOC-CTL: one heading is not a contents list, and the document is untouched -----------------------------------
 MARK=$(logmark)
@@ -109,7 +121,7 @@ fresh; open_file toc_one.md
 if [ -z "$(open_name toc_ctl toc_one.md)" ]; then
   resn MD-TOC-CTL "a document with one heading is refused by name and is not changed" "the fixture never opened (no node naming toc_one.md in toc_ctl.xml), so the press below measured a screen this row did not set up"
 else
-  run_command 'Insert Table of Contents'
+  palcmd "Markdown: Insert Table of Contents"
   ctrl s; sleep 3; shot toc-ctl
   if ! pull toc_one.md; then
     resn MD-TOC-CTL "a document with one heading is refused by name and is not changed" "the file could not be pulled back from $DIR after the press, so its bytes were never read"
@@ -134,15 +146,20 @@ open_file toc_many.md
 if [ -z "$(open_name toc_many toc_many.md)" ]; then
   resn MD-TOC "a document with several headings gets the block, with the preview's anchors, and a second press updates it" "the fixture never opened (no node naming toc_many.md in toc_many.xml), so the press below measured a screen this row did not set up"
 else
-  run_command 'Insert Table of Contents'
-  run_command 'Insert Table of Contents'
+  palcmd "Markdown: Insert Table of Contents"
+  palcmd "Markdown: Insert Table of Contents"
   ctrl s; sleep 3; shot toc
   if ! pull toc_many.md; then
     resn MD-TOC "a document with several headings gets the block, with the preview's anchors, and a second press updates it" "the file could not be pulled back from $DIR after the presses, so its bytes were never read"
   else
     NOSIG=""
-    if ! count_read "$OUT/toc_many.md.pulled" '^- \['; then NOSIG="links: $LC_WHY"; LINKS=0; else LINKS=$LC_N; fi
-    if ! count_read "$OUT/toc_many.md.pulled" '^- \[Notes\](#notes-1)$'; then NOSIG="${NOSIG:+$NOSIG; }numbered repeat: $LC_WHY"; REPEAT=0; else REPEAT=$LC_N; fi
+    # ONE READ PER ANCHOR, EACH NAMING ITS HEADING, so a missing link is reported as the heading it dropped rather than
+    # as a short count. The pattern allows the indent a nested heading gets and anchors on the line's end, so `#notes`
+    # cannot be satisfied by a `#notes-1` line.
+    if ! count_read "$OUT/toc_many.md.pulled" '^ *- \[.*\](#title)$'; then NOSIG="the H1 link: $LC_WHY"; TITLE=0; else TITLE=$LC_N; fi
+    if ! count_read "$OUT/toc_many.md.pulled" '^ *- \[.*\](#notes)$'; then NOSIG="${NOSIG:+$NOSIG; }the first Notes: $LC_WHY"; NOTES=0; else NOTES=$LC_N; fi
+    if ! count_read "$OUT/toc_many.md.pulled" '^ *- \[.*\](#other)$'; then NOSIG="${NOSIG:+$NOSIG; }Other: $LC_WHY"; OTHER=0; else OTHER=$LC_N; fi
+    if ! count_read "$OUT/toc_many.md.pulled" '^ *- \[.*\](#notes-1)$'; then NOSIG="${NOSIG:+$NOSIG; }the numbered repeat: $LC_WHY"; REPEAT=0; else REPEAT=$LC_N; fi
     # THE COUNT IS OF OPENING MARKERS ONLY, AND THAT IS WHAT MAKES IT "ONE BLOCK". The block this command writes is
     # `<!-- toc -->` ... `<!-- /toc -->`, and the closing text differs from the opening one, so a document holding one
     # contents list matches `<!-- toc -->` exactly once. If the two markers ever shared a spelling this count would be
@@ -154,9 +171,13 @@ else
     else
       # THE MARKER COUNT IS THE SECOND PRESS'S ASSERTION. One opening marker means the block was updated in place; two mean
       # the command stacked a second contents list under the first, which the first press alone cannot tell apart.
-      res MD-TOC "a document with several headings gets the block, with the preview's anchors, and a second press updates it: $LINKS link line(s), the second 'Notes' linked as #notes-1 ($REPEAT), exactly one opening marker after two presses ($MARKERS), and the said channel carries the update since the mark ($DONE)" \
-        "$(toc_ok "$LINKS" "$([ "$REPEAT" -ge 1 ] && echo 1 || echo 0)" "$([ "$MARKERS" -eq 1 ] && echo 1 || echo 0)" "$DONE" && echo 1 || echo 0)" \
-        "see toc.png; pulled bytes: link lines $LINKS (expected $TOC_LINKS, one per heading in the fixture), #notes-1 count $REPEAT, opening markers $MARKERS (closing marker is <!-- /toc -->, a different spelling, so this counts blocks and not markers); logcount_capture mdtoc.done from mark $MARK = $DONE"
+      MISSING=""
+      for _pair in "title:$TITLE" "notes:$NOTES" "other:$OTHER" "notes-1:$REPEAT"; do
+        [ "${_pair#*:}" -ge 1 ] || MISSING="${MISSING:+$MISSING }#${_pair%%:*}"
+      done
+      res MD-TOC "a document with several headings gets the block, with the preview's anchors, and a second press updates it: every heading is linked - #title ($TITLE), #notes ($NOTES), #other ($OTHER) and the second 'Notes' as #notes-1 ($REPEAT) - with exactly one opening marker after two presses ($MARKERS), and the said channel carries the update since the mark ($DONE)" \
+        "$(toc_ok "$([ "$TITLE" -ge 1 ] && echo 1 || echo 0)" "$([ "$NOTES" -ge 1 ] && echo 1 || echo 0)" "$([ "$OTHER" -ge 1 ] && echo 1 || echo 0)" "$([ "$REPEAT" -ge 1 ] && echo 1 || echo 0)" "$([ "$MARKERS" -eq 1 ] && echo 1 || echo 0)" "$DONE" && echo 1 || echo 0)" \
+        "see toc.png; pulled bytes: #title $TITLE, #notes $NOTES, #other $OTHER, #notes-1 $REPEAT (one per heading in the fixture, the H1 included because the block lists every heading); missing: ${MISSING:-none}; opening markers $MARKERS (closing marker is <!-- /toc -->, a different spelling, so this counts blocks and not markers); logcount_capture mdtoc.done from mark $MARK = $DONE"
     fi
   fi
 fi
