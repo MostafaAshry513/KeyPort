@@ -525,6 +525,11 @@ CHECKS = [
     # (run ci3-6bb9, product 6bb9f629b). Drives the script's own counter line through an adb that joins argv the way
     # the real one does, over the archived saved file, with the junk lines the row leaves behind.
     ('IME saved-file counter self-test', ['bash', 'tools/qa/ime_file_count_selftest.sh'], {}),
+    # ACCEPT-PY-THROTTLE's burst must be typed on a fresh line at the end of the document. Run ci4-6bb9's throttle FAIL
+    # read `published jedi=0 snippets=0 prefix='pr'` after the throttle line and the deferred request had both fired:
+    # the row pressed Enter with the caret between the brackets ACCEPT-PY-COUNT's Tab commit left ("A.mro(|)"), split
+    # the call and burst as "pr)", where jedi answers 0. Replays the block's own key sequence on that caret.
+    ('throttle burst line self-test', ['bash', 'tools/qa/throttle_burst_line_selftest.sh'], {}),
     # THE RETRY THAT MADE A NO-SIGNAL ROW MEASURABLE HAS TO BE ABLE TO LIE. Run 49376692343's GAP-FS-READ was lost to a
     # swapped key ('sl' for 'ls'); one bounded retry, marked in the cell and counted in the summary, is the fix. This
     # fixture drives all four outcomes with vline stubbed, and a retry that quietly reads as a clean pass reds here.
