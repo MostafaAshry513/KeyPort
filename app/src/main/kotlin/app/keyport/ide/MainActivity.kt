@@ -615,6 +615,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // RUNNING ONE TEST IS A DAILY LOOP AND THE APP COULD ONLY RUN THE FILE. The id form and its refusals live in
         // PyTestTarget; this command only decides where the file is and hands the terminal the command.
         Cmd("Python: Run Nearest Test", "") { runNearestTest() },
+        // THE DOCSTRING SKELETON, FROM THE SIGNATURE. Six lines of indentation and parameter names typed by thumb is the
+        // expensive part of documenting on a phone; PyDocstring writes them and refuses when it cannot read the def.
+        Cmd("Python: Insert Docstring", "") { insertDocstring() },
         Cmd("Settings: Open Settings", "") { showSettingsUi = true },
         Cmd(AllFilesAccess.PALETTE_LABEL, "") { maybeAskAllFiles(true) },
         Cmd("Settings: Show Welcome on launch (toggle)", "") { changeSettings { it.copy(showWelcome = !it.showWelcome) }; toast("Welcome on launch: " + (if (showWelcomeOn) "on" else "off")) },
@@ -5913,6 +5916,28 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 }
             }
         }.start()
+    }
+
+    /**
+     * INSERT THE DOCSTRING STUB FOR THE FUNCTION THE CARET IS IN.
+     *
+     * The stub, its parameters and its three refusals are [PyDocstring]'s, asserted in a JVM test. What is here is the
+     * buffer edit and the answer: a refusal goes on the said channel with the reason it refused - not inside a function,
+     * already has a docstring, or a signature that cannot be read - because those three are different problems and a
+     * reader who is told only "cannot insert" cannot tell a caret in the wrong place from a def this app cannot parse.
+     *
+     * The insert is one call on the content, so one Ctrl+Z takes the stub back out.
+     */
+    private fun insertDocstring() {
+        val doc = docs.getOrNull(active) ?: run { say("docstring.nodoc", "Insert Docstring: no document open"); return }
+        if (doc.scope != "source.python") { say("docstring.notpython", "Insert Docstring works on .py files"); return }
+        if (doc.readOnly) { toast("Read-only: " + (doc.note ?: "large file")); return }
+        val caret = editor?.cursor?.leftLine ?: doc.caretLine
+        val found = PyDocstring.stub(doc.content.toString(), caret)
+        val ins = found.insert ?: run { say("docstring.none", "Insert Docstring: " + found.reason); return }
+        doc.content.insert(ins.line, ins.column, ins.text)
+        say("docstring.insert", "Docstring stub inserted on line " + (ins.line + 1))
+        android.util.Log.i("KeyPort", "docstring.insert line=" + (ins.line + 1) + " doc='" + doc.name + "'")
     }
 
     private fun organizeImports() {
