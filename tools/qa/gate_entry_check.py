@@ -1984,6 +1984,13 @@ def post_check(workflow, path, scripts_dir=SCRIPTS, run=None, out=sys.stdout, le
         # THE ONE DIRECTION THAT IS STILL REFUSED: a run testing an OLDER build than the entry already carries would move
         # the record backwards, and a record that can go backwards is not a record. Everything else is decided by the
         # evidence above.
+        #
+        # WHAT AN ENTRY PINS, STATED SO THE NEXT READER DOES NOT ASSUME THE OLD MODEL: an entry does not pin a build across
+        # runs. It pins THE RUN THAT LAST MEASURED IT - that run's build, its product tree, its tree commit and the bytes
+        # that run executed - and the next run with evidence for the same member replaces all four together. A record that
+        # pinned a build would be a record no later run could ever refresh, which is the deadlock this replaced; a record
+        # that pins the run can always be superseded by a run that measured more recently, and it is always clear which
+        # measurement the gate is standing on.
         if rec_err or rec is None:
             why.append("the build this run tested cannot be read (%s), so no entry can name the APK its rows ran against"
                        % (rec_err or "no build record"))
