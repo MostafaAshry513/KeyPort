@@ -1,4 +1,4 @@
-# count: 133
+# count: 134
 # 141 minus the ten `$HERE/lib/...` lines terminal_exec_probe.sh carried: a path built from a variable cannot be
 # resolved, and the form every other leg uses - $(cd "$(dirname "$0")" && pwd)/lib/... - is the one this check can read.
 # Source lines that build their path from a variable, so source_path_check.py cannot resolve them.
@@ -11,3 +11,10 @@
 # `. "$TMP/fixture.sh"`: the first is a real include the check cannot follow without guessing at the variable, the second
 # is a fixture a self-test writes and sources on purpose. A check that guessed at them would be right most of the time
 # and wrong silently the rest, which is the failure mode this file exists to avoid.
+# 2026-12-26, +1 AND WHY IT CANNOT BE RESOLVED: lib/openfile.inc.sh now sources lib/logcount.inc.sh, and a LIBRARY has no
+# static form for its own directory. `$0` is the caller's name when the file is sourced, so the `$(dirname "$0")/lib/...`
+# shape this check reads would resolve to the caller's directory and break for any caller outside tools/qa - and openfile()
+# is sourced from scripts in this tree and from the maestro leg. `${BASH_SOURCE[0]}` is the only correct answer at run time
+# and is exactly what no static reader can follow, which is why the two sources above it in that file are already counted
+# here. The alternative was a second copy of count_read() in the library, which is the defect this tree spent the day
+# removing.
