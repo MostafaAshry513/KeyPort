@@ -95,7 +95,7 @@ ev_field() { # line, field : the value of key=value in that line
 id_note() { # mark, id : hardening - the event, recorded when present and never a gate
   local l; l=$(ev_since "$1" "$2"); [ -z "$l" ] || printf '; id=%s %s' "$2" "$(printf '%s' "$l" | cut -c1-120)"; }
 
-ROWS=(BIG-CAP BIG-SCROLL BIG-NO-EDIT ENC-ROUNDTRIP EXTERNAL-CHANGE BIG-CAP-GOTO)
+ROWS=(BIG-CAP BIG-SCROLL BIG-NO-EDIT ENC-ROUNDTRIP EXTERNAL-CHANGE BIG-CAP-GOTO SAVE-OWN-WRITE)
 COVERAGE=green
 # KEYED BY ROW ID, NOT BY POSITION: a caption addressed by index is a caption that can describe another row's feature after a
 # reordering, which is how run 49090027599's TERM-NEWROOT green came to print TERM-CONTINUES's sentence.
@@ -106,6 +106,7 @@ declare -A FEAT=(
  ['ENC-ROUNDTRIP']='a CRLF+BOM file edited by one character and saved is byte-exact except for that character - the BOM is still first and every CRLF is still there'
  ['EXTERNAL-CHANGE']='a save notices that the file changed outside the app and names the two readings it compared - the length it recorded against the length it found when the file grew, the window hash it held against the one it read when the file changed in place - allows the save when nothing changed at all, and writes an edit that was made in the buffer'
  ['BIG-CAP-GOTO']='a go-to-line request past the loaded prefix of a capped preview states that the line is past what the app loaded, rather than moving the caret to the last loaded line in silence'
+ ['SAVE-OWN-WRITE']='a second save of a file the app itself wrote is allowed rather than refused as changed on disk, and the record the save compares carries the length the file actually has on disk'
 )
 caption_selftest() {
   local r k bad=0
@@ -435,6 +436,9 @@ run_flow() {
   local EXT2=$dir/ext2-$TAG.txt
   # THE ARM THAT PROVES A SAVE WRITES needs a document whose buffer can be edited, so it gets its own copy too.
   local EXT3=$dir/ext3-$TAG.txt
+  # SAVE-OWN-WRITE GETS ITS OWN COPY for the same reason: it saves twice, and a document another arm has already rewritten
+  # would carry that arm's baseline into this row's first save.
+  local EXT4=$dir/ext4-$TAG.txt
   { printf 'tag=%s\nbig=%s\nscroll=%s\nctrl=%s\ncrlf=%s\next1=%s\next2=%s\next3=%s\n' "$TAG" "$BIG" "$SCROLL" "$CTRLFILE" "$CRLF" "$EXT1" "$EXT2" "$EXT3"; } > "$OUT/paths.txt"
   adb shell mkdir -p "$dir" >/dev/null
   # A 14 MB file of numbered lines, with the run's tag on the LAST line: over the 1 MiB cap (LargeFileStrategy.NORMAL_MAX_BYTES,
@@ -448,7 +452,8 @@ run_flow() {
   # first screen holds about 45 lines, so 400 is nine screens down - far past the first window and small enough to be dumped.
   adb shell "awk 'BEGIN{for(i=1;i<=500;i++) printf \"line %d %s\\n\", i, \"xxxxxxxxxxxxxxxxxxxxxxxx\"}' > '$SCROLL'" >/dev/null 2>&1
   adb shell "cp '$SCROLL' '$CTRLFILE'" >/dev/null 2>&1
-  adb shell "cp '$SCROLL' '$EXT1'; cp '$SCROLL' '$EXT2'; cp '$SCROLL' '$EXT3'" >/dev/null 2>&1
+  adb shell "cp '$SCROLL' '$EXT1'; cp '$SCROLL' '$EXT2'; cp '$SCROLL' '$EXT3'; cp '$SCROLL' '$EXT4'" >/dev/null 2>&1
+  printf 'ext4=%s\n' "$EXT4" >> "$OUT/paths.txt"
   # A CRLF file with a BOM: the round trip that keeps the text but not the bytes is exactly what a screen-based row cannot see.
   printf '\xef\xbb\xbfalpha-%s\r\nbeta\r\ngamma\r\n' "$TAG" > "$OUT/crlf.txt"
   adb push "$OUT/crlf.txt" "$CRLF" >/dev/null
@@ -531,9 +536,14 @@ row_external() {
   ctrl s; sleep 3
   REF2=$(grep_since "$MK2" 'why=changed-on-disk')
   # THE NAMES ARE THE APP'S, AND THE ROW HAD THEM WRONG. The refusal line is
-  #   ... recordedSize=<n> diskSize=<n> verdict=refuse why=changed-on-disk
-  # (MainActivity.kt:4957-4961) and this row read recordedFileLength/diskFileLength, two keys that have never existed in any
-  # log line - so R2L and R2D were empty on every run and A2 could not be yes whatever the guard did. Same for arm 1 below.
+  #   ... recordedSize=<n> diskSize=<n> recordedFileLength=<n> diskFileLength=<n> verdict=refuse why=changed-on-disk
+  # (MainActivity.kt:8491-8496) and this row read recordedFileLength/diskFileLength for the size pair - the wrong two of the
+  # four keys on the line - so R2L and R2D were empty on every run and A2 could not be yes whatever the guard did. Same for
+  # arm 1 below. recordedSize/diskSize are the byte-window pair the guard compares under the cap, and they are the pair
+  # these two arms want; recordedFileLength/diskFileLength are the descriptor lengths and they exist too, on the refusal
+  # line and on the ok line (MainActivity.kt:8572-8573). A row about a file OVER the cap is the one that needs the
+  # descriptor pair, because the window pair is blind past it - and the earlier version of this comment said those two keys
+  # had never existed in any log line, which is false and would have sent that row to the wrong pair.
   R2L=$(ev_field "$REF2" recordedSize); R2D=$(ev_field "$REF2" diskSize)
   R2H=$(ev_field "$REF2" recordedHash); R2DH=$(ev_field "$REF2" diskHash)
   # THE NUMBERS MUST BE THE ROW'S OWN READINGS, not two arbitrary values: the length it recorded has to be the length this row
@@ -990,6 +1000,7 @@ PYB
 # message. THE SUBJECT IS THE STATEMENT, NOT THE LANDING: this row PASSES only when the app says the requested line is past what it
 # loaded, and REDS when it says nothing, wherever the caret went.
 row_capgoto() {
+  save_own_write_row || return 1
   enter_row 5 || return 1
   alive && ! crashed "${ROWLOG:-}" || { blocked capgoto "the app is not alive at this row's own turn, or a crash/ANR is in this window, so this row has no reading of its own (paths.txt)" fail; return 1; }
   open_by_name "big-$TAG.txt" opened-big-goto || { blocked capgoto "no readable hierarchy after opening big-$TAG.txt: $PROBE_WHY"; return 1; }
@@ -1083,6 +1094,44 @@ row_capgoto() {
   fi
   blocked capgoto "asked for line 400000 in a ${BIG_SIZE:-?}-byte fixture the app draws as ${LINE_COUNT} lines and the app said nothing about the line being past what it loaded: $LANDING, and the status line reads '${S1:-no status line}'. The go-to field held '$PRE_FIELD' and the keys seen were ${KEYW:-none}" fail
   return 1
+}
+
+save_own_write_row() {
+  # THE APP'S OWN WRITE MUST NOT MAKE ITS OWN BASELINE STALE. A save that writes moves the record to the bytes it wrote; if
+  # it does not, the next Ctrl+S compares that record against the file the app itself just rewrote and refuses it with
+  # why=changed-on-disk - the app treating its own write as somebody else's. This row is that second save and nothing else:
+  # no external edit happens between the two, so a refusal here has no honest cause, and the arm that must pass is the one
+  # the whole item stands on.
+  # THE LENGTH IS THE ORDERING ITSELF. The ok line carries recordedFileLength (what the record holds) and diskFileLength
+  # (the descriptor read before the write), and both have to be the length the file has on the device: that is moveRecord
+  # running before saveHot, read off the app's own line rather than inferred from the bytes.
+  enter_row 6 || return 1
+  open_by_name "ext4-$TAG.txt" opened-ext4 || { blocked ownwrite "no readable hierarchy after opening ext4-$TAG.txt: $PROBE_WHY"; return 1; }
+  tab_open opened-ext4 "ext4-$TAG.txt" || { blocked ownwrite "no tab names ext4-$TAG.txt, so the row has no document to save twice (opened-ext4.xml)"; return 1; }
+  buffer_has opened-ext4 "line 1 " || { blocked ownwrite "the dump holds no text from ext4-$TAG.txt, so the editor did not take it and a save of it would measure nothing (opened-ext4.xml)"; return 1; }
+  type_text "w"; sleep 1
+  local MKW OKW LENW; MKW=$(mark_log)
+  ctrl s; sleep 3
+  OKW=$(grep_since "$MKW" 'op=save result=ok')
+  LENW=$(dev_size "$EXT4")
+  case "${LENW:-}" in ''|*[!0-9]*) blocked ownwrite "the file's length could not be read from the device ('${LENW:-none}') after the app's own save, so the record cannot be compared against it"; return 1 ;; esac
+  [ -n "$OKW" ] || { blocked ownwrite "the first save wrote no 'op=save result=ok' line (the window carried '$(grep_since "$MKW" 'op=save')'), so the second save would stand on a write that never happened"; return 1; }
+  local MK2 OK2 REF2 RLEN DLEN A=no
+  MK2=$(mark_log)
+  ctrl s; sleep 3
+  OK2=$(grep_since "$MK2" 'op=save result=ok'); REF2=$(grep_since "$MK2" 'why=changed-on-disk')
+  RLEN=$(ev_field "$OK2" recordedFileLength); DLEN=$(ev_field "$OK2" diskFileLength)
+  [ -n "$OK2" ] && [ -z "$REF2" ] && [ -n "$RLEN" ] && [ "$RLEN" = "$LENW" ] && [ "$DLEN" = "$LENW" ] && A=yes
+  printf 'ownwrite_first=%s\nownwrite_second=%s\nownwrite_refused=%s\nownwrite_record_len=%s\nownwrite_disk_len=%s\nownwrite_file_len=%s\n' \
+    "${OKW:-none}" "${OK2:-none}" "${REF2:-none}" "${RLEN:-none}" "${DLEN:-none}" "$LENW" >> "$OUT/paths.txt"
+  if [ "$A" = yes ]; then
+    res SAVE-OWN-WRITE "${FEAT['SAVE-OWN-WRITE']}" 1 "paths.txt (the first save wrote '$OKW'; the second Ctrl+S with no external edit wrote '$OK2' and the window carried no why=changed-on-disk line; the record's length and the descriptor's length both read $LENW, the length the file has on the device)$(cont_note)"
+  elif [ -z "$OK2" ]; then
+    resn SAVE-OWN-WRITE "${FEAT['SAVE-OWN-WRITE']}" "the second Ctrl+S wrote no 'op=save result=ok' line, so this row has no reading of it (the window carried '${REF2:-no save line at all}'; the first save was '${OKW:-none}'). Not a product finding"
+  else
+    res SAVE-OWN-WRITE "${FEAT['SAVE-OWN-WRITE']}" 0 "the second save of a file the app itself wrote came back '${OK2}'${REF2:+ and refused it as changed on disk: '${REF2}'}, against a record whose length read ${RLEN:-none} and a descriptor whose length read ${DLEN:-none} for a file of $LENW bytes on the device"
+  fi
+  return 0
 }
 
 run_flow || true

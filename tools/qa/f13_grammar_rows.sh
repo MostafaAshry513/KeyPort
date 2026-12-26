@@ -198,12 +198,21 @@ for i in $(seq -w 1 28); do printf 'filler %s\n' "$i" > "/tmp/f13in/0-filler-$i.
 $ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 # PUSHED ONCE, BEFORE THE FIRST ROW, and they stay for the run. The count is checked, because a fixture that did not land
 # would put every target back above the fold and produce eleven green cells that prove nothing.
+# THE NAMESPACE IS CLEARED BEFORE IT IS PLANTED, AND THE COUNT IS OF WHAT THIS RUN PLANTED. The count below was a glob
+# over /sdcard/Download/0-filler-*.txt, so a run that died before its cleanup left fillers that the next run counted as
+# its own: the precondition passed on files this row never pushed, which is a green on a setup it did not establish.
+# Clearing first makes the glob and the planting the same set, and the per-name check after it makes the count exact
+# rather than a threshold with slack.
+$ADB shell 'rm -f /sdcard/Download/0-filler-*.txt' >/dev/null 2>&1
 for f in /tmp/f13in/0-filler-*.txt; do $ADB push "$f" "/sdcard/Download/$(basename "$f")" >/dev/null 2>&1; done
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download >/dev/null 2>&1
-FILLERS=$($ADB shell 'ls /sdcard/Download/0-filler-*.txt 2>/dev/null | wc -l' | tr -d '\r ')
-printf '\nFixture: %s filler file(s) in /sdcard/Download before the rows (the picker must scroll past them to reach any target)\n' "${FILLERS:-0}" >> "$OUT/results.md"
-if [ "${FILLERS:-0}" -lt 20 ]; then
-  echo "PRECONDITION NOT ESTABLISHED: only ${FILLERS:-0} of 28 filler files reached /sdcard/Download, so the picker's list may still fit the screen and the derived scroll would never run; nothing below this line measured anything" >&2
+FILLERS=0; FILLER_MISSING=""
+for i in $(seq -w 1 28); do
+  if $ADB shell "ls /sdcard/Download/0-filler-$i.txt 2>/dev/null" | grep -q .; then FILLERS=$((FILLERS + 1)); else FILLER_MISSING="$FILLER_MISSING $i"; fi
+done
+printf '\nFixture: %s of 28 filler file(s) this run planted are in /sdcard/Download before the rows (the picker must scroll past them to reach any target)%s\n' "${FILLERS:-0}" "${FILLER_MISSING:+; missing:$FILLER_MISSING}" >> "$OUT/results.md"
+if [ "${FILLERS:-0}" -lt 28 ]; then
+  echo "PRECONDITION NOT ESTABLISHED: ${FILLERS:-0} of the 28 filler files this run planted reached /sdcard/Download (missing:$FILLER_MISSING), so the picker's list may still fit the screen and the derived scroll would never run; nothing below this line measured anything" >&2
   echo '| FIXTURE | the picker fixture is longer than the list | NO-SIGNAL: the filler files did not land, so no row below could exercise the scroll | results.md |' >> "$OUT/results.md"
   kill $LCPID 2>/dev/null
   exit 3

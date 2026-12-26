@@ -35,8 +35,14 @@ ROW_ID=${ROW_ID:-FILES-TREE-ARRIVES}
 # project with it.
 
 DIR=/sdcard/Documents/kpproj
-ANCHOR=anchor.txt
-ARRIVED=arrived.txt
+# THE TWO NAMES SORT BEFORE EVERY OTHER FIXTURE IN THIS FOLDER, AND THAT IS THE SCOPING. The row reads the tree at its
+# HEAD - no End, no scroll - because a list that renders lazily is only read where it is drawn, and the folder is shared
+# with fifty other row scripts that leave their fixtures in it. A name that sorts first cannot be pushed off the head by
+# their files, so the absence of this one at the head is a reading about the app rather than about the population. '0-'
+# is before every letter and every higher digit, and 0-anchor before 0-arrived, so the anchor proves the head is on
+# screen in the same dump the arrival is looked for in.
+ANCHOR=0-anchor.txt
+ARRIVED=0-arrived.txt
 
 # --- the four sentences, at file scope so the self-test can drive them ----------------------------------------------
 # verdict_for TREE(1/0) PALETTE(1/0) -> a key naming which sentence applies. The sentences themselves are written where
@@ -114,6 +120,15 @@ tree_lists() { # name -> 0 when the name is in the tree's dump, 1 when it is not
 # HOW MANY NODES THE TREE CARRIES, for the population line. Counts the dump's text attributes that look like file rows:
 # a name with a dot in it, which is what the fixture files are. Stated as what it counts rather than as "files", because a
 # dump cannot tell a file row from a folder row with a dot in its name.
+# THE HEAD OF THE LIST, READ WHERE IT IS DRAWN. cshift e focuses the tree and nothing scrolls it: the dump is the list as
+# the app opened it, which is the head. Returns 0 when the name is in that dump, 1 when it is not, 2 when the dump could
+# not be read - the same three answers tree_lists gives, so a caller can treat a failed read differently from an absence.
+tree_lists_top() { # name -> 0 found, 1 absent, 2 unreadable
+  cshift e; sleep 1
+  if ! dump "tree-top" >/dev/null; then TREE_WHY="$(dump_reason)"; return 2; fi
+  grep -qF "text=\"$1\"" "$OUT/tree-top.xml" && return 0
+  return 1
+}
 tree_rows_seen() { # dump-name -> the count on stdout, 1 when the dump could not be read
   dump "$1" >/dev/null || return 1
   grep -o 'text="[^"]*\.[a-z0-9]\{1,5\}"' "$OUT/$1.xml" | sort -u | wc -l | tr -d ' '
@@ -134,8 +149,9 @@ if ! openfile "^$ANCHOR\$" kpproj; then
   resn "$ROW_ID" "a file put in the project folder while it is open appears in the tree" "the project could not be opened on $ANCHOR: $OPENFILE_WHY. Not a product finding"
   unrun_rows_flush; kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 0
 fi
-TREE_ANCHOR=0
-tree_lists "$ANCHOR"; case $? in 0) TREE_ANCHOR=1 ;; esac
+TREE_ANCHOR=0; HEAD_OK=0
+tree_lists_top "$ANCHOR"; case $? in 0) TREE_ANCHOR=1; HEAD_OK=1 ;; esac
+if [ "$TREE_ANCHOR" != 1 ]; then tree_lists "$ANCHOR"; case $? in 0) TREE_ANCHOR=1 ;; esac; fi
 if [ "$TREE_ANCHOR" != 1 ]; then
   resn "$ROW_ID" "a file put in the project folder while it is open appears in the tree" "the tree does not carry $ANCHOR, which was on disk before the project was opened (${TREE_WHY:-no tree dump matched}), so the tree is not proved to be $DIR's tree and nothing below would be measuring the project. Not a product finding"
   unrun_rows_flush; kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 0
@@ -155,11 +171,26 @@ esac
 
 # --- the two questions, asked independently ------------------------------------------------------------------------
 TREE_OK=0; TREE_WHY=""
-tree_lists "$ARRIVED"
+tree_lists_top "$ARRIVED"
 case $? in
-  0) TREE_OK=1 ;;
+  0) TREE_OK=1; HEAD_OK=1 ;;
   2) TREE_WHY="the tree could not be read: $TREE_WHY" ;;
 esac
+if [ "$TREE_OK" != 1 ]; then
+  tree_lists "$ARRIVED"
+  case $? in
+    0) TREE_OK=1 ;;
+    2) TREE_WHY="the tree could not be read: $TREE_WHY" ;;
+  esac
+fi
+# NO NAME AT THE HEAD IS ONLY A FINDING IF THE HEAD WAS READ. The arrival sorts first, so the head dump is where it has to
+# be; when that dump did not carry the anchor either, the head was never on screen and the absence is this read's, not the
+# app's - NO-SIGNAL with the population beside it, never the FAIL the scroll-limited read used to produce on a folder
+# another row had filled.
+if [ "$TREE_OK" != 1 ] && [ "$HEAD_OK" != 1 ]; then
+  resn "$ROW_ID" "a file put in the project folder while it is open appears in the tree" "the head of the list was never on screen: the dump taken without scrolling carried neither $ANCHOR nor $ARRIVED (${TREE_WHY:-no dump matched}), so a list that does not show $ARRIVED at its head is a list this read did not reach rather than a tree that lost the file. Not a product finding; the folder held $(ls_count) file(s) on disk"
+  unrun_rows_flush; kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 0
+fi
 TREE_AFTER=$(tree_rows_seen tree-arr3) || TREE_AFTER=""
 shot tree-arrives
 

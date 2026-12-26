@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 684 carry a guard, 288 derived, 396 proximity (58%), and 20 of the proximity rows name the default the row does read. Of the derived rows, 48 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2099 rows below, 1743 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 342 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2102 rows below, 1746 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 342 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -245,12 +245,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BC4 | breadcrumb_rows.sh | 190 | asserting | - | - | R13 |
 | BC5 | breadcrumb_rows.sh | 225 | asserting | - | - | R13 |
 | BCPRE | breadcrumb_rows.sh | 170 | asserting | - | - | R13 |
-| BIG-CAP | bigfile_rows.sh | 646 | asserting | - | BIG_SIZE | R01a |
-| BIG-CAP-GOTO | bigfile_rows.sh | 1058 | asserting | - | KENTER (proximity; the row reads BIG_SIZE) | R01a |
-| BIG-NO-EDIT | bigfile_rows.sh | 898 | asserting | - | - | R01a |
-| BIG-SCROLL | bigfile_rows.sh | 805 | asserting | - | - | R01a |
-| BIG-SCROLL | bigfile_rows.sh | 822 | asserting | - | - | R01a |
-| BIG-SCROLL | bigfile_rows.sh | 827 | asserting | - | - | R01a |
+| BIG-CAP | bigfile_rows.sh | 656 | asserting | - | BIG_SIZE | R01a |
+| BIG-CAP-GOTO | bigfile_rows.sh | 1069 | asserting | - | KENTER (proximity; the row reads BIG_SIZE) | R01a |
+| BIG-NO-EDIT | bigfile_rows.sh | 908 | asserting | - | - | R01a |
+| BIG-SCROLL | bigfile_rows.sh | 815 | asserting | - | - | R01a |
+| BIG-SCROLL | bigfile_rows.sh | 832 | asserting | - | - | R01a |
+| BIG-SCROLL | bigfile_rows.sh | 837 | asserting | - | - | R01a |
 | BOOT | preview_scale.sh | 201 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 139 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 167 | asserting | - | BOOT_ROWS (proximity) | - |
@@ -429,13 +429,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | EF24-pre | qa_features.sh | 108 | asserting | - | - | - |
 | EF25 | qa_features.sh | 120 | asserting | - | - | - |
 | EF26 | qa_features.sh | 122 | asserting | - | - | - |
-| ENC-ROUNDTRIP | bigfile_rows.sh | 979 | asserting | - | - | F19 |
+| ENC-ROUNDTRIP | bigfile_rows.sh | 989 | asserting | - | - | F19 |
 | ENV-ADB | lib/env_precondition.inc.sh | 104 | asserting | - | - | - |
 | ENV-APP | lib/env_precondition.inc.sh | 123 | asserting | - | - | - |
 | ENV-KVM | lib/env_precondition.inc.sh | 77 | asserting | - | - | - |
 | ENV-SSHD | lib/env_precondition.inc.sh | 193 | asserting | - | - | - |
 | ERR-SHOWN | term_pane_facts.sh | 252 | asserting | - | - | F06 |
-| EXTERNAL-CHANGE | bigfile_rows.sh | 583 | asserting | - | - | R01a |
+| EXTERNAL-CHANGE | bigfile_rows.sh | 593 | asserting | - | - | R01a |
 | F01-CLEAN-START | run_f01_f22.sh | 871 | manual | - | FRESH_RC | F01 |
 | F01-CLEAN-START | run_f01_f22.sh | 873 | asserting | - | FRESH_RC (proximity) | F01 |
 | F01-CLOSETAB | run_f01_f22.sh | 908 | asserting | - | - | F01 |
@@ -562,31 +562,31 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F12-REMOTE-CRLF | run_f01_f22.sh | 1683 | asserting | - | - | F19 |
 | F12-REMOTE-END | run_f01_f22.sh | 1673 | asserting | - | - | F19 |
 | F12-REMOTE-TYPE | run_f01_f22.sh | 1679 | asserting | - | - | F19 |
-| F13-C | f13_grammar_rows.sh | 255 | asserting | - | - | F13 |
-| F13-CPP | f13_grammar_rows.sh | 256 | asserting | - | - | F13 |
-| F13-DOCKER | f13_grammar_rows.sh | 258 | asserting | - | - | F13 |
+| F13-C | f13_grammar_rows.sh | 264 | asserting | - | - | F13 |
+| F13-CPP | f13_grammar_rows.sh | 265 | asserting | - | - | F13 |
+| F13-DOCKER | f13_grammar_rows.sh | 267 | asserting | - | - | F13 |
 | F13-GIT-LIST | run_f01_f22.sh | 1688 | asserting | - | - | F12 |
-| F13-GO | f13_grammar_rows.sh | 250 | asserting | - | - | F13 |
-| F13-JSX | f13_grammar_rows.sh | 263 | asserting | - | - | F13 |
+| F13-GO | f13_grammar_rows.sh | 259 | asserting | - | - | F13 |
+| F13-JSX | f13_grammar_rows.sh | 272 | asserting | - | - | F13 |
 | F13-NOGRAMMAR | run_f01_f22.sh | 1808 | asserting | - | - | F12 |
-| F13-RB-CMT | f13_grammar_rows.sh | 297 | asserting | - | - | F13 |
-| F13-RB-CTRL | f13_grammar_rows.sh | 328 | control | comment-off.patch | CC_RUBY | F13 |
-| F13-RB-SCOPE | f13_grammar_rows.sh | 280 | asserting | - | - | F13 |
-| F13-RB-TOGGLE | f13_grammar_rows.sh | 301 | asserting | - | - | F13 |
-| F13-REAPPLY | f13_grammar_rows.sh | 409 | asserting | - | - | F13 |
-| F13-REAPPLY | f13_grammar_rows.sh | 412 | asserting | - | - | F13 |
-| F13-RS | f13_grammar_rows.sh | 257 | asserting | - | - | F13 |
-| F13-RUBY | f13_grammar_rows.sh | 259 | asserting | - | - | F13 |
-| F13-SQL | f13_grammar_rows.sh | 254 | asserting | - | - | F13 |
-| F13-TOML | f13_grammar_rows.sh | 253 | asserting | - | - | F13 |
-| F13-TS | f13_grammar_rows.sh | 251 | asserting | - | - | F13 |
-| F13-TSX | f13_grammar_rows.sh | 262 | asserting | - | - | F13 |
-| F13-YAML | f13_grammar_rows.sh | 252 | asserting | - | - | F13 |
-| F13ABSENT-CONTROL | f13_grammar_rows.sh | 368 | asserting | grammars-absent.patch | GRAMMARS_MISSING (proximity) | F13 |
-| F13ABSENT-MISSING | f13_grammar_rows.sh | 364 | asserting | grammars-absent.patch | GRAMMARS_MISSING | F13 |
-| F13BROKEN | f13_grammar_rows.sh | 344 | asserting | - | GRAMMARS_BROKEN | - |
-| F13BROKEN | f13_grammar_rows.sh | 349 | asserting | - | GRAMMARS_BROKEN (proximity) | - |
-| F13CTL | f13_grammar_rows.sh | 374 | control | grammars-absent.patch | GRAMMAR_OFF | - |
+| F13-RB-CMT | f13_grammar_rows.sh | 306 | asserting | - | - | F13 |
+| F13-RB-CTRL | f13_grammar_rows.sh | 337 | control | comment-off.patch | CC_RUBY | F13 |
+| F13-RB-SCOPE | f13_grammar_rows.sh | 289 | asserting | - | - | F13 |
+| F13-RB-TOGGLE | f13_grammar_rows.sh | 310 | asserting | - | - | F13 |
+| F13-REAPPLY | f13_grammar_rows.sh | 418 | asserting | - | - | F13 |
+| F13-REAPPLY | f13_grammar_rows.sh | 421 | asserting | - | - | F13 |
+| F13-RS | f13_grammar_rows.sh | 266 | asserting | - | - | F13 |
+| F13-RUBY | f13_grammar_rows.sh | 268 | asserting | - | - | F13 |
+| F13-SQL | f13_grammar_rows.sh | 263 | asserting | - | - | F13 |
+| F13-TOML | f13_grammar_rows.sh | 262 | asserting | - | - | F13 |
+| F13-TS | f13_grammar_rows.sh | 260 | asserting | - | - | F13 |
+| F13-TSX | f13_grammar_rows.sh | 271 | asserting | - | - | F13 |
+| F13-YAML | f13_grammar_rows.sh | 261 | asserting | - | - | F13 |
+| F13ABSENT-CONTROL | f13_grammar_rows.sh | 377 | asserting | grammars-absent.patch | GRAMMARS_MISSING (proximity) | F13 |
+| F13ABSENT-MISSING | f13_grammar_rows.sh | 373 | asserting | grammars-absent.patch | GRAMMARS_MISSING | F13 |
+| F13BROKEN | f13_grammar_rows.sh | 353 | asserting | - | GRAMMARS_BROKEN | - |
+| F13BROKEN | f13_grammar_rows.sh | 358 | asserting | - | GRAMMARS_BROKEN (proximity) | - |
+| F13CTL | f13_grammar_rows.sh | 383 | control | grammars-absent.patch | GRAMMAR_OFF | - |
 | F14-DEFINITION | run_f01_f22.sh | 1835 | manual | - | SAF_NAMED (proximity) | F14 |
 | F14-DEFINITION | run_f01_f22.sh | 1837 | asserting | - | SAF_NAMED (proximity) | F14 |
 | F14-FORMAT | run_f01_f22.sh | 1882 | manual | - | FM (proximity) | F14 |
@@ -1791,6 +1791,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SA2-OPEN | save_all_rows.sh | 118 | asserting | - | - | F19 |
 | SA2-SAVES-ALL | save_all_rows.sh | 131 | asserting | - | - | F19 |
 | SA2-SKIPS-UNTITLED | save_all_rows.sh | 145 | asserting | - | - | F19 |
+| SAVE-OWN-WRITE | bigfile_rows.sh | 1128 | asserting | - | - | F19 |
+| SAVE-OWN-WRITE | bigfile_rows.sh | 1130 | manual | - | - | F19 |
+| SAVE-OWN-WRITE | bigfile_rows.sh | 1132 | asserting | - | - | F19 |
 | SB1 | qa_touch.sh | 1217 | asserting | - | AB3R (proximity) | F03 |
 | SB1 | qa_touch.sh | 1219 | manual | - | - | F03 |
 | SB2 | qa_touch.sh | 1226 | asserting | - | SB1H | F03 |
