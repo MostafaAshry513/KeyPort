@@ -82,7 +82,7 @@ run_block() { # sets RC and leaves $tmp/aggregate.md
   # member's population cell - which is what happened when the two instrument verdicts landed: case 3 went red, because
   # two complete members exited 1 over a verdict this fixture never set. This test's subject is the POP cell.
   # host_gate_selftest.sh drives all three branches, in both directions and with each value absent.
-  ( cd "$tmp" && BUILD_RUN=42 POST=green POSTRESULT=success HOST=success SELFTEST=success CANDIDATE=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
+  ( cd "$tmp" && BUILD_RUN=42 POST=green POSTRESULT=success HOST=success SELFTEST=success CANDIDATE=success ENVREADS=success GATESTATIC=success ENTRYCOMMIT=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
   RC=$?
 }
 # THE POP CELL IS WHAT THE PATCH ADDED, SO ITS ABSENCE IS A FINDING ABOUT THE ROW, NOT A REASON TO STOP. On the block

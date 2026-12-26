@@ -95,6 +95,15 @@ jobs:
       # (rotate_rows.sh, run 49116567116: tapt, alive, res and a rotation rule). helper_defs_check.py already stated this rule
       # and was wired into apply_patch.sh only, so a script landing by any other path was never checked. It is static and takes
       # a couple of seconds; here it runs on every gate, whatever path the tree arrived by.
+  gate-static:
+    # THE FIVE CHECKS THAT DO NOT NEED THE ENTRIES. They lived in gate-entry, below the step that reads the entries,
+    # so every run with a stale entry skipped them - and a skipped check reads like a passing one. None of these five
+    # reads gate_entry.json: they read the scripts, the index and the workflow graph, so nothing they depend on can
+    # fail before them. No `needs:` on purpose, the same rule host-checks and env-reads follow.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
       - name: Every helper a QA script calls is defined in it or in its closure
         run: |
           python3 tools/qa/helper_defs_check.py --self-test
@@ -143,7 +152,6 @@ jobs:
       # every environment variable a python check this workflow invokes reads has to be mapped in the step that invokes
       # it, and the check names the variable, the script, the step and the job when one is not. It reads the workflow
       # files themselves, so it needs no network and no runner of its own.
-
   # THE APK IS THE COMMIT THIS GATE RUNS. Run 47963927077 on main 2d8989a pulled APK build 47912355394, whose
   # head_sha is 5d10b5b, eighteen commits behind: the scripts came from 2d8989a and the product from 5d10b5b, and
   # every row in that table carried a build id that was not the tree it claimed. A results file whose build does not
@@ -803,7 +811,11 @@ jobs:
     # read, and a name there with no artifact prints "results.md missing" and reds every run - the permanent red this
     # post-condition exists to remove. The edge alone decides nothing under if: always(), so the verdict is read from
     # its result AND its exit code in the POST block below.
-    needs: [build-guard, rows, apk-static, host-checks, self-tests-can-fail, one-candidate-or-refusal, gate-entry-post]
+    # EVERY JOB THAT DECIDES SOMETHING IS IN needs:, AND THE LIST IS THE VERDICT. A job in the graph but not here runs,
+    # reports, and changes nothing - which is the same defect as a step skipped by an earlier failure, one level up and
+    # quieter, because the job shows green in the table while the run's verdict never read it.
+    needs: [build-guard, rows, apk-static, host-checks, self-tests-can-fail, one-candidate-or-refusal, gate-entry-post,
+            env-reads, gate-static, gate-entry-commit]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -838,6 +850,9 @@ jobs:
           HOST: ${{ needs.host-checks.result }}
           SELFTEST: ${{ needs.self-tests-can-fail.result }}
           CANDIDATE: ${{ needs.one-candidate-or-refusal.result }}
+          ENVREADS: ${{ needs.env-reads.result }}
+          GATESTATIC: ${{ needs.gate-static.result }}
+          ENTRYCOMMIT: ${{ needs.gate-entry-commit.result }}
           # POST IS THE VERDICT TOKEN AND POSTRESULT IS THE JOB RESULT; neither is trusted alone, and the two are
           # compared below. THE UNTESTED LEG IS THIS ONE: whether Actions populates a failed job's outputs is a reading
           # of the docs that no run has exercised yet. If it does not, POST arrives empty and the "" arm prints "the
@@ -985,6 +1000,23 @@ jobs:
           # THE INSTRUMENT'S OWN TWO VERDICTS, each its own token so a red says which one. A suite whose self-tests cannot
           # fail, or a reader that picks one of two files without saying so, produces green tables nobody can trust - and
           # both are invisible in a row table, which is why they are jobs rather than comments.
+          # THE JOBS THAT WERE IN THE GRAPH AND NOT IN THE VERDICT. env-reads and gate-static carry checks that decide
+          # something (can every check read its environment; do the helper closure, the palette targets, the mutation
+          # redcheck and the generated index hold) and neither was in needs: - so a red there left the run green. Three
+          # states, and the third is the one that used to pass by accident: missing is a job that never ran or was
+          # cancelled before it reported, and it is red here, because a gate cannot be green on a leg it never read.
+          # gate-entry-commit is in the same list for the same reason: if it fails, the record this run re-certified did
+          # not leave the runner, and that is precisely the failure the job exists to end - a green table whose entries
+          # never moved.
+          for pair in "env-reads:${ENVREADS:-}" "gate-static:${GATESTATIC:-}" "gate-entry-commit:${ENTRYCOMMIT:-}"; do
+            name=${pair%%:*}; res=${pair#*:}
+            case "$res" in
+              success) POPSUM="$POPSUM $name:ok" ;;
+              "") POPSUM="$POPSUM $name:missing"; BAD=1; printf '\n%s: the job reported nothing at all - it did not run, or the aggregate no longer needs it. A job in the graph is not a job that decides, and silence is not a pass.\n\n' "$name" >> $out ;;
+              cancelled) POPSUM="$POPSUM $name:not-judged"; BAD=1; printf '\n%s: not judged - the job was cancelled before it reported. Neither a red nor a pass, and a gate with an unjudged leg is not green.\n\n' "$name" >> $out ;;
+              *) POPSUM="$POPSUM $name:failed"; BAD=1; printf '\n%s: %s - the checks in that job did not pass on this tree; the rows above can all be OK and the gate is still red\n\n' "$name" "$res" >> $out ;;
+            esac
+          done
           case "${SELFTEST:-}" in
             success) POPSUM="$POPSUM self-tests-can-fail:ok" ;;
             cancelled) POPSUM="$POPSUM self-tests-can-fail:not-judged"; BAD=1; printf '\nSELF-TESTS-CAN-FAIL: not judged - the walk was cancelled before it reported, so nothing here says whether this tree can be made to fail. Neither a red nor a pass.\n\n' >> $out ;;
