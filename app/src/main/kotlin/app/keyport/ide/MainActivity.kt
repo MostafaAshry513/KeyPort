@@ -493,7 +493,16 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var inputPrompt = ""
     private var inputAction: (String) -> Unit = {}
     private var remoteAll: List<String> = emptyList()
-    private var autosave by mutableStateOf(false)
+    /**
+     * THE AUTOSAVE MODE, NOT A BOOLEAN. settings.json has been able to say `"autosave": "afterDelay"` with an
+     * `autosaveDelayMs` beside it since F17, and the activity kept one boolean and used it in exactly one place - the
+     * save on leaving the foreground - so the delay was a setting with no reader. [AutoSave] holds the rule and
+     * [autoSaveSoon] the timer; [autosave] stays the question the rest of the file asks, "does any mode save at all".
+     */
+    private var autosaveMode by mutableStateOf(AutosaveMode.OFF)
+    /** The delay the AFTER_DELAY mode uses, mirroring settings.json's autosaveDelayMs and clamped by [AutoSave]. */
+    private var autosaveDelayMs = 1000
+    private val autosave get() = autosaveMode != AutosaveMode.OFF
     private val remoteFs by lazy { RemoteFs(vault) }
     private var remoteList: List<RemoteEntry> = emptyList()
     private var palMode by mutableStateOf(PalMode.FILES)
@@ -558,7 +567,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Remote: Pair Devices (room code)", "") { toggleLinkPairing() },
         Cmd("Remote: Linked Devices (view / access / kick)", "") { showLinkedDevices() },
         Cmd("Remote: Link Self-Test", "") { linkSelfTest() },
-        Cmd("File: Toggle Auto Save (on focus loss)", "") { autosave = !autosave; prefs.edit().putBoolean("autosave", autosave).apply(); toast("Auto save " + (if (autosave) "on" else "off")) },
+        Cmd("File: Toggle Auto Save (on focus loss)", "") { setAutoSaveMode(if (autosave) AutosaveMode.OFF else AutosaveMode.ON_FOCUS_CHANGE) },
+        // THE SECOND ENTRY POINT IS A SEPARATE COMMAND ON PURPOSE: the one above is the toggle the QA row EF18 drives and
+        // reads settings.json's onFocusChange from, so it keeps meaning what it meant. This one turns the delay on and
+        // off, and the palette is how a phone reaches it without a keyboard.
+        Cmd("File: Toggle Auto Save (after a delay)", "") { setAutoSaveMode(if (autosaveMode == AutosaveMode.AFTER_DELAY) AutosaveMode.OFF else AutosaveMode.AFTER_DELAY) },
         Cmd("Python: Hover Docs at Cursor (pylsp)", "Alt+H") { hoverAtCursor() },
         Cmd("Markdown: Preview", "Ctrl+Shift+V") { showPreview() },
         Cmd("Python: Go to Definition", "F12") { lspDefinition() },
@@ -1850,7 +1863,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         android.util.Log.i("KeyPort", "key-log=all")
         // One focus owner: Android view focus follows `focus`, and tapping a pane moves `focus` to it.
         FocusSync.install(window.decorView, { focus == Focus.EDITOR || focus == Focus.TERMINAL }) { t -> focus = if (t) Focus.TERMINAL else Focus.EDITOR }
-        autosave = prefs.getBoolean("autosave", false)
+        // THE MODE, WITH THE OLD BOOLEAN AS THE FALLBACK. A phone that ran a build before this one has "autosave" true
+        // and no mode stored, and that build's only autosave was the one on leaving the foreground: reading it as
+        // ON_FOCUS_CHANGE is what it did, not a guess about what the user meant.
+        autosaveMode = AutosaveMode.parse(prefs.getString("autosaveMode", null))
+            ?: if (prefs.getBoolean("autosave", false)) AutosaveMode.ON_FOCUS_CHANGE else AutosaveMode.OFF
+        autosaveDelayMs = prefs.getInt("autosaveDelayMs", 1000)
+        // THE EDIT HOOK IS INSTALLED HERE, ONCE. Every insert and delete in every tab reports through it, and the timer
+        // is armed only when the mode wants one, so a build with autosave off pays one null check per keystroke.
+        Doc.onEdited = { d -> autoSaveSoon(d) }
         tabSize = prefs.getInt("tab", 4)
         IndentStyle.tabSize = tabSize; IndentStyle.insertSpaces = prefs.getBoolean("insertSpaces", true); insertSpacesUi = IndentStyle.insertSpaces
         fontSize = prefs.getFloat("font", 14f)
@@ -5341,7 +5362,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
 
     private fun settingsFromPrefs(): Settings = Settings(
         fontSize = fontSize, tabSize = tabSize, insertSpaces = IndentStyle.insertSpaces, theme = themeName, wordWrap = wrap,
-        autosave = if (autosave) AutosaveMode.ON_FOCUS_CHANGE else AutosaveMode.OFF,
+        autosave = autosaveMode, autosaveDelayMs = autosaveDelayMs,
         linkAccess = linkAccessDefault, showWelcome = showWelcomeOn,
     )
 
@@ -5357,14 +5378,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun applySettings(s: Settings) {
         fontSize = s.fontSize; tabSize = s.tabSize; wrap = s.wordWrap
         IndentStyle.tabSize = s.tabSize; IndentStyle.insertSpaces = s.insertSpaces; insertSpacesUi = s.insertSpaces
-        autosave = s.autosave != AutosaveMode.OFF
+        autosaveMode = s.autosave
+        autosaveDelayMs = s.autosaveDelayMs
         linkAccessDefault = s.linkAccess
         showWelcomeOn = s.showWelcome
         renamePreviewOn = s.renamePreview
         // renamePreview GOES INTO PREFS WITH THE REST, or the flag is memory only: startup reads it from prefs
         // (onCreate), and nothing else ever writes it, so a settings.json that set it true applied until the next launch and
         // then silently reverted. Found while writing the device reading for the preview, before the reading ran.
-        prefs.edit().putBoolean("showWelcome", s.showWelcome).putBoolean("renamePreview", s.renamePreview).putFloat("font", fontSize).putInt("tab", tabSize).putBoolean("insertSpaces", s.insertSpaces).putBoolean("autosave", autosave).putBoolean("wrap", wrap).putString("linkAccess", linkAccessDefault).apply()
+        prefs.edit().putBoolean("showWelcome", s.showWelcome).putBoolean("renamePreview", s.renamePreview).putFloat("font", fontSize).putInt("tab", tabSize).putBoolean("insertSpaces", s.insertSpaces).putString("autosaveMode", autosaveMode.id).putInt("autosaveDelayMs", autosaveDelayMs).putBoolean("autosave", autosave).putBoolean("wrap", wrap).putString("linkAccess", linkAccessDefault).apply()
         listOf(ed1, ed2).forEach { it?.setTextSize(fontSize); it?.tabWidth = tabSize; it?.setWordwrap(wrap, true, true) }
         if (s.theme != themeName && s.theme in Syntax.themes) {
             themeName = s.theme
@@ -7837,6 +7859,70 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (wasActive in docs.indices) active = wasActive
         skipped.forEach { android.util.Log.i("KeyPort", "save-all: skipped a tab, ${SaveAll.reason(it)}") }
         toast(SaveAll.summary(saving, skipped))
+    }
+
+    /**
+     * AUTOSAVE AFTER A DELAY: one write, [autosaveDelayMs] after the last keystroke in a tab.
+     *
+     * WHY IT IS A TIMER AND NOT A SAVE PER EDIT. A write per keystroke would hammer the provider and put a truncated
+     * file on disk between every pair of letters; the deadline moves with each edit ([AutoSave.deadline]), so a typed
+     * word is one write at the end of it. One pending Runnable per tab, and a second edit cancels and re-arms it.
+     *
+     * IT WRITES THROUGH `write(..., auto = true)`, THE SAME CALL Ctrl+S MAKES. That is what keeps the promise the save
+     * guard exists for: `write` asks [ExternalChange] whether the file still holds the bytes this tab last saw or wrote,
+     * and a file changed on disk under the waiting tab is refused, said on the status line once per episode
+     * (`save.autorefused`), left dirty with its text intact, and armed so the next Ctrl+S overwrites deliberately. A
+     * delayed save therefore cannot be the thing that silently overwrites an edit made elsewhere - which is the whole
+     * risk a save nobody asked for introduces.
+     */
+    private val autoSaveAt = java.util.concurrent.ConcurrentHashMap<Doc, Long>()
+    private val autoSavePending = java.util.concurrent.ConcurrentHashMap<Doc, Runnable>()
+
+    private fun setAutoSaveMode(m: AutosaveMode) {
+        autosaveMode = m
+        prefs.edit().putString("autosaveMode", m.id).putBoolean("autosave", autosave).apply()
+        toast(when (m) {
+            AutosaveMode.OFF -> "Auto save off"
+            AutosaveMode.AFTER_DELAY -> "Auto save ${AutoSave.delayFor(m, autosaveDelayMs)} ms after the last edit"
+            AutosaveMode.ON_FOCUS_CHANGE -> "Auto save when the app goes to the background"
+        })
+        android.util.Log.i("KeyPort", "autosave.mode mode=" + m.id + " delay=" + AutoSave.delayFor(m, autosaveDelayMs))
+    }
+
+    private fun autoSaveSoon(d: Doc) {
+        val delay = AutoSave.delayFor(autosaveMode, autosaveDelayMs)
+        if (delay <= 0) return
+        autoSaveAt[d] = android.os.SystemClock.uptimeMillis()
+        autoSavePending.remove(d)?.let { handler.removeCallbacks(it) }
+        val r = Runnable { autoSaveFire(d) }
+        autoSavePending[d] = r
+        handler.postDelayed(r, delay.toLong())
+    }
+
+    private fun autoSaveFire(d: Doc) {
+        autoSavePending.remove(d)
+        val at = autoSaveAt[d] ?: return
+        // THE MODE IS READ WHEN THE TIMER FIRES, NOT WHEN IT WAS ARMED. Turning autosave off cancels the pending write by
+        // this line rather than by hunting down every armed Runnable, and a settings.json that changed the mode under a
+        // waiting tab takes effect on the next edit.
+        if (AutoSave.delayFor(autosaveMode, autosaveDelayMs) <= 0) { autoSaveAt.remove(d); return }
+        // A LATE TIMER STILL SAVES, AN EARLY ONE DOES NOT. The deadline is checked against the edit the tab last made
+        // rather than trusted from the timer, so a fire that arrives after another edit re-armed the tab does nothing
+        // and the write happens on the timer that edit armed.
+        if (!AutoSave.due(at, android.os.SystemClock.uptimeMillis(), autosaveDelayMs)) return
+        autoSaveAt.remove(d)
+        if (!docs.contains(d)) return
+        if (!AutoSave.eligible(d.dirty, d.uri != null, !d.noWrite, d.isSettings || d.isKeys || d.isTasks)) {
+            // A DECLINE IS NOT A SILENT NO-OP: the tab was edited, a timer was armed for it, and nothing was written.
+            // The reason is one of these four, and a row that reads no write can tell which without a second run.
+            android.util.Log.i("KeyPort", "autosave.skip doc='" + d.name + "' dirty=" + d.dirty + " file=" + (d.uri != null) +
+                " writable=" + !d.noWrite + " ownPath=" + (d.isSettings || d.isKeys || d.isTasks))
+            return
+        }
+        // ONE LINE, SO A ROW CAN TELL A TIMER THAT NEVER FIRED FROM A WRITE THAT WAS ASKED FOR: the guard's refusal and
+        // the save's own begin/ok/refused lines follow this one.
+        android.util.Log.i("KeyPort", "autosave.delay doc='" + d.name + "' delay=" + AutoSave.delayFor(autosaveMode, autosaveDelayMs) + " dirty=" + d.dirty)
+        write(d, sync = false, auto = true)
     }
 
     private fun save(saveAs: Boolean) {

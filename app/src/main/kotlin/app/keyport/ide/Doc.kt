@@ -115,12 +115,22 @@ class Doc(uri: Uri?, name: String, text: String) {
             override fun afterInsert(
                 content: Content, startLine: Int, startColumn: Int,
                 endLine: Int, endColumn: Int, insertedContent: CharSequence,
-            ) { if (isWelcome) { isWelcome = false; this@Doc.name = "untitled.txt" }; dirty = true; closeArmed = false; edits++ }
+            ) { if (isWelcome) { isWelcome = false; this@Doc.name = "untitled.txt" }; dirty = true; closeArmed = false; edits++; onEdited?.invoke(this@Doc) }
             override fun afterDelete(
                 content: Content, startLine: Int, startColumn: Int,
                 endLine: Int, endColumn: Int, deletedContent: CharSequence,
-            ) { if (isWelcome) { isWelcome = false; this@Doc.name = "untitled.txt" }; dirty = true; closeArmed = false; edits++ }
+            ) { if (isWelcome) { isWelcome = false; this@Doc.name = "untitled.txt" }; dirty = true; closeArmed = false; edits++; onEdited?.invoke(this@Doc) }
         })
+    }
+
+    companion object {
+        /**
+         * Called after any insert or delete, on the thread that made it, for every tab. The host arms its autosave
+         * timer from here, so a Doc needs no knowledge of autosave and the editor needs no second listener. Null in
+         * every context that has no timer to arm (the JVM tests build Docs without one), and one null check per
+         * keystroke when it is set.
+         */
+        @Volatile var onEdited: ((Doc) -> Unit)? = null
     }
 
     val scope: String? get() = if (light || readOnly) null else Syntax.scopeFor(name)
