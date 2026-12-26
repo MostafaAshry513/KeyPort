@@ -5839,7 +5839,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             val selfKey = fileKey(docOwningLocation(uri)?.uri?.toString() ?: uri)
             val here = resolved.filter { fileKey(it.uri) == selfKey }
             val there = resolved.filter { fileKey(it.uri) != selfKey }
-            val files = 1 + there.map { fileKey(it.uri) }.distinct().size
+            // THE COUNT IS THE FILES THE ANSWER NAMES, NOT "THE OPEN DOCUMENT PLUS THE OTHERS": a name used only in
+            // another file answered one location in two files, because the open document was counted without having a
+            // site. RefFiles holds the rule and a JVM test holds the rule.
+            val files = RefFiles.count(resolved.map { fileKey(it.uri) })
             val copies = resolved.count { it.serverCopy }
             // EVERY ROW NAMES ITS FILE, THE OPEN DOCUMENT INCLUDED. This list used to print a bare "line:column" for a
             // location inside the document being searched and a file name only for the others, so four references in two

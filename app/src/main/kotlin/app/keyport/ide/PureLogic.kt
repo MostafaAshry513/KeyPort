@@ -216,6 +216,18 @@ object RefRows {
  * A server that sends no version is not behind: null is "not stated", and guessing staleness from silence would put a
  * warning on every push from every server that omits the field.
  */
+/**
+ * THE FILES A REFERENCES ANSWER NAMES.
+ *
+ * The count used to be "the open document, plus every other file", which is right only while the open document has a
+ * location of its own: a name used only in another file answered "1 location in 2 files" - the file it is not in, plus
+ * the one it is. Every resolved site carries the key of the file it is in, so the count is the distinct set of those
+ * keys, and the open document is in that set exactly when one of its own sites is.
+ */
+object RefFiles {
+    fun count(fileKeys: List<String>): Int = fileKeys.toSet().size
+}
+
 object LspFreshness {
     fun behind(published: Int?, sent: Int?): Boolean =
         published != null && sent != null && published < sent

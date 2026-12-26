@@ -139,7 +139,7 @@ selftest() {
   local L_OK='I/KeyPortLsp( 4242): op=refs result=ok caret0=6:5 word=greet uri=file:///x/app.py detail=n=4 files=2'
   # THE IMPORT IS THE FOURTH PLACE, and an answer that drops it is a real failure this case keeps able to red.
   local L_NOIMPORT='I/KeyPortLsp( 4242): op=refs result=ok caret0=6:5 word=greet uri=file:///x/app.py detail=n=3 files=2'
-  local L_EMPTY='I/KeyPortLsp( 4242): op=refs result=empty caret0=3:1 word=- uri=file:///x/app.py detail=n=0 files=1'
+  local L_EMPTY='I/KeyPortLsp( 4242): op=refs result=empty caret0=3:1 word=- uri=file:///x/app.py detail=n=0 files=0'
   local L_SAME='I/KeyPortLsp( 4242): op=refs result=ok caret0=12:5 word=helper uri=file:///x/app.py detail=n=3 files=1'
   local L_COPY='I/KeyPortLsp( 4242): op=refs result=ok caret0=6:5 word=greet uri=file:///x/app.py detail=n=4 files=2 copies=1'
   local L_ERR='I/KeyPortLsp( 4242): op=refs result=error caret0=6:5 word=greet uri=file:///x/app.py detail=timeout after 15000 ms'
