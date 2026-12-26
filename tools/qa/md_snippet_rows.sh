@@ -398,4 +398,184 @@ else
   fi
 fi
 
+# --- MD-SNIPPET-PACKS, MD-SNIPPET-EXT and MD-SNIPPET-PACKS-POPUP: WHICH LANGUAGES HAVE A PACK AT ALL ---------------
+# THE DEFECT THESE MEASURE IS SILENCE. canonicalLanguage passed any alias it did not recognise straight through, so an
+# extension the editor colours resolved to a language with no pack, the popup opened with nothing in it, and nothing in
+# the app said so. Four languages had no pack at all (ruby, html, css, xml) and seventeen extensions resolved to none
+# (.pyi .pxd .pyx .mts .cts .c++ .hh .hxx .h++ .ino .htm .svg .ini .cfg .conf .service .env). The JVM test asserts a copy
+# of Syntax.kt's extension map, because Syntax.kt imports sora and android and cannot compile in that harness - so a new
+# extension there is INVISIBLE to it, and these rows are the only thing that sees the editor's real table.
+#
+# WHICH LANGUAGE NAMES ARE OBSERVED AND WHICH ARE THE MAP'S. None of them were seen by the author of this script: it was
+# written off the tree, not run. The expected name in each table comes from Syntax.languageName's map, and it is NOT
+# asserted - a mismatch is recorded in the cell as "said 'X' (map says 'Y')" rather than reding, because an expectation
+# taken from a map that is then read as the app's fault is a row defect wearing a product defect's clothes. What IS
+# asserted is the body that lands in the buffer: a snippet only commits if a pack fired, and a pack only fires for a
+# language, so the commit is the claim and the name is the record.
+#
+# EVERY ROW NAMES THE LANGUAGE IT ACTUALLY GOT, NOT THE ONE IT ASKED FOR. The status line is read from the dump before any
+# key is pressed, and a language that is not the expected one is reported as WRONG FILE by name - the shape MD-SNIPPET-WORD
+# already uses. A popup that appeared for another language would otherwise make these rows green while measuring something
+# else.
+#
+# MD-SNIPPET-CONTROL (ctrl.zzz, no grammar and no pack) is what gives all three meaning and it still holds: no extension
+# maps to .zzz, so its language has no pack whether or not these four exist.
+PACK_DIR=/sdcard/Documents/kpproj
+# file<TAB>the language the status line must read<TAB>prefix to type<TAB>the text that must land in the buffer
+PACK_TABLE='probe.rb	Ruby	def	def name()
+probe.html	HTML	html5	<!DOCTYPE html>
+probe.css	CSS	rule	selector {
+probe.xml	XML	decl	<?xml version="1.0"'
+# ONE ID FOR ALL FOUR BY DESIGN (MD-SNIPPET-PACKS): it is one table and one measurement shape, and the clause names the
+# four languages so a missing one is visible in the cell rather than inferred from a count.
+PACK_TOTAL=0; PACK_GOOD=0; PACK_BAD=""; PACK_EV=""
+while IFS=$'\t' read -r pf pl pp pfr; do
+  [ -n "$pf" ] || continue
+  PACK_TOTAL=$((PACK_TOTAL+1))
+  printf 'probe\n' > "$OUT/$pf"
+  adb push "$OUT/$pf" "$PACK_DIR/$pf" >/dev/null 2>&1
+  if ! open_fixture "^$pf\$" 'probe'; then
+    PACK_BAD="$PACK_BAD $pf(never opened)"
+    PACK_EV="$PACK_EV $pf:not-open;"
+    continue
+  fi
+  key enter; txt "$pp"; sleep 1; shot "pack-$pf-before"
+  # A DUMP THAT WAS NOT TAKEN IS NOT A PRODUCT FINDING. grep on a file that was never written answers "no match", which
+  # would read as the app not committing; the read's own status is what separates the two.
+  if ! dump "pack-$pf-before" >/dev/null; then
+    PACK_BAD="$PACK_BAD $pf(no read: $(dump_reason))"; PACK_EV="$PACK_EV $pf:no-read;"; continue
+  fi
+  LANG_P=$(editor_lang "pack-$pf-before")
+  case "$LANG_P" in
+    ""|Plain*|plain*)
+      PACK_BAD="$PACK_BAD $pf(status line reads '$LANG_P': no grammar resolved, so this is not a $pl file)"
+      PACK_EV="$PACK_EV $pf:lang='$LANG_P';"; continue ;;
+  esac
+  ctrl space; sleep 1; key enter; sleep 1
+  shot "pack-$pf"
+  if ! dump "pack-$pf" >/dev/null; then
+    PACK_BAD="$PACK_BAD $pf(no read after the press: $(dump_reason))"; PACK_EV="$PACK_EV $pf:no-read-after;"; continue
+  fi
+  if grep -qF -- "$pfr" "$OUT/pack-$pf.xml"; then
+    PACK_GOOD=$((PACK_GOOD+1)); PACK_EV="$PACK_EV $pf:said '$LANG_P' (map: '$pl') committed;"
+  else
+    PACK_BAD="$PACK_BAD $pf(no '$pfr' in the buffer)"
+    PACK_EV="$PACK_EV $pf:said '$LANG_P' no-commit;"
+  fi
+done <<PACKS
+$PACK_TABLE
+PACKS
+if [ "$PACK_GOOD" = "$PACK_TOTAL" ] && [ "$PACK_TOTAL" -gt 0 ]; then
+  res MD-SNIPPET-PACKS "a file in each of the four languages that had no pack commits that language's snippet: ruby, html, css and xml, each read back from the editor's own text after prefix, Ctrl+Space and Enter, with the status line's language checked first ($PACK_GOOD of $PACK_TOTAL)" 1 "each language named:${PACK_EV} see pack-probe.rb.png pack-probe.html.png pack-probe.css.png pack-probe.xml.png"
+elif [ -z "$PACK_BAD" ]; then
+  resn MD-SNIPPET-PACKS "a file in each of the four languages that had no pack commits that language's snippet" "the table ran no cases, so nothing was measured"
+else
+  res MD-SNIPPET-PACKS "a file in each of the four languages that had no pack commits that language's snippet: ruby, html, css and xml" 0 "failed:$PACK_BAD - each name says whether the file never opened, the status line named another language, or the body did not land.${PACK_EV}"
+fi
+
+# THE SEVENTEEN EXTENSIONS THAT RESOLVED TO A LANGUAGE WITH NO PACK. The claim is narrower than the row above: the
+# extension resolves to a language that HAS a pack, so this reads the status line's language and then the committed body.
+# The language the editor names is not always the pack's name - .mts is "TypeScript" and takes the JavaScript pack, .ino is
+# "C++" and takes the C one - and that is the point of asserting both.
+EXT_TABLE='pyi	Python	def	def name(
+pxd	Python	def	def name(
+pyx	Python	def	def name(
+mts	TypeScript	fn	function name(
+cts	TypeScript	fn	function name(
+c++	C++	inc	#include <stdio.h>
+hh	C++	inc	#include <stdio.h>
+hxx	C++	inc	#include <stdio.h>
+h++	C++	inc	#include <stdio.h>
+ino	C++	inc	#include <stdio.h>
+htm	HTML	html5	<!DOCTYPE html>
+svg	XML	decl	<?xml version="1.0"
+ini	TOML	table	[table]
+cfg	TOML	table	[table]
+conf	TOML	table	[table]
+service	TOML	table	[table]
+env	Shell	sh	#!/bin/sh'
+EXT_TOTAL=0; EXT_GOOD=0; EXT_BAD=""; EXT_EV=""
+while IFS=$'\t' read -r xe xl xp xfr; do
+  [ -n "$xe" ] || continue
+  EXT_TOTAL=$((EXT_TOTAL+1))
+  xf="probe.$xe"
+  printf 'probe\n' > "$OUT/$xf"
+  adb push "$OUT/$xf" "$PACK_DIR/$xf" >/dev/null 2>&1
+  if ! open_fixture "^probe\\.$xe\$" 'probe'; then
+    EXT_BAD="$EXT_BAD .$xe(never opened)"; EXT_EV="$EXT_EV .$xe:not-open;"; continue
+  fi
+  key enter; txt "$xp"; sleep 1; shot "ext-$xe-before"
+  if ! dump "ext-$xe-before" >/dev/null; then
+    EXT_BAD="$EXT_BAD .$xe(no read: $(dump_reason))"; EXT_EV="$EXT_EV .$xe:no-read;"; continue
+  fi
+  LANG_X=$(editor_lang "ext-$xe-before")
+  case "$LANG_X" in
+    ""|Plain*|plain*)
+      EXT_BAD="$EXT_BAD .$xe(status line reads '$LANG_X': the extension resolved to no grammar at all)"
+      EXT_EV="$EXT_EV .$xe:lang='$LANG_X';"; continue ;;
+  esac
+  ctrl space; sleep 1; key enter; sleep 1
+  shot "ext-$xe"
+  if ! dump "ext-$xe" >/dev/null; then
+    EXT_BAD="$EXT_BAD .$xe(no read after the press: $(dump_reason))"; EXT_EV="$EXT_EV .$xe:no-read-after;"; continue
+  fi
+  if grep -qF -- "$xfr" "$OUT/ext-$xe.xml"; then
+    EXT_GOOD=$((EXT_GOOD+1)); EXT_EV="$EXT_EV .$xe:said '$LANG_X' (map: '$xl') committed;"
+  else
+    EXT_BAD="$EXT_BAD .$xe(no '$xfr' in the buffer)"; EXT_EV="$EXT_EV .$xe:said '$LANG_X' no-commit;"
+  fi
+done <<EXTS
+$EXT_TABLE
+EXTS
+if [ "$EXT_GOOD" = "$EXT_TOTAL" ] && [ "$EXT_TOTAL" -gt 0 ]; then
+  res MD-SNIPPET-EXT "an extension that had no pack resolves to a language that HAS one: .pyi .pxd .pyx .mts .cts .c++ .hh .hxx .h++ .ino .htm .svg .ini .cfg .conf .service .env, each file opened, its status line read, and that language's snippet committed ($EXT_GOOD of $EXT_TOTAL)" 1 "each extension named:${EXT_EV}"
+elif [ -z "$EXT_BAD" ]; then
+  resn MD-SNIPPET-EXT "an extension that had no pack resolves to a language that has one" "the table ran no cases, so nothing was measured"
+else
+  res MD-SNIPPET-EXT "an extension that had no pack resolves to a language that has one: .pyi .pxd .pyx .mts .cts .c++ .hh .hxx .h++ .ino .htm .svg .ini .cfg .conf .service .env" 0 "failed:$EXT_BAD - each name says whether the file never opened, the status line named another language, or the body did not land.${EXT_EV}"
+fi
+
+# --- MD-SNIPPET-PACKS-POPUP: the popup itself, in a .rb file ---------------------------------------------------------
+# A DIFFERENT MEASUREMENT FROM THE ROW ABOVE, and it exists for a reason the JVM test cannot cover: that test asserts a copy
+# of Syntax.kt's extension map, so an extension added to the real table is invisible to it. This row opens a .rb, reads the
+# status line first (a popup that appeared for another language would otherwise be green while measuring something else),
+# types the pack's prefix, presses Ctrl+Space, and requires a DRAWN window with a member count above zero.
+printf 'probe\n' > "$OUT/probe.rb"
+adb push "$OUT/probe.rb" "$PACK_DIR/probe.rb" >/dev/null 2>&1
+if ! open_fixture '^probe\.rb$' 'probe'; then
+  resn MD-SNIPPET-PACKS-POPUP "a .rb file resolves to Ruby and its popup offers the pack's members" "probe.rb could not be opened, so the popup was never asked for. Not a product finding"
+else
+  key enter; txt "def"; sleep 1; shot md-rb-before; texts md-rb-before >/dev/null
+  LANG_RB=$(editor_lang md-rb-before)
+  if [ "$LANG_RB" != "Ruby" ]; then
+    # THE CLAUSE CARRIES BOTH HALVES IT CAN REFUTE, so a red here says which one failed: that a .rb file resolves to
+    # Ruby, or that its popup offers the pack. A plain-text status line is the strongest form of the first finding - it
+    # means the grammar table lost .rb - and it is named as that rather than as "another language".
+    case "$LANG_RB" in
+      ""|Plain*|plain*) RB_WHY="the status line reads '$LANG_RB': .rb resolved to NO grammar, which is the strongest form of this finding - the editor's own extension table has lost it" ;;
+      *) RB_WHY="the status line reads '$LANG_RB' where the claim is Ruby, so the popup below would not be ruby's" ;;
+    esac
+    res MD-SNIPPET-PACKS-POPUP "a .rb file resolves to Ruby and its popup offers the pack's members" 0 "WRONG FILE: $RB_WHY"
+  else
+    MKR=$(log_mark); ctrl space; sleep 1
+    RB_DRAWN=$(popup_drawn_since "$MKR" 8) || true
+    shot md-rb-popup
+    RB_ITEMS=$(popup_items_since "$MKR"); RB_LINE=$(popup_line_since "$MKR")
+    key esc; sleep 1; shot md-rb-after
+    RB_HIDE=$(popup_was_showing_since "$MKR")
+    ART_RB=$(artifact_state md-rb-before.png md-rb-popup.png md-rb-after.png)
+    RB_OK=0; { [ -n "$RB_DRAWN" ] || [ -n "$RB_HIDE" ]; } && RB_OK=1
+    if [ -z "$RB_ITEMS" ]; then
+      # AN UNREAD COUNT IS NOT AN EMPTY POPUP. The item count comes from the app's own placement line; if that line was
+      # not there the row has nothing to judge, and reporting it as "offered nothing" would accuse the product of the
+      # instrument's silence.
+      resn MD-SNIPPET-PACKS-POPUP "a .rb file resolves to Ruby and its popup offers the pack's members" "the item count could not be read from the app's own placement line ('${RB_LINE:-no line}'), so an empty popup and an unread count cannot be told apart. The drawn window was '${RB_DRAWN:-nothing}'. Not a product finding"
+    elif [ "$RB_OK" = 1 ] && [ "$RB_ITEMS" -gt 0 ]; then
+      res MD-SNIPPET-PACKS-POPUP "a .rb file resolves to Ruby and its popup offers the pack's members: in probe.rb (status line '$LANG_RB') the prefix 'def' plus Ctrl+Space gives a window on screen (${RB_DRAWN:-no placement line}${RB_HIDE:+ / '$RB_HIDE'}) carrying ${RB_ITEMS} item(s)" 1 "see md-rb-before.png md-rb-popup.png md-rb-after.png; $ART_RB; file: $LANG_RB; items: ${RB_ITEMS:-none}; line: ${RB_LINE:-none}"
+    else
+      res MD-SNIPPET-PACKS-POPUP "a .rb file resolves to Ruby and its popup offers the pack's members: in probe.rb (status line '$LANG_RB') the prefix 'def' plus Ctrl+Space" 0 "no drawn window with items: '${RB_DRAWN:-no placement line}${RB_HIDE:+ / '$RB_HIDE'}' (items=${RB_ITEMS:-none}, '${RB_LINE:-no line}'). The pack exists in the buffer path (MD-SNIPPET-PACKS), so a popup that does not offer it is the finding. $ART_RB"
+    fi
+  fi
+fi
+
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
