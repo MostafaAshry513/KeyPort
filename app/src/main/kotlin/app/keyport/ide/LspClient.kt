@@ -229,9 +229,18 @@ class LspClient(
     }
 
     /** Sends shutdown/exit and closes the connection. Blocking but bounded (~2 s). */
+    /**
+     * True once stop() has been asked for. A disconnect that follows is a teardown the app asked for, not a server that
+     * fell over: the reader thread can see EOF on a transport this call is closing, and a caller that hears
+     * onDisconnected then would report a server going away at the moment it was being shut down on purpose.
+     */
+    @Volatile var stopping = false
+        private set
+
     @Synchronized
     fun stop() {
         if (transport == null) return
+        stopping = true
         try {
             if (isRunning) {
                 try { requestBlocking("shutdown", null, 2_000) } catch (_: Throwable) {}
@@ -387,7 +396,7 @@ class LspClient(
         closeTransport()
         val err = LspException("Disconnected")
         pending.values.toList().forEach { it(Result.failure(err)) }
-        if (wasRunning) onDisconnected?.invoke()
+        if (wasRunning && !stopping) onDisconnected?.invoke()
     }
 
     private fun closeTransport() {

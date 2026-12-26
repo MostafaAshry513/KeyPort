@@ -5109,7 +5109,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             }
             com.chaquo.python.Python.getInstance().getModule("keyport_pylsp").callAttr("serve", port)
         }, rootUri = root, requestTimeoutMs = 15_000, initializationOptions = PYTHON_LSP_OPTIONS)
-        c.onDisconnected = { synchronized(lspLock) { lspOpen.clear(); if (lsp === c) lsp = null } }
+        c.onDisconnected = {
+            // THE SERVER FELL OVER, AND THE ANSWERS KEEP COMING FROM A COPY IT WILL NEVER UPDATE. LspClient swallows the
+            // write failure itself (notify -> handleDisconnect), so this is where that failure actually surfaces, and it
+            // is the only place a dead server reaches the UI: stop() marks itself and does not come through here.
+            val gone = synchronized(lspLock) { val g = lspOpen.toList(); lspOpen.clear(); if (lsp === c) lsp = null; g }
+            noteLspServerGone(gone)
+        }
         if (!c.start()) { android.util.Log.e("KeyPort", "lsp: start failed"); runOnUiThread { toast("Python language server did not start") }; return null }
         android.util.Log.i("KeyPort", "lsp: ready")
         lsp = c
@@ -5169,6 +5175,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (synchronized(lspLock) { lspStale.add(uri) }) runOnUiThread { lspStaleNotice = "language server is behind: results may be stale" }
         if (!lspSyncFailLogged.add(uri + "|" + state)) return
         android.util.Log.e("KeyPort", "lsp.sync failed uri=" + uri + " state=" + state + " version=" + (v?.toString() ?: "unknown") + " msg=" + t.message, t)
+    }
+
+    /** The server went away on its own: every uri it held is now answered from a copy that will never move again. */
+    private fun noteLspServerGone(uris: Collection<String>) {
+        if (uris.isEmpty()) return
+        val first = synchronized(lspLock) { uris.count { lspStale.add(it) } > 0 }
+        if (first) runOnUiThread { lspStaleNotice = "language server is behind: results may be stale" }
     }
 
     /** The server is level with this uri again: drop the note, unless another uri is still behind. */
@@ -5240,7 +5253,18 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val c = LspClient({ remoteFs.openStdio(RemoteLangs.startCommand(lang, root)) }, rootUri = RemoteLangs.fileUri(root), requestTimeoutMs = 30_000, initializationOptions = RemoteLangs.initializationOptions(lang, tsPath))
         c.onDiagnostics = { uri, ds -> onServerDiagnostics(uri, ds) }
         val rootUri = RemoteLangs.fileUri(root)
-        c.onDisconnected = { synchronized(lspLock) { lspOpen.removeAll { it.startsWith(rootUri.trimEnd('/') + "/") }; if (remoteLsp[key] === c) remoteLsp.remove(key) } }
+        c.onDisconnected = {
+            // Same rule as the local client: a remote server that died leaves every uri it held answering from text it
+            // will never update. A deliberate stop does not come through here.
+            val gone = synchronized(lspLock) {
+                val prefix = rootUri.trimEnd('/') + "/"
+                val g = lspOpen.filter { it.startsWith(prefix) }
+                lspOpen.removeAll { it.startsWith(prefix) }
+                if (remoteLsp[key] === c) remoteLsp.remove(key)
+                g
+            }
+            noteLspServerGone(gone)
+        }
         if (!c.start()) {
             remoteLspSay(key, "start-failed", explicit, c.lastError?.substringAfter("failed with message: ")?.take(160) ?: "")
             if (explicit || failed == null) runOnUiThread { toast("${lang.bin} did not start on the server" + (c.lastError?.let { ": " + it.substringAfter("failed with message: ").take(140) } ?: "")) }
