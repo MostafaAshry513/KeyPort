@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort bracket rows (kp-brackets). Usage: bracket_rows.sh app-debug.apk outdir
 # Landscape, soft keyboard UP. Text arrives as adb key events (the HARDWARE key path: Sora onKeyDown -> commitText).
 # The soft-keyboard commitText/deleteSurroundingText path is asserted by BracketImeTest (Robolectric, InputConnection);

@@ -35,19 +35,29 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSIGN = re.compile(r'^\s*(?:export\s+)?ADB=', re.M)
+VAR = re.compile(r'\$\{ADB[}:]|\$ADB(?![_A-Za-z0-9])')
+FUNC = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*\s*\(\)')
 CALL = re.compile(r'\bdevice_select_require\b')
 
 
 def shapes(files, sabotage=False):
-    """Split the files that mention both into the order that breaks and the order that does not.
+    """Split the files that mention both into the orders that break, the reads that are deferred, and the dead line.
 
-    THE ORDER IS THE WHOLE QUESTION. device_select_require sets ADB="adb -s <serial>" and exports it, so a script's own
-    ADB=${ADB:-adb} above that line is dead code: it runs first and the helper overwrites it. The same line BELOW the call
-    throws the serial away and the leg then measures whichever device adb picks - and nothing in a row can see that,
-    because the device it named is the one it read from the environment, not the one it used. Only the second order is a
-    defect, and it is the one this check reds.
+    THE ORDER IS THE FIRST QUESTION. device_select_require sets ADB="adb -s <serial>" and exports it, so a script's own
+    ADB=${ADB:-adb} above that line is dead code - it runs first and the helper overwrites it - while the same line BELOW
+    the call throws the serial away and the leg then measures whichever device adb picks. Neither is visible in a row.
+
+    THE SECOND QUESTION IS WHAT RUNS BETWEEN THEM. A line above the call is dead only if nothing between it and the call
+    reads ADB: a read in that span runs with the one-word default, which works on a host with one device and fails with
+    "more than one device/emulator" on the host device_select exists for. So the span is read, and a read in it is the
+    defect - the fix is to move the helper call above the read, not to delete the assignment.
+
+    A FUNCTION DEFINED IN THE SPAN IS NOT A READ UNTIL IT IS CALLED, and the two scripts that define key() there do not
+    call it before the helper, so their reads are deferred and the assignment above them is dead. This check cannot see a
+    call into a function defined in the span; if one is added, the call site will not read ADB and only a device run would
+    show it, which is why the deferred ones are printed rather than silently counted.
     """
-    dangerous, dead = [], []
+    breaking, span_reads, dead, deferred = [], [], [], []
     for f in files:
         try:
             body = open(f, encoding='utf-8', errors='ignore').read()
@@ -59,11 +69,21 @@ def shapes(files, sabotage=False):
         assigns = list(ASSIGN.finditer(body))
         if not call or not assigns:
             continue
-        if any(a.start() > call.start() for a in assigns):
-            dangerous.append(f)
+        after = [a for a in assigns if a.start() > call.start()]
+        if after:
+            breaking.append(f)
+            continue
+        a = assigns[0]
+        span = body[body.index('\n', a.start()):call.start()]   # after the assignment's own line, not its '='
+        reads = [ln.strip() for ln in span.split('\n') if VAR.search(ln)]
+        live = [ln for ln in reads if not FUNC.match(ln)]
+        if live:
+            span_reads.append(f)
+        elif reads:
+            deferred.append(f)
         else:
             dead.append(f)
-    return dangerous, dead
+    return breaking, span_reads, dead, deferred
 
 
 def scripts():
@@ -74,19 +94,18 @@ def scripts():
 def self_test():
     tmp = tempfile.mkdtemp()
     try:
-        after = os.path.join(tmp, 'after.sh')
-        before = os.path.join(tmp, 'before.sh')
-        assign_only = os.path.join(tmp, 'assign_only.sh')
-        call_only = os.path.join(tmp, 'call_only.sh')
-        # THE DEFECT: the script decides ADB after the helper has already decided it, so the serial is thrown away
-        open(after, 'w').write('device_select_require\nADB=${ADB:-adb}\n')
-        # THE SHAPE THAT WORKS, and the one twelve scripts in this tree are in: the helper overwrites the dead line
-        open(before, 'w').write('ADB=${ADB:-adb}\ndevice_select_require\n')
-        open(assign_only, 'w').write('ADB=${ADB:-adb}\n')
-        open(call_only, 'w').write('device_select_require\n')
-        files = [after, before, assign_only, call_only]
+        def w(name, body):
+            p = os.path.join(tmp, name)
+            open(p, 'w').write(body)
+            return p
+
+        after = w('after.sh', 'device_select_require\nADB=${ADB:-adb}\n')
+        span = w('span.sh', 'ADB=${ADB:-adb}\nadb shell wm size\n$ADB shell getprop x\ndevice_select_require\n')
+        fn = w('fn.sh', 'ADB=${ADB:-adb}\nkey() { $ADB shell input keyevent 66; }\ndevice_select_require\n')
+        clean = w('clean.sh', 'ADB=${ADB:-adb}\nadb logcat -c\ndevice_select_require\n')
+        files = [after, span, fn, clean]
         sabotage = os.environ.get('SABOTAGE') == '1'
-        dangerous, dead = shapes(files, sabotage=sabotage)
+        breaking, span_reads, dead, deferred = shapes(files, sabotage=sabotage)
         fails = 0
 
         def check(name, ok):
@@ -95,18 +114,17 @@ def self_test():
             if not ok:
                 fails += 1
 
-        # THE EXPECTATION DOES NOT MOVE WITH SABOTAGE. With the reader off, dangerous is empty and this case fails -
-        # which is the only thing that makes "the trap can be caught" a claim with a case behind it.
-        check('an ADB assigned after the helper call is named - the serial it throws away', after in dangerous)
-        check('the same line above the call is not a defect, because the helper overwrites it',
-              before not in dangerous)
-        check('a script that only assigns ADB is neither', assign_only not in dangerous and assign_only not in dead)
-        check('a script that only asks the helper is neither', call_only not in dangerous and call_only not in dead)
-        tree_dangerous, _tree_dead = shapes(scripts(), sabotage=sabotage)
-        check('the tree it ships with has no script in the breaking order', tree_dangerous == [])
+        check('an ADB assigned after the helper call is named - the serial it throws away', after in breaking)
+        check('an ADB read between the assignment and the call is named - it ran with the one-word default',
+              span in span_reads)
+        check('a read inside a function the span only defines is deferred, not live', fn in deferred)
+        check('and that file is not counted as dead either', fn not in dead)
+        check('a span with no ADB read at all is dead, and the line can go', clean in dead)
+        check('the tree it ships with has no script in either breaking shape',
+              shapes(scripts(), sabotage=sabotage)[0] == [] and shapes(scripts(), sabotage=sabotage)[1] == [])
         if sabotage:
-            print('  (SABOTAGE=1: the reader is off, so the naming case must fail)')
-        print('adb shape: 5 case(s), %d failed' % fails)
+            print('  (SABOTAGE=1: the reader is off, so the naming cases must fail)')
+        print('adb shape: 6 case(s), %d failed' % fails)
         return 1 if fails else 0
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -119,16 +137,22 @@ def main(argv):
     if a.self_test:
         return self_test()
     files = scripts()
-    dangerous, dead = shapes(files)
-    for f in dangerous:
+    breaking, span_reads, dead, deferred = shapes(files)
+    for f in breaking:
         print("ADB SHAPE: %s calls device_select_require and then assigns ADB itself, so the serial the helper exported is "
-              "thrown away and the leg measures whichever device adb picks. Move the assignment above the call, or delete "
-              "it and let the helper decide." % os.path.basename(f))
+              "thrown away and the leg measures whichever device adb picks." % os.path.basename(f))
+    for f in span_reads:
+        print("ADB SHAPE: %s reads ADB between its own assignment and the helper call, so that read ran without a serial "
+              "and fails with more than one device attached. Move the helper call above the read." % os.path.basename(f))
     for f in dead:
-        print('  note: %s assigns ADB above the helper call - dead, the helper overwrites it' % os.path.basename(f))
-    print('adb shape: %d script(s) read, %d in the breaking order, %d assigning above the call'
-          % (len(files), len(dangerous), len(dead)))
-    return 1 if dangerous else 0
+        print('  note: %s assigns ADB above the call with nothing reading it - dead, the helper overwrites it'
+              % os.path.basename(f))
+    for f in deferred:
+        print('  note: %s assigns ADB above the call and a function defined in that span reads it, but nothing calls that '
+              'function before the helper - deferred, and a call added there would make it live' % os.path.basename(f))
+    print('adb shape: %d script(s) read, %d in a breaking order, %d dead, %d deferred'
+          % (len(files), len(breaking) + len(span_reads), len(dead), len(deferred)))
+    return 1 if breaking or span_reads else 0
 
 
 if __name__ == '__main__':

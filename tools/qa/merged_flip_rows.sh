@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort completion-popup contrast frames: one popup frame per theme (selected + unselected rows) for QA
 # to judge the selected-row contrast (kp-popup-contrast). Usage: popup_themes.sh app-debug.apk outdir
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused

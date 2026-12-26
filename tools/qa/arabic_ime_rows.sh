@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in this script
 # KeyPort Arabic rows (kp-arabic-ime). Usage: arabic_ime_rows.sh app-debug.apk outdir
 # EVERY row here is labelled NOT THE SOFT-KEYBOARD PATH except AR-SOFTKEY-HAND, which is the MANUAL row for
 # the real device hand test. The runner has no Arabic keyboard layout (only Gboard, no Arabic subtype enabled)
