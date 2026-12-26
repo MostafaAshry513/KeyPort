@@ -67,6 +67,7 @@ object Diagnostics {
     fun check(text: String, scope: String?): List<Diag> = when (checkerFor(scope)) {
         "python" -> checkPython(text)
         "json" -> checkJson(text)
+        "jsonc" -> checkJsonc(text)
         "brackets" -> checkBrackets(text)
         else -> emptyList()
     }
@@ -80,6 +81,7 @@ object Diagnostics {
         return when (lang) {
             "py", "pyw", "pyi", "python" -> "python"
             "json" -> "json"
+            "jsonc" -> "jsonc"
             "kt", "kts", "kotlin", "java", "js", "jsx", "ts", "tsx",
             "c", "h", "cpp", "cc", "hpp", "cs", "go", "rs", "swift",
             "php", "rb", "scala", "groovy", "dart" -> "brackets"
@@ -122,6 +124,25 @@ object Diagnostics {
     }
 
     // ------------------------------------------------------------------ JSON
+
+    /**
+     * JSON WITH COMMENTS, AND THE COMMENTS ARE THE WHOLE POINT. checkJson parses with org.json, whose tokener does not
+     * skip comments, so handing it a .jsonc file would report an error on every valid commented file - a checker that
+     * reds correct code, which is worse than no checker. The comments are blanked first and the rest is parsed by the
+     * same code as plain JSON, so the two files agree about everything except what JSONC adds.
+     *
+     * NO OFFSET MAP IS NEEDED: a comment character becomes a space of the same length, so the stripped text is the same
+     * length as the original and the offsets org.json reports are already the user's offsets. A newline inside a block
+     * comment stays a newline, or the "[character N line M]" half of the message drifts down the file.
+     *
+     * AN UNCLOSED BLOCK COMMENT IS LEFT AS AN ERROR rather than quietly swallowing the rest of the file: the mask runs to
+     * the end, the text it hides is blank, and the parse then fails on what remains - which is the truth about a file
+     * whose closing delimiter never arrives.
+     */
+    internal fun checkJsonc(text: String): List<Diag> {
+        if (text.isBlank()) return emptyList()
+        return checkJson(BracketTools.stripComments(text))
+    }
 
     private fun checkJson(text: String): List<Diag> {
         if (text.isBlank()) return emptyList()

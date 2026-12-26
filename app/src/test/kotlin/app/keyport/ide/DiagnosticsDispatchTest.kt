@@ -60,7 +60,6 @@ class DiagnosticsDispatchTest {
         val checkerless = setOf(
             "text.xml", "text.html.basic", "text.html.markdown", "source.css",
             "source.yaml", "source.toml", "source.sql", "source.dockerfile", "source.shell",
-            "source.json.comments",  // JSONC: the json checker rejects the comments the extension exists for
         )
         val unresolved = Syntax.scopes().filter { Diagnostics.checkerFor(it) == null && it !in checkerless }
         assertEquals(emptyList<String>(), unresolved)

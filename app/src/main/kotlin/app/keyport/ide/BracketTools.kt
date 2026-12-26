@@ -11,22 +11,34 @@ object BracketTools {
     private const val CLOSE = ")]}"
     private const val QUOTES = "\"'`"
 
-    /** true for chars that are real code (not inside string/comment). */
-    fun codeMask(text: String, lineComments: List<String> = listOf("//"), blockComments: Boolean = true): BooleanArray {
+    /**
+     * One scan, two answers. Every character is CODE, inside a STRING, or inside a COMMENT, and the two masks below are
+     * two readings of that one walk: [codeMask] is "neither of the other two", [commentMask] is "inside a comment".
+     *
+     * They are one scan because the hard part is shared: whether a line-comment marker starts a comment depends on
+     * whether a string is open, and whether a block-comment opener starts one depends on the same thing, so a second
+     * scanner would be a second chance to get the ordering wrong. codeMask's answers are unchanged - a character is code
+     * exactly when it is neither.
+     */
+    private const val CODE = 0
+    private const val STRING = 1
+    private const val COMMENT = 2
+
+    private fun kinds(text: String, lineComments: List<String>, blockComments: Boolean): ByteArray {
         val n = text.length
-        val m = BooleanArray(n) { true }
+        val k = ByteArray(n) { CODE.toByte() }
         var i = 0
         while (i < n) {
             val c = text[i]
             if (blockComments && c == '/' && i + 1 < n && text[i + 1] == '*') {
                 val e = text.indexOf("*/", i + 2).let { if (it < 0) n else it + 2 }
-                for (k in i until e) m[k] = false
+                for (x in i until e) k[x] = COMMENT.toByte()
                 i = e; continue
             }
             val lc = lineComments.firstOrNull { text.startsWith(it, i) }
             if (lc != null) {
                 val e = text.indexOf('\n', i).let { if (it < 0) n else it }
-                for (k in i until e) m[k] = false
+                for (x in i until e) k[x] = COMMENT.toByte()
                 i = e; continue
             }
             if (c in QUOTES) {
@@ -43,12 +55,39 @@ object BracketTools {
                 // lifetimes / apostrophes: single quote only counts as a char literal if short
                 if (c == '\'' && (close < 0 || !(close == i + 2 || text.getOrNull(i + 1) == '\\'))) { i++; continue }
                 if (close < 0) { i++; continue }
-                for (k in i..close) m[k] = false
+                for (x in i..close) k[x] = STRING.toByte()
                 i = close + 1; continue
             }
             i++
         }
-        return m
+        return k
+    }
+
+    /** true for chars that are real code (not inside string/comment). */
+    fun codeMask(text: String, lineComments: List<String> = listOf("//"), blockComments: Boolean = true): BooleanArray {
+        val k = kinds(text, lineComments, blockComments)
+        return BooleanArray(text.length) { k[it] == CODE.toByte() }
+    }
+
+    /**
+     * true for chars that sit inside a comment, and nowhere else. A string is NOT a comment here: `"http://x"` is code
+     * with a string in it, which is the case a naive stripper gets wrong.
+     */
+    fun commentMask(text: String, lineComments: List<String> = listOf("//"), blockComments: Boolean = true): BooleanArray {
+        val k = kinds(text, lineComments, blockComments)
+        return BooleanArray(text.length) { k[it] == COMMENT.toByte() }
+    }
+
+    /**
+     * [text] with every comment character replaced by a space, newlines kept. THE LENGTH IS UNCHANGED, so an offset in
+     * the answer is an offset in the original and nothing has to be translated back.
+     */
+    fun stripComments(text: String): String {
+        val inComment = commentMask(text)
+        if (inComment.none { it }) return text
+        val b = StringBuilder(text)
+        for (i in text.indices) if (inComment[i] && text[i] != '\n') b.setCharAt(i, ' ')
+        return b.toString()
     }
 
     /** Index of the bracket matching the one at [pos], or null. */
