@@ -10,13 +10,14 @@
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-guest-out}; PKG=app.keyport.ide; HOST=emulator-5554; GUEST=emulator-5556
 mkdir -p "$OUT"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump_to(): the certified read, one copy in the tree
 anr_suppress "$OUT" setup || true
 printf '| ID | Check | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
 fails=0
 r() { [ "$3" = FAIL ] && fails=$((fails+1)); echo "| $1 | $2 | $3 | $4 |" >> "$OUT/results.md"; echo "$1 $3 $4"; }
 gad() { adb -s $GUEST "$@"; }
 had() { adb -s $HOST "$@"; }
-dump_of() { adb -s "$1" shell uiautomator dump /sdcard/d.xml >/dev/null 2>&1; adb -s "$1" exec-out cat /sdcard/d.xml > "$OUT/$2.xml" 2>/dev/null; }
+dump_of() { DUMP_ADB="adb -s $1" dump_to "$2"; }   # the device serial is the only difference: the read itself is the lib's
 hdump() { dump_of $HOST "$1"; }
 gdump() { dump_of $GUEST "$1"; }
 hshot() { had exec-out screencap -p > "$OUT/$1.png"; }
