@@ -595,6 +595,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // A CONTENTS LIST IS THE CHORE EVERY LONG README HAS: every heading copied, every anchor spelled the way the
         // preview spells it. MdToc builds it from the preview's own slug function and updates its own block.
         Cmd("Markdown: Insert Table of Contents", "") { insertToc() },
+        // THE OTHER HALF OF A CONTENTS LIST: renaming a heading breaks every link that named it, and this renames and
+        // rewrites those fragments in one edit - see MdHeadingRename for what it refuses and why.
+        Cmd("Markdown: Rename Heading...", "") { renameHeading() },
         Cmd("Python: Go to Definition", "F12") { lspDefinition() },
         Cmd("Python: Go to Type Definition", "Ctrl+Shift+Y") { lspTypeDefinition() },
         Cmd("Python: Find References", "Shift+F12") { lspReferences() },
@@ -6045,6 +6048,34 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      *
      * One call on the content, so one Ctrl+Z puts the document back exactly as it was.
      */
+    /**
+     * RENAME THE HEADING THE CARET IS ON, AND REWRITE THE FRAGMENTS THAT NAMED IT.
+     *
+     * The rename, the anchor arithmetic and the refusal are [MdHeadingRename]'s, asserted in a JVM test. What is here is
+     * the prompt, the buffer edit and the answer: a refusal says which one it was - not a heading, empty text, the same
+     * text, or a rename that would renumber another heading and break links this edit never named - because a reader who
+     * is told only "not renamed" cannot tell a caret in the wrong place from a rename the document cannot afford.
+     *
+     * The prompt is pre-filled with the heading's current text so a rename is an edit rather than a retype, and the whole
+     * change is one call on the content: one Ctrl+Z puts the heading and every fragment back.
+     */
+    private fun renameHeading() {
+        val doc = docs.getOrNull(active) ?: run { say("mdrename.nodoc", "Rename heading: no document open"); return }
+        if (doc.scope != "text.html.markdown") { say("mdrename.notmd", "Rename heading works on .md files"); return }
+        if (doc.readOnly) { toast("Read-only: " + (doc.note ?: "large file")); return }
+        val line = editor?.cursor?.leftLine ?: doc.caretLine
+        val current = runCatching { doc.content.getLineString(line) }.getOrNull().orEmpty()
+        val preset = current.trimStart().removePrefix("#").removePrefix("#").removePrefix("#")
+            .removePrefix("#").removePrefix("#").removePrefix("#").trim()
+        promptInput("New heading text", preset) { t ->
+            val r = MdHeadingRename.rename(doc.content.toString(), line, t)
+            android.util.Log.i("KeyPort", "mdrename changed=" + r.changed + " links=" + r.linksRewritten + " reason='" + r.reason + "' doc='" + doc.name + "'")
+            if (!r.changed) { say("mdrename.none", "Rename heading: " + r.reason); return@promptInput }
+            doc.content.replace(0, doc.content.length, r.text)
+            say("mdrename.done", "Heading " + r.reason)
+        }
+    }
+
     private fun insertToc() {
         val doc = docs.getOrNull(active) ?: run { say("mdtoc.nodoc", "Table of contents: no document open"); return }
         if (doc.scope != "text.html.markdown") { say("mdtoc.notmd", "Table of contents works on .md files"); return }
