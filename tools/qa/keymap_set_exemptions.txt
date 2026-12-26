@@ -3,7 +3,9 @@
 # person wrote down why, and a new one has to earn its line here.
 #
 # The nine below are stub-sized: they hold only the keys one probe presses, and several exist so a probe can run
-# before the app has a keyboard at all. They are not copies of the library and cannot drift from it.
+# before the app has a keyboard at all. They are not copies of the library - but they answer names the library also
+# answers, so they CAN drift from it, and keymap_set_check.py compares every one of them with the library and reds on a
+# code that disagrees. An exemption says a map may exist here; it does not say the map may be wrong.
 tools/qa/input_checked_selftest.sh   # one-entry stub ([right]=22) that proves the input checker can red on a bad argv
 tools/qa/f13_grammar_rows.sh         # four keys ([o]=43 [enter]=66 [s]=47 [slash]=76): open, confirm, and the Ctrl+/ then Ctrl+S pair the .rb scope probe saves with
 tools/qa/preview_scale.sh            # three keys for the preview zoom probe

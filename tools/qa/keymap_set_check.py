@@ -15,7 +15,9 @@ resolving, and nothing said so.
 So this check compares three sets and refuses when they disagree:
   1. every name a call site passes that the map does not answer,
   2. every name the map answers that no call site passes,
-  3. every file carrying a private map, except the ones declared in keymap_set_exemptions.txt with a reason.
+  3. every file carrying a private map, except the ones declared in keymap_set_exemptions.txt with a reason - and
+     every exempt map is compared with the library, because an exemption says a map may exist here, not that it may
+     answer a name with a code the library does not.
 
 It reads the map as a SET - literal case arms plus the K table plus the pattern arms ([0-9], f[1-9], f1[0-2]) -
 never as a window of lines, so reordering the arms changes nothing.
@@ -37,7 +39,7 @@ import sys
 QA = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(QA))
 LIB = os.environ.get('KP_KEYMAP_LIB') or os.path.join(QA, 'lib', 'keycodes.inc.sh')
-EXEMPT = os.path.join(QA, 'keymap_set_exemptions.txt')
+EXEMPT = os.environ.get('KP_KEYMAP_EXEMPT') or os.path.join(QA, 'keymap_set_exemptions.txt')
 
 # A CALL IS A COMMAND, NOT A WORD. The first version matched any "key <word>", so English prose in a message
 # ("the key and the code") read as a call site and the check redded 81 names that were sentences. A call starts a
@@ -101,6 +103,33 @@ def read_list(name):
         if key:
             out[key] = True
     return out
+
+
+EXEMPT_MAP = re.compile(r'^\s*declare\s+-A\s+K=\(([^)]*)\)', re.M)
+
+
+def exempt_maps():
+    """path -> {name: code} for every map the exemptions file allows, and the paths it allows that are not there.
+
+    AN EXEMPTION SAYS A MAP MAY EXIST HERE, NOT THAT IT MAY BE WRONG. These nine carry names lib/keycodes.inc.sh also
+    answers, so a code that disagrees with the library is the same drift this check exists to catch, and nothing
+    compared the two until 2026-12-26: the exemption list was read only to silence SET 3, which made it a blind spot
+    with a reason written beside it. The comparison asks the library for each name rather than carrying a second copy
+    of it, for the same reason probe() does.
+    """
+    maps, absent = {}, []
+    for rel in exemptions():
+        path = rel if os.path.isabs(rel) else os.path.join(ROOT, rel)
+        if not os.path.exists(path):
+            absent.append(rel)
+            continue
+        entries = {}
+        text = open(path, encoding='utf-8', errors='replace').read()
+        for m in EXEMPT_MAP.finditer(text):
+            for n, c in re.findall(r'\[([A-Za-z0-9_]+)\]=(\d+)', m.group(1)):
+                entries[n] = c
+        maps[rel] = entries
+    return maps, absent
 
 
 def read_baseline():
@@ -180,7 +209,7 @@ def scripts():
 
 
 def selftest():
-    """THREE CASES, ONE PER SET, because a set with no fixture is a sentence and not a check.
+    """ONE CASE PER RULE, because a rule with no fixture is a sentence and not a check.
 
     Each case breaks one set and requires the checker to red AND to name what it broke - a check that fails without
     saying why sends a reader to the wrong file - and each reads only the RED lines under its own SET header, because a
@@ -265,11 +294,44 @@ def selftest():
     results.append(('SET 3: a private map with no exemption',
                     out.returncode == 1 and bool(reds_under(out.stdout, 'SET 3', rel)), out))
 
+    # CASE 4 - THE EXEMPT MAPS ARE COMPARED WITH THE LIBRARY, and the case runs BOTH ways: the stub answering a name
+    # with the library's own code must stay green, and the same stub one code off must red and be named. A case that ran
+    # only the second half would pass on a check that reds every exempt map it reads, which is the failure mode this
+    # rule cannot afford - it would turn nine working probes red at once and be deleted the same day.
+    fd, stub = tempfile.mkstemp(prefix='zz_selftest_exempt_', suffix='.sh')
+    os.close(fd)
+    fd, stub_list = tempfile.mkstemp(prefix='zz_selftest_exempt_', suffix='.txt')
+    os.close(fd)
+    try:
+        # THE REAL LIST PLUS ONE. Pointing the check at a list that held only the stub would un-exempt the nine maps
+        # the tree actually carries, and the control run would red on them instead of on the thing it is controlling.
+        with open(stub_list, 'w', encoding='utf-8') as f:
+            f.write(open(os.path.join(QA, 'keymap_set_exemptions.txt'), encoding='utf-8').read())
+            f.write('\n# added by --selftest: one stub map, named by absolute path so this case writes nothing into\n'
+                    '# the tree it judges\n%s\n' % stub)
+        def stub_with(code):
+            with open(stub, 'w', encoding='utf-8') as f:
+                f.write('# a stub: one name the library also answers, carrying the code below\n'
+                        'declare -A K=([right]=%s)\n' % code)
+        stub_with('22')      # what lib/keycodes.inc.sh answers for right
+        agree = run({'KP_KEYMAP_EXEMPT': stub_list})
+        stub_with('23')      # one off: the same map disagreeing with the library
+        disagree = run({'KP_KEYMAP_EXEMPT': stub_list})
+    finally:
+        os.unlink(stub)
+        os.unlink(stub_list)
+    results.append(('an exempt map whose codes agree with the library stays green',
+                    agree.returncode == 0, agree))
+    results.append(('an exempt map that disagrees with the library reds and is named',
+                    disagree.returncode == 1
+                    and bool(reds_under(disagree.stdout, 'SET 3', os.path.basename(stub))), disagree))
+
     for label, ok, _ in results:
         print('selftest: %s - %s' % ('passed' if ok else 'FAILED', label))
     failed = [(label, o) for label, ok, o in results if not ok]
     if not failed:
-        print('selftest: passed - each of the three sets reds the check and names what it broke')
+        print('selftest: passed - each rule reds the check and names what it broke, and an exempt map is compared with '
+              'the library instead of being excused from it')
         return 0
     for label, o in failed:
         print('selftest: %s stayed green (exit %d) on the fault it exists for' % (label, o.returncode))
@@ -329,6 +391,11 @@ def main():
     private_red = [p for p in private
                    if p.split(':')[0] not in exempt and p.split(':')[0] not in baseline]
     stale = sorted(f for f in baseline if f not in private_files)
+    exempt_codes, exempt_absent = exempt_maps()
+    by_name = probe({n for entries in exempt_codes.values() for n in entries})
+    drifted = [(rel, n, c, by_name.get(n, 'NONE'))
+               for rel, entries in sorted(exempt_codes.items())
+               for n, c in sorted(entries.items()) if by_name.get(n, 'NONE') != c]
 
     quiet = '--quiet' in sys.argv
     if not quiet:
@@ -341,17 +408,26 @@ def main():
         for n in unused:
             print('  RED  %-12s no call site passes it - delete the arm, or declare it in keymap_set_allowed_unused.txt '
                   'with the reason it is answered but never pressed' % n)
-        print('SET 3  private maps: %d baseline, %d new, %d exempt, %d stale baseline line(s)'
-              % (len(baseline), len(private_red), len(private) - len(private_red) - len(baseline), len(stale)))
+        print('SET 3  private maps: %d baseline, %d new, %d exempt, %d stale baseline line(s); exempt maps that '
+              'disagree with the library: %d'
+              % (len(baseline), len(private_red), len(private) - len(private_red) - len(baseline), len(stale),
+                 len(drifted) + len(exempt_absent)))
         for p in private_red:
             print('  RED  %s declares its own declare -A K - source lib/keycodes.inc.sh instead' % p)
         for f in stale:
             print('  RED  %s is in keymap_set_baseline.txt but no longer declares a private map - delete its line' % f)
+        for rel, n, c, lib in drifted:
+            print('  RED  %s answers %s=%s and lib/keycodes.inc.sh answers %s - an exemption says this map may exist '
+                  'here, not that it may disagree with the library' % (rel, n, c, lib))
+        for rel in exempt_absent:
+            print('  RED  %s is in keymap_set_exemptions.txt and the file is not there - delete its line' % rel)
 
     if '--json' in sys.argv:
-        print(json.dumps({'missing': missing, 'unused': unused, 'private': private_red}, indent=2))
+        print(json.dumps({'missing': missing, 'unused': unused, 'private': private_red,
+                          'exempt_drift': ['%s %s=%s library=%s' % d for d in drifted],
+                          'exempt_absent': exempt_absent}, indent=2))
 
-    if missing or unused or private_red or stale:
+    if missing or unused or private_red or stale or drifted or exempt_absent:
         print('keymap set check: FAILED - the map and the call sites disagree (sets 1, 2 and 3 above)')
         return 1
     print('keymap set check: passed - every name a call site passes is answered, every name the map answers is pressed, '
