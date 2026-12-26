@@ -81,12 +81,20 @@ run_block() { # $1 = the HOST value, or the word unset ; sets RC, leaves $tmp/ag
   # SELFTEST and CANDIDATE are the instrument's own two verdicts, which the aggregate carries beside HOST. They are
   # passed as success here so each case is a reading about the branch it names; the two cases at the end drive them.
   if [ "$1" = unset ]; then
-    ( cd "$tmp" && BUILD_RUN=42 POST=green POSTRESULT=success SELFTEST=success CANDIDATE=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
+    ( cd "$tmp" && BUILD_RUN=42 POST=green POSTRESULT=success SELFTEST=success CANDIDATE=success ENVREADS=success GATESTATIC=success ENTRYCOMMIT=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
   else
-    ( cd "$tmp" && BUILD_RUN=42 POST=green POSTRESULT=success HOST="$1" SELFTEST=success CANDIDATE=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
+    ( cd "$tmp" && BUILD_RUN=42 POST=green POSTRESULT=success HOST="$1" SELFTEST=success CANDIDATE=success ENVREADS=success GATESTATIC=success ENTRYCOMMIT=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
   fi
   RC=$?
 }
+# THE JOB THAT IS IN needs: AND NOT IN THE RUN. Every case above passes all three of the new results, so none of them can
+# tell "the aggregate reads env-reads" from "the aggregate ignores it". This one leaves ENVREADS unset - a job that never
+# ran, or that the aggregate stopped needing - and requires a red, because a gate cannot be green on a leg it never read.
+run_missing_job() {
+  ( cd "$tmp" && BUILD_RUN=42 POST=green POSTRESULT=success HOST=success SELFTEST=success CANDIDATE=success \
+      GATESTATIC=success ENTRYCOMMIT=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
+}
+
 w14() { grep -m1 '^W14-REGRESSION:' "$tmp/aggregate.md" 2>/dev/null; }
 bad=0
 ok()  { echo "  ok   $1"; }
@@ -136,13 +144,13 @@ esac
 # a missing value is not a pass - the same three-way reading the host branch gets.
 for pair in "SELFTEST self-tests-can-fail" "CANDIDATE one-candidate-or-refusal"; do
   var=${pair%% *}; tok=${pair##* }
-  ( cd "$tmp" && BUILD_RUN=42 POST=green POSTRESULT=success HOST=success SELFTEST=success CANDIDATE=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
+  ( cd "$tmp" && BUILD_RUN=42 POST=green POSTRESULT=success HOST=success SELFTEST=success CANDIDATE=success ENVREADS=success GATESTATIC=success ENTRYCOMMIT=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
   rc_ok=$?
   [ "$rc_ok" -eq 0 ] && ok "case $tok: all three instrument verdicts success exits 0" || nok "case $tok: all success exited $rc_ok"
   if [ "$var" = SELFTEST ]; then
-    ( cd "$tmp" && BUILD_RUN=42 POST=green POSTRESULT=success HOST=success SELFTEST=failure CANDIDATE=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
+    ( cd "$tmp" && BUILD_RUN=42 POST=green POSTRESULT=success HOST=success SELFTEST=failure CANDIDATE=success ENVREADS=success GATESTATIC=success ENTRYCOMMIT=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
   else
-    ( cd "$tmp" && BUILD_RUN=42 POST=green POSTRESULT=success HOST=success SELFTEST=success CANDIDATE=failure GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
+    ( cd "$tmp" && BUILD_RUN=42 POST=green POSTRESULT=success HOST=success SELFTEST=success CANDIDATE=failure ENVREADS=success GATESTATIC=success ENTRYCOMMIT=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
   fi
   rc_bad=$?
   [ "$rc_bad" -ne 0 ] && ok "case $tok: $var=failure exits non-zero ($rc_bad)" || nok "case $tok: $var=failure exited 0"
@@ -153,6 +161,13 @@ for pair in "SELFTEST self-tests-can-fail" "CANDIDATE one-candidate-or-refusal";
 done
 
 if [ "$bad" = 0 ]; then
+# THE MISSING-JOB CASE, and it is the one that proves this patch changed anything: with env-reads absent the aggregate
+# has to red, and the artifact has to say which leg was never read rather than staying silent about it.
+run_missing_job
+RC2=$?
+[ "${SABOTAGE:-0}" != 1 ] && [ "$RC2" -ne 0 ] && ok "case missing-job: a job in needs: that reported nothing exits non-zero ($RC2)" || nok "case missing-job: a job in needs: that reported nothing exited $RC2, so an unread leg leaves the gate green"
+grep -q 'env-reads:missing' "$tmp/aggregate.md" 2>/dev/null && ok "case missing-job: the artifact names env-reads:missing" || nok "case missing-job: the artifact does not name env-reads:missing"
+
   echo "host_gate_selftest: all cases behaved"
   exit 0
 fi
