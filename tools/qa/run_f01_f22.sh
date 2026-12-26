@@ -2122,8 +2122,18 @@ else
   # ...and the count it shows is a floor, not a total: the loaded window holds far more matches for one character than any
   # finder should enumerate per keystroke, so the bar has to say it stopped counting instead of printing a number it did not
   # compute. The form is asserted, not the cap's value, so a different cap does not make this row red.
-  FBF=$(printf '%s' "$FBC" | grep -cE '^[0-9]+/[0-9]+\+$' || true)
-  res R01B-FIND-FLOOR "12 MB file, editor tab: a find count the finder stopped counting is shown as a floor ('n/N+'), not as a total it did not compute" $([ "${FBF:-0}" -eq 1 ] && echo 1 || echo 0) "count cell '${FBC:-none}' from the find bar in s92e (floor form: ${FBF:-0})"
+  # THE COUNT KEEPS GREP'S STATUS. `|| true` threw it away, and 0 floor-shaped lines reads as the bar printing a total it
+  # did compute - the opposite of what this row exists to catch - taken from a reader that may not have read at all.
+  FBF=0; FBF_WHY=""
+  _fbf_rc=0; FBF=$(printf '%s' "$FBC" | grep -cE '^[0-9]+/[0-9]+\+$') || _fbf_rc=$?
+  if [ "$_fbf_rc" -gt 1 ]; then
+    FBF=0; FBF_WHY="counting the floor-shaped lines in the find bar failed (grep exit $_fbf_rc), so a zero here would be the reader and not the bar"
+  fi
+  if [ -n "$FBF_WHY" ]; then
+    resn R01B-FIND-FLOOR "12 MB file, editor tab: a find count the finder stopped counting is shown as a floor ('n/N+'), not as a total it did not compute" "$FBF_WHY; count cell '${FBC:-none}'"
+  else
+    res R01B-FIND-FLOOR "12 MB file, editor tab: a find count the finder stopped counting is shown as a floor ('n/N+'), not as a total it did not compute" $([ "${FBF:-0}" -eq 1 ] && echo 1 || echo 0) "count cell '${FBC:-none}' from the find bar in s92e (floor form: ${FBF:-0})"
+  fi
 fi
 fi
 # R01b find inside the 12 MB file: Ctrl+F 'line of text 9000' must bring that line into view
