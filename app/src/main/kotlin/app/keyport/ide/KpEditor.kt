@@ -926,7 +926,11 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                         if (yEnd < 0f || getCharOffsetY(ln, c0) - rh > height) continue
                         // Same bidi-aware ranges the editor itself uses for the primary selection: per layout row,
                         // TextRow.iterateBackgroundRegions gives the exact x span of the selected glyphs. Per-char
-                        // getCharOffsetX returns the same x for every char of an RTL cluster, collapsing the highlight.
+                        // getCharOffsetX returns the same x for every char of an RTL cluster, which collapses a SPAN.
+                        // THAT IS ABOUT THE SPAN AND NOT ABOUT THE CARET: the bar below is drawn with getCharOffsetX on
+                        // purpose, because that is the function sora's own insert caret uses (EditorRenderer draws its
+                        // centerX from layout.getCharLayoutOffset(line, column)[1] with the same three terms), and the
+                        // right-to-left flag sora passes its caret changes the handle and the bidi indicator, not the x.
                         // All coordinates are view coordinates (getRowTop/getCharOffset* already subtract the scroll).
                         val lay = layout
                         val reg = measureTextRegionOffset().toFloat() - offsetX
@@ -950,7 +954,15 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                             } catch (t: Exception) { noteDrawFailure("extra selection", t) }
                         }
                         val y = yEnd
-                        if (ln != b.line) { val xe = getCharOffsetX(ln, lineLen); canvas.drawRect(xe, y - rh, xe + rh * 0.4f, y, selPaint) }
+                        // THE CONTINUATION BAR SITS ON THE SIDE THE LINE ENDS ON. On an RTL line the characters run from
+                        // the right margin leftwards, so getCharOffsetX at the line length is the LEFT edge and a bar drawn
+                        // to its right lands in the middle of the text instead of past it.
+                        if (ln != b.line) {
+                            val xe = getCharOffsetX(ln, lineLen)
+                            val rtl = lineLen > 0 && content.isRtlAt(ln, lineLen - 1)
+                            val fx0 = CaretGeometry.continuationFillX(rtl, xe, rh * 0.4f)
+                            canvas.drawRect(fx0, y - rh, fx0 + rh * 0.4f, y, selPaint)
+                        }
                     }
                 }
                 val h = content.indexer.getCharPosition(s.head)
