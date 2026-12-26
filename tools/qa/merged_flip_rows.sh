@@ -38,6 +38,7 @@ status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # 
 alive() { adb shell pidof $PKG >/dev/null; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/popup_items.inc.sh"   # popup_items_probe(): the popup this script's one committing row stands on
+. "$(dirname "$0")/lib/focus_gate.inc.sh"   # focus_gate(): did each chord key reach a focused editor, and which cause when one did not
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
 . "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
@@ -133,6 +134,56 @@ trig() { # dump name, the text the trigger must have left (an ERE, quoted into t
   texts "$1" >/dev/null 2>&1 && grep -q "text=\"$2" "$OUT/$1.xml" 2>/dev/null
 }
 
+# THE STATE THE FEATURE TEXT USED TO CLAIM WITHOUT READING. Every accept row below opens with "IME up, EOF, A.", and until
+# 2026-12-26 none of the four read any of it: imeup() is defined above and its first call was at the IME-down phase after
+# all four, and this script never asked the app's own dpad-key line whether the chord reached a focused editor. So a
+# trigger that never reached the buffer read the same whether the soft keyboard was down, the editor was unfocused, or a
+# popup left by the row above swallowed the keystroke - three different facts about the run, written as one sentence about
+# the product. These three readers say which one it was, and the cells quote them instead of claiming them.
+mfp_ime()   { imeup && echo up || echo down; }
+mfp_last_popup() { grep -o -E 'popup-(show|update|pos|hide|dismiss)' "$OUT/logcat-full.txt" 2>/dev/null | tail -1; }
+mfp_popup() { # showing | closed | unknown, decided by the LAST popup event the app wrote before this point
+  case "$(mfp_last_popup)" in
+    popup-show|popup-update|popup-pos) echo showing ;;
+    popup-hide|popup-dismiss)         echo closed ;;
+    *)                                echo unknown ;;
+  esac
+}
+# READ BEFORE THE CHORD, ASKED AFTER IT. The IME and any popup already up are facts about the moment the keys are sent, so
+# they are read first; the dispatch lines only exist once the keys have gone, so the gate runs after. mfp_why() turns the
+# pair into the one sentence the cell carries, and it never decides anything on its own: a row that failed its trigger
+# quotes this as the reason, a row that passed quotes it as the state it passed in.
+# THE FOURTH READING, AND THE ONE THAT MATTERS MOST: WHICH DOCUMENT IS IN FRONT. Three of these four rows typed their chord
+# into pct.md - a markdown file the blind tap at 400,600 had opened seven seconds earlier - and each reported "the trigger
+# never reached the buffer" as though the editor had refused the keys. The active document is read from the app's own
+# file.open line (MainActivity.kt:7362) and cross-checked against the status line's grammar, before every chord, and the
+# row abstains by name when it is not sp.py in Python instead of typing into another buffer.
+mfp_doc() { # sets MFP_DOC, MFP_GRAM, MFP_DOC_OK and MFP_DOC_WHY
+  MFP_DOC=$(sed -n 's/.*file\.open name=\([^ ]*\).*/\1/p' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
+  MFP_GRAM=""
+  texts mfpdoc >/dev/null 2>&1
+  grep -q 'text="Python' "$OUT/mfpdoc.xml" 2>/dev/null && MFP_GRAM=Python
+  if [ "$MFP_DOC" = "sp.py" ] && [ "$MFP_GRAM" = Python ]; then
+    MFP_DOC_OK=1
+    MFP_DOC_WHY="the document in front is sp.py in Python (the app's last file.open line names $MFP_DOC, and the status line names Python)"
+  else
+    MFP_DOC_OK=0
+    MFP_DOC_WHY="THE DOCUMENT IN FRONT WAS NOT sp.py: the app's last file.open line names '${MFP_DOC:-nothing in this window}' and the status line $( [ "$MFP_GRAM" = Python ] && echo 'names Python' || echo 'does not name Python' ) (mfpdoc.xml), so a chord sent here lands in another buffer and says nothing about this script's fixture; no key was sent"
+  fi
+}
+mfp_pre()  { MFP_IME=$(mfp_ime); MFP_POP=$(mfp_popup); }
+mfp_post() { # $@ = the key codes the chord sent
+  MFP_GATE_OK=1; focus_gate "$(cat "$OUT/logcat-full.txt" 2>/dev/null)" "$@" || MFP_GATE_OK=0
+  MFP_LINES=$(printf '%s' "$FOCUS_GATE_LINES" | tr '\n' '|')
+}
+mfp_why() {
+  if [ "${MFP_GATE_OK:-1}" = 1 ]; then
+    printf 'the IME was %s and a popup was %s when the chord was sent, and each of its keys reached a focused editor (%s)' "${MFP_IME:-unread}" "${MFP_POP:-unread}" "${MFP_LINES:-no dispatch line read}"
+  else
+    printf 'the IME was %s and a popup was %s when the chord was sent, and %s (dispatch lines: %s)' "${MFP_IME:-unread}" "${MFP_POP:-unread}" "${FOCUS_GATE_CAUSE:-the focus gate failed}" "${MFP_LINES:-none}"
+  fi
+}
+
 # warmup: the completion rows that used to run first live in completion_ime_rows.sh. Tap into the editor so
 # focus and caret are set (the first keystroke after opening a file can be dropped) and the IME is up: every
 # row below is a FLIPPED-popup row and only flips with the soft keyboard showing.
@@ -151,27 +202,38 @@ grep -q 'text="Python' "$OUT/mf-open.xml" 2>/dev/null || MFWHY="sp.py is not the
 # does not hold this script's fixture. The tab or tree row naming sp.py is the other half.
 [ -n "$MFWHY" ] || grep -q 'text="sp\.py"' "$OUT/mf-open.xml" 2>/dev/null || MFWHY="the status line names Python, but no tab or tree node on this screen names sp.py (mf-open.xml): the document in front cannot be shown to be the .py fixture this script pushes, so a dot typed here is a dot in some other buffer"
 MFWHY="$TPWHY$MFWHY"
-# ACCEPT-ESC-FLIP: the Esc accept-guard through the FLIPPED popup (EOF, IME up): Esc closes the popup,
+# ACCEPT-ESC-FLIP: the Esc accept-guard through the FLIPPED popup (EOF, with the IME and any open popup READ before
+# the chord and quoted in the cell, not assumed): Esc closes the popup,
 # the A. line is untouched, caret unchanged (Col 3); Enter after is a plain newline.
+mfp_doc; DOC1=""; [ "$MFP_DOC_OK" = 1 ] || DOC1="$MFP_DOC_WHY; "
+if [ -z "$DOC1" ]; then
+mfp_pre
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot escflip-before; LB=$(stlnr efb)
-TRIG1=""; trig escflip-before 'A\.' || TRIG1="the trigger never reached the buffer: no node on the screen carries 'A.' after Shift+A and the period (escflip-before.xml), so this row would have judged a key against a document that never received one; "
+mfp_post 29 56
+TRIG1=""; trig escflip-before 'A\.' || TRIG1="the trigger never reached the buffer: no node on the screen carries 'A.' after Shift+A and the period (escflip-before.xml) - $(mfp_why), so this row would have judged a key against a document that never received one; "
 adb shell input keyevent 111; sleep 1; shot escflip-mid; SM=$(status efm)
 adb shell input keyevent 66; sleep 1.2; shot escflip-after; LA=$(status efa)
-if [ -n "$MFWHY" ] || [ -n "$TRIG1" ]; then
-  precondition_row "ACCEPT-ESC-FLIP" "ACCEPT-ESC-FLIP: the popup behaviour this row names" "$MFWHY$TRIG1"
+fi
+if [ -n "$MFWHY" ] || [ -n "$TRIG1" ] || [ -n "$DOC1" ]; then
+  precondition_row "ACCEPT-ESC-FLIP" "ACCEPT-ESC-FLIP: the popup behaviour this row names" "$MFWHY$DOC1$TRIG1"
 else
-res ACCEPT-ESC-FLIP "IME up, EOF, A. -> FLIPPED popup (escflip-before.png) -> Esc: popup closed, A. line untouched, caret unchanged (status '$SM', expect Ln $LB, Col 3) -> Enter: plain newline (status '$LA', expect Ln $((LB+1)), Col 1)" $(echo "$SM" | grep -q "Ln $LB, Col 3" && echo "$LA" | grep -q "Ln $((LB+1)), Col 1" && echo 1 || echo 0) "see escflip-before.png escflip-mid.png escflip-after.png"
+res ACCEPT-ESC-FLIP "EOF, A. -> FLIPPED popup (escflip-before.png) -> Esc: popup closed, A. line untouched, caret unchanged (status '$SM', expect Ln $LB, Col 3) -> Enter: plain newline (status '$LA', expect Ln $((LB+1)), Col 1)" $(echo "$SM" | grep -q "Ln $LB, Col 3" && echo "$LA" | grep -q "Ln $((LB+1)), Col 1" && echo 1 || echo 0) "see escflip-before.png escflip-mid.png escflip-after.png; the chord's own state: $(mfp_why)"
 fi
 
 # ACCEPT-TAB-FLIP: the Tab accept-guard through the FLIPPED popup: A.zz (no member matches) -> Tab must NOT
 # commit a stale/mismatched item; it inserts indent. A.zz = 4 chars, caret Col 5 before Tab.
+mfp_doc; DOC2=""; [ "$MFP_DOC_OK" = 1 ] || DOC2="$MFP_DOC_WHY; "
+if [ -z "$DOC2" ]; then
+mfp_pre
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; key z; key z; sleep 3; shot tabflip-before; LB=$(stlnr tfb)
-TRIG2=""; trig tabflip-before 'A\.zz' || TRIG2="the trigger never reached the buffer: no node on the screen carries 'A.zz' after the keystrokes (tabflip-before.xml), so the Tab this row sends would land on a document with no prefix to reject; "
+mfp_post 29 56 54
+TRIG2=""; trig tabflip-before 'A\.zz' || TRIG2="the trigger never reached the buffer: no node on the screen carries 'A.zz' after the keystrokes (tabflip-before.xml) - $(mfp_why), so the Tab this row sends would land on a document with no prefix to reject; "
 adb shell input keyevent 61; sleep 1.2; shot tabflip-after; LA=$(status tfa)
-if [ -n "$MFWHY" ] || [ -n "$TRIG2" ]; then
-  precondition_row "ACCEPT-TAB-FLIP" "ACCEPT-TAB-FLIP: the popup behaviour this row names" "$MFWHY$TRIG2"
+fi
+if [ -n "$MFWHY" ] || [ -n "$TRIG2" ] || [ -n "$DOC2" ]; then
+  precondition_row "ACCEPT-TAB-FLIP" "ACCEPT-TAB-FLIP: the popup behaviour this row names" "$MFWHY$DOC2$TRIG2"
 else
-res ACCEPT-TAB-FLIP "IME up, EOF, A.zz -> popup empty/stale (tabflip-before.png) -> Tab: inserts indent, commits nothing (status '$LA', expect Ln $LB, Col 6-12), the A.zz line keeps its zz" $(echo "$LA" | grep -qE "Ln $LB, Col ([6-9]|1[0-2])" && echo 1 || echo 0) "see tabflip-before.png tabflip-after.png"
+res ACCEPT-TAB-FLIP "EOF, A.zz -> popup empty/stale (tabflip-before.png) -> Tab: inserts indent, commits nothing (status '$LA', expect Ln $LB, Col 6-12), the A.zz line keeps its zz" $(echo "$LA" | grep -qE "Ln $LB, Col ([6-9]|1[0-2])" && echo 1 || echo 0) "see tabflip-before.png tabflip-after.png; the chord's own state: $(mfp_why)"
 fi
 
 # ACCEPT-PY-OK-FLIP: the Enter-guard positive control through the FLIPPED popup: a fresh matching flipped
@@ -186,18 +248,27 @@ fi
 # THE PROBE PRESSES NOTHING AND DISMISSES NOTHING: it reads the window the row's own keystrokes open, before the row's
 # Enter, so the popup is still up when the commit below is pressed and no key is typed twice.
 PIW0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
+mfp_doc; DOC3=""; [ "$MFP_DOC_OK" = 1 ] || DOC3="$MFP_DOC_WHY; "
+if [ -z "$DOC3" ]; then
+mfp_pre
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot pyokflip-before; LB=$(stlnr pfb)
-TRIG3=""; trig pyokflip-before 'A\.' || TRIG3="the trigger never reached the buffer: no node on the screen carries 'A.' after Shift+A and the period (pyokflip-before.xml); "
+mfp_post 29 56
+TRIG3=""; trig pyokflip-before 'A\.' || TRIG3="the trigger never reached the buffer: no node on the screen carries 'A.' after Shift+A and the period (pyokflip-before.xml) - $(mfp_why); "
+else
+TRIG3=""
+fi
 POPUP_OK=0
+if [ -z "$DOC3" ]; then
 for i in $(seq 1 12); do
   popup_items_probe "$OUT/logcat-full.txt" "$PIW0" && { POPUP_OK=1; break; }
   sleep 0.5
 done
+fi
 PIR=$(texts pip 2>/dev/null | grep -c -E '^(mro|one|two)$')
-if [ "$POPUP_OK" = 1 ] && [ -z "$TRIG3" ]; then
-  res ACCEPT-POPUP-ITEMS-FLIP "after A. is typed at EOF a completion popup with members is showing: items>0, a window reporting showing=true with h>0, and the provider's own published members, jedi>=1 - the verdict stands on the members, not on the window's own showing=true, because a dot that publishes the snippet pack draws items=12 with h>0 and showing=true and not one member (the dump is reported only - the popup is its own window, so 0 rows there is not evidence of absence)" 1 "$PI_EV; dump member rows=$PIR; pyokflip-before.png"
+if [ "$POPUP_OK" = 1 ] && [ -z "$TRIG3" ] && [ -z "$DOC3" ]; then
+  res ACCEPT-POPUP-ITEMS-FLIP "after A. is typed at EOF a completion popup with members is showing: items>0, a window reporting showing=true with h>0, and the provider's own published members, jedi>=1 - the verdict stands on the members, not on the window's own showing=true, because a dot that publishes the snippet pack draws items=12 with h>0 and showing=true and not one member (the dump is reported only - the popup is its own window, so 0 rows there is not evidence of absence)" 1 "$PI_EV; dump member rows=$PIR; pyokflip-before.png; the chord's own state: $(mfp_why)"
 else
-  resn ACCEPT-POPUP-ITEMS-FLIP "after A. is typed at EOF a completion popup with members is showing: items>0, a window reporting showing=true with h>0, and the provider's own published members (jedi>=1)" 0 "${TRIG3}no popup of MEMBERS was established in the window opened since A. was typed - $PI_EV; dump member rows=$PIR; pyokflip-before.png. ACCEPT-PY-OK-FLIP below reports NO-SIGNAL naming this row rather than judging a commit it could not see"
+  resn ACCEPT-POPUP-ITEMS-FLIP "after A. is typed at EOF a completion popup with members is showing: items>0, a window reporting showing=true with h>0, and the provider's own published members (jedi>=1)" 0 "${DOC3}${TRIG3}no popup of MEMBERS was established in the window opened since A. was typed - $PI_EV; dump member rows=$PIR; pyokflip-before.png. ACCEPT-PY-OK-FLIP below reports NO-SIGNAL naming this row rather than judging a commit it could not see"
 fi
 
 adb shell input keyevent 66; sleep 1.2; shot pyokflip-after; LA=$(status pfa)
@@ -207,11 +278,11 @@ dev_count PF2 '^A\.one$' /sdcard/Documents/kpproj/sp.py || PFNOSIG="${PFNOSIG:-$
 dev_count PF3 '^A\.two$' /sdcard/Documents/kpproj/sp.py || PFNOSIG="${PFNOSIG:-$COUNT_WHY}"
 PFN=$(( ${PF1:-0} + ${PF2:-0} + ${PF3:-0} ))
 if [ "${POPUP_OK:-0}" != 1 ]; then
-  resn ACCEPT-PY-OK-FLIP "IME up, EOF, A. -> fresh FLIPPED popup -> Enter: still commits the selected member" 0 "the popup was not established before this row ran (ACCEPT-POPUP-ITEMS-FLIP: $PI_EV), so the commit cannot be told from an Enter that landed on no popup; the status line read '$LA' (expect Ln $LB, Col 6)"
+  resn ACCEPT-PY-OK-FLIP "EOF, A. -> fresh FLIPPED popup -> Enter: still commits the selected member" 0 "${DOC3}the popup was not established before this row ran (ACCEPT-POPUP-ITEMS-FLIP: $PI_EV), so the commit cannot be told from an Enter that landed on no popup; the status line read '$LA' (expect Ln $LB, Col 6)"
 elif [ -n "$PFNOSIG" ]; then
-  resn ACCEPT-PY-OK-FLIP "IME up, EOF, A. -> fresh FLIPPED popup -> Enter: still commits the selected member" 0 "$PFNOSIG; the status line read '$LA' (expect Ln $LB, Col 6), so this row measured the status line only; see pyokflip-before.png pyokflip-after.png"
+  resn ACCEPT-PY-OK-FLIP "EOF, A. -> fresh FLIPPED popup -> Enter: still commits the selected member" 0 "$PFNOSIG; the status line read '$LA' (expect Ln $LB, Col 6), so this row measured the status line only; see pyokflip-before.png pyokflip-after.png"
 else
-res ACCEPT-PY-OK-FLIP "IME up, EOF, A. -> fresh FLIPPED popup (pyokflip-before.png) -> Enter: still commits the selected member (status '$LA', expect Ln $LB, Col 6; saved-file mro/one/two lines=$PFN, expect 1)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PFN" = 1 ] && echo 1 || echo 0) "see pyokflip-before.png pyokflip-after.png"
+res ACCEPT-PY-OK-FLIP "EOF, A. -> fresh FLIPPED popup (pyokflip-before.png) -> Enter: still commits the selected member (status '$LA', expect Ln $LB, Col 6; saved-file mro/one/two lines=$PFN, expect 1)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PFN" = 1 ] && echo 1 || echo 0) "see pyokflip-before.png pyokflip-after.png; the chord's own state: $(mfp_why)"
 fi
 
 # ACCEPT-SIDE-BELOW (real row, QA on run 47189600960): the BELOW-caret placement with the IME DOWN
