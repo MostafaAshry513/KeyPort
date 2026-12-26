@@ -574,6 +574,13 @@ CHECKS = [
     # A SKIPPED CHECK IS INDISTINGUISHABLE FROM A PASSING ONE, AND UNTIL NOW THE POPULATION WAS A HAND-KEPT TABLE.
     # tools/qa/skippable_steps.md carried the rule and a count nothing read, so every step moved out of a job needed a
     # person to notice the table was wrong. This finds the population in the workflows and prints the number.
+    # A SYMBOL DEFINED TWICE IS A SYMBOL SOMEBODY IS ABOUT TO FIX IN ONE PLACE. A row script that defines a function a
+    # lib it sources also defines leaves the lib's body dead there, and a script that copies a lib function's body
+    # without sourcing it has two copies that drift on the first fix. The baseline is the decision, one line per site
+    # with its reason, and it may only shrink.
+    ('a lib symbol is defined in one place', bash(
+        'python3 tools/qa/lib_shadow_check.py --self-test\n'
+        'python3 tools/qa/lib_shadow_check.py'), {}),
     ('skippable steps are counted from the workflows', bash(
         'python3 tools/qa/skippable_steps_check.py --self-test\n'
         'python3 tools/qa/skippable_steps_check.py'), {}),
