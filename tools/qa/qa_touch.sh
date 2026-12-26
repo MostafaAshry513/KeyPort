@@ -690,7 +690,7 @@ if [ -z "$B2P" ]; then
   # A CAPTURE THAT FAILED IS NOT A PRECONDITION THAT FAILED. The default 9 that used to sit in the comparison sent an empty
   # value down the branch that says the editor never took focus - a failed read blaming the product, which is the defect
   # this ratchet exists to remove. The reason names the raw dump, so a reader can tell which of the two did not happen.
-  resn TT2 "tap in the terminal moves focus from the editor to it" "the raw dump taken before the tap (tt2pre.raw) was not written or is shorter than its header, so the terminal border could not be read - a border of 0 here would be the capture and not the pane, and the row abstains instead of reporting a focus it never saw ($T2_EV)"
+  resn TT2 "tap in the terminal moves focus from the editor to it" 0 "the raw dump taken before the tap (tt2pre.raw) was not written or is shorter than its header, so the terminal border could not be read - a border of 0 here would be the capture and not the pane, and the row abstains instead of reporting a focus it never saw ($T2_EV)"
 elif [ "${B2P:-9}" -gt 3 ]; then resn TT2 "the editor never took focus before the tap (terminal border pixels $B2P of 40, expect <=3): the precondition failed, the row cannot judge" 0 "TT2.png tt2pre.raw $T2_EV"
 else res TT2 "tap in the terminal moves focus from the editor to it (blue pixels on the terminal pane left border below its header with the editor focused $B2P of 40, expect <=3; after the tap $B2, expect >=8; header node $G2, expect 1)" $([ "$G2" = 1 ] && [ "${B2P:-9}" -le 3 ] && [ "${B2:-0}" -ge 8 ] && echo 1 || echo 0) "TT2.png tt2.xml tt2pre.raw tt2.raw $T2_EV"; fi
 adb shell dumpsys input_method > "$OUT/ime-term.txt"; grep -E "^ *mServedView=|mInputShown|mCurFocusedWindow" "$OUT/ime-term.txt" | head -5 > "$OUT/TT3-ime.txt"
@@ -968,7 +968,7 @@ P3=0; if [ "${P2:-0}" -le 3 ]; then adb shell input keyevent 136; sleep 1; raw n
 # and abstains instead. The reading is otherwise unchanged, including the "0 after a successful capture" that means the
 # border is genuinely absent.
 if [ -z "$P0" ] || [ -z "$P1" ] || [ -z "$P2" ]; then
-  resn NAV1 "F6 moves focus out of the terminal and cycles back to it within 3 presses" "a raw dump this row reads was not written or is shorter than its header (nav1a '${P0:-unread}', nav1b '${P1:-unread}', nav1c '${P2:-unread}'), so a border of 0 here would be the capture and not the pane - the row abstains rather than reporting a focus it never saw"
+  resn NAV1 "F6 moves focus out of the terminal and cycles back to it within 3 presses" 0 "a raw dump this row reads was not written or is shorter than its header (nav1a '${P0:-unread}', nav1b '${P1:-unread}', nav1c '${P2:-unread}'), so a border of 0 here would be the capture and not the pane - the row abstains rather than reporting a focus it never saw"
 else
   res NAV1 "F6 moves focus out of the terminal (blue border $P0 -> $P1, expect >=4 then <=3) and cycles back to it within 3 presses ($P2/$P3; header node $NV0, expect 1)" $([ "$NV0" = 1 ] && [ "${P0:-0}" -ge 4 ] && [ "${P1:-9}" -le 3 ] && { [ "${P2:-0}" -ge 4 ] || [ "${P3:-0}" -ge 4 ]; } && echo 1 || echo 0) "nav1a.xml nav1a.raw nav1b.raw nav1c.raw"
 fi

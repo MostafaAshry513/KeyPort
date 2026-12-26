@@ -97,9 +97,11 @@ def self_test():
         open(os.path.join(qa, 'no_rows.sh'), 'w').write('echo hi\n')
         scripts, shared, local, _defs, mixed = writer_population(tmp)
         fails = 0
+        cases = 0   # THE COUNT IS THE POPULATION, NOT A NUMBER SOMEONE WROTE DOWN: it said 5 while this self-test had grown
 
         def check(name, ok):
-            nonlocal fails
+            nonlocal fails, cases
+            cases += 1
             print(('  ok   ' if ok else '  FAIL ') + name)
             if not ok:
                 fails += 1
@@ -113,7 +115,49 @@ def self_test():
               [os.path.basename(x) for x in mixed] == [])
         check('a script that writes no row is neither', 'no_rows.sh' not in
               [os.path.basename(x) for x in shared + local])
-        print('row evidence sweep self-test: 5 case(s), %d failed' % fails)
+        # THE DECLARED TARGET IS main(), SO THE FIXTURE HAS TO READ main(). The cases above drive
+        # writer_population(), which is a different function: the mutation harness flipped a comparison inside main() and
+        # every one of them left this self-test green, which is what "the comparison exists and the fixture does not depend
+        # on it" looks like. These drive the sweep itself on a ledger it writes.
+        def sweep(rows, files, check_only=False):
+            d = tempfile.mkdtemp()
+            try:
+                out = os.path.join(d, 'out')
+                os.makedirs(out)
+                repo = os.path.join(d, 'repo')
+                os.makedirs(repo)
+                for name, body in files.items():
+                    with open(os.path.join(out, name), 'w') as f:
+                        f.write(body)
+                rp = os.path.join(out, 'results.md')
+                with open(rp, 'w') as f:
+                    f.write(rows)
+                argv = ['--results', rp, '--out', out, '--repo-root', repo]
+                if check_only:
+                    argv.append('--check')
+                import contextlib
+                import io
+                with contextlib.redirect_stdout(io.StringIO()):
+                    rc = main(argv)
+                return rc, open(rp).read()
+            finally:
+                shutil.rmtree(d, ignore_errors=True)
+
+        HDR = '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n'
+        rc, txt = sweep(HDR + '| R-A | something | PASS | saw missing.png |\n', {})
+        check('a citation of a file the run never wrote stops being a verdict',
+              'NO-SIGNAL' in txt and 'missing.png' in txt)
+        rc, txt = sweep(HDR + '| R-B | something | PASS | saw wrote.png |\n', {'wrote.png': 'x'})
+        check('a citation of a file the run wrote keeps its verdict', 'NO-SIGNAL' not in txt)
+        rc, txt = sweep(HDR + '| R-C | something | PASS | saw empty.png |\n', {'empty.png': ''})
+        check('a file the run wrote EMPTY is not a file the run wrote', 'NO-SIGNAL' in txt)
+        rc, txt = sweep(HDR + '| --- | --- | --- | gone.png |\n', {})
+        check('a separator row is not a row, even when it ends in a name', 'NO-SIGNAL' not in txt)
+        rc, txt = sweep(HDR + '| R-D | something | PASS | saw gone.png |\n', {}, check_only=True)
+        check('--check reports a rewrite and exits 1 without writing it', rc == 1 and 'NO-SIGNAL' not in txt)
+        rc, txt = sweep(HDR + '| R-E | something | PASS | saw wrote2.png |\n', {'wrote2.png': 'x'}, check_only=True)
+        check('--check exits 0 when nothing would be rewritten', rc == 0)
+        print('row evidence sweep self-test: %d case(s), %d failed' % (cases, fails))
         return 1 if fails else 0
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

@@ -427,7 +427,7 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
       F1=0; F1_WHY="counting the 'return 1' lines in /home/qa/f.ts failed (grep exit $_f1_rc), so a zero here would be the reader and not the buffer"
     fi
     if [ -n "$F1_WHY" ]; then
-      resn R12-FORMAT "unformatted f.ts takes the formatter edits and the save keeps them" "$F1_WHY"
+      resn R12-FORMAT "unformatted f.ts takes the formatter edits and the save keeps them" 0 "$F1_WHY"
     else
     res R12-FORMAT "unformatted f.ts (body at column 1, dirty tabs before=$D0) -> Alt+Shift+F: the buffer takes the edits (dirty tabs=$DR, expect >=1) -> Ctrl+S (second press=$TWICE, dirty after=$D2, expect 0): the server file indents the body (${F1:-0} indented line). Toasts, evidence only: format='$FM' (seen=$FT) save='$SM2'; toast windows in dumpsys=$WINT$([ "$WINTSEEN" = 0 ] && echo ' (the dumpsys was not read, so this is not a zero)')" $([ "${DR:-0}" -ge 1 ] && [ "${D2:-1}" = 0 ] && [ "${F1:-0}" -ge 1 ] && echo 1 || echo 0) "see r12-fmt-before.png r12-fmt.png; server: $(tr '\n' '|' < /home/qa/f.ts)"
     fi
