@@ -419,6 +419,7 @@ TARGETS = {
     'adb_argv_selftest.sh':         ('lib/adb_argv.inc.sh', 'adb_argv(), the reader that turns ADB into an argv array: the sixteen cases drive it and a wrong split reds them'),
     'env_precondition_selftest.sh': ('lib/env_precondition.inc.sh', 'the precondition guard that asks the device once and names what is missing: the cases drive a fake adb through it'),
     'adb_shape_check.py':           ('shapes', 'shapes(), the classifier that decides whether an adb call carries its arguments as one quoted word: its self_test drives it on both shapes and on the sabotage switch'),
+    'dup_toplevel_check.py':        ('scan', 'scan(), the walk that records each top-level declaration by package: its self_test drives it on a cross-directory collision in one package, on the legal same-name-different-package case, and on a nested declaration that must not be counted'),
     'row_evidence_sweep.py':        ('main', 'the decision main() makes over the ledger, where a cited name this run did not write stops being a verdict: row_evidence_sweep_selftest runs it against an output directory it builds'),
     'anr_stall_cell_selftest.sh':   ('lib/anr_stall_cell.inc.sh', 'the clause an anr-stall leg that never fired owes its reader'),
     # The framework's dispatch-timeout line is this app's only if the line names it. anr_fw_selftest.sh drives the shell
