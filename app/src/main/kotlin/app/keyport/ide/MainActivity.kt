@@ -502,6 +502,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var autosaveMode by mutableStateOf(AutosaveMode.OFF)
     /** The delay the AFTER_DELAY mode uses, mirroring settings.json's autosaveDelayMs and clamped by [AutoSave]. */
     private var autosaveDelayMs = 1000
+    /**
+     * WHETHER A DELAYED SAVE MAY UPLOAD A REMOTE TAB, and off unless the user turned it on by name.
+     *
+     * A refusal on the network costs more than a refusal on the disk - the server copy is the only copy, and the round
+     * trip can fail for reasons that have nothing to do with the file - so this is not folded into the autosave mode.
+     * The palette command `File: Toggle Auto Save on the Server (SFTP)` says in words what it turns on.
+     */
+    private var autosaveRemote = false
     private val autosave get() = autosaveMode != AutosaveMode.OFF
     private val remoteFs by lazy { RemoteFs(vault) }
     private var remoteList: List<RemoteEntry> = emptyList()
@@ -572,6 +580,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // reads settings.json's onFocusChange from, so it keeps meaning what it meant. This one turns the delay on and
         // off, and the palette is how a phone reaches it without a keyboard.
         Cmd("File: Toggle Auto Save (after a delay)", "") { setAutoSaveMode(if (autosaveMode == AutosaveMode.AFTER_DELAY) AutosaveMode.OFF else AutosaveMode.AFTER_DELAY) },
+        Cmd("File: Toggle Auto Save on the Server (SFTP)", "") { toggleAutoSaveRemote() },
         Cmd("Python: Hover Docs at Cursor (pylsp)", "Alt+H") { hoverAtCursor() },
         Cmd("Markdown: Preview", "Ctrl+Shift+V") { showPreview() },
         Cmd("Python: Go to Definition", "F12") { lspDefinition() },
@@ -1869,6 +1878,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         autosaveMode = AutosaveMode.parse(prefs.getString("autosaveMode", null))
             ?: if (prefs.getBoolean("autosave", false)) AutosaveMode.ON_FOCUS_CHANGE else AutosaveMode.OFF
         autosaveDelayMs = prefs.getInt("autosaveDelayMs", 1000)
+        autosaveRemote = prefs.getBoolean("autosaveRemote", false)
         // THE EDIT HOOK IS INSTALLED HERE, ONCE. Every insert and delete in every tab reports through it, and the timer
         // is armed only when the mode wants one, so a build with autosave off pays one null check per keystroke.
         Doc.onEdited = { d -> autoSaveSoon(d) }
@@ -5386,7 +5396,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // renamePreview GOES INTO PREFS WITH THE REST, or the flag is memory only: startup reads it from prefs
         // (onCreate), and nothing else ever writes it, so a settings.json that set it true applied until the next launch and
         // then silently reverted. Found while writing the device reading for the preview, before the reading ran.
-        prefs.edit().putBoolean("showWelcome", s.showWelcome).putBoolean("renamePreview", s.renamePreview).putFloat("font", fontSize).putInt("tab", tabSize).putBoolean("insertSpaces", s.insertSpaces).putString("autosaveMode", autosaveMode.id).putInt("autosaveDelayMs", autosaveDelayMs).putBoolean("autosave", autosave).putBoolean("wrap", wrap).putString("linkAccess", linkAccessDefault).apply()
+        prefs.edit().putBoolean("showWelcome", s.showWelcome).putBoolean("renamePreview", s.renamePreview).putFloat("font", fontSize).putInt("tab", tabSize).putBoolean("insertSpaces", s.insertSpaces).putString("autosaveMode", autosaveMode.id).putInt("autosaveDelayMs", autosaveDelayMs).putBoolean("autosaveRemote", autosaveRemote).putBoolean("autosave", autosave).putBoolean("wrap", wrap).putString("linkAccess", linkAccessDefault).apply()
         listOf(ed1, ed2).forEach { it?.setTextSize(fontSize); it?.tabWidth = tabSize; it?.setWordwrap(wrap, true, true) }
         if (s.theme != themeName && s.theme in Syntax.themes) {
             themeName = s.theme
@@ -7912,17 +7922,107 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (!AutoSave.due(at, android.os.SystemClock.uptimeMillis(), autosaveDelayMs)) return
         autoSaveAt.remove(d)
         if (!docs.contains(d)) return
-        if (!AutoSave.eligible(d.dirty, d.uri != null, !d.noWrite, d.isSettings || d.isKeys || d.isTasks)) {
+        // A REMOTE TAB IS A TARGET ONLY WHEN THE USER TURNED THAT ON BY NAME, and never both: a tab has one target.
+        val local = d.uri != null
+        val remote = d.remote != null && autosaveRemote
+        if (!AutoSave.eligible(d.dirty, local || remote, !d.noWrite, d.isSettings || d.isKeys || d.isTasks)) {
             // A DECLINE IS NOT A SILENT NO-OP: the tab was edited, a timer was armed for it, and nothing was written.
-            // The reason is one of these four, and a row that reads no write can tell which without a second run.
-            android.util.Log.i("KeyPort", "autosave.skip doc='" + d.name + "' dirty=" + d.dirty + " file=" + (d.uri != null) +
-                " writable=" + !d.noWrite + " ownPath=" + (d.isSettings || d.isKeys || d.isTasks))
+            // The reason is one of these, and a row that reads no write can tell which without a second run.
+            android.util.Log.i("KeyPort", "autosave.skip doc='" + d.name + "' dirty=" + d.dirty + " local=" + local +
+                " remote=" + (d.remote != null) + " remoteAllowed=" + autosaveRemote + " writable=" + !d.noWrite +
+                " ownPath=" + (d.isSettings || d.isKeys || d.isTasks))
+            return
+        }
+        if (remote && !local) {
+            // ONE UPLOAD AT A TIME PER TAB. A second upload started while the first is in flight reads a stamp the first
+            // one is about to move, so it would refuse itself and leave the tab looking conflicted when it is not.
+            if (remoteSaving.contains(d)) { autoSaveSoon(d); return }
+            android.util.Log.i("KeyPort", "autosave.delay doc='" + d.name + "' target=server delay=" + AutoSave.delayFor(autosaveMode, autosaveDelayMs) + " dirty=" + d.dirty)
+            saveRemote(d, auto = true)
             return
         }
         // ONE LINE, SO A ROW CAN TELL A TIMER THAT NEVER FIRED FROM A WRITE THAT WAS ASKED FOR: the guard's refusal and
         // the save's own begin/ok/refused lines follow this one.
-        android.util.Log.i("KeyPort", "autosave.delay doc='" + d.name + "' delay=" + AutoSave.delayFor(autosaveMode, autosaveDelayMs) + " dirty=" + d.dirty)
+        android.util.Log.i("KeyPort", "autosave.delay doc='" + d.name + "' target=disk delay=" + AutoSave.delayFor(autosaveMode, autosaveDelayMs) + " dirty=" + d.dirty)
         write(d, sync = false, auto = true)
+    }
+
+    private fun toggleAutoSaveRemote() {
+        autosaveRemote = !autosaveRemote
+        prefs.edit().putBoolean("autosaveRemote", autosaveRemote).apply()
+        val delay = AutoSave.delayFor(autosaveMode, autosaveDelayMs)
+        toast(when {
+            !autosaveRemote -> "Auto save on the server off"
+            delay <= 0 -> "Auto save on the server ON, but autosave itself is off: turn on 'File: Toggle Auto Save (after a delay)' first"
+            else -> "Auto save on the server ON: a remote tab is uploaded ${delay} ms after the last edit, and refused if the server copy changed"
+        })
+        android.util.Log.i("KeyPort", "autosave.remote enabled=" + autosaveRemote + " delay=" + delay)
+    }
+
+    /**
+     * THE UPLOAD PATH, ONCE, FOR THE HAND AND FOR THE TIMER.
+     *
+     * It was inline in [save] and only the hand could reach it. Both callers want the same three steps - read the
+     * server's stamp, ask [RemoteGuard], upload - and they differ only in what a refusal does: the hand arms the
+     * overwrite for the next Ctrl+S, and the timer does not, because an armed autosave would turn the next tick into an
+     * overwrite of a file the tab never read. A refusal either way says so on the status line (`save.autorefused`) or
+     * in a toast, and a failed upload never leaves the tab looking saved.
+     *
+     * [auto] is also what makes the guard strict: a stamp it cannot read refuses rather than writes.
+     */
+    private val remoteSaving = java.util.Collections.synchronizedSet(HashSet<Doc>())
+
+    private fun saveRemote(doc: Doc, auto: Boolean) {
+        val rp = doc.remote ?: return
+        // Snapshot on the UI thread: the upload runs on another thread while the user keeps typing.
+        val snap = doc.content.toString()
+        val encBefore = doc.enc
+        if (auto) remoteSaving.add(doc)
+        Thread {
+            try {
+                val cur = runCatching { remoteFs.mtime(rp) }.getOrDefault(0L)
+                val verdict = RemoteGuard.decide(doc.remoteMtime, cur, doc.overwriteArmed, strict = auto)
+                if (verdict != RemoteGuard.Verdict.SAVE) {
+                    if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG, LspOutcome.save("refused", doc.name, rp, snap.length, snap.hashCode()) +
+                        " recordedMtime=" + doc.remoteMtime + " serverMtime=" + cur + " verdict=" + verdict.name.lowercase() + " strict=" + auto)
+                    runOnUiThread {
+                        // A REFUSAL THE USER ASKED FOR ARMS THE OVERWRITE; ONE NOBODY ASKED FOR DOES NOT.
+                        if (!auto) doc.overwriteArmed = true
+                        val msg = when {
+                            verdict == RemoteGuard.Verdict.UNVOUCHED ->
+                                "Cannot tell whether the server copy of " + doc.name + " changed. Ctrl+S again to overwrite it"
+                            doc.remoteMtime == 0L -> "Could not check the server copy when you opened it. Ctrl+S again to overwrite."
+                            else -> "File changed on the server since you opened it. Ctrl+S again to overwrite."
+                        }
+                        if (auto) { if (!doc.externalSaid) { doc.externalSaid = true; say("save.autorefused", msg) } } else toast(msg)
+                    }
+                    return@Thread
+                }
+                val (rbytes, rinfo) = EncodingTools.encodeOrUtf8(snap, encBefore ?: EncodingInfo("UTF-8", false, LineEnding.LF, false, false, true))
+                val converted = encBefore != null && rinfo !== encBefore
+                remoteFs.writeBytes(rp, rbytes)
+                val nm = runCatching { remoteFs.mtime(rp) }.getOrDefault(0L)
+                runOnUiThread {
+                    if (converted) doc.enc = rinfo
+                    if (doc.content.toString() == snap) doc.dirty = false
+                    doc.closeArmed = false; doc.overwriteArmed = false; doc.externalSaid = false; doc.remoteMtime = nm; doc.gitBaseState = 0; listOfNotNull(ed1 as? KpEditor, ed2 as? KpEditor).forEach { scheduleGitMarks(it) }
+                    diffView?.onSaved(doc.remote)
+                    // A TIMER THAT WORKED SAYS SO IN THE LOG AND NOT ON THE SCREEN: one toast per keystroke pause is the
+                    // noise that makes people turn autosave off, and the dirty marker clearing is the visible signal.
+                    if (auto) android.util.Log.i("KeyPort", "autosave.remote ok doc='" + doc.name + "' bytes=" + rbytes.size + " dirty=" + doc.dirty)
+                    else toast(if (converted) "Uploaded ${doc.name} as UTF-8: ${encBefore?.charset} cannot hold some characters" else "Uploaded ${doc.name}")
+                }
+            } catch (e: Throwable) {
+                runOnUiThread {
+                    if (auto) {
+                        if (!doc.externalSaid) { doc.externalSaid = true; say("save.autorefused", "Upload failed: " + e.message + ". Your text is kept in the tab") }
+                        android.util.Log.i("KeyPort", "autosave.remote failed doc='" + doc.name + "' error=" + e.message)
+                    } else toast("Upload failed: ${e.message}")
+                }
+            } finally {
+                if (auto) remoteSaving.remove(doc)
+            }
+        }.start()
     }
 
     private fun save(saveAs: Boolean) {
@@ -7932,40 +8032,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (doc.isTasks) { saveTasks(doc); return }
         if (doc.readOnly) { toast("Read-only: ${doc.note ?: "large file"}"); return }
         val rp = doc.remote
-        if (rp != null && !saveAs) {
-            // Snapshot on the UI thread: the upload runs on another thread while the user keeps typing.
-            val snap = doc.content.toString()
-            val encBefore = doc.enc
-            Thread {
-                try {
-                    val cur = runCatching { remoteFs.mtime(rp) }.getOrDefault(0L)
-                    if (doc.remoteMtime != 0L && cur != doc.remoteMtime && !doc.overwriteArmed) {
-                        doc.overwriteArmed = true
-                        runOnUiThread { toast("File changed on the server since you opened it. Ctrl+S again to overwrite.") }
-                        return@Thread
-                    }
-                    if (doc.remoteMtime == 0L && cur != 0L && !doc.overwriteArmed) {
-                        doc.overwriteArmed = true
-                        runOnUiThread { toast("Could not check the server copy when you opened it. Ctrl+S again to overwrite.") }
-                        return@Thread
-                    }
-                    val (rbytes, rinfo) = EncodingTools.encodeOrUtf8(snap, encBefore ?: EncodingInfo("UTF-8", false, LineEnding.LF, false, false, true))
-                    val converted = encBefore != null && rinfo !== encBefore
-                    remoteFs.writeBytes(rp, rbytes)
-                    val nm = runCatching { remoteFs.mtime(rp) }.getOrDefault(0L)
-                    runOnUiThread {
-                        if (converted) doc.enc = rinfo
-                        if (doc.content.toString() == snap) doc.dirty = false
-                        doc.closeArmed = false; doc.overwriteArmed = false; doc.remoteMtime = nm; doc.gitBaseState = 0; listOfNotNull(ed1 as? KpEditor, ed2 as? KpEditor).forEach { scheduleGitMarks(it) }
-                        diffView?.onSaved(doc.remote)
-                        toast(if (converted) "Uploaded ${doc.name} as UTF-8: ${encBefore?.charset} cannot hold some characters" else "Uploaded ${doc.name}")
-                    }
-                } catch (e: Throwable) {
-                    runOnUiThread { toast("Upload failed: ${e.message}") }
-                }
-            }.start()
-            return
-        }
+        if (rp != null && !saveAs) { saveRemote(doc, auto = false); return }
         if (doc.uri == null || saveAs) launchSavePicker(doc.name) else write(doc)
     }
 
@@ -8055,11 +8122,17 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 // AN AUTOSAVE THAT REFUSES DOES NOT DO SO IN SILENCE. Autosave runs without the user asking, so a refusal
                 // that said nothing left their work unsaved with no reason to look: the file changed under the tab,
                 // autosave declined, and the tab still read as saved. It says so on the status line - the channel this
-                // app already speaks on - once per episode rather than once per timer cycle, and it arms the same
-                // overwrite the explicit path arms, so the next Ctrl+S does what the design already intends. A save
-                // that lands clears both the arm and the flag.
+                // app already speaks on - once per episode rather than once per timer cycle. A save that lands clears
+                // the flag.
+                //
+                // AND IT DOES NOT ARM THE OVERWRITE, WHICH IS THE ONE THING THIS PATH USED TO DO THAT IT MUST NOT.
+                // Arming means "the next save may overwrite what is on the disk without asking again". The hand may
+                // arm that, because the hand is the user deciding after being told; a timer cannot, or the next pause in
+                // typing becomes an overwrite of a file this tab never read - the exact silent write autosave exists to
+                // avoid. A refusal nobody asked for therefore leaves the tab dirty and refuses again, quietly, until the
+                // user presses Ctrl+S, which refuses once and arms it in their own name.
                 runOnUiThread {
-                    doc.overwriteArmed = true
+                    if (!auto) doc.overwriteArmed = true
                     // A REFUSAL SAYS WHICH OF THE TWO IT IS. "changed on disk" is a claim about the file; UNVOUCHED is
                     // the guard admitting it cannot tell, and telling the user so instead of inventing an explanation.
                     val msg = if (verdict == ExternalChange.Verdict.UNVOUCHED)
