@@ -16,7 +16,7 @@ import io.github.rosemoe.sora.widget.CodeEditor
  * Edits are replayed on all carets as one batch (one undo step). Any change that did not come from
  * here (tap, undo, other command) drops the extra carets.
  */
-class KpEditor(ctx: Context) : CodeEditor(ctx) {
+open class KpEditor(ctx: Context) : CodeEditor(ctx) {
     /** Called whenever the extra-caret list changes (the status bar shows the caret count). */
     var onExtrasChanged: (() -> Unit)? = null
     /** Set when a snippet was inserted from the completion popup, so the activity can keep its tab-stop session. */
