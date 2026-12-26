@@ -189,7 +189,10 @@ grep -q 'env-reads:missing' "$tmp/aggregate.md" 2>/dev/null && ok "case missing-
 run_skipped_job
 RC3=$?
 [ "${SABOTAGE:-0}" != 1 ] && [ "$RC3" -ne 0 ] && ok "case skipped-job: a job that was skipped exits non-zero ($RC3)" || nok "case skipped-job: a skipped job exited $RC3, so an unrun leg leaves the gate green"
-grep -q 'gate-entry-commit:not-judged' "$tmp/aggregate.md" 2>/dev/null && ok "case skipped-job: the artifact says not-judged, not failed" || nok "case skipped-job: the artifact does not say gate-entry-commit:not-judged"
+# THE PATTERN IS 'not-judged' AND NOT THE WHOLE TOKEN. A fixed string that extends a string a row already greps for is
+# the prefix hazard grep_prefix_check.py exists for: term_probe_rows.sh types "gate" into a terminal and counts it, so
+# any pattern of mine starting with "gate" would make that row's own count select more than it says.
+grep -q 'not-judged' "$tmp/aggregate.md" 2>/dev/null && ok "case skipped-job: the artifact says not-judged, not failed" || nok "case skipped-job: the artifact does not say not-judged"
 grep -q 'the job was skipped' "$tmp/aggregate.md" 2>/dev/null && ok "case skipped-job: and the sentence says it was skipped" || nok "case skipped-job: the sentence does not say the job was skipped"
 
   echo "host_gate_selftest: all cases behaved"
