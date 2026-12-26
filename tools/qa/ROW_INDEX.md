@@ -610,20 +610,20 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F14-HIGHLIGHT-DRAWN | lsp_highlight_rows.sh | 381 | manual | - | - | F14 |
 | F14-HOVER | run_f01_f22.sh | 1827 | manual | - | SAF_NAMED (proximity) | F14 |
 | F14-HOVER | run_f01_f22.sh | 1829 | asserting | - | SAF_NAMED (proximity) | F14 |
-| F14-REFS-CROSS | lsp_refs_rows.sh | 305 | manual | - | - | F14 |
-| F14-REFS-CROSS | lsp_refs_rows.sh | 360 | asserting | - | - | F14 |
-| F14-REFS-NONE | lsp_refs_rows.sh | 306 | manual | - | - | F14 |
-| F14-REFS-NONE | lsp_refs_rows.sh | 412 | asserting | - | DRAWN_N (proximity) | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 307 | manual | - | - | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 376 | manual | - | - | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 388 | manual | - | - | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 390 | manual | - | DRAWN_N | F14 |
-| F14-REFS-SAME | lsp_refs_rows.sh | 308 | manual | - | - | F14 |
-| F14-REFS-SAME | lsp_refs_rows.sh | 439 | manual | - | - | F14 |
-| F14-REFS-SAME | lsp_refs_rows.sh | 448 | asserting | - | SKIP_SAME | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 309 | manual | - | - | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 466 | asserting | - | COPIES | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 468 | manual | - | COPIES (proximity) | F14 |
+| F14-REFS-CROSS | lsp_refs_rows.sh | 306 | manual | - | - | F14 |
+| F14-REFS-CROSS | lsp_refs_rows.sh | 361 | asserting | - | - | F14 |
+| F14-REFS-NONE | lsp_refs_rows.sh | 307 | manual | - | - | F14 |
+| F14-REFS-NONE | lsp_refs_rows.sh | 413 | asserting | - | DRAWN_N (proximity) | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 308 | manual | - | - | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 377 | manual | - | - | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 389 | manual | - | - | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 391 | manual | - | DRAWN_N | F14 |
+| F14-REFS-SAME | lsp_refs_rows.sh | 309 | manual | - | - | F14 |
+| F14-REFS-SAME | lsp_refs_rows.sh | 440 | manual | - | - | F14 |
+| F14-REFS-SAME | lsp_refs_rows.sh | 449 | asserting | - | SKIP_SAME | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 310 | manual | - | - | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 467 | asserting | - | COPIES | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 469 | manual | - | COPIES (proximity) | F14 |
 | F14-RENAME | run_f01_f22.sh | 1841 | manual | - | SAF_NAMED (proximity) | F14 |
 | F14-RENAME | run_f01_f22.sh | 1845 | manual | - | RDLG | F14 |
 | F14-RENAME | run_f01_f22.sh | 1848 | asserting | - | RDLG | F14 |
@@ -1628,22 +1628,22 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R12-RENAME | r12_rows.sh | 368 | asserting | - | R_CALL | R12 |
 | R12INSTALL | r12_rows.sh | 327 | asserting | - | - | R12 |
 | R12PRE | r12_rows.sh | 326 | asserting | - | - | R12 |
-| R15-FIXTURE | tablet_rows.sh | 130 | asserting | - | - | R15 |
-| R15-LAYOUT-LINE | tablet_rows.sh | 175 | manual | - | - | R15 |
-| R15-LAYOUT-LINE | tablet_rows.sh | 177 | asserting | - | - | R15 |
-| R15MENU-411-OVERFLOW | tablet_rows.sh | 249 | asserting | - | OFF | R15 |
-| R15MENU-411-VIS | tablet_rows.sh | 250 | manual | - | OFF | R15 |
-| R15MENU-LAND-ROW | tablet_rows.sh | 232 | asserting | - | CW | R15 |
-| R15MENU-LAND-VIS | tablet_rows.sh | 233 | manual | - | CW | R15 |
-| R15SHORT-ALIVE | tablet_rows.sh | 204 | asserting | - | - | R15 |
-| R15SHORT-LAYOUT | tablet_rows.sh | 205 | manual | - | - | R15 |
-| R15SHORT-LINE | tablet_rows.sh | 202 | asserting | - | - | R15 |
-| R15SHORT-SPLIT | tablet_rows.sh | 203 | asserting | - | - | R15 |
-| R15TAB-ALIVE | tablet_rows.sh | 181 | asserting | - | - | R15 |
-| R15TAB-DOCK | tablet_rows.sh | 179 | asserting | - | - | R15 |
-| R15TAB-LAYOUT | tablet_rows.sh | 182 | manual | - | - | R15 |
-| R15TAB-RESTORE | tablet_rows.sh | 240 | asserting | - | CW | R15 |
-| R15TAB-SPLIT | tablet_rows.sh | 180 | asserting | - | - | R15 |
+| R15-FIXTURE | tablet_rows.sh | 131 | asserting | - | - | R15 |
+| R15-LAYOUT-LINE | tablet_rows.sh | 176 | manual | - | - | R15 |
+| R15-LAYOUT-LINE | tablet_rows.sh | 178 | asserting | - | - | R15 |
+| R15MENU-411-OVERFLOW | tablet_rows.sh | 250 | asserting | - | OFF | R15 |
+| R15MENU-411-VIS | tablet_rows.sh | 251 | manual | - | OFF | R15 |
+| R15MENU-LAND-ROW | tablet_rows.sh | 233 | asserting | - | CW | R15 |
+| R15MENU-LAND-VIS | tablet_rows.sh | 234 | manual | - | CW | R15 |
+| R15SHORT-ALIVE | tablet_rows.sh | 205 | asserting | - | - | R15 |
+| R15SHORT-LAYOUT | tablet_rows.sh | 206 | manual | - | - | R15 |
+| R15SHORT-LINE | tablet_rows.sh | 203 | asserting | - | - | R15 |
+| R15SHORT-SPLIT | tablet_rows.sh | 204 | asserting | - | - | R15 |
+| R15TAB-ALIVE | tablet_rows.sh | 182 | asserting | - | - | R15 |
+| R15TAB-DOCK | tablet_rows.sh | 180 | asserting | - | - | R15 |
+| R15TAB-LAYOUT | tablet_rows.sh | 183 | manual | - | - | R15 |
+| R15TAB-RESTORE | tablet_rows.sh | 241 | asserting | - | CW | R15 |
+| R15TAB-SPLIT | tablet_rows.sh | 181 | asserting | - | - | R15 |
 | R15a-ARABIC-CARET | r15a_rows.sh | 150 | asserting | - | - | R15 |
 | R15a-ARABIC-WRAP | r15a_rows.sh | 147 | asserting | - | - | R15 |
 | R15a-BACK | r15a_rows.sh | 140 | manual | - | - | R15 |

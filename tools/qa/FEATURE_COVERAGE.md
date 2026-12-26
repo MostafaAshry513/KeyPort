@@ -136,7 +136,7 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R08-KEYBINDINGS: run_f01_f22.sh:2439
 - R08-USER-BINDING: run_f01_f22.sh:2446
 - R09-REPLACE: run_f01_f22.sh:2426
-- R15-LAYOUT-LINE: tablet_rows.sh:175, tablet_rows.sh:177
+- R15-LAYOUT-LINE: tablet_rows.sh:176, tablet_rows.sh:178
 - R15a-VIEW-FILE: r15a_rows.sh:119
 - R15a-VIEW-TEXT: r15a_rows.sh:117
 - R16a-COLD-MEDIAN: r16_rows.sh:148
