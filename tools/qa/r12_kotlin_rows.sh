@@ -22,6 +22,15 @@ R12_HELPERS_ONLY=1 source "$(dirname "$0")/r12_rows.sh" "$APK" "$ROOT/setup"
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail
 . "$(dirname "$0")/lib/row_window.inc.sh"   # ROWLOG: crashed() now requires the window, and this file keeps its own resn()
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
+# A ROW MAY NOT STAND ON A FILE THIS RUN NEVER WROTE, and this driver had no way to ask: it sources panel, sshkey, count,
+# ready, row_window and provenance, and never row_cells, so row_evidence_missing did not exist here. The include is
+# row_evidence.inc.sh and not row_cells.inc.sh on purpose - row_cells also defines res and resm, and this driver keeps the
+# writers it gets from r12_rows.sh plus its own resn; sourcing row_cells would have shadowed them. row_evidence.inc.sh
+# defines no writer and no flatten: only the parsers and the rule. Asserted, for the reason the block above gives.
+. "$(dirname "$0")/lib/row_evidence.inc.sh"   # row_evidence_missing(): the names in a cell this run did not write
+for _fn in row_evidence_missing row_cell_parses_xml; do
+  declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so a lib was not sourced" >&2; exit 3; }
+done
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 trap 'flush_rows; kill "$LCPID" 2>/dev/null || true; if [ -f /home/qa/.local/bin/kotlin-language-server.disabled ]; then sudo mv /home/qa/.local/bin/kotlin-language-server.disabled /home/qa/.local/bin/kotlin-language-server; fi' EXIT
 adb install -r -t "$APK" > "$ROOT/install.log" 2>&1 || exit 2
@@ -56,7 +65,13 @@ launches() { wc -l < /home/qa/kotlin-launches.log 2>/dev/null || echo 0; }
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
 # see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
 resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
+  # THIS ROW WRITES ITS CELLS RAW, and that is kept: the row keeps its four columns and its reason, and only gains
+  # the names it could not stand on. Nothing here is flattened that was not flattened before.
+  local why="$4"
+  if ! row_evidence_missing "$4"; then
+    why="$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; not a product finding, so this row is NO-SIGNAL]"
+  fi
+  echo "| $1 | $2 | $r | NO-SIGNAL: $why |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 # A server that ran and died writes launches and leaves its reason on stderr (no JVM, wrong class file), which looks
 # exactly like a product red from the row's side. Carry the last line with the verdict so the next run says which.
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0); }
