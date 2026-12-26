@@ -23,8 +23,8 @@ SABOTAGE=${SABOTAGE:-0}
 # "something set it to a value this file cannot read" the same silent 0 - a zero that means zero and a zero that means
 # the read failed are not the same fact, which is the defect this file exists to catch one level down.
 if ! case "$SABOTAGE" in 0|1) true ;; *) false ;; esac; then
-  echo "FAIL read failed: SABOTAGE='$SABOTAGE' - only 0 or 1 are a reading, so this run cannot say which mode it is in"
-  exit 1
+  echo "SABOTAGE holds '$SABOTAGE', which is neither 0 nor 1"
+  exit 2
 fi
 exit_chain_run_sabotaged() { # the chain as it looked before this file: one failed step and the rest never run
   local st=${1:-0}
