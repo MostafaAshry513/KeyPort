@@ -31,9 +31,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | AB5 | qa_touch.sh | 1198 | asserting | - | AB3R (proximity) | F03 |
 | ACCEPT-AL | accept_rows.sh | 237 | asserting | - | - | R02 |
 | ACCEPT-CLEAN | accept_rows.sh | 187 | asserting | - | - | R02 |
-| ACCEPT-DOTENV-SCOPE | completion_ime_rows.sh | 850 | manual | - | - | F13 |
-| ACCEPT-DOTENV-SCOPE | completion_ime_rows.sh | 852 | manual | - | - | F13 |
-| ACCEPT-DOTENV-SCOPE | completion_ime_rows.sh | 854 | asserting | - | - | F13 |
+| ACCEPT-DOTENV-SCOPE | completion_ime_rows.sh | 851 | manual | - | - | F13 |
+| ACCEPT-DOTENV-SCOPE | completion_ime_rows.sh | 853 | manual | - | - | F13 |
+| ACCEPT-DOTENV-SCOPE | completion_ime_rows.sh | 855 | asserting | - | - | F13 |
 | ACCEPT-ESC | accept_rows.sh | 209 | asserting | - | - | R02 |
 | ACCEPT-ESC-CLOSED | accept_rows.sh | 218 | asserting | - | - | R02 |
 | ACCEPT-ESC-FLIP | merged_flip_rows.sh | 301 | asserting | - | - | R02 |
@@ -42,86 +42,86 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 309 | asserting | - | - | R02 |
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 311 | manual | - | - | R02 |
 | ACCEPT-FILE-NO-SUBJECT | accept_rows.sh | 329 | manual | - | - | R02 |
-| ACCEPT-FLIP-KEYS | completion_ime_rows.sh | 242 | asserting | - | POPUP_OK | R02 |
-| ACCEPT-FLIP-KEYS | completion_ime_rows.sh | 244 | manual | - | POPUP_OK (proximity) | R02 |
-| ACCEPT-FLIP-ONE | completion_ime_rows.sh | 266 | asserting | - | POPUP_OK | R02 |
-| ACCEPT-FLIP-ONE | completion_ime_rows.sh | 268 | manual | - | POPUP_OK (proximity) | R02 |
+| ACCEPT-FLIP-KEYS | completion_ime_rows.sh | 243 | asserting | - | POPUP_OK | R02 |
+| ACCEPT-FLIP-KEYS | completion_ime_rows.sh | 245 | manual | - | POPUP_OK (proximity) | R02 |
+| ACCEPT-FLIP-ONE | completion_ime_rows.sh | 267 | asserting | - | POPUP_OK | R02 |
+| ACCEPT-FLIP-ONE | completion_ime_rows.sh | 269 | manual | - | POPUP_OK (proximity) | R02 |
 | ACCEPT-FUZZY | accept_rows.sh | 247 | asserting | - | - | R02 |
-| ACCEPT-IME-EOF | completion_ime_rows.sh | 224 | asserting | - | POPUP_OK | R02 |
-| ACCEPT-IME-EOF | completion_ime_rows.sh | 226 | manual | - | POPUP_OK (proximity) | R02 |
-| ACCEPT-IME-EOF-LAND | completion_ime_rows.sh | 322 | asserting | - | - | R02 |
-| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 356 | manual | - | IMEV_WINTOP (proximity) | R02 |
-| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 358 | manual | - | IMEV_WINTOP (proximity) | R02 |
-| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 360 | asserting | - | IMEV_WINTOP | R02 |
-| ACCEPT-IME-FILE | completion_ime_rows.sh | 368 | asserting | - | G3 | R02 |
-| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 310 | manual | - | - | R02 |
-| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 312 | manual | - | - | R02 |
-| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 314 | asserting | - | - | R02 |
-| ACCEPT-IME-MID | completion_ime_rows.sh | 207 | asserting | - | - | R02 |
-| ACCEPT-IME-MID | completion_ime_rows.sh | 215 | asserting | - | POPUP_OK | R02 |
-| ACCEPT-IME-MID | completion_ime_rows.sh | 217 | manual | - | POPUP_OK (proximity) | R02 |
-| ACCEPT-IN-FIDELITY | completion_ime_rows.sh | 442 | manual | - | INF_PFX (proximity; the row reads INF_KP) | R02 |
-| ACCEPT-IN-FIDELITY | completion_ime_rows.sh | 444 | asserting | - | INF_PFX (proximity) | R02 |
+| ACCEPT-IME-EOF | completion_ime_rows.sh | 225 | asserting | - | POPUP_OK | R02 |
+| ACCEPT-IME-EOF | completion_ime_rows.sh | 227 | manual | - | POPUP_OK (proximity) | R02 |
+| ACCEPT-IME-EOF-LAND | completion_ime_rows.sh | 323 | asserting | - | - | R02 |
+| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 357 | manual | - | IMEV_WINTOP (proximity) | R02 |
+| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 359 | manual | - | IMEV_WINTOP (proximity) | R02 |
+| ACCEPT-IME-EOF-LAND-VIS | completion_ime_rows.sh | 361 | asserting | - | IMEV_WINTOP | R02 |
+| ACCEPT-IME-FILE | completion_ime_rows.sh | 369 | asserting | - | G3 | R02 |
+| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 311 | manual | - | - | R02 |
+| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 313 | manual | - | - | R02 |
+| ACCEPT-IME-FLUSH | completion_ime_rows.sh | 315 | asserting | - | - | R02 |
+| ACCEPT-IME-MID | completion_ime_rows.sh | 208 | asserting | - | - | R02 |
+| ACCEPT-IME-MID | completion_ime_rows.sh | 216 | asserting | - | POPUP_OK | R02 |
+| ACCEPT-IME-MID | completion_ime_rows.sh | 218 | manual | - | POPUP_OK (proximity) | R02 |
+| ACCEPT-IN-FIDELITY | completion_ime_rows.sh | 443 | manual | - | INF_PFX (proximity; the row reads INF_KP) | R02 |
+| ACCEPT-IN-FIDELITY | completion_ime_rows.sh | 445 | asserting | - | INF_PFX (proximity) | R02 |
 | ACCEPT-MID | accept_rows.sh | 276 | asserting | - | - | R02 |
 | ACCEPT-MID-OTHER | accept_rows.sh | 292 | asserting | - | - | R02 |
-| ACCEPT-NEG | completion_ime_rows.sh | 232 | asserting | - | POPUP_OK (proximity) | F05 |
-| ACCEPT-PALETTE-RANK | completion_ime_rows.sh | 890 | manual | - | - | R02 |
-| ACCEPT-PALETTE-RANK | completion_ime_rows.sh | 892 | manual | - | - | R02 |
-| ACCEPT-PALETTE-RANK | completion_ime_rows.sh | 894 | manual | - | - | R02 |
-| ACCEPT-PALETTE-RANK | completion_ime_rows.sh | 898 | asserting | - | PAL_DECOY | R02 |
-| ACCEPT-PALETTE-RANK-CTRL | completion_ime_rows.sh | 910 | manual | fuzzy-rank-by-length.patch | PR_NS | R02 |
-| ACCEPT-PALETTE-RANK-CTRL | completion_ime_rows.sh | 912 | control | fuzzy-rank-by-length.patch | PR_FUZZY | R02 |
-| ACCEPT-POPUP-ITEMS | completion_ime_rows.sh | 185 | asserting | - | - | R02 |
-| ACCEPT-POPUP-ITEMS | completion_ime_rows.sh | 187 | manual | - | - | R02 |
+| ACCEPT-NEG | completion_ime_rows.sh | 233 | asserting | - | POPUP_OK (proximity) | F05 |
+| ACCEPT-PALETTE-RANK | completion_ime_rows.sh | 891 | manual | - | - | R02 |
+| ACCEPT-PALETTE-RANK | completion_ime_rows.sh | 893 | manual | - | - | R02 |
+| ACCEPT-PALETTE-RANK | completion_ime_rows.sh | 895 | manual | - | - | R02 |
+| ACCEPT-PALETTE-RANK | completion_ime_rows.sh | 899 | asserting | - | PAL_DECOY | R02 |
+| ACCEPT-PALETTE-RANK-CTRL | completion_ime_rows.sh | 911 | manual | fuzzy-rank-by-length.patch | PR_NS | R02 |
+| ACCEPT-PALETTE-RANK-CTRL | completion_ime_rows.sh | 913 | control | fuzzy-rank-by-length.patch | PR_FUZZY | R02 |
+| ACCEPT-POPUP-ITEMS | completion_ime_rows.sh | 186 | asserting | - | - | R02 |
+| ACCEPT-POPUP-ITEMS | completion_ime_rows.sh | 188 | manual | - | - | R02 |
 | ACCEPT-POPUP-ITEMS-FLIP | merged_flip_rows.sh | 363 | asserting | - | - | R02 |
 | ACCEPT-POPUP-ITEMS-FLIP | merged_flip_rows.sh | 365 | manual | - | - | R02 |
 | ACCEPT-PY | accept_rows.sh | 379 | manual | - | AFG (proximity) | F05 |
 | ACCEPT-PY | accept_rows.sh | 395 | manual | - | PYL2 (proximity) | F05 |
 | ACCEPT-PY | accept_rows.sh | 397 | asserting | - | PYL2 (proximity) | F05 |
-| ACCEPT-PY-COUNT | completion_ime_rows.sh | 508 | manual | - | PY_J (proximity) | R02 |
-| ACCEPT-PY-COUNT | completion_ime_rows.sh | 510 | manual | - | PY_J (proximity) | R02 |
-| ACCEPT-PY-COUNT | completion_ime_rows.sh | 513 | asserting | - | CKC | R02 |
-| ACCEPT-PY-COUNT | completion_ime_rows.sh | 515 | manual | - | CKC (proximity) | R02 |
-| ACCEPT-PY-FUZZY | completion_ime_rows.sh | 711 | manual | - | OCT_END (proximity) | R02 |
-| ACCEPT-PY-FUZZY | completion_ime_rows.sh | 713 | manual | - | OCT_END (proximity) | R02 |
-| ACCEPT-PY-FUZZY | completion_ime_rows.sh | 715 | asserting | - | - | R02 |
-| ACCEPT-PY-FUZZY | completion_ime_rows.sh | 717 | asserting | - | - | R02 |
-| ACCEPT-PY-FUZZY | completion_ime_rows.sh | 719 | asserting | - | PFZ_FZN | R02 |
-| ACCEPT-PY-MEMBER-DOT | completion_ime_rows.sh | 638 | manual | - | MDT_POP1 (proximity) | R02 |
-| ACCEPT-PY-MEMBER-DOT | completion_ime_rows.sh | 640 | manual | - | MDT_POP1 (proximity) | R02 |
-| ACCEPT-PY-MEMBER-DOT | completion_ime_rows.sh | 644 | asserting | - | MDT_J1 | R02 |
+| ACCEPT-PY-COUNT | completion_ime_rows.sh | 509 | manual | - | PY_J (proximity) | R02 |
+| ACCEPT-PY-COUNT | completion_ime_rows.sh | 511 | manual | - | PY_J (proximity) | R02 |
+| ACCEPT-PY-COUNT | completion_ime_rows.sh | 514 | asserting | - | CKC | R02 |
+| ACCEPT-PY-COUNT | completion_ime_rows.sh | 516 | manual | - | CKC (proximity) | R02 |
+| ACCEPT-PY-FUZZY | completion_ime_rows.sh | 712 | manual | - | OCT_END (proximity) | R02 |
+| ACCEPT-PY-FUZZY | completion_ime_rows.sh | 714 | manual | - | OCT_END (proximity) | R02 |
+| ACCEPT-PY-FUZZY | completion_ime_rows.sh | 716 | asserting | - | - | R02 |
+| ACCEPT-PY-FUZZY | completion_ime_rows.sh | 718 | asserting | - | - | R02 |
+| ACCEPT-PY-FUZZY | completion_ime_rows.sh | 720 | asserting | - | PFZ_FZN | R02 |
+| ACCEPT-PY-MEMBER-DOT | completion_ime_rows.sh | 639 | manual | - | MDT_POP1 (proximity) | R02 |
+| ACCEPT-PY-MEMBER-DOT | completion_ime_rows.sh | 641 | manual | - | MDT_POP1 (proximity) | R02 |
+| ACCEPT-PY-MEMBER-DOT | completion_ime_rows.sh | 645 | asserting | - | MDT_J1 | R02 |
 | ACCEPT-PY-OK | accept_rows.sh | 380 | manual | - | AFG (proximity) | F05 |
 | ACCEPT-PY-OK | accept_rows.sh | 412 | manual | - | PYK2 (proximity) | F05 |
 | ACCEPT-PY-OK | accept_rows.sh | 414 | asserting | - | PYK2 (proximity) | F05 |
 | ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 375 | manual | - | POPUP_OK | R02 |
 | ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 377 | manual | - | POPUP_OK (proximity) | R02 |
 | ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 379 | asserting | - | POPUP_OK (proximity) | R02 |
-| ACCEPT-PY-OVER-CAP | completion_ime_rows.sh | 683 | manual | - | - | R02 |
-| ACCEPT-PY-OVER-CAP | completion_ime_rows.sh | 685 | manual | - | - | R02 |
-| ACCEPT-PY-OVER-CAP | completion_ime_rows.sh | 687 | manual | - | - | R02 |
-| ACCEPT-PY-OVER-CAP | completion_ime_rows.sh | 689 | asserting | - | OCT_END | R02 |
-| ACCEPT-PY-PUBLISHED | completion_ime_rows.sh | 501 | manual | - | - | R02 |
-| ACCEPT-PY-PUBLISHED | completion_ime_rows.sh | 503 | asserting | - | PY_J | R02 |
-| ACCEPT-PY-SIG-CTRL | completion_ime_rows.sh | 818 | manual | - | C_NS | R02 |
-| ACCEPT-PY-SIG-CTRL | completion_ime_rows.sh | 820 | control | - | C_ROOT | R02 |
-| ACCEPT-PY-SIG-PATH | completion_ime_rows.sh | 793 | manual | - | - | R02 |
-| ACCEPT-PY-SIG-PATH | completion_ime_rows.sh | 795 | manual | - | - | R02 |
-| ACCEPT-PY-SIG-PATH | completion_ime_rows.sh | 797 | manual | - | - | R02 |
-| ACCEPT-PY-SIG-PATH | completion_ime_rows.sh | 799 | asserting | - | - | R02 |
-| ACCEPT-PY-SIG-ROOT | completion_ime_rows.sh | 754 | manual | - | - | R02 |
-| ACCEPT-PY-SIG-ROOT | completion_ime_rows.sh | 756 | manual | - | - | R02 |
-| ACCEPT-PY-SIG-ROOT | completion_ime_rows.sh | 758 | manual | - | - | R02 |
-| ACCEPT-PY-SIG-ROOT | completion_ime_rows.sh | 761 | asserting | - | - | R02 |
-| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 585 | asserting | - | PYT_KP | R02 |
-| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 588 | asserting | - | PYT_KP | R02 |
-| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 591 | asserting | - | PYT_KP (proximity) | R02 |
-| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 595 | asserting | - | PYT_KP (proximity) | R02 |
-| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 597 | asserting | - | TPUB_J | R02 |
-| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 586 | manual | - | PYT_KP | R02 |
-| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 589 | manual | - | PYT_KP | R02 |
-| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 592 | manual | - | PYT_KP (proximity) | R02 |
-| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 600 | manual | - | TPUB_J (proximity) | R02 |
-| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 602 | asserting | - | TKH | R02 |
+| ACCEPT-PY-OVER-CAP | completion_ime_rows.sh | 684 | manual | - | - | R02 |
+| ACCEPT-PY-OVER-CAP | completion_ime_rows.sh | 686 | manual | - | - | R02 |
+| ACCEPT-PY-OVER-CAP | completion_ime_rows.sh | 688 | manual | - | - | R02 |
+| ACCEPT-PY-OVER-CAP | completion_ime_rows.sh | 690 | asserting | - | OCT_END | R02 |
+| ACCEPT-PY-PUBLISHED | completion_ime_rows.sh | 502 | manual | - | - | R02 |
+| ACCEPT-PY-PUBLISHED | completion_ime_rows.sh | 504 | asserting | - | PY_J | R02 |
+| ACCEPT-PY-SIG-CTRL | completion_ime_rows.sh | 819 | manual | - | C_NS | R02 |
+| ACCEPT-PY-SIG-CTRL | completion_ime_rows.sh | 821 | control | - | C_ROOT | R02 |
+| ACCEPT-PY-SIG-PATH | completion_ime_rows.sh | 794 | manual | - | - | R02 |
+| ACCEPT-PY-SIG-PATH | completion_ime_rows.sh | 796 | manual | - | - | R02 |
+| ACCEPT-PY-SIG-PATH | completion_ime_rows.sh | 798 | manual | - | - | R02 |
+| ACCEPT-PY-SIG-PATH | completion_ime_rows.sh | 800 | asserting | - | - | R02 |
+| ACCEPT-PY-SIG-ROOT | completion_ime_rows.sh | 755 | manual | - | - | R02 |
+| ACCEPT-PY-SIG-ROOT | completion_ime_rows.sh | 757 | manual | - | - | R02 |
+| ACCEPT-PY-SIG-ROOT | completion_ime_rows.sh | 759 | manual | - | - | R02 |
+| ACCEPT-PY-SIG-ROOT | completion_ime_rows.sh | 762 | asserting | - | - | R02 |
+| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 586 | asserting | - | PYT_KP | R02 |
+| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 589 | asserting | - | PYT_KP | R02 |
+| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 592 | asserting | - | PYT_KP (proximity) | R02 |
+| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 596 | asserting | - | PYT_KP (proximity) | R02 |
+| ACCEPT-PY-THROTTLE | completion_ime_rows.sh | 598 | asserting | - | TPUB_J | R02 |
+| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 587 | manual | - | PYT_KP | R02 |
+| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 590 | manual | - | PYT_KP | R02 |
+| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 593 | manual | - | PYT_KP (proximity) | R02 |
+| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 601 | manual | - | TPUB_J (proximity) | R02 |
+| ACCEPT-PY-THROTTLE-COMMIT | completion_ime_rows.sh | 603 | asserting | - | TKH | R02 |
 | ACCEPT-PY-Z | accept_rows.sh | 381 | manual | - | AFG (proximity) | F05 |
 | ACCEPT-PY-Z | accept_rows.sh | 425 | manual | - | PYK2 (proximity) | F05 |
 | ACCEPT-PY-Z | accept_rows.sh | 427 | asserting | - | PYK2 (proximity) | F05 |
@@ -144,8 +144,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 608 | manual | - | TALLIDX (proximity) | R02 |
 | ACCEPT-TAB | accept_rows.sh | 264 | asserting | - | - | R02 |
 | ACCEPT-TAB-FLIP | merged_flip_rows.sh | 317 | asserting | - | - | R02 |
-| ACCEPT-TAB-LIVE | completion_ime_rows.sh | 253 | asserting | - | POPUP_OK | R02 |
-| ACCEPT-TAB-LIVE | completion_ime_rows.sh | 255 | manual | - | POPUP_OK (proximity) | R02 |
+| ACCEPT-TAB-LIVE | completion_ime_rows.sh | 254 | asserting | - | POPUP_OK | R02 |
+| ACCEPT-TAB-LIVE | completion_ime_rows.sh | 256 | manual | - | POPUP_OK (proximity) | R02 |
 | ACCEPT-Z | accept_rows.sh | 228 | asserting | - | - | R02 |
 | ACCEPT-ZZ | accept_rows.sh | 256 | asserting | - | - | R02 |
 | AF-FIRSTOPEN | r03_tab_rows.sh | 172 | asserting | - | - | - |

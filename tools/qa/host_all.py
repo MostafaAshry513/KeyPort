@@ -313,6 +313,10 @@ CHECKS = [
     # device's own answer on 2026-12-26 (kp_saf_split granted on a run that meant kpproj) is a case here, and
     # SABOTAGE=1 reds it. lib/saf_folder.inc.sh is openfile.inc.sh's contract for a folder.
     ('saf folder read-back', bash('bash tools/qa/saf_folder_selftest.sh'), {}),
+    # THE STATUS LINE CARRIES THE LANGUAGE; status() CARRIES ONLY THE POSITION. Four guards in completion_ime_rows.sh matched
+    # `*Python*Ln*` against a string that is only "Ln 1, Col 1", which made every one of them take its failure branch on a
+    # screen where the document was open. This row drives the four answers apart and reds under SABOTAGE=1.
+    ('the status line names its language', bash('bash tools/qa/doc_sts_selftest.sh'), {}),
     # A ROW'S CELLS ARE PIPE-DELIMITED AND BOTH READERS SPLIT ON PIPES. Every writer of every gate member is fed a
     # cell with a pipe and a cell with a newline, and the pre-patch writer is fed the same two as a control.
     ('row cells stay in their columns', bash('bash tools/qa/row_cells_selftest.sh'), {}),

@@ -45,6 +45,7 @@ sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 device_select_require
 . "$(dirname "$0")/lib/ime.inc.sh"   # ime_ensure_up(): raise the soft keyboard and say whether it came up
 . "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the NO-SIGNAL a row writes when its subject never appeared
+. "$(dirname "$0")/lib/doc_sts.inc.sh"   # doc_sts_line/pos/verdict: the status line carries the language, status() carries only the position
 . "$(dirname "$0")/lib/unrun_rows.inc.sh"   # unrun_rows_flush(): every declared id the ledger is missing, when a stop ends the script
 trap 'unrun_rows_on_exit "$?" "row_evidence_sweep"' EXIT
 
@@ -128,18 +129,18 @@ DOC_OK=0; DOC_BLOCK=""
 # than guessed from one sentence - a language named in front of the position is that language, and a position with nothing in
 # front of it is the no-language shape dev E described on 2026-12-24: the Welcome document, whose scope is null, so
 # Syntax.language returns EmptyLanguage and textStyles stays null.
-DOC_STS=$(status stsopen)
-DOC_PREFIX=$(printf '%s' "$DOC_STS" | sed -E 's/ *Ln [0-9]+.*$//')
-case "$DOC_STS" in
-  *Python*Ln*) DOC_OK=1 ;;
-  '') DOC_BLOCK="no status line came back at all, so the editor is not showing a document" ;;
-  *Ln*)
-    if [ -n "$DOC_PREFIX" ]; then
-      DOC_BLOCK="the document opened as '$DOC_PREFIX', not Python (status='$DOC_STS'), so these rows would be judging another language's engine - the language comes from the file the palette resolved, not from the product"
-    else
-      DOC_BLOCK="the status line carries a position but no language (status='$DOC_STS'), which is the Welcome-document shape dev E described on 2026-12-24: the scope is null, so the styler has nothing and completion cannot be measured - not a product failure"
-    fi ;;
-  *) DOC_BLOCK="the status line carries no position at all (status='$DOC_STS'), so the editor is not showing the document" ;;
+# THE GUARD ASKS FOR WHAT THE STATUS LINE CARRIES. It used to read `status stsopen` - which returns "Ln 1, Col 1" and
+# nothing else - and match it against `*Python*Ln*`, a pattern that string can never satisfy. On build 51987075198 the
+# status line read "Python  Ln 1, Col 1  1 problems  UTF-8  LF" and 25 rows were written saying the document was not open.
+# lib/doc_sts.inc.sh reads the whole line and tells the four answers apart, so the message names what was found.
+DOC_LINE=$(doc_sts_line stsopen)
+DOC_STS=$(doc_sts_pos "$DOC_LINE")
+DOC_STATE=$(doc_sts_verdict "$DOC_LINE")
+case "$DOC_STATE" in
+  python) DOC_OK=1 ;;
+  nopos) DOC_BLOCK="the status bar carries no position at all (line='${DOC_LINE:-empty}'), so the editor is not showing a document" ;;
+  nolang) DOC_BLOCK="the status bar shows '${DOC_STS}' with no language in front of it (line='$DOC_LINE'), which is the Welcome-document shape dev E described on 2026-12-24: the scope is null, so the styler has nothing and completion cannot be measured - not a product failure" ;;
+  other:*) DOC_BLOCK="the document opened as '${DOC_STATE#other:}', not Python (line='$DOC_LINE'), so these rows would be judging another language's engine - the language comes from the file the palette resolved, not from the product" ;;
 esac
 if [ "$DOC_OK" != 1 ]; then
   # EIGHTEEN ROWS STAND ON THIS DOCUMENT. A row that judges completion in a document that is not open, or not Python, reports
@@ -666,9 +667,9 @@ OCT_BYTES=$(wc -c < "$OUT/over-cap.py" 2>/dev/null | tr -d ' ')
 adb push "$OUT/over-cap.py" /sdcard/Documents/kpproj/over_cap.py >/dev/null 2>&1
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/over_cap.py >/dev/null 2>&1
 ctrl p; sleep 2; txt "over_cap.py"; sleep 1; key enter; sleep 6
-OCT_STS=$(status stsbig)
+OCT_LINE=$(doc_sts_line stsbig); OCT_STS=$(doc_sts_pos "$OCT_LINE")
 OCT_OPEN=0
-case "$OCT_STS" in *Python*Ln*) OCT_OPEN=1 ;; esac
+case "$(doc_sts_verdict "$OCT_LINE")" in python) OCT_OPEN=1 ;; esac
 OCT_W0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
 adb shell input keycombination $CTRL $(keycode_of end); sleep 1
 txt "A"; sleep 3
@@ -736,9 +737,9 @@ adb push "$OUT/caller.py" /sdcard/Documents/kpproj/caller.py >/dev/null 2>&1
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sib.py >/dev/null 2>&1
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/caller.py >/dev/null 2>&1
 ctrl p; sleep 2; txt "caller.py"; sleep 1; key enter; sleep 6
-SIG_STS=$(status sigopen)
+SIG_LINE=$(doc_sts_line sigopen); SIG_STS=$(doc_sts_pos "$SIG_LINE")
 SIG_OPEN=0
-case "$SIG_STS" in *Python*Ln*) SIG_OPEN=1 ;; esac
+case "$(doc_sts_verdict "$SIG_LINE")" in python) SIG_OPEN=1 ;; esac
 SIG_W0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
 # THE CARET HAS TO END INSIDE THE CALL AND A KEYSTROKE HAS TO PUT IT THERE: scheduleSignature runs off the change, so the
 # digit typed inside the parens is what asks the question, and the call is still open when the bar is asked.
@@ -777,9 +778,9 @@ adb push "$OUT/helper.py" /sdcard/Documents/kpproj/sub/helper.py >/dev/null 2>&1
 adb push "$OUT/pathcase.py" /sdcard/Documents/kpproj/sub/pathcase.py >/dev/null 2>&1
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sub >/dev/null 2>&1
 ctrl p; sleep 2; txt "pathcase.py"; sleep 1; key enter; sleep 6
-SGP_STS=$(status sgpopen)
+SGP_LINE=$(doc_sts_line sgpopen); SGP_STS=$(doc_sts_pos "$SGP_LINE")
 SGP_OPEN=0
-case "$SGP_STS" in *Python*Ln*) SGP_OPEN=1 ;; esac
+case "$(doc_sts_verdict "$SGP_LINE")" in python) SGP_OPEN=1 ;; esac
 SGP_W0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
 adb shell input keycombination $CTRL $(keycode_of end); sleep 1
 txt "1"; sleep 4

@@ -349,6 +349,7 @@ TARGETS = {
     # an absent declaration is a finding, not a pass, and this one had been carried by which shard happened to hold it.
     'debug_row_selftest.sh':        ('debug_rows.sh', 'the DBG1 predicate the pdb fixture drives: route on, route off and F9 off'),
     'saf_folder_selftest.sh':       ('lib/saf_folder.inc.sh', 'the folder grant and its read-back: saf_read_back, saf_open_folder and the bar guard'),
+    'doc_sts_selftest.sh':          ('lib/doc_sts.inc.sh', "the status line's language and position readers: doc_sts_line, doc_sts_pos, doc_sts_verdict"),
     # The population finder is the helper: with its `len(named) > 0` inverted, no step is a check, both fixture
     # populations come back empty, and the self-test reds - which is what makes this file's cases provable.
     'skippable_steps_check.py':     ('walk', 1),
