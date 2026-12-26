@@ -148,6 +148,63 @@ def _literal_keys(node):
     return False
 
 
+def _module_string_consts(tree):
+    """Name -> the string a module-level assignment gives it: `K = "GITHUB_TOKEN"` at the top of the file.
+
+    A KEY IS NOT COMPUTED BECAUSE IT IS SPELLED WITH A NAME. prepush.py reads `os.environ.get(WALK_BASE_ENV)` and
+    WALK_BASE_ENV is one assignment above it holding the literal, so the read is as decidable as the literal is: the
+    workflow has to map that name, or not, and this check can say which. Only a bare string constant is resolved - a
+    name built by an expression (a concatenation, a format, a dict lookup) stays undecidable, which is what the
+    "a computed key" self-test holds on to.
+    """
+    out = {}
+    for node in getattr(tree, "body", []):
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            v = _literal(node.value)
+            if v is not None:
+                out[node.targets[0].id] = v
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value is not None:
+            v = _literal(node.value)
+            if v is not None:
+                out[node.target.id] = v
+    return out
+
+
+def _comprehension_keys(name, node, parents):
+    """The literal names a comprehension reads through, or None when the iterable is not a literal set.
+
+    apk_check.py reads `[os.environ.get(k) for k in ("ANDROID_SDK_ROOT", "ANDROID_HOME", "ANDROID_SDK")]`: one call
+    in the source, three variables at run time, every one of them decided by a literal tuple. A comprehension over a
+    computed iterable (`for k in names`) answers None and stays undecidable.
+    """
+    cur = parents.get(node)
+    while cur is not None and not isinstance(cur, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)):
+        cur = parents.get(cur)
+    if cur is None:
+        return None
+    for gen in cur.generators:
+        if isinstance(gen.target, ast.Name) and gen.target.id == name and _literal_keys(gen.iter):
+            elts = gen.iter.elts if isinstance(gen.iter, (ast.Tuple, ast.List, ast.Set)) else [gen.iter]
+            return [e.value for e in elts]
+    return None
+
+
+def _or_fallback(node, parents):
+    """True when the read is a non-final arm of an `or`: `os.environ.get("X") or "default"` has its fallback in the
+    expression, which is the same tolerance `get("X", "default")` states with an argument.
+
+    Only a non-final arm counts: in `x or os.environ.get("Y")` a missing Y still leaves the whole expression None, so
+    that read has no fallback and stays required.
+    """
+    child, cur = node, parents.get(node)
+    while isinstance(cur, ast.BoolOp) and isinstance(cur.op, ast.Or):
+        idx = next((i for i, v in enumerate(cur.values) if v is child), None)
+        if idx is not None and idx < len(cur.values) - 1:
+            return True
+        child, cur = cur, parents.get(cur)
+    return False
+
+
 def _subtracts(test, kname):
     """True when this comprehension filter only REMOVES named keys, which is not a read of any of them."""
     if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
@@ -196,18 +253,21 @@ def _is_environment_copy(call, parents):
 
 
 def env_reads(path):
-    """(required, optional, blind) for one python file.
+    """(required, optional, blind, resolved) for one python file.
 
     required maps each variable read without a fallback to the line that reads it; optional holds the ones read with
-    one; blind lists the reads whose variable cannot be decided from the source.
+    one; blind lists the reads whose variable cannot be decided from the source; resolved maps a variable that is not
+    required to the reason it is not, in words a workflow's note can print - a default argument, an `or` fallback, or
+    a comprehension over a literal set of names.
     """
     try:
         with open(path, encoding="utf-8") as f:
             tree = ast.parse(f.read())
     except (OSError, SyntaxError) as e:
-        return None, None, ["cannot be parsed (%s)" % e]
+        return None, None, ["cannot be parsed (%s)" % e], {}
 
-    required, optional, blind, self_set = {}, set(), [], set()
+    required, optional, blind, self_set, resolved = {}, set(), [], set(), {}
+    consts = _module_string_consts(tree)
     parents = _parents(tree)
     for node in ast.walk(tree):
         if isinstance(node, ast.Assign):
@@ -247,22 +307,39 @@ def env_reads(path):
                 if not node.args:
                     blind.append("reads the environment with no key at line %d" % node.lineno)
                 else:
-                    k = _literal(node.args[0])
+                    arg = node.args[0]
+                    k = _literal(arg)
+                    if k is None and isinstance(arg, ast.Name):
+                        k = consts.get(arg.id)
+                    if k is None and isinstance(arg, ast.Name):
+                        keys = _comprehension_keys(arg.id, node, parents)
+                        if keys:
+                            for kk in keys:
+                                optional.add(kk)
+                                resolved.setdefault(kk, "a comprehension over a literal set of names")
+                            continue
                     if k is None:
                         blind.append("reads the environment through a key it computes, at line %d" % node.lineno)
                     elif len(node.args) > 1:
                         optional.add(k)
+                        resolved.setdefault(k, "a default argument")
+                    elif _or_fallback(node, parents):
+                        optional.add(k)
+                        resolved.setdefault(k, "an or fallback")
                     else:
                         required.setdefault(k, node.lineno)
         if isinstance(node, ast.Subscript) and _is_environ(node.value) and isinstance(node.ctx, ast.Load):
             k = _literal(node.slice)
+            if k is None and isinstance(node.slice, ast.Name):
+                k = consts.get(node.slice.id)
             if k is None:
                 blind.append("reads the environment through a key it computes, at line %d" % node.lineno)
             else:
                 required.setdefault(k, node.lineno)
     for k in self_set:
         required.pop(k, None)
-    return required, optional, blind
+        resolved.pop(k, None)
+    return required, optional, blind, resolved
 
 
 def invoked_python(run):
@@ -393,13 +470,23 @@ def check_workflow(path, root=".", out=sys.stdout):
                     problems.append("%s: job %s, step %r invokes %s, which is not in tools/qa"
                                     % (path, job_name, step_name, token))
                     continue
-                required, _optional, blind = env_reads(script)
+                required, _optional, blind, resolved = env_reads(script)
                 if required is None:
                     problems.append("%s: job %s runs %s, which %s" % (path, job_name, script, "; ".join(blind)))
                     continue
                 for b in blind:
                     problems.append("%s: %s %s, so whether the step that runs it satisfies that read cannot be "
                                     "decided here" % (path, os.path.basename(script), b))
+                # A READ THE SCRIPT ITSELF GIVES A FALLBACK IS NOT A MAPPING THE WORKFLOW OWES, AND IT SAYS SO. Two
+                # shapes produced five defects on a tree where nothing was wrong: `os.environ.get("KP_KEYMAP_LIB") or
+                # <default>` (the fallback is in the expression) and `[os.environ.get(k) for k in ("A", "B")]` (one
+                # call, a literal set of names). Neither asks the workflow for anything, so neither is a defect - but a
+                # silent pass would hide which read was resolved and how, so each one is named in a note.
+                for var in sorted(resolved):
+                    if var in required or var in reachable:
+                        continue
+                    notes.append("%s: %s reads %s, resolved by %s, not by env"
+                                 % (path, os.path.basename(script), var, resolved[var]))
                 for var in sorted(required):
                     # A DECLARED OPTIONAL READ THAT IS MAPPED IS A DEFECT, NOT A SATISFIED READ. The declaration says the
                     # workflow must NOT map this switch - SABOTAGE turns a real check into a deliberate pass, or a
@@ -502,6 +589,30 @@ _case("GH_TOKEN with neither mapped", _wf([("check", _RUN, None)]),
       'import os\nT = os.environ.get("GH_TOKEN")\n', 1, ["reads GH_TOKEN", "neither GITHUB_TOKEN nor GH_TOKEN"])
 _case("a computed key", _wf([("check", _RUN, None)]),
       'import os\nk = "GITHUB_" + "TOKEN"\nT = os.environ.get(k)\n', 1, ["through a key it computes"])
+# A KEY SPELLED WITH A NAME IS NOT A COMPUTED KEY. prepush.py reads `os.environ.get(WALK_BASE_ENV)` and the name holds
+# the literal one assignment above it. Both directions are held: resolved when it is mapped, and still a defect naming
+# the variable when it is not - a resolution that could only ever silence a read would be the same false green.
+_case("a key spelled with a module constant, mapped", _wf([("check", _RUN, "GITHUB_TOKEN")]),
+      'import os\nK = "GITHUB_TOKEN"\nT = os.environ.get(K)\n', 0, [])
+_case("a key spelled with a module constant, not mapped", _wf([("check", _RUN, None)]),
+      'import os\nK = "GITHUB_TOKEN"\nT = os.environ.get(K)\n', 1,
+      ["reads GITHUB_TOKEN", "neither GITHUB_TOKEN nor GH_TOKEN is mapped there"])
+_case("a module constant built by an expression stays computed", _wf([("check", _RUN, None)]),
+      'import os\nK = "GITHUB_" + "TOKEN"\nT = os.environ.get(K)\n', 1, ["through a key it computes"])
+# AN `or` FALLBACK IS A FALLBACK. `os.environ.get("KP_KEYMAP_LIB") or <path>` tolerates absence in the expression, and
+# the second case holds the other direction: in `x or os.environ.get("Y")` a missing Y still leaves None, so that read
+# has no fallback and stays required.
+_case("a read with an or fallback", _wf([("check", _RUN, None)]),
+      'import os\nP = os.environ.get("KP_KEYMAP_LIB") or "/lib/keycodes.inc.sh"\n', 0, [], want_notes=1)
+_case("an or whose read is the last arm has no fallback", _wf([("check", _RUN, None)]),
+      'import os\nP = "" or os.environ.get("KP_KEYMAP_LIB")\n', 1, ["reads KP_KEYMAP_LIB"])
+# ONE CALL, THREE VARIABLES: `[os.environ.get(k) for k in ("A", "B")]`. The literal tuple is the set of names, and the
+# results are filtered for falsy ones, which is the fallback. A comprehension over a computed iterable stays undecidable.
+_case("a comprehension over a literal tuple of keys", _wf([("check", _RUN, None)]),
+      'import os\nR = [os.environ.get(k) for k in ("ANDROID_SDK_ROOT", "ANDROID_HOME")]\nR = [r for r in R if r]\n',
+      0, [], want_notes=2)
+_case("a comprehension whose keys are computed", _wf([("check", _RUN, None)]),
+      'import os\nnames = ["A"]\nR = [os.environ.get(k) for k in names]\n', 1, ["through a key it computes"])
 _case("iterating the environment", _wf([("check", _RUN, None)]),
       'import os\nfor k in os.environ.items():\n    pass\n', 1, ["iterates os.environ"])
 # A COPY THAT SUBTRACTS NAMES IS NOT A READ. The shape that produced three false defects at af6769cb: a self-test
