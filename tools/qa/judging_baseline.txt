@@ -51,3 +51,8 @@ unit_test_rule_leg.py             it runs a JVM test class and needs gradle and 
 ux2_exits_selftest.sh            no push-triggered job names it
 ux2_menuscroll_selftest.sh       no push-triggered job names it
 frame_diff.py                    its judging mode (--judge caret-bar / repaint-text) runs on device frames inside arabic_ime_rows.sh, where its exit status is part of AR-CARET-LAND's and AR-BACKSPACE-LAND's verdict; no host job has a frame to run it on, so the host job can only run --self-test
+files_tree_arrives_rows.sh       the only job that runs it is the emulator leg added to qa-rows.yml, and no push triggers that workflow
+md_linkcheck_rows.sh             the only job that runs it is the emulator leg added to qa-rows.yml, and no push triggers that workflow
+md_rename_rows.sh                the only job that runs it is the emulator leg added to qa-rows.yml, and no push triggers that workflow
+md_toc_rows.sh                   the only job that runs it is the emulator leg added to qa-rows.yml, and no push triggers that workflow
+python_tools_rows.sh             the only job that runs it is the emulator leg added to qa-rows.yml, and no push triggers that workflow
