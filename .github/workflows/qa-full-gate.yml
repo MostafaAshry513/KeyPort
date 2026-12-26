@@ -656,6 +656,59 @@ jobs:
           git --no-pager diff --stat || true
           exit $rc
 
+      # THE REFRESH IS CARRIED OUT OF THE RUNNER OR IT DID NOT HAPPEN. Until this step existed the post job wrote the
+      # re-certified blocks into its own checkout and the runner was thrown away: the record could never move, so every
+      # landing that touched a gate member's script left an entry naming bytes the tree no longer had, the pre check
+      # reded on it, and the only run that could re-certify was the one being reded. That is the deadlock - not a check
+      # being wrong, a result being discarded.
+      - name: The refreshed record leaves the runner
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-entry-refreshed
+          path: tools/qa/gate_entry.json
+          if-no-files-found: error
+          retention-days: 14
+
+  gate-entry-commit:
+    # THE RECORD MOVES THROUGH A DIFF SOMEBODY CAN READ. It is not pushed to the branch a run measured: the entries are
+    # what the gate decides which rows to run from, so a change to them arrives as a pull request with the run that
+    # earned it in the title, and a person merges it. A clean record costs one line and no PR.
+    needs: [gate-entry-post]
+    if: needs.gate-entry-post.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: gate-entry-refreshed
+          path: /tmp/refreshed
+      - name: Open a pull request when the refresh moved the record
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          if cmp -s /tmp/refreshed/gate_entry.json tools/qa/gate_entry.json; then
+            echo "the entries this run re-certified are already in the tree; nothing to carry"
+            exit 0
+          fi
+          cp /tmp/refreshed/gate_entry.json tools/qa/gate_entry.json
+          BR="qa/gate-entry-refresh-${{ github.run_id }}"
+          git config user.name "KeyPort QA"
+          git config user.email "qa@keyport.invalid"
+          git checkout -b "$BR"
+          git add tools/qa/gate_entry.json
+          git commit -m "qa: the entries full gate run ${{ github.run_id }} re-certified"
+          git push origin "$BR"
+          gh pr create --base "${GITHUB_REF_NAME}" --head "$BR" \
+            --title "qa: gate entries re-certified by full gate run ${{ github.run_id }}" \
+            --body "Written by the run that measured them: gate-entry-post re-certified these entries from this run's own
+          ledgers and this PR is that record, unchanged. Nothing else is in this diff.\n\nRun: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
   apk-static:
     needs: build-guard
     runs-on: ubuntu-latest
