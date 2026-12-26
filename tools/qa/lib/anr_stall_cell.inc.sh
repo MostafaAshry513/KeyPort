@@ -294,9 +294,15 @@ anr_stall_watch() { # $1 from-line $2 frames $3 dir $4 max fires $5 seconds $6 s
     --frames "$thr" --pkg "$PKG" --pid "${APID:-}" --max-fires "$maxf" --timeout "$secs" --stalls \
     > "$dir/raw.jsonl" 2> "$dir/watch.err" &
   wp=$!
+  WATCH_READ_OK=0
   while kill -0 "$wp" 2>/dev/null; do
     if [ -n "$stop" ] && [ -e "$stop" ]; then kill -TERM "$wp" 2>/dev/null; break; fi
-    total=$(wc -l < "$dir/raw.jsonl" 2>/dev/null | tr -d ' '); total=${total:-0}
+    # A ZERO HERE IS CORRECT INSIDE THE POLL: "no new line yet" is the normal answer while the watcher runs, so this is not
+    # turned into an abstain. What it must not become is the CELL's answer when the file was never readable at all - so a
+    # flag records whether any read ever succeeded, and the cell says which happened after the loop.
+    total=""; total=$(wc -l < "$dir/raw.jsonl" 2>/dev/null | tr -d ' ')
+    case "$total" in ''|*[!0-9]*) : ;; *) WATCH_READ_OK=1 ;; esac
+    total=${total:-0}
     if [ "$total" -gt "$seen" ]; then
       sed -n "$((seen+1)),${total}p" "$dir/raw.jsonl" | while IFS= read -r rec; do
         case "$rec" in *'"end"'*) continue;; *'"stall": true'*) continue;; esac
@@ -307,6 +313,12 @@ anr_stall_watch() { # $1 from-line $2 frames $3 dir $4 max fires $5 seconds $6 s
     sleep 0.2
   done
   wait "$wp" 2>/dev/null || true
+  # THE LOOP ENDED AND NO READ EVER SUCCEEDED: the watcher's output was never readable, so a cell reporting "no dump was
+  # taken" would be describing the product from a file this run could not open. The sentence is written where the cell
+  # already looks, so it travels with the evidence instead of being recomputed by each caller.
+  if [ "${WATCH_READ_OK:-0}" != 1 ]; then
+    printf '%s\n' "the watcher's output ($dir/raw.jsonl) was never readable during this arm, so no line count here is a reading of what it captured" > "$dir/watch-unread.txt" 2>/dev/null || true
+  fi
 }
 anr_stall_end() { # $1 = the arm directory: the watcher's own end record as shell assignments
   FRZ_PID=""; FRZ_HOLD_MS=0; FRZ_MARK0=""; FRZ_MARK1=""

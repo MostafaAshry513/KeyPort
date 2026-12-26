@@ -182,7 +182,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F03 file tree, quick open: 41 ids, 89 emissions
 - F04 find / replace / go to line: 8 ids, 15 emissions
 - F05 Python completion (jedi): 5 ids, 11 emissions
-- F06 terminal + SSH, no host-key row yet: 109 ids, 213 emissions
+- F06 terminal + SSH, no host-key row yet: 109 ids, 215 emissions
 - F06c terminal band in landscape: 8 ids, 22 emissions
 - F06b terminal frame judgement: 1 id, 2 emissions
 - F07 SFTP browse / edit / save: 2 ids, 2 emissions
@@ -192,9 +192,9 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F11 diagnostics + Problems: 7 ids, 21 emissions
 - F12 git on the server: 57 ids, 82 emissions
 - F13 extra grammars: 20 ids, 23 emissions
-- F14 Python LSP: 21 ids, 95 emissions
-- F15 snippets with tab stops: 17 ids, 35 emissions
-- F16 markdown preview: 42 ids, 64 emissions
+- F14 Python LSP: 21 ids, 98 emissions
+- F15 snippets with tab stops: 17 ids, 36 emissions
+- F16 markdown preview: 42 ids, 67 emissions
 - F17 settings.json live apply: 5 ids, 9 emissions
 - F17b Settings panel and IME restore: 17 ids, 41 emissions
 - F18 bracket jump, outline: 7 ids, 11 emissions
@@ -205,7 +205,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F23 all-files access permission flow: 15 ids, 28 emissions
 - F24 link, room and guest pairing: 12 ids, 12 emissions
 - R01a large file policy: 9 ids, 14 emissions
-- R01b windowed viewer: 7 ids, 17 emissions
+- R01b windowed viewer: 7 ids, 18 emissions
 - R02 completion popup, signature: 52 ids, 105 emissions
 - R03 tree file operations: 12 ids, 13 emissions
 - R04 remote tree in sidebar: 12 ids, 13 emissions
@@ -216,15 +216,15 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - R09 replace in files: 14 ids, 41 emissions
 - R10 tasks and run configs: 2 ids, 2 emissions
 - R11 git depth: 31 ids, 71 emissions
-- R12 LSP over SSH: 15 ids, 34 emissions
+- R12 LSP over SSH: 15 ids, 35 emissions
 - R13 folding, breadcrumbs: 31 ids, 34 emissions
 - R14 debugging: 18 ids, 55 emissions
-- R15 Arabic, IME, tablet, foldable: 44 ids, 58 emissions
+- R15 Arabic, IME, tablet, foldable: 44 ids, 59 emissions
 - R16 performance and stability: 19 ids, 46 emissions
 - R17 final acceptance: 0 ids, 0 emissions
 - R18 keyboard-first landscape workflow on one build: 9 ids, 11 emissions
 - R19 first authorization by finger, and a physical keyboard: 0 ids, 0 emissions
-- UX1 chrome (link, welcome, binary, settings, menu): 15 ids, 19 emissions
+- UX1 chrome (link, welcome, binary, settings, menu): 15 ids, 20 emissions
 - UX2 bars and menu bar: 7 ids, 8 emissions
 - GAP scroll behaviour (`gap_rows.sh`): 4 ids, 12 emissions
 - R20 the QA instrument proves itself: 28 ids, 35 emissions
@@ -322,6 +322,6 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - 18 scripts emit ids no feature row touches at all (97 ids), carried by the index: bar_clipboard_rows.sh, fold_mc_rows.sh, fold_open_probe.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, restore_enc_rows.sh, term_probe_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 51 feature rows naming 884 ids in 1724 emissions; the scripts emit 1066 ids in 2023 emissions, so 182 of the emitted ids are named by no feature row and are listed by script above.
+Counted at this tree: 51 feature rows naming 884 ids in 1737 emissions; the scripts emit 1066 ids in 2038 emissions, so 182 of the emitted ids are named by no feature row and are listed by script above.
 The count above is emitted-minus-named over the emitters this reader derives: declarations read the way doc_rows_check reads them, including the ones a sourced library makes. It is NOT the wiring census in tools/qa/manual_guard.py, which walks the top-level scripts and follows wrappers, so the two emitter sets differ in both directions - a library emits ids the census never sees, and a self-test script declares ids this reader treats as fixtures. Neither total is the other's subset: compare them by id.
 <!-- END ROW COUNTS -->

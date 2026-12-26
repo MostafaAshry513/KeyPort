@@ -275,6 +275,8 @@ else
 fi
 CELL_ON="${WATCH_FIRES:-?} fire(s) in ${WATCH_SECS:-?}s, ${WATCH_STALLS:-?} app stall(s) seen, largest ${WATCH_MAXF:-none} frames (about ${WATCH_MAXMS:-none}ms) on pid ${WATCH_MAXPID:-none} at ${WATCH_MAXAT:-none}, $ondump dump(s) carrying this app's stack"
 [ -n "$DUMPS_UNREAD0" ] && CELL_ON="$CELL_ON; the first attempt's dumps.log could not be read ($DUMPS_UNREAD0), so whether it fired is not known from the file - the retry below is taken anyway and its own count is named separately"
+[ -s "$ARM/ctl-on/watch-unread.txt" ] && CELL_ON="$CELL_ON; $(cat "$ARM/ctl-on/watch-unread.txt")"
+[ -s "$ARM/ctl-on2/watch-unread.txt" ] && CELL_ON="$CELL_ON; retry: $(cat "$ARM/ctl-on2/watch-unread.txt")"
 [ "$ondump" -gt 0 ] && CELL_ON="$CELL_ON; $(grep -m1 "carries this app's stack" "$ARM/ctl-on/dumps.log" | cut -c1-340)"
 FREEZE=3000; LEAD=1.5; RETRY=""
 if [ "$ondump" -eq 0 ]; then
