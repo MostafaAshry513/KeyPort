@@ -302,6 +302,16 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
      * @param scrollEditor Scroll the editor if there is no enough space to display the window
      */
     public void updateCompletionWindowPosition(boolean scrollEditor) {
+        // A PLACEMENT NEEDS A LAYOUT, AND THIS ONE IS NULL WHILE IT IS BEING REPLACED. CodeEditor.setLayoutFactory
+        // (CodeEditor.java:1714) sets `layout = null` and only then rebuilds it, and updateCursorAnchor() below asks the
+        // layout for the caret row - so a content change or a publish callback that lands inside that window threw
+        // NullPointerException ("this.layout is null") from a placement that is only a diagnostic. Report
+        // 2026-12-26-584e5f3 names the same dereference reached through KpCompletionWindow's geometry
+        // (KpCompletionWindow.kt:34, the getCharLayoutOffset call). Nothing to place without a layout: the next publish
+        // places the window once the layout exists. Held by CompletionNoLayoutTest.
+        if (editor.getLayout() == null) {
+            return;
+        }
         var dp = editor.getDpUnit();
         var cursor = editor.getCursor();
         float panelX = editor.updateCursorAnchor() + dp * 20;

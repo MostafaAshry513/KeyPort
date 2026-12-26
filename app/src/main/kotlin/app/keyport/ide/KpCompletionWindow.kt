@@ -30,8 +30,17 @@ class KpCompletionWindow(editor: CodeEditor) : EditorAutoCompletion(editor) {
             override fun extra(): String {
                 val loc = IntArray(2)
                 editor.getLocationOnScreen(loc)
+                // THE LAYOUT CAN BE NULL, AND THE FACTS ARE OPTIONAL. CodeEditor.setLayoutFactory nulls the layout
+                // before rebuilding it, so a placement asked for in that window threw NullPointerException at the
+                // getCharLayoutOffset call below (report 2026-12-26-584e5f3). These are words appended to a diagnostic
+                // line; the editor must not go down for them, so the line falls back to the two facts that need no
+                // layout. The same guard sits at the top of updateCompletionWindowPosition, which is the caller that
+                // asks first. Held by CompletionNoLayoutTest.
+                val layout = editor.layout
+                    ?: return "editorTop=${loc[1]} imeTop=${PopupFacts.imeTopPx}"
                 val cp = editor.cursor.left()
-                val off = editor.layout.getCharLayoutOffset(cp.line, cp.column)
+                val off = runCatching { layout.getCharLayoutOffset(cp.line, cp.column) }.getOrNull()
+                    ?: return "editorTop=${loc[1]} imeTop=${PopupFacts.imeTopPx}"
                 // SCREEN PX, AND THE SCROLL IS SUBTRACTED. getCharLayoutOffset returns CONTENT coordinates - the caret row's
                 // bottom as rowHeight * (row + 1), with no scroll - so a scrolled editor would report a caret row that is
                 // not the one on screen, and a row comparing the popup against it would be comparing two frames. Content
