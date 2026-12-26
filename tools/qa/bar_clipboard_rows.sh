@@ -39,6 +39,8 @@ alive() { adb shell pidof $PKG >/dev/null; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/rows.inc.sh"   # resn(): a row that could not reach its subject says so, and never as a FAIL
+. "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds, not a fixed swipe
+. "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
@@ -99,7 +101,11 @@ for try in 1 2 3; do
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
-tapt t '^ *sp.py$'; sleep 4
+# THE OPEN IS FOUND BY SCROLLING, NOT BY HOPING IT IS ABOVE THE FOLD (lib/tree_pick.inc.sh): a bare tapt measured
+# whether sp.py happened to be above the fold, and on 2026-12-25 the tree's dump stopped before the file while the file
+# was on the device the whole time. TPWHY carries the swipe count or the named miss into the fixture row below.
+TPWHY=""; TPICKS=0; if tree_pick sp.py 8; then TPICKS=$TREE_PICKS; else TPWHY="$TREE_WHY"; fi
+sleep 4
 imeup() { adb shell dumpsys input_method | grep -q 'mInputShown=true'; }
 stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }
 land() { adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; }
@@ -194,7 +200,7 @@ WANT=$(wc -l < /tmp/sp.py)
 FIX=0; FL=""
 for try in 1 2 3; do
   want_open; sleep 1
-  tapt t '^ *sp.py$' && sleep 3
+  TPWHY=""; TPICKS=0; if tree_pick sp.py 8; then TPICKS=$TREE_PICKS; else TPWHY="$TREE_WHY"; fi; sleep 3
   adb shell input keycombination $CTRL 123; sleep 1               # Ctrl+End
   FL=$(stlnr fix$try)
   [ -n "$FL" ] && [ "$FL" -ge $((WANT - 3)) ] && { FIX=1; break; }
@@ -202,7 +208,7 @@ for try in 1 2 3; do
   tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
 done
 res BAR-FIXTURE "sp.py open in the editor: the last line after Ctrl+End is '$FL' (the fixture is $WANT lines, so the last line is $WANT or $WANT+1; a blank document reads Ln 1) - every editor row below needs this" $FIX "setup: tree tap on sp.py, SAF open retried up to 3 times (fix$try.xml: the dump of the last open attempt, the one whose last line is above. An attempt that was not needed wrote nothing, so the cell names one file and it is the file this row read)"
-[ "$FIX" = 1 ] || stop_nosig "sp.py never opened in the editor, so every row below would have judged a blank document: $(tail -2 "$OUT/fix"*.xml 2>/dev/null | tr '\n' ' ')"
+[ "$FIX" = 1 ] || stop_nosig "sp.py never opened in the editor (tree tap: $([ -n "$TPWHY" ] && echo "$TPWHY" || echo "found after $TPICKS swipe(s)")), so every row below would have judged a blank document: $(tail -2 "$OUT/fix"*.xml 2>/dev/null | tr '\n' ' ')"
 # Park on a clean last line, then make sure the ACTIVE tab is still sp.py: an extra SAF open in the retry loop
 # can leave a blank untitled tab that the app later activates.
 park() { adb shell input keycombination $CTRL 123; sleep 0.8; key enter; sleep 0.8; }

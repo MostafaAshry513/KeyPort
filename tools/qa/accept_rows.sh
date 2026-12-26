@@ -21,6 +21,8 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail (kp-184)
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 . "$(dirname "$0")/lib/row_evidence.inc.sh"   # row_evidence_missing: a row cannot stand on a file this run never wrote
+. "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds, not a fixed swipe
+. "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 
 # THE HELPERS THIS SCRIPT'S SSHKEY ROUTES NEED. lib/sshkey.inc.sh reads the terminal panel state through ensure_panel /
@@ -346,7 +348,12 @@ for try in 1 2 3; do
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
-tapt t '^ *sp.py$'; sleep 3; want_close
+# THE FILE IS FOUND BY SCROLLING, NOT BY HOPING IT IS ABOVE THE FOLD (lib/tree_pick.inc.sh). A bare tapt here measured
+# whether sp.py happened to be above the fold: on 2026-12-25 the tree's own dump stopped at nopct.md, sp.py sorts after
+# it, and six rows in arabic_ime_rows.sh abstained while the file was on the device the whole time. tree_pick dumps,
+# looks, swipes the tree's list between attempts, and on a miss names the swipe count instead of returning a silent 1.
+TPWHY=""; tree_pick sp.py 8 || TPWHY="the tree tap did not reach sp.py: $TREE_WHY; "
+sleep 3; want_close
 # READY OR NOT MEASURED. The rows below need the editor in front with sp.py open, because their subject is the
 # status bar (Ln/Col) and the saved file. If the grant did not take, or the picker never yielded the editor, the
 # status bar is absent - and an absent subject is NO-SIGNAL, not FAIL: a FAIL has to mean the thing was measured and
@@ -360,7 +367,7 @@ PYREADY=0
 # made this guard pass with nothing opened, and the three python rows then red on a screen that was never sp.py. sp.py is
 # Python, so the language node is the proof: a Welcome tab cannot produce it and neither can a tree row.
 if [ "${AFG:-0}" -ge 1 ] && [ -n "$PYST" ] && grep -q 'text="Python' "$OUT/pyopen.xml" 2>/dev/null; then case "$PYFG" in *app.keyport.ide*) PYREADY=1;; esac; fi
-PYWHY="not measured: the editor never had sp.py open, so no key could reach it and no status bar existed to read (foreground packages: ${PYFG:-no dump}; editor status bar: '${PYST:-empty}'; all-files grant reads ${AFG:-0}, expect 1). This row says nothing about Python completion in either direction"
+PYWHY="${TPWHY}not measured: the editor never had sp.py open, so no key could reach it and no status bar existed to read (foreground packages: ${PYFG:-no dump}; editor status bar: '${PYST:-empty}'; all-files grant reads ${AFG:-0}, expect 1). This row says nothing about Python completion in either direction"
 if [ "$PYREADY" != 1 ]; then
   want PY && resn ACCEPT-PY "python control, keys Ctrl+End Enter A period -> wait 2s -> Enter: commits the selected member, line reads A.mro or A.one" "$PYWHY"
   want PYOK && resn ACCEPT-PY-OK "guard positive control, keys Ctrl+End Enter A period -> wait 2s -> Enter: still commits the selected member" "$PYWHY"

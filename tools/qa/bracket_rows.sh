@@ -66,6 +66,8 @@ sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
 . "$(dirname "$0")/lib/ime.inc.sh"   # ime_ensure_up(): raise the soft keyboard and say whether it came up
 . "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the NO-SIGNAL rows a failed fixture writes
+. "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds, not a fixed swipe
+. "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
 # see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
@@ -196,7 +198,12 @@ for try in 1 2 3; do
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
-tapt t '^ *br.js$'; sleep 4
+# THE FILE IS FOUND BY SCROLLING (lib/tree_pick.inc.sh), NOT BY HOPING br.js IS ABOVE THE FOLD. A missed tap here is
+# not visible to the fixture row on its own: BRACKET-FIXTURE reads the DEVICE copy of br.js, which the push wrote and a
+# failed tap never touches, so the rows below would have judged a blank editor and called it a verdict on the product.
+# BRTAP is the third clause BRHARNESS can carry.
+BRTAP=""; tree_pick br.js 8 || BRTAP="the tree tap never reached br.js: $TREE_WHY, so no document was open for the rows below"
+sleep 4
 # ---- landscape, keyboard up --------------------------------------------------------------------------------
 adb shell wm size 2400x1080 >/dev/null 2>&1; adb shell wm density 420 >/dev/null 2>&1; sleep 4
 GEO=$(adb shell wm size | tr -d '\r' | tr '\n' ' ')
@@ -219,6 +226,7 @@ RS=$(rotstate)
 # app failing at something this row names, and it stays a FAIL. Erring toward FAIL is deliberate: a false red costs a
 # reader a look, a false green costs the feature.
 BRHARNESS=""
+[ -z "$BRTAP" ] || BRHARNESS="$BRTAP"
 [ "${PRE:-0}" = 1 ] || BRHARNESS="the device copy of br.js did not hold this run's unique lines (matches: ${PRE:-0}), so the push never landed and no row below could measure the feature"
 [ -n "$BRHARNESS" ] || echo "$RS" | grep -q 'land=1' || BRHARNESS="the device never reported landscape ($RS), so the screen below was not the one these rows are about"
 if [ -n "$BRHARNESS" ]; then

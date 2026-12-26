@@ -17,6 +17,8 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 . "$(dirname "$0")/lib/rows.inc.sh"   # the NO-SIGNAL emitter this script calls: one copy, not a thirty-third
 . "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the no-document row, one shape
+. "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds, not a fixed swipe
+. "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 . "$(dirname "$0")/lib/row_evidence.inc.sh"   # row_evidence_missing: a row cannot stand on a file this run never wrote
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
@@ -147,13 +149,16 @@ open_doc() { # the folder picker -> kpproj -> sp.py, three attempts; leaves sp.p
     texts openchk >/dev/null 2>&1
     [ -n "$(status openchk)" ] && grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && break
   done
-  tapt t '^ *sp.py$'; sleep 3; want_close
+  # THE OPEN IS FOUND BY SCROLLING (lib/tree_pick.inc.sh), NOT BY HOPING sp.py IS ABOVE THE FOLD: on 2026-12-25 the
+  # tree's dump stopped before the file while it was on the device the whole time, and the rows behind this open then
+  # judged a blank editor. TMWHY travels in DOCW, which is what every row below reports as its NO-SIGNAL reason.
+  TMWHY=""; tree_pick sp.py 8 || TMWHY="the tree tap never reached sp.py: $TREE_WHY"; sleep 3; want_close
 }
 open_doc
 adb shell input keycombination $CTRL 123; sleep 1; texts docchk >/dev/null
 DOCW=""
 [ -n "$(status docchk)" ] || DOCW="the editor status bar is absent after the project open ($(dump_reason))"
-[ -z "$DOCW" ] && ! grep -q 'sp\.py' "$OUT/docchk.xml" && DOCW="no tab or tree node on screen names sp.py after the open"
+[ -z "$DOCW" ] && ! grep -q 'sp\.py' "$OUT/docchk.xml" && DOCW="no tab or tree node on screen names sp.py after the open${TMWHY:+; $TMWHY}"
 # NO FIXTURE ROW OF ITS OWN: the reason travels in every row the guard above turns into NO-SIGNAL, which is where a reader
 # needs it, and a new id would only duplicate the sentence in a table that already names the grant it depends on.
 

@@ -105,6 +105,8 @@ READY_PATTERN='Ln [0-9]+, Col'
 # already pointed at "the predicate lib/row_cells.inc.sh's res and resm already carry". So the copies go.
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # the row_cells helpers and the evidence rule; res() and resm() below are this file's own copies
 . "$(dirname "$0")/lib/rows.inc.sh"   # resn(): NO-SIGNAL, capture-never-judge, and the 3-argument arity
+. "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds, not a fixed swipe
+. "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0
@@ -156,6 +158,7 @@ want() { [ -z "${SHARD_ROWS:-}" ] && return 0; case " $SHARD_ROWS " in *" $1 "*)
 # The chain itself is accept_rows.sh:304-309 verbatim (see the note at the fixture open below). $1 is the dump prefix.
 open_fixture() {
   local p=$1 try k
+  TPFWHY=""   # the reason belongs to THIS call: a stale one from an earlier open would name a file that is not this attempt's
   adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
   adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1
   AFG=$(adb shell appops get $PKG MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r' | grep -c 'MANAGE_EXTERNAL_STORAGE: allow')
@@ -166,7 +169,11 @@ open_fixture() {
     cshift o; sleep 12; for k in 1 2 3; do tapt "$p-anrw" '^Wait$' || break; sleep 4; done; tapt "$p-a" '^Documents$'; sleep 2; tapt "$p-b" '^kpproj$'; sleep 2; tapt "$p-c" 'USE THIS FOLDER|Use this folder'; sleep 2; tapt "$p-d" '^ALLOW$|^Allow$'; sleep 5
     texts "$p-chk" >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/$p-chk.xml" && grep -q 'kpproj' "$OUT/$p-chk.xml" && break
   done
-  tapt "$p-t" '^ *fold.py$'; sleep 3
+  # THE OPEN IS FOUND BY SCROLLING (lib/tree_pick.inc.sh), NOT BY HOPING fold.py IS ABOVE THE FOLD: on 2026-12-25 the
+  # tree's dump stopped before the file the rows needed while the file was on the device the whole time. TPFWHY is
+  # global on purpose: the guard below and the reset message at the fixture site read it, and a missed tap there was
+  # invisible until the rows behind it judged a blank editor.
+  TPFWHY=""; tree_pick fold.py 8 || TPFWHY="the tree tap never reached fold.py: $TREE_WHY"; sleep 3
   # READY OR NOT MEASURED, on accept_rows.sh:318-322's shape: the app in front, a status bar, and the tab under its
   # own name. The first version of this line asked for 'Python Ln n, Col m' and the app renders 'Python   Ln 1, Col 1',
   # so a correct open reported itself as a failure and FOLD1 came back NO-SIGNAL with the editor in front (run
@@ -302,7 +309,7 @@ adb shell am force-stop com.google.android.documentsui; fresh clear
 # `fresh clear` revoked the all-files grant, so the open has to be open_fixture's, which re-applies it and reads it
 # back. This block used to run its own unpaced chain here with no re-grant and retry it twice more: seven rows
 # (FOLD12-FOLD/-UNFOLD/-DOWN/-MARKER/-CARET, FOLD13, FOLD14) depend on the tab this re-creates.
-if ! open_fixture f12; then echo "fixture reset: fold.py did not open after the clear (foreground ${FIXFG:-no dump}; status '$(ST)'; fold.py tab ${FIXTAB:-0}; hide_error_dialogs '${HED:-unset}')" >> "$OUT/results.md"; fi
+if ! open_fixture f12; then echo "fixture reset: fold.py did not open after the clear (foreground ${FIXFG:-no dump}; status '$(ST)'; fold.py tab ${FIXTAB:-0}; hide_error_dialogs '${HED:-unset}'${TPFWHY:+; $TPFWHY})" >> "$OUT/results.md"; fi
 want_close; shot 221z-fixture-reset
 # 12 tap gutter arrow / fold marker (coordinates are provisional: device is ~1080 wide, line 1 at y~252, line pitch ~40, gutter x~15, tree hidden)
 unfoldall; goto 1
