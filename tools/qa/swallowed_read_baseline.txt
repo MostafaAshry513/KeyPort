@@ -5,6 +5,13 @@
 # is file|variable|use rather than a line number - a line number moves whenever anything above it is edited, and a
 # baseline that churns on every unrelated edit is one people stop reading.
 #
+# EVERY LINE CARRIES ONE OF THREE LABELS, and the label is a claim someone can check:
+#   LABEL 1 - a real swallowed read, with the shape that swallows it and the reader that will convert it.
+#   LABEL 2 - not a read at all (arithmetic, or a fixture the test writes for itself), with what it is instead.
+#   LABEL 3 - cannot be decided from the code, with why. None today.
+# A line with no label is a number; a line with one is debt or a record. Labelling does not move the count - it moves what
+# the count means, which is why it is done in its own commit and the census reads the same before and after.
+
 # The number is not an acceptance. Each key is a value taken from a command substitution whose status was dropped -
 # `|| true`, `2>/dev/null`, or `${X:-0}` on top of one - and then used to decide a row. A failed read becomes
 # "nothing found", which is a product fact the row never observed; `${X:-0}` is the worse half, because a default on a
@@ -41,23 +48,23 @@
 # that opens with a command substitution was never examined at all. The number is the check's output on this tree, not a
 # target - a baseline adjusted to reach an agreed figure is the thing this file exists to prevent.
 #
-dump_selftest.sh|n|a numeric comparison
-gap_rows.sh|MGOK|a verdict call
-landscape_rows.sh|OK|a verdict call
-lib/anr_stall_cell.inc.sh|total|a numeric comparison
-merged_flip_rows.sh|RP_OK|a verdict call
-paste_rows.sh|n|a numeric comparison
-pty_rows.sh|TOY2|a verdict call
-ux1_rows.sh|UX1_N|a verdict call
-f16_preview_rows.sh|DEV_IB|a verdict call
-md_image_rows.sh|ESC_NAME|a numeric comparison
+dump_selftest.sh|n|a numeric comparison| LABEL 2 - not a read: the value is a counter the test's own fake adb writes ($st/n), and what it decides is whether the dump helper retried - a fixture of the test, not an observation of the product
+gap_rows.sh|MGOK|a verdict call| LABEL 2 - not a read: python3 -c arithmetic over four variables the row already measured; no file or capture is opened on this line
+landscape_rows.sh|OK|a verdict call| LABEL 2 - not a read: python3 -c arithmetic over the width and expected value the row already read
+lib/anr_stall_cell.inc.sh|total|a numeric comparison| LABEL 1 - a read, to convert: wc -l over the run's own raw.jsonl; a failed read is 0 lines and the cell then says the arm captured nothing. Convert with count_read and a reason naming the artifact
+merged_flip_rows.sh|RP_OK|a verdict call| LABEL 2 - not a read: python3 -c arithmetic over three values the row already measured
+paste_rows.sh|n|a numeric comparison| LABEL 1 - a read, to convert: n=$(tabs_in ...) counts nodes in a uiautomator dump; a dump that was not written reads as 'no tabs' and the row judges the paste on it
+pty_rows.sh|TOY2|a verdict call| LABEL 1 - a read, to convert: a marked count of 'term: shell toy started' in the capture; a failed read is 0 and 0 is the state the row asserts
+ux1_rows.sh|UX1_N|a verdict call| LABEL 1 - a read, to convert: printf | grep -c hides grep's exit 2 behind the pipe; grep 1 (no match) and grep 2 (failed read) both reach the row as 0
+f16_preview_rows.sh|DEV_IB|a verdict call| LABEL 1 - a read, to convert: a device byte count taken with adb shell wc -c; the same shape the four converted rows had, and dev_bytes is the reader for it
+md_image_rows.sh|ESC_NAME|a numeric comparison| LABEL 1 - a read, to convert: grep -c over $OUT/notes.md, the fixture the row itself wrote; a failed read is 0 matches and 0 is the assertion
 #
 # Added by the widened rules on the re-derived tree, with what a failed read turns each one into.
-completion_ime_rows.sh|PYT_KP|a numeric comparison| the line count of the throttle window decides whether the burst was throttled; a window file that was not written reads as 0
-lsp_rename_cross_rows.sh|SELN|a numeric comparison| the selection count built from $ROWS decides the precondition; an empty $ROWS reads as 0
-paste_rows.sh|NEB|a numeric comparison| the untitled-tab count decides the F01-LASTTAB verdict; a dump that was not written reads as 0, which is the clean case
-qa_touch.sh|B2P|a numeric comparison| GREY: the terminal border-pixel count decides the TT2 precondition; a failed read becomes 9, which writes NO-SIGNAL rather than a product verdict, so it cannot red the app - it can only lose a pass
-qa_touch.sh|P3|a numeric comparison| GREY: the third press's border count decides NAV1; a failed read becomes 0 and the row reds as if focus never cycled back
-r12_rows.sh|F1|a numeric comparison| the indented-line count on the server file decides R12-FORMAT; a file that was not pulled reads as 0
-run_f01_f22.sh|FBF|a numeric comparison| the floor-form count from the find bar decides R01B-FIND-FLOOR; a cell that was not read reads as 0
-run_f01_f22.sh|SSHREC|a numeric comparison| the sshd auth count decides F06-SSH; an sshd log that was not written reads as 0 and the row says the session was never authorised
+completion_ime_rows.sh|PYT_KP|a numeric comparison| LABEL 1 - a read, to convert: a count inside the bounded window the row cut from the capture; a window that could not be read is 0 and the row reads that as no KeyPort line
+lsp_rename_cross_rows.sh|SELN|a numeric comparison| LABEL 1 - a read, to convert: printf | grep -c over $ROWS hides the exit-2 case; an empty ROWS and a failed grep both read as 'nothing selected'
+paste_rows.sh|NEB|a numeric comparison| LABEL 1 - a read, to convert: NEB=$(tabs_in s02b) counts nodes in a dump; a failed dump reads as no editor tabs
+qa_touch.sh|B2P|a numeric comparison| LABEL 1 - a read, to convert: B2P=$(borderleft tt2pre ...) is a pixel count over a raw dump; a dump that was not taken reads as 'no blue border', which is the state the row treats as focus lost
+qa_touch.sh|P3|a numeric comparison| LABEL 1 - a read, to convert: P3=$(borderblue nav1d ...) is the same pixel count over a raw dump
+r12_rows.sh|F1|a numeric comparison| LABEL 1 - a read, to convert: grep -cE over a file on the runner (/home/qa/f.ts); a file that is not there reads as 'no return lines'
+run_f01_f22.sh|FBF|a numeric comparison| LABEL 1 - a read, to convert: printf | grep -c hides the exit-2 case behind the pipe
+run_f01_f22.sh|SSHREC|a numeric comparison| LABEL 1 - a read, to convert: an -icE count over the sshd capture; a capture that could not be read is 0 and 0 is 'the endpoint never named the session'
