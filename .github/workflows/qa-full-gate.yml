@@ -104,6 +104,11 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      # AND THEY DO NOT HIDE EACH OTHER EITHER. Moving the five out of gate-entry fixed the skip caused by a stale entry,
+      # but a job is still a chain: a red in the first check skips the four behind it, and a skipped check is
+      # indistinguishable from one that passed - the same defect one level down, which is the question to ask of every
+      # step that moves. The first step keeps no if: always(), because the checkout above it prepares the tree it
+      # measures; the four after it measure the tree, not this check.
       - name: Every helper a QA script calls is defined in it or in its closure
         run: |
           python3 tools/qa/helper_defs_check.py --self-test
@@ -111,6 +116,7 @@ jobs:
       # A member the aggregate never reads is a member whose rows are never counted, which is how ime_overlay_rows.sh
       # came to be in the gate and absent from its table.
       - name: The aggregate pins every job this gate runs
+        if: always()
         run: |
           python3 tools/qa/aggregate_expected_check.py --self-test
           python3 tools/qa/aggregate_expected_check.py
@@ -122,6 +128,7 @@ jobs:
       # declaration, or when a declaration outlives its query. No device, no network: it reads the command table and the
       # scripts.
       - name: Every palette query a script types lands on the command it declares
+        if: always()
         run: |
           python3 tools/qa/palcmd_check.py --self-test
           python3 tools/qa/palcmd_check.py
@@ -131,12 +138,14 @@ jobs:
       # text the script stopped carrying and nobody saw it. A step here rather than a rows-matrix member: it needs no
       # device and it is not a row, so it does not belong in the gate-entry ledger's script list.
       - name: The mutation redcheck still names the rows the scripts carry
+        if: always()
         run: bash tools/qa/closure_redcheck.sh
       # THE GATE MUST NOT CERTIFY A TREE ITS GENERATED INDEX DOES NOT MATCH. Host checks found main red at f93ecdc2 for
       # exactly this - 849b576 moved gap_rows' rows and ROW_INDEX was never regenerated - while a full gate on the same
       # sha was green, because gate-entry only checked the entry list and the aggregate pin. The two commands Host checks
       # runs for it, in the job that already decides whether a member may run at all.
       - name: The generated index matches the scripts it indexes
+        if: always()
         run: |
           # THE FIRST CHECK'S FAILURE WAS DISCARDED. The step's status was the doc_rows_check on the second line, so
           # index_stage.sh --check could red on a stale ROW_INDEX and this gate stayed green - which is the exact red it
