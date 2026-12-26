@@ -1967,21 +1967,36 @@ def post_check(workflow, path, scripts_dir=SCRIPTS, run=None, out=sys.stdout, le
                            % (len(wrote), len(tree_ids), ", ".join(absent[:6])))
         if not run_commit:
             why.append("the commit this run checked out is not known, so the entry could not say which bytes ran")
-        build_why = build_disagreement(rec, rec_err, e, product_at)
-        if build_why:
-            why.append(build_why)
+        # THE RUN'S BUILD IS NOT A PRECONDITION ON THE ENTRY'S BUILD, AND TREATING IT AS ONE WAS THE DEADLOCK.
+        # Run 51894428011 on 32402453 refused all 15 members with two sentences apiece: "it tested build 51891734309, not
+        # the entry's 50855912178", and "this entry is basis solo, so only a solo pass of <script> can re-certify it".
+        # Every dispatch builds a fresh APK, so the first sentence is true of every gate run ever started against an
+        # existing record; and every entry on the tree is basis solo, so the second is true of every entry. Together they
+        # say: this job can only re-record a record that needs nothing. That is why the post step never kept up, and why
+        # the commit-back has never once been exercised - the branch it opens is behind a condition no run can meet.
+        #
+        # WHAT THIS RUN'S OWN EVIDENCE MEANS. A member whose ledger in this run has PASS rows, no FAIL, no INVALID and no
+        # PRECONDITION row, every declared row id present, and a known run commit was MEASURED BY THIS RUN on THIS RUN'S
+        # build. The refreshed block below names that build, that product tree and that run - so the old entry's build and
+        # basis are what it replaces, not what it has to agree with. Comparing them is comparing the replacement with the
+        # thing it replaces, and the only outcome that comparison can have is "no".
+        #
+        # THE ONE DIRECTION THAT IS STILL REFUSED: a run testing an OLDER build than the entry already carries would move
+        # the record backwards, and a record that can go backwards is not a record. Everything else is decided by the
+        # evidence above.
+        if rec_err or rec is None:
+            why.append("the build this run tested cannot be read (%s), so no entry can name the APK its rows ran against"
+                       % (rec_err or "no build record"))
+        elif int(rec.get("build") or 0) < int(e.get("build_run") or 0):
+            why.append("this run tested build %s, older than the entry's %s: a record does not move backwards, so run the "
+                       "current build" % (rec.get("build"), e.get("build_run")))
         if why:
-            # A DEAD END THAT DOES NOT SAY ITS EXIT COSTS A ROUND TRIP BETWEEN THREE PEOPLE. pal_rail_rows.sh's entry is
-            # basis solo on an older build, so no gate run can ever re-certify it - the line named the refusal and left
-            # the route to be derived from the basis, which took a dispatch and two readers to work out. The two cases
-            # are named here with what to do about them; neither loosens a rule, both say which door is open.
-            if str(e.get("basis")) == "solo":
-                why.append("this entry is basis solo, so only a solo pass of %s can re-certify it: run the script on the "
-                           "current build and write the entry fresh, the way merged_flip's was" % s)
-            elif rec and rec.get("build") and int(rec.get("build") or 0) != int(e.get("build_run") or 0):
-                why.append("its build_run %s is not the build this run tested and a gate run does not carry an entry "
-                           "across builds: run the script solo on the current build and write the entry fresh"
-                           % e.get("build_run"))
+            # A DEAD END THAT DOES NOT SAY ITS EXIT COSTS A ROUND TRIP BETWEEN THREE PEOPLE. The reason above is what
+            # this run could not supply; this line says which door is open when the entry itself is the older thing.
+            if int(rec.get("build") or 0) > int(e.get("build_run") or 0) if rec else False:
+                why.append("its build_run %s is older than the build this run tested (%s), so this entry is replaced "
+                           "rather than repaired: clear the evidence reasons above and this run re-records it"
+                           % (e.get("build_run"), rec.get("build")))
             # A run that could not be read is not the same as a run that measured a red row. The first is this run's
             # evidence missing; the second is a regression to investigate before anything is re-certified.
             if rec_err and len(why) == 1 and why[0].startswith("the build this run tested cannot be read"):
@@ -2516,7 +2531,12 @@ def self_test():
     # artifact with NO-SIGNAL rows and an artifact the harness never reached (INVALID).
     LEDGER = {"pass": 3, "manual": 1, "fail": 0, "no_signal": 0, "invalid": 0, "precondition": 0,
               "no_signal_ids": [], "fail_ids": [], "invalid_ids": [], "precondition_ids": []}
+    # A LEDGER THAT NAMES THE IDS IT WROTE, so a re-certification can be judged against the tree's declared set: the
+    # two runs below carry the same clean rows as run 1 and differ only in the build they recorded.
+    LEDGER_IDS = {**LEDGER, "ids": ["A1", "A2"]}
     LEDGERS = {"1": LEDGER,
+               "10": LEDGER_IDS,
+               "11": LEDGER_IDS,
                "2": {**LEDGER, "pass": 2},
                "3": {**LEDGER, "pass": 2, "fail": 1, "fail_ids": ["A2"]},
                "4": {**LEDGER, "pass": 2, "no_signal": 1, "no_signal_ids": ["A1"]},
@@ -2532,7 +2552,10 @@ def self_test():
     # THE BUILD EACH RUN RECORDED IT TESTED. Run 1 recorded build 2, the build every fixture entry names; run 6
     # recorded build 7, so an entry citing run 6 with build_run 2 names an APK that run never touched; run 9 has a
     # clean ledger and no build record at all, which is a refusal and not a pass.
-    BUILDS = {"1": 2, "4": 2, "6": 7}
+    # RUN 10 RECORDED BUILD 9, NEWER THAN THE 2 EVERY FIXTURE ENTRY NAMES; RUN 11 RECORDED BUILD 1, OLDER. The first is
+    # the shape every real dispatch has - a fresh APK against an existing record - and the second is the one direction a
+    # record may not move in.
+    BUILDS = {"1": 2, "4": 2, "6": 7, "10": 9, "11": 1}
 
     def build_at(run):
         k = str(run)
@@ -2895,6 +2918,38 @@ def self_test():
         fails += 1
     else:
         print("PASS post mode refuses to re-certify a moved script from a run whose ledger carries a FAIL row")
+
+    # (2b) THE DEADLOCK, BOTH DIRECTIONS. A moved entry and a run whose own ledger is clean but whose build is NOT the
+    # entry's: this must re-certify. Before this change it was refused with "it tested build X, not the entry's Y" and
+    # "this entry is basis solo", which is every real dispatch - run 51894428011 refused all 15 members that way and the
+    # commit-back never ran once. The second half is the direction that must still be refused: a run testing an OLDER
+    # build than the entry carries would move the record backwards.
+    dead_entries = write("post_deadlock.json", [entry("a_rows.sh", script_sha256="1" * 64), entry("b_rows.sh")])
+    buf = io.StringIO()
+    got_dead = post_check(wf, dead_entries, scripts_dir=sd, run="10", out=buf, ledger_at=ledger_at, build_at=build_at,
+                          run_commit="c1", run_head_at=lambda r: "c1", today="2026-12-11", sources_at=sources_at,
+                          declared_at=gap_ids_at, product_at=post_products)
+    body = buf.getvalue()
+    extra += 1
+    if got_dead != 0 or "re-certifies it" not in body or "paste into" not in body or '"build_run": 9' not in body:
+        print("FAIL post mode over a newer build with a clean ledger: expected a re-certification naming build 9, got "
+              "exit %d and %r" % (got_dead, body))
+        fails += 1
+    else:
+        print("PASS post mode re-certifies a moved entry from a run whose own ledger is clean, on a build the entry does "
+              "not name, and the block it prints names the build this run tested")
+    buf = io.StringIO()
+    got_back = post_check(wf, dead_entries, scripts_dir=sd, run="11", out=buf, ledger_at=ledger_at, build_at=build_at,
+                          run_commit="c1", run_head_at=lambda r: "c1", today="2026-12-11", sources_at=sources_at,
+                          declared_at=gap_ids_at, product_at=post_products)
+    body = buf.getvalue()
+    extra += 1
+    if got_back != POST_RED or "does not move backwards" not in body or "paste into" in body:
+        print("FAIL post mode over an older build: expected a refusal naming the direction, got exit %d and %r"
+              % (got_back, body))
+        fails += 1
+    else:
+        print("PASS post mode refuses a run whose build is older than the entry's, so the record cannot move backwards")
 
     # (3) POST MODE WITH NO RUN: exit 4, because a check that cannot reach its evidence is not-certifiable and never
     # green. This is the one input that could turn the post-condition into a pass by omission.
