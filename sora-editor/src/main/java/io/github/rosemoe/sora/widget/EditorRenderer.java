@@ -398,7 +398,13 @@ public class EditorRenderer {
     private void applySelectedTextRange(TextRow tr, int lineIndex) {
         if (cursor.isSelected() && lineIndex >= cursor.getLeftLine() && lineIndex <= cursor.getRightLine()) {
             int startColInLine = lineIndex == cursor.getLeftLine() ? cursor.getLeftColumn() : 0;
-            int endColInLine = lineIndex == cursor.getRightLine() ? cursor.getRightColumn() : lineBuf.length();
+            // THE LINE LENGTH COMES FROM THE CONTENT, NOT FROM lineBuf. lineBuf is a scratch field filled by
+            // prepareLine() during a draw; createTextRow() is also reached before the first draw - from
+            // getCharLayoutOffset, which the completion window's geometry asks on content change and which
+            // MoveCursorAnimator asks before a modification. There lineBuf is null and a selection spanning more
+            // than one line threw NullPointerException (run ci4-6bb9's completion geometry: KpCompletionWindow's
+            // getCharLayoutOffset -> LineBreakLayout -> createTextRow -> applySelectedTextRange, lineBuf.length()).
+            int endColInLine = lineIndex == cursor.getRightLine() ? cursor.getRightColumn() : content.getColumnCount(lineIndex);
             startColInLine = Math.max(tr.getTextStart(), startColInLine);
             endColInLine = Math.min(tr.getTextEnd(), endColInLine);
             if (startColInLine < endColInLine) {
