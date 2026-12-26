@@ -38,6 +38,10 @@ python_lsp_selftest.sh           no push-triggered job names it
 qatouch_nocontrol_selftest.sh    no push-triggered job names it
 r12_hover_selftest.sh            no push-triggered job names it
 row_dup_check.py                   its rule needs one run's ledger, which a push does not produce; and its static form - one id declared twice - cannot be told from a legitimate if/else pair without an arm map: 33 sites share an id and an evidence string today and the three opened are all branch pairs, so the static rule reds on correct code until the tree can read arms
+# row_evidence_sweep.py's judgement mode is run-scoped: --check needs --results and --out, it returns exit 2 in 2ms
+# on a host with no run and exit 1 against a fixture, so it judges a run's artifact and cannot produce a verdict
+# about the tree. The tree-side check is its self-test, and the self-test does run in host_all.CHECKS.
+row_evidence_sweep.py            its judgement mode is run-scoped (needs --results and --out); the self-test judges the tree and host_all.CHECKS runs it
 row_gate.py                        its subject is one run's ledger and a push writes none; it judges in qa-rows.yml, where the job fails on it. The half a push can see is row_gate_wiring_check.py, which reds a job that stops calling it
 row_population_check.py            its rule compares a script's declarations with ONE RUN's rows, and a push produces no run; it judges in qa-multi and qa-full-gate, where the job fails on it. A static form would need the arm structure of a row script, which this tree does not read
 rt_mc_status_selftest.sh         no push-triggered job names it

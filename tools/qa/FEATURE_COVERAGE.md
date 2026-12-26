@@ -42,8 +42,8 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - ACCEPT-ZZ: accept_rows.sh:256
 - AF-FIRSTOPEN: r03_tab_rows.sh:172
 - AF-FIRSTOPEN-EXPLAIN: r03_tab_rows.sh:218
-- AR-BACKSPACE-LAND: arabic_ime_rows.sh:314, arabic_ime_rows.sh:316
-- AR-SOFTKEY-HAND: arabic_ime_rows.sh:439
+- AR-BACKSPACE-LAND: arabic_ime_rows.sh:313, arabic_ime_rows.sh:315
+- AR-SOFTKEY-HAND: arabic_ime_rows.sh:451
 - DISCARD-ROUTE: r11a_hunk_rows.sh:433, r11a_hunk_rows.sh:444
 - E1: NO DECLARATION
 - E2: NO DECLARATION
@@ -99,17 +99,17 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - FOLD7: fold_rows.sh:278
 - FOLD8: fold_rows.sh:284
 - FOLD9: fold_rows.sh:289
-- GT1: qa_touch.sh:786, qa_touch.sh:788, qa_touch.sh:790, qa_touch.sh:792
-- GT3: qa_touch.sh:824
-- GT4: qa_touch.sh:829, qa_touch.sh:831
-- GT5: pty_rows.sh:302, pty_rows.sh:303, qa_touch.sh:849, maestro/run_maestro.sh:224
-- GT6: qa_touch.sh:858, qa_touch.sh:860, qa_touch.sh:862
-- GT7: qa_touch.sh:866
-- GT8: qa_touch.sh:868, maestro/run_maestro.sh:230
-- HF0: qa_touch.sh:872
-- HF1: qa_touch.sh:874
-- HF2: qa_touch.sh:877
-- HF3: qa_touch.sh:879
+- GT1: qa_touch.sh:785, qa_touch.sh:787, qa_touch.sh:789, qa_touch.sh:791
+- GT3: qa_touch.sh:823
+- GT4: qa_touch.sh:828, qa_touch.sh:830
+- GT5: pty_rows.sh:301, pty_rows.sh:302, qa_touch.sh:848, maestro/run_maestro.sh:224
+- GT6: qa_touch.sh:857, qa_touch.sh:859, qa_touch.sh:861
+- GT7: qa_touch.sh:865
+- GT8: qa_touch.sh:867, maestro/run_maestro.sh:230
+- HF0: qa_touch.sh:871
+- HF1: qa_touch.sh:873
+- HF2: qa_touch.sh:876
+- HF3: qa_touch.sh:878
 - IM-OVERLAY: ime_overlay_rows.sh:85, ime_overlay_rows.sh:89, ime_overlay_rows.sh:90, ime_overlay_rows.sh:117, ime_overlay_rows.sh:124, ime_overlay_rows.sh:127, ime_overlay_rows.sh:134
 - L3: landscape_rows.sh:364
 - L4: landscape_rows.sh:404
@@ -129,10 +129,10 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R05-CLOSE: run_f01_f22.sh:1235
 - R05-SWITCH: run_f01_f22.sh:1231
 - R06-FOCUS: r06_focus_rows.sh:174, r06_focus_rows.sh:177
-- R06-SPLIT-MIRROR: caret_rows.sh:920, caret_rows.sh:922, caret_rows.sh:924, caret_rows.sh:926, caret_rows.sh:928, caret_rows.sh:930, caret_rows.sh:932, caret_rows.sh:934
-- R06-TERMINAL: caret_rows.sh:1119, caret_rows.sh:1134, caret_rows.sh:1136, caret_rows.sh:1138, caret_rows.sh:1144
-- R06-TYPE-LEFT: caret_rows.sh:1279, caret_rows.sh:1281, caret_rows.sh:1283, caret_rows.sh:1285
-- R06-TYPE-RIGHT: caret_rows.sh:1269, caret_rows.sh:1271, caret_rows.sh:1273, caret_rows.sh:1275
+- R06-SPLIT-MIRROR: caret_rows.sh:928, caret_rows.sh:930, caret_rows.sh:932, caret_rows.sh:934, caret_rows.sh:936, caret_rows.sh:938, caret_rows.sh:940, caret_rows.sh:942
+- R06-TERMINAL: caret_rows.sh:1127, caret_rows.sh:1142, caret_rows.sh:1144, caret_rows.sh:1146, caret_rows.sh:1152
+- R06-TYPE-LEFT: caret_rows.sh:1287, caret_rows.sh:1289, caret_rows.sh:1291, caret_rows.sh:1293
+- R06-TYPE-RIGHT: caret_rows.sh:1277, caret_rows.sh:1279, caret_rows.sh:1281, caret_rows.sh:1283
 - R08-KEYBINDINGS: run_f01_f22.sh:2412
 - R08-USER-BINDING: run_f01_f22.sh:2419
 - R09-REPLACE: run_f01_f22.sh:2399
@@ -147,10 +147,10 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R16a-TREE-5000: r16_rows.sh:192, r16_rows.sh:194
 - TABS-NEW-IN-VIEW: run_f01_f22.sh:2506
 - TREE: run_f01_f22.sh:2473, run_f01_f22.sh:2503
-- TT5: qa_touch.sh:747, qa_touch.sh:749, qa_touch.sh:751
-- TV1: qa_touch.sh:437, qa_touch.sh:438, qa_touch.sh:439
-- TV2: qa_touch.sh:460, qa_touch.sh:461, qa_touch.sh:462
-- TV3: qa_touch.sh:467, qa_touch.sh:468, qa_touch.sh:469
-- TV4: qa_touch.sh:485, qa_touch.sh:486
-- TV5: qa_touch.sh:452, qa_touch.sh:453, qa_touch.sh:454
+- TT5: qa_touch.sh:746, qa_touch.sh:748, qa_touch.sh:750
+- TV1: qa_touch.sh:436, qa_touch.sh:437, qa_touch.sh:438
+- TV2: qa_touch.sh:459, qa_touch.sh:460, qa_touch.sh:461
+- TV3: qa_touch.sh:466, qa_touch.sh:467, qa_touch.sh:468
+- TV4: qa_touch.sh:484, qa_touch.sh:485
+- TV5: qa_touch.sh:451, qa_touch.sh:452, qa_touch.sh:453
 <!-- END ROW COORDINATES -->
