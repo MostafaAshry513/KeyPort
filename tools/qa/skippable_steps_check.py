@@ -95,7 +95,12 @@ def walk(root):
                     out.append((wf, str(job), name, prev_was_check,
                                 'it sits behind another check in the same job' if prev_was_check
                                 else 'it sits behind a step that prepares what it measures'))
-                prev_was_check = is_check
+                # A STEP THAT CANNOT FAIL THE JOB CANNOT HIDE THE NEXT ONE. `continue-on-error: true` is the workflow
+                # saying this step's failure does not stop the job, so the step below it runs whatever happened - which
+                # is the property being asked for, reached by another route. Counting it as a hider made qa-ledger's
+                # collector a false finding: the heartbeat step above it is a WRITER that carries a self-test, and it
+                # is continue-on-error, so nothing it does can skip the collection.
+                prev_was_check = is_check and not bool(step.get('continue-on-error'))
     return out
 
 
@@ -189,6 +194,14 @@ def self_test():
         '      - uses: actions/checkout@v4\n'
         '      - name: alone\n'
         '        run: python3 tools/qa/check_a.py\n'
+        '  soft:\n'
+        '    steps:\n'
+        '      - uses: actions/checkout@v4\n'
+        '      - name: a check that cannot fail the job\n'
+        '        continue-on-error: true\n'
+        '        run: python3 tools/qa/check_a.py\n'
+        '      - name: behind a soft check\n'
+        '        run: python3 tools/qa/check_b.py\n'
         '  always:\n'
         '    steps:\n'
         '      - uses: actions/checkout@v4\n'
@@ -204,9 +217,15 @@ def self_test():
     preparer = [r for r in rows if not r[3]]
     ok([r[2] for r in behind] == ['second check', 'third check'],
        'a check behind a check is the finding, and a check behind a checkout is not (%r)' % ([r[2] for r in behind],))
-    ok([r[2] for r in preparer] == ['first check', 'alone'],
+    ok([r[2] for r in preparer] == ['first check', 'alone', 'a check that cannot fail the job', 'behind a soft check'],
        'the preparer population is the checks with a preparer above them (%r)' % ([r[2] for r in preparer],))
-    ok(len(rows) == 4, 'if: always() takes a step out of the population entirely (%d)' % len(rows))
+    ok(len(rows) == 6, 'if: always() takes a step out of the population entirely (%d)' % len(rows))
+    # A STEP THAT CANNOT FAIL THE JOB CANNOT HIDE THE NEXT ONE, so the check behind a continue-on-error step is prepared,
+    # not hidden. This was a false finding on qa-ledger's collector before the rule existed.
+    ok('behind a soft check' in [r[2] for r in preparer],
+       'a check behind a continue-on-error step is prepared, not hidden (%r)' % ([r[2] for r in preparer],))
+    ok('behind a soft check' not in [r[2] for r in behind],
+       'continue-on-error takes the step above out of the hiders')
     ok([r[2] for r in rows].count('a tool, not a check') == 0,
        'a step that runs a tool which is not a checker is in neither population')
     ok([r[2] for r in rows].count('a comment naming tools/qa/check_b.py is not an invocation') == 0,
