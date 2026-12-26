@@ -77,7 +77,14 @@ abstain_the_rest() {
   # the provenance line and nothing else, exit 0 - a reader could not tell a leg that measured nothing from a leg that
   # never ran. If no cell above wrote anything, the ledger now says so in one row instead of ending in silence.
   local rows
-  rows=$(grep -c '^| ' "$OUT/results.md" 2>/dev/null || echo 0)
+  # THE LEDGER IS THE ONE FILE THIS SCRIPT WRITES, AND A FAILED READ OF IT IS NOT AN EMPTY LEDGER. `|| echo 0` turned
+  # "results.md could not be read" into "no cell wrote a row", and the sentence below then said the script ended with a
+  # ledger holding the header - a fact about this leg that was never observed. The two states are named apart.
+  if ! count_read "$OUT/results.md" '^| '; then
+    printf '| LEDGER | this leg wrote a row for at least one cell | NO-SIGNAL | the ledger this leg writes (%s) could not be read back (%s), so whether any cell wrote a row is not known - a ledger that cannot be read is not a ledger that holds no row |\n' "$OUT/results.md" "$LC_WHY" >> "$OUT/results.md"
+    return 0
+  fi
+  rows=$LC_N
   if [ "${rows:-0}" -le 2 ]; then
     printf '| LEDGER | this leg wrote a row for at least one cell | NO-SIGNAL | the script ended (exit %s) with a ledger holding the header and the provenance line and no row at all, so nothing in it is a reading of the product |\n' "$code" >> "$OUT/results.md"
   fi
