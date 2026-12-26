@@ -433,7 +433,19 @@ else
 fi
 res AR-SAVE-ARABIC "NOT THE SOFT-KEYBOARD PATH: after Ctrl+S the device file still holds the Arabic line exactly as the fixture wrote it (device matches $ARS, fixture $arun, expect equal and >=1); a line that lost a letter or came back reordered is a FAIL" $([ "${ARS:-0}" -ge 1 ] && [ "$ARS" = "$arun" ] && echo 1 || echo 0) "dev-sp.py (the device file pulled to the host) grepped against the pushed fixture"
 
+# THE FRAME HAS TO CARRY THE LINE IT ASKS A PERSON TO JUDGE. On cbdf32f0 the landscape frame came back showing the English
+# fixture - 'import os', 'class A:' - while this row asks a reader how the Arabic line renders and where the caret sits on
+# it. A frame of a different line cannot answer that question however carefully it is judged, and the row was REQUIRED.
+#
+# SO THE CARET IS PUT ON THE ARABIC LINE FIRST, and the status read is the proof it is there: the editor keeps the caret's
+# line in view, so 'Ln $ARLN' at the moment of the capture is what makes the line part of the frame. The line itself is not
+# shortened to fit - a shorter word would render just as well and prove less - the view scrolls to it.
+goto "$ARLN"; sleep 2; imehide; sleep 1
+ALSTAT=$(status arland)
 shot ar-land
-resm AR-LAND-VIS "NOT THE SOFT-KEYBOARD PATH (frame only): ar-land.png, judged - the Arabic line renders right to left with the caret after the last letter, nothing clipped at the keyboard edge, the status bar readable" 1 "ar-land.png (REQUIRED)"
-resm AR-SOFTKEY-HAND "THE SOFT-KEYBOARD PATH, HIS HAND TEST: Arabic typed on his own device's soft keyboard in landscape and in portrait - the letters land, the caret follows them, one Backspace removes one letter. This row cannot be asserted on the runner: it has only Gboard with no Arabic subtype enabled and adb cannot inject non-ASCII, so the row records his verdict and is the only row that claims the soft keyboard" 1 "his hand test on his own device, no artifact kept: this verdict is a judgment taken off-runner and cannot be checked from this archive, so it is a dated allowance (2026-12-17) and not a measurement"
-restorewm; echo "geometry restored: $(adb shell wm size | tr -d '\r' | tr '\n' ' ') $(adb shell wm density | tr -d '\r' | tr '\n' ' ')"
+if ! printf '%s' "$ALSTAT" | grep -q "^Ln $ARLN,"; then
+  resn AR-LAND-VIS "NOT THE SOFT-KEYBOARD PATH (frame only): ar-land.png, judged - the Arabic line renders right to left with the caret after the last letter, nothing clipped at the keyboard edge, the status bar readable" "the caret was not on the Arabic line when the frame was taken (status read '${ALSTAT:-nothing}' against line $ARLN), so the frame does not carry the line this row asks a reader to judge and no judgement of it can be made from ar-land.png"
+else
+resm AR-LAND-VIS "NOT THE SOFT-KEYBOARD PATH (frame only): ar-land.png, judged - the Arabic line renders right to left with the caret after the last letter, nothing clipped at the keyboard edge, the status bar readable" 1 "ar-land.png (REQUIRED) - taken with the caret on line $ARLN ('$ALSTAT'), which is the Arabic line, so the frame carries the line this row asks a reader to judge"
+fi
+resm AR-SOFTKEY-HAND "THE SOFT-KEYBOARD PATH, HIS HAND TEST: Arabic typed on his own device's soft keyboard in landscape and in portrait - the letters land, the caret follows them, one Backspace removes one letter. This row cannot be asserted on the runner: it has only Gboard with no Arabic subtype enabled and adb cannot inject non-ASCII, so the row records his verdict and is the only row that claims the soft keyboard" 1 "his hand test on his own device, no artifact kept: this verdict is a judgment taken off-runner and cannot be checked from this archive, so it is a dated allowance (2026-12-17) and not a measurement"restorewm; echo "geometry restored: $(adb shell wm size | tr -d '\r' | tr '\n' ' ') $(adb shell wm density | tr -d '\r' | tr '\n' ' ')"
