@@ -82,16 +82,35 @@ jobs:
           # go to `matrix`, the unit-test legs to `unit_matrix`, and neither job carries a condition.
           python3 tools/qa/control_matrix.py --kind rows --out-name matrix --out "$GITHUB_OUTPUT"
           python3 tools/qa/control_matrix.py --kind unit --out-name unit_matrix --out "$GITHUB_OUTPUT"
+          # THE READING IS VERIFIED BEFORE THE NUMBER DECIDES. This matrix is what says which legs exist: a matrix with
+          # no members runs no job at all, and a run with no jobs concludes success - the shape is a reading that decides
+          # something with nothing between it and the decision. The check is a read-back of what the step actually wrote,
+          # so it refuses a missing line, a line that is not JSON, and legs that name no script - not what control_matrix
+          # was supposed to have produced.
+          for _k in matrix unit_matrix; do
+            _line=$(sed -n "s/^${_k}=//p" "$GITHUB_OUTPUT")
+            [ -n "$_line" ] || { echo "control_matrix: $_k was not written to the step output at all, so no leg of that kind can run" >&2; exit 1; }
+            printf '%s' "$_line" | python3 -c 'import json,sys; json.load(sys.stdin)' || { echo "control_matrix: $_k is not JSON, so nothing downstream can read a leg out of it" >&2; exit 1; }
+            _n=$(printf '%s' "$_line" | grep -o '"script"' | wc -l)
+            [ "$_n" -gt 0 ] || { echo "control_matrix: $_k carries no leg with a script, so the matrix would run no job and the run would conclude green" >&2; exit 1; }
+            echo "control_matrix: $_k carries $_n leg(s), each naming a script"
+          done
       # The dump helper is a dependency of the rows now: term_text_rows.sh sources tools/qa/lib/dump.inc.sh and treats a
       # dump it cannot certify as a NO-SIGNAL. Its own self-test needs no device, so a broken helper fails here, before a
       # device run can produce rows that look like verdicts.
+      # WHATEVER THE MATRIX STEP ABOVE IT DID. That step is a check (control_matrix.py --self-test, then the matrix it
+      # writes); this one is a self-test of a helper the rows depend on. Neither verdict is evidence about the other, so
+      # a matrix red must not delete the two checks that say whether the helpers the legs lean on can work at all.
       - name: dump helper self-test
+        if: always()
         run: bash tools/qa/dump_selftest.sh
 
       # The git-command rows judge a dump against what the server printed: a predicate that can only answer "yes" turns a
       # broken log list into a green row. Its self-test feeds each predicate both answers and needs no device, so it runs
       # here, before a device leg can produce a verdict that rests on it.
+      # AND THIS ONE BEHIND THE DUMP HELPER'S OWN SELF-TEST, for the same reason: two self-tests of two helpers.
       - name: git-command row predicate self-test
+        if: always()
         run: bash tools/qa/gitcmd_selftest.sh
 
   # THE UNIT-TEST LEG. Some mutations are caught by nothing but a JUnit class, and until this job existed such a mutation

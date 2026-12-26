@@ -94,7 +94,12 @@ jobs:
           python3 tools/qa/gate_entry_cache.py --from-files .entry-cache-src --out .entry-cache
       # ONE STEP, because the token is what makes the check able to read a ledger at all: env_reads_check refuses a
       # step that runs this script without GITHUB_TOKEN mapped, and the self-test runs the same script.
+      # AND IT RUNS WHATEVER THE CACHE STEP ABOVE IT DID. The cache is what the pre check reads, so a cache that failed
+      # to build used to skip the check entirely - and run 50613458321 is what that looks like from the outside: fifteen
+      # entries refused for want of a cache, in a log nobody reached because the step above had already redded. The
+      # check's own refusal names the cache, which is a red about the cache; silence is a red about nothing.
       - name: The entries
+        if: always()
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
