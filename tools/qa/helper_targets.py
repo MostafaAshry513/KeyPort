@@ -404,6 +404,9 @@ TARGETS = {
     # sweep's own decision - a cited name the run did not write stops being a verdict - is the thing to break. Without these
     # two lines the harness walked both subjects, could not break anything, and reported them as cannot-be-made-to-fail.
     'unrun_rows_selftest.sh':       ('lib/unrun_rows.inc.sh', 'the stop-time flush every declaring script runs at exit: unrun_rows_flush and the emitter reader behind it'),
+    # THE READER IS LIFTED OUT OF THE ROW SCRIPT, so the file it is flipped through is the row script itself: a
+    # fixture that re-implements the reader proves what this file believes, not what the row does.
+    'trig_reader_selftest.sh':       ('merged_flip_rows.sh', 'the accept rows\' trigger reader: trig(), which decides whether the editor buffer ENDS with the typed trigger'),
     'row_evidence_sweep_selftest.sh': ('lib/row_evidence_sweep.inc.sh', 'the exit sweep that turns a row citing a file this run never wrote into NO-SIGNAL: row_evidence_sweep'),
     # THE CHAIN'S OWN STEPS, and the file the fixture actually runs: exit_chain_selftest.sh sources
     # lib/exit_chain.inc.sh and drives exit_chain_run with three stubs, so the comparisons that decide whether a step is
