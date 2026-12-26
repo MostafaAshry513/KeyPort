@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 688 carry a guard, 304 derived, 384 proximity (56%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 58 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2005 rows below, 1655 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 336 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 690 carry a guard, 305 derived, 385 proximity (56%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 58 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2007 rows below, 1655 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 338 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -181,6 +181,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | APPLET-HASH | term_applets_rows.sh | 87 | asserting | - | - | F06 |
 | APPLET-TEXT | term_applets_rows.sh | 82 | asserting | - | - | F06 |
 | AR-ARROW-OFFSET | arabic_ime_rows.sh | 352 | asserting | - | - | - |
+| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 359 | manual | - | MCPRE | - |
+| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 361 | asserting | - | MCPRE (proximity) | - |
 | AR-BACKSPACE-LAND | arabic_ime_rows.sh | 314 | manual | - | - | - |
 | AR-BACKSPACE-LAND | arabic_ime_rows.sh | 316 | asserting | - | BD3 | - |
 | AR-CARET-LAND | arabic_ime_rows.sh | 256 | manual | - | - | - |
@@ -188,9 +190,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | AR-CARET-LAND | arabic_ime_rows.sh | 281 | manual | - | - | - |
 | AR-CARET-LAND | arabic_ime_rows.sh | 283 | asserting | - | ARX | - |
 | AR-FIXTURE | arabic_ime_rows.sh | 192 | asserting | - | ARDEV | - |
-| AR-LAND-VIS | arabic_ime_rows.sh | 356 | manual | - | ARS | - |
-| AR-SAVE-ARABIC | arabic_ime_rows.sh | 353 | asserting | - | ARS | - |
-| AR-SOFTKEY-HAND | arabic_ime_rows.sh | 357 | manual | - | ARS | - |
+| AR-LAND-VIS | arabic_ime_rows.sh | 366 | manual | - | ARS | - |
+| AR-SAVE-ARABIC | arabic_ime_rows.sh | 363 | asserting | - | ARS | - |
+| AR-SOFTKEY-HAND | arabic_ime_rows.sh | 367 | manual | - | ARS | - |
 | ASP-ESC-GUARD | stack_restore_rows.sh | 329 | manual | - | - | F17b |
 | ASP-ESC-GUARD | stack_restore_rows.sh | 331 | asserting | - | - | F17b |
 | ASP-FILE | stack_restore_rows.sh | 349 | manual | - | PYN2 (proximity) | F17b |
@@ -416,10 +418,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | EF25 | qa_features.sh | 120 | asserting | - | - | - |
 | EF26 | qa_features.sh | 122 | asserting | - | - | - |
 | ENC-ROUNDTRIP | bigfile_rows.sh | 971 | asserting | - | - | F19 |
-| ENV-ADB | lib/env_precondition.inc.sh | 90 | asserting | - | - | - |
-| ENV-APP | lib/env_precondition.inc.sh | 108 | asserting | - | - | - |
+| ENV-ADB | lib/env_precondition.inc.sh | 100 | asserting | - | - | - |
+| ENV-APP | lib/env_precondition.inc.sh | 118 | asserting | - | - | - |
 | ENV-KVM | lib/env_precondition.inc.sh | 73 | asserting | - | - | - |
-| ENV-SSHD | lib/env_precondition.inc.sh | 178 | asserting | - | - | - |
+| ENV-SSHD | lib/env_precondition.inc.sh | 188 | asserting | - | - | - |
 | ERR-SHOWN | term_pane_facts.sh | 256 | asserting | - | - | F06 |
 | EXTERNAL-CHANGE | bigfile_rows.sh | 575 | asserting | - | - | R01a |
 | F01-CLEAN-START | run_f01_f22.sh | 870 | manual | - | FRESH_RC | F01 |
