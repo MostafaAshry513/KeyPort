@@ -17,6 +17,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 #   The fixture is generated on the device's host by this script rather than shipped as a binary: a 64x64 PNG
 #   is nine lines of zlib and struct, and a generated file cannot be a stale copy of something else.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/logcount.inc.sh"   # dev_bytes(): a device byte count that can say it was not taken
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -267,7 +268,7 @@ for node in re.findall(r'<node[^>]*>', x):
 print(n)
 PYL
 )
-SPACE_DEV=$(adb shell "wc -c < '/sdcard/Documents/kpproj/shot two.png' 2>/dev/null" | tr -dc '0-9'); SPACE_DEV=${SPACE_DEV:-0}
+if ! dev_bytes '/sdcard/Documents/kpproj/shot two.png'; then SPACE_DEV=0; SPACE_WHY="$LC_WHY"; else SPACE_DEV=$LC_N; SPACE_WHY=""; fi
 res MD-IMG-PERCENT "a picture whose file name has a space draws when the link escapes it: a node carries its alt as a description (content-desc='space shot', count $SPACED), no node carries the literal escaped path (shot%20two.png, count $ESCAPED, expect 0), and the file itself is on the device under its real name ($SPACE_DEV bytes at 'shot two.png'). A build that does not decode percent-escapes has neither a drawn node nor a real path to name - it shows a 'cannot read .../shot%20two.png' label, which fails both counts" $([ "$SPACED" -ge 1 ] && [ "$ESCAPED" -eq 0 ] && [ "$SPACE_DEV" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "see mdi-preview.png"
 fi
 

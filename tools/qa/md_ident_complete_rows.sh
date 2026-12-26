@@ -17,6 +17,7 @@
 #   column 16" proves nothing: a build with a hardcoded list, or a popup that commits the typed word itself, could
 #   satisfy the positive and mean nothing. The control requires the committed line NOT to be the full name.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/logcount.inc.sh"   # dev_bytes(): a device byte count that can say it was not taken
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -74,8 +75,12 @@ adb push "$OUT/probe.kt" /sdcard/Documents/kpproj/probe.kt >/dev/null
 adb push "$OUT/ctrl.kt" /sdcard/Documents/kpproj/ctrl.kt >/dev/null
 adb shell am force-stop com.google.android.documentsui; fresh clear
 
-DEV=$(adb shell "wc -c < /sdcard/Documents/kpproj/probe.kt 2>/dev/null" | tr -dc '0-9'); DEV=${DEV:-0}
-res IDENT-FIXTURE "precondition, read from the device: probe.kt is $DEV bytes there and ctrl.kt was pushed beside it" $([ "$DEV" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "see the ls output in this run's log"
+if ! dev_bytes /sdcard/Documents/kpproj/probe.kt; then DEV=0; DEV_WHY="$LC_WHY"; else DEV=$LC_N; DEV_WHY=""; fi
+if [ -n "$DEV_WHY" ]; then
+  resn IDENT-FIXTURE "precondition, read from the device: probe.kt is on the device with bytes in it" "$DEV_WHY"
+else
+  res IDENT-FIXTURE "precondition, read from the device: probe.kt is $DEV bytes there and ctrl.kt was pushed beside it" $([ "$DEV" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "see the ls output in this run's log"
+fi
 
 for try in 1 2 3; do
   cshift o; sleep 12

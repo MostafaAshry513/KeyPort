@@ -14,6 +14,7 @@
 #
 #   No binary fixture: the markdown is two links and nothing else.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/logcount.inc.sh"   # dev_bytes(): a device byte count that can say it was not taken
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -68,8 +69,12 @@ adb shell mkdir -p /sdcard/Documents/kpproj
 adb push "$OUT/notes.md" /sdcard/Documents/kpproj/notes.md >/dev/null
 adb shell am force-stop com.google.android.documentsui; fresh clear
 
-DEV_MD=$(adb shell "wc -c < /sdcard/Documents/kpproj/notes.md 2>/dev/null" | tr -dc '0-9'); DEV_MD=${DEV_MD:-0}
-res MD-LINK-FIXTURE "precondition, read from the device: notes.md is $DEV_MD bytes there. Every row below is conditional on it" $([ "$DEV_MD" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "see the ls output in this run's log"
+if ! dev_bytes /sdcard/Documents/kpproj/notes.md; then DEV_MD=0; DEV_WHY="$LC_WHY"; else DEV_MD=$LC_N; DEV_WHY=""; fi
+if [ -n "$DEV_WHY" ]; then
+  resn MD-LINK-FIXTURE "precondition, read from the device: notes.md is on the device with bytes in it" "$DEV_WHY"
+else
+  res MD-LINK-FIXTURE "precondition, read from the device: notes.md is $DEV_MD bytes there. Every row below is conditional on it" $([ "$DEV_MD" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "see the ls output in this run's log"
+fi
 
 # THE PICKER IS CHECKED BEFORE THE FOLDER IS GRANTED, not inferred afterwards from the arms. Run 51751167474 pressed
 # "USE THIS FOLDER" while the picker was still at the root of storage - mdl-preview.png from that run is

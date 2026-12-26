@@ -42,19 +42,14 @@
 # target - a baseline adjusted to reach an agreed figure is the thing this file exists to prevent.
 #
 dump_selftest.sh|n|a numeric comparison
-f16_preview_rows.sh|DEV_LONG|a verdict call
-f16_preview_rows.sh|DEV_MD|a verdict call
 gap_rows.sh|MGOK|a verdict call
 landscape_rows.sh|OK|a verdict call
 lib/anr_stall_cell.inc.sh|total|a numeric comparison
-md_ident_complete_rows.sh|DEV|a verdict call
-md_link_rows.sh|DEV_MD|a verdict call
 merged_flip_rows.sh|RP_OK|a verdict call
 paste_rows.sh|n|a numeric comparison
 pty_rows.sh|TOY2|a verdict call
 ux1_rows.sh|UX1_N|a verdict call
 f16_preview_rows.sh|DEV_IB|a verdict call
-md_image_rows.sh|SPACE_DEV|a verdict call
 md_image_rows.sh|ESC_NAME|a numeric comparison
 #
 # Added by the widened rules on the re-derived tree, with what a failed read turns each one into.
