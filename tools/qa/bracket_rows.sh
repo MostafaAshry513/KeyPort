@@ -8,8 +8,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 # QA: leave the runner's geometry as we found it, on exit as well as at the end of the run, so a later script
-# never inherits 2400x1080. If the runner already carried an override we put that exact value back; we reset only
-# when it carried none, so a harness that pins its own geometry keeps it.
+# never inherits 2400x1080; the trap and the device guard below are both device WRITES, so library mode arms neither -
+# bracket_selftest.sh sources this file with BRACKET_ROWS_LIB=1 for f18_verdict and must not be made to need adb by it.
 if [ "${BRACKET_ROWS_LIB:-0}" = 1 ]; then ORIGSIZE=; ORIGDENS=; else ORIGSIZE=$(adb shell wm size | tr -d '\r'); ORIGDENS=$(adb shell wm density | tr -d '\r'); fi
 ORIGSIZE_OVR=$(echo "$ORIGSIZE" | sed -n 's/^Override size: *//p' | tr -d ' ')
 ORIGDENS_OVR=$(echo "$ORIGDENS" | sed -n 's/^Override density: *//p' | tr -d ' ')
@@ -17,11 +17,11 @@ restorewm() {
   if [ -n "$ORIGSIZE_OVR" ]; then adb shell wm size "$ORIGSIZE_OVR" >/dev/null 2>&1; else adb shell wm size reset >/dev/null 2>&1; fi
   if [ -n "$ORIGDENS_OVR" ]; then adb shell wm density "$ORIGDENS_OVR" >/dev/null 2>&1; else adb shell wm density reset >/dev/null 2>&1; fi
 }
-trap 'restorewm' EXIT
+[ "${BRACKET_ROWS_LIB:-0}" = 1 ] || trap 'restorewm' EXIT
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
 . "$(dirname "$0")/lib/device_select.inc.sh"   # device_select_require(): one device, or this leg measures nothing
-device_select_require
+[ "${BRACKET_ROWS_LIB:-0}" = 1 ] || device_select_require   # one device, or this leg measures nothing; see the note above
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 calt()  { adb shell input keycombination $CTRL $ALT ${K[$1]}; sleep 1; }
