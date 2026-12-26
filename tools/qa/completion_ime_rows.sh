@@ -553,6 +553,13 @@ PYT0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
 PYT_THR=""; PYT_TRY=0
 for pyt_try in 1 2 3; do
   PYT_TRY=$pyt_try
+  # THE CARET IS NOT ON A CLEAN LINE HERE. ACCEPT-PY-COUNT's Tab committed a callable and left the caret BETWEEN its
+  # brackets ("A.mro(|)"), and Enter there splits the call: the next line starts with ')' and the burst would land as
+  # "pr)". jedi answers 0 items for that prefix at that position, so the row read the product's zero as the throttle
+  # dropping the burst (run ci4-6bb9: published jedi=0 snippets=0 prefix='pr', the only FAIL in a run whose throttle
+  # line and deferred request both fired). Ctrl+End first puts the burst on a fresh line at the end of the document.
+  # Proven by throttle_burst_line_selftest.sh, which replays this block's input sequence on the caret Tab leaves.
+  adb shell input keycombination $CTRL 123; sleep 0.6
   key enter                                 # a clean line, and a hide reason that is not the one the throttle will name
   txt "pr"
   for i in $(seq 1 12); do

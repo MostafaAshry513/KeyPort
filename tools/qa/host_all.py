@@ -531,6 +531,7 @@ CHECKS = [
     # helper missing, app dead, app alive - cost a second here instead of a twenty-minute emulator job, and the case that
     # reds is the one where a missing helper and a dead app write the same row.
     ('row guard self-test', ['bash', 'tools/qa/row_guard_selftest.sh'], {}),
+    ('throttle burst line self-test', ['bash', 'tools/qa/throttle_burst_line_selftest.sh'], {}),
     # THE RETRY THAT MADE A NO-SIGNAL ROW MEASURABLE HAS TO BE ABLE TO LIE. Run 49376692343's GAP-FS-READ was lost to a
     # swapped key ('sl' for 'ls'); one bounded retry, marked in the cell and counted in the summary, is the fix. This
     # fixture drives all four outcomes with vline stubbed, and a retry that quietly reads as a clean pass reds here.
