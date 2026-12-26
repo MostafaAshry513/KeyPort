@@ -158,6 +158,16 @@ class MultiOpsTest {
         assertEquals(Sel(3, 3), MultiOps.addLine(text, listOf(Sel(6, 6)), false) { _, _ -> 3 })
     }
 
+    @Test fun aLongTargetLineIsNotTreatedDifferently() {
+        // THE LINE THE OLD CAP FIRED ON. The editor's first cut stopped scanning a target line over 400 columns and
+        // silently fell back to the logical column, which is the defect the mapping exists to remove - a minified file
+        // or a long string literal is where a reader meets it. The pure layer has no such limit, and this asserts the
+        // mapping's answer is used 900 columns into a 1000-column line.
+        val long = "a".repeat(1000)
+        val text = "abc\n" + long
+        assertEquals(Sel(904, 904), MultiOps.addLine(text, listOf(Sel(1, 1)), true) { _, ns -> ns + 900 })
+    }
+
     @Test fun noLineCaretPastTheLastOrBeforeTheFirstLine() {
         assertNull(MultiOps.addLine("abc", listOf(Sel(1, 1)), true))
         assertNull(MultiOps.addLine("abc", listOf(Sel(1, 1)), false))

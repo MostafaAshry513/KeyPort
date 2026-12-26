@@ -23,8 +23,6 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     var onSnippetInserted: ((SnippetSession) -> Unit)? = null
     var extras: List<Sel> = emptyList()
 
-    /** Above this many columns a line is not scanned for the X of a caret added above or below it: the logical column answers. */
-    private val MAX_X_SCAN = 400
         private set(v) { field = v; onExtrasChanged?.invoke() }
     private var busy = false
     private val caretPaint = Paint().apply { color = 0xFFFFFFFF.toInt(); style = Paint.Style.FILL }
@@ -289,23 +287,28 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
 
     /**
      * The offset on the line starting at [targetStart] that sits at the same X as [refOff]: what "one line down"
-     * means to a reader when the line does not run left to right. The scan is bounded, and a line longer than
-     * [MAX_X_SCAN] columns falls back to the logical column rather than measuring thousands of positions per keystroke.
+     * means to a reader when the line does not run left to right.
+     *
+     * IT IS THE LAYOUT'S OWN HIT TEST, NOT A SCAN. The first cut walked every column of the target line and compared
+     * X positions, which cost the whole line per keystroke and so needed a cap: over 400 columns it fell back to the
+     * logical column, silently, and that is the defect this method exists to remove - a minified file or a long string
+     * literal is exactly where a reader would meet it. The layout already answers "which character is at this X" on a
+     * row, bidi included, in a binary search over the row's own offsets (TextRow.getIndexForCursorOffset), so there is
+     * nothing to cap. The coordinates are the layout's: the editor's view X minus the text-region offset, plus the
+     * scroll.
      */
     private fun offsetAtSameX(refOff: Int, targetStart: Int): Int {
         val r = text.indexer.getCharPosition(refOff)
         val t = text.indexer.getCharPosition(targetStart)
         if (r.line == t.line) return targetStart
-        val x = getCharOffsetX(r.line, r.column)
-        val len = text.getColumnCount(t.line)
-        if (len > MAX_X_SCAN) return targetStart + minOf(r.column, len)
-        var best = targetStart
-        var bestD = Float.MAX_VALUE
-        for (c in 0..len) {
-            val d = kotlin.math.abs(getCharOffsetX(t.line, c) - x)
-            if (d < bestD) { bestD = d; best = targetStart + c }
-        }
-        return best
+        val lay = layout ?: return targetStart
+        val x = getCharOffsetX(r.line, r.column) - measureTextRegionOffset() + offsetX
+        val y = getCharOffsetY(t.line, 0) + offsetY
+        val packed = lay.getCharPositionForLayoutOffset(x, y)
+        val ln = IntPair.getFirst(packed)
+        val cl = IntPair.getSecond(packed)
+        if (ln != t.line) return targetStart
+        return text.indexer.getCharIndex(ln, cl)
     }
 
     /** Ctrl+D: first press selects the word, later presses add the next occurrence as a new cursor. */
