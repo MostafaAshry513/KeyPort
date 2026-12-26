@@ -2488,8 +2488,21 @@ fresh; adb shell input tap 400 600; sleep 1
 dl w1.txt 'alpha beta\n'; if saf_open w1.txt 4; then
   adb shell input tap 400 700; sleep 1
   R8R="zr$U"; txt "$R8R"; sleep 1; adb shell input keycombination $CTRL ${K[s]}; sleep 3; shot 100-default-save; FOC2=$(fg_wait "$PKG"); FOC2RC=$?
-  R8RB=$(adb shell cat /sdcard/Download/w1.txt 2>/dev/null | grep -c "$R8R")
+  # THE DEVICE COPY HAS TO HAVE BEEN READ BEFORE ITS COUNT IS BELIEVED. `adb shell cat ... | grep -c` with `2>/dev/null`
+  # cannot tell a file the app did not write from a pull that failed: both give 0, and this row's passing answer is 1, so a
+  # failed read redded the app for a save that may well have landed. The pull keeps adb's status, and an empty copy is a
+  # reading of 0 - the token really is not there - so only a pull that failed abstains.
+  R8RB=0; R8RWHY=""
+  if adb shell cat /sdcard/Download/w1.txt > "$OUT/r08-w1-restored.txt" 2>/dev/null; then
+    if count_read --empty-is-zero "$OUT/r08-w1-restored.txt" "$R8R"; then R8RB=$LC_N; else R8RWHY="the count could not be taken ($LC_WHY)"; fi
+  else
+    R8RWHY="the device copy of w1.txt could not be pulled back (adb exited non-zero)"
+  fi
+  if [ -n "$R8RWHY" ]; then
+    resn R08-RESTORED "after removing keybindings.json Ctrl+S saves again: the typed text reaches the file on disk" "not measured: $R8RWHY, so a zero here would be the instrument; r08-w1-restored.txt (the output of adb cat /sdcard/Download/w1.txt), foreground after Ctrl+S: ${FOC2:-none}"
+  else
   res R08-RESTORED "after removing keybindings.json Ctrl+S saves again: the typed text reaches the file on disk (device copy of w1.txt holds it ${R8RB:-0} time(s), expect 1)" $([ "${R8RB:-0}" -ge 1 ] && echo 1 || echo 0) "device file /sdcard/Download/w1.txt: typed token '$R8R' present ${R8RB:-0} time(s), expect 1; foreground after Ctrl+S: ${FOC2:-none} - a picker is not required here, w1.txt has a path, so Ctrl+S saving in place is the app working"
+  fi
 else
   resn R08-RESTORED "after removing keybindings.json Ctrl+S saves again" "the picker never opened w1.txt, so no save could be judged; the old row asserted the save picker took focus and redded a correct app that saved in place"
 fi
