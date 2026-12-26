@@ -20,6 +20,7 @@ Legend: PASS-run = a script row asserts it and it has passed on an emulator run;
 | Fold | fold/unfold, all, wrap interaction, panes | y | gutter tap | fold_rows FOLD0-FOLD2, FOLD4-FOLD11, FOLD13, FOLD14, FOLD3-TYPE, FOLD3-REPLACE, FOLD12-CARET, FOLD12-DOWN, FOLD12-FOLD, FOLD12-MARKER, FOLD12-UNFOLD | PASS-run (30e); needs rerun on later builds |
 | Split view | split, focus panes, shared doc | y | tap pane | R06-SPLIT-MIRROR, R06-FOCUS, R06-TERMINAL, R06-TYPE-LEFT, R06-TYPE-RIGHT; landscape L4 | PASS-run (kbd) |
 | View | zoom, word wrap, sidebar, markdown preview | y | - | F15-*; qa_features EF09-EF11 | partial |
+| Markdown feature commands | Copy HTML, Export HTML (beside + ask), Insert Table of Contents, Rename Heading, Check Links (landed 2026-12-26, 584e5f39f) | y | - | md_link_rows.sh MD-COPY-HTML, MD-EXPORT-HTML, MD-EXPORT-HTML-ASK, MD-INSERT-TOC, MD-RENAME-HEADING, MD-LINK-CHECK | ROW (written, not yet run) |
 | Terminal | local prompt, focus, new/close/switch, ssh, paste, copy mode, search scrollback, scroll | y | tap, drag | F06-FOCUS, F06-KEYGEN, R05-SWITCH, R05-CLOSE; qa_touch TT*, GT5-GT8; IM-OVERLAY (instrumented OverlayImeTest: an IME commit while the Settings overlay is open does not reach the shell, and the same commit with it closed does - the guard is only reachable through the pane's InputConnection, so no device row can test it) | local shell is not bash (product); touch scroll absent (product) |
 | SSH/SFTP | connect, browse, quick open, grep, remote edit/save, remote tree, replace | y | - | F11-*, F12-REMOTE-TYPE, R04, R09-REPLACE; no R03 SSH-browse row was ever written (uncovered) <!-- gap: R03 --> | partial; needs the QA server, not the user's VPS |
 | Git (remote) | status, diff, log, blame, stage, commit, pull, push, stash, branch | y | - | status: F13-GIT-LIST (run_f01_f22.sh); log list and the commit it opens: GITCMD-* (gitcmd_rows.sh); stage one hunk, commit row, discard: PANEL-*, PALETTE-*, DISCARD-ROUTE (r11a_hunk_rows.sh); diff pane: GIT-WRAP-* (split_rows.sh). The F13-* citation this row used to carry was wrong: those are the TextMate grammar rows (f13_grammar_rows.sh), so git's coverage was one status row and nothing else | ROW (GITCMD-*), PASS-run (F13-GIT-LIST, PANEL-*/PALETTE-* in r11a_hunk_rows.sh); diff view, blame, branches, pull, push, stash still NONE |
@@ -125,6 +126,12 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R01B-SCROLL: run_f01_f22.sh:2084, run_f01_f22.sh:2086, run_f01_f22.sh:2088, run_f01_f22.sh:2090, run_f01_f22.sh:2092
 - R01B-TAIL: run_f01_f22.sh:2191, run_f01_f22.sh:2193
 - R01B-TRUNC: run_f01_f22.sh:2051, run_f01_f22.sh:2053
+- MD-COPY-HTML: md_link_rows.sh:168, md_link_rows.sh:171
+- MD-EXPORT-HTML: md_link_rows.sh:223, md_link_rows.sh:226
+- MD-EXPORT-HTML-ASK: md_link_rows.sh:238, md_link_rows.sh:242
+- MD-INSERT-TOC: md_link_rows.sh:181, md_link_rows.sh:184
+- MD-LINK-CHECK: md_link_rows.sh:207, md_link_rows.sh:210
+- MD-RENAME-HEADING: md_link_rows.sh:196, md_link_rows.sh:199
 - PY-FORMAT-ON-SAVE: python_lsp_rows.sh:741, python_lsp_rows.sh:745
 - PY-INSERT-DOCSTRING: python_lsp_rows.sh:706, python_lsp_rows.sh:709, python_lsp_rows.sh:712
 - PY-ORGANIZE-IMPORTS: python_lsp_rows.sh:687, python_lsp_rows.sh:690, python_lsp_rows.sh:693
