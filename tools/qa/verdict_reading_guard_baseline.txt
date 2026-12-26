@@ -28,7 +28,6 @@ read|bigfile_rows.sh|NODE_TEXT|$POSTDUMP.xml  # bigfile_rows.sh:1032 -> use at :
 read|caret_rows.sh|CAREL0R|logcat-full.txt  # caret_rows.sh:1209 -> use at :1233
 read|caret_rows.sh|CAREL0L|logcat-full.txt  # caret_rows.sh:1213 -> use at :1243
 counter|close_tabs_rows.sh|BAD|absence|$(grep -c '| FAIL |' "$OUT/results.md" || tr  # close_tabs_rows.sh:202 -> use at :205
-read|completion_ime_rows.sh|IMEV|logcat-full.txt  # completion_ime_rows.sh:267 -> use at :296
 read|completion_ime_rows.sh|PY_PUB|accept-py-window.txt  # completion_ime_rows.sh:351 -> use at :357
 read|completion_ime_rows.sh|CK|accept-py-window.txt  # completion_ime_rows.sh:359 -> use at :367
 read|completion_ime_rows.sh|PYT_FIRST|accept-py-throttle-window.txt  # completion_ime_rows.sh:410 -> use at :423
