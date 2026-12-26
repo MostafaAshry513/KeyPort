@@ -343,6 +343,7 @@ TARGETS = {
     'window_lint.py':               ('unwindowed', 1),
 
     # ---- shell: the file the subject sources, which is the helper under test
+    'palette_rows_selftest.sh':     ('lib/palette_rows.inc.sh', 'the palette row count that decides between an abstention and a verdict, and the sentence each state leaves'),
     'bracket_selftest.sh':          ('bracket_rows.sh', 'the F18 bracket predicate the rows judge with'),
     # THE DBG1 PREDICATE, WHICH THE FIXTURE DRIVES THROUGH A REAL pdb IN THE THREE STATES THE DEVICE ROW HAS TO TELL APART.
     # It was absent from this table and the operator reported it as a finding the moment a shard boundary moved onto it -

@@ -44,6 +44,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/panel.inc.sh"   # ensure_panel/ensure_hidden: the panel is a toggle, so read it
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 . "$(dirname "$0")/lib/row_evidence.inc.sh"   # row_evidence_missing: a row cannot stand on a file this run never wrote
+. "$(dirname "$0")/lib/palette_rows.inc.sh"   # palette_verdict(): a palette with no rows abstains, a palette with rows decides
 . "$(dirname "$0")/lib/openfile.inc.sh"   # openfile(): picker -> USE THIS FOLDER -> ALLOW -> the file in the app sidebar
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 
@@ -479,10 +480,35 @@ make_fixture
 HUNKS2=$(sudo -u qa git -C /home/qa/r11a diff --no-color -U0 -- two.txt | grep -c '^@@ ')
 res_srv FIXTURE2 "the fixture is rebuilt for the palette route (two hunks again)" $([ "$HUNKS2" = 2 ] && echo 1 || echo 0) "git diff -U0 shows $HUNKS2 hunks"
 cshift g; sleep 4; dump pal0; shot r11a-palette
-res PALETTE-ENTRY "the git palette's row is a real unstaged porcelain entry for two.txt, not the text of git's stderr" $(entry_ok pal0 && echo 1 || echo 0) "frame r11a-palette.png; git stderr in the dump: $(has 'unable to access' pal0 && echo yes || echo no)"
+# THE PALETTE'S OWN ROW COUNT DECIDES WHETHER THIS ROW MAY JUDGE AT ALL. Run 52011133547: the app's log said
+# `palette key code=66 action=0 mode=GIT rows=0 index=0` and then `palette enter mode=GIT index=0 of 0 row=<none>
+# reason=no-row-at-index`, the palette had opened on a Git panel with no entries, and this row wrote FAIL about a row that did
+# not exist. lib/palette_rows.inc.sh tells the states apart: no rows at all is NO-SIGNAL naming mode=GIT rows=0, rows without
+# this entry is the FAIL this row exists for, and a dump that was not written is NO-SIGNAL naming the dump.
+PALLOG="${OUT:-}/logcat-full.txt"
+PDOK=0; [ -s "${OUT:-}/pal0.xml" ] && PDOK=1
+P_ROWS=$(palette_rows_count "$PALLOG" GIT)
+P_FEAT="the git palette's row is a real unstaged porcelain entry for two.txt, not the text of git's stderr"
+P_EV="frame r11a-palette.png; palette rows read from the log: ${P_ROWS:-none}; git stderr in the dump: $(has 'unable to access' pal0 && echo yes || echo no)"
+P_V=$(palette_verdict "$P_ROWS" pal0.xml GIT "$PDOK" "$(entry_ok pal0 && echo 1 || echo 0)")
+case "$P_V" in
+  ok)         res PALETTE-ENTRY "$P_FEAT" 1 "$P_EV" ;;
+  fail:*)     res PALETTE-ENTRY "$P_FEAT" 0 "${P_V#fail:}; $P_EV" ;;
+  nosignal:*) resn PALETTE-ENTRY "$P_FEAT" 0 "${P_V#nosignal:}; $P_EV" ;;
+esac
 centry
 wait_pane pane2 || true; shot r11a-pane-palette
-res PALETTE-ROUTE "Ctrl+Enter on the palette row opens the diff route for that file with hunk staging armed" $(pane_armed pane2 && echo 1 || echo 0) "frame r11a-pane-palette.png; staging pane in dump: $(has 'stage a hunk' pane2 && echo yes || echo no), the staged pane's own title 'unstage a hunk' in dump: $(has 'unstage a hunk' pane2 && echo yes || echo no) (a pane that carries both is not this row's pane), after ${PANEWAIT}s"
+# THE SAME GATE ON THE PANE, for the same reason: with no row in the palette, Ctrl+Enter had nothing to open, and a FAIL
+# there would report the route as broken when the route was never entered.
+P2DOK=0; [ -s "${OUT:-}/pane2.xml" ] && P2DOK=1
+P2_V=$(palette_verdict "$P_ROWS" pane2.xml GIT "$P2DOK" "$(pane_armed pane2 && echo 1 || echo 0)")
+P2_FEAT="Ctrl+Enter on the palette row opens the diff route for that file with hunk staging armed"
+P2_EV="frame r11a-pane-palette.png; palette rows read from the log: ${P_ROWS:-none}; staging pane in dump: $(has 'stage a hunk' pane2 && echo yes || echo no), the staged pane's own title 'unstage a hunk' in dump: $(has 'unstage a hunk' pane2 && echo yes || echo no) (a pane that carries both is not this row's pane), after ${PANEWAIT}s"
+case "$P2_V" in
+  ok)         res PALETTE-ROUTE "$P2_FEAT" 1 "$P2_EV" ;;
+  fail:*)     res PALETTE-ROUTE "$P2_FEAT" 0 "${P2_V#fail:}; $P2_EV" ;;
+  nosignal:*) resn PALETTE-ROUTE "$P2_FEAT" 0 "${P2_V#nosignal:}; $P2_EV" ;;
+esac
 # THE SAME GATE AS ROUTE 1, for the same reason: a block key sent without the pane lands on the panel's file row, whose
 # action stages the whole file, and the row then reads a staging it did not ask for.
 ARMED2=0; pane_armed pane2 && ARMED2=1

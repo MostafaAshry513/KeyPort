@@ -847,6 +847,10 @@ CHECKS = [
     ('the exit chain runs flush, sweep and restore on every path', bash('bash tools/qa/exit_chain_selftest.sh'), {}),
     # AND THE SWITCH THAT PUTS THE FAULT BACK HAS TO RED IT, or the cases above are sentences about a chain nobody has
     # seen fail: SABOTAGE=1 joins the steps with && and the three "does not skip" cases must go red.
+    # A PALETTE WITH NO ROWS IS NOT A FAILED ROUTE. Run 52011133547's two r11a palette rows wrote FAIL while the app's log
+    # said `palette key ... mode=GIT rows=0`, so the palette had no row to open; the decision is now one function and this
+    # drives its five states, including the rows=0 abstention and the SABOTAGE switch that turns it back into a verdict.
+    ('a palette with no rows abstains instead of failing', bash('bash tools/qa/palette_rows_selftest.sh'), {}),
     ('the exit chain reds when its own switch is on',
         bash('if SABOTAGE=1 bash tools/qa/exit_chain_selftest.sh >/tmp/exit_chain.sab.log 2>&1; then\n'
              '  echo "::error title=exit_chain_selftest: SABOTAGE=1 exited 0::a chain that skips a step on a failed one must red this self-test"; exit 1\n'

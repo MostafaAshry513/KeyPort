@@ -235,7 +235,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - R08 keymap, keybindings.json: 8 ids, 33 emissions
 - R09 replace in files: 14 ids, 41 emissions
 - R10 tasks and run configs: 2 ids, 2 emissions
-- R11 git depth: 31 ids, 71 emissions
+- R11 git depth: 31 ids, 75 emissions
 - R12 LSP over SSH: 15 ids, 35 emissions
 - R13 folding, breadcrumbs: 31 ids, 34 emissions
 - R14 debugging: 18 ids, 55 emissions
