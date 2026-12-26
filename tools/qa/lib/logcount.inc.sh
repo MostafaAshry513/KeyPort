@@ -105,3 +105,27 @@ count_occurrences() { # <file> <pattern> ; sets LC_N and LC_WHY; returns 1 unles
   esac
   return 0
 }
+
+# A BYTE COUNT TAKEN ON THE DEVICE IS A READ TOO, and it fails in three ways the shell collapses into one:
+#   `DEV=$(adb shell "wc -c < /sdcard/x" | tr -dc '0-9'); DEV=${DEV:-0}`
+# gives 0 when adb could not run, 0 when the file is not there, 0 when wc could not read it, and 0 when the file really is
+# empty. The rows that use this pattern call the result a precondition ("read from the device: notes.md is $DEV bytes
+# there"), so a failed measurement was reported as a fact about the fixture. The reason names the device path, because that
+# is what could not be measured - not the capture the harness streams and not the ledger the row writes.
+dev_bytes() { # <device path> ; sets LC_N and LC_WHY; returns 1 unless the measurement happened
+  local p=${1:-} out rc=0
+  LC_N=0; LC_WHY=""
+  if [ -z "$p" ]; then LC_WHY="no device path was given, so there was nothing to measure"; return 1; fi
+  out=$(${ADB:-adb} shell "wc -c < '$p'" 2>/dev/null) || rc=$?
+  out=$(printf '%s' "$out" | tr -dc '0-9')
+  if [ "$rc" -ne 0 ]; then
+    LC_WHY="asking the device for the size of $p failed (adb exit $rc), so its byte count is not known"
+    return 1
+  fi
+  if [ -z "$out" ]; then
+    LC_WHY="$p could not be measured on the device - no byte count came back, so the file is not there or wc could not read it"
+    return 1
+  fi
+  LC_N=$out
+  return 0
+}

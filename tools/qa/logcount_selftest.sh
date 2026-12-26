@@ -27,6 +27,7 @@ ck "a mark past the end counts nothing"           0 "$(logcount 'link ok' 999)"
 # TELLING A ZERO FROM A FAILED READ. SABOTAGE=1 puts the old shape back - the failure swallowed and the value defaulted to
 # 0 - and the unreadable case below must then go red, which is what shows these cases can fail.
 if [ "${SABOTAGE:-0}" = 1 ]; then
+  dev_bytes() { LC_WHY=""; LC_N=$(${ADB:-adb} shell "wc -c < '$1'" 2>/dev/null | tr -dc '0-9'); LC_N=${LC_N:-0}; return 0; }
   count_read() { LC_WHY=""; LC_N=$(grep -c -- "$2" "$1" 2>/dev/null || true); LC_N=${LC_N:-0}; return 0; }
   count_occurrences() { LC_WHY=""; LC_N=$(grep -o -- "$2" "$1" 2>/dev/null | wc -l | tr -d ' '); LC_N=${LC_N:-0}; return 0; }
   logcount_capture() { LC_WHY=""; LC_N=$(grep -c -- "$1" "$OUT/logcat-full.txt" 2>/dev/null || true); LC_N=${LC_N:-0}; return 0; }
@@ -56,6 +57,30 @@ printf '<node text="a"/><node text="a"/>\n' > "$TMP/two.xml"
 if count_occurrences "$TMP/two.xml" 'text="a"'; then ck "occurrences count both nodes on one line" 2 "$LC_N"; else ck "occurrences count both nodes on one line" "rc0" "rc1: $LC_WHY"; fi
 if count_occurrences "$TMP/never-written.xml" 'x'; then ck "an occurrence count on a missing dump is not a zero" "rc1" "rc0 (LC_N=$LC_N)"; else ck "an occurrence count on a missing dump is not a zero" "rc1" "rc1"; fi
 if count_occurrences "$TMP/empty.xml" 'x'; then ck "an occurrence count on an empty dump is not a zero" "rc1" "rc0"; else ck "an occurrence count on an empty dump is not a zero" "rc1" "rc1"; fi
+
+# A DEVICE BYTE COUNT, WITH A FAKE ADB. The three failures the shell used to collapse into 0 are each a case, and the
+# success case keeps the reader from passing by refusing everything.
+mkdir -p "$TMP/bin"
+cat > "$TMP/bin/adb" <<'FAKEADB'
+#!/usr/bin/env bash
+case "${FAKE_ADB:-ok}" in
+  ok)   printf '1234\n' ;;
+  fail) echo "error: device offline" >&2; exit 1 ;;
+  none) printf '\n' ;;
+esac
+FAKEADB
+chmod +x "$TMP/bin/adb"
+_save_adb=${ADB:-}; ADB="$TMP/bin/adb"; export FAKE_ADB
+FAKE_ADB=ok
+if dev_bytes /sdcard/x; then ck "a device byte count that answered" 1234 "$LC_N"; else ck "a device byte count that answered" "rc0" "rc1: $LC_WHY"; fi
+ck "and it carries no reason" "" "$LC_WHY"
+FAKE_ADB=fail
+if dev_bytes /sdcard/x; then ck "adb failing is not a zero-byte file" "rc1" "rc0 (LC_N=$LC_N)"; else ck "adb failing is not a zero-byte file" "rc1" "rc1"; fi
+ck "and it names adb" "adb exit" "$(printf %s "$LC_WHY" | grep -o 'adb exit')"
+FAKE_ADB=none
+if dev_bytes /sdcard/x; then ck "no byte count coming back is not a zero-byte file" "rc1" "rc0 (LC_N=$LC_N)"; else ck "no byte count coming back is not a zero-byte file" "rc1" "rc1"; fi
+ck "and it says the file could not be measured" "could not be measured" "$(printf %s "$LC_WHY" | grep -o 'could not be measured')"
+ADB=$_save_adb
 
 # STATIC: every `$(logcount ...)` call site in every script that sources the lib must pass a mark. This is the half
 # that reds a future LINK block written without one; the runtime refusal only fires once it is on a device.
