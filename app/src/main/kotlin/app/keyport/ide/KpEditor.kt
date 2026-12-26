@@ -651,9 +651,13 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                 var common = 0
                 val n = minOf(mcPrev.length, now.length)
                 while (common < n && mcPrev[common] == now[common]) common++
-                // Never split a surrogate pair: backspace() removes whole code points.
+                // Never split a surrogate pair: the code-point count below is what gets removed.
                 while (common > 0 && ((common < mcPrev.length && Character.isLowSurrogate(mcPrev[common])) || (common < now.length && Character.isLowSurrogate(now[common])))) common--
-                repeat(Character.codePointCount(mcPrev, common, mcPrev.length)) { backspace() }
+                // THE TAIL IS COUNTED IN CODE POINTS, SO IT IS REMOVED IN CODE POINTS. backspace() now takes a whole
+                // cluster, and this path knows exactly which characters changed: a cluster step here would delete the
+                // letter under a haraka the keyboard had only just added.
+                val drop = Character.codePointCount(mcPrev, common, mcPrev.length)
+                if (drop > 0) applyReps { t, sels -> MultiOps.backspaceCodePoints(t, sels, drop) }
                 if (now.length > common) { val add = now.substring(common); if (add == "\n") newline() else type(add) }
                 mcPrev = now
             }
@@ -680,14 +684,14 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
                 if (active) {
                     mcPrev = ""
-                    // The lengths are UTF-16 units but backspace()/deleteForward() remove whole code points:
-                    // count the code points those units cover around the primary caret.
+                    // The lengths are UTF-16 units, so count the code points those units cover around the primary
+                    // caret - and remove exactly those, not whole clusters: the IME asked for this many characters.
                     val str = text.toString()
                     val pos = cursor.left
                     val back = Character.codePointCount(str, (pos - beforeLength.coerceIn(0, 50)).coerceAtLeast(0), pos)
                     val fwd = Character.codePointCount(str, pos, (pos + afterLength.coerceIn(0, 50)).coerceAtMost(str.length))
-                    repeat(back) { backspace() }
-                    repeat(fwd) { deleteForward() }
+                    if (back > 0) applyReps { t, sels -> MultiOps.backspaceCodePoints(t, sels, back) }
+                    if (fwd > 0) applyReps { t, sels -> MultiOps.deleteForwardCodePoints(t, sels, fwd) }
                     return true
                 }
                 return super.deleteSurroundingText(beforeLength, afterLength)
@@ -695,8 +699,11 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean {
                 if (active) {
                     mcPrev = ""
-                    repeat(beforeLength.coerceIn(0, 50)) { backspace() }
-                    repeat(afterLength.coerceIn(0, 50)) { deleteForward() }
+                    // this call's lengths ARE code points, so they are removed one code point at a time
+                    val back = beforeLength.coerceIn(0, 50)
+                    val fwd = afterLength.coerceIn(0, 50)
+                    if (back > 0) applyReps { t, sels -> MultiOps.backspaceCodePoints(t, sels, back) }
+                    if (fwd > 0) applyReps { t, sels -> MultiOps.deleteForwardCodePoints(t, sels, fwd) }
                     return true
                 }
                 return super.deleteSurroundingTextInCodePoints(beforeLength, afterLength)

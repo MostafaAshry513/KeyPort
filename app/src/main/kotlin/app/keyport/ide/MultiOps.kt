@@ -54,13 +54,67 @@ object MultiOps {
     fun nextCp(text: String, off: Int): Int =
         if (off + 1 < text.length && Character.isHighSurrogate(text[off]) && Character.isLowSurrogate(text[off + 1])) off + 2 else (off + 1).coerceAtMost(text.length)
 
+    /**
+     * Backspace removes one GRAPHEME CLUSTER before each caret: a base character together with the marks written over
+     * it. It used to remove one code point, and in Arabic that is a different edit - the haraka above a letter is its
+     * own code point, so the extra-caret path deleted the mark and left the letter bare while the single-caret path,
+     * which goes through sora's cursor, took both. Measured on "مَرْحَبً": one press left "مَرْحَب", and the same key
+     * with one caret left "مَرْحَ".
+     */
     fun backspace(text: String, sels: List<Sel>): List<Rep> = normalize(sels.map {
-        if (it.empty) { if (it.start > 0) Sel(prevCp(text, it.start), it.start) else it } else it
+        if (it.empty) { if (it.start > 0) Sel(prevCluster(text, it.start), it.start) else it } else it
     }).map { Rep(it.start, it.end, "") }
 
     fun deleteForward(text: String, sels: List<Sel>): List<Rep> = normalize(sels.map {
-        if (it.empty) { if (it.end < text.length) Sel(it.start, nextCp(text, it.start)) else it } else it
+        if (it.empty) { if (it.end < text.length) Sel(it.start, nextCluster(text, it.start)) else it } else it
     }).map { Rep(it.start, it.end, "") }
+
+    /**
+     * Delete [n] code points before each caret, for the callers that already counted the characters they want gone -
+     * the composing-text mirror and the IME's deleteSurroundingText, both of which diff strings rather than press a
+     * key. They must NOT go through [backspace]: a cluster step there would delete more than the tail they measured.
+     */
+    fun backspaceCodePoints(text: String, sels: List<Sel>, n: Int): List<Rep> = normalize(sels.map {
+        if (it.empty) {
+            var s = it.start
+            repeat(n.coerceAtLeast(0)) { s = prevCp(text, s) }
+            Sel(s, it.start)
+        } else it
+    }).map { Rep(it.start, it.end, "") }
+
+    fun deleteForwardCodePoints(text: String, sels: List<Sel>, n: Int): List<Rep> = normalize(sels.map {
+        if (it.empty) {
+            var e = it.end
+            repeat(n.coerceAtLeast(0)) { e = nextCp(text, e) }
+            Sel(it.start, e)
+        } else it
+    }).map { Rep(it.start, it.end, "") }
+
+    /**
+     * Offset of the start of the cluster that ends at [off]: step back over the marks, then once more for the base
+     * they sit on. A mark with no base of its own (text that begins with one) is its own step, which is why the walk
+     * stops at 0 rather than running off the string.
+     */
+    fun prevCluster(text: String, off: Int): Int {
+        var i = off
+        while (i > 0 && isMark(text.codePointBefore(i))) i = prevCp(text, i)
+        return prevCp(text, i)
+    }
+
+    /** Offset after the cluster that starts at [off]: one base code point and the marks that follow it. */
+    fun nextCluster(text: String, off: Int): Int {
+        var i = nextCp(text, off)
+        while (i < text.length && isMark(text.codePointAt(i))) i = nextCp(text, i)
+        return i
+    }
+
+    /** A combining mark: the harakat of Arabic, the matras of Devanagari, a Latin combining accent. */
+    private fun isMark(cp: Int): Boolean {
+        val t = Character.getType(cp)
+        return t == Character.NON_SPACING_MARK.toInt() ||
+            t == Character.COMBINING_SPACING_MARK.toInt() ||
+            t == Character.ENCLOSING_MARK.toInt()
+    }
 
     fun lineStart(text: String, off: Int): Int {
         var i = off.coerceIn(0, text.length)
