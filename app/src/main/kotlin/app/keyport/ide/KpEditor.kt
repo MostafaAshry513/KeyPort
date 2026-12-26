@@ -231,9 +231,9 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     fun moveWord(key: Char, extend: Boolean) {
         val str = text.toString()
         val step: (Int) -> Int = if (key == 'L') { off -> MultiOps.wordLeft(str, off) } else { off -> MultiOps.wordRight(str, off) }
-        val sels = MultiOps.move(str, all(), key, extend, step)
+        val sels = MultiOps.move(str, all(), key, extend, step = step)
         val prim = primary()
-        val moved = MultiOps.move(str, listOf(prim), key, extend, step).first()
+        val moved = MultiOps.move(str, listOf(prim), key, extend, step = step).first()
         guarded {
             setPrimary(moved)
             lastPrim = moved

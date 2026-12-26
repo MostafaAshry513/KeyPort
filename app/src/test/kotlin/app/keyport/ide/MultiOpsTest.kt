@@ -265,19 +265,19 @@ class MultiOpsTest {
         val text = "alpha beta gamma"
         val left: (Int) -> Int = { MultiOps.wordLeft(text, it) }
         val start = listOf(Sel(5, 5), Sel(10, 10), Sel(16, 16))
-        assertEquals(listOf(Sel(0, 0), Sel(6, 6), Sel(11, 11)), MultiOps.move(text, start, 'L', false, left))
+        assertEquals(listOf(Sel(0, 0), Sel(6, 6), Sel(11, 11)), MultiOps.move(text, start, 'L', false, step = left))
         // a second press puts two carets on the same offset, and normalize merges them: 3 carets become 2
-        assertEquals(listOf(Sel(0, 0), Sel(6, 6)), MultiOps.move(text, listOf(Sel(0, 0), Sel(6, 6), Sel(11, 11)), 'L', false, left))
+        assertEquals(listOf(Sel(0, 0), Sel(6, 6)), MultiOps.move(text, listOf(Sel(0, 0), Sel(6, 6), Sel(11, 11)), 'L', false, step = left))
         val right: (Int) -> Int = { MultiOps.wordRight(text, it) }
         // 5 -> 10, 10 -> 16, 16 stays, and the two carets at 16 merge
-        assertEquals(listOf(Sel(10, 10), Sel(16, 16)), MultiOps.move(text, start, 'R', false, right))
+        assertEquals(listOf(Sel(10, 10), Sel(16, 16)), MultiOps.move(text, start, 'R', false, step = right))
     }
 
     @Test fun theWordStepExtendsTheSelectionFromItsAnchor() {
         val text = "alpha beta gamma"
         val left: (Int) -> Int = { MultiOps.wordLeft(text, it) }
         val start = listOf(Sel(5, 5), Sel(10, 10), Sel(16, 16))
-        assertEquals(listOf(Sel(5, 0), Sel(10, 6), Sel(16, 11)), MultiOps.move(text, start, 'L', true, left))
+        assertEquals(listOf(Sel(5, 0), Sel(10, 6), Sel(16, 11)), MultiOps.move(text, start, 'L', true, step = left))
     }
 
     @Test fun anEmptyNeedleFindsNothing() {

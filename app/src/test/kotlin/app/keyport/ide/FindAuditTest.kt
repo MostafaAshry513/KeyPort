@@ -97,9 +97,9 @@ class MultiAuditTest {
         // The editor passes a step that moves VISUALLY on a line carrying right-to-left text. MultiOps stays pure: it
         // must use the hook for both arrows and leave every other movement alone.
         val two = { off: Int -> (off + 2).coerceAtMost(text.length) }
-        assertEquals(2, MultiOps.move(text, listOf(Sel(0, 0)), 'R', false, two)[0].head)
-        assertEquals(3, MultiOps.move(text, listOf(Sel(1, 1)), 'L', false, two)[0].head)
-        assertEquals(0, MultiOps.move(text, listOf(Sel(2, 2)), 'H', false, two)[0].head)   // home ignores the step
+        assertEquals(2, MultiOps.move(text, listOf(Sel(0, 0)), 'R', false, step = two)[0].head)
+        assertEquals(3, MultiOps.move(text, listOf(Sel(1, 1)), 'L', false, step = two)[0].head)
+        assertEquals(0, MultiOps.move(text, listOf(Sel(2, 2)), 'H', false, step = two)[0].head)   // home ignores the step
         // and with no step the movement is the logical one it always was
         assertEquals(1, MultiOps.move(text, listOf(Sel(0, 0)), 'R', false)[0].head)
         assertEquals(0, MultiOps.move(text, listOf(Sel(1, 1)), 'L', false)[0].head)
