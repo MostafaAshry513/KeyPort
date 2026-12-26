@@ -38,6 +38,8 @@ status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # 
 alive() { adb shell pidof $PKG >/dev/null; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/popup_items.inc.sh"   # popup_items_probe(): the popup this script's one committing row stands on
+. "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
+. "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
@@ -111,7 +113,11 @@ done
 # run whose popup had already gone takes the 415 branch and writes its NO-SIGNAL twin instead. A run that
 # reports no ROTATE-POPUP judgement has reported that its subject disappeared - a fact about the run, not an
 # absent row - and the two lines at 410 and 415 are the pair that says so.
-tapt t '^ *sp.py$'; sleep 4
+# THE FIXTURE IS FOUND BY SCROLLING (lib/tree_pick.inc.sh), NOT BY HOPING sp.py IS ABOVE THE FOLD: on 2026-12-25 the
+# tree's own dump stopped before the file the rows needed while it was on the device the whole time. The miss travels
+# in MFWHY, the sentence the rows before the first navigation already write as their abstention.
+TPWHY=""; tree_pick sp.py 8 || TPWHY="the tree tap never reached sp.py: $TREE_WHY; "
+sleep 4
 imeup() { adb shell dumpsys input_method | grep -q 'mInputShown=true'; }
 stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }
 land() { adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; }
@@ -119,6 +125,13 @@ port() { adb shell settings put system user_rotation 0; sleep 3; }
 stlnr() { local v=""; for i in 1 2 3; do v=$(stln "$1"); [ -n "$v" ] && break; sleep 1; done; echo "$v"; }
 tapup() { adb shell input tap 400 600; sleep 2; }
 adot()  { adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; }   # "A." (capital: class A is defined)
+# THE TRIGGER IS READ BACK FROM THE EDITOR, NOT ASSUMED. adot sends Shift+A then period, and a keystroke dropped on a busy
+# frame leaves a buffer the row then judges as if a dot had been typed - every row here is about what a dot offers. trig
+# takes a dump after the keystrokes and answers whether the characters are on the screen; a row that cannot see them
+# abstains instead of judging a key against a document that never received one.
+trig() { # dump name, the text the trigger must have left (an ERE, quoted into the dump's own attribute)
+  texts "$1" >/dev/null 2>&1 && grep -q "text=\"$2" "$OUT/$1.xml" 2>/dev/null
+}
 
 # warmup: the completion rows that used to run first live in completion_ime_rows.sh. Tap into the editor so
 # focus and caret are set (the first keystroke after opening a file can be dropped) and the IME is up: every
@@ -133,13 +146,19 @@ tapup; sleep 1
 texts mf-open >/dev/null 2>&1
 MFWHY=""
 grep -q 'text="Python' "$OUT/mf-open.xml" 2>/dev/null || MFWHY="sp.py is not the open document: the status line names no Python grammar (mf-open.xml), so the two rows below would have read a popup out of a blank or previous document. This is a harness fact, not a product finding"
+# A PYTHON GRAMMAR IS NOT THE BOUND FILE. Any python buffer answers the check above, and this script's subject is a dot in
+# the sp.py it pushed: a stray python tab in front would satisfy the grammar and answer a question about a document that
+# does not hold this script's fixture. The tab or tree row naming sp.py is the other half.
+[ -n "$MFWHY" ] || grep -q 'text="sp\.py"' "$OUT/mf-open.xml" 2>/dev/null || MFWHY="the status line names Python, but no tab or tree node on this screen names sp.py (mf-open.xml): the document in front cannot be shown to be the .py fixture this script pushes, so a dot typed here is a dot in some other buffer"
+MFWHY="$TPWHY$MFWHY"
 # ACCEPT-ESC-FLIP: the Esc accept-guard through the FLIPPED popup (EOF, IME up): Esc closes the popup,
 # the A. line is untouched, caret unchanged (Col 3); Enter after is a plain newline.
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot escflip-before; LB=$(stlnr efb)
+TRIG1=""; trig escflip-before 'A\.' || TRIG1="the trigger never reached the buffer: no node on the screen carries 'A.' after Shift+A and the period (escflip-before.xml), so this row would have judged a key against a document that never received one; "
 adb shell input keyevent 111; sleep 1; shot escflip-mid; SM=$(status efm)
 adb shell input keyevent 66; sleep 1.2; shot escflip-after; LA=$(status efa)
-if [ -n "$MFWHY" ]; then
-  precondition_row "ACCEPT-ESC-FLIP" "ACCEPT-ESC-FLIP: the popup behaviour this row names" "$MFWHY"
+if [ -n "$MFWHY" ] || [ -n "$TRIG1" ]; then
+  precondition_row "ACCEPT-ESC-FLIP" "ACCEPT-ESC-FLIP: the popup behaviour this row names" "$MFWHY$TRIG1"
 else
 res ACCEPT-ESC-FLIP "IME up, EOF, A. -> FLIPPED popup (escflip-before.png) -> Esc: popup closed, A. line untouched, caret unchanged (status '$SM', expect Ln $LB, Col 3) -> Enter: plain newline (status '$LA', expect Ln $((LB+1)), Col 1)" $(echo "$SM" | grep -q "Ln $LB, Col 3" && echo "$LA" | grep -q "Ln $((LB+1)), Col 1" && echo 1 || echo 0) "see escflip-before.png escflip-mid.png escflip-after.png"
 fi
@@ -147,9 +166,10 @@ fi
 # ACCEPT-TAB-FLIP: the Tab accept-guard through the FLIPPED popup: A.zz (no member matches) -> Tab must NOT
 # commit a stale/mismatched item; it inserts indent. A.zz = 4 chars, caret Col 5 before Tab.
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; key z; key z; sleep 3; shot tabflip-before; LB=$(stlnr tfb)
+TRIG2=""; trig tabflip-before 'A\.zz' || TRIG2="the trigger never reached the buffer: no node on the screen carries 'A.zz' after the keystrokes (tabflip-before.xml), so the Tab this row sends would land on a document with no prefix to reject; "
 adb shell input keyevent 61; sleep 1.2; shot tabflip-after; LA=$(status tfa)
-if [ -n "$MFWHY" ]; then
-  precondition_row "ACCEPT-TAB-FLIP" "ACCEPT-TAB-FLIP: the popup behaviour this row names" "$MFWHY"
+if [ -n "$MFWHY" ] || [ -n "$TRIG2" ]; then
+  precondition_row "ACCEPT-TAB-FLIP" "ACCEPT-TAB-FLIP: the popup behaviour this row names" "$MFWHY$TRIG2"
 else
 res ACCEPT-TAB-FLIP "IME up, EOF, A.zz -> popup empty/stale (tabflip-before.png) -> Tab: inserts indent, commits nothing (status '$LA', expect Ln $LB, Col 6-12), the A.zz line keeps its zz" $(echo "$LA" | grep -qE "Ln $LB, Col ([6-9]|1[0-2])" && echo 1 || echo 0) "see tabflip-before.png tabflip-after.png"
 fi
@@ -167,16 +187,17 @@ fi
 # Enter, so the popup is still up when the commit below is pressed and no key is typed twice.
 PIW0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot pyokflip-before; LB=$(stlnr pfb)
+TRIG3=""; trig pyokflip-before 'A\.' || TRIG3="the trigger never reached the buffer: no node on the screen carries 'A.' after Shift+A and the period (pyokflip-before.xml); "
 POPUP_OK=0
 for i in $(seq 1 12); do
   popup_items_probe "$OUT/logcat-full.txt" "$PIW0" && { POPUP_OK=1; break; }
   sleep 0.5
 done
 PIR=$(texts pip 2>/dev/null | grep -c -E '^(mro|one|two)$')
-if [ "$POPUP_OK" = 1 ]; then
-  res ACCEPT-POPUP-ITEMS-FLIP "after A. is typed at EOF a completion popup with members is showing: items>0, a window reporting showing=true with h>0, and the provider's own publish line (the dump is reported only - the popup is its own window, so 0 rows there is not evidence of absence)" 1 "$PI_EV; dump member rows=$PIR; pyokflip-before.png"
+if [ "$POPUP_OK" = 1 ] && [ -z "$TRIG3" ]; then
+  res ACCEPT-POPUP-ITEMS-FLIP "after A. is typed at EOF a completion popup with members is showing: items>0, a window reporting showing=true with h>0, and the provider's own published members, jedi>=1 - the verdict stands on the members, not on the window's own showing=true, because a dot that publishes the snippet pack draws items=12 with h>0 and showing=true and not one member (the dump is reported only - the popup is its own window, so 0 rows there is not evidence of absence)" 1 "$PI_EV; dump member rows=$PIR; pyokflip-before.png"
 else
-  resn ACCEPT-POPUP-ITEMS-FLIP "after A. is typed at EOF a completion popup with members is showing: items>0, a window reporting showing=true with h>0, and the provider's own publish line" 0 "no popup with items was established in the window opened since A. was typed - $PI_EV; dump member rows=$PIR; pyokflip-before.png. ACCEPT-PY-OK-FLIP below reports NO-SIGNAL naming this row rather than judging a commit it could not see"
+  resn ACCEPT-POPUP-ITEMS-FLIP "after A. is typed at EOF a completion popup with members is showing: items>0, a window reporting showing=true with h>0, and the provider's own published members (jedi>=1)" 0 "${TRIG3}no popup of MEMBERS was established in the window opened since A. was typed - $PI_EV; dump member rows=$PIR; pyokflip-before.png. ACCEPT-PY-OK-FLIP below reports NO-SIGNAL naming this row rather than judging a commit it could not see"
 fi
 
 adb shell input keyevent 66; sleep 1.2; shot pyokflip-after; LA=$(status pfa)

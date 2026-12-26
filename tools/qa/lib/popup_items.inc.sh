@@ -25,6 +25,12 @@
 # existed in the adapter and not on the screen - and a placement line alone was contradicted by a screenshot the same run
 # showed drawn. So: provider published members AND a window with h>0 reporting itself as showing AND items>=1.
 #
+# THE MEMBERS ARE A CARRIER, NOT A FOOTNOTE. `items>=1` with `showing=true h>0` says a list of SOMETHING was drawn; it
+# does not say the list was members. A dot that publishes the snippet pack draws a window with items=12, h>0, showing=true
+# and jedi=0, and that window satisfied this predicate until 2026-12-26: the row then judged a commit against a list of
+# snippets. So the provider's published member count is part of the answer now (jedi>=1), and a window with a showing
+# carrier and no members refuses - the same refusal as h=0, for the same reason.
+#
 # WHAT IT CANNOT SEE. A window that is drawn but reports h=0 or never writes a line reads as not established, which is the
 # refusal this file exists to make - not a finding about the popup. The uiautomator dump is not used as a carrier: the popup
 # is its own window and a dump that carries the activity only will report zero rows for a popup that is on screen.
@@ -36,6 +42,7 @@
 #     PI_SHOWH   the last `popup-show|popup-update ... h=N showing=true` height in the window (empty when absent, 0 when it
 #                reported itself showing with no height)
 #     PI_PUB     the last `py-complete published jedi=N snippets=M` line in the window (empty when absent)
+#     PI_MEMBERS the jedi member count from PI_PUB (empty when the line is absent)
 #     PI_EV      one evidence sentence naming all three plus the counts of each prefix in the window
 #   Returns 0 when a popup with at least one item was showing, 1 otherwise. Never writes a row.
 popup_items_probe() { # logfile fromline
@@ -47,7 +54,9 @@ popup_items_probe() { # logfile fromline
   local npyp npopp
   npyp=$(printf '%s\n' "$win" | grep -c 'py-complete ')
   npopp=$(printf '%s\n' "$win" | grep -cE 'popup-(pos|show|update|hide)')
-  PI_EV="popup-pos items=${PI_ITEMS:-none}; window showing h=${PI_SHOWH:-none}; provider '${PI_PUB:-none}'; the window carried $npyp py-complete line(s) and $npopp popup- line(s)"
-  [ -n "$PI_ITEMS" ] && [ "${PI_ITEMS:-0}" -ge 1 ] && [ -n "$PI_SHOWH" ] && [ "${PI_SHOWH:-0}" -gt 0 ] && return 0
+  PI_MEMBERS=$(printf '%s\n' "$PI_PUB" | sed -n 's/.*jedi=\([0-9]*\).*/\1/p')
+  PI_EV="popup-pos items=${PI_ITEMS:-none}; window showing h=${PI_SHOWH:-none}; provider '${PI_PUB:-none}' (members jedi=${PI_MEMBERS:-none}); the window carried $npyp py-complete line(s) and $npopp popup- line(s)"
+  [ -n "$PI_ITEMS" ] && [ "${PI_ITEMS:-0}" -ge 1 ] && [ -n "$PI_SHOWH" ] && [ "${PI_SHOWH:-0}" -gt 0 ] \
+    && [ -n "$PI_MEMBERS" ] && [ "${PI_MEMBERS:-0}" -ge 1 ] && return 0
   return 1
 }

@@ -768,6 +768,11 @@ CHECKS = [
     # gap_rows routes its cells through the arm at all. Redchecked both ways before it was added (arm removed ->
     # case 2 reds; wrapper stops consulting it -> case 3 reds).
     ('gap evidence arm self-test', bash('bash tools/qa/gap_evidence_selftest.sh'), {}),
+    # THE POPUP PREDICATE, HELD ON THE WINDOW IT USED TO ACCEPT. A dot that publishes the snippet pack draws items=12
+    # with h>0 and showing=true and jedi=0, and that window satisfied popup_items_probe until 2026-12-26, so two rows
+    # judged a commit against a list of snippets. Case 1 is that window; cases 2-4 keep the predicate from passing by
+    # refusing everything.
+    ('popup items predicate self-test', bash('bash tools/qa/popup_items_selftest.sh'), {}),
 ]
 
 

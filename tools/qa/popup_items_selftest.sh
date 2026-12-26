@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# popup_items_selftest.sh - the popup predicate, held on the window it used to accept and the window it is for.
+#
+# WHY. `items>=1` with a `showing=true h>0` carrier says a list of SOMETHING was drawn, not that the list was members. A
+# dot that publishes the snippet pack draws exactly that window with jedi=0, and it satisfied popup_items_probe until
+# 2026-12-26 - so ACCEPT-POPUP-ITEMS-FLIP and ACCEPT-IME-* judged a commit against a list of snippets. Case 1 below is
+# that window: it must refuse now. Cases 2-4 hold the other three directions so the predicate cannot be satisfied by
+# refusing everything.
+set -u
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+. "$HERE/lib/popup_items.inc.sh"
+# SABOTAGE=1 PUTS THE PRE-PATCH PREDICATE BACK: before this patch popup_items_probe accepted a window on items and a
+# showing carrier alone, which is what let a snippet pack satisfy a row about members. Shadowing the member count is
+# that predicate (items and a showing carrier, members never consulted), and case 1 below must then go red - which is
+# what proves the cases can fail at all.
+if [ "${SABOTAGE:-0}" = 1 ]; then
+  eval "$(declare -f popup_items_probe | sed '1s/^popup_items_probe ()/_pip_with_members ()/')"
+  popup_items_probe() { _pip_with_members "$@" && return 0
+    [ -n "$PI_ITEMS" ] && [ "${PI_ITEMS:-0}" -ge 1 ] && [ -n "$PI_SHOWH" ] && [ "${PI_SHOWH:-0}" -gt 0 ] && return 0
+    return 1; }
+fi
+fail=0
+
+check() { # name want(0 accept / 1 refuse) window
+  local name=$1 want=$2 win=$3 got
+  printf '%s\n' "$win" > "$TMP/log.txt"
+  if popup_items_probe "$TMP/log.txt" 0; then got=0; else got=1; fi
+  if [ "$got" != "$want" ]; then
+    echo "FAIL: $name - probe returned $([ "$got" = 0 ] && echo accept || echo refuse), wanted $([ "$want" = 0 ] && echo accept || echo refuse); PI_EV='$PI_EV'"
+    fail=1
+  fi
+}
+
+# 1. THE SNIPPET PACK: items drawn, window showing, and not one member. The old predicate accepted this (RED under
+# SABOTAGE=1, by design: the shadowed member count is that predicate).
+check "a showing window full of snippets and no members" 1 \
+'popup-pos x=10 y=20 items=12
+popup-show h=300 showing=true
+py-complete published jedi=0 snippets=12 prefix='"''"
+
+# 2. the window the rows are about: members published, items drawn, window showing.
+check "a showing window of members" 0 \
+'popup-pos x=10 y=20 items=7
+popup-show h=300 showing=true
+py-complete published jedi=7 snippets=0 prefix='"'"'A'"'"
+
+# 3. members published and items drawn, but the window never reported itself showing.
+check "members with no showing carrier" 1 \
+'popup-pos x=10 y=20 items=7
+py-complete published jedi=7 snippets=0'
+
+# 4. the window reports itself showing with no item count.
+check "showing with no items" 1 \
+'popup-show h=300 showing=true
+py-complete published jedi=7 snippets=0'
+
+if [ "$fail" = 0 ]; then
+  echo "popup items: a snippet pack refuses, a member window is accepted, and neither carrier alone is enough"
+fi
+exit $fail
