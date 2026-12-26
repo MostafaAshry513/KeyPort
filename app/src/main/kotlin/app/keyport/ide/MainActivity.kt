@@ -603,6 +603,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Terminal: Local shell (new tab)", "") { newTerminal() },
         Cmd("Python: Rename Symbol", "F2") { lspRename() },
         Cmd("Python: Format Document", "Alt+Shift+F") { lspFormat() },
+        // THE ONE PYTHON REFACTOR THAT NEEDS NO LANGUAGE SERVER: black does not order imports, so the block at the
+        // top of the file was reordered by hand or left unsorted. Pure text, refused rather than guessed - see
+        // PythonImports.
+        Cmd("Python: Organize Imports", "") { organizeImports() },
         Cmd("Settings: Open Settings", "") { showSettingsUi = true },
         Cmd(AllFilesAccess.PALETTE_LABEL, "") { maybeAskAllFiles(true) },
         Cmd("Settings: Show Welcome on launch (toggle)", "") { changeSettings { it.copy(showWelcome = !it.showWelcome) }; toast("Welcome on launch: " + (if (showWelcomeOn) "on" else "off")) },
@@ -5785,6 +5789,29 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             lspSay("symbols", if (rows.isEmpty()) "empty" else "ok", l, c, uri, text, "n=" + rows.size)
             if (rows.isEmpty()) say("lsp.nosyms", "No symbols") else showList(rows, "${rows.size} symbols")
         }
+    }
+
+    /**
+     * ORGANIZE IMPORTS ON THE OPEN BUFFER, AS ONE UNDO STEP.
+     *
+     * It edits the document and nothing else: no save, no upload, no formatting of anything but the block. Ctrl+Z puts
+     * the file back exactly as it was, because the whole replacement goes through the content once - the same call the
+     * case commands and the line-ending switch make.
+     *
+     * IT SAYS WHY WHEN IT DECLINES. "Imports: no import statement at the top of the file" and "Imports: already
+     * organized" are different answers to a press that changed nothing, and a reader who cannot tell them apart cannot
+     * tell a broken command from a tidy file. The log line carries the same two facts for a row.
+     */
+    private fun organizeImports() {
+        val doc = docs.getOrNull(active) ?: run { toast("Organize Imports: no document open"); return }
+        if (doc.isSettings || doc.isKeys || doc.isTasks) { toast("Organize Imports works on Python files"); return }
+        if (doc.scope != "source.python") { toast("Organize Imports works on .py files"); return }
+        if (doc.readOnly) { toast("Read-only: " + (doc.note ?: "large file")); return }
+        val r = PythonImports.organize(doc.content.toString())
+        android.util.Log.i("KeyPort", "imports.organize changed=" + r.changed + " reason='" + r.reason + "' doc='" + doc.name + "'")
+        if (!r.changed) { toast("Imports: " + r.reason); return }
+        doc.content.replace(0, doc.content.length, r.text)
+        toast("Imports organized: " + r.reason)
     }
 
     private fun lspFormat() = lspPython("format") { _, f, uri, l, c, text, doc ->
