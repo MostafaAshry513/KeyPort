@@ -24,6 +24,10 @@
 # which is what the artifact uploads - and the cell names that file by basename, so the name resolves in the archive
 # that holds the ledger. The file is written on every path, including the simulated ones, because a probe that only
 # records its success is the cell this replaces.
+# ADB IS A COMMAND AND ITS ARGUMENTS, not one program name. The boot read and the app start below are the two call
+# sites in this file that quoted it whole, and a quoted two-word ADB is exit 127 - see lib/adb_argv.inc.sh.
+. "$(dirname "${BASH_SOURCE[0]}")/adb_argv.inc.sh"
+
 env_probe_file() { # $1 = file stem, $2 = the readings, one per line, $3 = 1 when the probe passed
   local f="${OUT:-}/$1.txt"
   [ -n "${OUT:-}" ] || return 0            # no output dir, no claim to make: the cell keeps the reading and no name
@@ -75,7 +79,8 @@ env_row ENV-KVM "the emulator is accelerated: /dev/kvm is usable" "$ok" "$why"
 }
 
 env_adb() { # adb answers and the device says it finished booting
-  local ok=0 why i tries="${ENV_ADB_TRIES:-30}" adb="${ADB:-adb}"
+  local ok=0 why i tries="${ENV_ADB_TRIES:-30}" rc=0 last=""
+  local -a adb; adb_argv adb
   if [ "${ENV_SIM:-}" = noadb ]; then
     why="adb hidden by ENV_SIM=noadb"
   else
@@ -84,9 +89,8 @@ env_adb() { # adb answers and the device says it finished booting
     # `adb shell getprop sys.boot_completed` as 1 by hand while this probe ran 30 tries and then 90 and reported "adb
     # never reported sys.boot_completed=1" - a row about the device, over a fault in the probe. The read is kept whole
     # (its exit status, its output with the CR and the padding removed) so the reason is the answer rather than a guess.
-    local rc=0 last=""
     for i in $(seq 1 "$tries"); do
-      out=$("$adb" shell getprop sys.boot_completed 2>"$OUT/env-adb.err"); rc=$?
+      out=$("${adb[@]}" shell getprop sys.boot_completed 2>"$OUT/env-adb.err"); rc=$?
       last=$(printf '%s' "${out:-}" | tr -d '\r' | tr -d '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
       [ "$rc" = 0 ] && [ "$last" = 1 ] && { ok=1; break; }
       sleep 1
@@ -102,12 +106,13 @@ env_adb() { # adb answers and the device says it finished booting
 }
 
 env_app() { # $1 package, $2 a command that prints the current screen's texts for a dump name
-  local pkg="$1" probe="$2" ok=0 why i tries="${ENV_APP_TRIES:-30}" adb="${ADB:-adb}"
+  local pkg="$1" probe="$2" ok=0 why i tries="${ENV_APP_TRIES:-30}"
+  local -a adb; adb_argv adb
   if [ "${ENV_SIM:-}" = noapp ]; then
     why="the app was hidden by ENV_SIM=noapp"
   else
-    "$adb" shell am force-stop "$pkg" >/dev/null 2>&1
-    "$adb" shell am start -n "$pkg/.MainActivity" >/dev/null 2>&1
+    "${adb[@]}" shell am force-stop "$pkg" >/dev/null 2>&1
+    "${adb[@]}" shell am start -n "$pkg/.MainActivity" >/dev/null 2>&1
     for i in $(seq 1 "$tries"); do
       if $probe boot 2>/dev/null | grep -qE 'Ln [0-9]+, Col'; then ok=1; break; fi
       sleep 1

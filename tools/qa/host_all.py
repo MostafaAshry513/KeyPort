@@ -398,6 +398,12 @@ CHECKS = [
     ('status band colour self-test', bash('bash tools/qa/sel_band_selftest.sh'), {}),
     ('F19 dump-failure row self-test', bash('bash tools/qa/f19_dumpfail_selftest.sh'), {}),
     ('environment precondition self-test', bash('bash tools/qa/env_precondition_selftest.sh'), {}),
+    # A QUOTED ADB IS A PROGRAM NAME WITH A SPACE IN IT. device_select.inc.sh exports ADB="adb -s <serial>", so the boot
+    # read in env_precondition.inc.sh asked the shell for "adb -s emulator-5554" and got exit 127: folder_open_rows.sh
+    # on cbdf32f0 wrote thirteen rows as "not run" over a device that was up. The case that reads a two-word ADB is on
+    # its own line so a green names the shape it measured, and SABOTAGE=1 reds it.
+    ('a two-word ADB is a command and its arguments, not a program name', bash('bash tools/qa/adb_argv_selftest.sh'), {}),
+
     ('R03 tab assertion self-test', [PY, 'tools/qa/r03_tab_assert_test.py'], {}),
     # THE DBG1 PREDICATE IS THE WHOLE ROW, AND NOTHING RAN ITS TEST. debug_rows.sh asks one question - did the step key
     # reach pdb - and the answer comes from a marker test that has to tell three states apart. This proves all three

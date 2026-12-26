@@ -15,17 +15,20 @@
 # surface honest: it does not retry, it does not re-plug, and it does not decide whether a run is worth starting. It answers
 # one question at the point a leg is about to read, and the leg turns the answer into NO-SIGNAL rows.
 
+. "$(dirname "${BASH_SOURCE[0]}")/adb_argv.inc.sh"   # ADB is a command and its arguments: see lib/adb_argv.inc.sh
+
 DEVICE_GUARD_WHY=''
 
 device_guard() { # [timeout seconds] -> 0 when the device answers; 1 with DEVICE_GUARD_WHY set when it does not
   local t=${1:-10} out
+  local -a adb; adb_argv adb
   DEVICE_GUARD_WHY=''
-  out=$("$ADB" devices 2>&1) || true
+  out=$("${adb[@]}" devices 2>&1) || true
   if ! printf '%s\n' "$out" | grep -qE '^[^[:space:]]+[[:space:]]+device$'; then
     DEVICE_GUARD_WHY="adb reports no device in state 'device' (adb devices said: $(printf '%s' "$out" | tr '\n' '|')), so this leg had nothing to read and no cell below was measured"
     return 1
   fi
-  if ! timeout "$t" "$ADB" shell true >/dev/null 2>&1; then
+  if ! timeout "$t" "${adb[@]}" shell true >/dev/null 2>&1; then
     DEVICE_GUARD_WHY="adb lists a device but a shell round-trip did not answer within ${t}s, so the device was not usable this run and no cell below was measured"
     return 1
   fi
