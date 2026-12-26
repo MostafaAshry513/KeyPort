@@ -41,15 +41,6 @@ tools/qa/bracket_rows.sh:-#2:22
 tools/qa/bracket_rows.sh:-#2:72
 tools/qa/bracket_rows.sh:at#1:122
 tools/qa/bracket_rows.sh:f18_case#1:73
-tools/qa/completion_ime_rows.sh:-#1:123
-tools/qa/completion_ime_rows.sh:-#2:123
-tools/qa/completion_ime_rows.sh:-#3:123
-tools/qa/completion_ime_rows.sh:-#4:123
-tools/qa/completion_ime_rows.sh:-#5:123
-tools/qa/completion_ime_rows.sh:-#6:123
-tools/qa/completion_ime_rows.sh:-#7:123
-tools/qa/completion_ime_rows.sh:-#8:123
-tools/qa/completion_ime_rows.sh:-#9:123
 tools/qa/completion_ime_rows.sh:foldk#1:71
 tools/qa/diff_frames.sh:grave#1:68
 tools/qa/f19_pair_rows.sh:CE#1:123

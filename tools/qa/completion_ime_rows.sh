@@ -220,7 +220,7 @@ else
 fi
 
 # ACCEPT-IME-EOF: IME up at end of file, no scroll headroom: the popup must flip above the caret and commit.
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-eof-before; LB=$(stlnr ieb)
+adb shell input keycombination $CTRL $(keycode_of end); sleep 1; key enter; adot; sleep 3; shot ime-eof-before; LB=$(stlnr ieb)
 adb shell input keyevent 66; sleep 1.2; shot ime-eof-after; LA=$(status iea)
 if [ "${POPUP_OK:-0}" = 1 ]; then
   res ACCEPT-IME-EOF "IME up, EOF new line, A. -> popup FLIPPED above the caret (ime-eof-before.png; fails before the flip fix) -> Enter commits a member (status '$LA', expect Ln $LB, Col 7)" $(echo "$LA" | grep -q "Ln $LB, Col 7" && echo 1 || echo 0) "see ime-eof-before.png ime-eof-after.png"
@@ -229,15 +229,15 @@ else
 fi
 
 # ACCEPT-NEG: undefined name with IME up at EOF: no popup, Enter is a plain newline, the a. line is untouched.
-adb shell input keycombination $CTRL 123; sleep 1; key enter; key a; adb shell input keyevent 56; sleep 2; shot ime-neg-before; LB=$(stlnr inb)
+adb shell input keycombination $CTRL $(keycode_of end); sleep 1; key enter; key a; adb shell input keyevent 56; sleep 2; shot ime-neg-before; LB=$(stlnr inb)
 adb shell input keyevent 66; sleep 1.2; shot ime-neg-after; LA=$(status ina)
 res ACCEPT-NEG "IME up, EOF, a. (undefined: nothing to complete) -> Enter is a plain newline (status '$LA', expect Ln $((LB+1)), Col 1) and the a. line is intact. WHETHER A POPUP WAS ON SCREEN IS NOT ASSERTED HERE: the completion list is in NO accessibility window at all (CompletionA11yProbeTest walks UiAutomation.getWindows() and finds its label in none of them, 25 Dec), so no dump can read it; ime-neg-before.png is the frame a person reads and the row does not claim the absence" $(echo "$LA" | grep -qE "Ln $((LB+1)), Col 1([^0-9]|\$)" && echo 1 || echo 0) "see ime-neg-before.png ime-neg-after.png"
 
 # ACCEPT-FLIP-KEYS: Enter/Esc/Tab once each through the flipped popup at EOF with the IME up.
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; key down; sleep 0.6; shot ime-flip-down; LB=$(stlnr ifd)
+adb shell input keycombination $CTRL $(keycode_of end); sleep 1; key enter; adot; sleep 3; key down; sleep 0.6; shot ime-flip-down; LB=$(stlnr ifd)
 adb shell input keyevent 66; sleep 1.2; LD=$(status ifda)
 R1=$(echo "$LD" | grep -qE "Ln $LB, Col 7([^0-9]|\$)" && echo 1 || echo 0)
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-flip-esc-before
+adb shell input keycombination $CTRL $(keycode_of end); sleep 1; key enter; adot; sleep 3; shot ime-flip-esc-before
 adb shell input keyevent 111; sleep 1; SM=$(status ifem); adb shell input keyevent 66; sleep 1.2; LE=$(status ifea)
 R2=$(echo "$SM" | grep -qE 'Col 3([^0-9]|$)' && ! echo "$SM" | grep -q 'selected' && echo "$LE" | grep -qE 'Col 1([^0-9]|$)' && echo 1 || echo 0)
 if [ "${POPUP_OK:-0}" = 1 ]; then
@@ -249,7 +249,7 @@ fi
 # ACCEPT-TAB-LIVE (QA): Tab on a LIVE matching flipped popup COMMITS the selected item, like Enter
 # (intended: standard IDE, sora default; the guard only stops stale/non-matching lists so the key does
 # its normal job - that path is ACCEPT-TAB-FLIP).
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-flip-tab-before; LB=$(stlnr iftb)
+adb shell input keycombination $CTRL $(keycode_of end); sleep 1; key enter; adot; sleep 3; shot ime-flip-tab-before; LB=$(stlnr iftb)
 adb shell input keyevent 61; sleep 1.2; shot ime-flip-tab-after; LT=$(status ifta)
 if [ "${POPUP_OK:-0}" = 1 ]; then
   res ACCEPT-TAB-LIVE "IME up, EOF, A. -> live flipped popup (ime-flip-tab-before.png) -> Tab: COMMITS the selected member (status '$LT', expect Ln $LB, Col 7, the A.mro() line)" $(echo "$LT" | grep -q "Ln $LB, Col 7" && echo 1 || echo 0) "see ime-flip-tab-before.png ime-flip-tab-after.png"
@@ -260,7 +260,7 @@ fi
 # ACCEPT-FLIP-ONE: the single-item case (QA: the most common one). Narrow A. -> A.o -> A.on at EOF with the
 # IME up: the popup must STAY flipped through 3 -> 1 items (the re-anchor must not un-flip a short list),
 # the one row flush above the caret, and Enter commits "one".
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 2; shot ime-narrow-3
+adb shell input keycombination $CTRL $(keycode_of end); sleep 1; key enter; adot; sleep 2; shot ime-narrow-3
 key o; sleep 2; shot ime-narrow-2
 key n; sleep 2; shot ime-narrow-1; LB=$(stlnr ion)
 adb shell input keyevent 66; sleep 1.2; shot ime-flip-one-after; LA=$(status ioa)
@@ -278,7 +278,7 @@ fi
 # against the caret row's top (caretTop): flush means y+h <= caretTop and the gap is the caret row's own height or
 # less; the caret row covered is y+h > caretTop. When the only line in the window is posSrc=anchor the row reports
 # NO-SIGNAL naming that, rather than comparing an estimate against a measurement.
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; key o; key n; sleep 3; shot ime-flush-short; LB=$(stlnr ifs)
+adb shell input keycombination $CTRL $(keycode_of end); sleep 1; key enter; adot; key o; key n; sleep 3; shot ime-flush-short; LB=$(stlnr ifs)
 # THE FIX PUBLISHES THE LINE AFTER THE PLACEMENT IS LAID OUT, so the settled line can land a frame or two after the
 # key. Sampling once with tail -1 caught the posSrc=anchor estimate and read NO-SIGNAL on a build that does publish a
 # measurement. The window now waits up to 4s for a settled line (posSrc=view or view-unsettled) and falls back to the
@@ -286,7 +286,7 @@ adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; key o; key n
 imepos(){ local i l; for i in 1 2 3 4 5 6 7 8; do l=$(grep -o 'popup-pos .*' "$OUT/logcat-full.txt" 2>/dev/null | grep -E 'posSrc=(view|view-unsettled|anchor-unsettled)' | tail -1); [ -n "$l" ] && { echo "$l"; return 0; }; sleep 0.5; done; grep -o 'popup-pos .*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1; }
 IMEF_S=$(imepos)
 adb shell input keyevent 111; sleep 1
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-flush-long
+adb shell input keycombination $CTRL $(keycode_of end); sleep 1; key enter; adot; sleep 3; shot ime-flush-long
 IMEF_L=$(imepos)
 IMEF_OK=$(python3 - "$IMEF_S" "$IMEF_L" <<'PYX'
 import re, sys
@@ -318,7 +318,7 @@ fi
 
 # ACCEPT-IME-EOF-LAND: landscape, IME up, EOF: popup readable above the caret, not clipped by the IME/tab strip.
 land; sleep 2; adb shell input tap 800 300; sleep 2; IME1=$(imeup && echo yes || echo no)
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-eof-land-before; LB=$(stlnr ilb)
+adb shell input keycombination $CTRL $(keycode_of end); sleep 1; key enter; adot; sleep 3; shot ime-eof-land-before; LB=$(stlnr ilb)
 adb shell input keyevent 66; sleep 1.2; shot ime-eof-land-after
 port; sleep 2; LA=$(status ila)
 res ACCEPT-IME-EOF-LAND "landscape, IME up ($IME1, expect yes), EOF, A. -> popup above the caret -> Enter commits (status '$LA' read after rotating back - the landscape dump with the IME up carries no status text - expect Col 7)" $([ "$IME1" = yes ] && echo "$LA" | grep -q "Col 7" && echo 1 || echo 0) "see ime-eof-land-before.png ime-eof-land-after.png (the frame is judged in ACCEPT-IME-EOF-LAND-VIS)"
@@ -559,7 +559,7 @@ for pyt_try in 1 2 3; do
   # dropping the burst (run ci4-6bb9: published jedi=0 snippets=0 prefix='pr', the only FAIL in a run whose throttle
   # line and deferred request both fired). Ctrl+End first puts the burst on a fresh line at the end of the document.
   # Proven by throttle_burst_line_selftest.sh, which replays this block's input sequence on the caret Tab leaves.
-  adb shell input keycombination $CTRL 123; sleep 0.6
+  adb shell input keycombination $CTRL $(keycode_of end); sleep 0.6
   key enter                                 # a clean line, and a hide reason that is not the one the throttle will name
   txt "pr"
   for i in $(seq 1 12); do

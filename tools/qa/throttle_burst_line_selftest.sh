@@ -30,7 +30,7 @@ block = sys.argv[1]
 ops = []
 for raw in block.splitlines():
     line = raw.split('#', 1)[0].strip().rstrip(';').strip()
-    if line.startswith('adb shell input keycombination $CTRL 123'):
+    if line.startswith('adb shell input keycombination $CTRL $(keycode_of end)'):
         ops.append('ctrl_end')
     elif line == 'key enter':
         ops.append('enter')

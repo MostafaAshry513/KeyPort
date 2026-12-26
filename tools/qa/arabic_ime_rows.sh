@@ -481,7 +481,7 @@ RTL=$(rctail | grep -o 'rtl-cont side=rtl' | tail -1)
 # and the same shape on English lines: three carets in a fresh tab, the bar on the middle line
 fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2
 line "alpha"; line "beta"; line "gamma"
-adb shell input keycombination $CTRL 122; sleep 1
+adb shell input keycombination $CTRL $(keycode_of home); sleep 1
 calt down; sleep 1; calt down; sleep 1
 sleep 2
 LTR=$(rctail | grep -o 'rtl-cont side=ltr' | tail -1)
@@ -505,13 +505,13 @@ if tree_pick cluster.txt 8; then
   texts cl0 >/dev/null 2>&1
   [ -s "$OUT/cl0.xml" ] || CLWHY="the first dump cl0.xml was not written, so the cluster count has nothing to read"
   [ -n "$CLWHY" ] || C0=$(grep -o 'ب' "$OUT/cl0.xml" | wc -l | tr -d ' ')
-  adb shell input keycombination $CTRL 122; sleep 1   # Ctrl+Home
+  adb shell input keycombination $CTRL $(keycode_of home); sleep 1   # Ctrl+Home
   key end; sleep 1                                    # end of line 1
   key del; sleep 1; texts cl1 >/dev/null 2>&1
   [ -s "$OUT/cl1.xml" ] || CLWHY="${CLWHY:-the second dump cl1.xml was not written}"
   [ -n "$CLWHY" ] || C1=$(grep -o 'ب' "$OUT/cl1.xml" | wc -l | tr -d ' ')
   ctrl z; sleep 2                                     # undo the single-caret delete
-  adb shell input keycombination $CTRL 122; sleep 1
+  adb shell input keycombination $CTRL $(keycode_of home); sleep 1
   key end; sleep 1; calt down; sleep 1                # a second caret on line 2, same column
   key del; sleep 1; texts cl2 >/dev/null 2>&1
   [ -s "$OUT/cl2.xml" ] || CLWHY="${CLWHY:-the third dump cl2.xml was not written}"
