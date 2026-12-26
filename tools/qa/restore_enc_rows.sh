@@ -559,10 +559,28 @@ else
       # the row says so and uses Save As, and the evidence names which route produced the bytes.
       tap_editor re7 || echo "  $EDITOR_TAP_WHY" >&2; sleep 1; ctrl s; sleep 6
       SAVED=$(adb shell "ls /sdcard/Download/$BOM16 2>/dev/null" | tr -d '\r' | head -1)
-      [ -n "$SAVED" ] && adb exec-out cat "$SAVED" > "$OUT/renc16bom-cs.bin" 2>/dev/null
-      CSMARK=$(python3 -c "import sys;d=open('$OUT/renc16bom-cs.bin','rb').read() if __import__('os').path.exists('$OUT/renc16bom-cs.bin') else b'';print(d.count('ZMbom16'.encode('utf-16-le')))" 2>/dev/null)
+      # THREE STATES, NOT TWO. `[ -n "$SAVED" ] && adb exec-out cat ...` with the python's 0 made a pull that FAILED look
+      # exactly like a Ctrl+S that wrote nothing - and the row then switched to Save As and reported on that route, which is
+      # a verdict about a different command than the one it says it measured. A file that is not there is a reading and
+      # takes the Save As route; a file that is there and cannot be read abstains, because which route Ctrl+S took is then
+      # unknown and no route is honest.
+      CSWHY=""
+      if [ -n "$SAVED" ]; then
+        if ! adb exec-out cat "$SAVED" > "$OUT/renc16bom-cs.bin" 2>/dev/null; then
+          CSWHY="the file Ctrl+S wrote ($SAVED) could not be pulled back off the device, so which route to take was not established"
+        elif ! CSMARK=$(python3 -c "import sys;d=open('$OUT/renc16bom-cs.bin','rb').read() if __import__('os').path.exists('$OUT/renc16bom-cs.bin') else b'';print(d.count('ZMbom16'.encode('utf-16-le')))" 2>/dev/null); then
+          CSWHY="the marker count in $OUT/renc16bom-cs.bin could not be taken, so which route Ctrl+S took is not known"
+        fi
+      else
+        CSMARK=0
+      fi
       ROUTE="Ctrl+S"
-      if [ "${CSMARK:-0}" -lt 1 ]; then
+      if [ -n "$CSWHY" ]; then
+        # NOTHING IS SAVED ON THIS LEG: out.bin stays empty and the row below reports NO-SIGNAL with this sentence as the
+        # route, so the abstention costs no restructuring and cannot be mistaken for a save that failed.
+        rm -f "$OUT/renc16bom-out.bin"   # a copy left by an earlier run must not be measured as this one's save
+        ROUTE="unmeasured: $CSWHY"
+      elif [ "$CSMARK" -lt 1 ]; then
         ROUTE="Save As (Ctrl+S did not write: the restored tab has no access to its old file)"
         tap_editor re8 || echo "  $EDITOR_TAP_WHY" >&2; sleep 1; cshift s; sleep 5; shot r16b-saveas
         tapt r16bsa0 'renc16bom|Save as|File name' && { adb shell input keycombination $CTRL 29; sleep 1; txt "renc16bomout.txt"; sleep 1; }
