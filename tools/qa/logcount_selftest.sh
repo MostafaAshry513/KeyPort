@@ -58,6 +58,16 @@ if count_occurrences "$TMP/two.xml" 'text="a"'; then ck "occurrences count both 
 if count_occurrences "$TMP/never-written.xml" 'x'; then ck "an occurrence count on a missing dump is not a zero" "rc1" "rc0 (LC_N=$LC_N)"; else ck "an occurrence count on a missing dump is not a zero" "rc1" "rc1"; fi
 if count_occurrences "$TMP/empty.xml" 'x'; then ck "an occurrence count on an empty dump is not a zero" "rc1" "rc0"; else ck "an occurrence count on an empty dump is not a zero" "rc1" "rc1"; fi
 
+# THE EMPTY-FILE CHOICE IS MADE AT THE CALL SITE, IN WORDS. A caller whose subject can legitimately be empty says so with
+# --empty-is-zero; the default still refuses, because a dump that was never written is not a reading of zero. SABOTAGE=1's
+# count_read ignores the flag - it takes the first argument as the file - so the "never written" case below goes red there,
+# which is what shows these cases can fail.
+if count_read --empty-is-zero "$TMP/empty.xml" 'Paused'; then ck "an empty file read with --empty-is-zero is a zero" 0 "$LC_N"; else ck "an empty file read with --empty-is-zero is a zero" "rc0" "rc1: $LC_WHY"; fi
+ck "and that zero carries no reason" "" "$LC_WHY"
+if count_read --empty-is-zero "$TMP/never-written.xml" 'Paused'; then ck "a file that was never written is still not a zero, flag or not" "rc1" "rc0 (LC_N=$LC_N)"; else ck "a file that was never written is still not a zero, flag or not" "rc1" "rc1"; fi
+if count_occurrences --empty-is-zero "$TMP/empty.xml" 'x'; then ck "an occurrence count on an empty file with the flag is a zero" 0 "$LC_N"; else ck "an occurrence count on an empty file with the flag is a zero" "rc0" "rc1: $LC_WHY"; fi
+if count_read --empty-is-zero "$TMP/dump.xml" 'Paused at line 5'; then ck "the flag does not stop a real count" 1 "$LC_N"; else ck "the flag does not stop a real count" "rc0" "rc1: $LC_WHY"; fi
+
 # A DEVICE BYTE COUNT, WITH A FAKE ADB. The three failures the shell used to collapse into 0 are each a case, and the
 # success case keeps the reader from passing by refusing everything.
 mkdir -p "$TMP/bin"

@@ -68,13 +68,25 @@ logcount_capture() { # <pattern> <mark|-> ; sets LC_N and LC_WHY; returns 1 when
 #   2. it was written and is empty         -> "$f was written and is empty"
 #   3. it was written, read, no match      -> LC_N=0 with no reason: a READING, and the only one of the four that is
 #   4. the read itself failed              -> "counting ... failed (grep exit N)"
-count_read() { # <file> <pattern> ; sets LC_N and LC_WHY; returns 1 unless the read happened
-  local f=${1:-} pat=${2:-} rc=0 n
+#
+# STATE 2 IS A CHOICE THE CALL SITE MAKES, AND IT MAKES IT IN WORDS. A dump that holds nothing has no node to count; a log
+# that holds nothing has simply not said the thing yet, and a grant that did not take effect makes the capture command SUCCEED
+# and print nothing - so for those the empty file IS the reading of zero, and refusing it would turn the red the row exists to
+# produce into an abstention. The two answers are one function with an explicit flag rather than two functions with opposite
+# semantics, because the next person would pick between two names blind. The rule behind both: the tool's state decides
+# whether there was a read, and the content decides the number.
+count_read() { # [--empty-is-zero] <file> <pattern> ; sets LC_N and LC_WHY; returns 1 unless the read happened
+  local empty_zero=0 f pat rc=0 n
+  if [ "${1:-}" = "--empty-is-zero" ]; then empty_zero=1; shift; fi
+  f=${1:-}; pat=${2:-}
   LC_N=0; LC_WHY=""
   if [ -z "$pat" ]; then LC_WHY="no pattern was given, so there was nothing to count in the file"; return 1; fi
   if [ -z "$f" ]; then LC_WHY="no file was given, so there was nothing to read"; return 1; fi
   if [ ! -e "$f" ]; then LC_WHY="$f was never written, so there was nothing in it to count"; return 1; fi
-  if [ ! -s "$f" ]; then LC_WHY="$f was written and is empty, so there is no node in it to count"; return 1; fi
+  if [ ! -s "$f" ]; then
+    if [ "$empty_zero" = 1 ]; then LC_N=0; return 0; fi   # read, and it holds nothing: a reading of zero, because the caller said so
+    LC_WHY="$f was written and is empty, so there is no node in it to count"; return 1
+  fi
   n=$(grep -c -- "$pat" "$f" 2>/dev/null) || rc=$?
   case "$rc" in
     0) LC_N=$n ;;
@@ -88,14 +100,20 @@ count_read() { # <file> <pattern> ; sets LC_N and LC_WHY; returns 1 unless the r
 # THE SAME STATES FOR AN OCCURRENCE COUNT. `grep -o ... | wc -l` counts occurrences where `grep -c` counts lines, and a
 # uiautomator dump is one line - so the rows that ask "how many nodes carry this" need this form. A separate function rather
 # than a flag, because the two answers differ on the same file and a caller that wanted one and got the other would be
-# judging a number it did not ask for.
-count_occurrences() { # <file> <pattern> ; sets LC_N and LC_WHY; returns 1 unless the read happened
-  local f=${1:-} pat=${2:-} rc=0 n
+# judging a number it did not ask for. (The empty-file choice IS a flag, on both, because that decision belongs to the call
+# site: see count_read().)
+count_occurrences() { # [--empty-is-zero] <file> <pattern> ; sets LC_N and LC_WHY; returns 1 unless the read happened
+  local empty_zero=0 f pat rc=0 n
+  if [ "${1:-}" = "--empty-is-zero" ]; then empty_zero=1; shift; fi
+  f=${1:-}; pat=${2:-}
   LC_N=0; LC_WHY=""
   if [ -z "$pat" ]; then LC_WHY="no pattern was given, so there was nothing to count in the file"; return 1; fi
   if [ -z "$f" ]; then LC_WHY="no file was given, so there was nothing to read"; return 1; fi
   if [ ! -e "$f" ]; then LC_WHY="$f was never written, so there was nothing in it to count"; return 1; fi
-  if [ ! -s "$f" ]; then LC_WHY="$f was written and is empty, so there is no node in it to count"; return 1; fi
+  if [ ! -s "$f" ]; then
+    if [ "$empty_zero" = 1 ]; then LC_N=0; return 0; fi   # read, and it holds nothing: a reading of zero, because the caller said so
+    LC_WHY="$f was written and is empty, so there is no node in it to count"; return 1
+  fi
   n=$(grep -o -- "$pat" "$f" 2>/dev/null | wc -l | tr -d ' ') || rc=$?
   case "$rc" in
     0) LC_N=${n:-0} ;;
