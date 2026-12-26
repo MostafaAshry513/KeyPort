@@ -64,8 +64,20 @@ def strip_comments(text):
 
 
 def names_in(run, checkers):
+    """The checkers a run block INVOKES - not the ones it names as data.
+
+    A NAME IN A MATRIX IS NOT A CALL. qa-multi's prep job builds its dispatch groups in a python heredoc, and every row
+    script it lists there appeared to this check as a step that runs it: 'lsp_highlight_rows.sh' inside
+    `'highlight': ['lsp_highlight_rows.sh']` is a string in a dict, and the step it "sat behind" was a check two steps
+    above it that it has nothing to do with. A command word is unquoted and stands at the start of a command or after a
+    path prefix; a quoted name is data. That is the rule here, and it is the same distinction the workflow makes.
+    """
     body = strip_comments(run or '')
-    return sorted(n for n in checkers if re.search(r'\b%s\b' % re.escape(n), body))
+    out = []
+    for n in checkers:
+        if re.search(r'(?:^|[\s;&|(])(?:bash|sh|python3|python|\./)?(?:tools/qa/)?%s\b' % re.escape(n), body, re.M):
+            out.append(n)
+    return sorted(out)
 
 
 def walk(root):
@@ -202,6 +214,16 @@ def self_test():
         '        run: python3 tools/qa/check_a.py\n'
         '      - name: behind a soft check\n'
         '        run: python3 tools/qa/check_b.py\n'
+        '  data:\n'
+        '    steps:\n'
+        '      - uses: actions/checkout@v4\n'
+        '      - name: a check\n'
+        '        run: python3 tools/qa/check_a.py\n'
+        '      - name: a matrix that names a row script\n'
+        '        run: |\n'
+        '          python3 - <<\'PYM\'\n'
+        '          GROUPS = {\'g\': [\'check_b.py\']}\n'
+        '          PYM\n'
         '  always:\n'
         '    steps:\n'
         '      - uses: actions/checkout@v4\n'
@@ -217,15 +239,21 @@ def self_test():
     preparer = [r for r in rows if not r[3]]
     ok([r[2] for r in behind] == ['second check', 'third check'],
        'a check behind a check is the finding, and a check behind a checkout is not (%r)' % ([r[2] for r in behind],))
-    ok([r[2] for r in preparer] == ['first check', 'alone', 'a check that cannot fail the job', 'behind a soft check'],
+    ok([r[2] for r in preparer] == ['first check', 'alone', 'a check that cannot fail the job', 'behind a soft check', 'a check'],
        'the preparer population is the checks with a preparer above them (%r)' % ([r[2] for r in preparer],))
-    ok(len(rows) == 6, 'if: always() takes a step out of the population entirely (%d)' % len(rows))
+    ok(len(rows) == 7, 'if: always() takes a step out of the population entirely (%d)' % len(rows))
     # A STEP THAT CANNOT FAIL THE JOB CANNOT HIDE THE NEXT ONE, so the check behind a continue-on-error step is prepared,
     # not hidden. This was a false finding on qa-ledger's collector before the rule existed.
     ok('behind a soft check' in [r[2] for r in preparer],
        'a check behind a continue-on-error step is prepared, not hidden (%r)' % ([r[2] for r in preparer],))
     ok('behind a soft check' not in [r[2] for r in behind],
        'continue-on-error takes the step above out of the hiders')
+    # A NAME IN A MATRIX IS NOT A CALL: qa-multi's prep job lists every row script it dispatches inside a python dict,
+    # and the step that builds that dict runs none of them. Quoted, it is data.
+    ok('a matrix that names a row script' not in [r[2] for r in rows],
+       'a checker named as data inside a heredoc is not a step that runs it (%r)' % ([r[2] for r in rows],))
+    ok('a matrix that names a row script' not in [r[2] for r in behind],
+       'and it is not counted as hidden behind the check above it')
     ok([r[2] for r in rows].count('a tool, not a check') == 0,
        'a step that runs a tool which is not a checker is in neither population')
     ok([r[2] for r in rows].count('a comment naming tools/qa/check_b.py is not an invocation') == 0,
