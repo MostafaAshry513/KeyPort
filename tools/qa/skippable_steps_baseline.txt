@@ -4,7 +4,6 @@
 qa-control-builds.yml|prepare|dump helper self-test|it sits behind another check in the same job
 qa-control-builds.yml|prepare|git-command row predicate self-test|it sits behind another check in the same job
 qa-gate-entry.yml|entry|The entries|it sits behind another check in the same job
-qa-host.yml|host|Host checks|it sits behind another check in the same job
 qa-ledger.yml|collect|Collect every completed run's rows into the ledger|it sits behind another check in the same job
 qa-ledger.yml|guard|Manual guard against the ledger|it sits behind another check in the same job
 qa-multi.yml|prep|Every row helper a call site runs is the body the fingerprint recorded|it sits behind another check in the same job

@@ -65,6 +65,12 @@ jobs:
       # Every check, whatever the ones before it did, then one table naming each check's state. A known
       # red costs one line instead of the rest of the run.
       - name: Host checks
+        # WHATEVER THE RUNNER'S SELF-TEST DID. That step above is a CHECK - it proves the runner can carry a red check
+        # to the end and still fail the job - and this one is the suite of checks it carries. Behind it, a self-test red
+        # skipped every check in the tree and the job page said one red line: the shape that hid env_reads_check for
+        # weeks (run 51877193959) and the aggregate for a run (run 51894428011). A runner whose control failed is
+        # exactly the moment its suite's verdict is worth reading, not the moment to stop asking for it.
+        if: always()
         # THE ENTRY CHECK READS THE RUNS, SO IT NEEDS THE TOKEN WHERE IT RUNS. Without this mapping every entry is
         # refused with "no GITHUB_TOKEN or GH_TOKEN here" whatever the tree does, so the job whose whole purpose is
         # catching a stale entry cannot catch one - and its red still reads like a red about the tree. Run 48695641554
