@@ -25,6 +25,8 @@ trap 'restorewm' EXIT
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
 . "$(dirname "$0")/lib/device_select.inc.sh"   # device_select_require(): one device, or this leg measures nothing
+. "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds, not a fixed swipe
+. "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 device_select_require
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
@@ -212,7 +214,10 @@ for try in 1 2 3; do
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b "^$PROJ$"; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
   texts o$try >/dev/null 2>&1; grep -q 'fl\.py' "$OUT/o$try.xml" && break
 done
-tapt t '^ *fl\.py$'; sleep 4
+# THE FILE IS FOUND BY SCROLLING (lib/tree_pick.inc.sh), NOT BY HOPING fl.py IS ABOVE THE FOLD: on 2026-12-25 the
+# tree's dump stopped before the file the rows needed while it was on the device the whole time.
+FLTWHY=""; tree_pick fl.py 8 || FLTWHY="the tree tap never reached fl.py: $TREE_WHY"
+sleep 4
 # setup guard: fl.py must be the active tab, shown in the tab strip, with its first lines on screen
 texts fl0 >/dev/null; FT=$(dcnt "$OUT/fl0.xml" 'text="fl.py"'); FL=$(dcnt "$OUT/fl0.xml" 'line_1 = 1\|def f')
 adb shell input tap 1200 400; sleep 2      # focus the editor (this raises the keyboard)
@@ -234,7 +239,7 @@ FLOGS=$(grep -c 'scroll-reversal' "$OUT/logcat-full.txt" 2>/dev/null)
 # both write NO-SIGNAL rather than a FAIL or a PASS, so the verdict only lands on the claim the row makes:
 # the view glided, came to rest, and did not move again after it rested.
 if [ "${FI:-}" != down ] || [ "${FT:-0}" -lt 1 ] || [ "${FL:-0}" -lt 1 ]; then
-  resn GAP-FLING "setup failed: fl.py is not the active tab with its first lines on screen and the keyboard down (tab nodes ${FT:-0}, first lines ${FL:-0}, expect 1+ each; keyboard ${FI:-none}, expect down), so no verdict" 0 "fl0.xml fl0b.xml gap-fling.png"
+  resn GAP-FLING "setup failed: fl.py is not the active tab with its first lines on screen and the keyboard down (tab nodes ${FT:-0}, first lines ${FL:-0}, expect 1+ each; keyboard ${FI:-none}, expect down), so no verdict" 0 "fl0.xml fl0b.xml gap-fling.png${FLTWHY:+; $FLTWHY}"
 elif [ "$(python3 -c "print(1 if float('${MOVED:-0}')>0.02 else 0)")" != 1 ]; then
   resn GAP-FLING "the fling never moved the view: frame right after vs before is ${MOVED:-0} of sampled pixels (expect > 0.02), so nothing was exercised and this run says nothing" 0 "fl-before.raw fl-t0.raw gap-fling.png"
 else
@@ -289,7 +294,7 @@ adb shell input swipe 1400 900 1400 300 50; sleep 0.3; adb shell input swipe 140
 S4=$(settle ft-s4); shot gap-fling-twice
 LOGJ=$(grep -c 'probe scroll t=240 old=[0-9]\{4,\}' "$OUT/logcat-full.txt" 2>/dev/null)
 if [ "${FT2:-0}" -lt 1 ]; then
-  resn GAP-FLING-TWICE "fl.py is not the active tab (tab nodes $FT2, expect 1+); the setup failed, so no verdict" 0 "ft-tab.xml"
+  resn GAP-FLING-TWICE "fl.py is not the active tab (tab nodes $FT2, expect 1+); the setup failed, so no verdict" 0 "ft-tab.xml${FLTWHY:+; $FLTWHY}"
 elif [ "$(python3 -c "print(1 if float('$PEAK')>=0.05 else 0)")" != 1 ]; then
   resn GAP-FLING-TWICE "the swipes never moved the view: the largest frame difference during the glide is $PEAK of sampled pixels (expect >= 0.05). Nothing was exercised, so this run says nothing" 0 "ft-b1.raw ft-s1*.raw ft-s2*.raw ft-s3*.raw"
 elif [ "$(python3 -c "print(1 if float('$BASE')<=0.20 else 0)")" != 1 ]; then

@@ -16,6 +16,8 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 # lib/storage.inc.sh, so `command -v storage_grant` succeeds and the grant rides with every fresh() exactly as before. The
 # ANR pattern is unchanged. Runtimes either side of this commit are not comparable; no row's verdict should differ.
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
+. "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds, not a fixed swipe
+. "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -115,7 +117,12 @@ for try in 1 2 3; do
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
   texts o$try >/dev/null 2>&1; grep -q 'fl\.py' "$OUT/o$try.xml" && break
 done
-tapt t '^ *fl\.py$'; sleep 4
+# THE FILE IS FOUND BY SCROLLING (lib/tree_pick.inc.sh), NOT BY HOPING fl.py IS ABOVE THE FOLD: on 2026-12-25 the
+# tree's dump stopped before the file the rows needed while it was on the device the whole time.
+# This file writes one MANUAL row and no verdict, so there is no abstention path to add: the tap result goes into
+# the row's own evidence cell, where a reader deciding whether the gesture meant anything can see it.
+FLTAP=""; tree_pick fl.py 8 || FLTAP="; the tree tap never reached fl.py: $TREE_WHY, so nothing below was exercised"
+sleep 4
 # setup guard: fl.py must be the active tab, shown in the tab strip, with its first lines on screen
 texts fl0 >/dev/null; FT=$(grep -c 'text="fl.py"' "$OUT/fl0.xml"); FL=$(grep -c 'line_1 = 1\|def f' "$OUT/fl0.xml")
 adb shell input tap 1200 400; sleep 2      # focus the editor (this raises the keyboard)
@@ -161,7 +168,7 @@ for i,r in enumerate(rows):
     if d: last=d
 PYX
 echo "imeup in (c): $IMEC" >> "$OUT/results.md"
-echo "| FLING-PROBE | gestures b (end/top overscroll, rapid), a (thumb drag), c (ime up); reversals.txt lists direction changes | MANUAL | reversals.txt, fl-*.png, logcat-full.txt |" >> "$OUT/results.md"; row_window_close
+echo "| FLING-PROBE | gestures b (end/top overscroll, rapid), a (thumb drag), c (ime up); reversals.txt lists direction changes | MANUAL | reversals.txt, fl-*.png, logcat-full.txt$FLTAP |" >> "$OUT/results.md"; row_window_close
 restorewm
 cat "$OUT/results.md" "$OUT/reversals.txt" | head -80
 kill $LCPID 2>/dev/null
