@@ -19,6 +19,28 @@ the machine that runs it.
 THE ROW COUNT IS PRINTED WITH EVERY DURATION. A time without its population is the number that lies: the same tool on
 a bigger tree is slower for a reason that is not a regression, and the accepted line carries the row count it was
 measured at.
+
+THE CONTROL READS THE SAME FILES FROM THE SAME TREE, AND THAT IS THE 2026-12-26 FIX. The control used to be 400k rows
+of string arithmetic in memory: no file opened, no subprocess started. The emitter walks tools/qa and reads every .sh
+in the tree. So the factor between them was a factor between a CPU and a filesystem, and it moved with the mount rather
+than with the code: measured on the same tree 12cd356b, /workspace (fuse.rclone over S3) read 3.94s against main's
+3.60s, while a clean worktree of the same tree on ext4 read 3.54s against main's 3.57s - converged. A slow mount was
+redding clean code. The control now walks the same tree and reads the same .sh files, so the mount slows both numbers
+and the ratio between them stays about 1.
+
+THE FACTOR IS BIDIRECTIONAL. It used to be max(1.0, control_now/control_base): it could widen the budget and never
+tighten it, so a box faster than the one that accepted the baseline kept a budget too generous for its speed and slow
+code passed on it. A budget that can only widen is a budget that cannot fail on a quick machine.
+
+THE BASELINE IS A MEDIAN OF FIVE WITH ITS IQR. The minimum of three was the sample least contaminated by other load,
+but it is also the sample that hides a distribution: one lucky run sets the number. The median says what the emitter
+usually costs and the IQR says how much the readings moved, and the IQR is printed and recorded, so a reading that is
+mostly noise is visible as one instead of being quoted as a fact.
+
+EVERY REPORT LINE NAMES THE MOUNT IT WAS MEASURED ON. Two boxes are not two machines here, they are two filesystems:
+the same tree reads 3.5s on ext4 and 3.9s or worse on the S3-backed mount, and a report that does not name the mount
+invites a comparison between numbers taken on different ones. The seconds are recorded in the report; the JUDGMENT is
+the ratio of measured to budget, which is the only figure that means the same thing on both.
 """
 import argparse
 import os
@@ -30,62 +52,109 @@ import time
 
 FACTOR = 3.0
 BASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'emit_cost_baseline.txt')
+TREE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+RUNS = 5
 
 
-def emitters(tmpdir):
+def emitters(tmpdir, tree):
     """The emitters this ratchet covers, as (name, argv). Each writes into a temp path, never into the tree."""
-    return [('index emission', [sys.executable, 'tools/qa/doc_rows_check.py', '--scripts', 'tools/qa',
+    return [('index emission', [sys.executable, os.path.join(tree, 'tools/qa/doc_rows_check.py'),
+                                '--scripts', os.path.join(tree, 'tools/qa'),
                                 '--emit-index', os.path.join(tmpdir, 'ROW_INDEX.md')])]
 
 
-# THE CONTROL: A FIXED WORKLOAD MEASURED ON THE SAME BOX AT THE SAME MOMENT. Without it this check cannot tell slow
-# code from a slow machine, and on 2026-12-25 it could not: it redded at 3.75s against an accepted 1.25s on this box and
-# at 3.79s on a clean worktree of a commit nobody had touched. A red that fires on every box that is not the box which
-# accepted the number is a red people route around, and then the check is decoration. The control is arithmetic and
-# string work with no I/O and no subprocess, so it measures the interpreter and the CPU the emitter will also be paying
-# for; the emitter's cost is then read relative to the machine rather than as an absolute claim about it.
-CONTROL_WORK = 400000
+def tree_scripts(tree):
+    """Every .sh the emitter reads, in the same walk order, so the control and the emitter touch the same inodes."""
+    out = []
+    for d, dirs, files in os.walk(os.path.join(tree, 'tools', 'qa')):
+        dirs.sort()
+        for f in sorted(files):
+            if f.endswith('.sh'):
+                out.append(os.path.join(d, f))
+    return out
 
 
-def control_once():
+# THE CONTROL: THE SAME FILES FROM THE SAME TREE, WITH THE SAME MIXTURE OF READ AND PARSE, AND NO PART OF THE
+# EMITTER'S OWN CODE.
+# It used to be 400k rows of string arithmetic in memory - no file opened, no subprocess - while the emitter walks
+# tools/qa and reads every .sh. The two measured different things, so the factor between them was a factor between a
+# CPU and a filesystem and it moved with the mount rather than with the code: on the same tree 12cd356b, /workspace
+# (fuse.rclone over S3) read 3.94s against main's 3.60s, while a clean worktree of the same tree on ext4 read 3.54s
+# against main's 3.57s. A slow mount was redding clean code.
+# Reading the files alone is not enough either: on ext4 here, reading all 265 scripts costs 0.003s and the emission
+# costs 3.9s, so a read-only control would tighten the budget by a thousand and red every clean tree. The control
+# therefore reads every script on the tree's own mount and runs a fixed number of regex passes over the same bytes:
+# the reads move with the mount, the passes move with the interpreter, and neither moves when the emitter's code
+# changes. THAT LAST PART IS THE POINT - a control made of the emitter itself would slow down with it and the ratio
+# would stay at 1 while the tree got slower, which is the failure this ratchet exists to catch.
+CONTROL_PASSES = 200
+
+
+def control_once(tree):
     t0 = time.monotonic()
-    s = ''.join('| row %d | %d |\n' % (i, (i * 7919) % 100003) for i in range(CONTROL_WORK))
-    n = len(re.findall(r'\| (\d+) \|', s))
-    return time.monotonic() - t0, n
+    total = 0
+    for p in tree_scripts(tree):
+        try:
+            b = open(p, 'rb').read()
+        except OSError:
+            continue
+        for _ in range(CONTROL_PASSES):
+            total += len(re.findall(rb'\|[^|]*\|', b))
+    return time.monotonic() - t0, total
 
 
-def measure_control(runs=None):
-    """The minimum of RUNS control passes - the same rule as the emitter, so the two are comparable."""
+def median_iqr(xs):
+    """The median and the interquartile range, without assuming a library that may not be there.
+
+    THE MEDIAN, NOT THE MINIMUM. The minimum is the luckiest run; the median is what the emitter usually costs. The IQR
+    is printed beside it because a median with a wide IQR is a reading about the box, and a reader has to be able to see
+    that rather than infer it from one number."""
+    s = sorted(xs)
+    n = len(s)
+    if not n:
+        return None, None
+    mid = n // 2
+    med = s[mid] if n % 2 else (s[mid - 1] + s[mid]) / 2.0
+
+    def q(p):
+        if n == 1:
+            return s[0]
+        i = (n - 1) * p
+        lo = int(i)
+        hi = min(lo + 1, n - 1)
+        return s[lo] + (s[hi] - s[lo]) * (i - lo)
+
+    return med, q(0.75) - q(0.25)
+
+
+def measure_control(tree, runs=None):
+    """(median, iqr) of RUNS control passes - the same statistic as the emitter, so the two are comparable."""
     runs = RUNS if runs is None else runs
-    best = None
-    for _ in range(runs):
-        dt, _n = control_once()
-        best = dt if best is None else min(best, dt)
-    return best
+    xs = [control_once(tree)[0] for _ in range(runs)]
+    return median_iqr(xs)
 
 
 def scaled_budget(base, control_now, control_base):
-    """The accepted duration, widened by how much slower this box is than the box that accepted it.
+    """The accepted duration, scaled by how much slower or faster this box is than the box that accepted it.
 
-    NEVER TIGHTENED. A faster box does not make the budget smaller than what was accepted, because the accepted number is
-    a promise about the code made on a known machine: tightening it on a quicker box reds code nobody changed, which is
-    the same noise in the other direction. What this fixes is the case that actually happens - a loaded or slower box -
-    and it says in the line which factor it applied, so a reader can tell a regression from the weather.
-    """
+    BOTH DIRECTIONS. A slower box widens the budget; a faster box tightens it, because a budget that can only widen
+    passes slow code on a quick machine - the same noise as redding clean code, with the opposite sign and worse
+    consequences. The ratio is returned as it is measured, with no clamp: clamping is what made the old factor
+    one-sided, and a clamp at 1.0 is indistinguishable from "the box is never faster than the reference"."""
     if base is None:
         return None
-    if not control_base or control_base <= 0 or not control_now:
+    if not control_base or control_base <= 0 or not control_now or control_now <= 0:
         return base
-    return base * max(1.0, control_now / control_base)
+    return base * (control_now / control_base)
 
 
-def verdict(measured, base, factor=FACTOR):
-    """'ok' when [measured] is within [factor] of the accepted [base], 'red' when it exceeds it, 'no-baseline' when
-    nothing has been accepted for this emitter - which is a red too, because an emitter with no accepted duration is
-    an emitter nobody is watching."""
-    if base is None:
+def verdict(measured, budget, factor=FACTOR):
+    """'ok' when [measured] is within [factor] of the budget, 'red' when it exceeds it, 'no-baseline' when nothing has
+    been accepted for this emitter - which is a red too, because an emitter with no accepted duration is an emitter
+    nobody is watching."""
+    if budget is None:
         return 'no-baseline'
-    return 'red' if measured > base * factor else 'ok'
+    return 'red' if measured > budget * factor else 'ok'
 
 
 def read_base(path):
@@ -106,12 +175,40 @@ def read_base(path):
     return out
 
 
-RUNS = 3
+def mount_of(path):
+    """The mount point, filesystem type and source the tree actually lives on, as the kernel sees them.
+
+    THE LONGEST PREFIX, not the first match: /workspace is a mount of its own inside /, and a walk over /proc/mounts
+    in order would answer "/" for every path on this box. Two numbers taken on different mounts are not comparable, so
+    the line that prints a duration says which mount it belongs to."""
+    path = os.path.realpath(path)
+    best = None
+    try:
+        for line in open('/proc/mounts', errors='ignore'):
+            parts = line.split()
+            if len(parts) < 3:
+                continue
+            src, mnt, fstype = parts[0], parts[1].replace('\\040', ' '), parts[2]
+            if path == mnt or path.startswith(mnt.rstrip('/') + '/'):
+                if best is None or len(mnt) > len(best[0]):
+                    best = (mnt, fstype, src)
+    except OSError:
+        return ('?', '?', '?')
+    return best or ('?', '?', '?')
 
 
-def measure_once(argv):
+def tree_sha(tree):
+    try:
+        p = subprocess.run(['git', '-C', tree, 'rev-parse', '--short=8', 'HEAD'],
+                           capture_output=True, text=True)
+        return (p.stdout or '').strip() or '?'
+    except OSError:
+        return '?'
+
+
+def measure_once(argv, cwd):
     t0 = time.monotonic()
-    p = subprocess.run(argv, capture_output=True, text=True)
+    p = subprocess.run(argv, capture_output=True, text=True, cwd=cwd)
     dt = time.monotonic() - t0
     rows = 0
     m = re.search(r'(\d+) rows', p.stdout or '')
@@ -120,22 +217,22 @@ def measure_once(argv):
     return dt, rows, p.returncode
 
 
-def measure(argv):
-    """Run one emitter RUNS times and return (minimum seconds, rows, returncode, all three durations).
+def measure(argv, cwd, runs=None):
+    """Run one emitter RUNS times and return (median, iqr, rows, returncode, all durations).
 
-    THE MINIMUM, NOT THE MEAN OR THE LAST. This check redded on 2026-12-20 at 4.54s against an accepted 1.43s on a box
-    that had been building and running emulators for six hours, and the honest reading was "this box is loaded", not
-    "the emitter regressed". A single sample cannot tell those apart, and the cost of not telling them apart is not a
-    wasted red: it is that the person in front of it learns to route around the check, and then the check is decoration.
-    The minimum of three is the sample least contaminated by whatever else the machine was doing, so it is the closest
-    thing to the emitter's own cost that a shared box can give. The row count is read from the emitter's own line, so a
-    duration is never quoted without the population it was measured on."""
-    runs = []
+    THE MEDIAN OF FIVE, NOT THE MINIMUM OF THREE. The minimum is the least contaminated sample, but it is also a
+    single lucky run: it hides a distribution and it cannot say how noisy the reading was. Five readings with their
+    IQR say both, and the IQR is printed and recorded so a reading that is mostly noise is visible as one. The row
+    count is read from the emitter's own line, so a duration is never quoted without the population it was measured
+    on."""
+    runs = RUNS if runs is None else runs
+    xs = []
     rows = rc = 0
-    for _ in range(RUNS):
-        dt, rows, rc = measure_once(argv)
-        runs.append(dt)
-    return min(runs), rows, rc, runs
+    for _ in range(runs):
+        dt, rows, rc = measure_once(argv, cwd)
+        xs.append(dt)
+    med, iqr = median_iqr(xs)
+    return med, iqr, rows, rc, xs
 
 
 def main():
@@ -144,51 +241,61 @@ def main():
     ap.add_argument('--accept', action='store_true')
     ap.add_argument('--self-test', action='store_true')
     ap.add_argument('--base', default=BASE)
+    ap.add_argument('--tree', default=TREE, help='the tree to measure (default: this checkout)')
     a = ap.parse_args()
     if a.self_test:
         return self_test()
     if not (a.check or a.accept):
         ap.error('one of --check, --accept, --self-test is required')
+    tree = os.path.abspath(a.tree)
     base = read_base(a.base)
     bad = 0
-    lines = ['# Accepted durations for the document emitters, one per line: name <TAB> seconds <TAB> rows.',
-             '# Measured by tools/qa/emit_cost_check.py --accept on the machine that runs the host set.',
-             '# emit_cost_check.py --check reds when an emitter exceeds its accepted duration by 3x.']
+    mnt, fstype, src = mount_of(tree)
+    lines = ['# Accepted durations for the document emitters, one per line: name <TAB> seconds <TAB> rows <TAB> iqr.',
+             '# Measured by tools/qa/emit_cost_check.py --accept: the median of %d runs, with its interquartile range.'
+             % RUNS,
+             '# emit_cost_check.py --check reds when an emitter exceeds its accepted duration by 3x, after the control',
+             '# (the same files read from the same tree) scales the budget in either direction.']
     with tempfile.TemporaryDirectory() as td:
         try:
             load1, load5, load15 = os.getloadavg()
         except OSError:
             load1 = load5 = load15 = float('nan')
-        print('# box load at this measurement: %.2f %.2f %.2f (1/5/15 min); each duration is the minimum of %d runs'
-              % (load1, load5, load15, RUNS))
-        ctrl = measure_control()
+        print('# measured on %s (%s, %s) at tree %s; box load %.2f %.2f %.2f (1/5/15 min); median of %d runs, IQR shown'
+              % (mnt, fstype, src, tree_sha(tree), load1, load5, load15, RUNS))
+        ctrl, ctrl_iqr = measure_control(tree)
         ctrl_base = base.get('control')
-        scale = (max(1.0, ctrl / ctrl_base) if (ctrl_base and ctrl_base > 0 and ctrl) else 1.0)
-        print('control: %.3fs  accepted %s  factor x%.2f%s'
-              % (ctrl, ('%.3fs' % ctrl_base) if ctrl_base else 'none', scale,
+        scale = scaled_budget(1.0, ctrl, ctrl_base)
+        print('control: %.3fs (IQR %.3fs)  accepted %s  factor x%.2f%s'
+              % (ctrl, ctrl_iqr, ('%.3fs' % ctrl_base) if ctrl_base else 'none', scale,
                  '' if ctrl_base else ' - NO CONTROL ACCEPTED, so every duration below is unscaled and cannot tell slow '
                                       'code from a slow box'))
         if not ctrl_base:
             bad = 1
-        for name, argv in emitters(td):
-            dt, rows, rc, runs = measure(argv)
+        for name, argv in emitters(td, tree):
+            dt, iqr, rows, rc, runs = measure(argv, tree)
             was = base.get(name)
             budget = scaled_budget(was, ctrl, ctrl_base)
             v = verdict(dt, budget)
-            print('%-16s %6.2fs  %4d rows  accepted %s  budget %s  %s'
-                  % (name, dt, rows, ('%.2fs' % was) if was is not None else 'none',
-                     ('%.2fs' % budget) if budget is not None else 'none', v.upper()))
-            print('  samples: %s (minimum %.2fs)' % (', '.join('%.2fs' % r for r in runs), dt))
+            ratio = (dt / budget) if budget else None
+            print('%-16s %6.2fs (IQR %.2fs)  %4d rows  accepted %s  budget %s  ratio %s  %s'
+                  % (name, dt, iqr, rows, ('%.2fs' % was) if was is not None else 'none',
+                     ('%.2fs' % budget) if budget is not None else 'none',
+                     ('x%.2f' % ratio) if ratio is not None else 'none', v.upper()))
+            print('  samples: %s (median %.2fs, IQR %.2fs)'
+                  % (', '.join('%.2fs' % r for r in runs), dt, iqr))
             if v != 'ok':
                 bad = 1
                 if v == 'no-baseline':
                     print('  no accepted duration for %r: run --accept and say in the commit why' % name)
                 else:
-                    print('  %.2fs is more than %.0fx the accepted %.2fs scaled to this box (%.2fs at control x%.2f) - a'
-                          ' regression, not a slower box: the control is what says which' % (dt, FACTOR, was, budget, scale))
-            lines.append('%s\t%.2f\t%d' % (name, dt, rows))
+                    print('  %.2fs is x%.2f the budget of %.2fs (accepted %.2fs, control x%.2f on %s) - a regression,'
+                          ' not a slower mount: the control reads the same files on the same mount' %
+                          (dt, ratio, budget, was, scale, mnt))
+            lines.append('%s\t%.2f\t%d\t%.2f' % (name, dt, rows, iqr))
     if a.accept:
-        lines.append('control\t%.3f\t0' % ctrl)
+        lines.append('control\t%.3f\t0\t%.3f' % (ctrl, ctrl_iqr))
+        lines.append('# accepted on %s (%s) at tree %s' % (mnt, fstype, tree_sha(tree)))
         open(a.base, 'w').write('\n'.join(lines) + '\n')
         print('accepted: %s' % a.base)
         return 0
@@ -207,21 +314,35 @@ def self_test():
         if os.environ.get('SABOTAGE') == '1':
             return 'ok'                                   # the sabotage: everything is within the factor
         return verdict(measured, base)
+
     ck('inside the factor', 'ok', v(1.5, 1.0))
     ck('exactly at the factor', 'ok', v(3.0, 1.0))
     ck('just over the factor', 'red', v(3.1, 1.0))
     ck('the 13x that started this', 'red', v(19.84, 0.74))
     ck('an emitter nobody accepted', 'no-baseline', v(1.0, None))
     ck('the sabotage itself is caught', 'red', v(3.1, 1.0))
-    # THE SCALING, ON WORLDS WHOSE ANSWER IS KNOWN. A control that makes the box twice as slow doubles the budget; a
-    # FASTER box does not tighten it, because a faster box reding unchanged code is the same noise in the other
-    # direction. This is the sixth instance of rule 26's family: without it the red cannot be told apart from the weather.
+    # THE SCALING, ON WORLDS WHOSE ANSWER IS KNOWN. A slower box widens the budget; a FASTER box tightens it, because a
+    # budget that can only widen passes slow code on a quick machine. The third case is the one this fix exists for: a
+    # slow mount moves the control and the emitter together, so the budget does not move and clean code stays green.
     ck('a box twice as slow gets twice the budget', 2.50, round(scaled_budget(1.25, 0.80, 0.40), 2))
-    ck('a faster box keeps the accepted budget', 1.25, scaled_budget(1.25, 0.20, 0.40))
+    ck('a faster box tightens the budget', 0.625, round(scaled_budget(1.25, 0.20, 0.40), 3))
+    ck('a slow mount that moves both numbers leaves the budget alone', 1.25,
+       round(scaled_budget(1.25, 1.20, 1.20), 2))
     ck('no accepted control leaves the budget unscaled', 1.25, scaled_budget(1.25, 0.40, None))
     ck('no accepted duration has no budget', None, scaled_budget(None, 0.40, 0.40))
     ck('the scaled budget turns a 3x reading green on a 3x box', 'ok', verdict(3.0, scaled_budget(1.25, 1.20, 0.40)))
-    ck('and a reading over the factor red on the box that accepted it', 'red', verdict(3.9, scaled_budget(1.25, 0.40, 0.40)))
+    ck('and a reading over the factor red on the box that accepted it', 'red',
+       verdict(3.9, scaled_budget(1.25, 0.40, 0.40)))
+    # A SLOW MOUNT ON A CLEAN TREE IS THE FAILURE THIS FIX IS ABOUT: control and emitter both at 3x, budget scaled by
+    # the same 3x, and the tree reads green. The same reading on the mount that accepted it is a red.
+    slow_mount = scaled_budget(1.25, 1.20, 0.40)
+    ck('clean code on a slow mount is green', 'ok', verdict(3.7, slow_mount))
+    ck('the same reading on the accepting mount is red', 'red', verdict(4.0, scaled_budget(1.25, 0.40, 0.40)))
+    # THE STATISTIC ITSELF. A median of five with one outlier stays on the body of the readings, and the IQR says how
+    # wide they were; a minimum of five would have reported the outlier's opposite.
+    med, iqr = median_iqr([1.0, 2.0, 3.0, 4.0, 100.0])
+    ck('the median ignores one lucky or unlucky run', 3.0, med)
+    ck('and the IQR reports how wide the readings were', 2.0, iqr)
     bad = [n for ok, n in cases if not ok]
     for ok, n in cases:
         print('  %s %s' % ('ok  ' if ok else 'FAIL', n))
