@@ -574,8 +574,58 @@ def load_elapsed(path=None, tree=None, pid=None):
     return out
 
 
-def save_record(green, path=None, tree=None, pid=None, elapsed=None):
+def load_reds(path=None, tree=None, pid=None):
+    """The subjects recorded RED at exactly this tree and this pass, name -> the line the pass saw, or {}. Same two keys
+    as the green set and the durations: a red that does not belong to this tree and this pass describes another tree."""
+    import json
+    path = path or RECORD
+    tree = tree if tree is not None else tree_id()
+    pid = pid if pid is not None else pass_id()
+    try:
+        rec = json.load(open(path, encoding='utf-8'))
+    except Exception:
+        return {}
+    if rec.get('tree') != tree or rec.get('pass') != pid:
+        return {}
+    known = set(registry())
+    return {k: str(v) for k, v in (rec.get('red') or {}).items() if k in known}
+
+
+def first_reason(text):
+    """The one line of a red subject's output a record keeps, or 'no output' when it printed nothing.
+
+    A RECORDED RED IS A NOTE, NOT A VERDICT. The pass re-runs it; the line is here so a reader of the record - and the
+    line that says what was carried - does not have to run 240 subjects to learn which one was failing and why.
+    """
+    for line in (text or '').splitlines():
+        line = line.strip()
+        if line:
+            return line[:200]
+    return 'no output'
+
+
+SABOTAGE = os.environ.get('KP_PREPUSH_SABOTAGE') == '1'
+
+
+def tree_moved_policy():
+    """'keep' or 'discard' - what a pass does with its record when the tree it measured moved under it.
+
+    KEEP IS THE ANSWER AND DISCARD WAS THE OLD ONE. The record is keyed to the tree the pass STARTED on, so a record
+    written at tree A can never be carried at tree B: the next pass compares against the tree it starts on and refuses it
+    by name. Discarding added nothing but the loss - and it fired on every red, because a subject that leaves a fixture or
+    touches a library changes the tree id. That is the loop this function ends: ONE RED MEASURED ALL 240 SUBJECTS AGAIN.
+    KP_PREPUSH_SABOTAGE=1 returns the old answer so the self-test can show its case going red.
+    """
+    return 'discard' if SABOTAGE else 'keep'
+
+
+def save_record(green, path=None, tree=None, pid=None, elapsed=None, reds=None):
     """Write the green set for this tree and pass. Never called with a subject that did not run green here.
+
+    `reds` IS THE SUBJECTS THAT RAN AND FAILED HERE, name -> the one line of their output a record keeps. It is written
+    because a record that holds only greens throws away the one fact the next pass needs: which subject was failing. The
+    red is NOT carried - the next pass re-runs it, because a red is the thing that has to be seen again - so this is a
+    note beside the greens, and the pass says how many of each it carried.
 
     `elapsed` is how long each of those subjects took, when the caller measured it. It is recorded because the pass's own
     failure mode is a subject whose cost approaches the wall, and a number that is never written down cannot show the next
@@ -586,12 +636,18 @@ def save_record(green, path=None, tree=None, pid=None, elapsed=None):
     unknown = [k for k in green if k not in registry()]
     if unknown:
         raise ValueError('refusing to record a subject the registry does not hold: %s' % ', '.join(sorted(unknown)))
+    unknown_red = [k for k in (reds or {}) if k not in registry()]
+    if unknown_red:
+        raise ValueError('refusing to record a red subject the registry does not hold: %s'
+                         % ', '.join(sorted(unknown_red)))
     os.makedirs(os.path.dirname(path), exist_ok=True)
     rec = {'tree': tree if tree is not None else tree_id(),
            'pass': pid if pid is not None else pass_id(),
            'green': dict(green)}
     if elapsed:
         rec['elapsed'] = {k: round(float(v), 1) for k, v in elapsed.items() if k in green}
+    if reds:
+        rec['red'] = {k: str(v)[:200] for k, v in reds.items() if k not in green}
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(rec, f, indent=1, sort_keys=True)
@@ -859,6 +915,35 @@ def self_test():
     rc, out = _quiet(lambda: (_print_uncovered(many), 0)[1])
     cases.append((out.count('prepush: no self-test covers') == UNCOVERED_PRINTED and 'and 7 more' in out,
                   'the uncovered report names a sample and counts the rest, never one line per file'))
+    # A RECORDED RED DOES NOT STOP THE PASS, AND IT MUST NOT ERASE THE MEMORY OF WHAT CAME BEFORE IT. The old pass threw
+    # its record away whenever the tree moved under it, and a red subject moves it - a fixture, a touched library - so one
+    # red measured all 240 subjects again. Held end to end here, on registry names: a red is written where it happens, and
+    # the next pass skips the green that shared the record and re-runs only the red.
+    n0, n1 = derived()[0], derived()[1]
+    rec2 = os.path.join(_tf.mkdtemp(prefix='prepush-reds-'), 'record.json')
+    rc1, out1 = _quiet(lambda: summary([n0, n1], runner=lambda n: 1 if n == n1 else 0, path=rec2))
+    held_reds = load_reds(rec2, tree='self-test', pid='self-test')
+    cases.append((rc1 != 0 and held_reds == {n1: 'no output'},
+                  'a red subject is recorded beside the greens at this tree (%r)' % (held_reds,)))
+    seen2 = []
+    rc2, out2 = _quiet(lambda: summary([n0, n1], runner=lambda n: (seen2.append(n), 0)[1], path=rec2))
+    cases.append((seen2 == [n1] and 'SKIP  ' + n0 in out2,
+                  'the next pass skips the green that shared the record and re-runs only the red (%r)' % (seen2,)))
+    cases.append((tree_moved_policy() == 'keep',
+                  'a pass whose tree moved under it keeps the record, keyed to the tree it started on'))
+    # THE SWITCH, IN THE DIRECTION THAT MATTERS: with the old answer restored, the two cases above are the ones that
+    # refuse it - no red in the record, and a tree move that takes the greens with it.
+    globals()['SABOTAGE'] = True
+    try:
+        rec3 = os.path.join(_tf.mkdtemp(prefix='prepush-sab-'), 'record.json')
+        _quiet(lambda: summary([n0, n1], runner=lambda n: 1 if n == n1 else 0, path=rec3))
+        sab_reds = load_reds(rec3, tree='self-test', pid='self-test')
+        sab_policy = tree_moved_policy()
+    finally:
+        globals()['SABOTAGE'] = False
+    cases.append((sab_reds == {} and sab_policy == 'discard',
+                  'KP_PREPUSH_SABOTAGE=1 restores the old behaviour (reds dropped, record discarded), which is what the '
+                  'two cases above are shown to refuse'))
     failed = 0
     for ok, label in cases:
         print(('  ok   ' if ok else '  FAIL ') + label)
@@ -1159,9 +1244,14 @@ def summary(names=None, runner=None, path=None, wall=None):
         walk_rc = targeted_walk()
         if walk_rc != 0:
             return walk_rc
-    done = load_record(path, tree, pid) if runner is None else {}
-    elapsed = load_elapsed(path, tree, pid) if runner is None else {}
+    # A CALLER THAT NAMES A RECORD PATH GETS ONE WRITTEN, even with a fake runner: `path` is the whole statement that a
+    # record is wanted here, and without this the self-test could not show a red being recorded at all.
+    recordable = runner is None or path is not None
+    done = load_record(path, tree, pid) if recordable else {}
+    elapsed = load_elapsed(path, tree, pid) if recordable else {}
+    recorded_reds = load_reds(path, tree, pid) if recordable else {}
     green = dict(done)
+    reds_recorded = dict(recorded_reds)
     skipped = 0
     red = []
     outputs = {}
@@ -1172,6 +1262,11 @@ def summary(names=None, runner=None, path=None, wall=None):
         # bug that was not there. The record's identity is said once, here; each SKIP says only what it measured.
         print('prepush: the record holds %d green subject(s) for this exact tree (%s) and this exact pass (%s); they are '
               'skipped below and the rest run now' % (len(done), tree, pid[:12]), flush=True)
+    if recorded_reds:
+        # THE RED IS CARRIED AS A NOTE AND RE-RUN AS A SUBJECT. Saying both is the point: a pass that skipped a red would
+        # be a pass that forgot the one thing it was measuring for.
+        print('prepush: the same record holds %d red subject(s) at this tree, and they are RE-RUN rather than carried: %s'
+              % (len(recorded_reds), ', '.join(sorted(recorded_reds))), flush=True)
     elif runner is None and os.path.exists(path or RECORD):
         # A RECORD THAT DOES NOT APPLY IS SAID OUT LOUD. load_record refuses a record whose tree or pass is not this one,
         # and until 2026-12-25 it refused in silence: a pass that had recorded 149 subjects reported "0 of 182", which
@@ -1264,17 +1359,23 @@ def summary(names=None, runner=None, path=None, wall=None):
             outputs[n] = buf.getvalue()
             for line in buf.getvalue().rstrip().splitlines()[-40:]:
                 print('      ' + line, flush=True)
+            # A RED IS WRITTEN WHERE IT HAPPENS, not only at the end, so a pass killed after it keeps the fact too.
+            if not SABOTAGE:
+                reds_recorded[n] = first_reason(buf.getvalue())
+                if recordable:
+                    save_record(green, path, tree, pid, elapsed, reds_recorded)
         else:
             green[n] = time.strftime('%Y-%m-%dT%H:%M:%S')
             elapsed[n] = took
+            reds_recorded.pop(n, None)
             # COUNTED AFTER THE SUBJECT IS IN THE SET, NOT BEFORE. This line ran first, so the INCOMPLETE sentence named
             # one fewer recorded subject than the record held and one more remaining than were left: a resume that
             # under-reports what it already proved reads as a pass that lost work, and the number is the only thing the
             # reader has. The self-test's running-count case holds this.
             STATE['done'] = len(green)
-            if runner is None:
+            if recordable:
                 # WRITTEN AFTER EACH GREEN SUBJECT, because a pass that is killed by a wall keeps what it proved.
-                save_record(green, path, tree, pid, elapsed)
+                save_record(green, path, tree, pid, elapsed, reds_recorded)
     # A PASS MUST NOT DESCRIBE A TREE THAT MOVED UNDER IT. The mutation harness copies files beside their subjects, so a
     # subject that leaves a copy behind changes the tree the record is keyed to - and a record whose tree id does not
     # describe the bytes it was written on is worse than no record, because it is a skip with a provenance line that lies.
@@ -1284,12 +1385,18 @@ def summary(names=None, runner=None, path=None, wall=None):
         after = tree_id()
         if after != tree:
             print('prepush: RED - the tree changed while the pass ran: started at %s, ended at %s' % (tree, after))
-            print('prepush: the record this pass wrote is DISCARDED, because a green measured while the tree moved '
-                  'describes no tree at all')
-            try:
-                os.remove(path or RECORD)
-            except OSError:
-                pass
+            if tree_moved_policy() == 'discard':
+                print('prepush: the record this pass wrote is DISCARDED, because a green measured while the tree moved '
+                      'describes no tree at all (KP_PREPUSH_SABOTAGE=1 keeps the old answer here)')
+                try:
+                    os.remove(path or RECORD)
+                except OSError:
+                    pass
+            else:
+                print('prepush: THE RECORD IS KEPT AND STAYS KEYED TO THE TREE THE PASS STARTED ON (%s). It cannot be '
+                      'carried at %s: the next pass compares against the tree it starts on and refuses it by name, so a '
+                      'record never describes bytes it was not written on. Discarding it would only lose the greens a '
+                      'red had nothing to do with.' % (tree, after))
             return 1
     # CARRIED REDS. A subject that is red at the base as well, for the same reason, does not block a push - it is named
     # and carried. See tools/qa/prepush_carried.txt for the rule and for why a pass that refuses on ANY red is a deadlock:
@@ -1560,6 +1667,31 @@ def _main_locked(argv):
     # pass could not resume at all, and a plain pass is what a person runs. The registry is still host_all's, in host_all's
     # order, and every subject is still host_all's own entry: summary() runs each one as host_all.main(['--only', n]),
     # which is the same call the chunk below makes.
+    if '--resume' in argv:
+        # AN EXPLICIT RESUME IS A CLAIM ABOUT THE RECORD, AND IT IS CHECKED BEFORE THE PASS RUNS. A plain pass carries the
+        # record when it applies and says why when it does not; --resume says the record is supposed to be there, so a
+        # pass that cannot carry it stops instead of quietly measuring the whole set from the first subject. The message
+        # NAMES BOTH TREES: "mismatch" is the sentence that sent a reader after a bug that was not there.
+        tree_now, pid_now = tree_id(), pass_id()
+        if not load_record(None, tree_now, pid_now):
+            import json as _j
+            try:
+                _rec = _j.load(open(RECORD, encoding='utf-8'))
+            except Exception:
+                _rec = None
+            if not _rec:
+                print('prepush: REFUSED - --resume was asked for and there is no record at %s, so this pass would start '
+                      'at the first subject. Run without --resume to measure the whole set.' % RECORD)
+            else:
+                print('prepush: REFUSED - --resume was asked for and the record at %s was written for tree %s, and this '
+                      'tree is %s. %sRun without --resume to measure the whole set.'
+                      % (RECORD, str(_rec.get('tree')), tree_now,
+                         '' if _rec.get('pass') == pid_now else
+                         'The runner bytes changed too (%s then, %s here). '
+                         % (str(_rec.get('pass'))[:12], pid_now[:12])))
+            return 1
+        print('prepush: --resume: the record applies to this exact tree (%s) and pass (%s); it is carried'
+              % (tree_now, pid_now[:12]))
     print('prepush: running all %d subject(s) from host_all.CHECKS, in its order' % len(derived()))
     return summary()
 
