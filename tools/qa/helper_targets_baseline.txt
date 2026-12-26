@@ -75,3 +75,12 @@ term_applets_selftest.sh         # dev E terminal applets fixture; declares no h
 term_jobs_selftest.sh            # dev E terminal jobs fixture; declares no helper target
 term_scroll_selftest.sh          # dev E terminal scroll fixture; declares no helper target
 workflow_step_lint.py            # the workflow step linter; declares no helper target
+#
+# ADMITTED 2026-12-26, a NEW subject in the same stack, with the measurement that made the line necessary rather than
+# convenient. throttle_burst_line_selftest.sh reads a block out of completion_ime_rows.sh (PYT0..PYT_POP) and replays it
+# as ops; the block is a sequence of commands, so it holds no comparison at all. Declaring the row script was tried and
+# measured on 2026-12-26: the operator flipped all 76 comparisons in it and ran the three data mutations, and the fixture
+# stayed green on every one, because it reads that file's TEXT rather than its logic. Same shape as row_precondition and
+# kill_restore above: what it proves is exact (the burst must land on a line that is exactly "pr"), and it reds on a
+# harness whose block no longer carries the chord, the enter and the text - just not through this operator.
+throttle_burst_line_selftest.sh   # the PYT0..PYT_POP burst block; a command sequence with no comparison to flip, and the fixture reads the text, not the logic

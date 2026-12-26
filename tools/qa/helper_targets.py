@@ -453,4 +453,27 @@ TARGETS = {
     'lib_src_lines.py':             ('resolves_to', 10),
     'reader_lint.py':               ('lint', 3),
     'fixture_lint.py':              ('validate', 0),
+    # ---- FOUR SUBJECTS THAT ARRIVED WITHOUT A DECLARATION, EACH FOUND BY THE SHARD THAT WALKED ONTO IT. The rule this
+    # table states - a new checker carries its target in the same patch - was not applied to any of the four, so prepush
+    # reported each as "cannot be made to fail, and is in no baseline" on shards 7, 12, 15 and 20 of 26 of the 22-commit
+    # stack (2026-12-26). Fixed here rather than baselined: they are new subjects, and new debt gets fixed.
+    #
+    # esctap_ok() IS THE VERDICT ITSELF, read out of the row script by sed and driven on three cases. Its whole decision
+    # is `[ "$1" = yes ]` - a tap that missed is NO-SIGNAL - so inverting that one comparison turns a landed tap into
+    # nosignal and the self-test's second and third cases disagree with their expectations.
+    'esctap_verdict_selftest.sh':   ('merged_flip_rows.sh', 'esctap_ok: the missed-tap verdict the fixture extracts and drives, whose `[ "$1" = yes ]` is the decision'),
+    # THE GRANT GUARD IS ONE `if [ "$GRANT_OK" != 1 ]` AND EIGHT ABSTENTIONS BEHIND IT. Inverted, the guard emits every
+    # tree-dependent NO-SIGNAL when the grant DID land, so the case asserting an empty `got1` reds.
+    'folder_grant_guard_selftest.sh': ('folder_open_rows.sh', 'the GRANT_OK guard block the fixture extracts and drives: no grant means the eight tree rows abstain'),
+    # throttle_burst_line_selftest.sh IS NOT HERE AND IS IN THE BASELINE INSTEAD. It reads a BLOCK, not a library:
+    # PYT0..PYT_POP out of completion_ime_rows.sh, and the block is a sequence of commands with no comparison in it for
+    # the shell operator to invert. Declaring the row script does not help - the operator tried all 76 comparisons in it
+    # and the three data mutations, and every one left the fixture green, because the fixture reads that file's TEXT and
+    # not its logic. That is kind C in helper_targets_baseline.txt, where it is named and counted rather than excused by
+    # a declaration that cannot act.
+    # baseline_problem() IS THE VERDICT REPORT() RETURNS, AND IT IS ONE COMPARISON: `declared != len(base)`. Every one of
+    # the self-test's seven cases calls report(), report() calls this, so inverting it makes a fixture tree with a
+    # correctly sized baseline report RED and the case that expects rc 0 gets 1. report() itself has no invertible
+    # comparison for the operator to reach - it branches on truthiness - which is why the declaration names this one.
+    'arm_preamble_check.py':        ('baseline_problem', 7),
 }
