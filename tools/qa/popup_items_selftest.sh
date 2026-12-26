@@ -20,6 +20,14 @@ if [ "${SABOTAGE:-0}" = 1 ]; then
     [ -n "$PI_ITEMS" ] && [ "${PI_ITEMS:-0}" -ge 1 ] && [ -n "$PI_SHOWH" ] && [ "${PI_SHOWH:-0}" -gt 0 ] && return 0
     return 1; }
 fi
+# SABOTAGE=2 PUTS THE PRE-PATCH COMMIT PREDICATE BACK: before this patch the row pressed the commit key as soon as a
+# `popup-pos ... items>=1` line appeared, i.e. it never looked at the adapter's showing/sel fields. Case 5 below must then
+# go red, which is what proves the state cases can fail at all.
+if [ "${SABOTAGE:-0}" = 2 ]; then
+  eval "$(declare -f popup_commit_state | sed '1s/^popup_commit_state ()/_pcs_real ()/')"
+  popup_commit_state() { PI_STATE="sabotage: a drawn list is not the adapter's state"
+    tail -n +$(($2 + 1)) "$1" 2>/dev/null | grep -q 'popup-pos .*items=[1-9]'; }
+fi
 fail=0
 
 check() { # name want(0 accept / 1 refuse) window
@@ -55,7 +63,36 @@ check "showing with no items" 1 \
 'popup-show h=300 showing=true
 py-complete published jedi=7 snippets=0'
 
+check_state() { # name want(0 press / 1 abstain) window
+  local name=$1 want=$2 win=$3 got
+  printf '%s\n' "$win" > "$TMP/state.txt"
+  if popup_commit_state "$TMP/state.txt" 0; then got=0; else got=1; fi
+  if [ "$got" != "$want" ]; then
+    echo "FAIL: $name - commit state returned $([ "$got" = 0 ] && echo press || echo abstain), wanted $([ "$want" = 0 ] && echo press || echo abstain); PI_STATE='$PI_STATE'"
+    fail=1
+  fi
+}
+
+# 5. THE WINDOW THAT STARTED THIS: a list drawn, and the adapter saying it is not showing with nothing selected. The
+#    pre-patch row pressed Tab here (RED under SABOTAGE=2, by design).
+check_state "a drawn list the adapter is not showing, nothing selected" 1 \
+'popup-pos x=10 y=20 items=41
+popup-show h=300 showing=false inProgress=false sel=-1 thread=false count=41'
+
+# 6. the window the row is for: showing, a row selected.
+check_state "showing with the first row selected" 0 \
+'popup-pos x=10 y=20 items=7
+popup-show h=300 showing=true inProgress=false sel=0 thread=false count=7'
+
+# 7. showing, but still nothing selected - a key here commits nothing, so it is not a commit to judge.
+check_state "showing with no selection" 1 \
+'popup-show h=300 showing=true inProgress=false sel=-1 thread=false count=7'
+
+# 8. no state line at all: an absent line is not agreement.
+check_state "no state line in the window" 1 \
+'popup-pos x=10 y=20 items=7'
+
 if [ "$fail" = 0 ]; then
-  echo "popup items: a snippet pack refuses, a member window is accepted, and neither carrier alone is enough"
+  echo "popup items: a snippet pack refuses, a member window is accepted, neither carrier alone is enough, and the commit key is pressed only into a popup that reports showing with a row selected"
 fi
 exit $fail

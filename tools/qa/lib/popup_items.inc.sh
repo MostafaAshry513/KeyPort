@@ -60,3 +60,22 @@ popup_items_probe() { # logfile fromline
     && [ -n "$PI_MEMBERS" ] && [ "${PI_MEMBERS:-0}" -ge 1 ] && return 0
   return 1
 }
+
+# popup_commit_state LOGFILE FROMLINE
+#   The commit key is pressed only into a popup the app itself says is showing WITH A ROW SELECTED. On 2026-12-26 the app
+#   logged `showing=false inProgress=false sel=-1 thread=false count=41` at the moment ACCEPT-PY-COUNT pressed Tab, and a
+#   `popup-show ... showing=true` followed 150ms later: the row pressed the commit key before the thing it was testing
+#   existed and then read the `hide=` field as that key's outcome. A `popup-pos ... items>=1` line does not answer this -
+#   it says a list was drawn, which is exactly what the snippet-pack window above also does. So the last line in the window
+#   carrying the adapter's own fields decides, and its own words go into the row's evidence.
+#   Sets PI_STATE (that line's showing=/sel= pair, or "no line carrying sel=" when the window has none).
+#   Returns 0 only when it says showing=true and sel>=0.
+popup_commit_state() { # logfile fromline
+  local f=$1 from=$2 win
+  win=$(tail -n +$((from + 1)) "$f" 2>/dev/null)
+  PI_STATE=$(printf '%s\n' "$win" | grep 'sel=' | tail -1 | grep -o 'showing=[a-z]*\|sel=-\{0,1\}[0-9]*' | tr '\n' ' ')
+  PI_STATE=${PI_STATE% }
+  [ -n "$PI_STATE" ] || PI_STATE="no line carrying sel="
+  printf '%s' "$PI_STATE" | grep -q 'showing=true' && printf '%s' "$PI_STATE" | grep -Eq 'sel=[0-9]+' && return 0
+  return 1
+}

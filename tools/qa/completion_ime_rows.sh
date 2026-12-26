@@ -463,11 +463,18 @@ txt "A"; sleep 1; key period
 # is a key landing on a dismissed popup, not a commit that failed, and a row that reds on its own sleep is read as a
 # product failure by whoever sees it next. The row presses Tab when the popup is up, and when it never comes up it
 # says so instead of judging a commit it never observed.
-PYPOP=""
+# THE KEY IS PRESSED ONLY INTO A POPUP THAT SAYS IT IS UP AND HAS A ROW SELECTED. On 2026-12-26 the app logged
+# `showing=false inProgress=false sel=-1 thread=false count=41` at the moment this row pressed Tab, and a popup-show with
+# showing=true followed 150ms later: the row pressed the commit key before the thing it was testing existed, then read the
+# `hide=` field as if it were that key's outcome. A popup-pos line with items >= 1 says a list was drawn; it does not say
+# the adapter is showing one with a selection, so the state is read from the app's own fields and the row abstains naming
+# them when it cannot see them.
+PYPOP=""; PI_STATE=""
 for i in $(seq 1 12); do
-  if tail -n +$((PYW0 + 1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -q 'popup-pos .*items=[1-9]'; then PYPOP=1; break; fi
+  if popup_commit_state "$OUT/logcat-full.txt" "$PYW0"; then PYPOP=1; break; fi
   sleep 0.5
 done
+PY_UP=$PI_STATE
 shot accept-py-before
 if [ -n "$PYPOP" ]; then adb shell input keyevent 61; sleep 2; fi
 shot accept-py-after
@@ -483,7 +490,7 @@ fi
 CK=$(grep -o 'commit-key k=61.*' "$OUT/accept-py-window.txt" 2>/dev/null | tail -1)
 CKC=$(printf '%s' "$CK" | sed -n 's/.*count=\([0-9]*\).*/\1/p')
 if [ -z "$PYPOP" ]; then
-  resn ACCEPT-PY-COUNT "with the member list up, Tab commits from a list the adapter is holding (commit-key ... count=C with C > 0)" "the popup never came up within six seconds of typing A. (no popup-pos line with items >= 1 in the bounded window), so Tab was never pressed and there is no commit to judge; the same window carried $(grep -c 'py-complete' "$OUT/accept-py-window.txt" 2>/dev/null || echo 0) py-complete line(s), which is what the provider said while it was not showing"
+  resn ACCEPT-PY-COUNT "with the member list up, Tab commits from a list the adapter is holding (commit-key ... count=C with C > 0)" "the adapter never reported a popup that was showing with a row selected before Tab (the last state line said '${PY_UP:-no line carrying sel=}'), so the key was not pressed and there is no commit to judge - a key pressed into a popup that is not up reads its own absence as the product's answer. The popup never came up within six seconds of typing A. (no popup-pos line with items >= 1 in the bounded window), so Tab was never pressed and there is no commit to judge; the same window carried $(grep -c 'py-complete' "$OUT/accept-py-window.txt" 2>/dev/null || echo 0) py-complete line(s), which is what the provider said while it was not showing"
 elif [ -z "$CK" ]; then
   resn ACCEPT-PY-COUNT "with the member list up, Tab commits from a list the adapter is holding (commit-key ... count=C with C > 0)" "no commit-key line for Tab (k=61) in the bounded window, so the adapter's count cannot be read at the key - the build does not carry the commit-key instrument"
 else
@@ -527,7 +534,18 @@ for i in $(seq 1 16); do
   sleep 0.25
 done
 shot accept-py-throttle
-if [ -n "$PYT_POP" ]; then adb shell input keyevent 61; sleep 2; fi
+# THE SAME RULE ON THE THROTTLED BURST: a drawn list is not a showing popup with a selection, and the commit key is
+# pressed only when the app's own fields say it is.
+PYT_UP=""
+if [ -n "$PYT_POP" ]; then
+  PYT_OK=0
+  for i in $(seq 1 12); do
+    if popup_commit_state "$OUT/logcat-full.txt" "$PYT0"; then PYT_OK=1; break; fi
+    sleep 0.25
+  done
+  PYT_UP=$PI_STATE
+  if [ "$PYT_OK" = 1 ]; then adb shell input keyevent 61; sleep 2; else PYT_POP=""; fi
+fi
 tail -n +$((PYT0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-throttle-window.txt" 2>/dev/null || : > "$OUT/accept-py-throttle-window.txt"
 PYT_N=$(wc -l < "$OUT/accept-py-throttle-window.txt" 2>/dev/null || true); PYT_N=${PYT_N:-0}
 PYT_KP=$(grep -c 'KeyPort *:' "$OUT/accept-py-throttle-window.txt" 2>/dev/null || true); PYT_KP=${PYT_KP:-0}
@@ -556,7 +574,7 @@ elif [ -z "$PYT_THR" ]; then
   resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "the row could not make a burst in $PYT_TRY attempt(s), so there was no deferred popup to commit from"
 elif [ -z "$PYT_POP" ]; then
   res ACCEPT-PY-THROTTLE "$PYT_SUBJ" 0 "the throttle ran and no popup-pos line with items >= 1 followed it: the keystroke was dropped, which is the defect this row exists for; accept-py-throttle.png"
-  resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "the popup never came up after the throttled burst, so Tab was not pressed and there is no commit to judge"
+  resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "the adapter never reported a popup showing with a row selected after the throttled burst (the last state line said '${PYT_UP:-no line carrying sel=}'), so Tab was not pressed and there is no commit to judge - the list was drawn, and a drawn list is not a selected popup"
 else
   if [ -z "$TPUB" ]; then
     res ACCEPT-PY-THROTTLE "$PYT_SUBJ" 0 "the throttle ran and a list came up, but no publish line in the window names prefix='pr' ($OUT/accept-py-throttle-window.txt): the list that appeared was not the request this burst started (the publish line names the prefix it answered, and neither key of the burst ran one), so the keystroke may have been served by the earlier request"
