@@ -81,7 +81,8 @@ class SnippetEngineTest {
             "shell" to Snippets.shell, "sql" to Snippets.sql, "go" to Snippets.go,
             "rust" to Snippets.rust, "java" to Snippets.java, "c" to Snippets.c,
             "dockerfile" to Snippets.dockerfile, "yaml" to Snippets.yaml,
-            "toml" to Snippets.toml, "json" to Snippets.json
+            "toml" to Snippets.toml, "json" to Snippets.json,
+            "ruby" to Snippets.ruby, "html" to Snippets.html, "css" to Snippets.css, "xml" to Snippets.xml
         )
         for ((lang, pack) in packs) {
             assertTrue("$lang has a pack", pack.isNotEmpty())
@@ -109,10 +110,69 @@ class SnippetEngineTest {
             assertTrue("$file reaches a pack", Snippets.forLanguage(Snippets.languageForFile(file)).isNotEmpty())
         }
         // A language with no pack still returns nothing rather than falling back to another language's snippets:
-        // expanding `for` in a Ruby file must not insert a shell loop. (YAML used to be the example here; it has a pack
-        // of its own now, so the control is a language that still has none.)
-        assertTrue("ruby has no pack", Snippets.forLanguage("source.ruby").isEmpty())
+        // expanding `for` in a Lua file must not insert a shell loop. YAML was this control, then Ruby, and both have
+        // packs now - so the control MOVES to a language that still has none rather than being deleted, because the
+        // fallback it guards against is still possible. Lua is the honest subject: Syntax.kt maps no extension to it,
+        // because no Lua grammar ships.
+        assertTrue("lua has no pack", Snippets.forLanguage("source.lua").isEmpty())
         assertTrue("unknown extension has no pack", Snippets.forLanguage(Snippets.languageForFile("notes.zzz")).isEmpty())
+    }
+
+    /**
+     * EVERY EXTENSION THE EDITOR CAN COLOUR, AGAINST THE PACK IT RESOLVES TO.
+     *
+     * The defect this catches is not "ruby has no pack", it is "an extension the editor colours resolves to a language
+     * with no pack, and the popup opens empty without saying so" - which is how .rb, .html, .css, .xml, .pyi, .mts,
+     * .c++/.hh/.hxx/.h++/.ino, .htm, .svg, .ini/.cfg/.conf/.service and .env all sat in the tree at once.
+     *
+     * THE TABLE IS COPIED FROM Syntax.kt:29-64 AND ITS CONFIG_BY_EXT, AND THE COPY IS THE WEAKNESS: that file imports the
+     * sora and android classes, so this harness cannot compile it and cannot walk its map. A grammar added there without
+     * a line here is a hole this test will not see, so both places name the other and the list is complete as of this
+     * commit. Every extension is asserted against the language it must reach, so a pack that is present but WRONG reds
+     * here too - which a "reaches some pack" assertion would not catch.
+     *
+     * THE ONE LANGUAGE WITH NO PACK IS NAMED WITH ITS REASON, so the absence is a decision and not an oversight.
+     */
+    @Test fun everyExtensionTheEditorColoursReachesAPackOrIsNamedAsHavingNone() {
+        val expected = listOf(
+            "py" to "python", "pyw" to "python", "pyi" to "python", "pxd" to "python", "pyx" to "python",
+            "kt" to "kotlin", "kts" to "kotlin",
+            "java" to "java",
+            "js" to "javascript", "mjs" to "javascript", "cjs" to "javascript",
+            "json" to "json",
+            "xml" to "xml", "svg" to "xml",
+            "html" to "html", "htm" to "html",
+            "css" to "css",
+            "md" to "markdown", "markdown" to "markdown",
+            "c" to "c", "h" to "c",
+            "cpp" to "c", "cc" to "c", "cxx" to "c", "c++" to "c",
+            "hpp" to "c", "hh" to "c", "hxx" to "c", "h++" to "c", "ino" to "c",
+            "go" to "go", "rs" to "rust",
+            "ts" to "javascript", "mts" to "javascript", "cts" to "javascript",
+            "tsx" to "javascript", "jsx" to "javascript",
+            "yaml" to "yaml", "yml" to "yaml",
+            "toml" to "toml",
+            "sql" to "sql",
+            "dockerfile" to "dockerfile",
+            "rb" to "ruby",
+            "sh" to "shell", "bash" to "shell", "zsh" to "shell",
+            // Syntax.CONFIG_BY_EXT: files the editor colours with a grammar it has no extension entry for
+            "ini" to "toml", "cfg" to "toml", "conf" to "toml", "service" to "toml",
+            "env" to "shell"
+        )
+        // markdown is the one language with no pack, and this is why: the structure worth inserting (a contents list, a
+        // table with anchors computed from the headings) is written by commands that calculate it, and a snippet that
+        // typed a table could not produce the anchors the preview resolves against.
+        val noPack = setOf("markdown")
+        for ((ext, lang) in expected) {
+            val file = "probe.$ext"
+            assertEquals("$file is not the language the editor colours it as", lang, Snippets.languageForFile(file))
+            if (lang in noPack) {
+                assertTrue("$file is named as having no pack, so it must have none", Snippets.forLanguage(lang).isEmpty())
+            } else {
+                assertTrue("$file resolves to '$lang', which has no pack - the popup opens empty for it", Snippets.forLanguage(lang).isNotEmpty())
+            }
+        }
     }
 
     // ---- the snippet variables get the file they are expanded in ----

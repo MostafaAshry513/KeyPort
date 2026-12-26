@@ -15,7 +15,11 @@ class SnippetLanguageTest {
 
     @Test fun aTypeScriptFileIsJavascript() = assertEquals("javascript", Snippets.languageForFile("web/app.tsx"))
 
-    @Test fun anUnknownExtensionPassesThrough() = assertEquals("rb", Snippets.languageForFile("lib/notes.rb"))
+    // THE CONTROL MOVED OFF .rb WHEN RUBY GOT A PACK: an extension nothing maps still passes through, which is what this
+    // asserts, and .lua is one (Syntax.kt maps no extension to it because no Lua grammar ships).
+    @Test fun anUnknownExtensionPassesThrough() = assertEquals("lua", Snippets.languageForFile("lib/notes.lua"))
+
+    @Test fun rubyIsRuby() = assertEquals("ruby", Snippets.languageForFile("lib/notes.rb"))
 
     @Test fun theCanonicalTableOwnsItsAliases() {
         assertEquals("python", Snippets.canonicalLanguage("pyw"))
@@ -23,6 +27,6 @@ class SnippetLanguageTest {
         assertEquals("kotlin", Snippets.canonicalLanguage("kts"))
         assertEquals("javascript", Snippets.canonicalLanguage("mjs"))
         assertEquals("javascript", Snippets.canonicalLanguage("p5.ts"))
-        assertEquals("rb", Snippets.canonicalLanguage("rb"))
+        assertEquals("ruby", Snippets.canonicalLanguage("rb"))
     }
 }

@@ -672,22 +672,86 @@ object Snippets {
         s("nil", "key: null", "\"\${1:key}\": null")
     )
 
+    /**
+     * RUBY, HTML, CSS AND XML HAD A GRAMMAR, A NAME ON THE STATUS LINE AND NO PACK. `canonicalLanguage` passed anything
+     * it did not recognise straight through, so "rb" reached a `when` with no branch and got an empty list: a person in a
+     * .rb file got a completion popup with nothing in it while a person in a .py file got twelve entries, and nothing in
+     * the app said that was deliberate. The packs are the same shape as the rest: the constructs a file of that language
+     * actually starts with, each with the stop the caret should land on.
+     */
+    val ruby: List<Snippet> = listOf(
+        s("def", "method", "def \${1:name}(\${2})", "\t\$0", "end"),
+        s("class", "class", "class \${1:Name}", "\t\$0", "end"),
+        s("mod", "module", "module \${1:Name}", "\t\$0", "end"),
+        s("each", "each block", "\${1:items}.each do |\${2:item}|", "\t\$0", "end"),
+        s("do", "block", "do |\${1:x}|", "\t\$0", "end"),
+        s("req", "require", "require '\${1:lib}'\$0")
+    )
+
+    val html: List<Snippet> = listOf(
+        s("html5", "HTML5 skeleton", "<!DOCTYPE html>", "<html lang=\"\${1:en}\">", "<head>", "\t<meta charset=\"utf-8\">", "\t<title>\${2:Title}</title>", "</head>", "<body>", "\t\$0", "</body>", "</html>"),
+        s("a", "link", "<a href=\"\${1:url}\">\${2:text}</a>\$0"),
+        s("img", "image", "<img src=\"\${1:src}\" alt=\"\${2:alt}\">\$0"),
+        s("div", "div", "<div class=\"\${1:name}\">", "\t\$0", "</div>"),
+        s("ul", "list", "<ul>", "\t<li>\${1:item}</li>", "\t\$0", "</ul>"),
+        s("input", "input", "<input type=\"\${1:text}\" name=\"\${2:name}\">\$0")
+    )
+
+    val css: List<Snippet> = listOf(
+        s("rule", "rule", "\${1:selector} {", "\t\${2:property}: \${3:value};", "}"),
+        s("flex", "flex container", "display: flex;", "align-items: \${1:center};", "gap: \${2:8px};\$0"),
+        s("grid", "grid", "display: grid;", "grid-template-columns: \${1:repeat(2, 1fr)};", "gap: \${2:8px};\$0"),
+        s("media", "media query", "@media (\${1:max-width}: \${2:600px}) {", "\t\$0", "}"),
+        s("var", "custom property", "--\${1:name}: \${2:value};\$0")
+    )
+
+    val xml: List<Snippet> = listOf(
+        s("decl", "XML declaration", "<?xml version=\"1.0\" encoding=\"\${1:UTF-8}\"?>"),
+        s("el", "element", "<\${1:tag}>\${2}</\${1:tag}>\$0"),
+        s("attr", "element with an attribute", "<\${1:tag} \${2:name}=\"\${3:value}\">\${4}</\${1:tag}>\$0"),
+        s("cdata", "CDATA", "<![CDATA[\${1:text}]]>\$0"),
+        s("ns", "namespace", "xmlns:\${1:prefix}=\"\${2:uri}\"\$0")
+    )
+
+    /**
+     * THE LANGUAGE A PACK IS KEYED BY, FOR A FILE NAME, AN EXTENSION OR A SCOPE.
+     *
+     * EVERY ALIAS THE GRAMMAR TABLE CAN PRODUCE IS HERE, and that is the point: the entries this function does not
+     * recognise are passed through unchanged, so an extension the editor colours but this list forgot resolves to a
+     * language with no pack - which is silent, because the popup simply opens empty. The list was missing .pyi/.pxd/.pyx
+     * (Python), .mts/.cts (TypeScript), .c++/.hh/.hxx/.h++/.ino (C++), .htm, .svg, .ini/.cfg/.conf/.service and .env, on
+     * top of the four languages that had no pack at all. `everyLanguageTheEditorCanReportReachesAPackOrIsNamedAsHavingNone`
+     * walks Syntax.scopes() and fails if a new extension ever arrives without a pack, so this cannot silently fall behind
+     * the grammar table again.
+     */
     fun canonicalLanguage(lang: String): String {
         val l = lang.lowercase().trimStart('.').substringAfterLast('.')
         return when (l) {
-            "py", "python", "pyw" -> "python"
+            // the extensions Syntax.kt maps to source.python, not only .py
+            "py", "python", "pyw", "pyi", "pxd", "pyx" -> "python"
             "kt", "kts", "kotlin" -> "kotlin"
-            "js", "jsx", "mjs", "cjs", "javascript", "ts", "tsx", "typescript" -> "javascript"
-            "sh", "bash", "zsh", "shell" -> "shell"
+            // .mts and .cts are TypeScript, and the TypeScript pack is the JavaScript one
+            "js", "jsx", "mjs", "cjs", "javascript", "ts", "tsx", "typescript", "mts", "cts" -> "javascript"
+            // .env is coloured by the shell grammar (Syntax.CONFIG_BY_EXT)
+            "sh", "bash", "zsh", "shell", "env" -> "shell"
             "sql" -> "sql"
             "go" -> "go"
             "rs", "rust" -> "rust"
             "java" -> "java"
-            "c", "h", "cpp", "cc", "cxx", "hpp" -> "c"
+            // the whole C++ extension set takes the C pack, as it takes source.cpp
+            "c", "h", "cpp", "cc", "cxx", "hpp", "c++", "hh", "hxx", "h++", "ino" -> "c"
             "dockerfile" -> "dockerfile"
             "yml", "yaml" -> "yaml"
-            "toml" -> "toml"
+            // .ini/.cfg/.conf/.service are coloured by the TOML grammar (Syntax.CONFIG_BY_EXT)
+            "toml", "ini", "cfg", "conf", "service" -> "toml"
             "json", "jsonc" -> "json"
+            "rb", "ruby" -> "ruby"
+            // markdown has no pack (see the test that names why), but its two extensions must still name ONE language,
+            // so the absence is a decision about "markdown" rather than two ids that quietly have nothing
+            "md", "markdown" -> "markdown"
+            "html", "htm" -> "html"
+            "css" -> "css"
+            "xml", "svg" -> "xml"
             else -> l
         }
     }
@@ -706,6 +770,10 @@ object Snippets {
         "yaml" -> yaml
         "toml" -> toml
         "json" -> json
+        "ruby" -> ruby
+        "html" -> html
+        "css" -> css
+        "xml" -> xml
         else -> emptyList()
     }
 
