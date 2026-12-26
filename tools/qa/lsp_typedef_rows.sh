@@ -27,6 +27,17 @@
 
 ROWS="F14-TYPEDEF F14-TYPEDEF-CONTROL F14-TYPEDEF-ELSEWHERE"
 
+# THE FIXTURE ON DISK BEFORE A ROW JUDGES AN ANSWER ABOUT IT. Every expectation below - the class at 1:7, the instance on
+# line 7, the blank line at 5, the import that names pkg2 - is a fact about the bytes pushed at the top of this script. A
+# push that failed quietly, or a file a previous run left edited, changes the answer without changing the row: the caret
+# assertion can still pass while the file under it is not the fixture, and the cell then reports a product red about a
+# document this run never wrote. So the bytes are read back and compared, and a mismatch abstains naming the file.
+before_state() { # <expected file> <actual file> <label> -> empty when the file is the fixture, else the reason
+  cmp -s "$1" "$2" && return 0
+  printf '%s on disk is not the fixture this row asks about: expected md5 %s (%s), found %s - the fixture state is unknown, so an answer about it is not an answer about this row' \
+    "$3" "$(md5sum "$1" | cut -d' ' -f1)" "$(basename "$1")" "$( [ -s "$2" ] && md5sum "$2" | cut -d' ' -f1 || echo 'no file')"
+}
+
 selftest() {
   # A SELFTEST THAT NEEDS A DEVICE IS A SELFTEST NOBODY READS, and this leg had none at all: running it with --selftest
   # used to run the row against a device that was not there. These cases drive the leg's own readers on a capture this
@@ -49,6 +60,13 @@ selftest() {
   _case 'an empty capture reads nocapture' '[ "$(op_state typedef "$T/empty.txt")" = nocapture ]'
   _case 'the sentences tell the states apart' '[ "$(op_state_sentence nosend typedef)" != "$(op_state_sentence noanswer typedef)" ]'
   _case 'the word= and at= patterns match the real line' 'printf "%s" "$L" | grep -q "word=g " && printf "%s" "$L" | grep -q "at=1:7"'
+  printf 'class Greeter:\n    def welcome(self):\n        return 1\n' > "$T/orig.py"
+  printf 'class Greeter:\n    def welcome(self):\n        return 2\n' > "$T/edited.py"
+  cp "$T/orig.py" "$T/same.py"
+  _case 'the fixture as pushed is a known fixture state' '[ -z "$(before_state "$T/orig.py" "$T/same.py" td.py)" ]'
+  _case 'a file a run left edited is not a known fixture state' '[ -n "$(before_state "$T/orig.py" "$T/edited.py" td.py)" ]'
+  _case 'an absent file is not a known fixture state' '[ -n "$(before_state "$T/orig.py" "$T/missing.py" td.py)" ]'
+  _case 'the reason names the file it could not establish' 'printf "%s" "$(before_state "$T/orig.py" "$T/edited.py" td.py)" | grep -q "td.py on disk is not the fixture"'
   rm -rf "$T"
   echo "lsp_typedef_rows.sh selftest: $((n-bad)) passed, $bad failed"
   [ "$bad" = 0 ]
@@ -325,6 +343,17 @@ $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/tdel.py >/dev/null 2>&1
 $ADB push "$OUT/td-orig.py" $DIR/td.py >/dev/null
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/td.py >/dev/null 2>&1
+pullfile() { $ADB exec-out cat "$DIR/$1" > "$OUT/$2" 2>/dev/null; }
+pullfile td.py td-fixture.py
+pullfile tdel.py tdel-fixture.py
+FIXSTATE=$(before_state "$OUT/td-orig.py" "$OUT/td-fixture.py" td.py)$(before_state "$OUT/kp-fixture/tdel.py" "$OUT/tdel-fixture.py" tdel.py)
+if [ -n "$FIXSTATE" ]; then
+  WHY="the fixture this leg asks about was not the one on disk: ${FIXSTATE} - every position below is a fact about the pushed bytes, so an answer read here would be an answer about a document this run did not write, and nothing was measured"
+  resn F14-TYPEDEF "Ctrl+Shift+Y jumps to the type of the expression under the caret: an instance's class, in the same file" "$WHY"
+  resn F14-TYPEDEF-CONTROL "a position the server answers nothing for jumps nowhere and leaves the caret where it was" "$WHY"
+  resn F14-TYPEDEF-ELSEWHERE "a type defined in another file is named the same way in the log and in the sentence the user reads" "$WHY"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
 
 $ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 $ADB shell settings put global window_animation_scale 0; $ADB shell settings put global transition_animation_scale 0; $ADB shell settings put global animator_duration_scale 0

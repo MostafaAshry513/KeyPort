@@ -50,6 +50,17 @@ want() {   # $1 id: 0 when this run measures it
 res_sel()  { want "$1" && res "$@"; }
 resn_sel() { want "$1" && resn "$@"; }
 
+# THE FILE BEFORE THE RENAME, PROVEN AND NOT ASSUMED. Every cell below judges lib.py's bytes AFTER the rename against the
+# bytes it must hold, and a lib.py that already held them satisfies that comparison without this run writing a byte: a
+# second run in the same session, a push that failed quietly, or a build that skipped the cross-file write all read as the
+# same green. So the before bytes are compared with the fixture as pushed, and a mismatch abstains naming the file -
+# because "it was already renamed" and "the rename wrote it" are the same md5 afterwards.
+before_state() { # <expected file> <actual file> <label> -> empty when the file is the fixture, else the reason
+  cmp -s "$1" "$2" && return 0
+  printf '%s on disk is not the fixture this row renames before the rename: expected md5 %s (%s), found %s - the before state is unknown, so a matching after state cannot say the rename wrote it' \
+    "$3" "$(md5sum "$1" | cut -d' ' -f1)" "$(basename "$1")" "$( [ -s "$2" ] && md5sum "$2" | cut -d' ' -f1 || echo 'no file')"
+}
+
 selftest() {
   # A SELFTEST THAT NEEDS A DEVICE IS A SELFTEST NOBODY READS, and this leg had none at all: running it with --selftest
   # used to run the row against a device that was not there. These cases drive the leg's own readers on a capture this
@@ -105,6 +116,13 @@ FAKEADB
   _case 'run-as answering with no manifest is cold, hot dir or not' 'ADB="$T/bin/adb"; export FAKE_RUNAS=ok FAKE_MAN=no; PKG=p; hot_probe; [ "$HOTPROBE" = absent ]'
   _case 'run-as answering with a manifest is present' 'ADB="$T/bin/adb"; export FAKE_RUNAS=ok FAKE_MAN=yes; PKG=p; hot_probe; [ "$HOTPROBE" = present ]'
   _case 'run-as not answering is denied, not cold' 'ADB="$T/bin/adb"; export FAKE_RUNAS=fail FAKE_MAN=no; PKG=p; hot_probe; [ "$HOTPROBE" = denied ]'
+  printf 'def greet():\n    return "hi"\n' > "$T/orig.py"
+  printf 'def welcome():\n    return "hi"\n' > "$T/stale.py"
+  cp "$T/orig.py" "$T/same.py"
+  _case 'the fixture as pushed is a known before state' '[ -z "$(before_state "$T/orig.py" "$T/same.py" lib.py)" ]'
+  _case 'a file already holding the renamed text is not a known before state' '[ -n "$(before_state "$T/orig.py" "$T/stale.py" lib.py)" ]'
+  _case 'an absent file is not a known before state' '[ -n "$(before_state "$T/orig.py" "$T/missing.py" lib.py)" ]'
+  _case 'the reason names the file it could not establish' 'printf "%s" "$(before_state "$T/orig.py" "$T/stale.py" lib.py)" | grep -q "lib.py on disk is not the fixture"'
   rm -rf "$T"
   echo "lsp_rename_cross_rows.sh selftest: $((n-bad)) passed, $bad failed"
   [ "$bad" = 0 ]
@@ -571,6 +589,16 @@ if [ -n "$SELWHY" ]; then
 fi
 pull lib.py cx-lib-before.py; pull other.py cx-other-before.py; pull app.py cx-app-before.py
 L0=$(md5 "cx-lib-before.py"); O0=$(md5 "cx-other-before.py"); A0=$(md5 "cx-app-before.py")
+# THE BEFORE STATE IS A PRECONDITION, AND AN UNPROVEN PRECONDITION IS AN ABSTENTION, NOT A PASS (see before_state()).
+BSTATE=$(before_state "$OUT/lib-orig.py" "$OUT/cx-lib-before.py" lib.py)$(before_state "$OUT/app-orig.py" "$OUT/cx-app-before.py" app.py)
+if [ -n "$BSTATE" ]; then
+  WHY="the before state of the fixture was not established: ${BSTATE} - a lib.py that already held the renamed text satisfies the comparison below without this run writing anything, so nothing below was measured"
+  resn_sel F14-RENAME-CROSS "renaming a call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone" "$WHY"
+  resn_sel F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all" "$WHY"
+  resn_sel F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$WHY"
+  resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
 $ADB shell input keyevent 132; sleep 6                      # F2: rename (KEYCODE_F1 is 131, F2 is 132)
 # AN F2 THAT OPENED NO PROMPT IS NOT A RENAME. python_lsp_rows.sh reads the same prompt for PY4 ("Rename to"), and this
 # row types into whatever is up if the prompt never appeared - which is how run 50639765807 put a new name into line 1.
@@ -681,6 +709,14 @@ clear_hot F14-RENAME-TAB lib.py app.py
 # The fixtures are pushed again first: the rows above renamed them.
 $ADB push "$OUT/lib-orig.py" $DIR/lib.py >/dev/null; $ADB push "$OUT/app-orig.py" $DIR/app.py >/dev/null
 $ADB push "$OUT/other-orig.py" $DIR/other.py >/dev/null
+pull lib.py tab-lib-fixture.py
+TBSTATE=$(before_state "$OUT/lib-orig.py" "$OUT/tab-lib-fixture.py" lib.py)
+if [ -n "$TBSTATE" ]; then
+  WHY="the before state of the fixture was not established: ${TBSTATE} - a tab opened on a lib.py that already held the renamed text saves the renamed text back whatever the app does, so this row's subject was never reached"
+  resn_sel F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$WHY"
+  resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
 ctrl p; sleep 2
 TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
 TP2=""; tree_pick lib.py 8 || TP2="$TREE_WHY"; sleep 5; shot f14-tab-lib-open
@@ -755,6 +791,13 @@ clear_hot F14-RENAME-TAB-CONTROL lib.py app.py
 # The other side: a tab with an unsaved edit must be SKIPPED, named, and its file left alone. Without this the row above
 # could pass on a build that overwrites every open tab whatever the user had in it.
 $ADB push "$OUT/lib-orig.py" $DIR/lib.py >/dev/null; $ADB push "$OUT/app-orig.py" $DIR/app.py >/dev/null
+pull lib.py tabc-lib-fixture.py
+TCSTATE=$(before_state "$OUT/lib-orig.py" "$OUT/tabc-lib-fixture.py" lib.py)
+if [ -n "$TCSTATE" ]; then
+  WHY="the before state of the fixture was not established: ${TCSTATE} - a lib.py that already held the renamed text keeps its bytes whatever the skip does, so this control's subject was never reached"
+  resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
 ctrl p; sleep 2
 TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
 TP4=""; tree_pick lib.py 8 || TP4="$TREE_WHY"; sleep 5; shot f14-tabc-lib-open
