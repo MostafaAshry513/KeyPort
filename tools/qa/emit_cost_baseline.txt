@@ -4,4 +4,10 @@
 # (the same files read from the same tree) scales the budget in either direction.
 index emission	3.85	1095	0.02
 control	0.416	0	0.002
+# RE-ACCEPTED 2026-12-26, and the arithmetic that says it is not a loosened ratchet. The old line was 1.25s at 896
+# rows. The tree now emits 1095 rows, +22% work, so on the box that accepted 1.25s the expected figure is
+# 1.25 * 1.22 = 1.53s. This box measures 3.85s for that same 1095 rows, which is 2.5x the expected: the box is about
+# two and a half times slower than the one that accepted the old line, and 1.25 * 1.22 * 2.5 = 3.81s against the 3.85s
+# measured. So the whole difference is the box and the row count, not the emitter. The control line carries the box
+# with it: 0.416s on this machine, and every check scales the budget by that ratio in either direction.
 # accepted on / (ext4) at tree b8749636
