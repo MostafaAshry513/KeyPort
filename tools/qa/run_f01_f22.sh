@@ -2060,7 +2060,17 @@ fi
 # never received it look the same, which is why screen-diffing is not the verdict here.
 LASTV() { texts "$1" | grep -o 'line of text [0-9]*' | sed 's/.* //' | sort -n | tail -1; }
 LB=$(status s92 | grep -oE 'Ln [0-9]+' | grep -oE '[0-9]+' | head -1)
-SC_MARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null)
+# THE LOG HAS TO BE READ BEFORE ITS SILENCE IS A VERDICT. `wc -l < ... 2>/dev/null` and the `tail ... 2>/dev/null` inside the
+# poll below both turn a capture that is missing or unreadable into "the app logged nothing", and the row then reports "the app
+# logged no Page Down" - an accusation about the app built on a log nobody read. The capture is proven readable once, here, and
+# an unreadable one abstains below instead of reaching that sentence.
+SCWHY=""
+if [ ! -s "$OUT/logcat-full.txt" ]; then
+  SCWHY="the log capture ($OUT/logcat-full.txt) is missing or empty, so the dpad key line could not be looked for"
+  SC_MARK=0
+else
+  SC_MARK=$(wc -l < "$OUT/logcat-full.txt")
+fi
 adb shell input keyevent 93; sleep 1; adb shell input keyevent 93; sleep 2
 SC_SEEN=no; SC_LINE=; SCW=0
 while [ "$SCW" -lt 10 ]; do
@@ -2072,6 +2082,8 @@ done
 shot 92b-big12-scroll; texts s92b >/dev/null; LA=$(status s92b | grep -oE 'Ln [0-9]+' | grep -oE '[0-9]+' | head -1); VA=$(LASTV s92b)
 if [ -z "${LB:-}" ] || [ -z "${LA:-}" ]; then
   resn R01B-SCROLL "12 MB file scrolls on a delivered Page Down (Ln before '${LB:-none}', after '${LA:-none}')" "no editor status line ('Ln N, Col M') in s92.xml or s92b.xml, so the move cannot be read on this screen; the key was $([ "$SC_SEEN" = yes ] && echo delivered || echo not delivered)"
+elif [ -n "$SCWHY" ]; then
+  resn R01B-SCROLL "12 MB file scrolls on a delivered Page Down (Ln ${LB:-none} -> ${LA:-none})" "$SCWHY; the two Page Downs were sent, but whether the app received them was not measured"
 elif [ "$SC_SEEN" != yes ]; then
   resn R01B-SCROLL "12 MB file scrolls on a delivered Page Down (Ln $LB -> $LA)" "the app logged no Page Down in the 10s after the press - no 'dpad-key code=93 action=0' line after the mark - so nothing in this run says the tab received a scroll key; Ln read $LB before and $LA after, and that difference is not attributed to the key"
 elif [ "$LA" -gt "$LB" ]; then
