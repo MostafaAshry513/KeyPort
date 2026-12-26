@@ -7,6 +7,8 @@ APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
+. "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds, not a fixed swipe
+. "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 # THE COLD START IS THE LIBRARY'S NOW (kp-197). Canonical shape: one-second clear pause, storage_grant, thirty dumps with
 # the ANR dialog dismissed through tapt 'Wait|Close app|OK', a one-second settle. The library adds the 'Welcome' panel as a
@@ -102,7 +104,13 @@ done
 mark() { adb shell log -p i -t KeyPort "compdbg: MARK $1"; }
 type_adot() { adb shell input keycombination $CTRL 123; sleep 1; key enter; adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; }  # capital A (Shift+A): sp.py defines class A; lowercase a is undefined and jedi returns zero items (QA)
 
-tapt t '^ *sp.py$'; sleep 4
+# THE FILE IS FOUND BY SCROLLING (lib/tree_pick.inc.sh), NOT BY HOPING sp.py IS ABOVE THE FOLD: on 2026-12-25 the
+# tree's dump stopped before the file while it was on the device the whole time. Every row below types into the editor
+# and reads a popup, so a missed tap would have written three FAILs about a blank document - res() has no third state,
+# which is why the path is resm() here, the emitter this file already defines for a row that is not an assertion.
+IMEWHY=""; tree_pick sp.py 8 || IMEWHY="the tree tap never reached sp.py: $TREE_WHY, so no document was open and no key was typed"
+sleep 4
+if [ -z "$IMEWHY" ]; then
 
 mark HEALTHY-IMEUP
 adb shell input tap 400 600; sleep 2; IME0=$(adb shell dumpsys input_method | grep -q 'mInputShown=true' && echo yes || echo no)
@@ -118,6 +126,11 @@ mark POST-SETTINGS
 palcmd "Settings: Open Settings"; sleep 3; adb shell input keyevent 111; sleep 3
 type_adot; sleep 4; shot dbg-settings; S3=$(status ds3)
 res DBG-POST-SETTINGS "Settings -> Esc -> A. typed -> popup? (status '$S3'; judge dbg-settings.png + compdbg logcat between MARK POST-SETTINGS and MARK END - expected fail on this instrumented build)" 2 "see dbg-settings.png"
+else
+  resm DBG-IMEUP "no Settings: fresh start, tap -> IME up, A. typed -> popup?" 0 "not measured: $IMEWHY"
+  resm DBG-TOGGLE "no Settings: BACK hides IME, tap shows it again, A. typed -> popup?" 0 "not measured: $IMEWHY"
+  resm DBG-POST-SETTINGS "Settings -> Esc -> A. typed -> popup?" 0 "not measured: $IMEWHY"
+fi
 
 mark END
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"

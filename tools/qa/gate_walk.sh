@@ -39,6 +39,8 @@ adb() {
 
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/device_select.inc.sh"   # device_select_require(): one device, or this leg measures nothing
+. "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds, not a fixed swipe
+. "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 device_select_require
 . "$(dirname "$0")/lib/welcome.sh"  # the one copy of the "is this still the start document" guard
 anr_suppress "$OUT" setup || true
@@ -178,7 +180,13 @@ for try in 1 2 3; do
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
   texts o$try >/dev/null 2>&1; grep -q 'gate\.py' "$OUT/o$try.xml" && break
 done
-tapt t '^ *gate\.py$'; sleep 4
+# THE FILE IS FOUND BY SCROLLING (lib/tree_pick.inc.sh), NOT BY HOPING gate.py IS ABOVE THE FOLD: on 2026-12-25 the
+# tree's dump stopped before the file the rows needed while it was on the device the whole time. A miss here is not a
+# quiet no-op - W05 and W06 read the editor - so the two rows that depend on this open say NO-SIGNAL with the reason
+# instead of judging a blank screen, which is what the bare tap left them doing.
+GWWHY=""; tree_pick gate.py 8 || GWWHY="the tree tap never reached gate.py: $TREE_WHY, so no document was open and the two rows that read the editor were not measured"
+sleep 4
+if [ -z "$GWWHY" ]; then
 adb shell input tap 1200 400; sleep 1; txt "x"; ctrl s; sleep 2; hide; SG=$(status e1)
 frame W05-file-edit W05 "gate.py opens from the tree, a keystroke reaches the editor and Ctrl+S saves it (status '$SG')"
 W5T=$(nodes e1 "${CLOSEB}gate.py\""); adb exec-out cat /sdcard/Documents/kpproj/gate.py > "$OUT/dev-gate5.py" 2>/dev/null; W5X=$(grep -c 'x' "$OUT/dev-gate5.py"); W5L=$(wc -l < "$OUT/dev-gate5.py" | tr -d ' ')
@@ -187,6 +195,10 @@ adb shell input keycombination $CTRL 73; sleep 2; texts w6 >/dev/null; frame W06
 W6C=$(nodes w6 'text="def gate()'); W6S=$(nodes w6 'Ln [0-9]*, Col')
 adb shell input keycombination $CTRL 73; sleep 2; texts w6b >/dev/null; W6U=$(nodes w6b 'text="def gate()')
 res W06-NODES "split gives two panes that both draw the file (editor nodes with the file text $W6C, expect 2), a status line in the focused pane ($W6S, expect 1+); Ctrl+backslash again merges them back (editor nodes $W6U, expect 1)" $([ "$W6C" = 2 ] && [ "$W6S" -ge 1 ] && [ "$W6U" = 1 ] && echo 1 || echo 0) "w6.xml w6b.xml W06-split.png"
+else
+  resn W05-NODES "gate.py opens from the tree, a keystroke reaches the editor and Ctrl+S saves it" 0 "not measured: $GWWHY"
+  resn W06-NODES "Ctrl+backslash splits into two panes that both draw the file, and again merges them back" 0 "not measured: $GWWHY"
+fi
 cshift p; sleep 1; txt "Open Settings"; sleep 1; key enter; sleep 3; texts w7 >/dev/null; frame W07-settings W07 "the Settings screen (palette: Open Settings) opens over the window and every section (Appearance, Editor, ...) is readable"
 W7C=$(nodes w7 'content-desc="Close settings"'); W7A=$(nodes w7 'text="Appearance"'); W7E=$(nodes w7 'text="Editor"'); W7O=$(offscreen w7)
 res W07-NODES "the Settings screen is open (Close settings nodes $W7C, expect 1), the section titles Appearance ($W7A) and Editor ($W7E) are drawn (expect 1+ each), no text runs off the window ($W7O, expect 0)" $([ "$W7C" = 1 ] && [ "$W7A" -ge 1 ] && [ "$W7E" -ge 1 ] && [ "$W7O" = 0 ] && echo 1 || echo 0) "w7.xml W07-settings.png"
