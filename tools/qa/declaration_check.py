@@ -44,7 +44,10 @@ import step_map  # noqa: E402
 # which is the failure a bare name list would have invited. The date is the review, not the expiry of the finding: past
 # it the entry stops covering the cell and the red returns, so the exception has to be looked at rather than inherited.
 CLAUSE_ONLY_ALLOWANCE = {
-    'R07': (8, '2027-01-10'),
+    # R07 WRITES NINE CLAUSES SINCE THE TWO-CARET ARROW ROW WAS SPLIT OUT OF IT: the ninth is AR-ARROW-OFFSET-MC,
+    # which measures the arrow with two carets live and the status line reporting the caret Add Cursor made primary.
+    # The count moves with the cell, in the same patch that added the clause.
+    'R07': (9, '2027-01-10'),
     'R09': (14, '2027-01-10'),
     'R14': (8, '2027-01-10'),
     'R18': (8, '2027-01-10'),
@@ -163,16 +166,29 @@ def self_test():
     case('a cell with clauses and no population is a red, and it names the count it found',
          any('declares no id list' in x for x in reader_problems('F04', 'a clause [F04-FIND]')[0]),
          reader_problems('F04', 'a clause [F04-FIND]'))
-    eight = ('a [GT5]; b [HF4]; c [TXT0]; d [F06-FOCUS]; e [FO-OPEN]; f [MA08]; g [KFLOW-OPEN]; h [R16a-QUICKOPEN]')
-    case('an allowed clause-only cell at its allowed count is quiet',
-         reader_problems('R07', eight, '2026-12-20') == ([], 0),
-         reader_problems('R07', eight, '2026-12-20'))
+    # THE COUNT AND THE REVIEW DATE COME FROM THE ALLOWANCE THE CHECK READS, NOT FROM THIS FIXTURE. Hardcoding eight meant
+    # that moving R07's allowance to nine broke three cases that had nothing to do with the patch that moved it, and the
+    # next person would have met a red about a number in a test. Derived, the cases test the rule: at the count the
+    # allowance names, one above it, and one day past its review date.
+    allow_n, allow_until = CLAUSE_ONLY_ALLOWANCE['R07']
+    pool = ['GT5', 'HF4', 'TXT0', 'F06-FOCUS', 'FO-OPEN', 'MA08', 'KFLOW-OPEN', 'R16a-QUICKOPEN', 'TREE', 'F01-TYPING',
+            'KFLOW-SAVE', 'R16a-GOTO', 'F08-PALETTE', 'F04-GOTO']
+    at_allowance = '; '.join('%s [%s]' % (chr(ord('a') + i % 26), pool[i % len(pool)]) for i in range(allow_n))
+    # the extra clause names an id the same pool uses, so the only rule it can trip is the count
+    over_allowance = at_allowance + '; zz [%s]' % pool[0]
+    _y, _m, _d = (int(x) for x in allow_until.split('-'))
+    import datetime
+    _before = (datetime.date(_y, _m, _d) - datetime.timedelta(days=30)).isoformat()
+    _after = (datetime.date(_y, _m, _d) + datetime.timedelta(days=1)).isoformat()
+    case('an allowed clause-only cell at its allowed count is quiet (%d clauses, the count R07 declares)' % allow_n,
+         reader_problems('R07', at_allowance, _before) == ([], 0),
+         reader_problems('R07', at_allowance, _before))
     case('an allowed cell that grows a clause reds - the allowance names a count, not a cell',
-         any('cannot grow' in x for x in reader_problems('R07', eight + '; i [TREE]', '2026-12-20')[0]),
-         reader_problems('R07', eight + '; i [TREE]', '2026-12-20'))
-    case('an allowance past its review date stops covering the cell',
-         any('due for review' in x for x in reader_problems('R07', eight, '2027-02-01')[0]),
-         reader_problems('R07', eight, '2027-02-01'))
+         any('cannot grow' in x for x in reader_problems('R07', over_allowance, _before)[0]),
+         reader_problems('R07', over_allowance, _before))
+    case('an allowance past its review date stops covering the cell (read on %s, one day past %s)' % (_after, allow_until),
+         any('due for review' in x for x in reader_problems('R07', at_allowance, _after)[0]),
+         reader_problems('R07', at_allowance, _after))
     case('a cell with neither is quiet, because it declares nothing to disagree about',
          reader_problems('F06', 'prose only, with no ids at all') == ([], 0))
     print('declaration_check self-test: %d case(s) wrong' % fails)

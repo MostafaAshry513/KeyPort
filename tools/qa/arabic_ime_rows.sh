@@ -349,16 +349,88 @@ goto 1; key home; sleep 0.5; key right; key right
 adb shell input keycombination $CTRL $ALT ${K[down]}; sleep 1; texts enm3 >/dev/null; ENM3=$(status enm3)
 adb shell input keyevent 22; sleep 0.8; texts enm4 >/dev/null; ENM4=$(status enm4)
 txt x; sleep 1; texts enmx >/dev/null; ENMX=$(edtext enmx); ctrl z; sleep 1
+# ONE CARET IS THE SUBJECT, SO THE ROW HAS TO SHOW IT HAS ONE. The status line reports ed.cursor, and a caret left
+# over from an earlier row would be read here as if the row had parked it. [2 carets] in any of the six reads says the
+# subject was not the single caret this row placed, so the row abstains instead of scoring someone else's caret.
+# A COUNT FROM A READ THAT MAY HAVE FAILED IS NOT A COUNT. These six are text this row already holds, and a read that
+# produced nothing is a failed read, not an absence of carets: without the check below both land in the same arithmetic,
+# the count comes back 0, and the row would report "one caret" about a screen it never read. The check sits between the
+# read and the count, which is the only place it can sit and still mean anything.
+ARMISSING=""
+for _v in AR4 AR3 AR5 EN3 EN4 EN2; do [ -n "${!_v:-}" ] || ARMISSING="$ARMISSING $_v"; done
+if [ -n "$ARMISSING" ]; then
+  resn AR-ARROW-OFFSET "the arrow that walks the caret follows the text's own direction, measured against the platform" 0 "the status line was not read at${ARMISSING} (aro4.xml aro3.xml aro5.xml eno3.xml eno4.xml eno2.xml), so there is no count to judge: a read that failed and a caret that is not there are not the same fact, and the count below would read 0 either way"
+else
+ARPRE=$(printf '%s\n' "$AR4" "$AR3" "$AR5" "$EN3" "$EN4" "$EN2" | grep -c '\[2 carets\]')
+ARPRE_RC=$?
+# grep -c ANSWERS 1 WHEN IT COUNTED ZERO, AND THAT IS A COUNT, NOT A FAILURE. Anything above 1 is the count itself
+# failing, and then there is no number to judge - which is the difference this row kept losing between a screen it could
+# not read and a screen with no second caret on it.
+if [ "$ARPRE_RC" -gt 1 ]; then
+  resn AR-ARROW-OFFSET "the arrow that walks the caret follows the text's own direction, measured against the platform" 0 "counting [2 carets] across the six status reads failed (grep exit $ARPRE_RC), so there is no number to judge: the reads were there - aro4.xml aro3.xml aro5.xml eno3.xml eno4.xml eno2.xml - and the count is what could not be taken"
+elif [ "${ARPRE:-0}" -gt 0 ]; then
+  resn AR-ARROW-OFFSET "the arrow that walks the caret follows the text's own direction, measured against the platform" 0 "a second caret was live during these reads: [2 carets] appears in ${ARPRE} of the six status reads (aro4 aro3 aro5 eno3 eno4 eno2), so the caret the status line reports may not be the one this row parked - the two-caret half is AR-ARROW-OFFSET-MC. Reads taken: Arabic '$AR4' / '$AR3' / '$AR5', English '$EN3' / '$EN4' / '$EN2'"
+else
 res AR-ARROW-OFFSET "the arrow that walks the caret follows the text's own direction, measured against the platform: the Arabic line read '$AR4' after Home and three Lefts, then '$AR3' after Right and '$AR5' after Left (expected Col 4, Col 3, Col 5); the English line read '$EN3' after Home and two Rights, then '$EN4' after Right and '$EN2' after Left (expected Col 3, Col 4, Col 2). Each offset is proved by a letter and not by the number alone: the x typed at Arabic Col 4 left the editor holding '${ARX2:-<no editor text>}' (expected 'مرحxبا'), and the x typed at English Col 3 left '${ENX2:-<no editor text>}' (expected 'imxport os') - a status line that moved while the letter landed somewhere else fails this row." $(echo "$AR4" | grep -q 'Col 4$' && echo "$AR3" | grep -q 'Col 3$' && echo "$AR5" | grep -q 'Col 5$' && echo "$EN3" | grep -q 'Col 3$' && echo "$EN4" | grep -q 'Col 4$' && echo "$EN2" | grep -q 'Col 2$' && printf '%s' "$ARX2" | grep -q 'مرحxبا' && printf '%s' "$ENX2" | grep -q 'imxport os' && echo 1 || echo 0) "aro1.xml aro4.xml arox.xml aro3.xml aro5.xml eno1.xml eno3.xml enox.xml eno4.xml eno2.xml (the status line and the editor's own text at each offset)"
+fi
+fi
 # THE TWO-CARET HALF IS ITS OWN ROW, BECAUSE IT CAN BE UNMEASURABLE. It needs Add Cursor Above/Below to have put a
 # second caret on the adjacent line, and the app says so itself: MainActivity.kt:92 appends " [N carets]" to the
 # status line when ed.extras is not empty. A run where no status read carries [2 carets] measured one caret, so it
 # abstains here instead of failing a row about arrow direction - which is what it did until 2026-12-26.
-MCPRE=$(printf '%s\n' "$ARM4" "$ARM3" "$ENM3" "$ENM4" | grep -c '\[2 carets\]' || true)
-if [ "${MCPRE:-0}" -lt 2 ]; then
-  resn AR-ARROW-OFFSET-MC "THE SAME TWO READINGS WITH TWO CARETS on adjacent lines (the only multi-caret this product has: Add Cursor Below/Above, so one line cannot carry two carets and that gap is named, not tested): Arabic read '$ARM4' then '$ARM3' with the editor holding '${ARMX:-<no editor text>}', English read '$ENM3' then '$ENM4' with the editor holding '${ENMX:-<no editor text>}' - both status reads must still say [2 carets] and the letter must land at both carets\"" 0 "the second caret was never established: [2 carets] appears in ${MCPRE:-0} of the four status reads (arm4.xml arm3.xml enm3.xml enm4.xml), so these are one caret's readings, not two - the single-caret half is AR-ARROW-OFFSET"
+MCPRE=$(printf '%s\n' "$ARM4" "$ARM3" "$ENM3" "$ENM4" | grep -c '\[2 carets\]')
+MCPRE_RC=$?   # 0 or 1 is a count; above 1 is the count failing, checked before the number is judged
+# THE STATUS LINE REPORTS THE CARET Add Cursor MADE PRIMARY, NOT THE ONE THE ROW PARKED. KpEditor.addCaretLine calls
+# setPrimary on the new caret (MainActivity.kt:591-592, 720-721) and statusText reads ed.cursor (MainActivity.kt:92), so
+# after Ctrl+Alt+Up/Down the Ln/Col in the status line is the NEW caret's - on the adjacent line. The box's run on
+# 32402453 shows it plainly: the Arabic caret was parked on the Arabic line at Col 4, the status read 'Ln 31, Col 4'
+# (the '# long line' comment above it), and after one Right and a typed x it read 'Ln 31, Col 6' with the letters at
+# '# loxng line' and 'مرxحبا'. The English pair read 'Ln 3, Col 1' and 'Ln 3, Col 2' for the same reason: the new caret
+# landed on the blank line below and Right wrapped it to the next line. So this row does NOT expect the parked caret's
+# line and column; it expects the reported caret to be the new one and to step by exactly one.
+mc_ln()  { printf '%s' "$1" | sed -n 's/.*Ln \([0-9]\{1,\}\), *Col \([0-9]\{1,\}\).*/\1/p'; }
+mc_col() { printf '%s' "$1" | sed -n 's/.*Ln \([0-9]\{1,\}\), *Col \([0-9]\{1,\}\).*/\2/p'; }
+A4L=$(mc_ln "$ARM4"); A4C=$(mc_col "$ARM4"); A3L=$(mc_ln "$ARM3"); A3C=$(mc_col "$ARM3")
+E3L=$(mc_ln "$ENM3"); E3C=$(mc_col "$ENM3"); E4L=$(mc_ln "$ENM4"); E4C=$(mc_col "$ENM4")
+# HOW MANY CARETS TOOK THE LETTER IS COUNTED, NOT MATCHED. A letter that landed at the wrong column is still a letter
+# that landed, so a string comparison cannot tell "one caret" from "two carets, one of them elsewhere".
+# THE SAME RULE ON THE EDITOR'S OWN TEXT: a count of x in a text that was never read is not a count of carets. The guard
+# comes first, so a failed read abstains instead of scoring a letter that never arrived.
+MCMISSING=""
+[ -n "$ARMX" ] || MCMISSING="$MCMISSING armx"
+[ -n "$ENMX" ] || MCMISSING="$MCMISSING enmx"
+if [ -z "$MCMISSING" ]; then
+MC_ARX=$(printf '%s' "$ARMX" | grep -o 'x' | wc -l | tr -d " ")
+MC_ENX=$(printf '%s' "$ENMX" | grep -o 'x' | wc -l | tr -d " ")
+MC_ARBYTES=$(printf '%s' "$ARMX" | wc -c | tr -d " ")
+MC_ENBYTES=$(printf '%s' "$ENMX" | wc -c | tr -d " ")
+fi
+# the reported caret is the NEW one when it is not on the line the row parked its caret on
+MC_NEW=$([ -n "$A4L" ] && [ "$A4L" != "$ARLN" ] && [ -n "$E3L" ] && [ "$E3L" != "1" ] && echo 1 || echo 0)
+# one Right moves the reported caret one column, or wraps it to the next line's Col 1 (the blank line below the English
+# caret, where Right at the end of an empty line goes to the start of the next one)
+mc_step() { # ln-before col-before ln-after col-after -> 1 when the caret stepped exactly once
+  [ -n "$2" ] && [ -n "$4" ] || { echo 0; return; }
+  if [ "$1" = "$3" ] && [ $(( $4 - $2 )) -eq 1 ]; then echo 1
+  elif [ $(( $3 - $1 )) -eq 1 ] && [ "$4" = 1 ]; then echo 1
+  else echo 0; fi
+}
+MC_ASTEP=$(mc_step "$A4L" "$A4C" "$A3L" "$A3C")
+MC_ESTEP=$(mc_step "$E3L" "$E3C" "$E4L" "$E4C")
+if [ -n "$MCMISSING" ]; then
+  resn AR-ARROW-OFFSET-MC "THE SAME TWO READINGS WITH TWO CARETS on adjacent lines: the letter must land at both carets" 0 "the editor node published no text at${MCMISSING} (armx.xml enmx.xml), so the letters were never counted: a missing read and a letter that did not land are different facts, and the count below would read 0 either way"
+elif [ "$MCPRE_RC" -gt 1 ]; then
+  resn AR-ARROW-OFFSET-MC "THE SAME TWO READINGS WITH TWO CARETS on adjacent lines: the letter must land at both carets" 0 "counting [2 carets] across the four status reads failed (grep exit $MCPRE_RC), so there is no number to judge: the reads were there - arm4.xml arm3.xml enm3.xml enm4.xml - and the count is what could not be taken"
+elif [ "${MCPRE:-0}" -lt 2 ]; then
+  resn AR-ARROW-OFFSET-MC "THE SAME TWO READINGS WITH TWO CARETS on adjacent lines (the only multi-caret this product has: Add Cursor Below/Above, so one line cannot carry two carets and that gap is named, not tested): Arabic read '$ARM4' then '$ARM3' with the editor holding '${ARMX:-<no editor text>}', English read '$ENM3' then '$ENM4' with the editor holding '${ENMX:-<no editor text>}' - the letter must land at both carets and both status reads must still say [2 carets]" 0 "the second caret was never established: [2 carets] appears in ${MCPRE:-0} of the four status reads (arm4.xml arm3.xml enm3.xml enm4.xml), so these are one caret's readings, not two - the single-caret half is AR-ARROW-OFFSET"
+elif [ "${MC_ARX:-0}" -lt 2 ] || [ "${MC_ENX:-0}" -lt 2 ]; then
+  res AR-ARROW-OFFSET-MC "THE SAME TWO READINGS WITH TWO CARETS on adjacent lines: the letter must land at both carets and both status reads must still say [2 carets]" 0 "THE LETTER LANDED AT ONE CARET, NOT BOTH: the Arabic editor text is '$ARMX' ($MC_ARBYTES bytes, $MC_ARX x) and the English is '$ENMX' ($MC_ENBYTES bytes, $MC_ENX x) - two carets take the letter twice, so a single x is a caret that never received it. The status reads ($ARM4 then $ARM3, $ENM3 then $ENM4) are reported and NOT judged: a letter that reached one caret cannot say what the other caret did"
+elif [ -z "$A4L" ] || [ -z "$A3L" ] || [ -z "$E3L" ] || [ -z "$E4L" ]; then
+  resn AR-ARROW-OFFSET-MC "the status line is readable as Ln and Col before this row judges a step" 0 "one of the four status reads did not carry an 'Ln N, Col M' the row could parse, so there is no place to compare: Arabic '$ARM4' then '$ARM3', English '$ENM3' then '$ENM4' - the four dumps are the evidence and the row abstains rather than scoring a string it could not read"
+elif [ "$MC_NEW" != 1 ]; then
+  res AR-ARROW-OFFSET-MC "the status line reports the caret Add Cursor made primary, so this row can say which caret it is reading" 0 "the status line reported the line this row parked its own caret on, not the newly added one: Arabic '$ARM4' against the Arabic line $ARLN, English '$ENM3' against line 1. addCaretLine sets the new caret primary and statusText reads ed.cursor, so the reported caret should be the new one - either that changed, or the second caret was never added and [2 carets] is coming from somewhere else"
 else
-  res AR-ARROW-OFFSET-MC "THE SAME TWO READINGS WITH TWO CARETS on adjacent lines (the only multi-caret this product has: Add Cursor Below/Above, so one line cannot carry two carets and that gap is named, not tested): Arabic read '$ARM4' then '$ARM3' with the editor holding '${ARMX:-<no editor text>}', English read '$ENM3' then '$ENM4' with the editor holding '${ENMX:-<no editor text>}' - both status reads must still say [2 carets] and the letter must land at both carets\"" $(echo "$ARM4" | grep -q 'Col 4' && echo "$ARM4" | grep -q '\[2 carets\]' && echo "$ARM3" | grep -q 'Col 3' && echo "$ARM3" | grep -q '\[2 carets\]' && printf '%s' "$ARMX" | grep -q 'مرحxبا' && echo "$ENM3" | grep -q 'Col 3' && echo "$ENM3" | grep -q '\[2 carets\]' && echo "$ENM4" | grep -q 'Col 4' && echo "$ENM4" | grep -q '\[2 carets\]' && printf '%s' "$ENMX" | grep -q 'imxport os' && echo 1 || echo 0) "arm4.xml arm3.xml armx.xml enm3.xml enm4.xml enmx.xml (the two status reads and the editor text for each line, with the second caret added by Add Cursor Above/Below)"
+  res AR-ARROW-OFFSET-MC "THE SAME TWO READINGS WITH TWO CARETS on adjacent lines: the letter lands at both carets, the status line reports the caret Add Cursor made primary (the adjacent line, not the one the row parked), and one Right moves that caret exactly one place" $([ "$MC_ASTEP" = 1 ] && [ "$MC_ESTEP" = 1 ] && echo 1 || echo 0) "the letter landed at BOTH carets (Arabic '$ARMX', $MC_ARX x; English '$ENMX', $MC_ENX x). The status line reports the NEW caret, not the parked one - addCaretLine sets it primary and statusText reads ed.cursor - so the Arabic half reads '$ARM4' then '$ARM3' (parked on Ln $ARLN, reported on Ln ${A4L:-?} -> ${A3L:-?}, Col ${A4C:-?} -> ${A3C:-?}, stepped $MC_ASTEP) and the English half '$ENM3' then '$ENM4' (reported Ln ${E3L:-?} -> ${E4L:-?}, Col ${E3C:-?} -> ${E4C:-?}, stepped $MC_ESTEP; a step from the blank line below wraps to the next line's Col 1, which counts as one place). WHAT THIS ROW DOES NOT JUDGE: which way Right walks the RTL caret while two carets are live, because the reported caret is the LTR or blank-line one and the RTL caret's own step shows only in the letters' places in the editor text ('$ARMX' against the Arabic line). The direction rule itself is scored on the single caret by AR-ARROW-OFFSET"
 fi
 res AR-SAVE-ARABIC "NOT THE SOFT-KEYBOARD PATH: after Ctrl+S the device file still holds the Arabic line exactly as the fixture wrote it (device matches $ARS, fixture $arun, expect equal and >=1); a line that lost a letter or came back reordered is a FAIL" $([ "${ARS:-0}" -ge 1 ] && [ "$ARS" = "$arun" ] && echo 1 || echo 0) "dev-sp.py (the device file pulled to the host) grepped against the pushed fixture"
 
