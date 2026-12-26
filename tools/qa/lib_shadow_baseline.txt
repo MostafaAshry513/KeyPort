@@ -3,82 +3,82 @@
 # makes its line stale and reds. <file>|<symbol>|shadow|copy|<why>
 tools/qa/accept_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/accept_rows.sh|resm|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own resm(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/accept_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
-tools/qa/arabic_ime_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
-tools/qa/bar_clipboard_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/accept_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
+tools/qa/arabic_ime_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
+tools/qa/bar_clipboard_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/bigfile_rows.sh|ctrl|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own ctrl(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/bracket_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/bracket_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/breadcrumb_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/capture_features.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/capture_features.sh|resm|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own resm(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/capture_features.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
-tools/qa/caret_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
-tools/qa/close_tabs_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
-tools/qa/completion_ime_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/capture_features.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
+tools/qa/caret_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
+tools/qa/close_tabs_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
+tools/qa/completion_ime_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/debug_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/debug_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/debug_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/diff_frames.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/f13_grammar_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/f16_preview_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/f16_preview_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/f19_dumpfail_selftest.sh|tap_editor|shadow|the script sources tools/qa/lib/editor_point.inc.sh and then defines its own tap_editor(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/f19_pair_rows.sh|dismiss_welcome|shadow|the script sources tools/qa/lib/ready.inc.sh and then defines its own dismiss_welcome(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/f19_pair_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/f19_pair_rows.sh|resm|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own resm(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/f19_pair_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/f19_pair_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/files_tree_arrives_rows.sh|ctrl|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own ctrl(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/files_tree_arrives_rows.sh|txt|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own txt(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/fling_probe.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/fling_probe.sh|resm|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own resm(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/fling_probe.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/fling_probe.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/fold_mc_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/fold_mc_rows.sh|resm|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own resm(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/fold_mc_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/fold_mc_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/fold_open_probe.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/fold_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
-tools/qa/folder_open_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
-tools/qa/gap_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
-tools/qa/gate_walk.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/fold_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
+tools/qa/folder_open_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
+tools/qa/gap_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
+tools/qa/gate_walk.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/gitcmd_rows.sh|res_srv|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res_srv(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/gitcmd_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/gitcmd_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/ime_dbg.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/ime_dbg.sh|resm|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own resm(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/ime_dbg.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/ime_dbg.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/indent_sel_rows.sh|ctrl|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own ctrl(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/indent_sel_rows.sh|status|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own status(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/indent_sel_rows.sh|texts|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own texts(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/indent_sel_rows.sh|txt|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own txt(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/land_keyboard_flow.sh|ctrl|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own ctrl(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/land_keyboard_flow.sh|tapt|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own tapt(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/landscape_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
-tools/qa/lsp_highlight_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/landscape_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
+tools/qa/lsp_highlight_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/lsp_refs_rows.sh|ctrl|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own ctrl(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/lsp_rename_cross_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
-tools/qa/lsp_typedef_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
-tools/qa/md_ident_complete_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
-tools/qa/md_image_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
-tools/qa/md_link_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/lsp_rename_cross_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
+tools/qa/lsp_typedef_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
+tools/qa/md_ident_complete_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
+tools/qa/md_image_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
+tools/qa/md_link_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/md_linkcheck_rows.sh|ctrl|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own ctrl(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/md_linkcheck_rows.sh|txt|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own txt(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/md_rename_rows.sh|ctrl|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own ctrl(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/md_rename_rows.sh|txt|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own txt(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/md_snippet_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/md_snippet_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/md_task_rows.sh|ctrl|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own ctrl(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/md_task_rows.sh|tapt|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own tapt(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/md_task_rows.sh|texts|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own texts(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/md_toc_rows.sh|ctrl|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own ctrl(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/md_toc_rows.sh|txt|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own txt(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/merged_flip_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/merged_flip_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/pal_rail_rows.sh|col|shadow|the script sources tools/qa/lib/ready.inc.sh and then defines its own col(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/pal_rail_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
-tools/qa/parse_notice_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/pal_rail_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
+tools/qa/parse_notice_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/paste_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/paste_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/paste_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/persist_rows.sh|ctrl|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own ctrl(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/picker_initial_uri_probe.sh|tapt|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own tapt(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/popup_themes.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/popup_themes.sh|resm|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own resm(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/popup_themes.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
-tools/qa/problems_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/popup_themes.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
+tools/qa/problems_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/pty_resize_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/pty_resize_rows.sh|resm|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own resm(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/pty_rows.sh|ctrl|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own ctrl(), so the lib's body is dead here and a fix to it never arrives
@@ -87,21 +87,21 @@ tools/qa/pty_rows.sh|tapt|shadow|the script sources tools/qa/lib/screen.inc.sh a
 tools/qa/pty_rows.sh|texts|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own texts(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/pty_rows.sh|txt|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own txt(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/python_lsp_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/python_lsp_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/python_lsp_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/python_tools_rows.sh|ctrl|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own ctrl(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/python_tools_rows.sh|txt|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own txt(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/qa_features.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/qa_features.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/qa_touch.sh|precondition_close|shadow|the script sources tools/qa/lib/row_precondition.inc.sh and then defines its own precondition_close(), so the lib's body is dead here and a fix to it never arri
 tools/qa/qa_touch.sh|row_guard_fail|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own row_guard_fail(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/qa_touch.sh|row_post_write|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own row_post_write(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/qa_touch.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/qa_touch.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/r03_tab_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/r03_tab_rows.sh|resm|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own resm(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/r04_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/r04_rows.sh|resm|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own resm(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/r05_copy_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/r06_focus_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/r06_focus_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/r06_focus_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/r11a_hunk_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/r11a_hunk_rows.sh|res_srv|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res_srv(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/r11a_newfile_rows.sh|ctrl|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own ctrl(), so the lib's body is dead here and a fix to it never arrives
@@ -110,34 +110,34 @@ tools/qa/r11a_partial_rows.sh|ctrl|shadow|the script sources tools/qa/lib/screen
 tools/qa/r11a_partial_rows.sh|txt|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own txt(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/r12_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/r12_rows.sh|resm|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own resm(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/r12_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/r12_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/r15a_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/r15a_rows.sh|resm|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own resm(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/r15a_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/r15a_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/r16_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/r16_rows.sh|resm|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own resm(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/r16_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/r16_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/remote_open_probe.sh|ctrl|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own ctrl(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/reopen_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
-tools/qa/replace_bytes_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/reopen_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
+tools/qa/replace_bytes_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/restore_enc_rows.sh|dismiss_welcome|shadow|the script sources tools/qa/lib/ready.inc.sh and then defines its own dismiss_welcome(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/restore_enc_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/restore_enc_rows.sh|resm|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own resm(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/restore_enc_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
-tools/qa/revert_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
-tools/qa/rotate_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/restore_enc_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
+tools/qa/revert_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
+tools/qa/rotate_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/row_window_selftest.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/run_f01_f22.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/run_f01_f22.sh|resm|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own resm(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/run_f01_f22.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
-tools/qa/save_all_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/run_f01_f22.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
+tools/qa/save_all_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/split_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/split_rows.sh|resm|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own resm(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/split_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/split_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/stack_restore_rows.sh|dismiss_welcome|shadow|the script sources tools/qa/lib/ready.inc.sh and then defines its own dismiss_welcome(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/stack_restore_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/stack_restore_rows.sh|resm|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own resm(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/stack_restore_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/stack_restore_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/subfolder_back_to_root.sh|ctrl|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own ctrl(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/subfolder_back_to_root.sh|tapt|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own tapt(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/subfolder_restart_dirty.sh|ctrl|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own ctrl(), so the lib's body is dead here and a fix to it never arrives
@@ -145,8 +145,8 @@ tools/qa/subfolder_restart_dirty.sh|tapt|shadow|the script sources tools/qa/lib/
 tools/qa/subfolder_switch.sh|ctrl|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own ctrl(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/subfolder_switch.sh|dump|shadow|the script sources tools/qa/lib/dump.inc.sh and then defines its own dump(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/subfolder_switch.sh|tapt|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own tapt(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/symbol_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
-tools/qa/tablet_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/symbol_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
+tools/qa/tablet_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/term_chords_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/term_chords_rows.sh|resm|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own resm(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/term_cwd_identity.sh|ctrl|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own ctrl(), so the lib's body is dead here and a fix to it never arrives
@@ -159,7 +159,7 @@ tools/qa/term_pane_facts.sh|ctrl|shadow|the script sources tools/qa/lib/screen.i
 tools/qa/term_pane_facts.sh|tapt|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own tapt(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/term_probe_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/term_probe_rows.sh|resm|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own resm(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/term_probe_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/term_probe_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/term_text_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/terminal_exec_probe.sh|ctrl|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own ctrl(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/terminal_exec_probe.sh|tapt|shadow|the script sources tools/qa/lib/screen.inc.sh and then defines its own tapt(), so the lib's body is dead here and a fix to it never arrives
@@ -170,16 +170,16 @@ tools/qa/tree_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.s
 tools/qa/tree_rows.sh|resm|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own resm(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/ts_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/ts_rows.sh|resm|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own resm(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/ts_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/ts_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/ts_settings_popup.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/ts_settings_popup.sh|resm|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own resm(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/ts_settings_popup.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/ts_settings_popup.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/ux1_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/ux1_rows.sh|resm|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own resm(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/ux1_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/ux1_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/ux2_rows.sh|res|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own res(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/ux2_rows.sh|resm|shadow|the script sources tools/qa/lib/row_cells.inc.sh and then defines its own resm(), so the lib's body is dead here and a fix to it never arrives
-tools/qa/ux2_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix
+tools/qa/ux2_rows.sh|status|copy|the body is status()'s body from tools/qa/lib/screen.inc.sh and that lib is not sourced here, so the two drift on the first fix; adopting the lib also means rec
 tools/qa/verdict_selftest.sh|dump_last_name|shadow|the script sources tools/qa/lib/dump.inc.sh and then defines its own dump_last_name(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/verdict_selftest.sh|dump_last_ok|shadow|the script sources tools/qa/lib/dump.inc.sh and then defines its own dump_last_ok(), so the lib's body is dead here and a fix to it never arrives
 tools/qa/verdict_selftest.sh|dump_last_reason|shadow|the script sources tools/qa/lib/dump.inc.sh and then defines its own dump_last_reason(), so the lib's body is dead here and a fix to it never arrives
