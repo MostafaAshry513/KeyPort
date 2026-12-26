@@ -25,7 +25,18 @@ check() { n=$((n+1)); if [ "$2" = "$3" ]; then echo "  ok   $1"; else echo "  FA
 grep_row() { grep "^| $1 |" "$OUT/results.md" 2>/dev/null | head -1; }
 probe() { echo "Ln 1, Col 1"; }
 # the stub: records the words it was called with, and answers the boot read
-adb() { printf '%s\n' "$*" >> "$LOG"; case "$*" in *getprop\ sys.boot_completed*) printf '%s\n' "${ADB_SAYS:-1}" ;; *) : ;; esac; }
+# the stub answers what a device would, and can be told to answer like a command that cannot reach one: ADB_RC is its
+# exit status, ADB_ERR what it writes to stderr, ADB_SAYS what the boot property reads (empty = a silent shell).
+adb() {
+  printf '%s\n' "$*" >> "$LOG"
+  case "$*" in
+    *getprop\ sys.boot_completed*)
+      [ -n "${ADB_ERR:-}" ] && printf '%s\n' "$ADB_ERR" >&2
+      [ -n "${ADB_SAYS-1}" ] && printf '%s\n' "${ADB_SAYS-1}"
+      return "${ADB_RC:-0}" ;;
+    *) : ;;
+  esac
+}
 run() { # runs the two probes this file needs, on a harness that is otherwise healthy
   : > "$OUT/results.md"; : > "$LOG"
   ENV_ADB_TRIES=2 ENV_KVM_PATH="$KVMFILE" . "$HERE/lib/env_precondition.inc.sh"
@@ -57,6 +68,28 @@ check "the caller is told to stop before the app rows" "$rc" 1
 check "ENV-ADB reads MANUAL" "$(grep_row ENV-ADB | cut -d'|' -f4 | tr -d ' ')" MANUAL
 check "and the row names the exit status rather than the device's answer" yes \
       "$(grep_row ENV-ADB | grep -q 'could not be run for the boot read (exit 127)' && echo yes || echo no)"
+
+echo "a serial that names no device: adb answers, and it is not the device answering"
+# THE OTHER WAY THIS SHAPE FAILS, and the one the 127 case does not cover: adb exists and runs, and the serial in ADB
+# names nothing. Real adb writes "error: device 'X' not found" and exits 1, so the row must read as a command that could
+# not reach the device - never as a device that answered something other than 1.
+ADB="adb -s emulator-9999"; ADB_RC=1; ADB_ERR="error: device 'emulator-9999' not found"
+rc=$(run)
+unset ADB_RC ADB_ERR
+check "the caller is told to stop before the app rows" "$rc" 1
+check "ENV-ADB reads MANUAL" "$(grep_row ENV-ADB | cut -d'|' -f4 | tr -d ' ')" MANUAL
+check "and the row quotes adb's own sentence about the device it could not reach" yes \
+      "$(grep_row ENV-ADB | grep -q "error: device 'emulator-9999' not found" && echo yes || echo no)"
+check "and it does not read as the device answering something other than 1" no \
+      "$(grep_row ENV-ADB | grep -q 'answered' && echo yes || echo no)"
+
+echo "a serial that names no device and a silent answer: the read is empty, and that is said as empty"
+ADB="adb -s emulator-9999"; ADB_SAYS=""
+rc=$(run)
+unset ADB_SAYS
+check "ENV-ADB reads MANUAL" "$(grep_row ENV-ADB | cut -d'|' -f4 | tr -d ' ')" MANUAL
+check "and the row says the shell answered nothing, not that the device answered 0" yes \
+      "$(grep_row ENV-ADB | grep -q 'answered nothing' && echo yes || echo no)"
 
 echo
 if [ "$fails" = 0 ]; then echo "adb argv: $n case(s), all green${SABOTAGE:+ (SABOTAGE=$SABOTAGE)}"; exit 0; fi

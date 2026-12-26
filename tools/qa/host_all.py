@@ -403,6 +403,12 @@ CHECKS = [
     # on cbdf32f0 wrote thirteen rows as "not run" over a device that was up. The case that reads a two-word ADB is on
     # its own line so a green names the shape it measured, and SABOTAGE=1 reds it.
     ('a two-word ADB is a command and its arguments, not a program name', bash('bash tools/qa/adb_argv_selftest.sh'), {}),
+    # THE TRAP THE FIX LEAVES BEHIND: a script that decides ADB after device_select_require has decided it throws the
+    # serial away and measures whichever device adb picks, and no row can see that. Twelve scripts assign ADB above the
+    # call today (dead, the helper overwrites it) and none below it - the check names the order that breaks.
+    ('an ADB assigned after the device helper call', [PY, 'tools/qa/adb_shape_check.py'], {}),
+    ('an ADB assigned after the device helper call self-test', [PY, 'tools/qa/adb_shape_check.py', '--self-test'], {}),
+
 
     ('R03 tab assertion self-test', [PY, 'tools/qa/r03_tab_assert_test.py'], {}),
     # THE DBG1 PREDICATE IS THE WHOLE ROW, AND NOTHING RAN ITS TEST. debug_rows.sh asks one question - did the step key
