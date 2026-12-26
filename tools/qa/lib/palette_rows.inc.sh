@@ -23,8 +23,16 @@ palette_rows_count() { # logfile [mode] -> the row count from the last "palette 
     | sed -nE 's/.*rows=([0-9]+).*/\1/p'
 }
 
-palette_verdict() { # ROWS DUMPNAME MODE DUMP_OK SUBJECT_OK -> ok | fail:<sentence> | nosignal:<sentence>
-  local rows=${1:-} dump=${2:-} mode=${3:-GIT} dok=${4:-0} sok=${5:-0}
+palette_verdict() { # ROWS DUMPNAME MODE DUMP_OK SUBJECT_OK [REMOTE_OK] [REMOTE_WHY] -> ok | fail:<sentence> | nosignal:<sentence>
+  local rows=${1:-} dump=${2:-} mode=${3:-GIT} dok=${4:-0} sok=${5:-0} rok=${6:-} rwhy=${7:-}
+  # THE REMOTE COMES FIRST, because it is the reason the other states exist. The Git panel reads remoteFs.cwd and nothing else
+  # (MainActivity.kt:2674-2678), so when the server folder was never opened the palette's zero rows are a consequence of an
+  # empty directory rather than a reading of the panel - and a cell that says "rows=0" without saying that sends the next
+  # reader after the palette.
+  if [ "$rok" = "0" ]; then
+    printf 'nosignal:%s' "${rwhy:-the server folder the panel reads was never opened, so the palette had no directory behind it}"
+    return 0
+  fi
   if [ "$dok" != 1 ]; then
     printf 'nosignal:%s was not written, so neither the palette nor its row was read' "$dump"; return 0
   fi

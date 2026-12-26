@@ -260,6 +260,22 @@ line exit; sleep 2
 palcmd "Terminal: Close Terminal"; sleep 2
 tapt foc '^Welcome$' || adb shell input tap 400 500; sleep 2
 
+# THE FIXTURE HAS TO BE OPENED THE WAY THE PRODUCT OPENS A FOLDER. The Git panel reads remoteFs.cwd and nothing else
+# (MainActivity.kt:2674-2678), so a local folder never fills it: run 52011133547 read 5 PASS, 2 FAIL and 12 MANUAL on a build
+# whose panel was simply empty. RemoteFs.ensure() takes its target from the last `ssh user@host` typed in the terminal
+# (RemoteFs.kt:28) and its key from the app's own vault, so the ssh above IS the connection - this is the browse. Ctrl+Shift+R
+# opens the SFTP palette on the SFTP home, and the fixture is one row down from there.
+RFIX=/home/qa/r11a
+REMOTE_OK=0
+REMOTE_WHY="the SFTP browser never listed $RFIX (sftp0.xml after Ctrl+Shift+R, sftp1.xml after the $(basename "$RFIX")/ row), so remoteFs.cwd stayed empty and the Git panel had no directory to read"
+cshift r; sleep 5; dump sftp0; shot r11a-sftp
+if tapt sftpdir "^$(basename "$RFIX")/$"; then
+  sleep 4; dump sftp1; shot r11a-sftp-fixture
+  has "$RFIX" sftp1 && REMOTE_OK=1
+fi
+res R11A-REMOTE "the fixture is open as a server folder, which is the only way the Git panel gets a directory" "$REMOTE_OK" "sftp0.xml (the SFTP palette after Ctrl+Shift+R) and sftp1.xml (after the $(basename "$RFIX")/ row); the palette's own header names the target and the directory it shows, and $RFIX in it: $(has "$RFIX" sftp1 && echo yes || echo no); frames r11a-sftp.png r11a-sftp-fixture.png"
+key esc; sleep 1
+
 # --- open the fixture repo's file so the remote working folder is the repo the git panel reads
 CDONE=0
 # THE DEVICE FOLDER THE PICKER ASKS FOR. openfile() defaults to kpproj under Documents, and every other row script
@@ -490,7 +506,7 @@ PDOK=0; [ -s "${OUT:-}/pal0.xml" ] && PDOK=1
 P_ROWS=$(palette_rows_count "$PALLOG" GIT)
 P_FEAT="the git palette's row is a real unstaged porcelain entry for two.txt, not the text of git's stderr"
 P_EV="frame r11a-palette.png; palette rows read from the log: ${P_ROWS:-none}; git stderr in the dump: $(has 'unable to access' pal0 && echo yes || echo no)"
-P_V=$(palette_verdict "$P_ROWS" pal0.xml GIT "$PDOK" "$(entry_ok pal0 && echo 1 || echo 0)")
+P_V=$(palette_verdict "$P_ROWS" pal0.xml GIT "$PDOK" "$(entry_ok pal0 && echo 1 || echo 0)" "$REMOTE_OK" "$REMOTE_WHY")
 case "$P_V" in
   ok)         res PALETTE-ENTRY "$P_FEAT" 1 "$P_EV" ;;
   fail:*)     res PALETTE-ENTRY "$P_FEAT" 0 "${P_V#fail:}; $P_EV" ;;
@@ -501,7 +517,7 @@ wait_pane pane2 || true; shot r11a-pane-palette
 # THE SAME GATE ON THE PANE, for the same reason: with no row in the palette, Ctrl+Enter had nothing to open, and a FAIL
 # there would report the route as broken when the route was never entered.
 P2DOK=0; [ -s "${OUT:-}/pane2.xml" ] && P2DOK=1
-P2_V=$(palette_verdict "$P_ROWS" pane2.xml GIT "$P2DOK" "$(pane_armed pane2 && echo 1 || echo 0)")
+P2_V=$(palette_verdict "$P_ROWS" pane2.xml GIT "$P2DOK" "$(pane_armed pane2 && echo 1 || echo 0)" "$REMOTE_OK" "$REMOTE_WHY")
 P2_FEAT="Ctrl+Enter on the palette row opens the diff route for that file with hunk staging armed"
 P2_EV="frame r11a-pane-palette.png; palette rows read from the log: ${P_ROWS:-none}; staging pane in dump: $(has 'stage a hunk' pane2 && echo yes || echo no), the staged pane's own title 'unstage a hunk' in dump: $(has 'unstage a hunk' pane2 && echo yes || echo no) (a pane that carries both is not this row's pane), after ${PANEWAIT}s"
 case "$P2_V" in

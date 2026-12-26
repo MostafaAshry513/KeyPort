@@ -43,6 +43,13 @@ check 'no palette line at all is NO-SIGNAL' \
 check 'a dump that was not written is NO-SIGNAL naming the dump' \
   'case "$(palette_verdict 4 pal0.xml GIT 0 0)" in nosignal:*"pal0.xml was not written"*) true;; *) false;; esac'
 
+check 'no server folder is NO-SIGNAL naming the remote, not the row count' \
+  'case "$(palette_verdict 0 pal0.xml GIT 1 0 0 "the SFTP browser never listed /home/qa/r11a")" in nosignal:*"/home/qa/r11a"*) true;; *) false;; esac'
+check 'a missing server folder does not report rows=0 as the reason' \
+  'case "$(palette_verdict 0 pal0.xml GIT 1 0 0 "the SFTP browser never listed /home/qa/r11a")" in *"mode=GIT rows=0"*) false;; *) true;; esac'
+check 'a server folder that was opened leaves the row count to decide' \
+  'case "$(palette_verdict 0 pal0.xml GIT 1 0 1 "")" in nosignal:*"mode=GIT rows=0"*) true;; *) false;; esac'
+
 # SABOTAGE: the old answer for a zero-row palette, and the case above is what refuses it.
 check 'SABOTAGE=1 turns rows=0 back into the FAIL it replaced' \
   'case "$(PALETTE_ROWS_SABOTAGE=1 palette_verdict 0 pal0.xml GIT 1 0)" in fail:*) true;; *) false;; esac'
