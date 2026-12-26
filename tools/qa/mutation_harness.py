@@ -758,6 +758,9 @@ def check_python(path, name_silent=False):
     """
     rc, out = run(py_command(path))
     if rc != 0:
+        why_not = abstention_reason(out)
+        if why_not:
+            return False, ABSTAIN + why_not, None
         return False, 'baseline: the subject exits %d before any flip\n%s' % (rc, out.strip()[-600:]), None
     src = open(path, errors='replace').read()
     cands = flip_candidates(src)
@@ -1144,6 +1147,51 @@ def helper_debt():
     return out
 
 
+# A SUBJECT THAT CANNOT MEASURE HERE IS NOT A SUBJECT THAT FAILED TO FAIL. THE THREE STATES ARE NOT TWO.
+# On 40c050b9 the full gate redded at this walk with "1 could not be made to fail: bracket_selftest.sh (baseline: the
+# subject exits 2 before any flip)", and the subject's own output said why: "device: REFUSED - no single device: adb
+# reports 0 (none)". It had not measured anything and found nothing; it could not run on that box at all. Reporting that
+# as "could not be made to fail" says a case is blind when the case never got a chance to speak, which is the same
+# collapse the row tables spend their nights separating: a row that could not be measured is not a row that passed and
+# not a row that failed. The subject says so itself, in one line it prints before exiting:
+#
+#     SUBJECT-ABSTAINED: <the tool or device it needs, and what was therefore not measured>
+#
+# and this walk reports it as ABSTAINED, named, with its reason, in the summary. The marker is the subject's own
+# statement; nothing else can put a subject in this state, and a non-zero exit without the marker is still a NO FLIP.
+#
+# THE LIST IS A RATCHET, THE SAME SHAPE AS prepush.UNMEASURABLE_HERE AND mutation_helper_baseline.txt. A subject that
+# abstains has to be declared here WITH the tool it needs, so an abstention cannot arrive silently; and a declared one
+# that now flips is stale and reds, so a box that gains the device cannot keep excusing the subject it no longer needs to.
+ABSTAIN_MARKER = 'SUBJECT-ABSTAINED:'
+ABSTAIN = 'ABSTAIN: '
+ABSTENTIONS = {
+    # name: the tool it needs and where the case is measured instead. Empty is the right size for a tree where every
+    # self-test can run on a host; a line here is debt, not a category.
+}
+
+
+def abstention_reason(out):
+    """The reason a subject gave for not measuring, or '' when it gave none."""
+    for line in (out or '').splitlines():
+        line = line.strip()
+        if line.startswith(ABSTAIN_MARKER):
+            return line[len(ABSTAIN_MARKER):].strip() or 'the subject gave no reason'
+    return ''
+
+
+def is_abstention(why):
+    return (why or '').startswith(ABSTAIN)
+
+
+def abstention_split(names, declared):
+    """Split the abstaining subjects into declared, stale declarations, and undeclared findings."""
+    named = [n for n in names if n in declared]
+    stale = sorted(set(declared) - set(names))
+    new = [n for n in names if n not in declared]
+    return named, stale, new
+
+
 def debt_split(names, baseline):
     """Split the subjects that could not be broken into named debt, stale baseline lines, and new findings."""
     named = [n for n in names if n in baseline]
@@ -1277,6 +1325,9 @@ def reviewed_cosmetics(path):
 def check_shell(path):
     rc, out = run(['bash', path])
     if rc != 0:
+        why_not = abstention_reason(out)
+        if why_not:
+            return False, ABSTAIN + why_not, None
         return False, 'baseline: the subject exits %d before any flip\n%s' % (rc, out.strip()[-600:]), None
     text = open(path, errors='replace').read()
     # A NEW SELF-TEST NEEDS ITS SABOTAGE SWITCH IN THE SAME COMMIT THAT ADDS IT, exactly as a new subject needs
@@ -1702,6 +1753,43 @@ if __name__ == '__main__':
                   'every subject on this tree declares a target or is named debt (%s)'
                   % (', '.join(sorted(undeclared)) if undeclared else 'all declared')))
 
+    # THREE STATES, NOT TWO: A SUBJECT THAT CANNOT MEASURE ON THIS BOX. Run 40c050b9 redded the full gate with
+    # "1 could not be made to fail: bracket_selftest.sh (baseline: the subject exits 2 before any flip)" while the
+    # subject's own last line said it had no device to measure with. The two cases below are the difference: the marker
+    # is what turns "exits non-zero" into "did not measure", and its absence keeps the old reading, so nothing can
+    # abstain by failing.
+    ab_sub = subject('ab_selftest.sh', '''set -u
+echo "SUBJECT-ABSTAINED: no single device: adb reports 0 (none); nothing in this leg was measured" >&2
+exit 2
+''', shell=True)
+    ok_ab, why_ab, _c = check_shell(ab_sub)
+    cases.append((ok_ab is False and is_abstention(why_ab)
+                  and 'no single device' in why_ab and 'exits 2 before any flip' not in why_ab,
+                  'a subject that says it cannot measure abstains instead of "could not be made to fail" (%r)' % (why_ab,)))
+    plain_sub = subject('plain_red_selftest.sh', '''set -u
+echo "FATAL: a lib was not sourced" >&2
+exit 2
+''', shell=True)
+    ok_pl, why_pl, _c = check_shell(plain_sub)
+    cases.append((ok_pl is False and not is_abstention(why_pl) and 'exits 2 before any flip' in why_pl,
+                  'a subject that exits 2 without the marker is still a NO FLIP, so abstention is not a way to fail (%r)'
+                  % (why_pl,)))
+    ab_py = subject('ab_py.py', '''import sys
+print("SUBJECT-ABSTAINED: needs adb, and this box has none")
+sys.exit(2)
+''')
+    ok_abp, why_abp, _c = check_python(ab_py, True)
+    cases.append((ok_abp is False and is_abstention(why_abp) and 'needs adb' in why_abp,
+                  'a python subject abstains the same way, before its candidates are read (%r)' % (why_abp,)))
+    # THE DECLARATION IS A RATCHET: undeclared abstentions are findings, and a declaration that no longer abstains is stale.
+    _named, _stale, _new = abstention_split(['a.sh', 'b.sh'], {'a.sh', 'c.sh'})
+    cases.append((_named == ['a.sh'] and _stale == ['c.sh'] and _new == ['b.sh'],
+                  'an abstention is declared, stale or new, and the three are told apart (%r %r %r)'
+                  % (_named, _stale, _new)))
+    cases.append((abstention_reason('line\n  SUBJECT-ABSTAINED: no adb\n') == 'no adb'
+                  and abstention_reason('all cases pass') == '',
+                  'the reason is read from the marker line alone, and a subject with no marker has none'))
+
     for ok, label in cases:
         print(('  ok   ' if ok else '  FAIL ') + label)
         bad += 0 if ok else 1
@@ -2079,6 +2167,7 @@ def main(argv):
     WALK_STATE = {'total': len(walk) + carried, 'idx': 0, 'carried': carried,
                   'names': [os.path.basename(p) for _k, p in walk], 'done': False}
     walked_now = []
+    abstained = []
     for idx, (kind, path) in enumerate(walk, 1):
         name = os.path.basename(path)
         WALK_STATE['idx'] = idx - 1
@@ -2104,6 +2193,10 @@ def main(argv):
         if ok:
             flipped_names.append(name)
             print('  flipped  %-34s %s' % (name, case), flush=True)
+        elif is_abstention(why):
+            # NOT A FINDING AND NOT A PASS. The subject said, in its own words, that it could not measure on this box.
+            abstained.append((name, why[len(ABSTAIN):]))
+            print('  abstain  %-34s %s' % (name, why[len(ABSTAIN):]), flush=True)
         else:
             unbroken.append(name)
             why_of[name] = why
@@ -2163,6 +2256,23 @@ def main(argv):
     # page - had a number and no subject, which is unactionable by construction: the fix is to read the whole log and
     # guess. The names and the file that explains each one belong in the sentence that reports the count (run
     # 51252988619, 2026-12-23).
+    # THE ABSTENTION RATCHET. A subject that abstains is a fact about the box, and a fact about the box is not a verdict
+    # about the tree - but an abstention nobody declared is how a subject goes blind on every box forever, so it reds and
+    # says which line to write. A declaration whose subject now flips is the other half: the box gained the tool and the
+    # debt is paid, so the line has to go.
+    abs_named, abs_stale, abs_new = abstention_split([n for n, _w in abstained], ABSTENTIONS)
+    for n, w in abstained:
+        if n in abs_named:
+            print('  declared %-34s abstained, declared here: %s' % (n, w))
+    for n, w in abstained:
+        if n in abs_new:
+            bad += 1
+            print('  NEW-ABSTENTION %-28s could not measure here (%s) and is in no declaration; add it to ABSTENTIONS '
+                  'with the tool it needs, or make the subject run without it' % (n, w))
+    for n in abs_stale:
+        bad += 1
+        print('  STALE-ABSTENTION %-28s is declared in ABSTENTIONS and did not abstain; it %s - delete the entry'
+              % (n, 'flipped' if n in flipped_names else 'is not on the tree'))
     WALK_STATE['done'] = True
     if unbroken:
         print('mutation harness: %d subject(s), %d flipped, %d could not be made to fail: %s'
@@ -2172,6 +2282,11 @@ def main(argv):
     else:
         print('mutation harness: %d subject(s), %d flipped, %d could not be made to fail'
               % (len(subs), len(flipped_names), len(unbroken)))
+    if abstained:
+        # A COUNT WITHOUT ITS POPULATION IS THE DEFECT THIS SUITE KEEPS FINDING, so the names and the reason each one
+        # gave travel with the number. These are not passes: nothing about the tree was measured for them on this box.
+        print('mutation harness: %d NOT MEASURED HERE (abstained, named): %s'
+              % (len(abstained), '; '.join('%s (%s)' % (n, w) for n, w in abstained)))
     return 1 if bad else 0
 
 

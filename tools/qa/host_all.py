@@ -260,6 +260,11 @@ CHECKS = [
     # printed in a section below the row it was about. The row-level property has its own test now: it runs the
     # real block against fixture ledgers, and it is red on the block that preceded kp-153.
     ('aggregate table self-test', bash('bash tools/qa/table_selftest.sh'), {}),
+    # THE BRACKET PREDICATE, WHICH WAS A CHECKER NO PUSH-TRIGGERED JOB JUDGED. judging_baseline.txt carried it as "no
+    # push-triggered job names it", so its self-test could have been red for months and stopped nothing - and on 40c050b9
+    # it WAS red, at the full gate's sabotage walk, for a reason that was not about the predicate at all (it asked for a
+    # device it does not need). It runs here, on the host, with no adb: 28 cases over the logcat shapes f18_verdict reads.
+    ('bracket predicate self-test', bash('bash tools/qa/bracket_selftest.sh'), {}),
     # THE AGGREGATE'S OTHER VERDICT: host_all.py is inside the gate graph now, and being in the graph is not deciding.
     # This runs the real aggregate block with the host result as its only variable, so a gate that ignored it would red
     # here on every push instead of on the run that happens to have a broken host check.

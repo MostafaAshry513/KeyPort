@@ -89,5 +89,14 @@ ok "a dash detail stays a dash" - "$(f18_detail 9 -)"
 ok "an empty detail stays a dash" - "$(f18_detail 9 '')"
 ok "a column detail names the line it pressed" "at=8:13" "$(f18_detail 8 13)"
 
+# 13. THE GUARD THIS FILE IS NOW ALLOWED TO SKIP IS STILL THE GUARD A LEG GETS. In library mode neither the trap nor
+#     device_select_require runs, which is the point; a real leg still has to refuse with one device, and the refusal has
+#     to carry the marker mutation_harness.py reads, or a subject with no device is reported as "could not be made to
+#     fail" instead of "not measured here" - the collapse that redded the full gate on 40c050b9.
+AB=$(env -u ANDROID_SERIAL ADB_BIN=false bash -c '. "$1/lib/device_select.inc.sh"; device_select_require' _ "$HERE" 2>&1)
+ok "a leg with no device exits 2" 2 "$?"
+bad "and refuses in the sentence a human reads" 'device: REFUSED - no single device' "$AB"
+bad "and carries the marker a harness reads" 'SUBJECT-ABSTAINED:' "$AB"
+
 echo "bracket_selftest: $((P+F)) checks, $P PASS / $F FAIL"
 [ "$F" = 0 ]
