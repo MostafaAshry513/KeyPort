@@ -651,6 +651,100 @@ logtail | grep -q 'lsp: ready' && READY=yes || READY=no
 row PY7 "cold start, then the first request is the hover: it answers (docstring shown: $([ "$WOK" = 0 ] && echo yes || echo no)) and the server logged: ${LT:-nothing}" \
   "$(py7_ok "$WOK" "$READY")" "py7b.xml; KeyPort lsp log lines: ${LT:-none}"
 
+# ===== PY-ORGANIZE-IMPORTS / PY-INSERT-DOCSTRING / PY-RUN-NEAREST-TEST / PY-FORMAT-ON-SAVE =====
+# Rows for the four Python features that landed on 2026-12-26 (main 584e5f39f, report 2026-12-26-584e5f3.md):
+# the gate review found the new features had product code and JVM tests only, with no project row and no
+# feature-inventory entry. Each row asserts the app's own log id or the saved file, never a toast.
+cshift(){ local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycombination $CTRL $SHIFT "$k"; sleep 1; }
+palrun(){ # id  command  -> 0 when the palette opened and the command was submitted
+  cshift p; sleep 2
+  if palwait "$1"; then txt "$2"; sleep 1; key enter; sleep 2; return 0; fi
+  key escape; return 1
+}
+openfile(){ # host-file  name-on-device  -> opens it from the Document picker as a fresh tab
+  $ADB push "$1" "/sdcard/Download/$2" >/dev/null
+  $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/$2" >/dev/null 2>&1; sleep 2
+  ctrl w; sleep 2; fresh
+  ctrl o; sleep 4
+  if ! picker_scroll_to "$2"; then
+    tapt saf_b 'Show roots|Open drawer|Navigate up'; tapt saf_c '^Download$'; sleep 2
+    picker_scroll_to "$2" || { echo "  picker NO-SIGNAL: $PICKER_WHY" >&2; return 1; }
+  fi
+  sleep 4; tapup; return 0
+}
+
+# PY-ORGANIZE-IMPORTS: the command sorts and de-dupes the import block; the proof is the saved file and the log id.
+printf 'import sys\nimport os\nimport os\n\nprint(os.name, sys.version)\n' > "$OUT/imports.py"
+if openfile "$OUT/imports.py" imports.py; then
+  markl
+  if palrun pyimp 'Python: Organize Imports'; then
+    sleep 2; ctrl s; sleep 4
+    FI=$($ADB exec-out cat /sdcard/Download/imports.py 2>/dev/null | tr -d '\r')
+    printf '%s\n' "$FI" > "$OUT/imports-saved.py"
+    ORG_LOG=$(logtail | grep -c 'imports.organize changed=true')
+    ORG_OS=$(printf '%s\n' "$FI" | grep -c '^import os$')
+    ORG_TOP=$(printf '%s\n' "$FI" | sed -n '1p;2p' | tr '\n' '|')
+    row PY-ORGANIZE-IMPORTS "Organize Imports sorts and de-dupes the import block: imports.organize changed=true logged ($ORG_LOG), the saved file starts 'import os' then 'import sys' ('$ORG_TOP'), and carries one 'import os' ($ORG_OS)" \
+      $([ "$ORG_LOG" -ge 1 ] && [ "$ORG_TOP" = 'import os|import sys|' ] && [ "$ORG_OS" = 1 ] && echo 1 || echo 0) "imports-saved.py"
+  else
+    nosig PY-ORGANIZE-IMPORTS "Organize Imports sorts and de-dupes the import block" "the palette did not open or the command row was not found, so nothing was typed"
+  fi
+else
+  nosig PY-ORGANIZE-IMPORTS "Organize Imports sorts and de-dupes the import block" "the fixture did not open through the Document picker: $PICKER_WHY"
+fi
+
+# PY-INSERT-DOCSTRING: the caret on a def, the palette command, the saved file carries the skeleton.
+openfix
+read -r DGL _ <<<"$(fixpos 'def greet(')"
+if [ -n "$DGL" ]; then
+  goto "$DGL"; sleep 1; markl
+  if palrun pydoc 'Python: Insert Docstring'; then
+    sleep 2; ctrl s; sleep 4
+    FD=$(catfile); printf '%s\n' "$FD" > "$OUT/docstring-saved.py"
+    DOC_LOG=$(logtail | grep -c 'docstring.insert line=')
+    DOC_TRI=$(printf '%s\n' "$FD" | grep -c '"""')
+    row PY-INSERT-DOCSTRING "Insert Docstring writes the skeleton for the function under the caret: docstring.insert logged ($DOC_LOG) and the saved file carries a triple-quote docstring ($DOC_TRI)" \
+      $([ "$DOC_LOG" -ge 1 ] && [ "$DOC_TRI" -ge 1 ] && echo 1 || echo 0) "docstring-saved.py"
+  else
+    nosig PY-INSERT-DOCSTRING "Insert Docstring writes the skeleton for the function under the caret" "the palette did not open or the command row was not found"
+  fi
+else
+  nosig PY-INSERT-DOCSTRING "Insert Docstring writes the skeleton for the function under the caret" "the fixture carries no 'def greet(' line for the caret to sit on"
+fi
+
+# PY-RUN-NEAREST-TEST: a test function in the file, the palette command, the app names its pytest node id.
+printf 'def test_add():\n    assert 1 + 1 == 2\n' > "$OUT/test_nearest.py"
+if openfile "$OUT/test_nearest.py" test_nearest.py; then
+  goto 1; sleep 1; markl
+  if palrun pyt 'Python: Run Nearest Test'; then
+    sleep 3
+    RUNLINE=$(logtail | grep -o "test.run node='[^']*'" | tail -1)
+    row PY-RUN-NEAREST-TEST "Run Nearest Test asks pytest for the enclosing test's node id: the app logged $RUNLINE" \
+      $([ -n "$RUNLINE" ] && printf '%s' "$RUNLINE" | grep -q "test_add" && echo 1 || echo 0) "logcat-full.txt (test.run node= line)"
+  else
+    nosig PY-RUN-NEAREST-TEST "Run Nearest Test asks pytest for the enclosing test's node id" "the palette did not open or the command row was not found"
+  fi
+else
+  nosig PY-RUN-NEAREST-TEST "Run Nearest Test asks pytest for the enclosing test's node id" "the fixture did not open through the Document picker: $PICKER_WHY"
+fi
+
+# PY-FORMAT-ON-SAVE: toggle the setting on, Ctrl+S on the raw fixture: formatter runs and the save lands.
+openfix
+read -r XLF _ <<<"$(fixpos 'x=1+2')"; goto "${XLF:-1}"; sleep 1
+markl
+if palrun pyfos 'File: Toggle Format on Save (Python)'; then
+  sleep 1; FON=$(logtail | grep -o 'format.onSave enabled=[a-z]*' | tail -1)
+  markl; ctrl s; sleep 6
+  FF=$(catfile); printf '%s\n' "$FF" > "$OUT/fos-saved.py"
+  FMTED=$(printf '%s' "$FF" | grep -c '^x = 1 + 2$')
+  FLOG=$(logtail | grep -c 'op=format')
+  res PY-FORMAT-ON-SAVE "Format on Save: the toggle logged '$FON', Ctrl+S on the raw fixture saved the formatted line (x = 1 + 2: $FMTED) and a format request was logged ($FLOG)" \
+    $([ "$FON" = 'format.onSave enabled=true' ] && [ "$FMTED" -ge 1 ] && [ "$FLOG" -ge 1 ] && echo 1 || echo 0) "fos-saved.py"
+  palrun pyfoso 'File: Toggle Format on Save (Python)' >/dev/null 2>&1
+else
+  nosig PY-FORMAT-ON-SAVE "Format on Save runs the formatter on save and still saves" "the palette did not open or the command row was not found"
+fi
+
 # conditional row: PYCTL - written only on the control build (LSP_OFF=1), where control_assert.py requires it; never due on a normal run
 if [ "${LSP_OFF:-0}" = 1 ]; then
   # PYCTL MEASURES THE LEDGER, NOT A DOCUMENT. It is the only measuring row with no open of its own, so without this
