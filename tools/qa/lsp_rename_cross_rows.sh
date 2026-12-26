@@ -731,8 +731,17 @@ res_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named,
 fi
 # A PARTIAL LEDGER SAYS SO, in its own output and in a file beside the results, so nothing downstream can read two cells as
 # a complete run.
-SELN=$(printf '%s\n' $ROWS | grep -c . || true)
-if [ "${SELN:-0}" -lt 4 ]; then
+# THE SELECTION COUNT IS A READ, AND A FAILED ONE IS NOT A PARTIAL RUN. `|| true` hid grep's exit 2, so a reader that could
+# not count reported the run as partial - a statement about the run taken from an instrument that did not answer.
+SELN=0; SELN_WHY=""
+_sel_rc=0; SELN=$(printf '%s\n' $ROWS | grep -c .) || _sel_rc=$?
+if [ "$_sel_rc" -gt 1 ]; then
+  SELN=0; SELN_WHY="counting the selected rows failed (grep exit $_sel_rc), so the selection size is not known"
+fi
+if [ -n "$SELN_WHY" ]; then
+  echo "rows: UNREAD - $SELN_WHY; this ledger is not a complete one and nothing downstream may read it as one" | tee -a "$OUT/rows-selected.txt"
+  exit 2
+elif [ "${SELN:-0}" -lt 4 ]; then
   echo "rows: PARTIAL RUN - $SELN of 4 cells selected ($ROWS); the others were NOT attempted and this ledger is not a complete one" | tee -a "$OUT/rows-selected.txt"
 else
   echo "rows: complete run - all 4 cells selected" | tee -a "$OUT/rows-selected.txt"
