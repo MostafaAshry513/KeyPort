@@ -265,8 +265,16 @@ ARM=$OUT/anr-stall; rm -rf "$ARM"; mkdir -p "$ARM"; : > "$ARM/row.log"
 # A LEG THAT NEVER APPLIED ITS HOLD IS NOT A LEG THAT MEASURED SILENCE, so the refusal is set by the leg and read here.
 HOLD_REFUSAL=""
 anr_stall_leg "$ANR_TRIGGER_FRAMES" "$ARM/ctl-on" "leg 1 (trigger armed at $ANR_TRIGGER_FRAMES frames, 3000ms freeze)" 3000 1.5
-ondump=$(grep -c "carries this app's stack" "$ARM/ctl-on/dumps.log" 2>/dev/null || true); ondump=${ondump:-0}
+# THE FIRST ATTEMPT'S COUNT IS THE SAME READ AS THE RETRY'S, and it decides whether there IS a retry: a dumps.log that
+# could not be read used to read as "the first attempt fired nothing", which sends the leg into a retry it does not need and
+# then reports the retry's answer as the run's.
+if ! count_read "$ARM/ctl-on/dumps.log" "carries this app's stack"; then
+  ondump=0; DUMPS_UNREAD0="$LC_WHY"
+else
+  ondump=$LC_N; DUMPS_UNREAD0=""
+fi
 CELL_ON="${WATCH_FIRES:-?} fire(s) in ${WATCH_SECS:-?}s, ${WATCH_STALLS:-?} app stall(s) seen, largest ${WATCH_MAXF:-none} frames (about ${WATCH_MAXMS:-none}ms) on pid ${WATCH_MAXPID:-none} at ${WATCH_MAXAT:-none}, $ondump dump(s) carrying this app's stack"
+[ -n "$DUMPS_UNREAD0" ] && CELL_ON="$CELL_ON; the first attempt's dumps.log could not be read ($DUMPS_UNREAD0), so whether it fired is not known from the file - the retry below is taken anyway and its own count is named separately"
 [ "$ondump" -gt 0 ] && CELL_ON="$CELL_ON; $(grep -m1 "carries this app's stack" "$ARM/ctl-on/dumps.log" | cut -c1-340)"
 FREEZE=3000; LEAD=1.5; RETRY=""
 if [ "$ondump" -eq 0 ]; then

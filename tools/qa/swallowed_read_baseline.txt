@@ -41,7 +41,6 @@
 # that opens with a command substitution was never examined at all. The number is the check's output on this tree, not a
 # target - a baseline adjusted to reach an agreed figure is the thing this file exists to prevent.
 #
-anr_stall_cell.sh|ondump|a numeric comparison
 dump_selftest.sh|n|a numeric comparison
 f16_preview_rows.sh|DEV_LONG|a verdict call
 f16_preview_rows.sh|DEV_MD|a verdict call
@@ -67,10 +66,6 @@ md_image_rows.sh|ESC_NAME|a numeric comparison
 # Added by the widened rules on the re-derived tree, with what a failed read turns each one into.
 bracket_rows.sh|CH|a numeric comparison| the channel=ready count from the logcat decides CH_OK; a logcat that was not written reads as 0 and the row says the channel never became ready
 completion_ime_rows.sh|PYT_KP|a numeric comparison| the line count of the throttle window decides whether the burst was throttled; a window file that was not written reads as 0
-debug_rows.sh|L0|a numeric comparison| the SSH-open count from the logcat is the baseline the loop compares against; a logcat that was not written reads as 0
-debug_rows.sh|L1|a numeric comparison| the SSH-open count from the logcat decides whether the shell opened; a logcat that was not written reads as 0
-debug_rows.sh|N0|a numeric comparison| the pdb.notdebug count before the keystroke; a logcat that was not written reads as 0, which the row then compares against
-debug_rows.sh|N1|a numeric comparison| the pdb.notdebug count after the keystroke decides ok; a logcat that was not written reads as 0 and the row says the debugger never attached
 lsp_highlight_rows.sh|rows|a numeric comparison| the row count of results.md decides the NO-SIGNAL precondition; a results.md that was not written reads as 0 rows
 lsp_refs_rows.sh|rows|a numeric comparison| the row count of results.md decides the NO-SIGNAL precondition; a results.md that was not written reads as 0 rows
 lsp_rename_cross_rows.sh|SELN|a numeric comparison| the selection count built from $ROWS decides the precondition; an empty $ROWS reads as 0

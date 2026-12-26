@@ -134,10 +134,15 @@ stepopen() { # $1 caret line: open dbgstep.py there, or set OPENWHY
 # An SSH shell in the terminal (the debug run sends pdb there, and the local BusyBox shell has no python3).
 sshopen() {
   local L0 L1 i
-  L0=$(grep -c 'ssh: shell open' "$OUT/logcat-full.txt" 2>/dev/null || true); L0=${L0:-0}
+  # THE MARK IS A COUNT OF A CAPTURE THIS FUNCTION MUST BE ABLE TO READ. A capture that could not be read gave L0=0, the
+  # loop then waited for any 'ssh: shell open' line at all - including one an earlier row wrote - and reported the shell
+  # open when the app had said nothing. SSHWHY is read by the callers' DETAIL, so the reason reaches the row.
+  if ! logcount_capture 'ssh: shell open' -; then SSHWHY="$LC_WHY"; return 1; fi
+  L0=$LC_N
   palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3
   for i in $(seq 1 30); do
-    L1=$(grep -c 'ssh: shell open' "$OUT/logcat-full.txt" 2>/dev/null || true)
+    if ! logcount_capture 'ssh: shell open' -; then SSHWHY="$LC_WHY"; return 1; fi
+    L1=$LC_N
     [ "${L1:-0}" -gt "$L0" ] && return 0
     [ "$i" = 8 ] && { key down; key enter; }   # saved profile list instead of a text field
     sleep 1
@@ -227,7 +232,7 @@ dbg1() {
   [ "$SSH" = 0 ] && echo "$S1" | grep -q 'm1=1 m2=0 m3=0 m4=0' && \
     echo "$S2" | grep -q 'm1=1 m2=1 m3=0 m4=0' && echo "$S3" | grep -q 'm4=1' && ok=1
   VERDICT=$ok
-  DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed); stopped at the breakpoint: $S1 (expect m1 only); after F10: $S2 (expect m1+m2, not m3); after F6: $S3 (expect m4)"
+  DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed)${SSHWHY:+ ($SSHWHY)}; stopped at the breakpoint: $S1 (expect m1 only); after F10: $S2 (expect m1+m2, not m3); after F6: $S3 (expect m4)"
 }
 # ===== DBG2: F9 is a TOGGLE. F9 on line 2, F9 again on line 2 (off), F9 on line 3 (on): pdb must stop before
 # line 3, so m1 and m2 ran and m3 did not. A dead F9 leaves no breakpoint (pdb stops on line 1: m1=0); an
@@ -244,7 +249,7 @@ dbg2() {
   local ok=0
   [ "$SSH" = 0 ] && echo "$S1" | grep -q 'm1=1 m2=1 m3=0' && ok=1
   VERDICT=$ok
-  DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed); stopped at the breakpoint: $S1 (expect m1=1 m2=1 m3=0: line 2 toggled off, line 3 on)"
+  DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed)${SSHWHY:+ ($SSHWHY)}; stopped at the breakpoint: $S1 (expect m1=1 m2=1 m3=0: line 2 toggled off, line 3 on)"
 }
 
 # ===== DBG3: F5 runs the current file on the server (Run: Run Current File), and the program's own side effects
@@ -261,7 +266,7 @@ dbg3() {
   S=$(marks)
   [ "$SSH" = 0 ] && echo "$S" | grep -q 'm1=1 m2=1 m3=1 m4=1' && ok=1
   VERDICT=$ok
-  DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed); markers after F5: $S (expect m1..m4 all 1; a run that never started leaves all four 0)"
+  DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed)${SSHWHY:+ ($SSHWHY)}; markers after F5: $S (expect m1..m4 all 1; a run that never started leaves all four 0)"
 }
 
 # ===== DBG4: F11 steps INTO the call and Shift+F11 steps back OUT. The step-into key is the one that can be confused
@@ -293,7 +298,7 @@ dbg4() {
   PL=$(grep 'op=debug result=paused' "$OUT/logcat-full.txt" 2>/dev/null | tail -1 | tr -d '\r')
   [ "$SSH" = 0 ] && echo "$PL" | grep -q 'line=6' && kout=1
   V_OUT=$kout
-  DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed); at the stop: $S1 (expect m5 only); after three F11: $S2 (expect m6, and m7/m8 NOT yet - a build that steps over the call shows m8 here, a dead key shows m6=0); after Shift+F11: $S3 (evidence only, no verdict); after F6: $S4 (expect m8)"
+  DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed)${SSHWHY:+ ($SSHWHY)}; at the stop: $S1 (expect m5 only); after three F11: $S2 (expect m6, and m7/m8 NOT yet - a build that steps over the call shows m8 here, a dead key shows m6=0); after Shift+F11: $S3 (evidence only, no verdict); after F6: $S4 (expect m8)"
 }
 
 # ===== DBG6: Shift+F6 ENDS the debug session. The terminal cannot be read, so the proof is the app's own answer
@@ -308,13 +313,19 @@ dbg6() {
   tapup; $ADB shell input keycombination $CTRL $F5; sleep 2
   waitmark m5 45; sleep 3; shot dbg6-paused
   local N0 N1 ok=0
-  N0=$(grep -c 'id=pdb.notdebug' "$OUT/logcat-full.txt" 2>/dev/null || true); N0=${N0:-0}
+  if ! logcount_capture 'id=pdb.notdebug' -; then
+    VERDICT=0; NOSIG="the logcat capture could not be read before the stop, so the 'not debugging' count was never observed: $LC_WHY"; DETAIL="$NOSIG"; return 0
+  fi
+  N0=$LC_N
   $ADB shell input keycombination $SHIFT $F6; sleep 2; shot dbg6-ended
   fkey $F10; sleep 2
-  N1=$(grep -c 'id=pdb.notdebug' "$OUT/logcat-full.txt" 2>/dev/null || true); N1=${N1:-0}
+  if ! logcount_capture 'id=pdb.notdebug' -; then
+    VERDICT=0; NOSIG="the logcat capture could not be read after the stop, so the 'not debugging' count was never observed: $LC_WHY"; DETAIL="$NOSIG"; return 0
+  fi
+  N1=$LC_N
   [ "$SSH" = 0 ] && [ "${N1:-0}" -gt "${N0:-0}" ] && ok=1
   VERDICT=$ok
-  DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed); 'not debugging' lines before Shift+F6: $N0, after the stop and one F10: $N1 (expect greater - a session that survived the stop answers F10 by stepping, and writes nothing)"
+  DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed)${SSHWHY:+ ($SSHWHY)}; 'not debugging' lines before Shift+F6: $N0, after the stop and one F10: $N1 (expect greater - a session that survived the stop answers F10 by stepping, and writes nothing)"
 }
 
 # ===== DBG7: Shift+F5 re-runs the LAST command, not the file that is open now. The row runs dbg.py with F5, clears
@@ -335,7 +346,7 @@ dbg7() {
   [ "$SSH" = 0 ] && echo "$R1" | grep -q 'm1=1 m2=1 m3=1 m4=1' && \
     echo "$R2" | grep -q 'm1=1 m2=1 m3=1 m4=1' && echo "$S5" | grep -q 'm5=0 m6=0 m7=0 m8=0' && ok=1
   VERDICT=$ok
-  DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed); after F5 on dbg.py: $R1 (expect all 1); dbgstep.py then opened, marks cleared, Shift+F5: $R2 (expect dbg.py's all 1 again) and dbgstep's $S5 (expect all 0 - a build that re-runs the open file shows marks here instead)"
+  DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed)${SSHWHY:+ ($SSHWHY)}; after F5 on dbg.py: $R1 (expect all 1); dbgstep.py then opened, marks cleared, Shift+F5: $R2 (expect dbg.py's all 1 again) and dbgstep's $S5 (expect all 0 - a build that re-runs the open file shows marks here instead)"
 }
 
 # ===== DBG8: the paused line is marked, and a dump can see the mark. The arrow itself is drawn on the canvas, so
@@ -355,7 +366,7 @@ dbg8() {
   CD2=$(grep -c 'Paused at line' "$OUT/dbg8e.xml" 2>/dev/null || true); CD2=${CD2:-0}
   [ "$SSH" = 0 ] && echo "$CD1" | grep -q 'Paused at line 5' && [ "${CD2:-0}" = 0 ] && ok=1
   VERDICT=$ok
-  DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed); paused: '$CD1' (expect 'Paused at line 5'); after Shift+F6 the label still says it on $CD2 nodes (expect 0)"
+  DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed)${SSHWHY:+ ($SSHWHY)}; paused: '$CD1' (expect 'Paused at line 5'); after Shift+F6 the label still says it on $CD2 nodes (expect 0)"
 }
 
 # ===== DBG9: the paused-line mark belongs to the file that is paused. One editor view serves every tab, so a mark
@@ -384,7 +395,7 @@ dbg9() {
   C=$LC_N
   [ "$SSH" = 0 ] && [ "${A:-0}" -ge 1 ] && [ "${B:-0}" = 0 ] && [ "${C:-0}" -ge 1 ] && ok=1
   VERDICT=$ok
-  DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed); paused in dbgstep.py: $A nodes say 'Paused at line 5' (expect 1+); after opening dbg.py: $B nodes still say it (expect 0 - a mark carried across tabs lands on the wrong file); back in dbgstep.py: $C (expect 1+)"
+  DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed)${SSHWHY:+ ($SSHWHY)}; paused in dbgstep.py: $A nodes say 'Paused at line 5' (expect 1+); after opening dbg.py: $B nodes still say it (expect 0 - a mark carried across tabs lands on the wrong file); back in dbgstep.py: $C (expect 1+)"
 }
 
 # Every row id stays a literal after res / resn (the index and the population check read them from here): NOSIG set means the file
