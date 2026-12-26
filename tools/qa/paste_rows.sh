@@ -60,7 +60,11 @@ key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyeven
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
-tabs_in() { # $1 = dump name already on disk : how many tab-title nodes say untitled
+tabs_in() { # $1 = dump name already on disk : how many tab-title nodes say untitled, or UNREAD
+  # A DUMP THAT WAS NOT TAKEN IS NOT A STRIP WITH NO TABS. `grep -ci` over a missing file reads empty input and prints 0,
+  # and 0 untitled tabs is the state this row is trying to reach - so the caller was told it had arrived when nothing had
+  # been photographed. The two are separated here: UNREAD is the capture failing, 0 is the capture agreeing.
+  if [ ! -s "$OUT/$1.xml" ]; then printf 'UNREAD'; return 2; fi
   grep -o 'text="[^"]*"' "$OUT/$1.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -ci untitled; }
 close_all_tabs() { # $1 = dump name to leave behind : press Ctrl+W until the strip is empty, print the count it last read
   # THE FIRST CLOSE OF A DIRTY TAB IS ARMED, NOT DONE. MainActivity.closeActive (4529-4535) finds the document dirty with
@@ -73,7 +77,8 @@ close_all_tabs() { # $1 = dump name to leave behind : press Ctrl+W until the str
   for i in 1 2 3; do
     ctrl w; sleep 2
     dump_to "$tag" || { printf '?'; return; }
-    n=$(tabs_in "$tag"); n=${n:-0}
+    n=$(tabs_in "$tag")
+    case "$n" in ''|UNREAD) printf '?'; return ;; esac   # '?' is this function's own "no reading", already used for a failed dump
     [ "$n" -eq 0 ] && break
   done
   printf '%s' "$n"; }
@@ -296,7 +301,8 @@ else
         # (:1528), so a reading taken in the same breath as the close can miss text that is still on its way back. The
         # later dump costs one call and widens the window without weakening the verdict: the row reds when either read
         # holds text or either strip holds a tab, and the evidence names both readings.
-        sleep 3; dump s02b >/dev/null; BUFB2=$(editor_text s02b); NEB=$(tabs_in s02b); NEB=${NEB:-0}
+        sleep 3; dump s02b >/dev/null; BUFB2=$(editor_text s02b); NEB=$(tabs_in s02b)
+        case "$NEB" in ''|UNREAD) NEB=0; NEB_WHY="the second dump (s02b) was not written, so the tab count it reports is not a reading";; *) NEB_WHY="";; esac
         BUFCW="$BUFC$BUFB2"; NECW=$NEC; [ "$NEB" -gt "${NEC:-0}" ] && NECW=$NEB
         if [ "${NEC:-0}" -ne 0 ]; then
           resn F01-LASTTAB-EMPTY "$F01E" "Ctrl+W pressed up to three times left ${NEC:-?} untitled tab node(s) (s02), so the last tab was never closed and the doc-less editor was never reached; the app arms the first close of a dirty tab (MainActivity.kt:4529) and discards on the second, so a tab still standing here is a close that never ran"
