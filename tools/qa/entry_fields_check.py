@@ -400,9 +400,15 @@ def self_test():
            'script_sha256': '0' * 64, 'sources': [{'path': 'tools/qa/x.sh', 'blob': '1' * 40}],
            'sources_sha256': '2' * 64, 'row_ids_sha256': '3' * 64, 'same_rows_as': None, 'date': '2026-12-20'}
     case('a complete record is quiet in record mode', record_problems(rec) == [], record_problems(rec))
+    # THE EXACT PROBLEM, NOT THE EXISTENCE OF ONE. `any('missing field' in p ...)` is satisfied whichever way the
+    # FIXTURE is written: the line carries two comparisons, and flipping the filter `k != 'date'` to `k == 'date'`
+    # leaves a record with only a date, which is missing more fields and still yields a problem that says so. The
+    # walk flipped that one and called the case silent. Comparing the sentence it must produce makes the fixture's own
+    # filter load-bearing.
+    missing = record_problems({k: v for k, v in rec.items() if k != 'date'})
     case('a record missing a field the emitter writes is a red',
-         any('missing field' in p for p in record_problems({k: v for k, v in rec.items() if k != 'date'})),
-         record_problems({k: v for k, v in rec.items() if k != 'date'}))
+         missing == ['x.sh is missing field(s) the block emitter writes: date - a reader cannot tell a field that was '
+                     'never written from one that was dropped'], missing)
     case('a hash that is not a sha256 is a red',
          any('not a sha256' in p for p in record_problems(dict(rec, script_sha256='abc'))))
     case('a run that is not a run id is a red',
