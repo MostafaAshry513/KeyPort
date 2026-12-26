@@ -32,7 +32,14 @@ for _fn in row_evidence_missing row_cell_parses_xml; do
   declare -F "$_fn" >/dev/null || { echo "FATAL: $_fn is not defined, so a lib was not sourced" >&2; exit 3; }
 done
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
-trap 'flush_rows; kill "$LCPID" 2>/dev/null || true; if [ -f /home/qa/.local/bin/kotlin-language-server.disabled ]; then sudo mv /home/qa/.local/bin/kotlin-language-server.disabled /home/qa/.local/bin/kotlin-language-server; fi' EXIT
+# THIS ONE LOOKS DIFFERENT ON PURPOSE. Its rows live in an arm file that flush_rows appends to the root ledger, so that
+# copy has to happen BEFORE the sweep - a sweep that runs first reads a ledger this arm's rows are not in yet. And the
+# language server it disables for the run has to come back whatever else happens. So the chain is called with flush_rows
+# as its first step and the kill and the restore as EXIT_CHAIN_EXTRA, which is the same three steps in the order this
+# script needs rather than a second implementation of them.
+EXIT_CHAIN_EXTRA='kill "$LCPID" 2>/dev/null || true; if [ -f /home/qa/.local/bin/kotlin-language-server.disabled ]; then sudo mv /home/qa/.local/bin/kotlin-language-server.disabled /home/qa/.local/bin/kotlin-language-server; fi'
+. "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
+trap 'exit_chain_run "$?" flush_rows' EXIT
 adb install -r -t "$APK" > "$ROOT/install.log" 2>&1 || exit 2
 for setting in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global "$setting" 0; done
 # Pinned release and checksum: fwcd/kotlin-language-server 1.3.13/server.zip.

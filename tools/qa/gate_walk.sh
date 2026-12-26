@@ -8,6 +8,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # on the same APK; any FAIL fails the gate.
 # Usage: gate_walk.sh app-debug.apk outdir
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-gate-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"; : > "$OUT/frames.txt"
 # EVERY adb CALL IN THIS SCRIPT IS BOUNDED, BY ONE FUNCTION, SO THERE IS NO NEXT HANG TO FIND BY EXPERIMENT.
@@ -67,7 +68,6 @@ restorewm() {
   if [ -n "$ORIGSIZE_OVR" ]; then adb shell wm size "$ORIGSIZE_OVR" >/dev/null 2>&1; else adb shell wm size reset >/dev/null 2>&1; fi
   if [ -n "$ORIGDENS_OVR" ]; then adb shell wm density "$ORIGDENS_OVR" >/dev/null 2>&1; else adb shell wm density reset >/dev/null 2>&1; fi
 }
-trap 'restorewm' EXIT
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }

@@ -4,6 +4,7 @@
 # viewer_fit.py was UNPROVEN (its selectors came from BigViewer.kt, not from a dump); this script is what proves or
 # breaks it. Usage: viewer_fit.sh app-debug.apk outdir
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-viewer-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"; : > "$OUT/bdfit.txt"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger

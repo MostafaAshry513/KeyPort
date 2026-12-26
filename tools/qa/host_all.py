@@ -798,6 +798,19 @@ CHECKS = [
     # what keeps the sweep honest: a present file, an absent one, a source file, a device path, a row already saying
     # NO-SIGNAL, and a file written empty, with SABOTAGE=1 turning the sweep into the no-op it replaced.
     ('no row stands on bytes the run never wrote', bash('bash tools/qa/row_evidence_sweep_selftest.sh'), {}),
+    # THE EXIT CHAIN, AND THE THREE THINGS IT CAN DROP. Twenty-three scripts now run one handler at exit: the rows the
+    # ledger is missing, the sweep over what those rows cite, and the emulator's own geometry back. The failure this
+    # fixture is written against is a chain that drops a link on an error path - a flush that exits non-zero, a sweep
+    # that fails, a restore that fails - and the other failure is a cleanup trap a script sets later, which replaces
+    # whatever handler was installed before it. Both are cases here, and the status case is there because a handler that
+    # changed the script's exit status would turn a stop into a verdict.
+    ('the exit chain runs flush, sweep and restore on every path', bash('bash tools/qa/exit_chain_selftest.sh'), {}),
+    # AND THE SWITCH THAT PUTS THE FAULT BACK HAS TO RED IT, or the cases above are sentences about a chain nobody has
+    # seen fail: SABOTAGE=1 joins the steps with && and the three "does not skip" cases must go red.
+    ('the exit chain reds when its own switch is on',
+        bash('if SABOTAGE=1 bash tools/qa/exit_chain_selftest.sh >/tmp/exit_chain.sab.log 2>&1; then\n'
+             '  echo "::error title=exit_chain_selftest: SABOTAGE=1 exited 0::a chain that skips a step on a failed one must red this self-test"; exit 1\n'
+             'fi'), {}),
 ]
 
 

@@ -4,6 +4,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
 . "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide

@@ -11,6 +11,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # they drive the same TypeScript server as R12-DEF and two drivers of one feature disagree later. Kotlin
 # (kotlin-language-server) is not covered: see QA_MATRIX R12.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/welcome.sh"   # welcome_marker / close_welcome_tab
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/r12_hover_pred.sh"   # the R12-HOVER verdict, tested in r12_hover_selftest.sh

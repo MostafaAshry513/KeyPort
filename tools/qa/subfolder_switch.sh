@@ -20,6 +20,7 @@
 # What is left here is what this script alone measures: SUB-OPEN and SUB-SWITCH.
 set -u
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-subfolder-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; OUT=$(realpath "$OUT")
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -214,7 +215,7 @@ run_flow() {
   { adb shell wm size; adb shell wm density; } > "$OUT/geometry.txt" 2>&1
   grep -q 'Override size: 2400x1080' "$OUT/geometry.txt" || { echo "geometry not applied" >&2; return 1; }
   adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" &
-  LOGPID=$!; trap 'kill "$LOGPID" 2>/dev/null || true; caption_audit' EXIT
+  LOGPID=$!; exit_trap_add 'kill "$LOGPID" 2>/dev/null || true; caption_audit'   # appended: a plain trap here would take the exit chain out of the path
   anr_suppress "$OUT" setup || true
   # ONE ASSIGNMENT PER LINE: `local a=1 b=$a` expands $a BEFORE local runs, and under set -u that ends the script.
   local dir=/sdcard/Documents/KpFlow

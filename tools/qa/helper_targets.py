@@ -405,6 +405,11 @@ TARGETS = {
     # two lines the harness walked both subjects, could not break anything, and reported them as cannot-be-made-to-fail.
     'unrun_rows_selftest.sh':       ('lib/unrun_rows.inc.sh', 'the stop-time flush every declaring script runs at exit: unrun_rows_flush and the emitter reader behind it'),
     'row_evidence_sweep_selftest.sh': ('lib/row_evidence_sweep.inc.sh', 'the exit sweep that turns a row citing a file this run never wrote into NO-SIGNAL: row_evidence_sweep'),
+    # THE CHAIN'S OWN STEPS, and the file the fixture actually runs: exit_chain_selftest.sh sources
+    # lib/exit_chain.inc.sh and drives exit_chain_run with three stubs, so the comparisons that decide whether a step is
+    # skipped are the ones inside exit_chain_run. Flipping its `|| true` on any of the three makes a case that requires
+    # the next step red, which is the walk reaching the defect rather than a line beside it.
+    'exit_chain_selftest.sh':       ('lib/exit_chain.inc.sh', 'the exit handler every converted script installs: exit_chain_run, which flushes, sweeps and restores and may drop none of them'),
     'anr_stall_cell_selftest.sh':   ('lib/anr_stall_cell.inc.sh', 'the clause an anr-stall leg that never fired owes its reader'),
     # The framework's dispatch-timeout line is this app's only if the line names it. anr_fw_selftest.sh drives the shell
     # predicate and the two readers that use it, against the same fixture pair anr_stallwatch.py is proved on.

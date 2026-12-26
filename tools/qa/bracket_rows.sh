@@ -17,7 +17,7 @@ restorewm() {
   if [ -n "$ORIGSIZE_OVR" ]; then adb shell wm size "$ORIGSIZE_OVR" >/dev/null 2>&1; else adb shell wm size reset >/dev/null 2>&1; fi
   if [ -n "$ORIGDENS_OVR" ]; then adb shell wm density "$ORIGDENS_OVR" >/dev/null 2>&1; else adb shell wm density reset >/dev/null 2>&1; fi
 }
-[ "${BRACKET_ROWS_LIB:-0}" = 1 ] || trap 'restorewm' EXIT
+[ "${BRACKET_ROWS_LIB:-0}" = 1 ] || . "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush, sweep, restore - and not when this file is sourced as a library
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
 . "$(dirname "$0")/lib/device_select.inc.sh"   # device_select_require(): one device, or this leg measures nothing

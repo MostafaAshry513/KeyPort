@@ -7,6 +7,7 @@
 # Usage: subfolder_restart_dirty.sh app-debug.apk outdir
 set -u
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-subfolder-rd-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; OUT=$(realpath "$OUT")
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -178,7 +179,7 @@ run_flow() {
   # wrote geometry.txt and never read it back, so a device that ignored the size would have carried on and measured something else.
   grep -q 'Override size: 2400x1080' "$OUT/geometry.txt" || { echo "geometry not applied: $OUT/geometry.txt does not carry Override size: 2400x1080" >&2; return 1; }
   adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" &
-  LOGPID=$!; trap 'kill "$LOGPID" 2>/dev/null || true; caption_audit' EXIT
+  LOGPID=$!; exit_trap_add 'kill "$LOGPID" 2>/dev/null || true; caption_audit'   # appended: a plain trap here would take the exit chain out of the path
   anr_suppress "$OUT" setup || true
   local dir=/sdcard/Documents/KpFlow
   local sub=$dir/sub

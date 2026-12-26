@@ -44,7 +44,7 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - AF-FIRSTOPEN-EXPLAIN: r03_tab_rows.sh:218
 - AR-BACKSPACE-LAND: arabic_ime_rows.sh:314, arabic_ime_rows.sh:316
 - AR-SOFTKEY-HAND: arabic_ime_rows.sh:439
-- DISCARD-ROUTE: r11a_hunk_rows.sh:432, r11a_hunk_rows.sh:443
+- DISCARD-ROUTE: r11a_hunk_rows.sh:433, r11a_hunk_rows.sh:444
 - E1: NO DECLARATION
 - E2: NO DECLARATION
 - E3: NO DECLARATION
@@ -128,7 +128,7 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R04: run_f01_f22.sh:1677
 - R05-CLOSE: run_f01_f22.sh:1235
 - R05-SWITCH: run_f01_f22.sh:1231
-- R06-FOCUS: r06_focus_rows.sh:173, r06_focus_rows.sh:176
+- R06-FOCUS: r06_focus_rows.sh:174, r06_focus_rows.sh:177
 - R06-SPLIT-MIRROR: caret_rows.sh:920, caret_rows.sh:922, caret_rows.sh:924, caret_rows.sh:926, caret_rows.sh:928, caret_rows.sh:930, caret_rows.sh:932, caret_rows.sh:934
 - R06-TERMINAL: caret_rows.sh:1119, caret_rows.sh:1134, caret_rows.sh:1136, caret_rows.sh:1138, caret_rows.sh:1144
 - R06-TYPE-LEFT: caret_rows.sh:1279, caret_rows.sh:1281, caret_rows.sh:1283, caret_rows.sh:1285

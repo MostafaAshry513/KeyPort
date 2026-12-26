@@ -5,6 +5,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # red today is the reproduction of his report, not a harness fault. Frames are required evidence for each row.
 # Usage: gap_rows.sh app-debug.apk outdir
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/unrun_rows.inc.sh"   # unrun_rows_flush(): every declared id the ledger is missing, when the script stops
@@ -26,7 +27,6 @@ UNRUN_WHY="the script exited before this row ran"
 # EVERY DECLARED ID GETS A ROW, EVEN WHEN THE SCRIPT STOPS: run 51894428011 counted 32 declared ids this script never
 # wrote. The flush reads the declarations from this file, so it cannot fall behind them, and it is chained with the
 # geometry restore so neither handler replaces the other.
-trap 'unrun_rows_on_exit "$?" "row_evidence_sweep; restorewm"' EXIT
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
 . "$(dirname "$0")/lib/device_select.inc.sh"   # device_select_require(): one device, or this leg measures nothing

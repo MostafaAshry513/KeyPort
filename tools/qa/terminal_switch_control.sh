@@ -19,6 +19,7 @@
 # Usage: terminal_switch_control.sh app-debug.apk outdir
 set -u
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-term-switch-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; OUT=$(realpath "$OUT")
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -175,7 +176,7 @@ run_flow() {
   adb shell settings put global animator_duration_scale 0
   { adb shell wm size; adb shell wm density; } > "$OUT/geometry.txt" 2>&1
   adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" &
-  LOGPID=$!; trap 'kill "$LOGPID" 2>/dev/null || true' EXIT
+  LOGPID=$!; exit_trap_add 'kill "$LOGPID" 2>/dev/null || true'   # appended: a plain trap here would take the exit chain out of the path
   anr_suppress "$OUT" setup || true
   local dir=/sdcard/Documents/KpFlow
   local sub=$dir/sub

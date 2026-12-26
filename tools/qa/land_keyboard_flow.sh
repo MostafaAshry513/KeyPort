@@ -24,6 +24,7 @@
 set -u
 UNRUN_WHY="the script exited before this row ran"
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 . "$(dirname "$0")/lib/unrun_rows.inc.sh"   # unrun_rows_flush(): every declared id the ledger is missing, when the script stops
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-land-flow-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; OUT=$(realpath "$OUT")
@@ -565,7 +566,7 @@ run_flow() {
   # results.md header and nothing else: device_select_require refused at the top, before ROWS and FEAT were declared, so
   # stop_before_app - the path that writes every row - was never reachable. The flush reads the declarations from this
   # file rather than from those arrays, so it works from the first line on, and it is chained with the log kill.
-  trap 'unrun_rows_on_exit "$?" "row_evidence_sweep; kill \"$LOGPID\" 2>/dev/null || true"' EXIT
+  exit_trap_add 'kill "$LOGPID" 2>/dev/null || true'   # the chain is installed by the include; this only appends the logcat reader
   anr_suppress "$OUT" setup || true
   # THE FIXTURE IS ONE LINE, so "the last character of the line" is a known place: value = 1 -> value = 2 -> value = 3.
   printf 'value = 1\n' > "$OUT/initial.txt"
