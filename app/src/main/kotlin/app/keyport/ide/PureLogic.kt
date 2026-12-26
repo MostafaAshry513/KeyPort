@@ -210,6 +210,30 @@ object LspFreshness {
             (if (behind) (if (count > 0) " (server behind)" else "server behind") else "")
 }
 
+/**
+ * THE VERSIONS EACH DOCUMENT'S DIAGNOSTICS WERE PUBLISHED AT, AND WHEN TO FORGET ONE.
+ *
+ * A closed document must stop being able to say anything: without forget(), a tab closed at version 9 and reopened at
+ * version 1 kept its old entry, so the very first push of the new document could read as behind a buffer it had nothing
+ * to do with. Keeping the map here rather than in the activity is what makes that testable - the rule is three lines,
+ * and a JVM test holds all three.
+ */
+class DiagBook {
+    private val published = HashMap<String, Int>()
+
+    fun note(uri: String, version: Int?) {
+        if (version == null) published.remove(uri) else published[uri] = version
+    }
+
+    fun publishedAt(uri: String): Int? = published[uri]
+
+    fun forget(uri: String) {
+        published.remove(uri)
+    }
+
+    fun behind(uri: String, sent: Int?): Boolean = LspFreshness.behind(published[uri], sent)
+}
+
 object LspTarget {
     const val PYTHON = "python"
 

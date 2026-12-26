@@ -5292,8 +5292,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private val remoteLsp = HashMap<String, LspClient>()
     private val remoteStartLock = Any()
     private val lspDiags = java.util.concurrent.ConcurrentHashMap<String, List<Diagnostic>>()
-    /** The document version each push said it was about, or -1 when the server did not say. */
-    private val lspDiagsVersion = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    /** The document version each push said it was about - forgotten when the document closes, so a reopened tab cannot
+     * inherit a staleness it has nothing to do with. */
+    private val lspDiagBook = DiagBook()
     /** True when the problems on screen describe an older buffer than the one in the editor. */
     private var lspBehind by mutableStateOf(false)
 
@@ -5400,7 +5401,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     /** Server diagnostics for a tab are shown like the Python ones: squiggles in the text and the Problems list. */
     private fun onServerDiagnostics(uri: String, ds: List<Diagnostic>, version: Int?) {
         lspDiags[uri] = ds
-        lspDiagsVersion[uri] = version ?: -1
+        lspDiagBook.note(uri, version)
         // A PUSH ABOUT AN OLDER BUFFER IS NOT AN ANSWER ABOUT THIS ONE. The server states the version its diagnostics are
         // about; this app counts its own on every sync. When the published version is below the sent one, the squiggles
         // and the problems list describe text the user has already changed - and until this line nothing could tell that
@@ -5413,8 +5414,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         noteLspSyncOk(uri)   // a push for this uri means the server has read text that reached it
         runOnUiThread {
             val activeUri = docs.getOrNull(active)?.let { lspUri(it) }
-            lspBehind = activeUri != null &&
-                LspFreshness.behind(lspDiagsVersion[activeUri]?.takeIf { it >= 0 }, lspVersions[activeUri])
+            lspBehind = activeUri != null && lspDiagBook.behind(activeUri, lspVersions[activeUri])
             for (doc in listOfNotNull(docs.getOrNull(active), otherDoc).distinct()) {
             if (doc.remote != null && RemoteLangs.forScope(doc.scope) != null && lspUri(doc) == uri) applyProblems(doc, ds.map { Diag(it.range.start.line, it.range.start.character, if (it.severity == 1) 1 else 2, it.message, it.source, it.code, if (it.code == "E999") "parse" else null) })
             }
@@ -5436,6 +5436,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val lang = if (doc.remote != null) RemoteLangs.forScope(doc.scope) else null
         val key = lang?.let { it.id + "|" + doc.lspRoot }
         lspDiags.remove(uri)
+        lspDiagBook.forget(uri)   // a closed document has no diagnostics, and must not keep the version it last had
+        runOnUiThread {
+            val a = docs.getOrNull(active)?.let { lspUri(it) }
+            lspBehind = a != null && lspDiagBook.behind(a, lspVersions[a])
+        }
         Thread {   // the lock can be held while a server starts, so never take it on the UI thread
             val c = (if (key != null) synchronized(remoteStartLock) { remoteLsp[key] } else lsp) ?: return@Thread
             synchronized(lspLock) {
