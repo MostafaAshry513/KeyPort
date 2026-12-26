@@ -188,6 +188,7 @@ APK=$(apk_arg "$@") || exit 2
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib/rows.inc.sh"                   # resn(): the shared no-signal writer
+. "$HERE/lib/logcount.inc.sh"             # count_read(): the ledger count that can say the read failed
 . "$HERE/lib/row_cells.inc.sh"              # res(): the shared writer
 . "$HERE/lib/anr.inc.sh"                    # crashed(): the windowed crash reader
 . "$HERE/lib/text_attrs.inc.sh"             # text_attrs_center(): the quote-aware node reader
