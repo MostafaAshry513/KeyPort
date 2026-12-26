@@ -63,6 +63,7 @@ rotstate() { echo "$(landof) dens=$(adb shell wm density | tr -d '\r' | tr '\n' 
 alive() { adb shell pidof $PKG >/dev/null; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
+. "$(dirname "$0")/lib/logcount.inc.sh"   # logcount_capture(): a count that can say the read failed
 . "$(dirname "$0")/lib/ime.inc.sh"   # ime_ensure_up(): raise the soft keyboard and say whether it came up
 . "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the NO-SIGNAL rows a failed fixture writes
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds, not a fixed swipe
@@ -267,7 +268,10 @@ fi
 # ---- F18: Go to Matching Bracket, four cases, each labelled in its own row -------------------------------
 # PRECONDITION first: a build with no op= line at all would make all four cases fail for one reason that is not
 # the feature, so say which of the two it is before judging any of them.
-CH=$(grep -c 'channel=ready' "$OUT/logcat-full.txt" 2>/dev/null || true)
+# THE PRECONDITION'S OWN COUNT IS A READING OR IT IS NOT A PRECONDITION: a capture that could not be read answered "this build
+# is not logging" for a reason that is the instrument, not the app.
+CH=0; CH_WHY=""
+if ! logcount_capture 'channel=ready' -; then CH_WHY="$LC_WHY"; else CH=$LC_N; fi
 # This row wrote a bare "NO-SIGNAL:" on every run - including the runs where the precondition held and the four cases
 # below were judged on a build that was logging. Not because of the flag: both calls below were one argument short, so
 # the evidence landed in the ok slot and the slot the emitters print was empty. A marker that is always on says
@@ -283,6 +287,7 @@ CH_OK=$([ "${CH:-0}" -ge 1 ] && echo 1 || echo 0)
 # count taken from a capture that wrote nothing answers "no" for a reason that is not the app. logcap_why prints the
 # sentence for that case (lib/row_cells.inc.sh:308) and nothing when the capture has lines.
 cap_why=$(logcap_why)
+[ -n "$CH_WHY" ] && cap_why="$CH_WHY"
 if [ -n "$cap_why" ]; then
   resn BRACKET-JUMP-CHANNEL "$cap_why" 0 "logcat-full.txt in this run"
 else

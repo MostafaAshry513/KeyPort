@@ -3,6 +3,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # KeyPort bar-field clipboard/selection rows (kp-bar-clipboard). Usage: bar_clipboard_rows.sh app-debug.apk outdir
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/logcount.inc.sh"   # logcount_capture(): a count that can say the read failed
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
 . "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
@@ -166,8 +167,15 @@ splitkey; shot 403-tablet-split; C3=$(stcount s403); L2=$(lastlay); layres table
 splitkey; sleep 1; L2b=$(lastlay); layres tablet-split-off
 adb shell input keycombination $CTRL 55; sleep 2; shot 404-tablet-settings; key esc; sleep 1
 echo "tablet status nodes: editor $C1 / tree $C2 / split $C3" >> "$OUT/results.md"
-ANY=$(grep -c 'layout w=' "$OUT/logcat-full.txt" 2>/dev/null || true); ANY=${ANY:-0}
-res R15-LAYOUT-LINE "the app writes the layout line at all ($ANY lines in the capture); every row below reads it and treats a missing line as FAIL" $([ "$ANY" -ge 1 ] && echo 1 || echo 0) "logcat KeyPort:W"
+# THE LAYOUT-LINE PRECONDITION COUNTS A CAPTURE IT MUST BE ABLE TO READ: a failed read used to answer "the app writes no
+# layout line", which is the one fact every row below depends on.
+ANY=0; ANY_WHY=""
+if ! logcount_capture 'layout w=' -; then ANY_WHY="$LC_WHY"; else ANY=$LC_N; fi
+if [ -n "$ANY_WHY" ]; then
+  resn R15-LAYOUT-LINE "the app writes the layout line at all; every row below reads it and treats a missing line as FAIL" "$ANY_WHY"
+else
+  res R15-LAYOUT-LINE "the app writes the layout line at all ($ANY lines in the capture); every row below reads it and treats a missing line as FAIL" $([ "$ANY" -ge 1 ] && echo 1 || echo 0) "logcat KeyPort:W"
+fi
 res R15TAB-DOCK "tablet 1067dp: the sidebar docks beside the editor (layout line side=dock) with the panel inside the app's own 160..360dp clamp; a missing line is a FAIL" $(echo "$L1" | grep -q 'side=dock' && echo "$L1" | grep -qE 'panel=(1[6-9][0-9]|2[0-9][0-9]|3[0-6][0-9]) ' && echo 1 || echo 0) "layout line after ${L1W}s: ${L1:-MISSING}; 401-tablet-tree.png"
 res R15TAB-SPLIT "tablet 1067dp: Ctrl+backslash splits side by side (layout line split=side, then split=none when pressed again) and the focused pane keeps its status bar (nodes $C3); a missing line is a FAIL" $(echo "$L2" | grep -q 'split=side' && echo "$L2b" | grep -q 'split=none' && [ "$C3" -ge 1 ] && echo 1 || echo 0) "on: ${L2:-MISSING} / off: ${L2b:-MISSING}; 403-tablet-split.png"
 res R15TAB-ALIVE "tablet: app alive and the editor status bar is drawn (editor $C1, tree $C2, split $C3)" $([ "$C1" -ge 1 ] && [ "$C2" -ge 1 ] && echo 1 || echo 0) "400-tablet-editor.png, 401-tablet-tree.png, 402-tablet-palette.png, 403-tablet-split.png, 404-tablet-settings.png"

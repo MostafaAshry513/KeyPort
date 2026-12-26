@@ -23,6 +23,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
 . "$(dirname "$0")/lib/precondition.inc.sh"   # precondition_unmet: a row that could not see its subject is NO-SIGNAL
 . "$(dirname "$0")/lib/rows.inc.sh"           # resn(): the NO-SIGNAL emitter, one definition
+. "$(dirname "$0")/lib/logcount.inc.sh"   # logcount_capture(): a count that can say the read failed
 . "$(dirname "$0")/lib/row_cells.inc.sh"      # res(): the row emitter and its cell escaping, one definition
 . "$(dirname "$0")/lib/storage.inc.sh"        # the all-files grant, put back with the clear
 . "$(dirname "$0")/lib/ready.inc.sh"          # fresh(): the cold start, bounded by time and able to fail
@@ -208,10 +209,14 @@ settle_dump() { # mark, dump name, pre-rotate state : wait for a draw, else requ
   # two's failure could not clear it: the TAB row would then skip its own settled guard and read a dump that never landed.
   SETTLED=no; SETTLE_WHY=""
   local mark=$1 name=$2 pre=${3:-} i before after
-  before=$(grep -c 'perf: drawmarks lines=' "$OUT/logcat-full.txt" 2>/dev/null || true); before=${before:-0}
+  # THE MARK IS A COUNT OF A CAPTURE THIS FUNCTION MUST BE ABLE TO READ. A failed read gave before=0, so any drawmark line an
+  # earlier row wrote looked like a draw for this one, and the settle guard passed on a frame from before the turn.
+  if ! logcount_capture 'perf: drawmarks lines=' -; then SETTLE_WHY="$LC_WHY"; return 1; fi
+  before=$LC_N
   for i in $(seq 1 15); do
     sleep 1
-    after=$(grep -c 'perf: drawmarks lines=' "$OUT/logcat-full.txt" 2>/dev/null || true); after=${after:-0}
+    if ! logcount_capture 'perf: drawmarks lines=' -; then SETTLE_WHY="$LC_WHY"; return 1; fi
+    after=$LC_N
     if [ "$after" -gt "$before" ]; then
       dump "$name" && { SETTLED=yes; SETTLE_WHY="a draw after the row's own mark (drawmarks ${before} -> ${after})"; return 0; }
       SETTLE_WHY="the draw arrived but the dump failed ($(dump_reason))"; return 1
