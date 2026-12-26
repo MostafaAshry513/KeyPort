@@ -347,7 +347,13 @@ fi
 
 # saved-file proof: Ctrl+S, then count the committed member lines on the device copy (basic greps summed - ERE alternation is unreliable in toybox)
 ctrl s; sleep 3
-G1=$(adb shell grep -c '^A\.mro()$' /sdcard/Documents/kpproj/sp.py 2>/dev/null); G2=$(adb shell grep -c '^A\.one()$' /sdcard/Documents/kpproj/sp.py 2>/dev/null); G3=$(adb shell grep -c '^A\.two()$' /sdcard/Documents/kpproj/sp.py 2>/dev/null)
+# THE PATTERN MUST BE QUOTED FOR THE DEVICE SHELL, NOT JUST THIS ONE: `adb shell a b c` joins its words with spaces and
+# the device shell parses the result, so the single quotes below are stripped here and the device used to receive
+# `grep -c ^A\.mro()$` - sh dies on '(' and the counts come back EMPTY, which summed to 0 and reported FAIL over a file
+# holding the six committed lines (run ci3-6bb9: `A.mro()= A.one()= A.two()= total=0`). Passing the whole command as one
+# double-quoted word keeps the single quotes in the string the device sees. Proven without a device by
+# ime_file_count_selftest.sh, which joins argv the way adb does.
+G1=$(adb shell "grep -c '^A\.mro()$' /sdcard/Documents/kpproj/sp.py" 2>/dev/null); G2=$(adb shell "grep -c '^A\.one()$' /sdcard/Documents/kpproj/sp.py" 2>/dev/null); G3=$(adb shell "grep -c '^A\.two()$' /sdcard/Documents/kpproj/sp.py" 2>/dev/null)
 NM=$(( ${G1:-0} + ${G2:-0} + ${G3:-0} ))
 adb shell tail -14 /sdcard/Documents/kpproj/sp.py | tr -d '\r' > "$OUT/accept-ime-file.txt" 2>/dev/null || true   # the reading the cell cites, kept in the archive
 res ACCEPT-IME-FILE "saved sp.py holds the committed member lines (A.mro()=$G1 A.one()=$G2 A.two()=$G3 total=$NM, expect 6: IME-MID + IME-EOF + FLIP-KEYS Down+Enter + FLIP-KEYS Tab-commit + FLIP-ONE + LAND)" $([ "$NM" = 6 ] && echo 1 || echo 0) "accept-ime-file.txt (the last 14 lines of the saved sp.py, pulled off the device): $(tr '\n' '|' < "$OUT/accept-ime-file.txt" 2>/dev/null)"

@@ -519,6 +519,12 @@ CHECKS = [
     # helper missing, app dead, app alive - cost a second here instead of a twenty-minute emulator job, and the case that
     # reds is the one where a missing helper and a dead app write the same row.
     ('row guard self-test', ['bash', 'tools/qa/row_guard_selftest.sh'], {}),
+    # ACCEPT-IME-FILE's own counter must read the saved sp.py the product wrote. `adb shell a b c` hands the joined
+    # string to the device shell, so a pattern quoted only for the host reached the device as `grep -c ^A\.mro()$`,
+    # sh died on '(', G1..G3 came back empty and the cell read total=0 over a file holding the six committed lines
+    # (run ci3-6bb9, product 6bb9f629b). Drives the script's own counter line through an adb that joins argv the way
+    # the real one does, over the archived saved file, with the junk lines the row leaves behind.
+    ('IME saved-file counter self-test', ['bash', 'tools/qa/ime_file_count_selftest.sh'], {}),
     # THE RETRY THAT MADE A NO-SIGNAL ROW MEASURABLE HAS TO BE ABLE TO LIE. Run 49376692343's GAP-FS-READ was lost to a
     # swapped key ('sl' for 'ls'); one bounded retry, marked in the cell and counted in the summary, is the fix. This
     # fixture drives all four outcomes with vline stubbed, and a retry that quietly reads as a clean pass reds here.
