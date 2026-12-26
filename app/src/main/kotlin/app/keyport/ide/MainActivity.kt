@@ -719,6 +719,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Remote: Replace in Files (server folder)", "") { startReplace(true) },
         Cmd("Search: Undo Last Replace in Files", "") { undoReplace() },
         Cmd("Edit: Toggle Line Comment", "Ctrl+/") { toggleCommentHere() },
+        Cmd("Edit: Toggle Block Comment", "Shift+Alt+A") { toggleBlockCommentHere() },
         Cmd("Edit: Duplicate Line", "Shift+Alt+Down") { editOp { EditOps.duplicate(it) } },
         Cmd("Edit: Delete Line", "Ctrl+Shift+K") { editOp { EditOps.deleteLines(it) } },
         Cmd("Edit: Move Line Up", "Alt+Up") { editOp { EditOps.moveLines(it, -1) } },
@@ -772,6 +773,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.clearCursors" to { (editor as? KpEditor)?.clearExtras() },
         "edit.selectLine" to { editOp { EditOps.selectLine(it) } },
         "edit.toggleComment" to { toggleCommentHere() },
+        "edit.toggleBlockComment" to { toggleBlockCommentHere() },
         "edit.deleteLine" to { editOp { EditOps.deleteLines(it) } },
         "edit.duplicateLine" to { editOp { EditOps.duplicate(it) } },
         "edit.moveLineUp" to { editOp { EditOps.moveLines(it, -1) } },
@@ -3247,6 +3249,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     KeyEvent.KEYCODE_E -> { toggleRemoteTree(); return true }
                     KeyEvent.KEYCODE_D -> { keyRan("git.diff"); openDiffView(); return true }
                     KeyEvent.KEYCODE_G -> { openPalette(PalMode.RGREP); return true }
+                    KeyEvent.KEYCODE_A -> if (shift) { keyRan("edit.toggleBlockComment"); toggleBlockCommentHere(); return true }
                     KeyEvent.KEYCODE_DPAD_UP -> { keyRan(if (shift) "edit.duplicateUp" else "edit.moveLineUp"); if (shift) editOp { EditOps.duplicateUp(it) } else editOp { EditOps.moveLines(it, -1) }; return true }
                     KeyEvent.KEYCODE_DPAD_DOWN -> { keyRan(if (shift) "edit.duplicateLine" else "edit.moveLineDown"); if (shift) editOp { EditOps.duplicate(it) } else editOp { EditOps.moveLines(it, 1) }; return true }
                 }
@@ -4560,6 +4563,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun toggleCommentHere() {
         val doc = docs.getOrNull(active)
         editOp { if (!EditOps.toggleComment(it, doc?.scope)) say("edit.comment", CommentSyntax.noComment(doc?.scope)) }
+    }
+
+    /**
+     * Shift+Alt+A from the palette, a user binding and the raw key all arrive here. A language with no block
+     * delimiters says why instead of dropping the press, and a language that has line comments points at Ctrl+/.
+     */
+    private fun toggleBlockCommentHere() {
+        val doc = docs.getOrNull(active)
+        editOp { if (!EditOps.toggleBlockComment(it, doc?.scope)) say("edit.blockComment", CommentSyntax.noBlockComment(doc?.scope)) }
     }
 
     private fun editOp(f: (CodeEditor) -> Unit) {

@@ -18,10 +18,16 @@ object CommentSyntax {
         else -> null
     }
 
-    /** The delimiters that comment a block, for the languages whose only comment is a block. */
+    /**
+     * The delimiters that comment a block. This is the whole table for the dedicated block-comment command, and the
+     * fallback for Ctrl+/ in the languages that have no line prefix. The C family, SQL and CSS share `/* */`; HTML,
+     * XML and Markdown share `<!-- -->`.
+     */
     fun block(scope: String?): Pair<String, String>? = when (scope) {
         "text.html.basic", "text.xml", "text.html.markdown" -> "<!--" to "-->"
-        "source.css", "source.json.comments" -> "/*" to "*/"
+        "source.css", "source.json.comments", "source.sql",
+        "source.kotlin", "source.java", "source.js", "source.js.jsx", "source.ts", "source.tsx",
+        "source.c", "source.cpp", "source.go", "source.rust" -> "/*" to "*/"
         else -> null
     }
 
@@ -43,5 +49,17 @@ object CommentSyntax {
         scope == null -> "This file has no language, so there is no comment to add"
         scope == "source.json" -> "JSON has no comments"
         else -> "No comment syntax is known for this language"
+    }
+
+    /**
+     * What the block-comment command says when the language has no block delimiters. A language that still has line
+     * comments points at Ctrl+/ instead of only refusing: the user asked for a comment, and there is a working way to
+     * get one.
+     */
+    fun noBlockComment(scope: String?): String = when {
+        scope == null -> "This file has no language, so there is no block comment to add"
+        scope == "source.json" -> "JSON has no comments"
+        linePrefix(scope) != null -> "This language has no block comment; Ctrl+/ comments lines"
+        else -> "No block comment syntax is known for this language"
     }
 }
