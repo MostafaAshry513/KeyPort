@@ -785,6 +785,13 @@ CHECKS = [
     # checked rather than trusted: it proves a written row is not written twice, that a run-time feature falls back to
     # the caller's sentence, and that a reader which cannot read the script says so instead of reporting an empty set.
     ('the stop-time flush writes every declared id', bash('bash tools/qa/unrun_rows_selftest.sh'), {}),
+    # NO ROW STANDS ON BYTES THIS RUN NEVER WROTE, AND THE LEDGER IS WHERE THAT IS DECIDED. lib/row_evidence.inc.sh says
+    # it and the shared writers apply it, but 54 of the 100 writers that append to results.md are local copies that never
+    # call it. The sweep applies the rule once, to the ledger, at exit - so a row citing a name the run did not produce
+    # stops being a verdict at the moment the run ends rather than when a reader notices months later. This self-test is
+    # what keeps the sweep honest: a present file, an absent one, a source file, a device path, a row already saying
+    # NO-SIGNAL, and a file written empty, with SABOTAGE=1 turning the sweep into the no-op it replaced.
+    ('no row stands on bytes the run never wrote', bash('bash tools/qa/row_evidence_sweep_selftest.sh'), {}),
 ]
 
 

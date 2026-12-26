@@ -84,7 +84,7 @@ UNRUN_WHY="the script exited before this row ran"
 # unwritten, and an id that never reaches the ledger is not a measurement: run 51894428011 counted 31 of them for this
 # script. The flush reads the declarations from this file, so it cannot fall behind them. Chained with the log kill so
 # neither handler replaces the other.
-trap 'unrun_rows_on_exit "$?" "kill $LCPID 2>/dev/null || true"' EXIT
+trap 'unrun_rows_on_exit "$?" "row_evidence_sweep; kill $LCPID 2>/dev/null || true"' EXIT
 env_precondition kvm adb || exit 2
 CTRL=113; SHIFT=59; ALT=57
 # THE KEY TABLE WAS LEFT BEHIND BY THE MOVE, AND WITHOUT IT NO CHORD IN THIS SCRIPT SENDS A KEY AT ALL.

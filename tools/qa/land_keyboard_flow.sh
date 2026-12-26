@@ -558,7 +558,7 @@ run_flow() {
   # results.md header and nothing else: device_select_require refused at the top, before ROWS and FEAT were declared, so
   # stop_before_app - the path that writes every row - was never reachable. The flush reads the declarations from this
   # file rather than from those arrays, so it works from the first line on, and it is chained with the log kill.
-  trap 'unrun_rows_on_exit "$?" "kill \"$LOGPID\" 2>/dev/null || true"' EXIT
+  trap 'unrun_rows_on_exit "$?" "row_evidence_sweep; kill \"$LOGPID\" 2>/dev/null || true"' EXIT
   anr_suppress "$OUT" setup || true
   # THE FIXTURE IS ONE LINE, so "the last character of the line" is a known place: value = 1 -> value = 2 -> value = 3.
   printf 'value = 1\n' > "$OUT/initial.txt"

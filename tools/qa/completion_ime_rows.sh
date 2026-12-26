@@ -46,7 +46,7 @@ device_select_require
 . "$(dirname "$0")/lib/ime.inc.sh"   # ime_ensure_up(): raise the soft keyboard and say whether it came up
 . "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the NO-SIGNAL a row writes when its subject never appeared
 . "$(dirname "$0")/lib/unrun_rows.inc.sh"   # unrun_rows_flush(): every declared id the ledger is missing, when a stop ends the script
-trap 'unrun_rows_on_exit "$?"' EXIT
+trap 'unrun_rows_on_exit "$?" "row_evidence_sweep"' EXIT
 
 # resn IS NOT IN lib/row_cells.inc.sh - it is defined per script, because "the subject was not in this run" is written
 # differently by each file. This one was calling it with no definition anywhere in its closure, so bash printed

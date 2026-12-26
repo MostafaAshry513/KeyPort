@@ -19,7 +19,8 @@
 #       built at run time (a variable), FALLBACK_FEATURE is used instead, so a ledger cell never carries "$VAR".
 #       UNRUN_SCRIPT overrides which script's declarations are read (default $0).
 #       Returns 0 whether or not anything was missing: a stop must not fail because the flush had nothing to do.
-. "$(dirname "${BASH_SOURCE[0]}")/row_precondition.inc.sh"   # precondition_row(): the row shape a stop writes
+. "$(dirname "${BASH_SOURCE[0]}")/row_precondition.inc.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/row_evidence_sweep.inc.sh"   # row_evidence_sweep(): no row stands on bytes this run never wrote   # precondition_row(): the row shape a stop writes
 # A FLUSHED ROW MUST NOT READ AS A PLAIN NO-SIGNAL. A row that ran and measured nothing, and a row that never ran at
 # all, are different facts about a run: the first says the subject was there and unreadable, the second says the script
 # died before its subject was ever in front of it. So the trap does not pass a bare reason - it names the exit status and
