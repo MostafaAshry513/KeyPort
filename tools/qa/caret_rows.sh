@@ -45,6 +45,7 @@ device_select_require
 . "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"   # text_attrs_node(): the terminal node's screen, and which attribute it came from
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), resm(), and the row_guard_fail / row_post_write defaults; the asserting rows here call res_guarded(), which is this file's own reader and not a copy of res()
 . "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the NO-SIGNAL emitter, capture-never-judge
+. "$(dirname "$0")/lib/logcount.inc.sh"   # count_read()/count_occurrences(): a count that can say the read failed
 . "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the row that could not reach its subject
 . "$(dirname "$0")/lib/unrun_rows.inc.sh"   # unrun_rows_flush(): every declared id the ledger is missing, when the script stops
 . "$(dirname "$0")/lib/dump.inc.sh"
@@ -527,9 +528,17 @@ fi
 # chord on a screen the welcome still covers, which is a red about the palette for a reason that has nothing to do with
 # it. CARET-READY cannot speak for this screen: it was established before the `fresh` at the top of this section, and a
 # cold start is exactly what brings the panel back.
-WN0=$(grep -o "Don.t show this again" "$OUT/04pal.xml" 2>/dev/null | wc -l); WN0=${WN0:-0}
-if [ "$CAREREADY" != 1 ] || [ "${WN0:-0}" -ge 1 ]; then
-  if [ "${WN0:-0}" -ge 1 ]; then
+# FOUR STATES, AND ONLY ONE OF THEM IS "THE WELCOME PANEL IS GONE". This count is a precondition, so a dump that was never
+# written used to read as "the panel is not up", the row went on, and it judged the chord on a screen it never read.
+if ! count_occurrences "$OUT/04pal.xml" "Don.t show this again"; then
+  WN0=0; PAL_UNREAD="$LC_WHY"
+else
+  WN0=$LC_N; PAL_UNREAD=""
+fi
+if [ -n "$PAL_UNREAD" ] || [ "$CAREREADY" != 1 ] || [ "${WN0:-0}" -ge 1 ]; then
+  if [ -n "$PAL_UNREAD" ]; then
+    PAL_WHY="the palette dump this row judges could not be read ($PAL_UNREAD), so a palette that did not open is not a reading of the chord"
+  elif [ "${WN0:-0}" -ge 1 ]; then
     PAL_WHY="the Welcome panel was still on screen in 04pal.xml (${WN0} node(s) matching 'Don't show this again'), so the chord landed on a panel this row's own dismissal did not close and a palette that did not open says nothing about the chord"
   else
     PAL_WHY="the precondition CARET-READY names was not established ($CAREWHY), so a palette that did not open says nothing about the chord"

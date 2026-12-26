@@ -27,6 +27,8 @@ ck "a mark past the end counts nothing"           0 "$(logcount 'link ok' 999)"
 # TELLING A ZERO FROM A FAILED READ. SABOTAGE=1 puts the old shape back - the failure swallowed and the value defaulted to
 # 0 - and the unreadable case below must then go red, which is what shows these cases can fail.
 if [ "${SABOTAGE:-0}" = 1 ]; then
+  count_read() { LC_WHY=""; LC_N=$(grep -c -- "$2" "$1" 2>/dev/null || true); LC_N=${LC_N:-0}; return 0; }
+  count_occurrences() { LC_WHY=""; LC_N=$(grep -o -- "$2" "$1" 2>/dev/null | wc -l | tr -d ' '); LC_N=${LC_N:-0}; return 0; }
   logcount_capture() { LC_WHY=""; LC_N=$(grep -c -- "$1" "$OUT/logcat-full.txt" 2>/dev/null || true); LC_N=${LC_N:-0}; return 0; }
 fi
 if logcount_capture 'link ok' -; then ck "a whole-capture count that succeeded" 2 "$LC_N"; else ck "a whole-capture count that succeeded" "rc0" "rc1: $LC_WHY"; fi
@@ -38,6 +40,22 @@ mkdir -p "$TMP/closed"
 if OUT="$TMP/gone" logcount_capture 'link ok' -; then ck "a capture that is not there is a failed read" "rc1" "rc0 (LC_N=$LC_N)"; else ck "a capture that is not there is a failed read" "rc1" "rc1"; fi
 OUT=$TMP
 if logcount_capture 'link ok' 'x'; then ck "a mark that is not a number is refused" "rc1" "rc0"; else ck "a mark that is not a number is refused" "rc1" "rc1"; fi
+
+# THE FOUR STATES OF A FILE READ. SABOTAGE=1 (above) shadows count_read and count_occurrences with the shape they replace -
+# the failure swallowed and the value defaulted to 0 - so the "not a zero" cases below must then go red.
+printf 'Paused at line 5\n' > "$TMP/dump.xml"
+: > "$TMP/empty.xml"
+if count_read "$TMP/dump.xml" 'Paused at line 5'; then ck "a dump that says the thing counts it" 1 "$LC_N"; else ck "a dump that says the thing counts it" "rc0" "rc1: $LC_WHY"; fi
+if count_read "$TMP/dump.xml" 'Paused at line 9'; then ck "a dump that does not say it is a zero" 0 "$LC_N"; else ck "a dump that does not say it is a zero" "rc0" "rc1"; fi
+ck "and the successful zero carries no reason" "" "$LC_WHY"
+if count_read "$TMP/never-written.xml" 'Paused'; then ck "a dump that was never written is not a zero" "rc1" "rc0 (LC_N=$LC_N)"; else ck "a dump that was never written is not a zero" "rc1" "rc1"; fi
+ck "and it says never written" "never written" "$(printf %s "$LC_WHY" | grep -o 'never written')"
+if count_read "$TMP/empty.xml" 'Paused'; then ck "a dump written and empty is not a zero" "rc1" "rc0 (LC_N=$LC_N)"; else ck "a dump written and empty is not a zero" "rc1" "rc1"; fi
+ck "and it says empty" "empty" "$(printf %s "$LC_WHY" | grep -o 'empty' | head -1)"
+printf '<node text="a"/><node text="a"/>\n' > "$TMP/two.xml"
+if count_occurrences "$TMP/two.xml" 'text="a"'; then ck "occurrences count both nodes on one line" 2 "$LC_N"; else ck "occurrences count both nodes on one line" "rc0" "rc1: $LC_WHY"; fi
+if count_occurrences "$TMP/never-written.xml" 'x'; then ck "an occurrence count on a missing dump is not a zero" "rc1" "rc0 (LC_N=$LC_N)"; else ck "an occurrence count on a missing dump is not a zero" "rc1" "rc1"; fi
+if count_occurrences "$TMP/empty.xml" 'x'; then ck "an occurrence count on an empty dump is not a zero" "rc1" "rc0"; else ck "an occurrence count on an empty dump is not a zero" "rc1" "rc1"; fi
 
 # STATIC: every `$(logcount ...)` call site in every script that sources the lib must pass a mark. This is the half
 # that reds a future LINK block written without one; the runtime refusal only fires once it is on a device.

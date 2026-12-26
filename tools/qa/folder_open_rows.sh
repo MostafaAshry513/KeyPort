@@ -49,6 +49,7 @@ device_select_require
 . "$(dirname "$0")/lib/env_precondition.inc.sh"   # env_precondition: a leg that cannot reach the device measured the host
 . "$(dirname "$0")/lib/row_cells.inc.sh"    # res(): the asserting emitter, with the device guard and the evidence check
 . "$(dirname "$0")/lib/rows.inc.sh"         # resn(): the NO-SIGNAL emitter, capture-never-judge
+. "$(dirname "$0")/lib/logcount.inc.sh"   # count_read()/count_occurrences(): a count that can say the read failed
 . "$(dirname "$0")/lib/safpick.inc.sh"     # picker_list_bounds()/picker_labels(): the tree's own list bounds
 . "$(dirname "$0")/lib/tree_pick.inc.sh"     # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 . "$(dirname "$0")/lib/dump.inc.sh"         # dump(): the screen, with the retries a first-frame dump needs
@@ -327,13 +328,23 @@ app_start
 # THE PRECONDITION IS "THE PAGE WAS UP BEFORE THE CHORD", and it is read from the dump app_start took. Without it the row
 # cannot tell "the open took the page down" from "there was no page", and a build that never showed the page would pass
 # the assertion below by having nothing to clear.
-WELCOME_UP=$(grep -o "Don.t show this again" "$OUT/boot.xml" 2>/dev/null | wc -l); WELCOME_UP=${WELCOME_UP:-0}
+# THE PRECONDITION IS A READING OR IT IS NOT A PRECONDITION. A boot.xml that was never written, one that was written empty,
+# and one that was read with no matching node all used to reach the row as 0, and 0 is the state that lets it proceed.
+if ! count_occurrences "$OUT/boot.xml" "Don.t show this again"; then
+  WELCOME_UP=0; WELCOME_UNREAD="$LC_WHY"
+else
+  WELCOME_UP=$LC_N; WELCOME_UNREAD=""
+fi
 # THE FEATURE COLUMN CARRIES THE FEATURE, AND THE REASON GOES IN THE EVIDENCE COLUMN. Five calls in this block passed a
 # reason as the feature text with the dump name alone as the evidence: the ledger then reads "| FO-OPEN | the explorer
 # never came on screen ... | MANUAL | fo-open.xml |", so a reader sees a reason where the row's subject should be and a
 # file name where the reason should be. The reason was never lost - it was in the wrong column - which is why nothing
 # red'd, and it is the same shape as the sites that put a sentence in the status slot.
-if [ "$WELCOME_UP" -eq 0 ]; then
+if [ -n "$WELCOME_UNREAD" ]; then
+  WELCOME_WHY="NO-SIGNAL: the app's first screen could not be read ($WELCOME_UNREAD), so whether the folder open takes that page down was not measured"
+  resn FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project, and the open takes the Welcome page down with it" 0 "$WELCOME_WHY; evidence: boot.xml"
+  resn FO-FILE "the tree row for a.py opens it in the editor with the fixture's own bytes" 0 "not run: $WELCOME_WHY; evidence: boot.xml"
+elif [ "$WELCOME_UP" -eq 0 ]; then
   WELCOME_WHY="NO-SIGNAL: the app's first screen did not carry the Welcome page ('Don't show this again' nodes in boot.xml: 0), so whether the folder open takes that page down was not measured"
   resn FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project, and the open takes the Welcome page down with it" 0 "$WELCOME_WHY; evidence: boot.xml"
   resn FO-FILE "the tree row for a.py opens it in the editor with the fixture's own bytes" 0 "not run: $WELCOME_WHY; evidence: boot.xml"
@@ -342,8 +353,15 @@ elif saf_pick_folder; then
   # THE PAGE STILL BEING THERE IS A FAIL, NOT A MISSING STATE. The open was accepted - the picker finished on the folder -
   # so a screen that still shows the Welcome page is the app failing to take it down. That is the regression this row
   # exists for, and it is the only branch here that reds on a page rather than on a missing tree.
-  WELCOME_LEFT=$(grep -o "Don.t show this again" "$OUT/fo-open.xml" 2>/dev/null | wc -l); WELCOME_LEFT=${WELCOME_LEFT:-0}
-  if [ "$WELCOME_LEFT" -gt 0 ]; then
+  if ! count_occurrences "$OUT/fo-open.xml" "Don.t show this again"; then
+    WELCOME_LEFT=0; FO_UNREAD="$LC_WHY"
+  else
+    WELCOME_LEFT=$LC_N; FO_UNREAD=""
+  fi
+  if [ -n "$FO_UNREAD" ]; then
+    resn FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project, and the open takes the Welcome page down with it" 0 "the dump taken after the open could not be read ($FO_UNREAD), so whether the page went down was not measured; evidence: boot.xml, picker-done.xml"
+    resn FO-FILE "the tree row for a.py opens it in the editor with the fixture's own bytes" 0 "not run: the dump after the open could not be read ($FO_UNREAD); evidence: fo-open.xml"
+  elif [ "$WELCOME_LEFT" -gt 0 ]; then
     res FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project: the picker finished on ${FOLDER} and the app came back, but its own window still carries the Welcome page ('Don't show this again' nodes: $WELCOME_LEFT), so the open did not take the page down" 0 \
       "boot.xml (the page before the chord), fo-open.xml (the page after it), picker-done.xml; picker state before the chord: $PICKER_STATE"
     resn FO-FILE "the tree row for a.py opens it in the editor with the fixture's own bytes" 0 "not run: the Welcome page was still on screen after the folder open, so no tree was there to open a.py from; evidence: fo-open.xml"

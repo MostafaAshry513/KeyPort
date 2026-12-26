@@ -57,3 +57,51 @@ logcount_capture() { # <pattern> <mark|-> ; sets LC_N and LC_WHY; returns 1 when
   esac
   return 0
 }
+
+# THE SAME TWO ANSWERS FOR A FILE THAT IS NOT THE LOGCAT: a uiautomator dump, a bounded window, an artifact a helper wrote.
+# `A=$(grep -c 'Paused at line 5' "$OUT/dbg9a.xml" 2>/dev/null || true); A=${A:-0}` reads a dump that was never written as
+# "the screen does not say it", which is the same collapsed zero logcount_capture exists for - and it is the most common way
+# a row ends up judging nothing at all.
+#
+# FOUR STATES, FOUR SENTENCES, because in the code this replaces they are one number:
+#   1. the dump was never written          -> "$f was never written"
+#   2. it was written and is empty         -> "$f was written and is empty"
+#   3. it was written, read, no match      -> LC_N=0 with no reason: a READING, and the only one of the four that is
+#   4. the read itself failed              -> "counting ... failed (grep exit N)"
+count_read() { # <file> <pattern> ; sets LC_N and LC_WHY; returns 1 unless the read happened
+  local f=${1:-} pat=${2:-} rc=0 n
+  LC_N=0; LC_WHY=""
+  if [ -z "$pat" ]; then LC_WHY="no pattern was given, so there was nothing to count in the file"; return 1; fi
+  if [ -z "$f" ]; then LC_WHY="no file was given, so there was nothing to read"; return 1; fi
+  if [ ! -e "$f" ]; then LC_WHY="$f was never written, so there was nothing in it to count"; return 1; fi
+  if [ ! -s "$f" ]; then LC_WHY="$f was written and is empty, so there is no node in it to count"; return 1; fi
+  n=$(grep -c -- "$pat" "$f" 2>/dev/null) || rc=$?
+  case "$rc" in
+    0) LC_N=$n ;;
+    1) LC_N=0 ;;   # read, and the file does not carry the pattern: a reading
+    *) LC_WHY="counting '$pat' in $f failed (grep exit $rc), so a zero here would be the instrument, not the file"
+       return 1 ;;
+  esac
+  return 0
+}
+
+# THE SAME STATES FOR AN OCCURRENCE COUNT. `grep -o ... | wc -l` counts occurrences where `grep -c` counts lines, and a
+# uiautomator dump is one line - so the rows that ask "how many nodes carry this" need this form. A separate function rather
+# than a flag, because the two answers differ on the same file and a caller that wanted one and got the other would be
+# judging a number it did not ask for.
+count_occurrences() { # <file> <pattern> ; sets LC_N and LC_WHY; returns 1 unless the read happened
+  local f=${1:-} pat=${2:-} rc=0 n
+  LC_N=0; LC_WHY=""
+  if [ -z "$pat" ]; then LC_WHY="no pattern was given, so there was nothing to count in the file"; return 1; fi
+  if [ -z "$f" ]; then LC_WHY="no file was given, so there was nothing to read"; return 1; fi
+  if [ ! -e "$f" ]; then LC_WHY="$f was never written, so there was nothing in it to count"; return 1; fi
+  if [ ! -s "$f" ]; then LC_WHY="$f was written and is empty, so there is no node in it to count"; return 1; fi
+  n=$(grep -o -- "$pat" "$f" 2>/dev/null | wc -l | tr -d ' ') || rc=$?
+  case "$rc" in
+    0) LC_N=${n:-0} ;;
+    1) LC_N=0 ;;
+    *) LC_WHY="counting occurrences of '$pat' in $f failed (grep exit $rc), so a zero here would be the instrument, not the file"
+       return 1 ;;
+  esac
+  return 0
+}

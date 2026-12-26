@@ -21,6 +21,7 @@ MARK=/home/qa/dbgm; FIX=/home/qa/dbg.py
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the NO-SIGNAL emitter, capture-never-judge
+. "$(dirname "$0")/lib/logcount.inc.sh"   # count_read()/count_occurrences(): a count that can say the read failed
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 # THE COLD START IS THE LIBRARY'S NOW (kp-188), AND THIS FILE'S SHAPE DIFFERED IN TWO WAYS. It called $ADB rather than
@@ -368,11 +369,19 @@ dbg9() {
   sshopen; SSH=$?
   tapup; $ADB shell input keycombination $CTRL $F5; waitmark m5 45; sleep 3
   local A B C ok=0
-  dump dbg9a >/dev/null 2>&1; A=$(grep -c 'Paused at line 5' "$OUT/dbg9a.xml" 2>/dev/null || true); A=${A:-0}
+  dump dbg9a >/dev/null 2>&1
+  if ! count_read "$OUT/dbg9a.xml" 'Paused at line 5'; then
+    VERDICT=0; NOSIG="the dump taken after the re-run could not be read, so whether the mark landed was not measured: $LC_WHY"; DETAIL="$NOSIG"; return 0
+  fi
+  A=$LC_N
   rfile dbg.py; sleep 2; shot dbg9-other
   dump dbg9b >/dev/null 2>&1; B=$(grep -c 'Paused at line' "$OUT/dbg9b.xml" 2>/dev/null || true); B=${B:-0}
   rfile dbgstep.py; sleep 2; shot dbg9-back
-  dump dbg9c >/dev/null 2>&1; C=$(grep -c 'Paused at line 5' "$OUT/dbg9c.xml" 2>/dev/null || true); C=${C:-0}
+  dump dbg9c >/dev/null 2>&1
+  if ! count_read "$OUT/dbg9c.xml" 'Paused at line 5'; then
+    VERDICT=0; NOSIG="the dump taken after coming back to the file could not be read, so whether the mark was still there was not measured: $LC_WHY"; DETAIL="$NOSIG"; return 0
+  fi
+  C=$LC_N
   [ "$SSH" = 0 ] && [ "${A:-0}" -ge 1 ] && [ "${B:-0}" = 0 ] && [ "${C:-0}" -ge 1 ] && ok=1
   VERDICT=$ok
   DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed); paused in dbgstep.py: $A nodes say 'Paused at line 5' (expect 1+); after opening dbg.py: $B nodes still say it (expect 0 - a mark carried across tabs lands on the wrong file); back in dbgstep.py: $C (expect 1+)"

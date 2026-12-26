@@ -42,6 +42,7 @@ fi
 # saw was a missing file rather than the reason, which is the defect class this project keeps removing. A cell that runs
 # alone has to look like every other script that runs alone: a results.md with a header and one row in it.
 . "$(dirname "$0")/lib/rows.inc.sh"
+. "$(dirname "$0")/lib/logcount.inc.sh"   # count_read()/count_occurrences(): a count that can say the read failed
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
 
 CELL_VERDICT=NO-SIGNAL; CELL_REASON=""; CELL_ON=""; CELL_OFF=""; CELL_REP=""; CELL_PRE=""; CELL_LOAD=""
@@ -271,8 +272,13 @@ FREEZE=3000; LEAD=1.5; RETRY=""
 if [ "$ondump" -eq 0 ]; then
   RETRY="; the first attempt fired nothing, so it was retried with a 4000ms hold under a 3s-warm key burst"
   anr_stall_leg "$ANR_TRIGGER_FRAMES" "$ARM/ctl-on2" "leg 1 retry (4000ms hold, 3s-warm burst)" 4000 3
-  ondump=$(grep -c "carries this app's stack" "$ARM/ctl-on2/dumps.log" 2>/dev/null || true); ondump=${ondump:-0}
+  if ! count_read "$ARM/ctl-on2/dumps.log" "carries this app's stack"; then
+    ondump=0; DUMPS_UNREAD="$LC_WHY"
+  else
+    ondump=$LC_N; DUMPS_UNREAD=""
+  fi
   CELL_ON="retry: ${WATCH_FIRES:-?} fire(s) in ${WATCH_SECS:-?}s, ${WATCH_STALLS:-?} app stall(s) seen, largest ${WATCH_MAXF:-none} frames (about ${WATCH_MAXMS:-none}ms) on pid ${WATCH_MAXPID:-none} at ${WATCH_MAXAT:-none}, $ondump dump(s) carrying this app's stack (first attempt: $CELL_ON)"
+  [ -n "$DUMPS_UNREAD" ] && CELL_ON="$CELL_ON; the retry's dumps.log could not be read ($DUMPS_UNREAD), so the zero above is the file and not the run"
   [ "$ondump" -gt 0 ] && CELL_ON="$CELL_ON; $(grep -m1 "carries this app's stack" "$ARM/ctl-on2/dumps.log" | cut -c1-340)"
   FREEZE=4000; LEAD=3
 fi
@@ -355,7 +361,11 @@ wait "$MK" 2>/dev/null || true
 sleep 2
 : > "$STOPF"; wait "$W" 2>/dev/null || true
 eval "$(anr_stall_end "$REPLAY")"
-CELL_REPLAY_DUMPS=$(grep -c "carries this app's stack" "$REPLAY/dumps.log" 2>/dev/null || true); CELL_REPLAY_DUMPS=${CELL_REPLAY_DUMPS:-0}
+if ! count_read "$REPLAY/dumps.log" "carries this app's stack"; then
+  CELL_REPLAY_DUMPS=0; REPLAY_UNREAD="$LC_WHY"
+else
+  CELL_REPLAY_DUMPS=$LC_N; REPLAY_UNREAD=""
+fi
 CELL_INJ=$(grep -o 'Events injected: [0-9]*' "$REPLAY/monkey-stall.txt" 2>/dev/null | grep -o '[0-9]*$' | head -1); CELL_INJ=${CELL_INJ:-0}
 CELL_FWLINE=$(grep -m1 "Input dispatching timed out" "$REPLAY/raw.jsonl" 2>/dev/null | cut -c1-200)
 CELL_WATCH_SELFCHECK=${WIN_SELFCHECK:-ok}
@@ -364,6 +374,7 @@ if [ "$CELL_REPLAY_DUMPS" -gt 0 ]; then
   CELL_REP="the replay caught it: ${WATCH_FIRES:-?} trigger(s) over $ANR_TRIGGER_FRAMES frames and $CELL_REPLAY_DUMPS dump(s) carrying this app's stack (${mainf:-the dump read no main frame}); $(grep -m1 "trigger " "$REPLAY/dumps.log" | cut -c1-300)"
 else
   CELL_REP="no stall of this app reached $ANR_TRIGGER_FRAMES frames (about 2505ms) in ${WATCH_SECS:-?}s of replay, so no dump was taken; the largest app stall the watcher saw was ${WATCH_MAXF:-none} frames (about ${WATCH_MAXMS:-none}ms) on pid ${WATCH_MAXPID:-none} at ${WATCH_MAXAT:-none}, ${WATCH_STALLS:-?} app stall(s) in the window"
+  [ -n "${REPLAY_UNREAD:-}" ] && CELL_REP="the replay's dumps.log could not be read ($REPLAY_UNREAD), so whether a dump carried this app's stack is not known - the zero above is the file, not the replay"
 fi
 # THE STREAM'S COST, IN SLEEPS: see anr_stall_rate for the two false alarms this unit exists to prevent.
 SLEEPS=$(grep -c 'Sleeping for' "$REPLAY/monkey-stall.txt" 2>/dev/null || true); SLEEPS=${SLEEPS:-0}
