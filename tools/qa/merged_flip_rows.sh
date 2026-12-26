@@ -48,6 +48,10 @@ provenance_or_abstain || exit 2   # name the build this leg measured, or abstain
 # NO-SIGNAL: the row could not read its subject - the saved file never came back - so it measured nothing. Never a PASS.
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
 # see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
+# MANUAL HERE IS resn's DEFAULT RESULT AND NOT A HUMAN-JUDGEMENT VERDICT: the abstention is the "NO-SIGNAL:" prefix on the
+# evidence, and aggregate_counts.py counts the row from that prefix (:108) and never rolls MANUAL or NO-SIGNAL up to PASS
+# (:163), so the rollup is right whichever word the Result column carries. QA_MATRIX's MANUAL is the other meaning - a row
+# a person judges from a screenshot. The evidence prefix is what decides; the Result column is not the abstention.
 resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $4"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
