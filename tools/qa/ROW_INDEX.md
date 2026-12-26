@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 699 carry a guard, 290 derived, 409 proximity (59%), and 20 of the proximity rows name the default the row does read. Of the derived rows, 49 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2142 rows below, 1799 name a step, 0 say ambiguous with the rows that name the id and no step, 9 say CONFLICT, and 334 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2142 rows below, 1803 name a step, 0 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 332 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -423,8 +423,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | EF14 | qa_features.sh | 196 | asserting | - | - | F11 |
 | EF15 | qa_features.sh | 198 | manual | - | - | F08 |
 | EF16 | qa_features.sh | 208 | asserting | - | - | - |
-| EF17 | qa_features.sh | 210 | asserting | - | - | - |
-| EF18 | qa_features.sh | 212 | asserting | - | - | - |
+| EF17 | qa_features.sh | 210 | asserting | - | - | F17 |
+| EF18 | qa_features.sh | 212 | asserting | - | - | F17 |
 | EF19 | qa_features.sh | 215 | asserting | - | - | F01 |
 | EF20 | qa_features.sh | 217 | asserting | - | - | F01 |
 | EF24 | qa_features.sh | 98 | asserting | - | - | - |
@@ -742,12 +742,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F16-PREVIEW-TABLE-WIDTH | f16_preview_rows.sh | 465 | manual | - | - | F16 |
 | F16-PREVIEW-TABLE-WIDTH | f16_preview_rows.sh | 477 | asserting | - | SW | F16 |
 | F17-SETTINGS | run_f01_f22.sh | 1013 | asserting | - | TQB1 (proximity) | F17 |
-| F17-THEME | run_f01_f22.sh | 1026 | manual | - | TQB1 (proximity) | CONFLICT: F02 and F17 |
-| F17-THEME | run_f01_f22.sh | 1028 | asserting | - | TQB1 (proximity) | CONFLICT: F02 and F17 |
-| F17-WRAP-ZOOM | run_f01_f22.sh | 1036 | manual | - | - | F17 |
-| F17-WRAP-ZOOM | run_f01_f22.sh | 1038 | asserting | - | - | F17 |
-| F17-WRAP-ZOOM | run_f01_f22.sh | 1040 | asserting | - | - | F17 |
-| F17-WRAP-ZOOM | run_f01_f22.sh | 1042 | asserting | - | - | F17 |
+| F17-THEME | run_f01_f22.sh | 1026 | manual | - | TQB1 (proximity) | F02 |
+| F17-THEME | run_f01_f22.sh | 1028 | asserting | - | TQB1 (proximity) | F02 |
+| F17-WRAP-ZOOM | run_f01_f22.sh | 1036 | manual | - | - | F10 |
+| F17-WRAP-ZOOM | run_f01_f22.sh | 1038 | asserting | - | - | F10 |
+| F17-WRAP-ZOOM | run_f01_f22.sh | 1040 | asserting | - | - | F10 |
+| F17-WRAP-ZOOM | run_f01_f22.sh | 1042 | asserting | - | - | F10 |
 | F18-BRACKET | run_f01_f22.sh | 1981 | manual | - | BJ | F18 |
 | F18-BRACKET | run_f01_f22.sh | 1983 | asserting | - | BJ (proximity) | F18 |
 | F18-OUTLINE | run_f01_f22.sh | 2000 | manual | - | BJ (proximity) | F18 |
