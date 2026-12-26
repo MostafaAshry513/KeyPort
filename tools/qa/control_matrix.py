@@ -11,6 +11,18 @@ expect is '<kind>:<n>', and n is a REQUIRED PASS COUNT, not a FAIL count:
             eighth.
   red:1     at least one row failed AND at least one still passed. That pair is what tells a mutation which reached
             its row from a mutation which broke the build.
+  fixture:ID=PASS[,ID2=PASS]
+            the mutation CREATES the precondition the row measures, so the row's evidence is a resonance and not a
+            flip: on the clean tree the row abstains (NO-SIGNAL, the state it measures does not exist), and on the
+            mutant it PASSES because the state is now there. The clean half is a separate entry for the same script
+            with no patch, and it must name the same rows NO-SIGNAL - `fixture:` states the mutant half and this
+            file refuses the pair when the other half is missing, when it names the row as anything but NO-SIGNAL
+            (the row was already answering, so the mutation is not what made it answer), or when it does not name
+            the row at all. The ids are named rather than counted for the same reason red:0 had to become named: a
+            count cannot say which row resonated, and the pair cannot be checked without the id.
+            WHAT THIS SHAPE DOES NOT PROVE: that the mutation is the only way to reach the state, and that the row
+            abstains on the clean tree for the reason the entry believes. A row that abstains for an unrelated
+            reason is caught only by its own NO-SIGNAL token, which is a different check with its own vocabulary.
 
 The column used to be additive: an entry without a number defaulted to "green", which asserts at least one PASS row
 and no FAIL row. A mutation leg carrying that default can only ever fail for the wrong reason - run 47731554163 did,
@@ -536,6 +548,51 @@ def check(kept):
                 bad.append('%s carries a mutation and names no row that must FAIL; a mutated leg states which row '
                            'reds' % leg)
             continue
+        if kind == 'fixture':
+            # A MUTATION THAT CREATES THE PRECONDITION. Its evidence is a pair: NO-SIGNAL on the clean tree, PASS on
+            # the mutant. The clean half is another entry, so it is checked here, where both are visible at once -
+            # a leg's own assertion (control_assert) sees only its own results file and cannot make this claim.
+            try:
+                named = parse_rows_expect(n)
+            except ValueError as e:
+                bad.append('%s states %r, which does not parse: %s' % (leg, x, e))
+                continue
+            if not p:
+                bad.append('%s states %r on a leg with no mutation; a fixture leg is the mutant half of a pair, and '
+                           'the clean half is the entry with no patch' % (leg, x))
+                continue
+            off = [rid for rid, st in named if st != 'PASS']
+            if off:
+                bad.append('%s states %r; a fixture leg names the rows that must PASS on the mutant (%s), and their '
+                           'NO-SIGNAL belongs to the clean entry' % (leg, x, ', '.join(off)))
+                continue
+            # THE PAIR, LOOKED UP IN THE WHOLE MATRIX AND NOT IN THIS DISPATCH: the clean entry is not run by a
+            # --only or a --skip-mutations pass, and a declaration must not be called stale because the pass that
+            # walked it did not include its sibling.
+            pool = list(kept) + [e for e in entries() if e not in kept]
+            clean = [e for e in pool if e[0] == s and not e[1]]
+            if not clean:
+                bad.append('%s states %r and the matrix has no clean entry for %s to carry the NO-SIGNAL half; the '
+                           'pair is the evidence, so half of it is not a fixture leg' % (leg, x, s))
+                continue
+            cx = clean[0][5] or ''
+            ckind, _, carg = cx.partition(':')
+            cnamed = {}
+            if ckind in ('rows', 'fixture'):
+                try:
+                    cnamed = dict(parse_rows_expect(carg))
+                except ValueError:
+                    cnamed = {}
+            for rid, _st in named:
+                if rid not in cnamed:
+                    bad.append('%s states %r and the clean entry for %s states %r, which does not name %s; a row that '
+                               'is not declared NO-SIGNAL on the clean tree has no resonance to show'
+                               % (leg, x, s, cx or 'nothing', rid))
+                elif cnamed[rid] != 'NO-SIGNAL':
+                    bad.append('%s states %r and the clean entry for %s states %s=%s; the row was already answering on '
+                               'the clean tree, so the mutation is not what made it answer'
+                               % (leg, x, s, rid, cnamed[rid]))
+            continue
         if kind == 'precondition':
             # The refusal path as a leg. Its designed outcome is not a row going red, it is the assert refusing a
             # ledger whose harness was starved - so it is the one shape where a mutated leg must NOT state red:N.
@@ -566,7 +623,7 @@ def check(kept):
                            % (leg, x))
             continue
         if kind not in ('green', 'red'):
-            bad.append('%s states %r; the kind is green, red, rows or precondition' % (leg, x))
+            bad.append('%s states %r; the kind is green, red, rows, fixture or precondition' % (leg, x))
         elif not n.isdigit():
             bad.append('%s states %r; the count after the colon is a number' % (leg, x))
         elif int(n) < 1 and kind != 'red':
@@ -656,7 +713,7 @@ def self_test():
                   ([], ), (check([('pty_rows.sh', '', '', '', '', 'green:999')]), )))
     cases.append(defect_cases('an unknown kind is refused',
                               [('rows.sh', '', '', '', '', 'amber:1')],
-                              'the kind is green, red, rows or precondition'))
+                              'the kind is green, red, rows, fixture or precondition'))
     cases.append(('a rows: expectation on a mutation leg passes when it names a FAIL',
                   ([], ), (check([('rows.sh', 'mutations/x.patch', 'X=1', '', '',
                                    'rows:A=PASS,B=FAIL')]), )))
@@ -665,6 +722,22 @@ def self_test():
                               'names no row that must FAIL'))
     cases.append(defect_cases('a rows: expectation with an unknown status is refused',
                               [('rows.sh', '', '', '', '', 'rows:A=SOMETIMES')], 'does not parse'))
+
+    # THE FIXTURE PAIR: a mutation that creates the precondition the row measures. The evidence is the resonance,
+    # NO-SIGNAL on the clean tree and PASS on the mutant, so every case below is about the pair and not about a count.
+    clean = ('rows.sh', '', '', '', '', 'rows:ID=NO-SIGNAL')
+    mut = ('rows.sh', 'mutations/fixture.patch', 'X=1', '', '', 'fixture:ID=PASS')
+    cases.append(('a fixture leg with its NO-SIGNAL half on the clean entry passes', ([], ), (check([clean, mut]), )))
+    cases.append(defect_cases('a fixture leg with no clean entry is refused', [mut], 'no clean entry'))
+    cases.append(defect_cases('a clean half that says the row already answered is refused',
+                              [('rows.sh', '', '', '', '', 'rows:ID=PASS'), mut], 'already answering'))
+    cases.append(defect_cases('a clean half that does not name the row is refused',
+                              [('rows.sh', '', '', '', '', 'rows:OTHER=NO-SIGNAL'), mut], 'does not name ID'))
+    cases.append(defect_cases('a fixture expectation on a leg with no mutation is refused',
+                              [('rows.sh', '', '', '', '', 'fixture:ID=PASS')], 'no mutation'))
+    cases.append(defect_cases('a fixture leg that names its row NO-SIGNAL instead of PASS is refused',
+                              [clean, ('rows.sh', 'mutations/fixture.patch', 'X=1', '', '', 'fixture:ID=NO-SIGNAL')],
+                              'belongs to the clean entry'))
 
     # Selection: an entry written for another tree is reported and skipped, never failed; its own tree runs it.
     ents = [('a.sh', '', '', '', '', 'green:1'), ('b.sh', '', '', '', 'br', 'green:1')]

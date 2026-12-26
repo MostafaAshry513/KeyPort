@@ -595,6 +595,18 @@ def verdict(expect, rows):
         except OSError as e:
             return False, ['::error::expectation %r cannot read %s: %s' % (expect, script, e)]
         return nosignal_verdict(expect, declared, rows)
+    if kind == 'fixture':
+        # THE MUTANT HALF OF A PAIR. This leg can only check its own half: the rows it names must PASS here. The
+        # other half - the same rows declared NO-SIGNAL on the clean tree - lives in another leg's results file, and
+        # a leg that asserted it would be claiming a reading it never took. control_matrix.check holds the pair
+        # together where both entries are visible.
+        try:
+            parse_rows_expect(arg)
+        except ValueError as e:
+            return False, ['::error::expectation %r does not parse: %s' % (expect, e)]
+        lines.append('expect=%s  kind=fixture  the NO-SIGNAL half of this pair is the clean leg for the same script'
+                     % expect)
+        kind = 'rows'
     if kind == 'rows':
         try:
             named = parse_rows_expect(arg)
@@ -800,6 +812,18 @@ def self_test():
 
     ok, ls = run('amber:1', tbl(('A', 'PASS')))
     case('an unknown kind is refused', (False, True), (ok, any('unknown kind' in l for l in ls)))
+
+    # THE FIXTURE KIND AT RUNTIME: the mutant leg's half of the pair, which is the rows it names passing here. Its
+    # other half is the clean leg's NO-SIGNAL, and this leg cannot see that file - control_matrix.check holds the
+    # pair. So these cases assert only what a leg may claim, and one of them is the row NOT passing.
+    ok, ls = run('fixture:A=PASS', tbl(('A', 'PASS'), ('B', 'PASS')))
+    case('a fixture leg passes when its named row answers on the mutant', (True, True),
+         (ok, any('kind=fixture' in l for l in ls)))
+    ok, ls = run('fixture:A=PASS', tbl(('A', 'NO-SIGNAL')))
+    case('a fixture leg reds when its row still abstains on the mutant', (False, True),
+         (ok, any('A is NO-SIGNAL' in l for l in ls)))
+    ok, ls = run('fixture:A', tbl(('A', 'PASS')))
+    case('a fixture part without = is refused', (False, True), (ok, any('does not parse' in l for l in ls)))
 
     ok, ls = run('green', tbl(('A', 'PASS')))
     case('a kind with no count is refused', (False, True), (ok, any('has no count' in l for l in ls)))

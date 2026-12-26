@@ -519,8 +519,10 @@ jobs:
           # simulation produced is a starved host, not a guard being ignored, and the assert must tell those apart.
           GUARDS: ${{ matrix.guards }}
         run: |
-          # The assertion is a script so that it can be tested: tools/qa/control_assert.py holds green:N, red:N and
-          # the named-row form, and its own self-test runs here before it judges this leg.
+          # The assertion is a script so that it can be tested: tools/qa/control_assert.py holds green:N, red:N, the
+          # named-row form and fixture:ID=PASS, and its own self-test runs here before it judges this leg. A fixture
+          # leg asserts only its own half - the rows it names must PASS on this mutant; the NO-SIGNAL half is the
+          # clean leg's entry, and control_matrix.check holds the pair together where both entries are visible.
           python3 tools/qa/control_assert.py --self-test
           python3 tools/qa/control_assert.py --results control-out/results.md --expect "$EXPECT" --patches "$PATCHES"
       - uses: actions/upload-artifact@v4
