@@ -729,11 +729,19 @@ resg GAP-FS-LAND-PANES "landscape 2400x1080, explorer and terminal side by side 
 # drawer behaviour, portrait again: fl.py inside the drawer opens the file and closes the drawer; Files reopens; a tap outside closes
 adb shell wm size 1080x2400 >/dev/null 2>&1; sleep 4
 texts po-r2 >/dev/null; read KC3 x <<<"$(bx "$OUT/po-r2.xml" "^$PROJ")"; [ "$KC3" = 1 ] || { tapt po-f '^Files$' >/dev/null 2>&1; sleep 2; }
-tapt po-fl '^fl\.py$' >/dev/null 2>&1; sleep 3; texts po-o >/dev/null; PO_OPEN=$(dcnt "$OUT/po-o.xml" 'text="fl.py"'); read PKC x <<<"$(bx "$OUT/po-o.xml" "^$PROJ")"
+TPFL=""; tree_pick fl.py 8 || TPFL="$TREE_WHY"; sleep 3; texts po-o >/dev/null; PO_OPEN=$(dcnt "$OUT/po-o.xml" 'text="fl.py"'); read PKC x <<<"$(bx "$OUT/po-o.xml" "^$PROJ")"
 tapt po-f2 '^Files$' >/dev/null 2>&1; sleep 2; texts po-d >/dev/null; read DK x <<<"$(bx "$OUT/po-d.xml" "^$PROJ")"
 adb shell input tap $((SW-30)) $((SH-300)); sleep 2; texts po-c >/dev/null; read CK x <<<"$(bx "$OUT/po-c.xml" "^$PROJ")"
 PO_DRW=$([ -n "$PO_OPEN" ] && [ "$PO_OPEN" -ge 1 ] && [ "$DK" = 1 ] && [ "$CK" = 0 ] && echo 1 || echo 0)
 PO_ALL=$([ "$PO_TOP" = 1 ] && [ "$PO_VIS" = 1 ] && [ "$PO_LNK" = 1 ] && [ "$PO_SET" = 1 ] && [ "$PO_DRW" = 1 ] && echo 1 || echo 0)
+# A DRAWER ROW THAT WAS NEVER ON SCREEN IS NOT A DRAWER THAT DOES NOT OPEN FILES. The file lives in the drawer's own list,
+# which is a list like any other: a dump carries only what is on screen. tree_pick names the miss, and the row then
+# abstains through the same DRW_NOTE path a missing drawer uses - instead of counting zero fl.py nodes and calling it the
+# product.
+if [ -n "$TPFL" ]; then
+  DRW_UP=0
+  DRW_NOTE="${DRW_NOTE:+$DRW_NOTE; }the drawer's own list never showed fl.py: $TPFL"
+fi
 if [ "$DRW_UP" = 1 ]; then
 resg GAP-FS-PORT-OVERLAP "portrait ${SW}x${SH}, explorer drawer open, terminal header and all-files banner on screen. Nodes first (each expect 1, a missing node is a FAIL): header $HC, banner full sentence $BC, Allow link $LC, root row $PROJ $KC. Then (all from the UI dump): drawer top node root row $PROJ top $KT >= header bottom $HB and >= banner bottom $BB ($PO_TOP, expect 1; red on the ship); header and banner inside the screen width 0..$SW (banner $BL..$BR, header $HL..$HR; $PO_VIS, expect 1); link bottom $LB <= root row $PROJ top $KT and inside the width ($PO_LNK, expect 1); tapping the exact link with the drawer open opens the system screen ($PO_SET, expect 1); drawer still works: tapping fl.py opens it (tab nodes $PO_OPEN, expect 1+) and closes the drawer (root row $PROJ after $PKC), reopening via Files shows it ($DK, expect 1), a tap outside closes it (root row $PROJ nodes $CK, expect 0): $PO_DRW" $PO_ALL "fs-dp.xml gap-fs-denied-port.png po-c.xml"
 else
