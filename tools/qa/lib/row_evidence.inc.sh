@@ -173,7 +173,19 @@ row_evidence_missing() { # evidence text : sets ROW_EVIDENCE_MISSING to a comma 
       # and a RELATIVE path, which is an output this run wrote in a subdirectory of $OUT ("sub/x.xml") and is exactly as
       # checkable as a bare name. An absolute path is recorded as what it is - a device path - so a reader can see the row
       # stands on something no host check can open; a relative one is checked below like every other citation.
-      */*) ;;
+      # A URI IS NOT A PATH EITHER, AND ITS EXTENSION IS NOT A CLAIM. `uri=content://com.android.externalstorage...%2Fx.txt`
+      # ends in .txt, so the rule below would read it as an output this run wrote. The scheme is what says it is a URI the
+      # app handed back.
+      *://*) continue ;;
+      # A SLASH IS NOT ENOUGH TO MAKE A TOKEN A FILE. `uri=content://com.android.externalstorage...` in one cell and the
+      # prose pair `popup-hide/popup-pos` in another were both read as relative paths under $OUT, both were missing, and
+      # both turned a measured row into NO-SIGNAL naming a file that is a phrase. The rule is the sweep's own: a token
+      # with a slash is a device path or a path inside the app unless it carries an artifact extension, which is the only
+      # shape this run can have written.
+      */*) case "$t" in
+             *.xml|*.png|*.txt|*.md|*.raw|*.json|*.log|*.py|*.sh) ;;
+             *) continue ;;
+           esac ;;
       # A GLOB IS NOT A CITATION, AND IT USED TO BE A FREE PASS. This line was `*'*'*) continue`, so a cell naming
       # picker-folder*.xml was skipped whether or not one byte was written, and a cell made only of globs would have
       # passed against an empty output directory - the same defect as a check satisfied by the thing it exists to rule
@@ -248,6 +260,14 @@ PYSEED
   _c 'a 0x0 header is refused'                    '! row_cell_raw_ok "$t/nodisplay.raw" 2>/dev/null'
   _c 'an unknown pixel format is refused'         '! row_cell_raw_ok "$t/unknownfmt.raw" 2>/dev/null'
   _c 'and it names the format'                    'row_cell_raw_ok "$t/unknownfmt.raw" 2>&1 | grep -q "format 99"'
+  # WHAT A CELL NAMES, AND WHAT IT MERELY MENTIONS. A token with a slash was read as a relative path whatever it was, so
+  # two rows that had measured their subject went NO-SIGNAL naming a phrase: `logcat popup-hide/popup-pos lines` and
+  # `uri=content://...`. Both are in cells that also cite a real file, which is why the four cases below keep the real
+  # citation in every one of them: the rule has to skip the prose WITHOUT skipping the file beside it.
+  _c 'a prose pair with a slash is not a citation'  'OUT=$t row_evidence_missing "see x.png; logcat a/b lines" ; [ "$ROW_EVIDENCE_MISSING" = x.png ]'
+  _c 'a URI in a cell is not a citation'           'OUT=$t row_evidence_missing "the answer named uri=content://com.android.externalstorage.documents/document/primary%3ADownload%2Fx.txt" ; [ -z "$ROW_EVIDENCE_MISSING" ]'
+  _c 'and neither is a file:// URI'                'OUT=$t row_evidence_missing "the app opened file:///data/x/app.py and the caret moved" ; [ -z "$ROW_EVIDENCE_MISSING" ]'
+  _c 'a relative path with an artifact extension still is' 'OUT=$t row_evidence_missing "see sub/missing.txt" ; [ "$ROW_EVIDENCE_MISSING" = "sub/missing.txt" ]'
   rm -rf "$t"
   echo "row evidence selftest: $((n-bad)) passed, $bad failed"
   [ "$bad" = 0 ]
