@@ -31,6 +31,10 @@ def bash(cmd):
     return ['bash', '-c', cmd]
 
 
+# HOW MANY SLICES THE HELPER WALK IS CUT INTO. It is a constant because the rows are generated from it, so the name of a
+# shard and the slice it runs cannot drift apart, and the number is changed in one place with its measurement.
+HELPER_SHARDS = 26
+
 # label, argv, options. expect_fail marks a check whose verdict is a non-zero exit (a sabotage run that must red).
 CHECKS = [
     # THE PRE-PUSH PASS IS THE HOST'S OWN SET OR IT IS NOTHING. prepush.py derives its subjects from this registry, so
@@ -305,6 +309,10 @@ CHECKS = [
     # its date decide something, the way the node-parse ratchet does.
     ('plain emitter copies on a budget',
      bash('python3 tools/qa/plain_copies_check.py --self-test && python3 tools/qa/plain_copies_check.py --check'), {}),
+    # THE FOLDER GRANT READS THE PATH THE PICKER RETURNED, and this row is the case that shows it can refuse one: the
+    # device's own answer on 2026-12-26 (kp_saf_split granted on a run that meant kpproj) is a case here, and
+    # SABOTAGE=1 reds it. lib/saf_folder.inc.sh is openfile.inc.sh's contract for a folder.
+    ('saf folder read-back', bash('bash tools/qa/saf_folder_selftest.sh'), {}),
     # A ROW'S CELLS ARE PIPE-DELIMITED AND BOTH READERS SPLIT ON PIPES. Every writer of every gate member is fed a
     # cell with a pipe and a cell with a newline, and the pre-patch writer is fed the same two as a control.
     ('row cells stay in their columns', bash('bash tools/qa/row_cells_selftest.sh'), {}),
@@ -607,29 +615,19 @@ CHECKS = [
     # measured costs and the walk those costs came from, in the harness's SLOW_SUBJECTS - that dict is the only place those
     # numbers live, so this comment cannot drift from them; they are walked as their own subject, which the pass declares
     # NOT MEASURED HERE and the gate's host job runs.
-    # EIGHT SLICES, NOT FOUR, AND THE NUMBER IS A MEASUREMENT. A quarter of the helper walk is about 22 subjects, and
-    # measured on 2026-12-25 one quarter cost 105 seconds inside a full pass - against the 118-second command wall that
-    # runs the pass, so that shard's own summary was unreachable there and QA was blocked on the line. An eighth is
-    # about 11 subjects and measured 10 seconds; even the slowest eighth has room inside the wall with the subject that
-    # ran before it. A slice whose summary cannot be reached is a slice that measures nothing, which is why the count is
-    # here with the numbers rather than in a comment somewhere else.
-    ('every helper can be broken (shard 1 of 8)', bash(
+    # TWENTY-SIX SLICES, AND THE NUMBER IS A MEASUREMENT RATHER THAN A PREFERENCE. An eighth of the helper walk was 20
+    # subjects and measured 176 seconds on 2026-12-26 - 13 of the 20 inside a 115-second call, the other 7 carried as debt -
+    # because two subjects that had been cheap findings (a fixture with no declared target) became real walks the moment
+    # their declarations landed. The rule is that a slice finishes inside the wall with room for the subject that ran before
+    # it: 156 subjects over 26 slices is six each, about 53 seconds at the 8.8 s/subject that pass measured. A slice whose
+    # summary cannot be reached is a slice that measures nothing, which is why the count is here with the numbers and not
+    # in a comment somewhere else.
+] + [
+    ('every helper can be broken (shard %d of %d)' % (k + 1, HELPER_SHARDS), bash(
         'python3 tools/qa/mutation_harness.py --self-test\n'
-        'python3 tools/qa/mutation_harness.py --helper --shard 0/8'), {}),
-    ('every helper can be broken (shard 2 of 8)', bash(
-        'python3 tools/qa/mutation_harness.py --helper --shard 1/8'), {}),
-    ('every helper can be broken (shard 3 of 8)', bash(
-        'python3 tools/qa/mutation_harness.py --helper --shard 2/8'), {}),
-    ('every helper can be broken (shard 4 of 8)', bash(
-        'python3 tools/qa/mutation_harness.py --helper --shard 3/8'), {}),
-    ('every helper can be broken (shard 5 of 8)', bash(
-        'python3 tools/qa/mutation_harness.py --helper --shard 4/8'), {}),
-    ('every helper can be broken (shard 6 of 8)', bash(
-        'python3 tools/qa/mutation_harness.py --helper --shard 5/8'), {}),
-    ('every helper can be broken (shard 7 of 8)', bash(
-        'python3 tools/qa/mutation_harness.py --helper --shard 6/8'), {}),
-    ('every helper can be broken (shard 8 of 8)', bash(
-        'python3 tools/qa/mutation_harness.py --helper --shard 7/8'), {}),
+        'python3 tools/qa/mutation_harness.py --helper --shard %d/%d' % (k, HELPER_SHARDS)), {})
+    for k in range(HELPER_SHARDS)
+] + [
     ('the slow helpers can be broken', bash(
         'python3 tools/qa/mutation_harness.py --helper --shard slow'), {}),
     # A READER THAT TAKES "THE FIRST" OF SOMETHING MUST REFUSE WHEN THERE IS MORE THAN ONE. gate_entry_check read a run

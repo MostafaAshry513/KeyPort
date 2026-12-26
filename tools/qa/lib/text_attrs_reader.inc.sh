@@ -23,6 +23,28 @@ with open(sys.argv[2], 'w') as f:
 PYX
 }
 
+text_attrs_box() { # xml python-regex : "left top right bottom" of the first node whose text or content-desc matches
+  python3 - "$1" "$2" <<'PYX'
+import html, re, sys
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+x = open(sys.argv[1], errors='ignore').read()
+pat = re.compile(sys.argv[2])
+for m in re.finditer(NODE, x):
+    n = m.group(0)
+    tm = re.search(r' text="([^"]*)"', n); dm = re.search(r'content-desc="([^"]*)"', n)
+    t = html.unescape(tm.group(1)) if tm else ''
+    d = html.unescape(dm.group(1)) if dm else ''
+    if not (pat.search(t) or pat.search(d)):
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if not b:
+        continue
+    print(' '.join(b.groups()))
+    sys.exit(0)
+sys.exit(1)
+PYX
+}
+
 text_attrs_center() { # xml python-regex : "x y" of the first node whose text or content-desc matches
   python3 - "$1" "$2" <<'PYX'
 import html, re, sys

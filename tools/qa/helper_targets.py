@@ -344,6 +344,11 @@ TARGETS = {
 
     # ---- shell: the file the subject sources, which is the helper under test
     'bracket_selftest.sh':          ('bracket_rows.sh', 'the F18 bracket predicate the rows judge with'),
+    # THE DBG1 PREDICATE, WHICH THE FIXTURE DRIVES THROUGH A REAL pdb IN THE THREE STATES THE DEVICE ROW HAS TO TELL APART.
+    # It was absent from this table and the operator reported it as a finding the moment a shard boundary moved onto it -
+    # an absent declaration is a finding, not a pass, and this one had been carried by which shard happened to hold it.
+    'debug_row_selftest.sh':        ('debug_rows.sh', 'the DBG1 predicate the pdb fixture drives: route on, route off and F9 off'),
+    'saf_folder_selftest.sh':       ('lib/saf_folder.inc.sh', 'the folder grant and its read-back: saf_read_back, saf_open_folder and the bar guard'),
     # The population finder is the helper: with its `len(named) > 0` inverted, no step is a check, both fixture
     # populations come back empty, and the self-test reds - which is what makes this file's cases provable.
     'skippable_steps_check.py':     ('walk', 1),

@@ -407,6 +407,12 @@ SLOW_SUBJECT_SECONDS = 10.0
 SLOW_SUBJECTS = {
     'pty_vline_selftest.sh': 58.9,
     'fresh_certified_selftest.sh': 18.3,
+    # MEASURED 2026-12-26, and it is here because a declaration made it a real walk: debug_row_selftest.sh had no target in
+    # helper_targets.py, so it cost nothing and was reported as a finding; now the operator walks its 86 helper candidates,
+    # and inside a shard that was over 115 seconds with the subject still running. On its own with the declaration it is
+    # 37 s, which is more than a shard of six can hold beside the five around it. It moves here rather than shrinking every
+    # shard below its cost: the slow subject is one subject, judged by the gate's host job, and that is written down.
+    'debug_row_selftest.sh': 37.0,
 }
 
 

@@ -42,6 +42,7 @@ UNRUN_WHY="the script exited before this row ran"
 . "$(dirname "$0")/lib/unrun_rows.inc.sh"   # unrun_rows_flush(): every declared id the ledger is missing, when the script stops
 trap 'unrun_rows_on_exit "$?" "row_evidence_sweep"' EXIT
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_read_back(): the grant is the path the app logged, not the tap that was sent
 . "$(dirname "$0")/lib/anr.inc.sh"          # anr_suppress: the ANR dialog would cover the screen a row reads
 . "$(dirname "$0")/lib/device_select.inc.sh"   # device_select_require(): one device, or this leg measures nothing
 device_select_require
@@ -171,6 +172,10 @@ saf_pick_folder() { # -> 0 when the picker finished on $FOLDER, 1 with PICK_WHY
   # same path a person would, through the drawer.
   PICKER_STATE=cleared
   $ADB shell pm clear com.google.android.documentsui >/dev/null 2>&1 || PICKER_STATE="not-cleared (pm clear refused)"
+  # THE COUNT BEFORE THE CHORD, so a grant earlier in the same run cannot answer for this one. Read from a command that
+  # carries its own status: a logcat that did not answer is not a count of zero, and this row would then accept the first
+  # line it saw as its own.
+  PICK_RET0=$($ADB logcat -d -s KeyPort 2>/dev/null | grep -c 'folder.picker return result=path:' || true)
   $ADB shell input keycombination $CTRL $SHIFT ${K[o]} >/dev/null; sleep 3   # Ctrl+Shift+O = "File: Open Folder" (MainActivity.kt:347)
   local i
   for i in $(seq 1 25); do
@@ -238,6 +243,17 @@ saf_pick_folder() { # -> 0 when the picker finished on $FOLDER, 1 with PICK_WHY
     ATTLABELS[$try]=$(text_attrs_read "$OUT/$d.xml" "$OUT/$d.textsrc.txt" text 2>/dev/null | grep -Fxc -- "$FOLDER")
     if xy=$(text_attrs_tap "$OUT/$d.xml" "$pat"); then
       ATTPOINT[$try]=$xy
+      # THE BAR IS ON TOP OF THE LIST, AND A ROW UNDER IT CANNOT BE TAPPED. Measured on emulator-5554 on 2026-12-26: the
+      # `Download` row is [188,977][352,1028] and USE THIS FOLDER is [37,891][2363,1017], so a tap on that row lands on the
+      # bar - which grants whatever the picker is already standing in, and is how kp_saf_split was granted on a run that
+      # meant kpproj. The bar's own top is read from the same dump, never a constant: the bar's height is the image's.
+      _bar=$(saf_bar_top "$OUT/$d.xml") || _bar=""
+      if [ -n "$_bar" ] && [ "${xy#* }" -ge "$_bar" ]; then
+        ATTPOINT[$try]="none (under the USE THIS FOLDER bar: row centre y ${xy#* }, bar top $_bar)"
+        ATTUNDER=$(( ${ATTUNDER:-0} + 1 ))
+        $ADB shell input swipe "${xy%% *}" "$((_bar - 60))" "${xy%% *}" "$((_bar - 500))" 300; sleep 1
+        continue
+      fi
       TAP_TRY=$try
       [ "$try" -gt 1 ] && TAP_NOTE="; the folder row was tapped on attempt $try of 3 ($d.xml)"
       $ADB shell input tap $xy; sleep 1.5
@@ -291,6 +307,15 @@ saf_pick_folder() { # -> 0 when the picker finished on $FOLDER, 1 with PICK_WHY
     PICK_WHY="the picker still holds the screen after USE THIS FOLDER (picker-done.xml), so the result was never delivered to the app"
     return 1
   fi
+  # THE PICKER LEAVING IS NOT THE GRANT. On 2026-12-26 three attempts in a row returned result=path:primary:Download/
+  # kp_saf_split while this row believed it had granted $FOLDER, so every row below measured an empty editor and the
+  # ledger said the product failed. The app logs the path it granted, so the row reads it: lib/saf_folder.inc.sh is
+  # openfile.inc.sh's contract for a folder, and its refusal names the path that did come back.
+  if ! saf_read_back "$FOLDER" "${PICK_RET0:-0}"; then
+    PICK_WHY="USE THIS FOLDER was tapped and the picker left the screen, but the grant is not this row's: $SAF_WHY"
+    return 1
+  fi
+  PICK_RET="$SAF_RET"
   return 0
 }
 

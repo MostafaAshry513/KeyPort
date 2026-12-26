@@ -245,6 +245,10 @@ PROJ=kpproj
 adb shell mkdir -p /sdcard/Documents/$PROJ; adb push /tmp/fl.py /sdcard/Documents/$PROJ/fl.py >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/$PROJ/fl.py >/dev/null 2>&1
 fresh clear
+# THE COUNT BEFORE THE CHORD. A result=path: line read as the LAST line in the log can belong to an open earlier in the
+# same run - the terminal leg's folder was measured answering for this one - so the row needs a line that is newer than
+# its own tap. openfile.inc.sh takes the same count for the same reason (:69, :128).
+PO_RET0=$(adb logcat -d -s KeyPort 2>/dev/null | grep -c 'folder.picker return result=path:' || true)
 for try in 1 2 3; do
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b "^$PROJ$"; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
   texts o$try >/dev/null 2>&1; grep -q 'fl\.py' "$OUT/o$try.xml" && break
@@ -712,8 +716,10 @@ read LBC LBL LBT LBR LBB <<<"$(bx "$OUT/fs-d0.xml" '^Folders look empty: allow A
 # node this row already gates on).
 PO_GRANT=$(adb shell appops get $PKG MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r')
 PO_DENIED=$(printf '%s' "$PO_GRANT" | grep -qi 'deny' && echo 1 || echo 0)
-PO_PICK=$(grep -o 'folder.picker return result=path:[^ ]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
-PO_PICKOK=$(printf '%s' "$PO_PICK" | grep -qi "$PROJ" && echo 1 || echo 0)
+# THE LINE THAT ANSWERS IS THE FIRST ONE AFTER THIS ROW'S OWN TAP, not the last one in the file, and the path has to END
+# in the project folder rather than merely mention it somewhere in the string.
+PO_PICK=$(grep -o 'folder.picker return result=path:[^ ]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -n "+$(( ${PO_RET0:-0} + 1 ))" | head -1)
+PO_PICKOK=$(printf '%s' "$PO_PICK" | grep -q "/$PROJ\$" && echo 1 || echo 0)
 PO_IME=$(imeup && echo up || echo down)
 PO_STATE=$([ "$PO_PRE_D" = 1 ] && [ "$PO_DENIED" = 1 ] && [ "$PO_PICKOK" = 1 ] && [ "$PO_IME" = down ] && [ "$BL" -ge 0 ] && [ "$BR" -le "$SW" ] && [ "$BT" -ge 0 ] && [ "$BB" -le "$SH" ] && [ $((BB-BT)) -gt 0 ] && [ $((BR-BL)) -gt 0 ] && echo 1 || echo 0)
 PO_LREF=$([ "$LBC" = 1 ] && [ $((LBB-LBT)) -gt 0 ] && echo 1 || echo 0)

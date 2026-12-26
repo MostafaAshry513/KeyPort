@@ -94,6 +94,21 @@ for try in 1 2 3; do
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
+# THE OPEN'S OWN FAILURE, IN THE OPEN'S OWN WORDS. Three attempts that leave the app's tree without the project folder
+# have a cause, and on 2026-12-26 it was the picker returning a different tree (result=path:primary:Download/kp_saf_split)
+# while the taps aimed at kpproj. The rows below then abstained naming the tree - "sp.py not found" - which is the symptom
+# and points the next reader at the wrong thing. The app logs the path it granted, so the reason names that path.
+OPEN_RET=$(adb logcat -d -s KeyPort 2>/dev/null | grep 'folder.picker return result=path:' | tail -1)
+OPEN_OK=0
+grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" 2>/dev/null && grep -q 'kpproj' "$OUT/openchk.xml" 2>/dev/null && OPEN_OK=1
+OPEN_WHY=""
+if [ "$OPEN_OK" != 1 ]; then
+  case "$OPEN_RET" in
+    "") OPEN_WHY="the picker logged no 'folder.picker return result=path:' in three attempts, so no folder was granted and no document was opened" ;;
+    *"/kpproj") OPEN_WHY="the picker returned '$OPEN_RET' but the app's own tree never showed kpproj (openchk.xml), so the open did not land" ;;
+    *) OPEN_WHY="the picker returned '$OPEN_RET' and not a path ending in /kpproj, so the app opened a different folder and every row below would measure that instead" ;;
+  esac
+fi
 # completion_ime_rows: permanent completion rows with the soft keyboard UP (QA permanent set).
 # The popup must work with the IME visible: mid-file (room below), at EOF (flips above the caret when the
 # editor cannot scroll), landscape EOF, the undefined-name negative, and Enter/Esc/Tab through the flipped
@@ -134,7 +149,7 @@ if [ "$DOC_OK" != 1 ]; then
   # ACCEPT-PY-SIG-CTRL, ACCEPT-PY-SIG-PATH, ACCEPT-PY-SIG-ROOT) never reached the ledger at all, so run 51894428011
   # counted them as declared and never emitted. The stop now writes whatever the script declares and has not written,
   # with each row's own feature text where that text is a literal, so the list cannot fall behind the script again.
-  unrun_rows_flush "the document was not sp.py in Python: $DOC_BLOCK" "sp.py open as a Python document in the editor: $DOC_BLOCK"
+  unrun_rows_flush "the document was not sp.py in Python: $DOC_BLOCK${OPEN_WHY:+; the open: $OPEN_WHY}" "sp.py open as a Python document in the editor: $DOC_BLOCK${OPEN_WHY:+; the open: $OPEN_WHY}"
   printf '\n' >> "$OUT/results.md"
   kill $LCPID 2>/dev/null
   exit 2

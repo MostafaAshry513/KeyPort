@@ -150,6 +150,21 @@ for try in 1 2 3; do
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
+# THE OPEN'S OWN FAILURE, IN THE OPEN'S OWN WORDS. Three attempts that leave the app's tree without the project folder
+# have a cause, and on 2026-12-26 it was the picker returning a different tree (result=path:primary:Download/kp_saf_split)
+# while the taps aimed at kpproj. The rows below then abstained naming the tree - "sp.py not found" - which is the symptom
+# and points the next reader at the wrong thing. The app logs the path it granted, so the reason names that path.
+OPEN_RET=$(adb logcat -d -s KeyPort 2>/dev/null | grep 'folder.picker return result=path:' | tail -1)
+OPEN_OK=0
+grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" 2>/dev/null && grep -q 'kpproj' "$OUT/openchk.xml" 2>/dev/null && OPEN_OK=1
+OPEN_WHY=""
+if [ "$OPEN_OK" != 1 ]; then
+  case "$OPEN_RET" in
+    "") OPEN_WHY="the picker logged no 'folder.picker return result=path:' in three attempts, so no folder was granted and no document was opened" ;;
+    *"/kpproj") OPEN_WHY="the picker returned '$OPEN_RET' but the app's own tree never showed kpproj (openchk.xml), so the open did not land" ;;
+    *) OPEN_WHY="the picker returned '$OPEN_RET' and not a path ending in /kpproj, so the app opened a different folder and every row below would measure that instead" ;;
+  esac
+fi
 # A TAP THAT MISSED IS NOT A DOCUMENT THAT OPENED. tapt returns 1 when no node matches, and its own comment says a caller
 # MUST read that as "the thing I meant to tap is not on screen"; called bare, a miss is a no-op - nothing opens, every row
 # below measures an empty editor, and AR-FIXTURE still passes because it reads the pushed device file and the status node
@@ -161,7 +176,7 @@ done
 SPTAP=0
 if tree_pick sp.py 8; then SPTAP=1; SPWHY=""; else SPWHY="$TREE_WHY"; fi
 if [ "$SPTAP" != 1 ]; then
-  _WHY="not run: $SPWHY - no document was opened, so this row's subject was not on screen"
+  _WHY="not run: ${OPEN_WHY:-$SPWHY}${OPEN_WHY:+; the tree said: $SPWHY} - no document was opened, so this row's subject was not on screen"
   for _r in AR-FIXTURE AR-CARET-LAND AR-BACKSPACE-LAND AR-SAVE-ARABIC AR-LAND-VIS AR-SOFTKEY-HAND AR-ARROW-OFFSET AR-ARROW-OFFSET-MC; do
     precondition_row "$_r" "the claim this cell makes about the product" "$_WHY"
   done
