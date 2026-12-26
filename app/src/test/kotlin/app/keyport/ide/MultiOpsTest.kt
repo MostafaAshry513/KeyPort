@@ -130,6 +130,34 @@ class MultiOpsTest {
         assertEquals(Sel(1, 1), MultiOps.addLine(text, listOf(Sel(5, 5)), false))
     }
 
+    @Test fun theCallerMappingDecidesWhereTheNewCaretLands() {
+        // THE CASE WHERE THE LOGICAL COLUMN AND THE VISIBLE ONE DISAGREE: the reference caret sits at logical column 1,
+        // and on a line carrying right-to-left text the place a reader sees it is three characters in from the left.
+        // Keeping the logical column would put the new caret at 5; the mapping is what says 7.
+        val text = "abc\ndefgh\nij"
+        assertEquals(Sel(5, 5), MultiOps.addLine(text, listOf(Sel(1, 1)), true))
+        assertEquals(Sel(7, 7), MultiOps.addLine(text, listOf(Sel(1, 1)), true) { _, ns -> ns + 3 })
+    }
+
+    @Test fun theMappingIsAskedWithTheReferenceOffsetAndTheTargetLineStart() {
+        val text = "abc\ndefgh"
+        var asked: Pair<Int, Int>? = null
+        MultiOps.addLine(text, listOf(Sel(2, 2)), true) { ref, ns -> asked = ref to ns; ns }
+        assertEquals(2 to 4, asked)
+    }
+
+    @Test fun theMappingCannotPutTheCaretOutsideTheTargetLine() {
+        val text = "abc\nde"
+        assertEquals(Sel(6, 6), MultiOps.addLine(text, listOf(Sel(1, 1)), true) { _, _ -> 999 })
+        assertEquals(Sel(4, 4), MultiOps.addLine(text, listOf(Sel(1, 1)), true) { _, _ -> 0 })
+    }
+
+    @Test fun theMappingIsUsedGoingUpToo() {
+        val text = "abc\ndefgh\nij"
+        assertEquals(Sel(2, 2), MultiOps.addLine(text, listOf(Sel(6, 6)), false))
+        assertEquals(Sel(3, 3), MultiOps.addLine(text, listOf(Sel(6, 6)), false) { _, _ -> 3 })
+    }
+
     @Test fun noLineCaretPastTheLastOrBeforeTheFirstLine() {
         assertNull(MultiOps.addLine("abc", listOf(Sel(1, 1)), true))
         assertNull(MultiOps.addLine("abc", listOf(Sel(1, 1)), false))

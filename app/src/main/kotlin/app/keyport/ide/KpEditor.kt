@@ -22,6 +22,9 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     /** Set when a snippet was inserted from the completion popup, so the activity can keep its tab-stop session. */
     var onSnippetInserted: ((SnippetSession) -> Unit)? = null
     var extras: List<Sel> = emptyList()
+
+    /** Above this many columns a line is not scanned for the X of a caret added above or below it: the logical column answers. */
+    private val MAX_X_SCAN = 400
         private set(v) { field = v; onExtrasChanged?.invoke() }
     private var busy = false
     private val caretPaint = Paint().apply { color = 0xFFFFFFFF.toInt(); style = Paint.Style.FILL }
@@ -266,17 +269,43 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     fun addCaretLine(down: Boolean) {
         val str = text.toString()
         val fl = layout as? FoldingLayout
+        // THE NEW CARET STAYS UNDER THE ONE IT CAME FROM, NOT AT THE SAME LOGICAL COLUMN. On a line carrying
+        // right-to-left text those are two different places - column 3 of an Arabic line can be the fifth character
+        // from the left - so the line is asked for the position at the same X, the way the arrow keys already ask for
+        // a visual step. MultiOps clamps whatever this answers into the target line.
+        val sameX: (Int, Int) -> Int = { ref, ns -> offsetAtSameX(ref, ns) }
         var cur = all()
-        var n = MultiOps.addLine(str, cur, down)
+        var n = MultiOps.addLine(str, cur, down, sameX)
         // Skip folded lines: the new caret lands on the next visible line, the fold stays collapsed.
         var guard = 0
         while (n != null && fl != null && fl.isHidden(text.indexer.getCharPosition(n.start).line) && guard++ < 10000) {
             cur = cur + n
-            n = MultiOps.addLine(str, cur, down)
+            n = MultiOps.addLine(str, cur, down, sameX)
         }
         n ?: return
         guarded { extras = extras + primary(); setPrimary(n) }
         postInvalidate()
+    }
+
+    /**
+     * The offset on the line starting at [targetStart] that sits at the same X as [refOff]: what "one line down"
+     * means to a reader when the line does not run left to right. The scan is bounded, and a line longer than
+     * [MAX_X_SCAN] columns falls back to the logical column rather than measuring thousands of positions per keystroke.
+     */
+    private fun offsetAtSameX(refOff: Int, targetStart: Int): Int {
+        val r = text.indexer.getCharPosition(refOff)
+        val t = text.indexer.getCharPosition(targetStart)
+        if (r.line == t.line) return targetStart
+        val x = getCharOffsetX(r.line, r.column)
+        val len = text.getColumnCount(t.line)
+        if (len > MAX_X_SCAN) return targetStart + minOf(r.column, len)
+        var best = targetStart
+        var bestD = Float.MAX_VALUE
+        for (c in 0..len) {
+            val d = kotlin.math.abs(getCharOffsetX(t.line, c) - x)
+            if (d < bestD) { bestD = d; best = targetStart + c }
+        }
+        return best
     }
 
     /** Ctrl+D: first press selects the word, later presses add the next occurrence as a new cursor. */
