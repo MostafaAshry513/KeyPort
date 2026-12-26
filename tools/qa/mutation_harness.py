@@ -1166,8 +1166,15 @@ def helper_debt():
 ABSTAIN_MARKER = 'SUBJECT-ABSTAINED:'
 ABSTAIN = 'ABSTAIN: '
 ABSTENTIONS = {
-    # name: the tool it needs and where the case is measured instead. Empty is the right size for a tree where every
-    # self-test can run on a host; a line here is debt, not a category.
+    # name: the tool it needs and where the case is measured instead. A line here is debt, not a category: the subject
+    # is not measured on a host runner, and the line says where it is measured instead.
+    #
+    # PTY_VLINE DRIVES A DEVICE, AND THE FIRST RUN WITH THE MARKER SAID SO. Run 51894428011's self-tests-can-fail job
+    # redded on it: the marker worked, the ratchet had no line for it, so an honest "not measured here" read as a red.
+    # Its cases press keys through a pty on an emulator, so a host runner can never measure them; the pty rows job runs
+    # the same script on a device, and that is where its verdict comes from.
+    'pty_vline_selftest.sh': 'needs one device for the pty it drives (it abstains with "device: REFUSED - no single '
+                             'device" on a host runner); the pty rows job measures it on an emulator',
 }
 
 
@@ -2260,7 +2267,14 @@ def main(argv):
     # about the tree - but an abstention nobody declared is how a subject goes blind on every box forever, so it reds and
     # says which line to write. A declaration whose subject now flips is the other half: the box gained the tool and the
     # debt is paid, so the line has to go.
-    abs_named, abs_stale, abs_new = abstention_split([n for n, _w in abstained], ABSTENTIONS)
+    # A DECLARATION IS JUDGED AGAINST THE POPULATION THIS PASS WALKED, NEVER AGAINST A FILTER. `--only` and `--kind`
+    # narrow what is measured; they do not make every other declaration stale, and reading it that way redded
+    # pty_vline_selftest.sh the first time this ratchet was asked to walk one subject on its own. A declaration whose
+    # subject has left the tree is caught by the enumeration above, which counts the harnesses and reports the gap, so
+    # nothing here is lost by scoping to the population.
+    population = {os.path.basename(p) for _k, p in subs}
+    abs_named, abs_stale, abs_new = abstention_split([n for n, _w in abstained],
+                                                    {n for n in ABSTENTIONS if n in population})
     for n, w in abstained:
         if n in abs_named:
             print('  declared %-34s abstained, declared here: %s' % (n, w))
