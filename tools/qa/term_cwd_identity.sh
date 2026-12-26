@@ -66,7 +66,14 @@ frame() { adb exec-out screencap -p > "$OUT/$1.png"; }
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
 # see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
 resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
+  # A ROW MAY NOT STAND ON A FILE THIS RUN NEVER WROTE. row_cells' res applies that rule, but this resn is a local
+  # copy and never called it; the row keeps its reason and gains the names it could not stand on, so the cell says
+  # which file and why the verdict changed.
+  local why="$3"
+  if ! row_evidence_missing "$3"; then
+    why="$3 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; not a product finding, so this row is NO-SIGNAL]"
+  fi
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $why"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 # SESSION-SAME COMES FIRST. Run 49083752483 answered the cwd question (pwd said the granted root both times) and then stopped
 # before the session row could be emitted, although its own before.txt and after.txt both carry pid 6645 - the answer was in

@@ -54,7 +54,14 @@ resn() { # id feature evidence : NO-SIGNAL. The row's subject was not in this ru
   # says so in the Result column rather than in a note beside a verdict: a note is invisible to every count that
   # reads this table. Never a PASS, never a verdict on the feature.
   local r=NO-SIGNAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$3"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r"; row_window_close; }
+  # A ROW MAY NOT STAND ON A FILE THIS RUN NEVER WROTE. row_cells' res applies that rule, but this resn is a local
+  # copy and never called it; the row keeps its reason and gains the names it could not stand on, so the cell says
+  # which file and why the verdict changed.
+  local why="$3"
+  if ! row_evidence_missing "$3"; then
+    why="$3 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; not a product finding, so this row is NO-SIGNAL]"
+  fi
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$why"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r"; row_window_close; }
 railprobe() { # dump basename -> "N winh items": how many of the rail's six labels are drawn in the rail column
   # (x0<160, which is what separates them from the menu bar's own Settings/Search/Run/Git), the app window's usable
   # bottom edge (the code editor's y2: with the IME up the window ends there), and each label's origin.
