@@ -314,6 +314,24 @@ fi
 # THE CARET GOES TO THE FIRST CALL, line 6, column 5 ('greet' in 'x = greet("a")').
 for i in 1 2 3 4 5 6; do key down; done
 for i in 1 2 3 4; do key right; done
+# THE LIST MUST BE DOWN BEFORE THE CHORD, AND THE FIRST FRAME MUST SHOW THAT. Run 51879594007 wrote f14-refs-call and
+# f14-refs-list with the same bytes (both 103751, both md5 3fd390191a3d195aa7660fba1e6b49f7): the two captures were taken
+# either side of nothing, so one screen was cited as proof of two different states. A frame taken while a references list
+# is already up cannot say this row's chord produced a list, which is the same defect as a cell that prints nothing where
+# it should print "none".
+#
+# SO THE FIRST FRAME IS THE STATE THE CHORD IS SENT FROM - the caret on the call, no list - and the second is the list it
+# drew. Esc first, because a popup left up by an earlier press would be captured as this row's starting state; the dump
+# before the chord is then read for the row shape the list draws (N:M), and a list that is still up is said out loud in
+# the cell rather than photographed as if it were nothing.
+# THE FRAME WRITER, ABOVE THE FIRST CAPTURE RATHER THAN BESIDE THE SECOND. It was defined after the chord, so the frame
+# the chord is sent from could not have been taken by it - the call would have been command-not-found and the row's own
+# evidence file would have been missing.
+shot() { "$ADB" exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; }
+key escape; sleep 1
+dump f14-refs-pre >/dev/null 2>&1
+PRE_ROWS=$(texts f14-refs-pre 2>/dev/null | grep -cE '^[0-9]+:[0-9]+[[:space:]]')
+shot f14-refs-call
 REFS_BEFORE1=$(refs_mark)   # the capture's byte offset before this chord: only lines after it are this request's
 adb_input "shift f12" input keycombination "$(keycode_checked shift)" "$(keycode_checked f12)"   # the app's own Find References chord
 sleep 4
@@ -325,8 +343,6 @@ LINE=$(refs_since "$LOG" "$REFS_BEFORE1")
 # cells went NO-SIGNAL while one of them measured PASS. The frames are the part of the evidence a person can look at, so the
 # row takes them rather than dropping the citation.
 # THE FRAME WRITER. There was none in this script, which is why the two cells that cite a frame had never written one.
-shot() { "$ADB" exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; }
-shot f14-refs-call
 STATE1=$(op_state refs "$OUT/logcat-full.txt")
 OK1=0; judge_cross "$LINE" && OK1=1
 WHY1=$(first_failure \
@@ -334,7 +350,7 @@ WHY1=$(first_failure \
   "the answer was not ok (op=refs: '${LINE:-nothing}')" "$([ "$(refs_field "$LINE" result)" = ok ] && echo 1 || echo 0)" \
   "the count was not 4 for a name written four times - the definition, the import and the two calls (op=refs: '${LINE:-nothing}')" "$([ "$(refs_field "$LINE" n)" = 4 ] && echo 1 || echo 0)" \
   "the answer named one file, so the other file was dropped (op=refs: '${LINE:-nothing}')" "$([ "$(refs_field "$LINE" files)" = 2 ] && echo 1 || echo 0)")
-res F14-REFS-CROSS "Find References lists every place the name is used, including the other file: on the call to greet() in app.py the app answered with 4 locations in 2 files (the definition in lib.py, the import at app.py:1:17 and the two calls - the request asks with includeDeclaration=true, and the import is a place the name occurs) (op=refs: '${LINE:-nothing}')" "$OK1" "the app's own op=refs line with its count and file count; the request state read from the capture was '${STATE1}' (nosend = the command never staged, noanswer = staged and nothing came back, error = the server failed, answer = a line to judge)${WHY1:+; FIRST FAILURE: $WHY1}; f14-refs-call.png"
+res F14-REFS-CROSS "Find References lists every place the name is used, including the other file: on the call to greet() in app.py the app answered with 4 locations in 2 files (the definition in lib.py, the import at app.py:1:17 and the two calls - the request asks with includeDeclaration=true, and the import is a place the name occurs) (op=refs: '${LINE:-nothing}')" "$OK1" "the app's own op=refs line with its count and file count; f14-refs-call.png is the frame the chord was sent from (the caret on the call, no list: ${PRE_ROWS:-?} list row(s) in the dump before the chord) and f14-refs-list.png is the list it drew; the request state read from the capture was '${STATE1}' (nosend = the command never staged, noanswer = staged and nothing came back, error = the server failed, answer = a line to judge)${WHY1:+; FIRST FAILURE: $WHY1}; f14-refs-call.png"
 
 # THE LIST'S ORDER IS NOT OBSERVABLE FROM EITHER ARTIFACT, AND THIS ROW NOW SAYS SO INSTEAD OF REDING ON IT.
 # WHAT THE PRODUCT DRAWS. On build b17dfacd the list's rows reached the dump as "1:17  from lib import greet" - a line and
@@ -358,10 +374,13 @@ else
   # THE SHAPE THE LIST ACTUALLY DRAWS, read off the dump rather than assumed: a line:column pair at the start of a row.
   DRAWN=$(printf '%s\n' "$LIST" | grep -oE '(^|[^0-9])[0-9]+:[0-9]+' | grep -oE '[0-9]+:[0-9]+' | paste -sd, -)
   COUNTED=$(refs_field "$LINE" n); FILES=$(refs_field "$LINE" files)
+  # THE ROW COUNT AT THE MOMENT OF THE CAPTURE, so a reader can put the frame beside the answer without a second run: the
+  # dump and f14-refs-list.png are the same moment, and this is how many rows it carried.
+  DRAWN_N=$(printf '%s' "$DRAWN" | tr ',' '\n' | grep -c .)
   if [ -z "$DRAWN" ]; then
     resn F14-REFS-ORDER "the references list is in document order: the definition in lib.py is the first row and the call in app.py is the last" "" "the dump was read and carried no row of the list's own shape (a line:column pair and the line's text), so there is no drawing to judge; the answer line above says what the server sent and this row is about what was drawn"
   else
-    resn F14-REFS-ORDER "the references list is in document order: the definition in lib.py is the first row and the call in app.py is the last" "" "the list draws '<line>:<column>  <the line's text>' and names no file on the row, so the rows in the dump ('$DRAWN') cannot be attributed to lib.py or to app.py; the app's own answer carries detail=n=${COUNTED:-none} files=${FILES:-none} and no per-site file, line and column, so document order across two files is not observable from the drawing or from the log. The dump holds $(printf '%s\n' "$DRAWN" | tr ',' '\n' | grep -c .) of the ${COUNTED:-?} locations the answer counted, so even the row count is partial. This is a finding about what the list exposes to a reader, not a verdict on the order - F14-REFS-CROSS above is where this run's answer is judged"
+    resn F14-REFS-ORDER "the references list is in document order: the definition in lib.py is the first row and the call in app.py is the last" "" "${DRAWN_N:-0} row(s) were on screen when f14-refs-list.png was taken, against n=$COUNTED in the answer; the list draws '<line>:<column>  <the line's text>' and names no file on the row, so the rows in the dump ('$DRAWN') cannot be attributed to lib.py or to app.py; the app's own answer carries detail=n=${COUNTED:-none} files=${FILES:-none} and no per-site file, line and column, so document order across two files is not observable from the drawing or from the log. The dump holds $(printf '%s\n' "$DRAWN" | tr ',' '\n' | grep -c .) of the ${COUNTED:-?} locations the answer counted, so even the row count is partial. This is a finding about what the list exposes to a reader, not a verdict on the order - F14-REFS-CROSS above is where this run's answer is judged"
   fi
 fi
 # THE NEGATIVE CONTROL. Back to the definition of a function nothing calls: the correct answer is no references at all,
