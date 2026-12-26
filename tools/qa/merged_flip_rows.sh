@@ -322,13 +322,18 @@ fi
 # popup must still commit on Enter. Saved-file count: this is the only row in this script that commits a
 # member (the earlier committing rows live in completion_ime_rows.sh), so sp.py must hold exactly 1.
 #
-# WHAT A COMMITTED MEMBER LOOKS LIKE, AND THE TWO GREP FLAVOURS THAT COUNT IT. A callable is committed WITH ITS
+# WHAT A COMMITTED MEMBER LOOKS LIKE, AND WHY EVERY COUNT NOW COMES FROM dev_count. A callable is committed WITH ITS
 # BRACKETS and the caret between them (PythonCompletionStyle: "function"/"method" -> "$name()", caretFromEnd 1), so
-# the line a commit writes is "A.mro()" and the caret sits at Col 7 - not "A.mro" and Col 6. Every count below was
-# written for the bare name and could never match, which is why this row never passed in any build that commits with
-# brackets. The two counters do NOT take the same pattern: dev_count runs grep -cE locally (ERE), while acnt/mcnt/
-# badcnt run `adb shell grep -c` (BRE, where ( and ) are literal and \( is a group). Writing \(\) in the BRE ones
-# would count "A.mro" again and put the row back where it started, silently.
+# the line a commit writes is "A.mro()" and the caret sits at Col 7 - not "A.mro" and Col 6.
+# THE COUNTERS THAT READ THIS FILE USED TO BE `adb shell grep -c '<pattern>'`, AND THE ONES WITH BRACKETS IN THE PATTERN
+# NEVER RAN. The local shell strips the single quotes before adb joins its argv, so the device shell received
+# `grep -c ^A\.mro()$ /sdcard/...` and died on the bracket - "Syntax error: ( unexpected" - with the error going to the
+# 2>/dev/null beside it. The comment that stood here argued the brackets were literal in BRE and that escaping them would
+# count "A.mro" again: true about BRE, and beside the point, because grep was never started. On 2026-12-26 this row read
+# "mro=" before and "mro=0" after, beside a buffer that held A.mro() lines, while ACCEPT-PY-OK-FLIP in the same run read
+# 1 through dev_count. All four counts below go through dev_count now: it pulls the file with `adb exec-out cat` and
+# counts it on the host in ERE, and it leaves the variable EMPTY with a reason when the read fails - a zero and a read
+# that never happened are not the same fact, which is the whole of this row's repair.
 # ---- ACCEPT-POPUP-ITEMS-FLIP: the popup ACCEPT-PY-OK-FLIP below stands on ----
 # This script has one row that commits a member, and a key landing on no popup leaves the caret exactly where an Enter that
 # committed nothing leaves it. So the popup is established first, from the app's own lines, by the same probe the other
@@ -606,7 +611,7 @@ fi
 
 RP_OK=$(python3 -c "b=int('${RP_POS_BEFORE:-0}'); a=int('${RP_POS_AFTER:-0}'); n=int('${RP_HIDE_N:-0}'); nb=int('${RP_HIDE_BEFORE:-0}'); r='${RP_HIDE_R:-none}'; c=int('${RP_HIDE_COUNT:-0}'); u=int('${RP_UP:-0}'); print(1 if u==1 and b>=1 and c>=1 and a==0 and n>nb and r=='layout-change' else 0)")
 if [ "${RP_UP:-0}" = 1 ]; then
-  res ACCEPT-ROTATE-POPUP "popup open mid-file, rotate portrait -> landscape -> portrait: the popup is hidden by the layout change (popup-hide n=${RP_HIDE_N:-none} > previous ${RP_HIDE_BEFORE:-0}, reason=${RP_HIDE_R:-none}, hides in window=${RP_HIDE_COUNT:-0}, expect >= 1 with reason layout-change) and no popup-pos is written strictly after the hide (popup-pos count ${RP_POS_BEFORE:-0} before the rotation, ${RP_POS_AFTER:-0} after the hide, expect 0); the late shots must still match the first (a difference is a transient, a repeat is a layout bug) (judged)$RP_NO_HIDE_NOTE" "$RP_OK" "see rotate-popup-before.png rotate-popup-land.png rotate-popup-land-late.png rotate-popup-port.png rotate-popup-port-late.png; logcat popup-hide/popup-pos lines"
+  res ACCEPT-ROTATE-POPUP "popup open mid-file, rotate portrait -> landscape -> portrait: the popup is hidden by the layout change (popup-hide n=${RP_HIDE_N:-none} > previous ${RP_HIDE_BEFORE:-0}, reason=${RP_HIDE_R:-none}, hides in window=${RP_HIDE_COUNT:-0}, expect >= 1 with reason layout-change) and no popup-pos is written strictly after the hide (popup-pos count ${RP_POS_BEFORE:-0} before the rotation, ${RP_POS_AFTER:-0} after the hide, expect 0); the late shots must still match the first (a difference is a transient, a repeat is a layout bug) (judged)$RP_NO_HIDE_NOTE" "$RP_OK" "see rotate-popup-before.png rotate-popup-land.png rotate-popup-land-late.png rotate-popup-port.png rotate-popup-port-late.png; logcat popup-hide and popup-pos lines"
 else
   # NO SUBJECT, NOT A PRODUCT VERDICT. The popup was gone before the rotation was issued, so the layout change had
   # nothing to hide and this row has no reading to judge; the dismissal that removed it is named with the stamp the
@@ -627,18 +632,28 @@ fi
 # the row still fails, so a real zero-commit bug cannot pass. Every phase prints its before/after counts, the retries
 # it took, the 'A.mroA.' grep (must be 0: a window that survived at stale coordinates commits into the A. line), and
 # sp.py's size and mtime after the save.
-acnt()  { adb shell grep -c '^A\.$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'; }
-mcnt()  { adb shell grep -c '^A\.mro()$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'; }
-badcnt(){ adb shell grep -c 'A\.mro()A\.' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'; }
+SP=/sdcard/Documents/kpproj/sp.py
+# WHAT THE TWO PRESSES LEFT, IN THE FILE'S OWN WORDS. A count says how many lines of a shape there are; it cannot say
+# whether the two A. presses landed on two lines or on one. On 2026-12-26 this row read "+1 +0" - a shape neither of its
+# intended paths produces (two A. presses with no commit read +2, a commit reads +1 +1) - and it reported the number
+# without being able to say which step broke. aacnt counts the lines that hold both A.s and lastlines prints the file's
+# tail, so the cell names the fact instead of leaving a reader to infer it from arithmetic that does not close.
+lastlines(){ adb shell "tail -3 $SP" 2>/dev/null | tr -d '\r' | tr '\n' '|'; }
 statline() { adb shell "stat -c '%s %Y' /sdcard/Documents/kpproj/sp.py" 2>/dev/null | tr -d '\r'; }
-savedcnt() { # savedcnt <prevA> <prevM> -> "a m tries"
+# THE FIELDS ARE SEPARATED BY A PIPE SO AN EMPTY ONE SURVIVES. `read` collapses runs of IFS whitespace, so a failed read
+# printed as a space would shift the tries into the count that failed - the same substitution of one fact for another
+# this row is being repaired for. With IFS='|' an empty field stays empty and the caller can see which read did not happen.
+savedcnt() { # savedcnt <prevA> <prevM> -> "a|m|tries", with an empty a or m when that read failed
   local pa=$1 pm=$2 a m i
   for i in $(seq 1 15); do
-    a=$(acnt); m=$(mcnt)
-    if [ "${a:-0}" != "$pa" ] || [ "${m:-0}" != "$pm" ]; then echo "${a:-0} ${m:-0} $i"; return; fi
+    a=""; m=""
+    dev_count a '^A\.$' "$SP" || a=""
+    dev_count m '^A\.mro\(\)$' "$SP" || m=""
+    if [ -z "$a" ] || [ -z "$m" ]; then echo "$a|$m|$i"; return; fi
+    if [ "$a" != "$pa" ] || [ "$m" != "$pm" ]; then echo "$a|$m|$i"; return; fi
     ctrl s; sleep 1
   done
-  echo "${a:-0} ${m:-0} 15"
+  echo "$a|$m|15"
 }
 # THE PRESS IS RETRIED SEPARATELY FROM THE SAVE, BECAUSE THE TWO FAIL FOR DIFFERENT REASONS. savedcnt below
 # re-issues ctrl+s up to fifteen times, and that was the only retry this row had - so when the keypresses after a
@@ -672,28 +687,51 @@ pressre() { # pressre <dump-name> <caret-before> -> how many RE-SENDS it took fo
 }
 port; sleep 2
 ctrl s; sleep 3                                          # flush what the earlier rows left unsaved
-FA0=$(adb shell grep -c '^A\.$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'); FM0=$(adb shell grep -c '^A\.mro()$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r')
+dev_count FA0 '^A\.$' "$SP" || FA0=""; dev_count FM0 '^A\.mro\(\)$' "$SP" || FM0=""; dev_count AA0 'A\.A\.' "$SP" || AA0=""
 goto 12; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; sleep 3; shot rot-rt-before
 land; sleep 3; shot rot-rt-land
 IME1=$(imewait 10)                                       # the soft IME has to be back before a press can land
 adb shell input keyevent 66; sleep 1.2                   # popup gone: a plain newline, the A. line must stay "A."
 adot; sleep 4; shot rot-rt-retrigger                      # next keystroke must re-trigger the popup
+# SAVE AND READ BEFORE THE COMMIT, because the commit is what destroys the shape worth reading: the question is whether
+# the two A. presses are on one line or on two, and after the next Enter one of them is an A.mro() line either way.
+ctrl s; sleep 2; RT1=$(lastlines); dev_count AA1 'A\.A\.' "$SP" || AA1=""
 adb shell input keyevent 66; sleep 1.2                   # commit -> A.mro
 port; sleep 2; IME1P=$(imewait 10); ctrl s; sleep 3
-read -r FA1 FM1 TR1 <<< "$(savedcnt "${FA0:-0}" "${FM0:-0}")"
-B1=$(badcnt); ST1=$(statline)
+IFS='|' read -r FA1 FM1 TR1 <<< "$(savedcnt "${FA0:-0}" "${FM0:-0}")"
+dev_count B1 'A\.mro\(\)A\.' "$SP" || B1=""; ST1=$(statline)
 # other direction: popup up in landscape, rotate to portrait
-land; sleep 2; adb shell input keyevent 66; sleep 1; adot; sleep 4; shot rot-rt-land-before
+# A FRESH LINE BEFORE THE TRIGGER, AND THE ENTER THAT USED TO BE HERE IS GONE. The commit that ends phase 1 leaves the
+# caret INSIDE the brackets - this row's own subject says so at line 621, and ACCEPT-PY-OK-FLIP reads it at Col 7 of
+# "A.mro()" - so an Enter here inserts a newline inside the call, that line stops matching '^A\.mro()$', and the mro
+# delta starts at -1; an A. typed straight after it lands inside the brackets and reads "A.mro(A.)", which matches
+# neither counter. End then Enter puts the trigger on a line of its own, which is the shape phase 1 measures.
+land; sleep 2; adb shell input keyevent 123; sleep 0.6; key enter; adot; sleep 4; shot rot-rt-land-before
 port; sleep 3; shot rot-rt-port
 IME2=$(imewait 10)                                       # the same bound on the way back, where the gate lost its presses
 P2PRE=$(caretread rtp0)                                  # caret before the press, read in portrait where the status bar exists
 PR2=$(pressre rot-rt-port-retrigger "$P2PRE")             # Enter + A., caret read back, re-sent only when it did not move
 adb shell input keyevent 66; sleep 1.2
 ctrl s; sleep 3
-read -r FA2 FM2 TR2 <<< "$(savedcnt "${FA1:-0}" "${FM1:-0}")"
-B2=$(badcnt); ST2=$(statline)
-D1A=$((FA1-FA0)); D1M=$((FM1-FM0)); D2A=$((FA2-FA1)); D2M=$((FM2-FM1))
-res ACCEPT-ROTATE-POPUP-RETRIGGER "popup open -> land: Enter is a PLAIN NEWLINE and the next keystroke re-triggers it. phase 1 port->land: before A.=$FA0 mro=$FM0, after A.=$FA1 mro=$FM1 (deltas +$D1A +$D1M, expect 1 and 1; ctrl+s retries $TR1 of 15; IME up $IME1 before the press and $IME1P after the way back; 'A.mroA.' lines $B1, expect 0; sp.py size/mtime '$ST1') -> popup open -> port: before A.=$FA1 mro=$FM1, after A.=$FA2 mro=$FM2 (deltas +$D2A +$D2M, expect 1 and 1; IME up $IME2; press re-sends $PR2 of 3 (caret before the press '$P2PRE'); ctrl+s retries $TR2 of 15; 'A.mroA.' lines $B2, expect 0; sp.py size/mtime '$ST2')" $([ "$D1A" = 1 ] && [ "$D1M" = 1 ] && [ "$D2A" = 1 ] && [ "$D2M" = 1 ] && [ "${B1:-1}" = 0 ] && [ "${B2:-1}" = 0 ] && [ -n "$ST1" ] && [ -n "$ST2" ] && echo 1 || echo 0) "see rot-rt-before.png rot-rt-land.png rot-rt-retrigger.png rot-rt-land-before.png rot-rt-port.png rot-rt-port-retrigger.png"
+IFS='|' read -r FA2 FM2 TR2 <<< "$(savedcnt "${FA1:-0}" "${FM1:-0}")"
+RT2=$(lastlines); dev_count AA2 'A\.A\.' "$SP" || AA2=""; dev_count B2 'A\.mro\(\)A\.' "$SP" || B2=""; ST2=$(statline)
+# EVERY READ THIS ROW STANDS ON, NAMED WHEN IT IS EMPTY. dev_count leaves a variable empty when it could not read the
+# file, and an empty count is not a zero: subtracting it would produce a delta that looks like a measurement of a file
+# nobody read. The loop names each empty read, so the abstain says which one, and the deltas are computed only inside the
+# branch that has all eleven readings in hand.
+EMPTY=""
+for v in FA0 FM0 FA1 FM1 FA2 FM2 AA0 AA1 AA2 RT1 RT2; do [ -n "${!v:-}" ] || EMPTY="$EMPTY $v"; done
+if [ -z "$EMPTY" ]; then
+  D1A=$((FA1-FA0)); D1M=$((FM1-FM0)); D2A=$((FA2-FA1)); D2M=$((FM2-FM1)); DAA1=$((AA1-AA0)); DAA2=$((AA2-AA1))
+else
+  D1A='?'; D1M='?'; D2A='?'; D2M='?'; DAA1='?'; DAA2='?'   # '?' is not a delta; it is a read that did not happen
+fi
+RTFEAT="popup open -> land: Enter is a PLAIN NEWLINE and the next keystroke re-triggers it. phase 1 port->land: before A.=$FA0 mro=$FM0, after A.=$FA1 mro=$FM1 (deltas +$D1A +$D1M, expect 1 and 1; ctrl+s retries $TR1 of 15; IME up $IME1 before the press and $IME1P after the way back; the file's tail after the re-trigger reads '$RT1' - both A. presses on one line means the Enter between them was not a newline - and 'A.A.' lines $AA0 -> $AA1, expect 0 -> 0; 'A.mroA.' lines $B1, expect 0; sp.py size/mtime '$ST1') -> popup open -> port: before A.=$FA1 mro=$FM1, after A.=$FA2 mro=$FM2 (deltas +$D2A +$D2M, expect 1 and 1; IME up $IME2; press re-sends $PR2 of 3 (caret before the press '$P2PRE'); ctrl+s retries $TR2 of 15; the file's tail after the commit reads '$RT2' and 'A.A.' lines $AA1 -> $AA2, expect 0 -> 0; 'A.mroA.' lines $B2, expect 0; sp.py size/mtime '$ST2')"
+if [ -z "$EMPTY" ]; then
+  res ACCEPT-ROTATE-POPUP-RETRIGGER "$RTFEAT" $([ "$D1A" = 1 ] && [ "$D1M" = 1 ] && [ "$D2A" = 1 ] && [ "$D2M" = 1 ] && [ "$DAA1" = 0 ] && [ "$DAA2" = 0 ] && [ "${B1:-1}" = 0 ] && [ "${B2:-1}" = 0 ] && [ -n "$ST1" ] && [ -n "$ST2" ] && echo 1 || echo 0) "see rot-rt-before.png rot-rt-land.png rot-rt-retrigger.png rot-rt-land-before.png rot-rt-port.png rot-rt-port-retrigger.png"
+else
+  resn ACCEPT-ROTATE-POPUP-RETRIGGER "$RTFEAT" "" "these reads came back empty:$EMPTY - each is a count or a tail this row has to have before it can say whether the Enter between the two A. presses was a newline, whether the re-trigger happened, or whether the commit landed; the reading is not judged and this is the harness's witness, not a product fact"
+fi
 
 # ACCEPT-ESC-TAP: Esc closes the popup and the tab strip is tappable right after (a stuck window over
 # the strip would eat the tap and the status would not come back).
