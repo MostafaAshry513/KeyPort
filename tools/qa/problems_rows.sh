@@ -26,7 +26,7 @@
 # VERDICTS. PASS, FAIL, MANUAL - the shapes tools/qa/lib writes. A row whose precondition was never reached is MANUAL
 # with 'NO-SIGNAL:' in front of its evidence, never a PASS.
 
-ROWS="PROBLEM-NEXT PROBLEM-NEXT-WRAP PROBLEM-NONE"
+ROWS="PROBLEM-NEXT PROBLEM-NEXT-WRAP PROBLEM-NONE LSP-BEHIND"
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
@@ -42,7 +42,7 @@ ADB=${ADB:-adb}
 . "$(dirname "$0")/lib/text_attrs.inc.sh"  # text_attrs_center(): the quote-aware node reader
 . "$(dirname "$0")/lib/provenance.inc.sh"  # stamp_provenance: the ledger names its build
 . "$(dirname "$0")/lib/expect.inc.sh"      # first_failure(): named conditions, first failure reported
-ROW_OUTPUTS="results.md logcat-full.txt openchk.xml pstep-open.png pstep-caret.png pstep-1.png pstep-2.png pstep-3.png pclean-open.png pclean-before.png pclean-after.png"
+ROW_OUTPUTS="results.md logcat-full.txt openchk.xml pstep-open.png pstep-caret.png pstep-1.png pstep-2.png pstep-3.png pclean-open.png pclean-before.png pclean-after.png pbehind.png"
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 anr_suppress "$OUT" setup || true
 . "$(dirname "$0")/lib/ready.inc.sh"       # fresh(): the cold start, in the one place that owns it
@@ -288,6 +288,31 @@ WHY=$(first_failure \
   "the step was not the first of two (line: '${L1:-none}') - the fixture has exactly two problems, so a different count means the file was not the one the row pushed" "$(printf '%s' "$L1" | grep -q 'n=1/2' && echo 1 || echo 0)" \
   "the caret is not where the log says it was sent (status bar: '${S1:-nothing}', log: '${WANT1:-nothing}'), so the line was written and the caret was not moved" "$([ "$S1" = "$WANT1" ] && echo 1 || echo 0)")
 res PROBLEM-NEXT "Alt+F8 moves the caret to the next problem: from 1:1 in a file whose line 2 holds an undefined name, the app logged the step ($L1) and the status bar reads '${S1:-nothing}' afterwards (expected the line's own at= target), after ${PRESSES:-?} press(es) waiting for the checker" "$OK1" "the problems step line with its target and its ordinal, and the status bar after the step${WHY:+; FIRST FAILURE: $WHY}; pstep-open.png, pstep-caret.png, pstep-1.png; tab identity: $(tabsig) in $(tabdumps) dump(s)"
+
+# ===== LSP-BEHIND =====
+# THE MARKER ON THE PROBLEMS COUNT. The server states the version of the document its diagnostics are about and this app
+# counts its own on every sync; when the published version is below the sent one, the squiggles and the count describe
+# text the user has already changed. The product marks that in two channels - the bar reads "2 problems (server behind)"
+# and the log writes op=diags result=behind published=.. sent=.. - and this row reads both, because the bar is what the
+# reader sees and the log is where the app says which versions it compared.
+# THE STATE IS PRODUCED, NOT WAITED FOR: mutations/lsp-behind-version.patch records a version one ahead of the one it
+# sends, so every push is behind by construction. A run without that mutation never sees the server behind, and the row
+# then abstains saying the marker was not exercised - it does not pass on the absence of the state.
+BEHCLAIM="when the problems on screen describe an older buffer than the one in the editor the count says so: the app logs op=diags result=behind with published below sent, and the bar reads '<n> problems (server behind)'"
+BEHLINE=$(grep -m1 'op=diags result=' "$OUT/logcat-full.txt" 2>/dev/null || true)
+BEHCOUNT=$(grep -c 'op=diags result=behind' "$OUT/logcat-full.txt" 2>/dev/null || true)
+shot pbehind
+BARTEXT=$(texts pbehind 2>/dev/null | grep -m1 -E 'problems|server behind' || true)
+if [ -z "$BEHLINE" ]; then
+  resn LSP-BEHIND "$BEHCLAIM" "the capture holds no op=diags line at all, so the server published nothing in this run and the marker was never exercised; this is not a verdict on the marker"
+elif [ "${BEHCOUNT:-0}" = 0 ]; then
+  resn LSP-BEHIND "$BEHCLAIM" "the server was never behind in this run - every push was about the current buffer ('$BEHLINE') - so the marker had nothing to say. The state is produced by mutations/lsp-behind-version.patch; a run without it measures the absence of the state, not the marker"
+else
+  OKB=0; printf '%s' "$BARTEXT" | grep -q 'server behind' && OKB=1
+  WHYB=$(first_failure \
+    "the app logged the server behind ('$BEHLINE') and the bar does not say so (bar text: '${BARTEXT:-nothing}'), so the product knows the list is old and does not tell the reader" "$OKB")
+  res LSP-BEHIND "$BEHCLAIM: the app logged '$BEHLINE' and the bar reads '${BARTEXT:-nothing}'" "$OKB" "the op=diags result=behind line with its published and sent versions, and the bar's own text beside it${WHYB:+; FIRST FAILURE: $WHYB}; pbehind.png"
+fi
 
 # ===== PROBLEM-NEXT-WRAP =====
 # Second press: line 4. Third press: back to line 2, the first problem. A step that stops at the last problem, or

@@ -1,0 +1,13 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+index 5c5ecfe0..72e22057 100644
+--- a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
++++ b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+@@ -5251,7 +5251,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+             }
+         }
+         val v = (lspVersions[uri] ?: 0) + 1
+-        lspVersions[uri] = v
++        lspVersions[uri] = v + 1   // QA mutation lsp-behind-version: record a version one ahead of the one that is sent, so every push is behind by construction
+         if (lspOpen.add(uri)) c.didOpen(uri, languageId, v, text) else c.didChangeFull(uri, v, text)
+         noteLspSyncOk(uri)   // it threw or it did not; this is the line that says the server is level with the buffer again
+     }
