@@ -763,6 +763,11 @@ CHECKS = [
     ('gate entries cite commits main holds', [PY, 'tools/qa/gate_entry_lineage_check.py', '--base', 'origin/main'], {}),
     ('f16 preview self-test', bash('bash tools/qa/f16_preview_rows.sh --self-test'), {}),
     ('frame diff self-test', bash('python3 tools/qa/frame_diff.py --self-test'), {}),
+    # THE EVIDENCE ARM gap_rows.sh SOURCES, HELD IN THE TREE. A source line and a wrapper are not a fix unless the
+    # arm fires: this asserts that a PNG cut off mid-write is a missing token, that a complete one is not, and that
+    # gap_rows routes its cells through the arm at all. Redchecked both ways before it was added (arm removed ->
+    # case 2 reds; wrapper stops consulting it -> case 3 reds).
+    ('gap evidence arm self-test', bash('bash tools/qa/gap_evidence_selftest.sh'), {}),
 ]
 
 
