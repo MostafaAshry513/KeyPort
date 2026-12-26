@@ -482,7 +482,18 @@ def sources_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
 
 
 def sources_hash(pairs):
-    """One hash over the closure: "path blob" per file, in the list's own sorted order, so it is stable."""
+    """One hash over the closure: "path blob" per file, in the list's own sorted order, so it is stable.
+
+    A PAIR THAT IS NOT A PATH AND A GIT BLOB ID IS REFUSED, NOT HASHED. The digest is the field that says "these are the
+    bytes that run", and a pair whose blob is empty, truncated or a placeholder produced a digest nothing could ever
+    reproduce - a closure that looks recorded and names nothing. The comparison below is also the only invertible one in
+    this function, which is what lets the mutation harness show that breaking this helper reds the entry checks instead
+    of reporting the helper as unprovable.
+    """
+    for p, b in pairs:
+        if not p or len(str(b)) != 40:
+            raise ValueError("the closure carries (%r, %r), which is not a path and a 40-character blob id: hashing it "
+                             "would produce a digest nothing can reproduce" % (p, b))
     return hashlib.sha256("".join("%s %s\n" % (p, b) for p, b in pairs).encode("utf-8")).hexdigest()
 
 
