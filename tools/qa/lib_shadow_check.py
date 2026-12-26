@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""A SYMBOL DEFINED TWICE IS A SYMBOL SOMEBODY IS ABOUT TO FIX IN ONE PLACE.
+
+Two shapes, and they fail differently:
+
+  SHADOW  a row script defines a function whose name a library it SOURCES also defines. The local definition wins,
+          silently, and the lib's body is dead for that script - so a fix to the lib never reaches it. It looks correct
+          in both files and behaves as neither.
+
+  COPY    a row script defines a function whose body is the same as a library function's, and does not source that
+          library. The two are identical today and drift on the first fix. tools/qa/lib/screen.inc.sh's status() is
+          copied into 52 scripts, which is 52 places a single change has to be made and 52 chances to miss one.
+
+WHY IT IS NOT A SWEEP FOR DUPLICATES. A duplicate is not automatically wrong: some scripts define their own emitter
+with a deliberately different shape, and the tree has said so in comments for years. What is wrong is a duplicate
+nobody decided on. So the baseline is the decision, one line per site with its reason, and it may only SHRINK: a site
+that is fixed makes its line stale and reds, and a site that is not in the baseline reds as new.
+
+THE EXEMPTIONS ARE NAMED. row_cells_selftest.sh and row_precondition_selftest.sh define their subject's functions on
+purpose - they are the fixtures for those functions - so they are skipped by name rather than by a pattern.
+
+USAGE
+  python3 tools/qa/lib_shadow_check.py               # check against the baseline, exit 1 on a finding
+  python3 tools/qa/lib_shadow_check.py --report      # every site, no verdict
+  python3 tools/qa/lib_shadow_check.py --write-baseline
+  python3 tools/qa/lib_shadow_check.py --self-test
+"""
+import glob
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+BASELINE = os.path.join(HERE, 'lib_shadow_baseline.txt')
+EXEMPT = {'row_cells_selftest.sh', 'row_precondition_selftest.sh'}
+DEF = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)\(\)\s*\{', re.M)
+SOURCE = re.compile(r'lib/([A-Za-z0-9_.-]+\.inc\.sh)')
+
+
+def body_of(src, name):
+    m = re.search(r'^%s\(\)\s*\{' % re.escape(name), src, re.M)
+    if not m:
+        return None
+    i, depth = m.end() - 1, 0
+    while i < len(src):
+        if src[i] == '{':
+            depth += 1
+        elif src[i] == '}':
+            depth -= 1
+            if depth == 0:
+                return src[m.end():i]
+        i += 1
+    return None
+
+
+def norm(body):
+    return re.sub(r'\s+', ' ', body or '').strip()
+
+
+def functions(src):
+    return sorted(set(m.group(1) for m in DEF.finditer(src)))
+
+
+def lib_table(root):
+    """{symbol: [(lib file, normalized body)]} over every .inc.sh under tools/qa/lib."""
+    out = {}
+    for path in sorted(glob.glob(os.path.join(root, 'tools', 'qa', 'lib', '*.inc.sh'))):
+        try:
+            src = open(path, errors='ignore').read()
+        except OSError:
+            continue
+        for f in functions(src):
+            out.setdefault(f, []).append((os.path.relpath(path, root), norm(body_of(src, f))))
+    return out
+
+
+def sites(root):
+    """[(file, symbol, rule, why)] for every shadowed and every copied function."""
+    libs = lib_table(root)
+    out = []
+    for path in sorted(glob.glob(os.path.join(root, 'tools', 'qa', '*.sh'))):
+        base = os.path.basename(path)
+        if base in EXEMPT:
+            continue
+        try:
+            src = open(path, errors='ignore').read()
+        except OSError:
+            continue
+        rel = os.path.relpath(path, root)
+        sourced = {os.path.basename(s) for s in SOURCE.findall(src)}
+        for f in functions(src):
+            if f not in libs:
+                continue
+            mine = norm(body_of(src, f))
+            hit_sourced = [l for l in libs[f] if os.path.basename(l[0]) in sourced]
+            if hit_sourced:
+                out.append((rel, f, 'shadow', 'the script sources %s and then defines its own %s(), so the lib\'s body '
+                            'is dead here and a fix to it never arrives' % (hit_sourced[0][0], f)))
+                continue
+            same = [l for l in libs[f] if l[1] and l[1] == mine]
+            if same:
+                out.append((rel, f, 'copy', 'the body is %s()\'s body from %s and that lib is not sourced here, so the '
+                            'two drift on the first fix' % (f, same[0][0])))
+    return out
+
+
+def key(site):
+    return (site[0], site[1], site[2])
+
+
+def read_baseline(path=BASELINE):
+    base = {}
+    if not os.path.exists(path):
+        return base
+    for line in open(path, encoding='utf-8'):
+        line = line.rstrip('\n')
+        if not line.strip() or line.lstrip().startswith('#'):
+            continue
+        parts = [p.strip() for p in line.split('|')]
+        if len(parts) >= 3:
+            base[(parts[0], parts[1], parts[2])] = parts[3] if len(parts) > 3 else ''
+    return base
+
+
+def judge(root, base):
+    rows = sites(root)
+    new = [r for r in rows if key(r) not in base]
+    carried = [r for r in rows if key(r) in base]
+    stale = sorted(set(base) - {key(r) for r in rows})
+    return rows, new, carried, stale
+
+
+def main(argv):
+    if '--self-test' in argv:
+        return self_test()
+    root = ROOT
+    if '--write-baseline' in argv:
+        rows = sites(root)
+        with open(BASELINE, 'w', encoding='utf-8') as f:
+            f.write('# Functions a row script defines that a library also defines, or that it copies.\n')
+            f.write('# Written by lib_shadow_check.py --write-baseline. The list may only SHRINK: a site that is fixed\n')
+            f.write('# makes its line stale and reds. <file>|<symbol>|shadow|copy|<why>\n')
+            for r in sorted(rows):
+                f.write('%s|%s|%s|%s\n' % (r[0], r[1], r[2], r[3][:160]))
+        print('lib shadow: wrote %d site(s) to %s' % (len(rows), os.path.basename(BASELINE)))
+        return 0
+    rows, new, carried, stale = judge(root, read_baseline())
+    shadow = [r for r in rows if r[2] == 'shadow']
+    copy = [r for r in rows if r[2] == 'copy']
+    if '--report' in argv:
+        for r in rows:
+            print('%-6s %s:%s  %s' % (r[2], r[0], r[1], r[3]))
+    for r in new:
+        print('  NEW    %s  %s()  %s' % (r[0], r[1], r[3]))
+    for k in stale:
+        print('  STALE  %s  %s()  is in %s and the site is gone; delete the entry'
+              % (k[0], k[1], os.path.basename(BASELINE)))
+    print('lib shadow: %d site(s) - %d shadowed, %d copied (%d carried in %s as debt), %d new, %d stale'
+          % (len(rows), len(shadow), len(copy), len(carried), os.path.basename(BASELINE), len(new), len(stale)))
+    return 1 if (new or stale) else 0
+
+
+def self_test():
+    """Both rules, both directions, on a fixture tree that has one of each and one clean case."""
+    import tempfile
+    bad = 0
+    cases = []
+
+    def ok(cond, label):
+        cases.append((bool(cond), label))
+
+    root = tempfile.mkdtemp()
+    qa = os.path.join(root, 'tools', 'qa')
+    lib = os.path.join(qa, 'lib')
+    os.makedirs(lib)
+    open(os.path.join(lib, 'a.inc.sh'), 'w').write('greet() {\n  echo hi\n}\n')
+    # SHADOW: sources the lib and defines the same function.
+    open(os.path.join(qa, 'shadow_rows.sh'), 'w').write(
+        '. "$(dirname "$0")/lib/a.inc.sh"\ngreet() {\n  echo different\n}\n')
+    # COPY: same body as the lib, lib not sourced.
+    open(os.path.join(qa, 'copy_rows.sh'), 'w').write('greet() {\n  echo hi\n}\n')
+    # CLEAN: its own function, nothing to do with the lib.
+    open(os.path.join(qa, 'clean_rows.sh'), 'w').write('mine() {\n  echo mine\n}\n')
+    # EXEMPT: a fixture for the function it shadows.
+    open(os.path.join(qa, 'row_cells_selftest.sh'), 'w').write(
+        '. "$(dirname "$0")/lib/a.inc.sh"\ngreet() {\n  echo fixture\n}\n')
+    rows = sites(root)
+    kinds = {(os.path.basename(r[0]), r[2]) for r in rows}
+    ok(('shadow_rows.sh', 'shadow') in kinds, 'a definition that shadows a sourced lib function is a shadow')
+    ok(('copy_rows.sh', 'copy') in kinds, 'an identical body with the lib not sourced is a copy')
+    ok(not any(r[0].endswith('clean_rows.sh') for r in rows), 'a function the lib does not define is in neither rule')
+    ok(not any('row_cells_selftest' in r[0] for r in rows),
+       'the named exemptions are skipped by name (%r)' % ([r[0] for r in rows],))
+    base = {('tools/qa/shadow_rows.sh', 'greet', 'shadow'): 'deliberate: the row rewrites the greeting',
+            ('tools/qa/copy_rows.sh', 'greet', 'copy'): 'debt'}
+    _rows, new, carried, stale = judge(root, base)
+    ok(new == [] and len(carried) == 2 and stale == [], 'a declared site is carried and nothing is stale (%r %r)'
+       % (len(carried), stale))
+    # THE RATCHET, BOTH DIRECTIONS.
+    open(os.path.join(qa, 'copy_rows.sh'), 'w').write('greet() {\n  echo hi\n}\nother() {\n  echo x\n}\n')
+    os.remove(os.path.join(qa, 'copy_rows.sh'))
+    _rows, new, carried, stale = judge(root, base)
+    ok([k[0] for k in stale] == ['tools/qa/copy_rows.sh'], 'a site that is fixed makes its line stale (%r)'
+       % ([k[0] for k in stale],))
+    open(os.path.join(qa, 'copy_rows.sh'), 'w').write('greet() {\n  echo hi\n}\n')
+    open(os.path.join(qa, 'new_rows.sh'), 'w').write('. "$(dirname "$0")/lib/a.inc.sh"\ngreet() {\n  echo n\n}\n')
+    _rows, new, carried, stale = judge(root, {('tools/qa/copy_rows.sh', 'greet', 'copy'): 'debt'})
+    ok([r[0] for r in new] == ['tools/qa/new_rows.sh', 'tools/qa/shadow_rows.sh'],
+       'an undeclared site is new, in both rules (%r)' % ([r[0] for r in new],))
+    if '--sabotage' in sys.argv[1:]:
+        cases.append((False, 'sabotage: this case is deliberately false'))
+    for good, label in cases:
+        print(('  ok   ' if good else '  FAIL ') + label)
+        bad += 0 if good else 1
+    print('lib_shadow_check self-test: %d passed, %d failed' % (len(cases) - bad, bad))
+    return 1 if bad else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

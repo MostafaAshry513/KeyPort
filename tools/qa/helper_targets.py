@@ -353,6 +353,9 @@ TARGETS = {
     # The population finder is the helper: with its `len(named) > 0` inverted, no step is a check, both fixture
     # populations come back empty, and the self-test reds - which is what makes this file's cases provable.
     'skippable_steps_check.py':     ('walk', 1),
+    # body_of() is the parser both rules rest on: with its `depth == 0` inverted it never returns a body, every copy
+    # becomes invisible, and the self-test's copy case reds.
+    'lib_shadow_check.py':          ('body_of', 1),
     # It declares lib/consume.inc.sh, which is not on the tree: the pair the fixture actually drives is f19_pair.inc.sh,
     # extracted from it by the test. A declaration naming a file that does not exist is a leg that cannot fire, which is
     # what the harness now reds on.
