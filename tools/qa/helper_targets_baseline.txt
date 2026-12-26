@@ -47,7 +47,6 @@ dump_selftest.sh
 env_precondition_selftest.sh
 f13_grammar_selftest.sh
 first_of_many_check.py
-gate_entry_check.py
 gate_walk_selftest.sh
 gitwrap_perf_selftest.sh
 host_gate_selftest.sh
