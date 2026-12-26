@@ -9,6 +9,7 @@ Legend: PASS-run = a script row asserts it and it has passed on an emulator run;
 | Editing | duplicate, delete, move line, indent, comment, select next/line | y | - | run_f01_f22 F10-* (move), R07-*; qa_features EF01-EF03, EF06 | partial; comment NONE (needs file content read) |
 | Multi-cursor | add cursor above/below, Ctrl+D, Esc | y | - | R07-* | PASS-run |
 | Multi-caret | backspace removes the same grapheme cluster with two carets as with one (landed 2026-12-26, 584e5f39f) | y | - | arabic_ime_rows.sh MULTI-BACKSPACE-CLUSTER | ROW (written, not yet run) |
+| Multi-caret | the continuation bar sits on the side the line ends on (RTL vs LTR), read from the app's rtl-cont line (landed 2026-12-26, 584e5f39f) | y | - | arabic_ime_rows.sh MULTI-RTL-CONTINUATION | ROW (written, not yet run) |
 | Find / replace | Ctrl+F, Ctrl+H, replace all, flags | y | - | e2e E2; qa_features EF05 | ROW |
 | Go to line / bracket / outline / block range | Ctrl+G, Ctrl+Shift+\, Alt+O | y | - | qa_features EF04; jump-bracket, outline, block range NONE | partial |
 | Tabs | new, close, switch, overflow, restore | y | tap switch | F01-*, TABS-NEW-IN-VIEW, qa_touch GT3, qa_features EF19-EF20 | PASS-run (kbd), MANUAL (touch) |
@@ -134,7 +135,8 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - MD-INSERT-TOC: md_link_rows.sh:181, md_link_rows.sh:184
 - MD-LINK-CHECK: md_link_rows.sh:207, md_link_rows.sh:210
 - MD-RENAME-HEADING: md_link_rows.sh:196, md_link_rows.sh:199
-- MULTI-BACKSPACE-CLUSTER: arabic_ime_rows.sh:460, arabic_ime_rows.sh:463
+- MULTI-BACKSPACE-CLUSTER: arabic_ime_rows.sh:482, arabic_ime_rows.sh:485
+- MULTI-RTL-CONTINUATION: arabic_ime_rows.sh:459
 - PY-FORMAT-ON-SAVE: python_lsp_rows.sh:741, python_lsp_rows.sh:745
 - PY-INSERT-DOCSTRING: python_lsp_rows.sh:706, python_lsp_rows.sh:709, python_lsp_rows.sh:712
 - PY-ORGANIZE-IMPORTS: python_lsp_rows.sh:687, python_lsp_rows.sh:690, python_lsp_rows.sh:693
