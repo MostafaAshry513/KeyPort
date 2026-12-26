@@ -384,19 +384,13 @@ WHY1=$(first_failure \
   "the answer named one file, so the other file was dropped (op=refs: '${LINE:-nothing}')" "$([ "$(refs_field "$LINE" files)" = 2 ] && echo 1 || echo 0)")
 res F14-REFS-CROSS "Find References lists every place the name is used, including the other file: on the call to greet() in app.py the app answered with 4 locations in 2 files (the definition in lib.py, the import at app.py:1:17 and the two calls - the request asks with includeDeclaration=true, and the import is a place the name occurs) (op=refs: '${LINE:-nothing}')" "$OK1" "the app's own op=refs line with its count and file count; f14-refs-call.png is the frame the chord was sent from (the caret on the call, no list: ${PRE_ROWS:-?} list row(s) in the dump before the chord) and f14-refs-list.png is the list it drew; the request state read from the capture was '${STATE1}' (nosend = the command never staged, noanswer = staged and nothing came back, error = the server failed, answer = a line to judge)${WHY1:+; FIRST FAILURE: $WHY1}; f14-refs-call.png"
 
-# THE LIST'S ORDER IS NOT OBSERVABLE FROM EITHER ARTIFACT, AND THIS ROW NOW SAYS SO INSTEAD OF REDING ON IT.
-# WHAT THE PRODUCT DRAWS. On build b17dfacd the list's rows reached the dump as "1:17  from lib import greet" - a line and
-# column, then the line's own text, with no file name on the row. A reader written for "lib.py:1:17" found nothing, so the
-# ORDER cell's row list was empty and the row red'd on a list it had not read. Rewriting the reader for what the screen
-# shows would still not answer the question the row asks: with the file absent from every row, "the definition in lib.py
-# comes first" cannot be attributed to a row at all.
-# WHAT THE APP LOGS. The answer line is `op=refs result=ok caret0=6:4 word=greet uri=... detail=n=4 files=2`
-# (LspOutcome.line, PureLogic.kt): counts of locations and files, and no per-site file, line or column. So the order
-# across two files is not in the log either.
-# SO THIS IS A PRODUCT/ACCESSIBILITY FINDING AND NOT A HARNESS ONE: the references list is drawn but a reader cannot tell
-# which file a row came from, and one of the two rows on screen did not reach the dump at all in that run. The row
-# abstains naming all of it, and keeps the distinction it already had between a dump that could not be read and a dump
-# that carried no rows.
+# THE ORDER IS READ OFF THE NAMES THE LIST NOW DRAWS. This cell abstained on every run until the list named its file, and
+# the history is why it reads the way it does. On build b17dfacd a row reached the dump as "1:17  from lib import greet" -
+# a line and column, then the line's own text, with no file name - so "the definition in lib.py comes first" could not be
+# attributed to a row at all; the answer line carries only counts (`op=refs ... detail=n=4 files=2`, LspOutcome.line), so
+# the log could not attribute one either. kp-refs-row-file put the file on every row (RefRows.label), and the cell below
+# reads the file:line:col of each drawn row and judges the order from that. A build that draws rows without names still
+# abstains, and now says it is a drawing without names rather than a verdict on the order.
 if ! dump f14-refs-list >/dev/null 2>&1; then
   resn F14-REFS-ORDER "the references list is in document order: the definition in lib.py is the first row and the call in app.py is the last" "" "the screen after the chord could not be read ($(dump_reason)), so this row has no list to judge - an unread dump is not an empty list"
   LIST=''
