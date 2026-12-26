@@ -87,7 +87,18 @@ PYX
 # left edge of the terminal pane, below its header and the optional all-files banner: the pane's own border (the editor's border is above the header). 20 rows x 2 columns = 40 points.
 borderleft() { python3 - "$OUT/$1.raw" "$2" "$3" <<'PYX'
 import struct,sys
-d=open(sys.argv[1],'rb').read(); w,h,f=struct.unpack('<III',d[:12])
+# A RAW DUMP THAT IS NOT THERE IS NOT A PANE WITH NO BORDER, AND IT EXITS 2 SO THE CALLER CANNOT MISTAKE IT FOR ONE.
+# "There are no blue pixels" is exactly the state this row reports as "focus was lost", so a capture that failed used to be
+# reported as the product losing focus. UNREAD is the capture failing; 0 is the capture succeeding and holding no border,
+# which is a reading. The four callers below consume the status with `if !`, so exit 2 cannot kill the script under set -e
+# and cannot leave the string UNREAD in a variable the next test compares as a number.
+try:
+    d=open(sys.argv[1],'rb').read()
+except OSError:
+    print('UNREAD'); sys.exit(2)
+if len(d) < 12:
+    print('UNREAD'); sys.exit(2)
+w,h,f=struct.unpack('<III',d[:12])
 hb=int(sys.argv[2]); l=int(sys.argv[3]); n=0
 if hb<=0: print(0); sys.exit()
 for k in range(20):
@@ -937,12 +948,21 @@ res MB3-CLOSE "header x closes terminals down to a hidden panel (after 1st x '${
 # ===== NAV: keyboard focus cycles through every part, each part also on-screen (F6) =====
 fresh clear; sleep 1
 adb shell input keycombination $CTRL 68; sleep 2
-TH=($(termhdr nav1a)); NV0=${TH[0]}; raw nav1a; P0=$(borderblue nav1a ${TH[1]} ${TH[2]} ${TH[3]})
+TH=($(termhdr nav1a)); NV0=${TH[0]}; raw nav1a
+P0=""; if ! P0=$(borderblue nav1a ${TH[1]} ${TH[2]} ${TH[3]}); then P0=""; fi
 adb shell input keyevent 136; sleep 1
-raw nav1b; P1=$(borderblue nav1b ${TH[1]} ${TH[2]} ${TH[3]})
-adb shell input keyevent 136; sleep 1; raw nav1c; P2=$(borderblue nav1c ${TH[1]} ${TH[2]} ${TH[3]})
-P3=0; if [ "${P2:-0}" -le 3 ]; then adb shell input keyevent 136; sleep 1; raw nav1d; P3=$(borderblue nav1d ${TH[1]} ${TH[2]} ${TH[3]}); fi
-res NAV1 "F6 moves focus out of the terminal (blue border $P0 -> $P1, expect >=4 then <=3) and cycles back to it within 3 presses ($P2/$P3; header node $NV0, expect 1)" $([ "$NV0" = 1 ] && [ "${P0:-0}" -ge 4 ] && [ "${P1:-9}" -le 3 ] && { [ "${P2:-0}" -ge 4 ] || [ "${P3:-0}" -ge 4 ]; } && echo 1 || echo 0) "nav1a.xml nav1a.raw nav1b.raw nav1c.raw"
+raw nav1b; P1=""; if ! P1=$(borderblue nav1b ${TH[1]} ${TH[2]} ${TH[3]}); then P1=""; fi
+adb shell input keyevent 136; sleep 1; raw nav1c; P2=""; if ! P2=$(borderblue nav1c ${TH[1]} ${TH[2]} ${TH[3]}); then P2=""; fi
+P3=0; if [ "${P2:-0}" -le 3 ]; then adb shell input keyevent 136; sleep 1; raw nav1d; if ! P3=$(borderblue nav1d ${TH[1]} ${TH[2]} ${TH[3]}); then P3=""; fi; fi
+# THE VERDICT IS ONLY REACHED WHEN ALL FOUR CAPTURES ARE READINGS. A raw dump that was not written leaves its variable
+# empty, and an empty value in the comparison below would be a lost focus this row never saw; the guard names which dump
+# and abstains instead. The reading is otherwise unchanged, including the "0 after a successful capture" that means the
+# border is genuinely absent.
+if [ -z "$P0" ] || [ -z "$P1" ] || [ -z "$P2" ]; then
+  resn NAV1 "F6 moves focus out of the terminal and cycles back to it within 3 presses" "a raw dump this row reads was not written or is shorter than its header (nav1a '${P0:-unread}', nav1b '${P1:-unread}', nav1c '${P2:-unread}'), so a border of 0 here would be the capture and not the pane - the row abstains rather than reporting a focus it never saw"
+else
+  res NAV1 "F6 moves focus out of the terminal (blue border $P0 -> $P1, expect >=4 then <=3) and cycles back to it within 3 presses ($P2/$P3; header node $NV0, expect 1)" $([ "$NV0" = 1 ] && [ "${P0:-0}" -ge 4 ] && [ "${P1:-9}" -le 3 ] && { [ "${P2:-0}" -ge 4 ] || [ "${P3:-0}" -ge 4 ]; } && echo 1 || echo 0) "nav1a.xml nav1a.raw nav1b.raw nav1c.raw"
+fi
 # NAV2: the View menu's part-navigation entry, found by bounded scrolling instead of by hoping it is above the
 # fold. Portrait used to report NO-SIGNAL when the entry sat below one swipe, which let a skip hide a real
 # question; the search is bounded at 4 swipes and portrait and landscape now fail alike. No red control exists
