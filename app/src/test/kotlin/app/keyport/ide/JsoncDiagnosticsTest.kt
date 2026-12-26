@@ -48,6 +48,14 @@ class JsoncDiagnosticsTest {
         assertTrue("the diagnostic must land on the line the error is on, not on the comment: $out", out[0].line >= 2)
     }
 
+    @Test fun contentAfterTheValueIsAnErrorInBothFiles() {
+        // nextValue() returns the first value and stops, so the checker never saw what came after it: this file parsed
+        // clean and was reported fine. Whitespace after the value is still not content.
+        assertTrue(Diagnostics.check("{\"a\": 1} garbage", "source.json.comments").isNotEmpty())
+        assertTrue(Diagnostics.check("{\"a\": 1} garbage", "source.json").isNotEmpty())
+        assertEquals(emptyList<Diag>(), Diagnostics.check("{\"a\": 1}\n\n  ", "source.json"))
+    }
+
     @Test fun plainJsonStillHasNoCommentAndStillRedsOne() {
         // source.json is untouched by all of this: a comment in a .json file is an error and stays one
         assertTrue(Diagnostics.check("{\"a\": 1} // note", "source.json").isNotEmpty())

@@ -101,4 +101,26 @@ class BracketToolsTest {
         val c = "// (\nz"
         assertNull(BracketTools.enclosing(c, 5))
     }
+
+    @Test fun theEndOfTheTopLevelValueIsPastTheClosingBracket() {
+        assertEquals(8, BracketTools.endOfTopLevelValue("{\"a\": 1} garbage"))
+        assertEquals(6, BracketTools.endOfTopLevelValue("[1, 2]  \n"))
+        assertEquals(8, BracketTools.endOfTopLevelValue("{\"a\": 1}"))
+    }
+
+    @Test fun aBracketInsideAStringIsNotStructure() {
+        val src = "{\"a\": \"}\"}"
+        assertEquals(src.length, BracketTools.endOfTopLevelValue(src))
+    }
+
+    @Test fun noTopLevelValueOrAnUnclosedOneAnswersMinusOne() {
+        assertEquals(-1, BracketTools.endOfTopLevelValue("not json"))
+        assertEquals(-1, BracketTools.endOfTopLevelValue("{\"a\": 1"))
+    }
+
+    @Test fun aCommentIsContentUnlessTheCallerSaysOtherwise() {
+        // the JSON checker passes no comment syntax, because in JSON a comment is exactly what makes the file invalid
+        assertEquals(8, BracketTools.endOfTopLevelValue("{\"a\": 1} // note"))
+        assertEquals(8, BracketTools.endOfTopLevelValue("{\"a\": 1} // note", listOf("//"), true))
+    }
 }

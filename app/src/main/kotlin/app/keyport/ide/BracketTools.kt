@@ -90,6 +90,34 @@ object BracketTools {
         return b.toString()
     }
 
+    /**
+     * Offset just past the top-level `{...}` or `[...]` value in [text], or -1 when there is no such value or it is not
+     * closed. Brackets inside strings are not structure, so the walk reads the same scan the masks read - with no comment
+     * syntax by default, because the caller here is the JSON checker and in JSON a comment is content, not a comment.
+     *
+     * It exists so a checker can ask "is there anything after the value", which org.json does not answer: nextValue()
+     * returns the first value and stops, and a tokener with no position leaves no way to say where the rest begins.
+     */
+    fun endOfTopLevelValue(text: String, lineComments: List<String> = emptyList(), blockComments: Boolean = false): Int {
+        val k = kinds(text, lineComments, blockComments)
+        var start = -1
+        for (i in text.indices) {
+            if (k[i] != CODE.toByte()) continue
+            if (text[i] == '{' || text[i] == '[') { start = i; break }
+            if (!text[i].isWhitespace()) return -1
+        }
+        if (start < 0) return -1
+        var depth = 0
+        for (i in start until text.length) {
+            if (k[i] != CODE.toByte()) continue
+            when (text[i]) {
+                '{', '[' -> depth++
+                '}', ']' -> { depth--; if (depth == 0) return i + 1 }
+            }
+        }
+        return -1
+    }
+
     /** Index of the bracket matching the one at [pos], or null. */
     fun findMatch(text: String, pos: Int, mask: BooleanArray = codeMask(text)): Int? {
         if (pos !in text.indices || !mask[pos]) return null

@@ -152,7 +152,16 @@ object Diagnostics {
             if (parsed !is JSONObject && parsed !is JSONArray) {
                 listOf(Diag(0, 0, 1, "Top-level JSON must be an object or array"))
             } else {
-                emptyList()
+                // CONTENT AFTER THE VALUE IS AN ERROR, AND nextValue() ALONE NEVER SAW IT. A tokener returns the first
+                // value and stops: `{"a": 1} garbage` parsed clean and the checker said the file was fine. Whitespace
+                // after the value is not content - `{"a": 1}` followed by spaces or newlines still passes - and neither
+                // is a comment in a .jsonc file, because checkJsonc has already blanked those before this runs.
+                val end = BracketTools.endOfTopLevelValue(text)
+                val extra = if (end < 0) -1 else (end until text.length).firstOrNull { !text[it].isWhitespace() } ?: -1
+                if (extra >= 0) {
+                    val (line0, col) = lineColForOffset(text, extra)
+                    listOf(Diag(line0, col, 1, "Content after the JSON value"))
+                } else emptyList()
             }
         } catch (e: JSONException) {
             listOf(jsonErrorToDiag(e, text))
