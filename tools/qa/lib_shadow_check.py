@@ -100,8 +100,19 @@ def sites(root):
                 continue
             same = [l for l in libs[f] if l[1] and l[1] == mine]
             if same:
+                # WHY A COPY IS NOT ALWAYS A DELETION. Sourcing the lib would close this copy, and would also hand the
+                # file every OTHER function that lib defines - and in this tree the 56 status() copies all sit in files
+                # that define ctrl(), texts() and txt() themselves with bodies that DIFFER from screen.inc.sh's. So
+                # adopting the lib is a reconciliation of four functions, not the deletion of one, and a rule that
+                # reported the copy as a one-line fix would be reporting a change nobody can make safely. The names
+                # that would collide travel with the reason, measured, so the next reader sees the obstacle.
+                clash = sorted(n for n in functions(src)
+                               if n in libs and n != f and not any(b and b == norm(body_of(src, n)) for p, b in libs[n]))
                 out.append((rel, f, 'copy', 'the body is %s()\'s body from %s and that lib is not sourced here, so the '
-                            'two drift on the first fix' % (f, same[0][0])))
+                            'two drift on the first fix%s'
+                            % (f, same[0][0],
+                               ('; adopting the lib also means reconciling %s, whose local bodies differ from it'
+                                % ', '.join('%s()' % n for n in clash[:6])) if clash else '')))
     return out
 
 
@@ -156,8 +167,14 @@ def main(argv):
     for k in stale:
         print('  STALE  %s  %s()  is in %s and the site is gone; delete the entry'
               % (k[0], k[1], os.path.basename(BASELINE)))
+    # THE COPY CLASS IS COUNTED BY WHAT IT WOULD COST TO CLOSE, not by how many lines it holds: a copy whose file also
+    # defines another lib name differently is a reconciliation, and the number that matters is how many are free.
+    free = [r for r in copy if 'reconciling' not in r[3]]
     print('lib shadow: %d site(s) - %d shadowed, %d copied (%d carried in %s as debt), %d new, %d stale'
           % (len(rows), len(shadow), len(copy), len(carried), os.path.basename(BASELINE), len(new), len(stale)))
+    print('lib shadow census: %d of the %d copies are free to close (nothing else in the file differs from the lib); '
+          '%d would need a reconciliation first, and the names are in their baseline lines'
+          % (len(free), len(copy), len(copy) - len(free)))
     return 1 if (new or stale) else 0
 
 
