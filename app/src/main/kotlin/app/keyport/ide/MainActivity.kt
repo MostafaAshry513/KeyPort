@@ -1235,16 +1235,26 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         runInTerminal(l.first, l.second, local = lastRunLocal)
     }
 
+    private val tasksRemoteFailLogged = HashSet<String>()
+
     private fun loadTasks(onDone: (List<TaskDef>, List<String>) -> Unit) {
         Thread {
             val tasks = ArrayList<TaskDef>()
             val issues = ArrayList<String>()
             if (tasksFile.exists()) Tasks.parse(tasksFile.readText()).let { tasks.addAll(it.tasks); issues.addAll(it.issues.map { m -> "tasks.json $m" }) }
             if (remoteFs.cwd.isNotEmpty()) {
+                val tasksPath = remoteFs.cwd.trimEnd('/') + "/.keyport/tasks.json"
                 try {
-                    val (raw, size) = remoteFs.readBytes(remoteFs.cwd.trimEnd('/') + "/.keyport/tasks.json")
+                    val (raw, size) = remoteFs.readBytes(tasksPath)
                     if (size in 1..200_000) Tasks.parse(String(raw)).let { tasks.addAll(0, it.tasks); issues.addAll(it.issues.map { m -> ".keyport/tasks.json $m" }) }
-                } catch (_: Throwable) { }
+                } catch (t: Throwable) {
+                    // A PROJECT WITH NO tasks.json IS NORMAL AND STAYS QUIET; A READ THAT FAILED IS NOT THE SAME THING.
+                    // Swallowing both made a dead SFTP link look like a project with no tasks: the list came back empty,
+                    // nothing was shown, and the only evidence was a file that was never read. A missing file is the one
+                    // case that means "no tasks here"; anything else is the link, and it says so once per path.
+                    val missing = (t as? com.jcraft.jsch.SftpException)?.id == com.jcraft.jsch.ChannelSftp.SSH_FX_NO_SUCH_FILE
+                    if (!missing && tasksRemoteFailLogged.add(tasksPath)) android.util.Log.w("KeyPort", "tasks.remote unreadable path=" + tasksPath + " msg=" + t.message, t)
+                }
             }
             runOnUiThread { onDone(tasks, issues) }
         }.start()
@@ -5030,7 +5040,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             try {
                 val text = doc.content.toString()
                 clientFor(doc, false)?.let { lspSync(it, lspUri(doc), text, lspLangId(doc)) }
-            } catch (_: Throwable) { }
+            } catch (t: Throwable) { noteLspSyncFailure(lspUri(doc), t) }
         }.start()
     }
 
@@ -5128,6 +5138,21 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (lspOpen.add(uri)) c.didOpen(uri, languageId, v, text) else c.didChangeFull(uri, v, text)
     }
 
+    // A FAILED SYNC IS NOT "NO ANSWER", IT IS AN ANSWER ABOUT AN OLDER FILE. didOpen/didChangeFull is the only thing
+    // that moves the server's copy forward; when it throws, the server keeps the version it last received, and every
+    // completion, hover and diagnostic after that describes text the user has already changed - with nothing on screen
+    // saying so. So the swallow at each call site leaves one line instead: the uri, whether the server has this document
+    // at all (never-sent) or holds an older copy of it, and the last version the client recorded for that uri, which is
+    // the version that failed to go out when the throw came from the send. Once per uri and state, so a link that is
+    // down costs one line rather than one per keystroke.
+    private val lspSyncFailLogged = HashSet<String>()
+    private fun noteLspSyncFailure(uri: String, t: Throwable) {
+        val (opened, v) = synchronized(lspLock) { (uri in lspOpen) to lspVersions[uri] }
+        val state = if (opened) "server-holds-older-copy" else "never-sent"
+        if (!lspSyncFailLogged.add(uri + "|" + state)) return
+        android.util.Log.e("KeyPort", "lsp.sync failed uri=" + uri + " state=" + state + " version=" + (v?.toString() ?: "unknown") + " msg=" + t.message, t)
+    }
+
     // ---- Language servers on the SSH server (TypeScript/JavaScript, Go, Kotlin) ----
     private val remoteLsp = HashMap<String, LspClient>()
     private val remoteStartLock = Any()
@@ -5220,7 +5245,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (!lspWarmingRemote.add(wkey)) return
         val text = doc.content.toString()
         Thread {
-            try { clientFor(doc, false)?.let { lspSync(it, lspUri(doc), text, lspLangId(doc)) } } catch (_: Throwable) { } finally { lspWarmingRemote.remove(wkey) }
+            try { clientFor(doc, false)?.let { lspSync(it, lspUri(doc), text, lspLangId(doc)) } } catch (t: Throwable) { noteLspSyncFailure(wkey, t) } finally { lspWarmingRemote.remove(wkey) }
         }.start()
     }
 
@@ -5985,7 +6010,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             val uri = lspUri(doc)
             val text = doc.content.toString()
             // Keep the server's copy in step with the typing: its next diagnostics arrive through onServerDiagnostics.
-            Thread { try { clientFor(doc, false)?.let { lspSync(it, uri, text, lspLangId(doc)) } } catch (_: Throwable) { } }.start()
+            Thread { try { clientFor(doc, false)?.let { lspSync(it, uri, text, lspLangId(doc)) } } catch (t: Throwable) { noteLspSyncFailure(uri, t) } }.start()
             val ds = lspDiags[uri]
             applyProblems(doc, ds?.map { Diag(it.range.start.line, it.range.start.character, if (it.severity == 1) 1 else 2, it.message, it.source, it.code, if (it.code == "E999") "parse" else null) } ?: emptyList())
             return@Runnable
@@ -5995,7 +6020,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // THE STAGED COPY FOLLOWS THE TYPING. Highlight reads the file, so a copy that matched the buffer only when the
         // tab opened would answer about text the user has since changed, and nothing on screen would say so. This is the
         // debounced path that already runs on every edit, so it costs one write per 800 ms of typing, not one per key.
-        if (hasLspFor(doc)) Thread { try { clientFor(doc, false)?.let { lspSync(it, lspUri(doc), text, lspLangId(doc)) } } catch (_: Throwable) { } }.start()
+        if (hasLspFor(doc)) Thread { try { clientFor(doc, false)?.let { lspSync(it, lspUri(doc), text, lspLangId(doc)) } } catch (t: Throwable) { noteLspSyncFailure(lspUri(doc), t) } }.start()
         val seq = ++lintSeq
         lintExec.execute {
             if (seq != lintSeq) return@execute
