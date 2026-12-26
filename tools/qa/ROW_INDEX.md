@@ -604,19 +604,19 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F14-HOVER | run_f01_f22.sh | 1814 | manual | - | SAF_NAMED (proximity) | F14 |
 | F14-HOVER | run_f01_f22.sh | 1816 | asserting | - | SAF_NAMED (proximity) | F14 |
 | F14-REFS-CROSS | lsp_refs_rows.sh | 315 | manual | - | - | F14 |
-| F14-REFS-CROSS | lsp_refs_rows.sh | 354 | asserting | - | - | F14 |
+| F14-REFS-CROSS | lsp_refs_rows.sh | 361 | asserting | - | - | F14 |
 | F14-REFS-NONE | lsp_refs_rows.sh | 316 | manual | - | - | F14 |
-| F14-REFS-NONE | lsp_refs_rows.sh | 396 | asserting | - | SKIP_ORDER | F14 |
+| F14-REFS-NONE | lsp_refs_rows.sh | 410 | asserting | - | SKIP_ORDER | F14 |
 | F14-REFS-ORDER | lsp_refs_rows.sh | 317 | manual | - | - | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 363 | manual | - | - | F14 |
 | F14-REFS-ORDER | lsp_refs_rows.sh | 370 | manual | - | - | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 375 | asserting | - | SKIP_ORDER | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 384 | manual | - | - | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 389 | asserting | - | SKIP_ORDER | F14 |
 | F14-REFS-SAME | lsp_refs_rows.sh | 318 | manual | - | - | F14 |
-| F14-REFS-SAME | lsp_refs_rows.sh | 423 | manual | - | - | F14 |
-| F14-REFS-SAME | lsp_refs_rows.sh | 432 | asserting | - | SKIP_SAME | F14 |
+| F14-REFS-SAME | lsp_refs_rows.sh | 437 | manual | - | - | F14 |
+| F14-REFS-SAME | lsp_refs_rows.sh | 446 | asserting | - | SKIP_SAME | F14 |
 | F14-REFS-STAGED | lsp_refs_rows.sh | 319 | manual | - | - | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 450 | asserting | - | COPIES | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 452 | manual | - | COPIES (proximity) | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 464 | asserting | - | COPIES | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 466 | manual | - | COPIES (proximity) | F14 |
 | F14-RENAME | run_f01_f22.sh | 1828 | manual | - | SAF_NAMED (proximity) | F14 |
 | F14-RENAME | run_f01_f22.sh | 1832 | manual | - | RDLG | F14 |
 | F14-RENAME | run_f01_f22.sh | 1835 | asserting | - | RDLG | F14 |

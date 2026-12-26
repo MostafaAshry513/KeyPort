@@ -332,6 +332,14 @@ fi
 for i in 1 2 3 4 5 6; do key down; done
 for i in 1 2 3 4; do key right; done
 REFS_BEFORE1=$(refs_mark)   # the capture's byte offset before this chord: only lines after it are this request's
+# THE CALL FRAME IS TAKEN BEFORE THE CHORD, AND THAT IS WHY IT IS A DIFFERENT PICTURE FROM THE LIST FRAME. Both cells cite
+# a frame and both shots used to be taken after the chord with nothing between them but a dump and a ledger write, so the
+# two files were the same screen twice - build b17dfacd's run wrote f14-refs-call.png and f14-refs-list.png at 103,751
+# bytes each with the same md5, and the frame named "call" was the list. What the CROSS cell needs a person to see is the
+# caret on the call before the chord was sent; what the ORDER cell needs is the list the chord drew. One is before and one
+# is after, so the two cannot collapse into each other.
+shot() { "$ADB" exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; }
+shot f14-refs-call
 adb_input "shift f12" input keycombination "$(keycode_checked shift)" "$(keycode_checked f12)"   # the app's own Find References chord
 sleep 4
 
@@ -342,8 +350,7 @@ LINE=$(refs_since "$LOG" "$REFS_BEFORE1")
 # cells went NO-SIGNAL while one of them measured PASS. The frames are the part of the evidence a person can look at, so the
 # row takes them rather than dropping the citation.
 # THE FRAME WRITER. There was none in this script, which is why the two cells that cite a frame had never written one.
-shot() { "$ADB" exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; }
-shot f14-refs-call
+# IT IS DEFINED ABOVE THE CHORD NOW, because the call frame is taken before it; see the block there.
 STATE1=$(op_state refs "$OUT/logcat-full.txt")
 OK1=0; judge_cross "$LINE" && OK1=1
 WHY1=$(first_failure \
@@ -364,6 +371,13 @@ if ! dump f14-refs-list >/dev/null 2>&1; then
   LIST=''; OK3=0; SKIP_ORDER=1
 else
   shot f14-refs-list
+  # TWO FRAMES OF ONE SCREEN ARE ONE FRAME. The pair is compared and the answer travels in the cell: equal files mean the
+  # list frame is not a second reading of anything, and a reader who opens the two files should know that before they do.
+  if [ "$(md5sum "$OUT/f14-refs-call.png" 2>/dev/null | cut -d' ' -f1)" = "$(md5sum "$OUT/f14-refs-list.png" 2>/dev/null | cut -d' ' -f1)" ]; then
+    FRAMES="the two frames are the same file, so the list frame is not a second reading - the call frame was taken after the chord"
+  else
+    FRAMES="the call frame and the list frame differ, as a before and an after"
+  fi
   LIST=$(texts f14-refs-list)
   SKIP_ORDER=0
   if [ -z "$LIST" ]; then
@@ -372,7 +386,7 @@ else
   fi
 fi
 OK3=0; [ "${SKIP_ORDER:-0}" = 1 ] || { judge_order "$LIST" && OK3=1; }
-[ "${SKIP_ORDER:-0}" = 1 ] || res F14-REFS-ORDER "the references list is in document order: the definition in lib.py is the first row and the call in app.py is the last" "$OK3" "the list's own rows as the dump shows them: $(printf '%s' "$LIST" | grep -o '[a-z]*\.py:[0-9]*:[0-9]*' | head -5 | paste -sd, -)${LIST:+}; f14-refs-list.png"
+[ "${SKIP_ORDER:-0}" = 1 ] || res F14-REFS-ORDER "the references list is in document order: the definition in lib.py is the first row and the call in app.py is the last" "$OK3" "the list's own rows as the dump shows them: $(printf '%s' "$LIST" | grep -o '[a-z]*\.py:[0-9]*:[0-9]*' | head -5 | paste -sd, -)${LIST:+}; f14-refs-list.png; $FRAMES"
 
 # THE NEGATIVE CONTROL. Back to the definition of a function nothing calls: the correct answer is no references at all,
 # and a build whose search returns everything answers with something.
