@@ -187,7 +187,16 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
                 } else {
                     hide("content-insert-skip");
                 }
-                updateCompletionWindowPosition(isShowing());
+                // A HIDDEN WINDOW HAS NOTHING TO PLACE. This call ran on every inserted character whether or not the
+                // list was on screen, and updateCompletionWindowPosition publishes a popup-pos line for it - carrying
+                // the previous list's adapter count (items=17 in run ci4-6bb9's ACCEPT-PY-MEMBER-DOT window) while
+                // the popup was hidden, so a row counting `popup-pos ... items>=1` as "a list is up" read a dismissed
+                // list as on screen. When a request does return items the publish callback places the window itself
+                // before showing it, so a hidden window loses nothing by being left alone here. Held by the JVM test
+                // CompletionHiddenPlacementTest.
+                if (isShowing()) {
+                    updateCompletionWindowPosition(true);
+                }
             }
             case ContentChangeEvent.ACTION_DELETE -> {
                 if (!editor.hasComposingText() && isShowing()) {
