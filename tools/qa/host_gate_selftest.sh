@@ -171,12 +171,26 @@ for pair in "SELFTEST self-tests-can-fail" "CANDIDATE one-candidate-or-refusal";
 done
 
 if [ "$bad" = 0 ]; then
+# THE SKIPPED JOB IS NOT A FAILED JOB, AND THE ARTIFACT HAS TO SAY SO. Run 51906059155 printed
+# "gate-entry-commit: skipped - the checks in that job did not pass on this tree" for a job that never ran: a reader
+# told "did not pass" goes looking for a failing check that does not exist. Red either way; the word is what the next
+# person acts on, so the word is asserted.
+run_skipped_job() {
+  ( cd "$tmp" && BUILD_RUN=42 POST=green POSTRESULT=success HOST=success SELFTEST=success CANDIDATE=success \
+      ENVREADS=success GATESTATIC=success ENTRYCOMMIT=skipped GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
+}
+
 # THE MISSING-JOB CASE, and it is the one that proves this patch changed anything: with env-reads absent the aggregate
 # has to red, and the artifact has to say which leg was never read rather than staying silent about it.
 run_missing_job
 RC2=$?
 [ "${SABOTAGE:-0}" != 1 ] && [ "$RC2" -ne 0 ] && ok "case missing-job: a job in needs: that reported nothing exits non-zero ($RC2)" || nok "case missing-job: a job in needs: that reported nothing exited $RC2, so an unread leg leaves the gate green"
 grep -q 'env-reads:missing' "$tmp/aggregate.md" 2>/dev/null && ok "case missing-job: the artifact names env-reads:missing" || nok "case missing-job: the artifact does not name env-reads:missing"
+run_skipped_job
+RC3=$?
+[ "${SABOTAGE:-0}" != 1 ] && [ "$RC3" -ne 0 ] && ok "case skipped-job: a job that was skipped exits non-zero ($RC3)" || nok "case skipped-job: a skipped job exited $RC3, so an unrun leg leaves the gate green"
+grep -q 'gate-entry-commit:not-judged' "$tmp/aggregate.md" 2>/dev/null && ok "case skipped-job: the artifact says not-judged, not failed" || nok "case skipped-job: the artifact does not say gate-entry-commit:not-judged"
+grep -q 'the job was skipped' "$tmp/aggregate.md" 2>/dev/null && ok "case skipped-job: and the sentence says it was skipped" || nok "case skipped-job: the sentence does not say the job was skipped"
 
   echo "host_gate_selftest: all cases behaved"
   exit 0

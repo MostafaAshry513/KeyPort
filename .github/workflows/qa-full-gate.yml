@@ -1031,6 +1031,11 @@ jobs:
               success) POPSUM="$POPSUM $name:ok" ;;
               "") POPSUM="$POPSUM $name:missing"; BAD=1; printf '\n%s: the job reported nothing at all - it did not run, or the aggregate no longer needs it. A job in the graph is not a job that decides, and silence is not a pass.\n\n' "$name" >> $out ;;
               cancelled) POPSUM="$POPSUM $name:not-judged"; BAD=1; printf '\n%s: not judged - the job was cancelled before it reported. Neither a red nor a pass, and a gate with an unjudged leg is not green.\n\n' "$name" >> $out ;;
+              # SKIPPED IS ITS OWN STATE, AND IT IS NOT "FAILED". Run 51906059155 printed "gate-entry-commit: skipped -
+              # the checks in that job did not pass on this tree", which is a sentence about checks that never ran: the
+              # job was skipped because gate-entry-post was red, and a reader told "did not pass" goes looking for a
+              # failing check that does not exist. Red either way; the word is what the next person acts on.
+              skipped) POPSUM="$POPSUM $name:not-judged"; BAD=1; printf '\n%s: not judged - the job was skipped, so nothing in it ran and nothing was measured. Its verdict is whatever the job it waits on decided, not a finding about this tree.\n\n' "$name" >> $out ;;
               *) POPSUM="$POPSUM $name:failed"; BAD=1; printf '\n%s: %s - the checks in that job did not pass on this tree; the rows above can all be OK and the gate is still red\n\n' "$name" "$res" >> $out ;;
             esac
           done
