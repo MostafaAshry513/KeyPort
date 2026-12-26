@@ -51,8 +51,24 @@ run_flush() { # $1 = results path, $2 = script path -> writes to $1, stdout/stde
   ' 2>&1
 }
 
+# THE READ IS CHECKED BEFORE THE NUMBER IS JUDGED. A results.md that was never written and one written with nothing in it
+# both give `wc -l` 0, and the subtraction then reports a row count nobody read - a fixture passing on the silence of a
+# file that was not there. The check sits between the read and the arithmetic, it names the file rather than the number,
+# and a REAL zero still passes: a ledger holding only its two header lines is a written ledger with no rows, which is a
+# different fact from a file that is missing. (This is the shape the verdict reading guard refuses in the row scripts; its
+# two rule sets do not reach a self-test's own ledger under $tmp, which is why the check is here by hand.)
+ledger_rows() { # $1 = a results.md : prints its row count, or fails saying which file could not be read
+  local f=$1 n
+  [ -s "$f" ] || { echo "results.md was never written: $f is missing or empty, so a row count taken from it would be the silence of a file that was not there"; return 1; }
+  n=$(wc -l < "$f") || { echo "results.md could not be read: wc failed on $f"; return 1; }
+  [ "$n" -ge 2 ] || { echo "results.md holds $n line(s), fewer than the header every ledger carries, so it was not written by the flush"; return 1; }
+  printf '%d' $((n - 2))
+}
+
 out=$(run_flush "$tmp/results.md" "$tmp/fixture_rows.sh")
-rows=$(($(wc -l < "$tmp/results.md") - 2))
+if ! rows=$(ledger_rows "$tmp/results.md"); then
+  fail=$((fail+1)); echo "  FAIL the ledger the flush wrote could not be read, so the row counts below were never taken"; rows=0
+fi
 check 'the row already in the ledger is not written twice' "[ \"\$(grep -c '| AAA-ONE |' \"$tmp/results.md\")\" = 1 ]"
 check 'the two ids the ledger was missing are written'     "[ \"$rows\" = 3 ]"
 check 'each missing id carries its own declared feature'   "grep -q '| AAA-TWO | the second feature, declared here | MANUAL | NO-SIGNAL: not run: the fixture never opened |' \"$tmp/results.md\""
@@ -85,8 +101,18 @@ out5=$(OUT="$tmp/t2" UNRUN_SCRIPT="$tmp/fixture_rows.sh" bash -c '
 ' 2>&1)
 check 'the exit trap names the status and the script in the cell' \
       "grep -q 'exit status 2, from the EXIT trap in fixture_rows.sh' \"$tmp/t2/results.md\""
-rows5=$(( $(wc -l < "$tmp/t2/results.md") - 2 ))
+if ! rows5=$(ledger_rows "$tmp/t2/results.md"); then
+  fail=$((fail+1)); echo "  FAIL the ledger the exit trap wrote could not be read, so its row count was never taken"; rows5=0
+fi
 check 'and every declared id is in that ledger' "[ \"$rows5\" = 3 ]"
+
+# A REAL ZERO PASSES AND A MISSING FILE DOES NOT - the two facts the subtraction could not tell apart.
+: > "$tmp/empty.md"; printf '| id | feature | result | evidence |\n|---|---|---|---|\n' > "$tmp/header-only.md"
+check 'a ledger with only its header reads 0 rows, and that is a written ledger' '[ "$(ledger_rows "$tmp/header-only.md")" = 0 ]'
+check 'a ledger that was never written fails the read and says so' \
+      '! ledger_rows "$tmp/missing.md" >/dev/null 2>&1 && ledger_rows "$tmp/missing.md" 2>&1 | grep -q "results.md was never written"'
+check 'and an empty file is refused as not written, not counted as zero rows' \
+      '! ledger_rows "$tmp/empty.md" >/dev/null 2>&1'
 
 echo "unrun_rows selftest: $pass passed, $fail failed"
 [ "$fail" = 0 ]
