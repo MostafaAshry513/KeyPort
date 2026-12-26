@@ -47,6 +47,7 @@ device_select_require
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), resm(), and the row_guard_fail / row_post_write defaults; the asserting rows here call res_guarded(), which is this file's own reader and not a copy of res()
 . "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the NO-SIGNAL emitter, capture-never-judge
 . "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the row that could not reach its subject
+. "$(dirname "$0")/lib/unrun_rows.inc.sh"   # unrun_rows_flush(): every declared id the ledger is missing, when the script stops
 . "$(dirname "$0")/lib/dump.inc.sh"
 . "$(dirname "$0")/lib/ready.inc.sh"
 . "$(dirname "$0")/lib/split.inc.sh"
@@ -78,7 +79,12 @@ fi
 echo "anr capture: device root=$DEVROOT (ro.kernel.qemu=$(adb shell getprop ro.kernel.qemu 2>/dev/null | tr -d '\r'), adb root=$([ "$DEVROOT" = yes ] && echo ok || echo not-held))" >> "$OUT/results.md"
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" & LCPID=$!
-trap 'kill $LCPID 2>/dev/null || true' EXIT
+UNRUN_WHY="the script exited before this row ran"
+# EVERY DECLARED ID GETS A ROW, EVEN WHEN THE SCRIPT STOPS. The stop paths below used to leave the ids behind them
+# unwritten, and an id that never reaches the ledger is not a measurement: run 51894428011 counted 31 of them for this
+# script. The flush reads the declarations from this file, so it cannot fall behind them. Chained with the log kill so
+# neither handler replaces the other.
+trap 'unrun_rows_on_exit "$?" "kill $LCPID 2>/dev/null || true"' EXIT
 env_precondition kvm adb || exit 2
 CTRL=113; SHIFT=59; ALT=57
 # THE KEY TABLE WAS LEFT BEHIND BY THE MOVE, AND WITHOUT IT NO CHORD IN THIS SCRIPT SENDS A KEY AT ALL.

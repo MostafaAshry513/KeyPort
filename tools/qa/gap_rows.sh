@@ -7,6 +7,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
+. "$(dirname "$0")/lib/unrun_rows.inc.sh"   # unrun_rows_flush(): every declared id the ledger is missing, when the script stops
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -21,7 +22,11 @@ restorewm() {
   if [ -n "$ORIGSIZE_OVR" ]; then adb shell wm size "$ORIGSIZE_OVR" >/dev/null 2>&1; else adb shell wm size reset >/dev/null 2>&1; fi
   if [ -n "$ORIGDENS_OVR" ]; then adb shell wm density "$ORIGDENS_OVR" >/dev/null 2>&1; else adb shell wm density reset >/dev/null 2>&1; fi
 }
-trap 'restorewm' EXIT
+UNRUN_WHY="the script exited before this row ran"
+# EVERY DECLARED ID GETS A ROW, EVEN WHEN THE SCRIPT STOPS: run 51894428011 counted 32 declared ids this script never
+# wrote. The flush reads the declarations from this file, so it cannot fall behind them, and it is chained with the
+# geometry restore so neither handler replaces the other.
+trap 'unrun_rows_on_exit "$?" "restorewm"' EXIT
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
 . "$(dirname "$0")/lib/device_select.inc.sh"   # device_select_require(): one device, or this leg measures nothing

@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# unrun_rows_selftest.sh - the stop-time flush: every id a script declares gets a row, and none is invented.
+#
+# WHY THE FIXTURE IS A SCRIPT AND NOT A LIST. The flush reads declarations from a script's own emitter call sites, so the
+# thing worth testing is what it does with a script: which ids it finds, which it leaves alone, and what it writes in a
+# cell whose feature text is built at run time. A test that handed it a list would prove nothing about the reader.
+#
+# Exit 0 when every case passes, 1 when any fails.
+set -u
+# SABOTAGE=1 PUTS BACK THE FAULTS THIS FILE EXISTS FOR, so the cases can be shown to fail rather than asserted to pass.
+# It is a hook the harness passes into the subshell that runs the flush, not a redefinition here: the flush runs in its own
+# shell, so an override in this one would never reach it - which is how the first cut of this switch looked like it worked
+# while the cases it was meant to break were passing.
+SABOTAGE_HOOK=""
+if [ "${SABOTAGE:-0}" = 1 ]; then
+  SABOTAGE_HOOK='unrun_rows_flush() { local why=${1:-sabotage} id feat
+    while IFS=$'"'"'\t'"'"' read -r id feat; do
+      [ -n "$id" ] || continue
+      precondition_row "$id" "${feat:-\$DYN_FEATURE}" "not run: $why"
+    done < <(python3 "$(dirname "${BASH_SOURCE[0]}")/../unrun_rows.py" --script "${UNRUN_SCRIPT:-$0}" --results "$OUT/results.md" 2>/dev/null)
+  }'
+fi
+cd "$(dirname "$0")/../.." || exit 1
+cd "$(dirname "$0")/../.." || exit 1
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+pass=0; fail=0
+check() { if eval "$2"; then echo "  ok   $1"; pass=$((pass+1)); else echo "  FAIL $1"; fail=$((fail+1)); fi; }
+
+# A fixture script that declares three rows: two literal features and one built at run time.
+# THE FIXTURE DEFINES ITS OWN EMITTER, because the reader finds declarations by looking for the functions whose body
+# appends to results.md. That is also the real shape in several scripts, where resn is defined per script rather than
+# taken from a lib, so this case is the one that matters: a script's own emitter has to declare its rows.
+cat > "$tmp/fixture_rows.sh" <<'FIX'
+emit_row() { echo "| $1 | $2 | PASS | $3 |" >> "$OUT/results.md"; }
+# THE FIXTURE ASSIGNS THE VARIABLE IT READS. A test that reads a variable nothing assigns is not testing what its name
+# says: the unassigned-reads check caught this one, and the case below is only about a feature built at run time because
+# this line makes it one.
+DYN_FEATURE="a feature built at run time"
+emit_row AAA-ONE "the first feature, declared here" ev1
+emit_row AAA-TWO "the second feature, declared here" ev2
+emit_row AAA-DYN "$DYN_FEATURE" ev3
+FIX
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n| AAA-ONE | the first feature, declared here | PASS | ev1 |\n' > "$tmp/results.md"
+
+run_flush() { # $1 = results path, $2 = script path -> writes to $1, stdout/stderr captured
+  OUT=$(dirname "$1") UNRUN_SCRIPT="$2" SABOTAGE_HOOK="$SABOTAGE_HOOK" bash -c '
+    set -u
+    . tools/qa/lib/unrun_rows.inc.sh
+    [ -n "$SABOTAGE_HOOK" ] && eval "$SABOTAGE_HOOK"
+    unrun_rows_flush "the fixture never opened" "sp.py open as a Python document"
+  ' 2>&1
+}
+
+out=$(run_flush "$tmp/results.md" "$tmp/fixture_rows.sh")
+rows=$(($(wc -l < "$tmp/results.md") - 2))
+check 'the row already in the ledger is not written twice' "[ \"\$(grep -c '| AAA-ONE |' \"$tmp/results.md\")\" = 1 ]"
+check 'the two ids the ledger was missing are written'     "[ \"$rows\" = 3 ]"
+check 'each missing id carries its own declared feature'   "grep -q '| AAA-TWO | the second feature, declared here | MANUAL | NO-SIGNAL: not run: the fixture never opened |' \"$tmp/results.md\""
+check 'a feature built at run time falls back to the caller sentence, never to \$VAR' \
+      "grep -q '| AAA-DYN | sp.py open as a Python document | MANUAL |' \"$tmp/results.md\" && ! grep -q 'DYN_FEATURE' \"$tmp/results.md\""
+check 'the flush says how many rows it wrote'              "case \"\$out\" in *'unrun rows: 2 declared id(s)'*) : ;; *) false ;; esac"
+
+# A LEDGER THAT IS NOT THERE: nothing to write, and no claim of completeness.
+out2=$(run_flush "$tmp/no-such-results.md" "$tmp/fixture_rows.sh")
+check 'a missing ledger writes nothing and says nothing'   "[ -z \"\$out2\" ]"
+
+# A SCRIPT THE READER CANNOT READ IS NOT AN EMPTY SET OF MISSING ROWS.
+out3=$(run_flush "$tmp/results.md" "$tmp/no-such-script.sh")
+check 'a reader that cannot read the script says so'       "case \"\$out3\" in *'could not say which ids are missing'*) : ;; *) false ;; esac"
+
+# A SCRIPT WITH NO DECLARATIONS IS ALSO NOT A CLEAN LEDGER.
+printf 'echo nothing\n' > "$tmp/empty_rows.sh"
+out4=$(run_flush "$tmp/results.md" "$tmp/empty_rows.sh")
+check 'a script that declares nothing is reported, not passed' "case \"\$out4\" in *'could not say which ids are missing'*) : ;; *) false ;; esac"
+
+# A FLUSHED ROW MUST NOT READ AS A PLAIN NO-SIGNAL: the trap names the status and the script, so a reader can tell a row
+# that never ran from a row that ran and measured nothing.
+mkdir -p "$tmp/t2"; printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$tmp/t2/results.md"
+out5=$(OUT="$tmp/t2" UNRUN_SCRIPT="$tmp/fixture_rows.sh" bash -c '
+  set -u
+  . tools/qa/lib/unrun_rows.inc.sh
+  UNRUN_WHY="the fixture never opened"
+  trap "unrun_rows_on_exit \"\$?\"" EXIT
+  exit 2
+' 2>&1)
+check 'the exit trap names the status and the script in the cell' \
+      "grep -q 'exit status 2, from the EXIT trap in fixture_rows.sh' \"$tmp/t2/results.md\""
+rows5=$(( $(wc -l < "$tmp/t2/results.md") - 2 ))
+check 'and every declared id is in that ledger' "[ \"$rows5\" = 3 ]"
+
+echo "unrun_rows selftest: $pass passed, $fail failed"
+[ "$fail" = 0 ]

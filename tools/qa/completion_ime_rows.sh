@@ -5,6 +5,9 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
+UNRUN_WHY="the script exited before this row ran"
+# EVERY DECLARED ID GETS A ROW, EVEN WHEN THE SCRIPT STOPS. The document stop below flushes with its own sentence;
+# this catches every other way out, including a shell that dies before that code.
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 anr_suppress "$OUT" setup || true
@@ -42,6 +45,8 @@ sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 device_select_require
 . "$(dirname "$0")/lib/ime.inc.sh"   # ime_ensure_up(): raise the soft keyboard and say whether it came up
 . "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the NO-SIGNAL a row writes when its subject never appeared
+. "$(dirname "$0")/lib/unrun_rows.inc.sh"   # unrun_rows_flush(): every declared id the ledger is missing, when a stop ends the script
+trap 'unrun_rows_on_exit "$?"' EXIT
 
 # resn IS NOT IN lib/row_cells.inc.sh - it is defined per script, because "the subject was not in this run" is written
 # differently by each file. This one was calling it with no definition anywhere in its closure, so bash printed
@@ -124,11 +129,12 @@ esac
 if [ "$DOC_OK" != 1 ]; then
   # EIGHTEEN ROWS STAND ON THIS DOCUMENT. A row that judges completion in a document that is not open, or not Python, reports
   # something that is not the product, so every one of them says the same sentence once with the reason and the script stops.
-  for id in ACCEPT-POPUP-ITEMS ACCEPT-IME-MID ACCEPT-IME-EOF ACCEPT-NEG ACCEPT-FLIP-KEYS ACCEPT-TAB-LIVE ACCEPT-FLIP-ONE \
-            ACCEPT-IME-FLUSH ACCEPT-IME-EOF-LAND ACCEPT-IME-EOF-LAND-VIS ACCEPT-IME-FILE ACCEPT-PY-PUBLISHED ACCEPT-PY-COUNT \
-            ACCEPT-PY-THROTTLE ACCEPT-PY-THROTTLE-COMMIT ACCEPT-PY-MEMBER-DOT ACCEPT-PY-OVER-CAP ACCEPT-PY-FUZZY; do
-    resn "$id" "sp.py open as a Python document in the editor: $DOC_BLOCK" 0 "stsopen.xml"
-  done
+  # EVERY ROW THAT STANDS ON THIS DOCUMENT, READ FROM THE SCRIPT'S OWN DECLARATIONS. This list named eighteen and the
+  # script declares twenty-four: six ids (ACCEPT-DOTENV-SCOPE, ACCEPT-PALETTE-RANK, ACCEPT-PALETTE-RANK-CTRL,
+  # ACCEPT-PY-SIG-CTRL, ACCEPT-PY-SIG-PATH, ACCEPT-PY-SIG-ROOT) never reached the ledger at all, so run 51894428011
+  # counted them as declared and never emitted. The stop now writes whatever the script declares and has not written,
+  # with each row's own feature text where that text is a literal, so the list cannot fall behind the script again.
+  unrun_rows_flush "the document was not sp.py in Python: $DOC_BLOCK" "sp.py open as a Python document in the editor: $DOC_BLOCK"
   printf '\n' >> "$OUT/results.md"
   kill $LCPID 2>/dev/null
   exit 2

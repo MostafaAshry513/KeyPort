@@ -36,6 +36,11 @@ APK=$(apk_arg "$@") || exit 2; OUT=${2:-folder-open-out}; PKG=app.keyport.ide; A
 FOLDER=kp_saf_split           # the folder the picker is sent to, and the name the sidebar has to carry
 PARENT_ONLY=kp_saf_parent.py  # a file in Downloads beside the folder, never inside it
 mkdir -p "$OUT"; : > "$OUT/results.md"
+UNRUN_WHY="the script exited before this row ran"
+# EVERY DECLARED ID GETS A ROW, EVEN WHEN THE SCRIPT STOPS: run 51894428011 counted 13 declared ids this script never
+# wrote, because the picker setup returns before them. The flush reads the declarations from this file.
+. "$(dirname "$0")/lib/unrun_rows.inc.sh"   # unrun_rows_flush(): every declared id the ledger is missing, when the script stops
+trap 'unrun_rows_on_exit "$?"' EXIT
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 . "$(dirname "$0")/lib/anr.inc.sh"          # anr_suppress: the ANR dialog would cover the screen a row reads
 . "$(dirname "$0")/lib/device_select.inc.sh"   # device_select_require(): one device, or this leg measures nothing

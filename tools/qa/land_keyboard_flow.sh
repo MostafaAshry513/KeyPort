@@ -22,7 +22,9 @@
 #
 # Usage: [LAND_OPEN=tap] land_keyboard_flow.sh app-debug.apk outdir
 set -u
+UNRUN_WHY="the script exited before this row ran"
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/unrun_rows.inc.sh"   # unrun_rows_flush(): every declared id the ledger is missing, when the script stops
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-land-flow-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; OUT=$(realpath "$OUT")
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -552,7 +554,11 @@ run_flow() {
   { adb shell wm size; adb shell wm density; } > "$OUT/geometry.txt" 2>&1
   grep -q 'Override size: 2400x1080' "$OUT/geometry.txt" || stop_before_app "the geometry was not applied: $(tr '\n' ' ' < "$OUT/geometry.txt")"
   adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" &
-  LOGPID=$!; trap 'kill "$LOGPID" 2>/dev/null || true' EXIT
+  LOGPID=$!; # EVERY DECLARED ID GETS A ROW, EVEN WHEN THE SCRIPT STOPS BEFORE ITS OWN ROWS EXIST. Run 51894428011 wrote this leg's
+  # results.md header and nothing else: device_select_require refused at the top, before ROWS and FEAT were declared, so
+  # stop_before_app - the path that writes every row - was never reachable. The flush reads the declarations from this
+  # file rather than from those arrays, so it works from the first line on, and it is chained with the log kill.
+  trap 'unrun_rows_on_exit "$?" "kill \"$LOGPID\" 2>/dev/null || true"' EXIT
   anr_suppress "$OUT" setup || true
   # THE FIXTURE IS ONE LINE, so "the last character of the line" is a known place: value = 1 -> value = 2 -> value = 3.
   printf 'value = 1\n' > "$OUT/initial.txt"
