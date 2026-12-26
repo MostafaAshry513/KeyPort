@@ -95,8 +95,20 @@ def sites(root):
             mine = norm(body_of(src, f))
             hit_sourced = [l for l in libs[f] if os.path.basename(l[0]) in sourced]
             if hit_sourced:
-                out.append((rel, f, 'shadow', 'the script sources %s and then defines its own %s(), so the lib\'s body '
-                            'is dead here and a fix to it never arrives' % (hit_sourced[0][0], f)))
+                out.append((rel, f, 'shadow', hit_sourced[0][0],
+                            'the script sources %s and then defines its own %s(), so the lib\'s body is dead here and a '
+                            'fix to it never arrives' % (hit_sourced[0][0], f),
+                            'identical' if hit_sourced[0][1] and hit_sourced[0][1] == mine else 'different'))
+                continue
+            # THE THIRD CLASS, WHICH THE FIRST CUT COULD NOT SEE. A file that does not source the lib and defines the
+            # name with a DIFFERENT body is neither a shadow nor a copy: it is a local variant somebody chose. It is
+            # not a finding - it is not duplicating anything - but it is the reason a copy cannot be closed with one
+            # source line, and a census that leaves it out says 31 files are free when the source line would hand each
+            # of them four functions it already has.
+            if not any(b and b == mine for p2, b in libs[f]):
+                out.append((rel, f, 'variant', libs[f][0][0],
+                            'defines its own %s() and does not source %s, so the two bodies are independent' % (f, libs[f][0][0]),
+                            'different'))
                 continue
             same = [l for l in libs[f] if l[1] and l[1] == mine]
             if same:
@@ -108,16 +120,24 @@ def sites(root):
                 # that would collide travel with the reason, measured, so the next reader sees the obstacle.
                 clash = sorted(n for n in functions(src)
                                if n in libs and n != f and not any(b and b == norm(body_of(src, n)) for p, b in libs[n]))
-                out.append((rel, f, 'copy', 'the body is %s()\'s body from %s and that lib is not sourced here, so the '
+                out.append((rel, f, 'copy', same[0][0], 'the body is %s()\'s body from %s and that lib is not sourced here, so the '
                             'two drift on the first fix%s'
                             % (f, same[0][0],
                                ('; adopting the lib also means reconciling %s, whose local bodies differ from it'
-                                % ', '.join('%s()' % n for n in clash[:6])) if clash else '')))
+                                % ', '.join('%s()' % n for n in clash[:6])) if clash else ''),
+                            'identical'))
     return out
 
 
 def key(site):
-    return (site[0], site[1], site[2])
+    """(file, family) - ONE LINE PER FAMILY IN A FILE, not one per function.
+
+    The unit is the family, because that is the decision. A file that defines ctrl(), texts(), txt(), tapt() and
+    status() from one lib is one decision - adopt that lib or do not - and a baseline with five lines for it shows a
+    reader five findings and hides one decision. 183 sites are 56 families, and the number that says how far the tree
+    is from clean is the second one.
+    """
+    return (site[0], site[3])
 
 
 def read_baseline(path=BASELINE):
@@ -129,16 +149,26 @@ def read_baseline(path=BASELINE):
         if not line.strip() or line.lstrip().startswith('#'):
             continue
         parts = [p.strip() for p in line.split('|')]
-        if len(parts) >= 3:
-            base[(parts[0], parts[1], parts[2])] = parts[3] if len(parts) > 3 else ''
+        if len(parts) >= 2:
+            base[(parts[0], parts[1])] = parts[3] if len(parts) > 3 else ''
     return base
+
+
+def group_by_family(rows):
+    """{(file, family): [site, ...]} - the unit the baseline and the census both speak in."""
+    out = {}
+    for r in rows:
+        out.setdefault((r[0], r[3]), []).append(r)
+    return out
 
 
 def judge(root, base):
     rows = sites(root)
-    new = [r for r in rows if key(r) not in base]
-    carried = [r for r in rows if key(r) in base]
-    stale = sorted(set(base) - {key(r) for r in rows})
+    # A VARIANT IS NOT A FINDING. It is counted, and it is what a copy in the same file would collide with.
+    gate = [r for r in rows if r[2] != 'variant']
+    new = [r for r in gate if key(r) not in base]
+    carried = [r for r in gate if key(r) in base]
+    stale = sorted(set(base) - {key(r) for r in gate})
     return rows, new, carried, stale
 
 
@@ -147,34 +177,56 @@ def main(argv):
         return self_test()
     root = ROOT
     if '--write-baseline' in argv:
-        rows = sites(root)
+        rows = [r for r in sites(root) if r[2] != 'variant']
         with open(BASELINE, 'w', encoding='utf-8') as f:
             f.write('# Functions a row script defines that a library also defines, or that it copies.\n')
-            f.write('# Written by lib_shadow_check.py --write-baseline. The list may only SHRINK: a site that is fixed\n')
-            f.write('# makes its line stale and reds. <file>|<symbol>|shadow|copy|<why>\n')
-            for r in sorted(rows):
-                f.write('%s|%s|%s|%s\n' % (r[0], r[1], r[2], r[3][:160]))
+            f.write('# Written by lib_shadow_check.py --write-baseline. The list may only SHRINK: a family that is\n')
+            f.write('# closed makes its line stale and reds. <file>|<family>|<functions and rules>|<why>\n')
+            for k, group in sorted(group_by_family([r for r in rows if r[2] != 'variant']).items()):
+                kinds = sorted({r[2] for r in group})
+                fns = sorted({r[1] for r in group})
+                f.write('%s|%s|%s %s|%s\n' % (k[0], k[1], '/'.join(kinds), ','.join(fns),
+                                               '; '.join(sorted({r[4] for r in group}))[:240]))
         print('lib shadow: wrote %d site(s) to %s' % (len(rows), os.path.basename(BASELINE)))
         return 0
     rows, new, carried, stale = judge(root, read_baseline())
     shadow = [r for r in rows if r[2] == 'shadow']
     copy = [r for r in rows if r[2] == 'copy']
+    variant = [r for r in rows if r[2] == 'variant']
+    fams = group_by_family([r for r in rows if r[2] != 'variant'])
     if '--report' in argv:
         for r in rows:
-            print('%-6s %s:%s  %s' % (r[2], r[0], r[1], r[3]))
+            print('%-6s %s:%s  %s' % (r[2], r[0], r[1], r[4]))
     for r in new:
-        print('  NEW    %s  %s()  %s' % (r[0], r[1], r[3]))
+        print('  NEW    %s  %s()  %s' % (r[0], r[1], r[4]))
     for k in stale:
-        print('  STALE  %s  %s()  is in %s and the site is gone; delete the entry'
+        print('  STALE  %s  %s  is in %s and no function of it is left; delete the entry'
               % (k[0], k[1], os.path.basename(BASELINE)))
-    # THE COPY CLASS IS COUNTED BY WHAT IT WOULD COST TO CLOSE, not by how many lines it holds: a copy whose file also
-    # defines another lib name differently is a reconciliation, and the number that matters is how many are free.
-    free = [r for r in copy if 'reconciling' not in r[3]]
-    print('lib shadow: %d site(s) - %d shadowed, %d copied (%d carried in %s as debt), %d new, %d stale'
-          % (len(rows), len(shadow), len(copy), len(carried), os.path.basename(BASELINE), len(new), len(stale)))
-    print('lib shadow census: %d of the %d copies are free to close (nothing else in the file differs from the lib); '
-          '%d would need a reconciliation first, and the names are in their baseline lines'
-          % (len(free), len(copy), len(copy) - len(free)))
+    print('lib shadow: %d site(s) in %d famil(ies) - %d shadowed, %d copied (%d famil(ies) carried in %s as debt), '
+          '%d new, %d stale; %d local variant(s) counted, not judged'
+          % (len(rows), len(fams), len(shadow), len(copy), len(group_by_family(carried)), os.path.basename(BASELINE),
+             len(new), len(stale), len(variant)))
+    # THE CENSUS SPEAKS IN FILES AND FAMILIES, because that is the unit a person decides in. A site count says how many
+    # lines are duplicated; a file count says how many files have to be looked at, and how many of those would close with
+    # one source line against how many need a reconciliation first.
+    by_file = {}
+    for r in rows:
+        by_file.setdefault(r[0], []).append(r)
+    # A FILE IS FREE ONLY WHEN THE SOURCE LINE WOULD COLLIDE WITH NOTHING: every lib-named function it defines is
+    # identical to the lib's, so deleting them all and sourcing the lib changes no behaviour.
+    free_files = [f for f, g in by_file.items()
+                  if all(r[5] == 'identical' for r in g if r[2] != 'variant')
+                  and not any(r[2] == 'variant' for r in g)]
+    print('lib shadow census: %d row script(s) define a function a lib defines; %d of them carry only bodies identical '
+          'to the lib (one source line closes every function they duplicate), %d carry at least one body that differs '
+          '(a reconciliation, not a deletion)'
+          % (len(by_file), len(free_files), len(by_file) - len(free_files)))
+    # AND THE SHADOW SPLIT, which is the first thing to delete: a shadow whose body is identical to the lib it shadows
+    # is a dead copy of a body that is already there - not a decision, just a duplicate nobody removed.
+    dead = [r for r in shadow if r[5] == 'identical']
+    print('lib shadow census: %d of the %d shadows hold a body identical to the lib they shadow (dead copies, deletable '
+          'without a decision), %d hold a different body (a local variant somebody chose)'
+          % (len(dead), len(shadow), len(shadow) - len(dead)))
     return 1 if (new or stale) else 0
 
 
@@ -209,8 +261,9 @@ def self_test():
     ok(not any(r[0].endswith('clean_rows.sh') for r in rows), 'a function the lib does not define is in neither rule')
     ok(not any('row_cells_selftest' in r[0] for r in rows),
        'the named exemptions are skipped by name (%r)' % ([r[0] for r in rows],))
-    base = {('tools/qa/shadow_rows.sh', 'greet', 'shadow'): 'deliberate: the row rewrites the greeting',
-            ('tools/qa/copy_rows.sh', 'greet', 'copy'): 'debt'}
+    # THE KEY IS (file, family): one line per file-and-lib, not one per function, because the decision is per family.
+    base = {('tools/qa/shadow_rows.sh', 'tools/qa/lib/a.inc.sh'): 'deliberate: the row rewrites the greeting',
+            ('tools/qa/copy_rows.sh', 'tools/qa/lib/a.inc.sh'): 'debt'}
     _rows, new, carried, stale = judge(root, base)
     ok(new == [] and len(carried) == 2 and stale == [], 'a declared site is carried and nothing is stale (%r %r)'
        % (len(carried), stale))
@@ -222,9 +275,17 @@ def self_test():
        % ([k[0] for k in stale],))
     open(os.path.join(qa, 'copy_rows.sh'), 'w').write('greet() {\n  echo hi\n}\n')
     open(os.path.join(qa, 'new_rows.sh'), 'w').write('. "$(dirname "$0")/lib/a.inc.sh"\ngreet() {\n  echo n\n}\n')
-    _rows, new, carried, stale = judge(root, {('tools/qa/copy_rows.sh', 'greet', 'copy'): 'debt'})
-    ok([r[0] for r in new] == ['tools/qa/new_rows.sh', 'tools/qa/shadow_rows.sh'],
-       'an undeclared site is new, in both rules (%r)' % ([r[0] for r in new],))
+    _rows, new, carried, stale = judge(root, {('tools/qa/copy_rows.sh', 'tools/qa/lib/a.inc.sh'): 'debt'})
+    ok(sorted({r[0] for r in new}) == ['tools/qa/new_rows.sh', 'tools/qa/shadow_rows.sh'],
+       'an undeclared family is new, in both rules (%r)' % (sorted({r[0] for r in new}),))
+    # A LOCAL VARIANT IS COUNTED AND NOT JUDGED: it duplicates nothing, and it is the reason a copy in the same file
+    # cannot be closed with one source line.
+    open(os.path.join(qa, 'variant_rows.sh'), 'w').write('greet() {\n  echo something else\n}\n')
+    rows = sites(root)
+    ok(any(r[0].endswith('variant_rows.sh') and r[2] == 'variant' for r in rows),
+       'a name the lib defines, defined locally with a different body, is a variant')
+    _rows, new, _c, _s = judge(root, {('tools/qa/copy_rows.sh', 'tools/qa/lib/a.inc.sh'): 'debt'})
+    ok(not any('variant_rows' in r[0] for r in new), 'and a variant is never a finding')
     if '--sabotage' in sys.argv[1:]:
         cases.append((False, 'sabotage: this case is deliberately false'))
     for good, label in cases:
