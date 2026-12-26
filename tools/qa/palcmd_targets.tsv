@@ -57,3 +57,7 @@ revert_rows.sh	File: Revert File to Saved	File: Revert File to Saved
 gitcmd_rows.sh	Git: Log	Git: Log
 gitcmd_rows.sh	Git: Fetch	Git: Fetch
 gitcmd_rows.sh	Git: Status / Changes	Git: Status / Changes
+md_rename_rows.sh	Markdown: Rename Heading...	Markdown: Rename Heading...
+md_toc_rows.sh	Markdown: Insert Table of Contents	Markdown: Insert Table of Contents
+python_tools_rows.sh	File: Toggle Format on Save (Python)	File: Toggle Format on Save (Python)
+python_tools_rows.sh	Python: Insert Docstring	Python: Insert Docstring

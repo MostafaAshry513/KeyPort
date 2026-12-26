@@ -138,8 +138,10 @@ open_file() {
 open_name() { dump "$1" >/dev/null; grep -o "text=\"$2\"" "$OUT/$1.xml" | head -1 | sed 's/text="//;s/"$//'; }
 # The device copy, pulled fresh after a save. A pull that failed leaves no file, which is NO-SIGNAL and not a zero.
 pull() { rm -f "$OUT/$1.pulled"; adb pull "$DIR/$1" "$OUT/$1.pulled" >/dev/null 2>&1 && [ -f "$OUT/$1.pulled" ]; }
-# run_command NAME: Ctrl+Shift+P, type, Enter.
-run_command() { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 2; }
+# palcmd NAME: Ctrl+Shift+P, type, Enter. The NAME is the command's full name as MainActivity lists it, because a
+# prefix rides whatever row the ranking puts first - palcmd_targets.tsv declares each one and palcmd_check.py holds the
+# ranking to it.
+palcmd() { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 2; }
 
 # --- PY-FORMAT-SAVE-CTL: the flag off, so nothing formats ------------------------------------------------------------
 MARK=$(logmark)
@@ -166,7 +168,7 @@ else
 fi
 
 # --- PY-FORMAT-SAVE: the flag on, so the save carries the formatter's answer -----------------------------------------
-run_command 'Toggle Format on Save (Python)'
+palcmd "File: Toggle Format on Save (Python)"
 MARK=$(logmark)
 open_file bad_fmt.py
 if [ -z "$(open_name fmt_on bad_fmt.py)" ]; then
@@ -209,7 +211,7 @@ if [ -z "$(open_name doc_ctl has_doc.py)" ]; then
   resn PY-DOCSTRING-CTL "a function that already has a docstring is refused by name and the file does not change" "the fixture never opened (no node naming has_doc.py in doc_ctl.xml), so the press below measured a screen this row did not set up"
 else
   key enter; sleep 1     # put the caret on the function's body line
-  run_command 'Insert Docstring'
+  palcmd "Python: Insert Docstring"
   ctrl s; sleep 3; shot doc-ctl
   if ! pull has_doc.py; then
     resn PY-DOCSTRING-CTL "a function that already has a docstring is refused by name and the file does not change" "the file could not be pulled back from $DIR after the press, so its bytes were never read"
@@ -254,7 +256,7 @@ if [ -z "$(open_name doc_on plain_doc.py)" ]; then
   resn PY-DOCSTRING "a function without a docstring gets the stub at its own indentation with its parameters" "the fixture never opened (no node naming plain_doc.py in doc_on.xml), so the press below measured a screen this row did not set up"
 else
   key enter; sleep 1     # caret onto the body line, which is what PyDocstring walks up from
-  run_command 'Insert Docstring'
+  palcmd "Python: Insert Docstring"
   ctrl s; sleep 3; shot doc-on
   if ! pull plain_doc.py; then
     resn PY-DOCSTRING "a function without a docstring gets the stub at its own indentation with its parameters" "the file could not be pulled back from $DIR after the press, so its bytes were never read"
