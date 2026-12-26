@@ -337,7 +337,7 @@ run_flow() {
   # THE DUMP IS TAKEN IN THE RIGHT WINDOW. statusMsg is cleared on the next ACTION_DOWN, so the only dump that can carry the
   # notice is the one taken after the switch's own Enter and before any further key - which is switched.xml, probed three
   # lines into the switch above, with nothing sent in between.
-  local LSP_N CWD_EV NOTICE NOTICE_ON_SCREEN EVENT_LINE
+  local LSP_N CWD_EV NOTICE NOTICE_ON_SCREEN EVENT_LINE CWDRC
   # THE APP'S LOG IS A FIELD, NOT A GATE. The criterion is that the app says it ON SCREEN, so the screen decides the verdict and
   # the event line only says which site spoke. Until this was fixed the log was read first: a build that drew the notice and did
   # not log it went FAIL with "the switch recorded no term.cwd event", a false red on the exact case the row exists to measure
@@ -350,7 +350,17 @@ run_flow() {
   LSP_WHY=""; CWD_WHY=""
   if count_read "$OUT/logcat-full.txt" 'KeyPortLsp'; then LSP_N=$LC_N; else LSP_N=0; LSP_WHY=$LC_WHY; fi
   if count_read "$OUT/logcat-full.txt" 'id=term.cwd'; then CWD_EV=$LC_N; else CWD_EV=0; CWD_WHY=$LC_WHY; fi
-  grep -m1 'id=term.cwd' "$OUT/logcat-full.txt" 2>/dev/null > "$OUT/term-cwd-event.txt"
+  # THE FILE THE PASS CITES MUST SAY WHAT IT IS - AND ITS MARKERS MUST NOT SAY THE THING IT IS SEARCHED FOR. This was
+  # `grep -m1 ... 2>/dev/null > term-cwd-event.txt`, and the row below cites that file as its evidence: a capture that could
+  # not be read left a 0-byte file that exists, is cited, and holds nothing - indistinguishable from a build that logged
+  # nothing. All three outcomes are now written into the file, and neither marker spells the pattern: a file whose purpose is
+  # to be searched for the cwd event must not answer "present" to that search when the event was absent.
+  CWDRC=0; grep -m1 'id=term.cwd' "$OUT/logcat-full.txt" > "$OUT/term-cwd-event.txt" 2>/dev/null || CWDRC=$?
+  case "$CWDRC" in
+    0) : ;;
+    1) printf 'absent: logcat-full.txt was read and carries no cwd event line\n' > "$OUT/term-cwd-event.txt" ;;
+    *) printf 'unread: the cwd event line was not read (grep exit %s)\n' "$CWDRC" > "$OUT/term-cwd-event.txt" ;;
+  esac
   EVENT_LINE=absent
   if [ -n "$CWD_WHY" ]; then EVENT_LINE=unread; elif [ "$CWD_EV" -ge 1 ]; then EVENT_LINE=present; fi
   {
