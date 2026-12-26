@@ -393,6 +393,15 @@ TARGETS = {
     # The precondition row shape and its overridable close: the fixture extracts four callers' own bodies and drives them
     # through precondition_row, so breaking it has to red the fixture.
     'row_precondition_selftest.sh': ('lib/row_precondition.inc.sh', 'the row a script writes when it could not reach its subject, driven through four callers own bodies'),
+    # BOTH ARE THE SAME MISS, ON THE TWO FIXTURES THAT WENT IN WITH THE SWEEP. unrun_rows_selftest drives the stop-time
+    # flush by sourcing lib/unrun_rows.inc.sh in a subshell and calling unrun_rows_flush on a script it writes itself, so
+    # the file it runs is the declaration: the flush's own reader of the emitter call sites is what decides which ids get a
+    # row, and a comparison flipped inside it makes the cases that require a row disagree. row_evidence_sweep_selftest does
+    # the same with lib/row_evidence_sweep.inc.sh: it runs row_evidence_sweep against an output directory it builds, so the
+    # sweep's own decision - a cited name the run did not write stops being a verdict - is the thing to break. Without these
+    # two lines the harness walked both subjects, could not break anything, and reported them as cannot-be-made-to-fail.
+    'unrun_rows_selftest.sh':       ('lib/unrun_rows.inc.sh', 'the stop-time flush every declaring script runs at exit: unrun_rows_flush and the emitter reader behind it'),
+    'row_evidence_sweep_selftest.sh': ('lib/row_evidence_sweep.inc.sh', 'the exit sweep that turns a row citing a file this run never wrote into NO-SIGNAL: row_evidence_sweep'),
     'anr_stall_cell_selftest.sh':   ('lib/anr_stall_cell.inc.sh', 'the clause an anr-stall leg that never fired owes its reader'),
     # The framework's dispatch-timeout line is this app's only if the line names it. anr_fw_selftest.sh drives the shell
     # predicate and the two readers that use it, against the same fixture pair anr_stallwatch.py is proved on.
