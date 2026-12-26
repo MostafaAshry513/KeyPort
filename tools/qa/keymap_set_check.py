@@ -20,6 +20,12 @@ So this check compares three sets and refuses when they disagree:
 It reads the map as a SET - literal case arms plus the K table plus the pattern arms ([0-9], f[1-9], f1[0-2]) -
 never as a window of lines, so reordering the arms changes nothing.
 
+SET 2 WAS A NOTE AND NOT A FINDING until 2026-12-26: the unused names were printed and the check stayed green, so its
+zero was the allow-list's zero - "nothing outside the list" rather than "nothing" - and a map could grow an arm nobody
+presses without a single red. The allow-list is still there, and its own header says why the names on it are declared
+rather than assumed harmless; what changed is that a name OUTSIDE it now fails the check, which is what makes the
+fixture for it able to prove anything.
+
 Usage: keymap_set_check.py [--quiet] [--json]
 Exit: 0 when the three sets agree, 1 otherwise. A red names every file and line it found.
 """
@@ -174,32 +180,100 @@ def scripts():
 
 
 def selftest():
-    # A CHECK THAT CANNOT FAIL IS NOT A CHECK. This removes one real arm from a copy of the map and requires the
-    # checker to name it: the same mutation a0bd6f6a performed by accident.
+    """THREE CASES, ONE PER SET, because a set with no fixture is a sentence and not a check.
+
+    Each case breaks one set and requires the checker to red AND to name what it broke - a check that fails without
+    saying why sends a reader to the wrong file - and each reads only the RED lines under its own SET header, because a
+    red in another set is not this case's answer.
+
+    SET 2's case could not exist until the count became a finding: the checker printed the unused names and exited 0,
+    so its zero was the allow-list's zero and there was nothing for a fixture to observe. The case adds a name to a
+    copy of the map that no call site passes and requires the check to fail on it.
+    """
     import subprocess
     import tempfile
+
+    def run(env=None):
+        e = dict(os.environ)
+        if env:
+            e.update(env)
+        return subprocess.run([sys.executable, os.path.abspath(__file__)], capture_output=True, text=True, env=e)
+
+    def reds_under(out, set_name, needle):
+        """The RED lines under one SET header that name `needle`."""
+        found, inside = [], False
+        for line in out.splitlines():
+            if line.startswith('SET '):
+                inside = line.startswith(set_name)
+                continue
+            if inside and line.strip().startswith('RED') and needle in line:
+                found.append(line.strip())
+        return found
+
+    def write_map(text):
+        fh = tempfile.NamedTemporaryFile('w', suffix='.sh', delete=False, encoding='utf-8')
+        fh.write(text)
+        fh.close()
+        return fh.name
+
+    results = []
     src = open(os.path.join(QA, 'lib', 'keycodes.inc.sh'), encoding='utf-8').read()
+
+    # CASE 1 - SET 1, a name a call site passes that the map cannot answer: the a0bd6f6a fault.
     # SABOTAGE THE THING THAT DECIDES THE ANSWER, NOT THE THING NEAREST TO IT. This case used to remove only keycode_of's
     # `right` arm, and that was the whole answer until the array learned the name too: with [right]=22 in K, a map missing
-    # the arm still answers right through the fallback, so the checker stayed green and this case - the only thing asserting
-    # that the checker can fail at all - reported FAILED on a correct tree. The map now carries the name in two places, so
-    # the sabotage removes both; a case that removes one of them is measuring the other one.
+    # the arm still answers right through the fallback, so the checker stayed green and this case reported FAILED on a
+    # correct tree. The map carries the name in two places, so the case removes both.
     if '    right) printf' not in src or '[right]=22' not in src:
-        print('selftest: the map does not answer right in both places this case sabotages - the selftest cannot run')
+        print('selftest: FAILED - the map does not answer right in both places this case sabotages, so the case cannot run')
         return 1
-    broken = src.replace('    right) printf', '    # right) printf').replace('[right]=22 ', '')
-    with tempfile.NamedTemporaryFile('w', suffix='.sh', delete=False) as fh:
-        fh.write(broken)
-        path = fh.name
-    env = dict(os.environ, KP_KEYMAP_LIB=path)
-    out = subprocess.run([sys.executable, os.path.abspath(__file__)], capture_output=True, text=True, env=env)
-    os.unlink(path)
-    named = any(line.strip().startswith('RED  right') for line in out.stdout.splitlines())
-    if out.returncode == 1 and named:
-        print('selftest: passed - with right removed from both the arm and the array the checker reds and names right')
+    path = write_map(src.replace('    right) printf', '    # right) printf').replace('[right]=22 ', ''))
+    try:
+        out = run({'KP_KEYMAP_LIB': path})
+    finally:
+        os.unlink(path)
+    results.append(('SET 1: a name a call site passes that the map cannot answer',
+                    out.returncode == 1 and bool(reds_under(out.stdout, 'SET 1', 'right')), out))
+
+    # CASE 2 - SET 2, a name the map answers that no call site passes: the same fault with the sign flipped, and the one
+    # the allow-list used to hide. The name goes into both places the map answers from, so the case cannot pass by
+    # breaking only the half this check happens to read first.
+    if 'declare -A K=(' not in src:
+        print('selftest: FAILED - the map has no K table for this case to grow an unused name in')
+        return 1
+    path = write_map(src.replace('declare -A K=(', 'declare -A K=([zzz]=99 ').replace(
+        '    right) printf', "    zzz) printf '99' ;;\n    right) printf"))
+    try:
+        out = run({'KP_KEYMAP_LIB': path})
+    finally:
+        os.unlink(path)
+    results.append(('SET 2: an arm no call site presses',
+                    out.returncode == 1 and bool(reds_under(out.stdout, 'SET 2', 'zzz')), out))
+
+    # CASE 3 - SET 3, a private map in the tree with no exemption and no baseline line. The fixture is written inside
+    # tools/qa because that is the population the check walks, and it is removed in a finally: a check that leaves a
+    # file behind in the tree it just judged would red the next run with its own fixture.
+    fd, fixture = tempfile.mkstemp(prefix='zz_selftest_private_map_', suffix='.sh', dir=QA)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            f.write('# written by keymap_set_check.py --selftest, and deleted by it: a private map with no exemption\n'
+                    'declare -A K=([zz]=54)\n')
+        out = run()
+    finally:
+        os.unlink(fixture)
+    rel = os.path.relpath(fixture, ROOT)
+    results.append(('SET 3: a private map with no exemption',
+                    out.returncode == 1 and bool(reds_under(out.stdout, 'SET 3', rel)), out))
+
+    for label, ok, _ in results:
+        print('selftest: %s - %s' % ('passed' if ok else 'FAILED', label))
+    failed = [(label, o) for label, ok, o in results if not ok]
+    if not failed:
+        print('selftest: passed - each of the three sets reds the check and names what it broke')
         return 0
-    print('selftest: FAILED - the checker stayed green on a map that cannot answer right at all')
-    print(out.stdout[-800:])
+    for label, o in failed:
+        print('selftest: %s stayed green (exit %d) on the fault it exists for' % (label, o.returncode))
+        print(o.stdout[-800:])
     return 1
 
 
@@ -265,7 +339,8 @@ def main():
             print('  RED  %-12s first at %s' % (n, used_at[n]))
         print('SET 2  names the map answers that no call site passes: %d' % len(unused))
         for n in unused:
-            print('  note %s' % n)
+            print('  RED  %-12s no call site passes it - delete the arm, or declare it in keymap_set_allowed_unused.txt '
+                  'with the reason it is answered but never pressed' % n)
         print('SET 3  private maps: %d baseline, %d new, %d exempt, %d stale baseline line(s)'
               % (len(baseline), len(private_red), len(private) - len(private_red) - len(baseline), len(stale)))
         for p in private_red:
@@ -276,10 +351,11 @@ def main():
     if '--json' in sys.argv:
         print(json.dumps({'missing': missing, 'unused': unused, 'private': private_red}, indent=2))
 
-    if missing or private_red or stale:
-        print('keymap set check: FAILED - the map and the call sites disagree (sets 1 and 3 above)')
+    if missing or unused or private_red or stale:
+        print('keymap set check: FAILED - the map and the call sites disagree (sets 1, 2 and 3 above)')
         return 1
-    print('keymap set check: passed - every name a call site passes is answered, and no undeclared private map exists')
+    print('keymap set check: passed - every name a call site passes is answered, every name the map answers is pressed, '
+          'and no undeclared private map exists')
     return 0
 
 
