@@ -1112,8 +1112,20 @@ else
   # THE ENDPOINT HAS TO BE THE FIXTURE'S. An empty sshd log cannot confirm that the shell the app opened was the runner's,
   # and without that this row would be blaming the product for a session it cannot see the far end of. A log that names
   # the session lets a missing answer be a product red; no log and no answer is NO-SIGNAL, with both facts named.
-  SSHREC=$(grep -icE 'publickey for qa|session opened for user qa|Accepted publickey' "$OUT/sshd-auth.txt" 2>/dev/null); SSHREC=${SSHREC:-0}
-  if [ "$REMOTEQ" = 1 ]; then
+  # THE SSH LOG IS A CAPTURE TOO, AND A FAILED READ IS NOT "THE SESSION IS NOT NAMED". The status was dropped and the value
+  # defaulted to 0, which is the state that reads as "the endpoint never named the session" - a fact about the runner's
+  # sshd taken from a reader that never opened its log. The row already has a NO-SIGNAL path for this question, so the
+  # failure goes there rather than into a verdict.
+  SSHREC=0; SSHREC_WHY=""
+  _ssh_rc=0; SSHREC=$(grep -icE 'publickey for qa|session opened for user qa|Accepted publickey' "$OUT/sshd-auth.txt") || _ssh_rc=$?
+  if [ "$_ssh_rc" -gt 1 ]; then
+    SSHREC=0; SSHREC_WHY="counting the session lines in $OUT/sshd-auth.txt failed (grep exit $_ssh_rc), so whether the runner's sshd named the session is not known"
+  elif [ ! -e "$OUT/sshd-auth.txt" ]; then
+    SSHREC=0; SSHREC_WHY="$OUT/sshd-auth.txt was never written, so the runner's sshd said nothing this row could read"
+  fi
+  if [ -n "$SSHREC_WHY" ]; then
+    resn F06-SSH "the shell the app opened is the runner's own sshd, and its log names the session" "$SSHREC_WHY"
+  elif [ "$REMOTEQ" = 1 ]; then
     res F06-SSH "$SSHF" $([ "$SSHOK" = 0 ] && echo 1 || echo 0) "shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no); 'id -un' answered 'qa': yes, read from $SSHREAD; sshd log names the session: $([ "${SSHREC:-0}" -gt 0 ] && echo yes || echo no); terminal text: '${TERMSHOW:-empty}'; sshd auth line: ${SSHKEY_AUTHLINE:-none}"
   elif [ -n "$SSHANS" ]; then
     res F06-SSH "$SSHF" 0 "the remote shell answered '${SSHANS}' to 'id -un', not 'qa' (read from /tmp/kp-qa-ssh-answer.txt on the runner; sshd log names the session: $([ "${SSHREC:-0}" -gt 0 ] && echo yes || echo no); terminal text: '${TERMSHOW:-empty}')"
