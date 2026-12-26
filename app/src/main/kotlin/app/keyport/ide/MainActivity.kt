@@ -1982,7 +1982,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 // The status line is drawn only if (!showTerm && !squeezed), so with a terminal open - or the window
                 // squeezed - this is the only thing that can carry a message. termNotice outlives keystrokes; statusMsg
                 // does not, and it is still what everything else writes.
-                val notice = termNotice.ifEmpty { statusMsg }
+                val notice = termNotice.ifEmpty { lspStaleNotice }.ifEmpty { statusMsg }
                 Box(Modifier.fillMaxSize().background(bg).then(if (landscapeTop) Modifier.displayCutoutPadding() else Modifier.statusBarsPadding()).navigationBarsPadding().imePadding()
                     .onGloballyPositioned { contentTop = it.positionInRoot().y.toInt(); contentBottom = it.positionInRoot().y.toInt() + it.size.height }) {
                     Row(Modifier.fillMaxSize()) {
@@ -4697,7 +4697,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             lang = Syntax.language(doc.scope,
                 remoteClient = { clientFor(doc, false) },
                 remoteUri = uri,
-                remoteSync = { txt -> clientFor(doc, false)?.let { lspSync(it, uri, txt, lspLangId(doc)) } })
+                // A THROW HERE IS NOT SILENT ANY MORE. RemoteCompletion catches it and falls back to word completion, so
+                // a server that is behind shows a popup that looks like everything it has: the same note and the same
+                // once-per-uri line cover this site, and the rethrow keeps the fallback that already worked.
+                remoteSync = { txt -> try { clientFor(doc, false)?.let { lspSync(it, uri, txt, lspLangId(doc)) } } catch (t: Throwable) { noteLspSyncFailure(uri, t); throw t } })
         }
         // WHAT THE EDITOR IS ACTUALLY HOLDING, SAID ONCE PER APPLICATION. Every argument about a completion popup that
         // never appeared has had to infer this line from greps, because nothing between setEditorLanguage and the
@@ -5142,6 +5145,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val v = (lspVersions[uri] ?: 0) + 1
         lspVersions[uri] = v
         if (lspOpen.add(uri)) c.didOpen(uri, languageId, v, text) else c.didChangeFull(uri, v, text)
+        noteLspSyncOk(uri)   // it threw or it did not; this is the line that says the server is level with the buffer again
     }
 
     // A FAILED SYNC IS NOT "NO ANSWER", IT IS AN ANSWER ABOUT AN OLDER FILE. didOpen/didChangeFull is the only thing
@@ -5152,11 +5156,25 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     // the version that failed to go out when the throw came from the send. Once per uri and state, so a link that is
     // down costs one line rather than one per keystroke.
     private val lspSyncFailLogged = HashSet<String>()
+
+    // THE USER IS TOLD, NOT ONLY THE LOG. A sync that failed leaves the server answering about older text, and nothing
+    // on screen distinguishes that from an editor with nothing to report. The note is per uri and outlives keystrokes
+    // (statusMsg does not), and it comes off at the first sync that succeeds or the first diagnostics the server sends
+    // for that uri, whichever is first - a warning that outlives its own cause teaches people to ignore warnings.
+    private val lspStale = HashSet<String>()
+    private var lspStaleNotice by mutableStateOf("")
     private fun noteLspSyncFailure(uri: String, t: Throwable) {
         val (opened, v) = synchronized(lspLock) { (uri in lspOpen) to lspVersions[uri] }
         val state = if (opened) "server-holds-older-copy" else "never-sent"
+        if (synchronized(lspLock) { lspStale.add(uri) }) runOnUiThread { lspStaleNotice = "language server is behind: results may be stale" }
         if (!lspSyncFailLogged.add(uri + "|" + state)) return
         android.util.Log.e("KeyPort", "lsp.sync failed uri=" + uri + " state=" + state + " version=" + (v?.toString() ?: "unknown") + " msg=" + t.message, t)
+    }
+
+    /** The server is level with this uri again: drop the note, unless another uri is still behind. */
+    private fun noteLspSyncOk(uri: String) {
+        val last = synchronized(lspLock) { if (lspStale.remove(uri)) lspStale.isEmpty() else false }
+        if (last) runOnUiThread { lspStaleNotice = "" }
     }
 
     // ---- Language servers on the SSH server (TypeScript/JavaScript, Go, Kotlin) ----
@@ -5238,6 +5256,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     /** Server diagnostics for a tab are shown like the Python ones: squiggles in the text and the Problems list. */
     private fun onServerDiagnostics(uri: String, ds: List<Diagnostic>) {
         lspDiags[uri] = ds
+        noteLspSyncOk(uri)   // a push for this uri means the server has read text that reached it
         runOnUiThread {
             for (doc in listOfNotNull(docs.getOrNull(active), otherDoc).distinct()) {
             if (doc.remote != null && RemoteLangs.forScope(doc.scope) != null && lspUri(doc) == uri) applyProblems(doc, ds.map { Diag(it.range.start.line, it.range.start.character, if (it.severity == 1) 1 else 2, it.message, it.source, it.code, if (it.code == "E999") "parse" else null) })
