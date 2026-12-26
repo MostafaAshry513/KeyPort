@@ -159,25 +159,37 @@ object MultiOps {
         if (extend) Sel(s.anchor, nh) else Sel(nh, nh)
     })
 
-    /** Caret one line down/up from the extreme existing caret, same column (clamped). Null if none. */
-    fun addLine(text: String, sels: List<Sel>, down: Boolean): Sel? {
+    /**
+     * Caret one line down/up from the extreme existing caret, same column (clamped). Null if none.
+     *
+     * [target] is the caller's way of answering better than "same column" can: it is handed the reference caret's
+     * offset and the target line's start offset, and returns the offset the new caret should take on that line. The
+     * editor passes one that keeps the caret at the same X, because on a line carrying right-to-left text the LOGICAL
+     * column and the column a reader sees are not the same number: column 3 of an Arabic line can be the fifth
+     * character from the left, so a caret added "at column 3" below it lands somewhere else on screen. Without it this
+     * stays pure logical movement, which is what the JVM tests and every other caller get.
+     *
+     * Whatever [target] answers is clamped into the target line, so a caller cannot hand back an offset in another
+     * line or past the end of this one.
+     */
+    fun addLine(text: String, sels: List<Sel>, down: Boolean, target: ((Int, Int) -> Int)? = null): Sel? {
         val ref = if (down) sels.maxByOrNull { it.head } else sels.minByOrNull { it.head }
         ref ?: return null
         val ls = lineStart(text, ref.head)
         val col = ref.head - ls
-        val target: Int
+        val ns: Int
         if (down) {
             val le = lineEnd(text, ref.head)
             if (le >= text.length) return null
-            val ns = le + 1
-            target = ns + minOf(col, lineEnd(text, ns) - ns)
+            ns = le + 1
         } else {
             if (ls == 0) return null
-            val ps = lineStart(text, ls - 1)
-            target = ps + minOf(col, (ls - 1) - ps)
+            ns = lineStart(text, ls - 1)
         }
-        if (sels.any { it.start <= target && target <= it.end }) return null
-        return Sel(target, target)
+        val ne = lineEnd(text, ns)
+        val at = if (target != null) target(ref.head, ns).coerceIn(ns, ne) else ns + minOf(col, ne - ns)
+        if (sels.any { it.start <= at && at <= it.end }) return null
+        return Sel(at, at)
     }
 
     /** Next occurrence of [needle] after the last selection, wrapping, skipping ones already selected. */
