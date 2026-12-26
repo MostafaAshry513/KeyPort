@@ -15,6 +15,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr_fw.inc.sh"   # anr_fw_names_app/anr_fw_owned/anr_fw_unowned_last: a timeout is the app's or it is not counted
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 . "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the NO-SIGNAL emitter, capture-never-judge
+. "$(dirname "$0")/lib/logcount.inc.sh"   # logcount_capture(): a count that can say the read failed
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 . "$(dirname "$0")/lib/anr_stall_cell.inc.sh"   # the clause a leg that never fired owes its reader
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
@@ -2175,7 +2176,9 @@ RFN() { sleep 2; tail -n +"$((RFB + 1))" "$OUT/logcat-full.txt" 2>/dev/null | gr
 # the first keystroke below is the first of a new visit. A reopen that does not land is NO-SIGNAL, not a refusal reading.
 key esc; sleep 1; ctrl w; sleep 2
 RFOPEN=0; saf_open big12.txt 10 && RFOPEN=1
-RFCH=$(grep -c 'KeyPortLsp' "$OUT/logcat-full.txt" 2>/dev/null || true)
+# THE MARK THIS ROW'S VERDICT TURNS ON IS A COUNT OF THE CAPTURE. A failed read gave 0, and 0 is the branch that says "no
+# KeyPortLsp line is in this run's log at all" - a fact about the build, taken from an instrument that did not answer.
+if ! logcount_capture 'KeyPortLsp' -; then RFCH=0; RFCH_WHY="$LC_WHY"; else RFCH=$LC_N; RFCH_WHY=""; fi
 RFB=$(wc -l < "$OUT/logcat-full.txt" | tr -d ' ')
 adb shell input tap 400 700; sleep 1; txt "zz"; sleep 2; shot 92e-big12-readonly; texts s92e >/dev/null
 RO1=$(RFN); RFST=$(grep -o 'read-only, first [0-9]* of [0-9]* MB' "$OUT/s92e.xml" | head -1)
@@ -2186,6 +2189,8 @@ dl w1.txt 'alpha beta\n'; saf_open w1.txt 4; adb shell input tap 400 700; sleep 
 WC=$(RFN); WL=$(grep -c 'qq' "$OUT/s92h.xml")
 if [ "$RFOPEN" != 1 ]; then
   resn R01B-REFUSED "typing in the 12 MB tab is refused and the refusal is logged once per visit" "the 12 MB file did not reopen after its tab was closed ($SAF_REASON), so there was no new visit for the first keystroke to be the first of"
+elif [ -n "$RFCH_WHY" ]; then
+  resn R01B-REFUSED "typing in the 12 MB tab is refused and the refusal is logged once per visit" "$RFCH_WHY"
 elif [ "${RFCH:-0}" -eq 0 ] && [ "${RO1:-0}" -eq 0 ]; then
   resn R01B-REFUSED "typing in the 12 MB tab is refused and the refusal is logged once per visit" "no KeyPortLsp line is in this run's log at all (before $RFCH, after the first keystroke $RO1), so the log channel is off (a release build, or the line is not written): the log has no baseline to count against"
 else

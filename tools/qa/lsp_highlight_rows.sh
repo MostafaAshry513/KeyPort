@@ -341,7 +341,15 @@ STATE1=$(op_state highlight "$OUT/logcat-full.txt")
 # lspLogEnabled GATES EVERY id= LINE, AND IT IS FLAG_DEBUGGABLE - these rows run app-debug.apk, so it is on, but a build
 # that is not debuggable writes nothing at all and an absent highlight.ranges would then be "I did not look", not "nothing
 # happened". Any id= line in the window proves the log was live; without one, this row cannot be red about the app.
-LSP_LOG_ON=$(grep -c 'id=' "$OUT/logcat-full.txt" 2>/dev/null || true); LSP_LOG_ON=${LSP_LOG_ON:-0}
+# A FAILED READ OF THE CAPTURE IS NOT "THE APP WROTE NO id= LINE". The zero below is what the row reads as lspLogEnabled being
+# off - a fact about the build - so a capture that could not be read has to say so instead of borrowing that sentence.
+if ! logcount_capture 'id=' -; then LSP_LOG_ON=0; LSP_LOG_WHY="$LC_WHY"; else LSP_LOG_ON=$LC_N; LSP_LOG_WHY=""; fi
+if [ -n "$LSP_LOG_WHY" ]; then
+  resn F14-HIGHLIGHT "the identifier under the caret is highlighted where else it appears, and the count follows the word" "$LSP_LOG_WHY"
+  resn F14-HIGHLIGHT-CONTROL "a name that appears once answers one range after a name that answered three" "$LSP_LOG_WHY"
+  resm F14-HIGHLIGHT-DRAWN "the ranges are drawn as a wash behind the text" 1 "not judged: the capture could not be read, so there was nothing to judge"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
 if [ "$W1" != 0 ] && [ "$LSP_LOG_ON" -eq 0 ]; then
   WHY="the app wrote no id= line at all in this window (request state: $STATE1), so lspLogEnabled was off (it is FLAG_DEBUGGABLE and these rows run app-debug.apk) and the absence of highlight.ranges is the instrument not looking, not the app not answering"
   resn F14-HIGHLIGHT "the identifier under the caret is highlighted where else it appears, and the count follows the word" "$WHY"

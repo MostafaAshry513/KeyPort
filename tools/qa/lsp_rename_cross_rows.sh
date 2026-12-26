@@ -395,7 +395,10 @@ clear_hot() {   # $1 cell id, then the document names this cell opens
 wait_new() { local pat=$1 was=$2 secs=${3:-25} end now
   end=$(( $(date +%s) + secs ))
   while [ "$(date +%s)" -lt "$end" ]; do
-    now=$(grep -c -- "$pat" "$OUT/logcat-full.txt" 2>/dev/null || true); now=${now:-0}
+    # THE WAIT'S MARK IS A COUNT IT MUST BE ABLE TO TAKE. A failed read gave 0, and 0 is consistent with "the line has not
+    # appeared yet", so the loop kept waiting on an instrument that was not reading and then reported a timeout as the app.
+    if ! logcount_capture -- "$pat" -; then WAIT_WHY="$LC_WHY"; return 1; fi
+    now=$LC_N
     if [ "$now" -gt "$was" ]; then grep -- "$pat" "$OUT/logcat-full.txt" | tail -1; return 0; fi
     sleep 1
   done
