@@ -464,3 +464,32 @@ else
 resm AR-LAND-VIS "NOT THE SOFT-KEYBOARD PATH (frame only): ar-land.png, judged - the Arabic line renders right to left with the caret after the last letter, nothing clipped at the keyboard edge, the status bar readable" 1 "ar-land.png (REQUIRED) - taken with the caret on line $ARLN ('$ALSTAT'), which is the Arabic line, so the frame carries the line this row asks a reader to judge"
 fi
 resm AR-SOFTKEY-HAND "THE SOFT-KEYBOARD PATH, HIS HAND TEST: Arabic typed on his own device's soft keyboard in landscape and in portrait - the letters land, the caret follows them, one Backspace removes one letter. This row cannot be asserted on the runner: it has only Gboard with no Arabic subtype enabled and adb cannot inject non-ASCII, so the row records his verdict and is the only row that claims the soft keyboard" 1 "his hand test on his own device, no artifact kept: this verdict is a judgment taken off-runner and cannot be checked from this archive, so it is a dated allowance (2026-12-17) and not a measurement"restorewm; echo "geometry restored: $(adb shell wm size | tr -d '\r' | tr '\n' ' ') $(adb shell wm density | tr -d '\r' | tr '\n' ' ')"
+resm AR-LAND-VIS "NOT THE SOFT-KEYBOARD PATH (frame only): ar-land.png, judged - the Arabic line renders right to left with the caret after the last letter, nothing clipped at the keyboard edge, the status bar readable" 1 "ar-land.png (REQUIRED)"
+resm AR-SOFTKEY-HAND "THE SOFT-KEYBOARD PATH, HIS HAND TEST: Arabic typed on his own device's soft keyboard in landscape and in portrait - the letters land, the caret follows them, one Backspace removes one letter. This row cannot be asserted on the runner: it has only Gboard with no Arabic subtype enabled and adb cannot inject non-ASCII, so the row records his verdict and is the only row that claims the soft keyboard" 1 "his hand test on his own device, no artifact kept: this verdict is a judgment taken off-runner and cannot be checked from this archive, so it is a dated allowance (2026-12-17) and not a measurement"
+# ===== MULTI-BACKSPACE-CLUSTER: two carets remove the same grapheme cluster as one (2026-12-26 feature) =====
+# The fixture is two lines of base letter + combining fatha (U+0628 U+064E), pushed as bytes because adb cannot type a
+# combining mark. One Backspace at the end of a line must take the WHOLE cluster - the base letter goes with the mark,
+# so the base's occurrence count drops. Then the same keystroke with two carets must do it on both lines.
+printf '\xd8\xa8\xd9\x8e\n\xd8\xa8\xd9\x8e\n' > /tmp/cluster.txt
+adb push /tmp/cluster.txt /sdcard/Documents/kpproj/cluster.txt >/dev/null
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/cluster.txt >/dev/null 2>&1; sleep 2
+if tree_pick cluster.txt 8; then
+  sleep 2
+  texts cl0 >/dev/null 2>&1
+  C0=$(grep -o 'ب' "$OUT/cl0.xml" 2>/dev/null | wc -l | tr -d ' ')
+  adb shell input keycombination $CTRL 122; sleep 1   # Ctrl+Home
+  key end; sleep 1                                    # end of line 1
+  key del; sleep 1; texts cl1 >/dev/null 2>&1
+  C1=$(grep -o 'ب' "$OUT/cl1.xml" 2>/dev/null | wc -l | tr -d ' ')
+  ctrl z; sleep 2                                     # undo the single-caret delete
+  adb shell input keycombination $CTRL 122; sleep 1
+  key end; sleep 1; calt down; sleep 1                # a second caret on line 2, same column
+  key del; sleep 1; texts cl2 >/dev/null 2>&1
+  C2=$(grep -o 'ب' "$OUT/cl2.xml" 2>/dev/null | wc -l | tr -d ' ')
+  res MULTI-BACKSPACE-CLUSTER "Backspace removes the whole grapheme cluster with two carets as with one: base letters before $C0 (expect 2), after one caret $C1 (expect 1), after two carets $C2 (expect 0)" \
+    $([ "$C0" = 2 ] && [ "$C1" = 1 ] && [ "$C2" = 0 ] && echo 1 || echo 0) "cl0.xml cl1.xml cl2.xml; /tmp/cluster.txt"
+else
+  resn MULTI-BACKSPACE-CLUSTER "Backspace removes the whole grapheme cluster with two carets as with one" "cluster.txt could not be opened from the tree: $TREE_WHY"
+fi
+
+restorewm; echo "geometry restored: $(adb shell wm size | tr -d '\r' | tr '\n' ' ') $(adb shell wm density | tr -d '\r' | tr '\n' ' ')"

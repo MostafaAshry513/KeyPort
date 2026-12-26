@@ -8,6 +8,7 @@ Legend: PASS-run = a script row asserts it and it has passed on an emulator run;
 | Editing | type, Backspace, Enter, select all, undo/redo | y | tap caret | type and selection-replace: EF06 (Ctrl+L, typing replaces the line, Ln/Col checked) and HF1 (typing on first launch reaches the editor); select all: EF07 (Ctrl+A, typing replaces everything); undo/redo: EF08u (Ctrl+Z restores the text, Ctrl+Y redoes it); Backspace deleting one character on the hardware-key path: AR-BACKSPACE-LAND (landscape, land=1 required, IME dismissed: one Backspace drops the caret column by exactly one and the saved line loses exactly one letter, a second the next, two undos restore); the soft-keyboard path is claimed by no machine row - the only row that says it is AR-SOFTKEY-HAND, a manual hand test, because the runner's Gboard has no Arabic subtype and adb cannot inject non-ASCII; plain Enter as a newline: ACCEPT-ESC (Enter with the completion popup closed gives Ln+1 Col 1, read from the status line - that row reads no text) and ACCEPT-FILE-FOO-DOT for the text of the line above (it greps the saved buffer for `^foo\.$` and requires exactly one; in a shard where ESC did not run it reports NO-SIGNAL by name rather than passing on a count nobody took), also ACCEPT-Z and ACCEPT-ZZ (status line; ACCEPT-FILE greps `^z$` and `^foo\.zz$` for those two). Not cited: EF08 is a manual row that defers to e2e_flows and asserts nothing, GT1 measures touch caret placement rather than an edit. The e2e names E1-E7 are declared nowhere in this repo and the doc's only per-id statement about them is that E2 covers find/replace, so they stay marked <!-- gap: E1-E7 --> | PASS-run, ROW |
 | Editing | duplicate, delete, move line, indent, comment, select next/line | y | - | run_f01_f22 F10-* (move), R07-*; qa_features EF01-EF03, EF06 | partial; comment NONE (needs file content read) |
 | Multi-cursor | add cursor above/below, Ctrl+D, Esc | y | - | R07-* | PASS-run |
+| Multi-caret | backspace removes the same grapheme cluster with two carets as with one (landed 2026-12-26, 584e5f39f) | y | - | arabic_ime_rows.sh MULTI-BACKSPACE-CLUSTER | ROW (written, not yet run) |
 | Find / replace | Ctrl+F, Ctrl+H, replace all, flags | y | - | e2e E2; qa_features EF05 | ROW |
 | Go to line / bracket / outline / block range | Ctrl+G, Ctrl+Shift+\, Alt+O | y | - | qa_features EF04; jump-bracket, outline, block range NONE | partial |
 | Tabs | new, close, switch, overflow, restore | y | tap switch | F01-*, TABS-NEW-IN-VIEW, qa_touch GT3, qa_features EF19-EF20 | PASS-run (kbd), MANUAL (touch) |
@@ -21,6 +22,7 @@ Legend: PASS-run = a script row asserts it and it has passed on an emulator run;
 | Split view | split, focus panes, shared doc | y | tap pane | R06-SPLIT-MIRROR, R06-FOCUS, R06-TERMINAL, R06-TYPE-LEFT, R06-TYPE-RIGHT; landscape L4 | PASS-run (kbd) |
 | View | zoom, word wrap, sidebar, markdown preview | y | - | F15-*; qa_features EF09-EF11 | partial |
 | Markdown feature commands | Copy HTML, Export HTML (beside + ask), Insert Table of Contents, Rename Heading, Check Links (landed 2026-12-26, 584e5f39f) | y | - | md_link_rows.sh MD-COPY-HTML, MD-EXPORT-HTML, MD-EXPORT-HTML-ASK, MD-INSERT-TOC, MD-RENAME-HEADING, MD-LINK-CHECK | ROW (written, not yet run) |
+| Snippets | yaml, toml and json packs expand in the editor (landed 2026-12-26, 584e5f39f) | y | - | md_snippet_rows.sh SNIPPET-YAML-TOML-JSON | ROW (written, not yet run) |
 | Terminal | local prompt, focus, new/close/switch, ssh, paste, copy mode, search scrollback, scroll | y | tap, drag | F06-FOCUS, F06-KEYGEN, R05-SWITCH, R05-CLOSE; qa_touch TT*, GT5-GT8; IM-OVERLAY (instrumented OverlayImeTest: an IME commit while the Settings overlay is open does not reach the shell, and the same commit with it closed does - the guard is only reachable through the pane's InputConnection, so no device row can test it) | local shell is not bash (product); touch scroll absent (product) |
 | SSH/SFTP | connect, browse, quick open, grep, remote edit/save, remote tree, replace | y | - | F11-*, F12-REMOTE-TYPE, R04, R09-REPLACE; no R03 SSH-browse row was ever written (uncovered) <!-- gap: R03 --> | partial; needs the QA server, not the user's VPS |
 | Git (remote) | status, diff, log, blame, stage, commit, pull, push, stash, branch | y | - | status: F13-GIT-LIST (run_f01_f22.sh); log list and the commit it opens: GITCMD-* (gitcmd_rows.sh); stage one hunk, commit row, discard: PANEL-*, PALETTE-*, DISCARD-ROUTE (r11a_hunk_rows.sh); diff pane: GIT-WRAP-* (split_rows.sh). The F13-* citation this row used to carry was wrong: those are the TextMate grammar rows (f13_grammar_rows.sh), so git's coverage was one status row and nothing else | ROW (GITCMD-*), PASS-run (F13-GIT-LIST, PANEL-*/PALETTE-* in r11a_hunk_rows.sh); diff view, blame, branches, pull, push, stash still NONE |
@@ -132,6 +134,7 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - MD-INSERT-TOC: md_link_rows.sh:181, md_link_rows.sh:184
 - MD-LINK-CHECK: md_link_rows.sh:207, md_link_rows.sh:210
 - MD-RENAME-HEADING: md_link_rows.sh:196, md_link_rows.sh:199
+- MULTI-BACKSPACE-CLUSTER: arabic_ime_rows.sh:460, arabic_ime_rows.sh:463
 - PY-FORMAT-ON-SAVE: python_lsp_rows.sh:741, python_lsp_rows.sh:745
 - PY-INSERT-DOCSTRING: python_lsp_rows.sh:706, python_lsp_rows.sh:709, python_lsp_rows.sh:712
 - PY-ORGANIZE-IMPORTS: python_lsp_rows.sh:687, python_lsp_rows.sh:690, python_lsp_rows.sh:693
@@ -175,4 +178,13 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - TV3: qa_touch.sh:477, qa_touch.sh:478, qa_touch.sh:479
 - TV4: qa_touch.sh:495, qa_touch.sh:496
 - TV5: qa_touch.sh:462, qa_touch.sh:463, qa_touch.sh:464
+- SNIPPET-YAML-TOML-JSON: md_snippet_rows.sh:430
+- TABS-NEW-IN-VIEW: run_f01_f22.sh:2506
+- TREE: run_f01_f22.sh:2473, run_f01_f22.sh:2503
+- TT5: qa_touch.sh:747, qa_touch.sh:749, qa_touch.sh:751
+- TV1: qa_touch.sh:437, qa_touch.sh:438, qa_touch.sh:439
+- TV2: qa_touch.sh:460, qa_touch.sh:461, qa_touch.sh:462
+- TV3: qa_touch.sh:467, qa_touch.sh:468, qa_touch.sh:469
+- TV4: qa_touch.sh:485, qa_touch.sh:486
+- TV5: qa_touch.sh:452, qa_touch.sh:453, qa_touch.sh:454
 <!-- END ROW COORDINATES -->

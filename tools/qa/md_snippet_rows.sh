@@ -578,4 +578,35 @@ else
   fi
 fi
 
+# ===== SNIPPET-YAML-TOML-JSON: the three packs that landed on 2026-12-26 (report 2026-12-26-584e5f3.md) =====
+# One row, three files: each pack's prefix plus Ctrl+Space plus Enter must commit the EXPANDED BODY, not the word. The
+# bodies are SnippetEngine's own plain text - "key: value" for yaml's kv, "[table]" for toml's table, "\"key\": value"
+# for json's kv - and none of them is something the identifier completer can produce, which is what makes the row a
+# test of the pack rather than of the popup.
+printf 'marker: yaml\n' > "$OUT/probe.yaml"
+printf 'marker = "toml"\n' > "$OUT/probe.toml"
+printf '{"marker": "json"}\n' > "$OUT/probe.json"
+adb push "$OUT/probe.yaml" /sdcard/Documents/kpproj/probe.yaml >/dev/null
+adb push "$OUT/probe.toml" /sdcard/Documents/kpproj/probe.toml >/dev/null
+adb push "$OUT/probe.json" /sdcard/Documents/kpproj/probe.json >/dev/null
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/probe.yaml >/dev/null 2>&1
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/probe.toml >/dev/null 2>&1
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/probe.json >/dev/null 2>&1
+sleep 2
+YOK=0; TOK=0; JOK=0; YB=''; TB=''; JB=''
+if open_fixture 'probe\.yaml' 'marker: yaml'; then
+  key enter; txt "kv"; sleep 1; ctrl space; sleep 2; key enter; sleep 1; texts snip-yaml >/dev/null
+  YB=$(grep -o 'text="[^"]*key: value[^"]*"' "$OUT/snip-yaml.xml" | head -1); [ -n "$YB" ] && YOK=1
+fi
+if open_fixture 'probe\.toml' 'marker = "toml"'; then
+  key enter; txt "table"; sleep 1; ctrl space; sleep 2; key enter; sleep 1; texts snip-toml >/dev/null
+  TB=$(grep -o 'text="[^"]*\[table\][^"]*"' "$OUT/snip-toml.xml" | head -1); [ -n "$TB" ] && TOK=1
+fi
+if open_fixture 'probe\.json' '"marker": "json"'; then
+  key enter; txt "kv"; sleep 1; ctrl space; sleep 2; key enter; sleep 1; texts snip-json >/dev/null
+  JB=$(grep -o 'text="[^"]*key\\": value[^"]*"' "$OUT/snip-json.xml" | head -1); [ -n "$JB" ] && JOK=1
+fi
+res SNIPPET-YAML-TOML-JSON "the yaml, toml and json packs expand in the editor: yaml kv -> 'key: value' ($YOK), toml table -> '[table]' ($TOK), json kv -> '\"key\": value' ($JOK)" \
+  $([ "$YOK" = 1 ] && [ "$TOK" = 1 ] && [ "$JOK" = 1 ] && echo 1 || echo 0) "snip-yaml.xml snip-toml.xml snip-json.xml; probe.yaml probe.toml probe.json"
+
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
