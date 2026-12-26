@@ -36,7 +36,6 @@ read|completion_ime_rows.sh|TK|accept-py-throttle-window.txt  # completion_ime_r
 read|completion_ime_rows.sh|TPUB|accept-py-throttle-window.txt  # completion_ime_rows.sh:420 -> use at :435
 read|completion_ime_rows.sh|PYT_EV|accept-py-throttle-window.txt  # completion_ime_rows.sh:421 -> use at :426
 read|debug_rows.sh|PL|logcat-full.txt  # debug_rows.sh:282 -> use at :419
-counter|debug_rows.sh|L1|presence|$(grep -c 'ssh: shell open' "$OUT/logcat-ful  # debug_rows.sh:129 -> use at :130
 read|diff_frames.sh|SYSB|rh10-rows.xml  # diff_frames.sh:344 -> use at :359
 read|diff_frames.sh|DJFULL|d10.xml  # diff_frames.sh:426 -> use at :433
 read|fold_mc_rows.sh|K1|ikeys1.xml  # fold_mc_rows.sh:183 -> use at :188
@@ -49,7 +48,6 @@ read|gap_rows.sh|FSLS|fs_ls.txt  # gap_rows.sh:648 -> use at :650
 counter|gap_rows.sh|FSREVH|presence|$(printf '%s' "$FSREVC" | grep -c fsprobe-co  # gap_rows.sh:736 -> use at :771
 read|gate_walk.sh|W5T|dev-gate5.py  # gate_walk.sh:181 -> use at :182
 counter|gate_walk.sh|rc|presence|${rc:-0}  # gate_walk.sh:30 -> use at :31
-counter|lsp_rename_cross_rows.sh|SELN|presence|$(printf '%s\n' $ROWS | grep -c . || true)  # lsp_rename_cross_rows.sh:592 -> use at :593
 counter|lsp_witness_selftest.sh|SABOTAGE|absence|${SABOTAGE:-0}  # lsp_witness_selftest.sh:22 -> use at :29
 read|md_image_rows.sh|NODES_BEFORE|tree_before.xml  # md_image_rows.sh:142 -> use at :181
 read|md_image_rows.sh|NODES_AFTER|tree_after.xml  # md_image_rows.sh:146 -> use at :181
@@ -84,7 +82,6 @@ read|r12_kotlin_rows.sh|PROBESCR|f12-probe.xml  # r12_kotlin_rows.sh:164 -> use 
 read|r12_kotlin_rows.sh|AOUT|logcat-full.txt  # r12_kotlin_rows.sh:224 -> use at :269
 read|r12_rows.sh|PREL|post1.xml  # r12_rows.sh:125 -> use at :137
 counter|r12_rows.sh|R_CALL|presence|$(grep -c 'sum2(3)' /home/qa/c.ts 2>/dev/nul  # r12_rows.sh:334 -> use at :335
-counter|r12_rows.sh|F1|presence|$(grep -cE '^ +return 1' /home/qa/f.ts 2>/de  # r12_rows.sh:380 -> use at :381
 read|r15a_rows.sh|S327PKG|s327.xml  # r15a_rows.sh:153 -> use at :155
 read|r16_rows.sh|QP_SETTLE|logcat-full.txt  # r16_rows.sh:210 -> use at :241
 read|restore_enc_rows.sh|ENC16P2|r16bpost.xml  # restore_enc_rows.sh:555 -> use at :563
@@ -104,16 +101,13 @@ read|run_f01_f22.sh|opened|saf-open-opened.txt  # run_f01_f22.sh:1499 -> use at 
 read|run_f01_f22.sh|T|s58.xml  # run_f01_f22.sh:1582 -> use at :993
 read|run_f01_f22.sh|Q|s58b.xml  # run_f01_f22.sh:1590 -> use at :1592
 read|run_f01_f22.sh|OSYM|s91cpre.xml  # run_f01_f22.sh:1950 -> use at :1956
-read|run_f01_f22.sh|SC_LINE|logcat-full.txt  # run_f01_f22.sh:2022 -> use at :2032
 read|run_f01_f22.sh|FBAR|s92e.xml  # run_f01_f22.sh:2060 -> use at :2072
-read|run_f01_f22.sh|RFCH|logcat-full.txt  # run_f01_f22.sh:2130 -> use at :2142
 read|run_f01_f22.sh|TRACES|anr  # run_f01_f22.sh:2499 -> use at :2532
 read|run_f01_f22.sh|MCR|monkey.txt  # run_f01_f22.sh:2509 -> use at :2534
 read|run_f01_f22.sh|ANRWC|logcat-seed-clean.txt  # run_f01_f22.sh:2568 -> use at :2712
 read|run_f01_f22.sh|TRSC|anr-clean  # run_f01_f22.sh:2571 -> use at :2712
 read|run_f01_f22.sh|ANRWS|logcat-seed.txt  # run_f01_f22.sh:2698 -> use at :2712
 read|run_f01_f22.sh|TRS|anr-seed  # run_f01_f22.sh:2701 -> use at :2712
-counter|run_f01_f22.sh|FBF|presence|$(printf '%s' "$FBC" | grep -cE '^[0-9]+/[0-  # run_f01_f22.sh:2076 -> use at :2077
 read|subfolder_restart_dirty.sh|CHILD_CUR_TEXT|dirty-parent-rows.txt  # subfolder_restart_dirty.sh:360 -> use at :420
 read|subfolder_restart_dirty.sh|LAYOUT_N|logcat-full.txt  # subfolder_restart_dirty.sh:406 -> use at :420
 read|subfolder_restart_dirty.sh|LAYOUT_LAST|logcat-full.txt  # subfolder_restart_dirty.sh:407 -> use at :420
@@ -132,4 +126,3 @@ read|term_run_local_rows.sh|PICKLOG|logcat-full.txt  # term_run_local_rows.sh:14
 read|ts_rows.sh|ALOG|logcat-full.txt  # ts_rows.sh:155 -> use at :167
 read|ts_rows.sh|BLOG|logcat-full.txt  # ts_rows.sh:180 -> use at :202
 read|ux1_rows.sh|UX1_MB|logcat-full.txt  # ux1_rows.sh:132 -> use at :147
-counter|ux1_rows.sh|UX1_N|presence|$(printf '%s\n' "$UX1_MB" | grep -c '^menu-b  # ux1_rows.sh:133 -> use at :146
