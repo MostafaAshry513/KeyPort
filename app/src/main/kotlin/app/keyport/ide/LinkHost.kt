@@ -299,6 +299,8 @@ class LinkHost(
     }
 
     /** Project mode: about three times a second, draw the host window, JPEG it off the UI thread, send only when it changed. */
+    private val imageFailLogged = HashSet<String>()
+
     private fun pollImage() {
         if (!running) return
         ui.postDelayed({
@@ -321,7 +323,12 @@ class LinkHost(
                                 send.execute { runCatching { sec.writeFrame(LinkProtocol.T_IMAGE, bytes) }.onFailure { dropClient(c) } }
                             }
                         }
-                    } catch (_: Throwable) { }
+                    } catch (t: Throwable) {
+                        // A DROPPED FRAME LEAVES THE LAST ONE ON THE GUEST'S SCREEN, so a relay that fails every frame
+                        // looks exactly like a host that stopped drawing. One line per distinct cause, not per frame.
+                        val key = t.javaClass.simpleName + ": " + t.message
+                        if (imageFailLogged.add(key)) android.util.Log.w("KeyPort", "link.image relay failed " + key, t)
+                    }
                 }
             }
             pollImage()

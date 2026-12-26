@@ -4764,6 +4764,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
 
     /** Python signature help: shows the function signature in a bar while the cursor is inside call parentheses. */
     private var hlSeq = 0
+    private val hlFailLogged = HashSet<String>()
 
     /**
      * Where else the identifier under the caret appears in this document, from textDocument/documentHighlight.
@@ -4794,7 +4795,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     val ranges = kotlinx.coroutines.runBlocking { LspFeatures(c.asRpc(), 8_000).documentHighlights(lspUri(doc), line, col) }
                     logSaid("highlight.ranges", "ranges=" + ranges.size + " word=" + word)
                     runOnUiThread { if (seq == hlSeq) { ed.highlightRanges = ranges; ed.postInvalidate() } }
-                } catch (_: Throwable) { }
+                } catch (t: Throwable) {
+                    // THE OLD RANGES STAY PAINTED WHEN THIS FAILS. The marks then sit on a word the buffer has moved past,
+                    // which reads as "this name is still here" - a wrong mark is worse than no mark. One line per uri, so
+                    // a server that is down costs one line rather than one per caret move.
+                    if (hlFailLogged.add(lspUri(doc))) android.util.Log.e("KeyPort", "lsp.highlight failed uri=" + lspUri(doc) + " word=" + word + " msg=" + t.message, t)
+                }
             }.start()
         }, 350)
     }
