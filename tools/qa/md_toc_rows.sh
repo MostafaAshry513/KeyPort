@@ -24,8 +24,12 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # other row drivers establish; a fixture that never opened is NO-SIGNAL by name rather than a verdict about the feature.
 
 # --- the decisions, at file scope so helper_defs_check can see them ------------------------------------------------
-toc_ok() { # links(2) repeated_anchor(1/0) single_open_marker(1/0) said_done(n)
-  [ "$1" -ge 2 ] && [ "$2" = 1 ] && [ "$3" = 1 ] && [ "$4" -ge 1 ]
+# THE FIXTURE HAS FOUR HEADINGS (Title, Notes, Other, Notes), so a correct contents list has exactly four link lines.
+# `>= 2` would have passed a build that wrote two links for four headings, which is the shape of a list that dropped half
+# the document; the count is pinned instead, and the evidence names the expected number so a red is readable.
+TOC_LINKS=4
+toc_ok() { # links(n) repeated_anchor(1/0) single_open_marker(1/0) said_done(n)
+  [ "$1" -eq "$TOC_LINKS" ] && [ "$2" = 1 ] && [ "$3" = 1 ] && [ "$4" -ge 1 ]
 }
 toc_refused_ok() { # block_absent(1/0) headings_kept(1/0) said_none(n)
   [ "$1" = 1 ] && [ "$2" = 1 ] && [ "$3" -ge 1 ]
@@ -36,10 +40,11 @@ expect() { # label want got
 SELF_TEST_FAILED=0
 
 if [ "${1:-}" = "--self-test" ]; then
-  expect 'two links, the repeat numbered, one marker, the said line'  1 "$(toc_ok 2 1 1 1 && echo 1 || echo 0)"
-  expect 'the repeat not numbered: two dead links'                    0 "$(toc_ok 2 0 1 1 && echo 1 || echo 0)"
-  expect 'two opening markers: the block was stacked'                 0 "$(toc_ok 2 1 2 1 && echo 1 || echo 0)"
-  expect 'nothing said on the channel'                                0 "$(toc_ok 2 1 1 0 && echo 1 || echo 0)"
+  expect 'four links, the repeat numbered, one marker, the said line' 1 "$(toc_ok 4 1 1 1 && echo 1 || echo 0)"
+  expect 'half the headings linked: two links for four'               0 "$(toc_ok 2 1 1 1 && echo 1 || echo 0)"
+  expect 'the repeat not numbered: a dead link'                       0 "$(toc_ok 4 0 1 1 && echo 1 || echo 0)"
+  expect 'two opening markers: the block was stacked'                 0 "$(toc_ok 4 1 2 1 && echo 1 || echo 0)"
+  expect 'nothing said on the channel'                                0 "$(toc_ok 4 1 1 0 && echo 1 || echo 0)"
   expect 'a refusal with the bytes held and the reason said'          1 "$(toc_refused_ok 1 1 1 && echo 1 || echo 0)"
   expect 'a refusal that wrote a block anyway'                        0 "$(toc_refused_ok 0 1 1 && echo 1 || echo 0)"
   expect 'a refusal that ate the heading'                             0 "$(toc_refused_ok 1 0 1 && echo 1 || echo 0)"
@@ -138,7 +143,11 @@ else
     NOSIG=""
     if ! count_read "$OUT/toc_many.md.pulled" '^- \['; then NOSIG="links: $LC_WHY"; LINKS=0; else LINKS=$LC_N; fi
     if ! count_read "$OUT/toc_many.md.pulled" '^- \[Notes\](#notes-1)$'; then NOSIG="${NOSIG:+$NOSIG; }numbered repeat: $LC_WHY"; REPEAT=0; else REPEAT=$LC_N; fi
-    if ! count_read "$OUT/toc_many.md.pulled" '<!-- toc -->'; then NOSIG="${NOSIG:+$NOSIG; }marker: $LC_WHY"; MARKERS=0; else MARKERS=$LC_N; fi
+    # THE COUNT IS OF OPENING MARKERS ONLY, AND THAT IS WHAT MAKES IT "ONE BLOCK". The block this command writes is
+    # `<!-- toc -->` ... `<!-- /toc -->`, and the closing text differs from the opening one, so a document holding one
+    # contents list matches `<!-- toc -->` exactly once. If the two markers ever shared a spelling this count would be
+    # counting markers rather than blocks, and the verdict below would be reading 2 for a correct document.
+    if ! count_read "$OUT/toc_many.md.pulled" '<!-- toc -->'; then NOSIG="${NOSIG:+$NOSIG; }opening marker: $LC_WHY"; MARKERS=0; else MARKERS=$LC_N; fi
     if ! logcount_capture 'mdtoc.done' "$MARK"; then NOSIG="${NOSIG:+$NOSIG; }log: $LC_WHY"; DONE=0; else DONE=$LC_N; fi
     if [ -n "$NOSIG" ]; then
       resn MD-TOC "a document with several headings gets the block, with the preview's anchors, and a second press updates it" "a read failed ($NOSIG), so there is no reading to judge"
@@ -147,7 +156,7 @@ else
       # the command stacked a second contents list under the first, which the first press alone cannot tell apart.
       res MD-TOC "a document with several headings gets the block, with the preview's anchors, and a second press updates it: $LINKS link line(s), the second 'Notes' linked as #notes-1 ($REPEAT), exactly one opening marker after two presses ($MARKERS), and the said channel carries the update since the mark ($DONE)" \
         "$(toc_ok "$LINKS" "$([ "$REPEAT" -ge 1 ] && echo 1 || echo 0)" "$([ "$MARKERS" -eq 1 ] && echo 1 || echo 0)" "$DONE" && echo 1 || echo 0)" \
-        "see toc.png; pulled bytes: link lines $LINKS, #notes-1 count $REPEAT, opening markers $MARKERS; logcount_capture mdtoc.done from mark $MARK = $DONE"
+        "see toc.png; pulled bytes: link lines $LINKS (expected $TOC_LINKS, one per heading in the fixture), #notes-1 count $REPEAT, opening markers $MARKERS (closing marker is <!-- /toc -->, a different spelling, so this counts blocks and not markers); logcount_capture mdtoc.done from mark $MARK = $DONE"
     fi
   fi
 fi
