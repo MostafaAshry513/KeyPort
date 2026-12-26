@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 684 carry a guard, 288 derived, 396 proximity (58%), and 20 of the proximity rows name the default the row does read. Of the derived rows, 48 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2099 rows below, 1702 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 383 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2099 rows below, 1743 name a step, 7 say ambiguous with the rows that name the id and no step, 7 say CONFLICT, and 342 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1136,23 +1136,23 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-LINK-PICKER | md_link_rows.sh | 113 | asserting | - | REFUSED | F16 |
 | MD-LINK-UNSUPPORTED | md_link_rows.sh | 121 | manual | - | REFUSED (proximity) | F16 |
 | MD-LINK-UNSUPPORTED | md_link_rows.sh | 148 | asserting | - | - | F16 |
-| MD-LINKCHECK | md_linkcheck_rows.sh | 158 | manual | - | - | - |
-| MD-LINKCHECK | md_linkcheck_rows.sh | 163 | manual | - | - | - |
-| MD-LINKCHECK | md_linkcheck_rows.sh | 174 | manual | - | - | - |
-| MD-LINKCHECK | md_linkcheck_rows.sh | 177 | asserting | - | - | - |
-| MD-LINKCHECK-CTL | md_linkcheck_rows.sh | 187 | manual | - | - | - |
-| MD-LINKCHECK-CTL | md_linkcheck_rows.sh | 193 | manual | - | - | - |
-| MD-LINKCHECK-CTL | md_linkcheck_rows.sh | 196 | control | - | - | - |
-| MD-RENAME | md_rename_rows.sh | 138 | manual | - | - | - |
-| MD-RENAME | md_rename_rows.sh | 156 | manual | - | - | - |
-| MD-RENAME | md_rename_rows.sh | 158 | manual | - | - | - |
-| MD-RENAME | md_rename_rows.sh | 164 | manual | - | - | - |
-| MD-RENAME | md_rename_rows.sh | 173 | manual | - | - | - |
-| MD-RENAME | md_rename_rows.sh | 175 | asserting | - | - | - |
-| MD-RENAME-CTL | md_rename_rows.sh | 187 | manual | - | - | - |
-| MD-RENAME-CTL | md_rename_rows.sh | 193 | manual | - | - | - |
-| MD-RENAME-CTL | md_rename_rows.sh | 218 | manual | - | - | - |
-| MD-RENAME-CTL | md_rename_rows.sh | 220 | control | - | - | - |
+| MD-LINKCHECK | md_linkcheck_rows.sh | 158 | manual | - | - | F16 |
+| MD-LINKCHECK | md_linkcheck_rows.sh | 163 | manual | - | - | F16 |
+| MD-LINKCHECK | md_linkcheck_rows.sh | 174 | manual | - | - | F16 |
+| MD-LINKCHECK | md_linkcheck_rows.sh | 177 | asserting | - | - | F16 |
+| MD-LINKCHECK-CTL | md_linkcheck_rows.sh | 187 | manual | - | - | F16 |
+| MD-LINKCHECK-CTL | md_linkcheck_rows.sh | 193 | manual | - | - | F16 |
+| MD-LINKCHECK-CTL | md_linkcheck_rows.sh | 196 | control | - | - | F16 |
+| MD-RENAME | md_rename_rows.sh | 138 | manual | - | - | F16 |
+| MD-RENAME | md_rename_rows.sh | 156 | manual | - | - | F16 |
+| MD-RENAME | md_rename_rows.sh | 158 | manual | - | - | F16 |
+| MD-RENAME | md_rename_rows.sh | 164 | manual | - | - | F16 |
+| MD-RENAME | md_rename_rows.sh | 173 | manual | - | - | F16 |
+| MD-RENAME | md_rename_rows.sh | 175 | asserting | - | - | F16 |
+| MD-RENAME-CTL | md_rename_rows.sh | 187 | manual | - | - | F16 |
+| MD-RENAME-CTL | md_rename_rows.sh | 193 | manual | - | - | F16 |
+| MD-RENAME-CTL | md_rename_rows.sh | 218 | manual | - | - | F16 |
+| MD-RENAME-CTL | md_rename_rows.sh | 220 | control | - | - | F16 |
 | MD-SNIPPET-CONTROL | md_snippet_rows.sh | 273 | asserting | - | - | F15 |
 | MD-SNIPPET-CONTROL | md_snippet_rows.sh | 279 | asserting | - | - | F15 |
 | MD-SNIPPET-CONTROL | md_snippet_rows.sh | 282 | manual | - | - | F15 |
@@ -1203,14 +1203,14 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-TASK-TICK | md_task_rows.sh | 234 | asserting | - | - | F16 |
 | MD-TASK-TICK-PANE | md_task_rows.sh | 222 | manual | - | - | F16 |
 | MD-TASK-TICK-PANE | md_task_rows.sh | 224 | asserting | - | - | F16 |
-| MD-TOC | md_toc_rows.sh | 153 | manual | - | - | - |
-| MD-TOC | md_toc_rows.sh | 159 | manual | - | - | - |
-| MD-TOC | md_toc_rows.sh | 176 | manual | - | - | - |
-| MD-TOC | md_toc_rows.sh | 184 | asserting | - | - | - |
-| MD-TOC-CTL | md_toc_rows.sh | 128 | manual | - | - | - |
-| MD-TOC-CTL | md_toc_rows.sh | 133 | manual | - | - | - |
-| MD-TOC-CTL | md_toc_rows.sh | 140 | manual | - | - | - |
-| MD-TOC-CTL | md_toc_rows.sh | 142 | control | - | - | - |
+| MD-TOC | md_toc_rows.sh | 153 | manual | - | - | F16 |
+| MD-TOC | md_toc_rows.sh | 159 | manual | - | - | F16 |
+| MD-TOC | md_toc_rows.sh | 176 | manual | - | - | F16 |
+| MD-TOC | md_toc_rows.sh | 184 | asserting | - | - | F16 |
+| MD-TOC-CTL | md_toc_rows.sh | 128 | manual | - | - | F16 |
+| MD-TOC-CTL | md_toc_rows.sh | 133 | manual | - | - | F16 |
+| MD-TOC-CTL | md_toc_rows.sh | 140 | manual | - | - | F16 |
+| MD-TOC-CTL | md_toc_rows.sh | 142 | control | - | - | F16 |
 | NAV1 | qa_touch.sh | 971 | manual | - | P2 | - |
 | NAV1 | qa_touch.sh | 973 | asserting | - | P3 | - |
 | NAV2 | qa_touch.sh | 1004 | asserting | - | - | - |
@@ -1347,22 +1347,22 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PTY8 | pty_rows.sh | 363 | manual | - | - | F06 |
 | PTY8 | pty_rows.sh | 365 | manual | - | - | F06 |
 | PTY9 | pty_rows.sh | 371 | asserting | - | - | F06 |
-| PY-DOCSTRING | python_tools_rows.sh | 262 | manual | - | REASON (proximity) | - |
-| PY-DOCSTRING | python_tools_rows.sh | 268 | manual | - | REASON (proximity) | - |
-| PY-DOCSTRING | python_tools_rows.sh | 278 | manual | - | - | - |
-| PY-DOCSTRING | python_tools_rows.sh | 282 | asserting | - | - | - |
-| PY-DOCSTRING-CTL | python_tools_rows.sh | 217 | manual | - | - | - |
-| PY-DOCSTRING-CTL | python_tools_rows.sh | 223 | manual | - | - | - |
-| PY-DOCSTRING-CTL | python_tools_rows.sh | 249 | manual | - | - | - |
-| PY-DOCSTRING-CTL | python_tools_rows.sh | 251 | control | - | - | - |
-| PY-FORMAT-SAVE | python_tools_rows.sh | 181 | manual | - | - | - |
-| PY-FORMAT-SAVE | python_tools_rows.sh | 185 | manual | - | - | - |
-| PY-FORMAT-SAVE | python_tools_rows.sh | 192 | manual | - | - | - |
-| PY-FORMAT-SAVE | python_tools_rows.sh | 206 | asserting | - | - | - |
-| PY-FORMAT-SAVE-CTL | python_tools_rows.sh | 156 | manual | - | - | - |
-| PY-FORMAT-SAVE-CTL | python_tools_rows.sh | 160 | manual | - | - | - |
-| PY-FORMAT-SAVE-CTL | python_tools_rows.sh | 167 | manual | - | - | - |
-| PY-FORMAT-SAVE-CTL | python_tools_rows.sh | 169 | control | - | - | - |
+| PY-DOCSTRING | python_tools_rows.sh | 262 | manual | - | REASON (proximity) | F05 |
+| PY-DOCSTRING | python_tools_rows.sh | 268 | manual | - | REASON (proximity) | F05 |
+| PY-DOCSTRING | python_tools_rows.sh | 278 | manual | - | - | F05 |
+| PY-DOCSTRING | python_tools_rows.sh | 282 | asserting | - | - | F05 |
+| PY-DOCSTRING-CTL | python_tools_rows.sh | 217 | manual | - | - | F05 |
+| PY-DOCSTRING-CTL | python_tools_rows.sh | 223 | manual | - | - | F05 |
+| PY-DOCSTRING-CTL | python_tools_rows.sh | 249 | manual | - | - | F05 |
+| PY-DOCSTRING-CTL | python_tools_rows.sh | 251 | control | - | - | F05 |
+| PY-FORMAT-SAVE | python_tools_rows.sh | 181 | manual | - | - | F19 |
+| PY-FORMAT-SAVE | python_tools_rows.sh | 185 | manual | - | - | F19 |
+| PY-FORMAT-SAVE | python_tools_rows.sh | 192 | manual | - | - | F19 |
+| PY-FORMAT-SAVE | python_tools_rows.sh | 206 | asserting | - | - | F19 |
+| PY-FORMAT-SAVE-CTL | python_tools_rows.sh | 156 | manual | - | - | F19 |
+| PY-FORMAT-SAVE-CTL | python_tools_rows.sh | 160 | manual | - | - | F19 |
+| PY-FORMAT-SAVE-CTL | python_tools_rows.sh | 167 | manual | - | - | F19 |
+| PY-FORMAT-SAVE-CTL | python_tools_rows.sh | 169 | control | - | - | F19 |
 | PY0 | python_lsp_rows.sh | 474 | asserting | - | - | - |
 | PY1 | python_lsp_rows.sh | 483 | asserting | - | - | - |
 | PY2 | python_lsp_rows.sh | 500 | asserting | - | - | - |

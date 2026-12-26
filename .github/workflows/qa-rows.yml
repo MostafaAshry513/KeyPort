@@ -139,16 +139,16 @@ jobs:
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
       # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (r06_focus_rows)
         if: always()
         run: python3 tools/qa/row_gate.py --job r06 r06-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (r06_focus_rows)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/r06_focus_rows.sh --results r06-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (r06_focus_rows)
         if: always()
         run: |
           f=r06-out/results.md
@@ -300,7 +300,7 @@ jobs:
       # one per id it declares - went green here while the aggregate redded the same ledger. That is the hole qa-multi's
       # row gate closed on 2026-12-22 (0 data rows, 0 PASS rows); this is the same gate in the other workflow, and a fix
       # that only covers one of the two files is a fix that depends on which workflow a run happens to use.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (term_probe_rows)
         if: always()
         run: |
           f=termprobe-out/results.md
@@ -323,7 +323,7 @@ jobs:
           fi
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (term_probe_rows)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/term_probe_rows.sh --results termprobe-out/results.md
 
@@ -353,7 +353,7 @@ jobs:
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/term_band_rows.sh --results termband-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (term_probe_rows)
         if: always()
         run: |
           f=termprobe-out/results.md
@@ -513,16 +513,16 @@ jobs:
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
       # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (ux2_rows)
         if: always()
         run: python3 tools/qa/row_gate.py --job ux2 ux2-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (ux2_rows)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/ux2_rows.sh --results ux2-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (ux2_rows)
         if: always()
         run: |
           f=ux2-out/results.md
@@ -691,16 +691,16 @@ jobs:
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
       # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (r12_rows)
         if: always()
         run: python3 tools/qa/row_gate.py --job r12 r12-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (r12_rows)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/r12_rows.sh --results r12-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (r12_rows)
         if: always()
         run: |
           f=r12-out/results.md
@@ -880,16 +880,16 @@ jobs:
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
       # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (ts_settings_popup)
         if: always()
         run: python3 tools/qa/row_gate.py --job tss tss-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (ts_settings_popup)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/ts_settings_popup.sh --results tss-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (ts_settings_popup)
         if: always()
         run: |
           f=tss-out/results.md
@@ -1029,16 +1029,16 @@ jobs:
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
       # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (breadcrumb_rows)
         if: always()
         run: python3 tools/qa/row_gate.py --job breadcrumb breadcrumb-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (breadcrumb_rows)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/breadcrumb_rows.sh --results breadcrumb-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (breadcrumb_rows)
         if: always()
         run: |
           f=breadcrumb-out/results.md
@@ -1176,14 +1176,14 @@ jobs:
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
       # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (python_lsp_rows)
         if: always()
         run: python3 tools/qa/row_gate.py --job pythonlsp py-out/results.md
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (python_lsp_rows)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/python_lsp_rows.sh --results py-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (python_lsp_rows)
         if: always()
         run: |
           f=py-out/results.md
@@ -1319,14 +1319,14 @@ jobs:
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
       # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (rotate_rows)
         if: always()
         run: python3 tools/qa/row_gate.py --job rotate rotate-out/results.md
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (rotate_rows)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/rotate_rows.sh --results rotate-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (rotate_rows)
         if: always()
         run: |
           f=rotate-out/results.md
@@ -1503,14 +1503,14 @@ jobs:
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
       # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (run_f01_f22)
         if: always()
         run: python3 tools/qa/row_gate.py --job f01 f01-out/results.md
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (run_f01_f22)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/run_f01_f22.sh --results f01-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (run_f01_f22)
         if: always()
         run: |
           f=f01-out/results.md
@@ -1648,14 +1648,14 @@ jobs:
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
       # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (folder_open_rows)
         if: always()
         run: python3 tools/qa/row_gate.py --job folderopen fo-out/results.md
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (folder_open_rows)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/folder_open_rows.sh --results fo-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (folder_open_rows)
         if: always()
         run: |
           f=fo-out/results.md
@@ -1797,16 +1797,16 @@ jobs:
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
       # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (f16_preview_rows)
         if: always()
         run: python3 tools/qa/row_gate.py --job f16 f16-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (f16_preview_rows)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/f16_preview_rows.sh --results f16-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (f16_preview_rows)
         if: always()
         run: |
           f=f16-out/results.md
@@ -1944,16 +1944,16 @@ jobs:
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
       # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (indent_sel_rows)
         if: always()
         run: python3 tools/qa/row_gate.py --job indentsel indentsel-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (indent_sel_rows)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/indent_sel_rows.sh --results indentsel-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (indent_sel_rows)
         if: always()
         run: |
           f=indentsel-out/results.md
@@ -2091,16 +2091,16 @@ jobs:
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
       # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (save_all_rows)
         if: always()
         run: python3 tools/qa/row_gate.py --job saveall saveall-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (save_all_rows)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/save_all_rows.sh --results saveall-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (save_all_rows)
         if: always()
         run: |
           f=saveall-out/results.md
@@ -2235,16 +2235,16 @@ jobs:
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
       # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (close_tabs_rows)
         if: always()
         run: python3 tools/qa/row_gate.py --job closeall closeall-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (close_tabs_rows)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/close_tabs_rows.sh --results closeall-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (close_tabs_rows)
         if: always()
         run: |
           f=closeall-out/results.md
@@ -2379,16 +2379,16 @@ jobs:
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
       # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (term_zoom_rows)
         if: always()
         run: python3 tools/qa/row_gate.py --job termzoom termzoom-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (term_zoom_rows)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/term_zoom_rows.sh --results termzoom-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (term_zoom_rows)
         if: always()
         run: |
           f=termzoom-out/results.md
@@ -2529,16 +2529,16 @@ jobs:
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
       # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (md_image_rows)
         if: always()
         run: python3 tools/qa/row_gate.py --job mdimage mdimage-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (md_image_rows)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/md_image_rows.sh --results mdimage-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (md_image_rows)
         if: always()
         run: |
           f=mdimage-out/results.md
@@ -2678,16 +2678,16 @@ jobs:
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
       # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (md_link_rows)
         if: always()
         run: python3 tools/qa/row_gate.py --job mdlink mdlink-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (md_link_rows)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/md_link_rows.sh --results mdlink-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (md_link_rows)
         if: always()
         run: |
           f=mdlink-out/results.md
@@ -2828,16 +2828,16 @@ jobs:
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
       # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (md_task_rows)
         if: always()
         run: python3 tools/qa/row_gate.py --job mdtask mdtask-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (md_task_rows)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/md_task_rows.sh --results mdtask-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (md_task_rows)
         if: always()
         run: |
           f=mdtask-out/results.md
@@ -2977,16 +2977,16 @@ jobs:
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
       # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (md_ident_complete_rows)
         if: always()
         run: python3 tools/qa/row_gate.py --job identcomp identcomp-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (md_ident_complete_rows)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/md_ident_complete_rows.sh --results identcomp-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (md_ident_complete_rows)
         if: always()
         run: |
           f=identcomp-out/results.md
@@ -3125,14 +3125,14 @@ jobs:
           script: bash tools/qa/files_tree_arrives_rows.sh apk/app-debug.apk ftarrive-out
       # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE: these scripts exit 0 on a FAIL row by design, so without
       # this step the ledger could carry FAIL rows while the job called itself success.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (files_tree_arrives_rows.sh)
         if: always()
         run: python3 tools/qa/row_gate.py --job ftarrive ftarrive-out/results.md
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (files_tree_arrives_rows.sh)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/files_tree_arrives_rows.sh --results ftarrive-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (files_tree_arrives_rows.sh)
         if: always()
         run: |
           f=ftarrive-out/results.md
@@ -3159,14 +3159,14 @@ jobs:
           script: bash tools/qa/md_linkcheck_rows.sh apk/app-debug.apk mdlink-out
       # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE: these scripts exit 0 on a FAIL row by design, so without
       # this step the ledger could carry FAIL rows while the job called itself success.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (md_linkcheck_rows.sh)
         if: always()
         run: python3 tools/qa/row_gate.py --job mdlink mdlink-out/results.md
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (md_linkcheck_rows.sh)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/md_linkcheck_rows.sh --results mdlink-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (md_linkcheck_rows.sh)
         if: always()
         run: |
           f=mdlink-out/results.md
@@ -3193,14 +3193,14 @@ jobs:
           script: bash tools/qa/md_rename_rows.sh apk/app-debug.apk mdrename-out
       # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE: these scripts exit 0 on a FAIL row by design, so without
       # this step the ledger could carry FAIL rows while the job called itself success.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (md_rename_rows.sh)
         if: always()
         run: python3 tools/qa/row_gate.py --job mdrename mdrename-out/results.md
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (md_rename_rows.sh)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/md_rename_rows.sh --results mdrename-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (md_rename_rows.sh)
         if: always()
         run: |
           f=mdrename-out/results.md
@@ -3227,14 +3227,14 @@ jobs:
           script: bash tools/qa/md_toc_rows.sh apk/app-debug.apk mdtoc-out
       # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE: these scripts exit 0 on a FAIL row by design, so without
       # this step the ledger could carry FAIL rows while the job called itself success.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (md_toc_rows.sh)
         if: always()
         run: python3 tools/qa/row_gate.py --job mdtoc mdtoc-out/results.md
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (md_toc_rows.sh)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/md_toc_rows.sh --results mdtoc-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (md_toc_rows.sh)
         if: always()
         run: |
           f=mdtoc-out/results.md
@@ -3261,14 +3261,14 @@ jobs:
           script: bash tools/qa/python_tools_rows.sh apk/app-debug.apk pytools-out
       # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE: these scripts exit 0 on a FAIL row by design, so without
       # this step the ledger could carry FAIL rows while the job called itself success.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (python_tools_rows.sh)
         if: always()
         run: python3 tools/qa/row_gate.py --job pytools pytools-out/results.md
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (python_tools_rows.sh)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/python_tools_rows.sh --results pytools-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (python_tools_rows.sh)
         if: always()
         run: |
           f=pytools-out/results.md
@@ -3297,16 +3297,16 @@ jobs:
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
       # so the two workflows measure by the same rule and a red row reaches the run whichever one a dispatch used.
-      - name: The row gate - something was measured, and none of it failed
+      - name: The row gate - something was measured, and none of it failed (md_snippet_rows)
         if: always()
         run: python3 tools/qa/row_gate.py --job mdsnippet mdsnippet-out/results.md
       # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
       # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
-      - name: The population - every declared row has a row
+      - name: The population - every declared row has a row (md_snippet_rows)
         if: always()
         run: python3 tools/qa/row_population_check.py --index --script tools/qa/md_snippet_rows.sh --results mdsnippet-out/results.md
 
-      - name: Anchor the results to the tested build
+      - name: Anchor the results to the tested build (md_snippet_rows)
         if: always()
         run: |
           f=mdsnippet-out/results.md
