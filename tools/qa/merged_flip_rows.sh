@@ -175,8 +175,33 @@ adot()  { adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input k
 # frame leaves a buffer the row then judges as if a dot had been typed - every row here is about what a dot offers. trig
 # takes a dump after the keystrokes and answers whether the characters are on the screen; a row that cannot see them
 # abstains instead of judging a key against a document that never received one.
-trig() { # dump name, the text the trigger must have left (an ERE, quoted into the dump's own attribute)
-  texts "$1" >/dev/null 2>&1 && grep -q "text=\"$2" "$OUT/$1.xml" 2>/dev/null
+# THE TRIGGER IS TYPED AT EOF, SO "ENDS WITH" IS THE CLAIM THE ROW IS MAKING - and the editor's text is ONE attribute.
+# sora-editor's view puts the whole buffer into its node's text (sora-editor/src/main/java/io/github/rosemoe/sora/widget/
+# CodeEditor.java:4716-4721, info.setText(getText().toStringBuilder())), and the app labels the view "Code editor"
+# (MainActivity.kt:1176, :2270). The reader here used to be `grep "text=\"$2"`, which is anchored at the START of that
+# attribute: it could only ever match a document whose FIRST characters are the trigger. These rows do Ctrl+End, Enter,
+# then A., so the trigger sits at the END of a buffer that has content above it, and the check abstained on every run -
+# naming a fact that was not true. Three rows asked that way (ACCEPT-ESC-FLIP, ACCEPT-TAB-FLIP, ACCEPT-POPUP-ITEMS-FLIP),
+# and none of them has ever measured the popup they exist for. The walk below is the one arabic_ime_rows.sh:59 already
+# uses to read the editor's own text; the claim is the suffix, because the suffix is where the keystrokes put it.
+trig() { # dump name, the text the trigger must have left at the END of the buffer (an ERE)
+  texts "$1" >/dev/null 2>&1 || return 1
+  python3 - "$OUT/$1.xml" "$2" <<'PYT'
+import sys, re, html
+x = open(sys.argv[1], errors='ignore').read()
+NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
+for m in re.finditer(NODE, x):
+    n = m.group(0)
+    if 'CodeEditor' not in n:
+        continue
+    t = re.search(' text="([^"]*)"', n)
+    buf = html.unescape(t.group(1)) if t else ''
+    # A DUMP WITH NO EDITOR NODE IS NOT AN EMPTY BUFFER: it is a screen this row cannot ask, so it abstains.
+    if not t:
+        raise SystemExit(1)
+    raise SystemExit(0 if re.search(sys.argv[2] + r'\Z', buf.rstrip('\n')) else 1)
+raise SystemExit(1)   # no CodeEditor node on this screen
+PYT
 }
 
 # THE STATE THE FEATURE TEXT USED TO CLAIM WITHOUT READING. Every accept row below opens with "IME up, EOF, A.", and until
@@ -256,7 +281,7 @@ if [ -z "$DOC1" ]; then
 mfp_pre
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot escflip-before; LB=$(stlnr efb)
 mfp_post 29 56
-TRIG1=""; trig escflip-before 'A\.' || TRIG1="the trigger never reached the buffer: no node on the screen carries 'A.' after Shift+A and the period (escflip-before.xml) - $(mfp_why), so this row would have judged a key against a document that never received one; "
+TRIG1=""; trig escflip-before 'A\.' || TRIG1="the trigger never reached the buffer: the editor's own node text does not end with 'A.' after Shift+A and the period, and a screen with no editor node on it is not an empty buffer (escflip-before.xml) - $(mfp_why), so this row would have judged a key against a document that never received one; "
 adb shell input keyevent 111; sleep 1; shot escflip-mid; SM=$(status efm)
 adb shell input keyevent 66; sleep 1.2; shot escflip-after; LA=$(status efa)
 fi
@@ -273,7 +298,7 @@ if [ -z "$DOC2" ]; then
 mfp_pre
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; key z; key z; sleep 3; shot tabflip-before; LB=$(stlnr tfb)
 mfp_post 29 56 54
-TRIG2=""; trig tabflip-before 'A\.zz' || TRIG2="the trigger never reached the buffer: no node on the screen carries 'A.zz' after the keystrokes (tabflip-before.xml) - $(mfp_why), so the Tab this row sends would land on a document with no prefix to reject; "
+TRIG2=""; trig tabflip-before 'A\.zz' || TRIG2="the trigger never reached the buffer: the editor's own node text does not end with 'A.zz' after the keystrokes (tabflip-before.xml) - $(mfp_why), so the Tab this row sends would land on a document with no prefix to reject; "
 adb shell input keyevent 61; sleep 1.2; shot tabflip-after; LA=$(status tfa)
 fi
 if [ -n "$MFWHY" ] || [ -n "$TRIG2" ] || [ -n "$DOC2" ]; then
@@ -299,7 +324,7 @@ if [ -z "$DOC3" ]; then
 mfp_pre
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot pyokflip-before; LB=$(stlnr pfb)
 mfp_post 29 56
-TRIG3=""; trig pyokflip-before 'A\.' || TRIG3="the trigger never reached the buffer: no node on the screen carries 'A.' after Shift+A and the period (pyokflip-before.xml) - $(mfp_why); "
+TRIG3=""; trig pyokflip-before 'A\.' || TRIG3="the trigger never reached the buffer: the editor's own node text does not end with 'A.' after Shift+A and the period, and a screen with no editor node on it is not an empty buffer (pyokflip-before.xml) - $(mfp_why); "
 else
 TRIG3=""
 fi
