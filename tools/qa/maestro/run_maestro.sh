@@ -218,10 +218,26 @@ shot 10-arabic
 fresh clear; ctrl j; sleep 3
 for f in m_arith.txt m_ls.txt m_bash.txt; do adb shell rm -f /sdcard/Download/$f; done
 rc=$(flow 11 11_real_shell.yaml); sleep 3
-AR2=$(adb shell cat /sdcard/Download/m_arith.txt 2>/dev/null | tr -d '\r')
+# A FILE THAT COULD NOT BE READ IS NOT "THE SHELL DID NOT RUN". `adb shell cat ... 2>/dev/null | tr` collapses three
+# things into one empty string: adb failed, the file is not there because the terminal never wrote it, or the file is there
+# and empty. The first two say nothing about the shell; the third is a reading. The bytes are pulled to a file first so the
+# adb exit status is the status of the read, and the two are answered differently: no read -> NO-SIGNAL, empty -> the red
+# the row already had.
+AR2=""; AR2_WHY=""
+if ! adb shell cat /sdcard/Download/m_arith.txt > "$OUT/m_arith.txt" 2>/dev/null; then
+  AR2_WHY="the terminal's output file /sdcard/Download/m_arith.txt could not be read off the device (it is not there, or adb failed), so whether the shell ran was not measured"
+else
+  AR2=$(tr -d '\r' < "$OUT/m_arith.txt")
+fi
 LS=$(adb shell cat /sdcard/Download/m_ls.txt 2>/dev/null | tr -d '\r ')
 BASH=$(adb shell cat /sdcard/Download/m_bash.txt 2>/dev/null | tr -d '\r' | head -1)
+if [ -n "$AR2_WHY" ]; then
+  # resm is this script's MANUAL writer and it lands in the same ledger as every row here; a NO-SIGNAL verdict with
+  # the reason is the tree's shape for "measured nothing", and resn is not defined in this file.
+  resm GT5 "local terminal runs a real shell: echo \$((20+22)) > file gives 42" 0 "NO-SIGNAL: $AR2_WHY (maestro rc=$rc)"
+else
 res GT5 "local terminal runs a real shell: echo \$((20+22)) > file gives '${AR2:-nothing}' (expect 42)" $([ "$AR2" = 42 ] && echo 1 || echo 0) "maestro rc=$rc; /sdcard/Download/m_arith.txt"
+fi
 res HF4 "ls | wc -l in the terminal gives a count ('${LS:-nothing}'; ls / is permission denied for an app uid)" $([ -n "$LS" ] && [ "$LS" -ge 1 ] 2>/dev/null && echo 1 || echo 0) "/sdcard/Download/m_ls.txt"
 res GT5b "shell is the bundled BusyBox ash, not bash ('${BASH:-nothing}')" $(echo "$BASH" | grep -qi 'busybox' && echo 1 || echo 0) "/sdcard/Download/m_bash.txt"
 
