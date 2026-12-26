@@ -197,7 +197,7 @@ if [ -n "$IME_WHY" ]; then
     precondition_row "ACCEPT-IME-MID" "IME up, mid-file new line, A. -> popup below the caret -> Enter commits a member" "$IME_WHY, and show_ime_with_hard_keyboard did not read back as 1, so the harness could not set the condition"
   fi
 elif [ "${POPUP_OK:-0}" = 1 ]; then
-  res ACCEPT-IME-MID "IME up ($IME0, expect yes), mid-file new line, A. -> popup below the caret (ime-mid-before.png) -> Enter commits a member (status '$LA', expect Ln $LB, Col 6)" $([ "$IME0" = yes ] && echo "$LA" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0) "see ime-mid-before.png ime-mid-after.png"
+  res ACCEPT-IME-MID "IME up ($IME0, expect yes), mid-file new line, A. -> popup below the caret (ime-mid-before.png) -> Enter commits a member (status '$LA', expect Ln $LB, Col 7)" $([ "$IME0" = yes ] && echo "$LA" | grep -q "Ln $LB, Col 7" && echo 1 || echo 0) "see ime-mid-before.png ime-mid-after.png"
 else
   resn ACCEPT-IME-MID "IME up, mid-file new line, A. -> popup below the caret -> Enter commits a member" "the popup was not established before this row ran (ACCEPT-POPUP-ITEMS: $PI_EV), so Enter's effect on the caret cannot be told from a key that landed on no popup"
 fi
@@ -206,7 +206,7 @@ fi
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-eof-before; LB=$(stlnr ieb)
 adb shell input keyevent 66; sleep 1.2; shot ime-eof-after; LA=$(status iea)
 if [ "${POPUP_OK:-0}" = 1 ]; then
-  res ACCEPT-IME-EOF "IME up, EOF new line, A. -> popup FLIPPED above the caret (ime-eof-before.png; fails before the flip fix) -> Enter commits a member (status '$LA', expect Ln $LB, Col 6)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0) "see ime-eof-before.png ime-eof-after.png"
+  res ACCEPT-IME-EOF "IME up, EOF new line, A. -> popup FLIPPED above the caret (ime-eof-before.png; fails before the flip fix) -> Enter commits a member (status '$LA', expect Ln $LB, Col 7)" $(echo "$LA" | grep -q "Ln $LB, Col 7" && echo 1 || echo 0) "see ime-eof-before.png ime-eof-after.png"
 else
   resn ACCEPT-IME-EOF "IME up at EOF -> popup flips above the caret -> Enter commits a member" "the popup was not established before this row ran (ACCEPT-POPUP-ITEMS: $PI_EV), so the flipped popup and the commit cannot be told from a key that landed on no popup"
 fi
@@ -219,12 +219,12 @@ res ACCEPT-NEG "IME up, EOF, a. (undefined: nothing to complete) -> Enter is a p
 # ACCEPT-FLIP-KEYS: Enter/Esc/Tab once each through the flipped popup at EOF with the IME up.
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; key down; sleep 0.6; shot ime-flip-down; LB=$(stlnr ifd)
 adb shell input keyevent 66; sleep 1.2; LD=$(status ifda)
-R1=$(echo "$LD" | grep -qE "Ln $LB, Col 6([^0-9]|\$)" && echo 1 || echo 0)
+R1=$(echo "$LD" | grep -qE "Ln $LB, Col 7([^0-9]|\$)" && echo 1 || echo 0)
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-flip-esc-before
 adb shell input keyevent 111; sleep 1; SM=$(status ifem); adb shell input keyevent 66; sleep 1.2; LE=$(status ifea)
 R2=$(echo "$SM" | grep -qE 'Col 3([^0-9]|$)' && ! echo "$SM" | grep -q 'selected' && echo "$LE" | grep -qE 'Col 1([^0-9]|$)' && echo 1 || echo 0)
 if [ "${POPUP_OK:-0}" = 1 ]; then
-  res ACCEPT-FLIP-KEYS "flipped popup at EOF, IME up: Down+Enter commits the second member ($R1; status '$LD', expect Col 6) - Esc closes the popup, A. line untouched ($R2; mid '$SM' expect Col 3, after '$LE' expect Col 1)" $([ "$R1" = 1 ] && [ "$R2" = 1 ] && echo 1 || echo 0) "see ime-flip-down.png ime-flip-esc-before.png"
+  res ACCEPT-FLIP-KEYS "flipped popup at EOF, IME up: Down+Enter commits the second member ($R1; status '$LD', expect Col 7) - Esc closes the popup, A. line untouched ($R2; mid '$SM' expect Col 3, after '$LE' expect Col 1)" $([ "$R1" = 1 ] && [ "$R2" = 1 ] && echo 1 || echo 0) "see ime-flip-down.png ime-flip-esc-before.png"
 else
   resn ACCEPT-FLIP-KEYS "flipped popup at EOF, IME up: Down+Enter commits the second member, Esc closes the popup" "the popup was not established before this row ran (ACCEPT-POPUP-ITEMS: $PI_EV), so Down+Enter and Esc cannot be told from keys that landed on no popup"
 fi
@@ -235,7 +235,7 @@ fi
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-flip-tab-before; LB=$(stlnr iftb)
 adb shell input keyevent 61; sleep 1.2; shot ime-flip-tab-after; LT=$(status ifta)
 if [ "${POPUP_OK:-0}" = 1 ]; then
-  res ACCEPT-TAB-LIVE "IME up, EOF, A. -> live flipped popup (ime-flip-tab-before.png) -> Tab: COMMITS the selected member (status '$LT', expect Ln $LB, Col 6, the A.mro line)" $(echo "$LT" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0) "see ime-flip-tab-before.png ime-flip-tab-after.png"
+  res ACCEPT-TAB-LIVE "IME up, EOF, A. -> live flipped popup (ime-flip-tab-before.png) -> Tab: COMMITS the selected member (status '$LT', expect Ln $LB, Col 7, the A.mro() line)" $(echo "$LT" | grep -q "Ln $LB, Col 7" && echo 1 || echo 0) "see ime-flip-tab-before.png ime-flip-tab-after.png"
 else
   resn ACCEPT-TAB-LIVE "IME up, EOF, live flipped popup -> Tab commits the selected member" "the popup was not established before this row ran (ACCEPT-POPUP-ITEMS: $PI_EV), so Tab's commit cannot be told from a Tab that landed on no popup"
 fi
@@ -248,7 +248,7 @@ key o; sleep 2; shot ime-narrow-2
 key n; sleep 2; shot ime-narrow-1; LB=$(stlnr ion)
 adb shell input keyevent 66; sleep 1.2; shot ime-flip-one-after; LA=$(status ioa)
 if [ "${POPUP_OK:-0}" = 1 ]; then
-  res ACCEPT-FLIP-ONE "IME up, EOF: narrow A. -> A.o -> A.on, popup stays flipped through 3 -> 1 items (ime-narrow-3/2/1.png: one row visible, flush above the caret, judged) -> Enter commits one (status '$LA', expect Ln $LB, Col 6)" $([ -n "$LB" ] && echo "$LA" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0) "see ime-narrow-3.png ime-narrow-2.png ime-narrow-1.png ime-flip-one-after.png"
+  res ACCEPT-FLIP-ONE "IME up, EOF: narrow A. -> A.o -> A.on, popup stays flipped through 3 -> 1 items (ime-narrow-3/2/1.png: one row visible, flush above the caret, judged) -> Enter commits one (status '$LA', expect Ln $LB, Col 7)" $([ -n "$LB" ] && echo "$LA" | grep -q "Ln $LB, Col 7" && echo 1 || echo 0) "see ime-narrow-3.png ime-narrow-2.png ime-narrow-1.png ime-flip-one-after.png"
 else
   resn ACCEPT-FLIP-ONE "IME up, EOF: the single-item flipped popup stays flipped and Enter commits it" "the popup was not established before this row ran (ACCEPT-POPUP-ITEMS: $PI_EV), so the one-item list and its commit cannot be told from a key that landed on no popup"
 fi
@@ -304,7 +304,7 @@ land; sleep 2; adb shell input tap 800 300; sleep 2; IME1=$(imeup && echo yes ||
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-eof-land-before; LB=$(stlnr ilb)
 adb shell input keyevent 66; sleep 1.2; shot ime-eof-land-after
 port; sleep 2; LA=$(status ila)
-res ACCEPT-IME-EOF-LAND "landscape, IME up ($IME1, expect yes), EOF, A. -> popup above the caret -> Enter commits (status '$LA' read after rotating back - the landscape dump with the IME up carries no status text - expect Col 6)" $([ "$IME1" = yes ] && echo "$LA" | grep -q "Col 6" && echo 1 || echo 0) "see ime-eof-land-before.png ime-eof-land-after.png (the frame is judged in ACCEPT-IME-EOF-LAND-VIS)"
+res ACCEPT-IME-EOF-LAND "landscape, IME up ($IME1, expect yes), EOF, A. -> popup above the caret -> Enter commits (status '$LA' read after rotating back - the landscape dump with the IME up carries no status text - expect Col 7)" $([ "$IME1" = yes ] && echo "$LA" | grep -q "Col 7" && echo 1 || echo 0) "see ime-eof-land-before.png ime-eof-land-after.png (the frame is judged in ACCEPT-IME-EOF-LAND-VIS)"
 # ACCEPT-IME-EOF-LAND-VIS: the frame half of ACCEPT-IME-EOF-LAND, split out so the commit row's PASS rests only
 # on the status read; the placement judgement is now a predicate over the popup-pos line, GATED ON posSrc=view:
 # the flipped popup sits above the caret (y+h <= caretTop), >= 2 items, and is not clipped by the IME (y+h <= imeTop)
@@ -347,10 +347,10 @@ fi
 
 # saved-file proof: Ctrl+S, then count the committed member lines on the device copy (basic greps summed - ERE alternation is unreliable in toybox)
 ctrl s; sleep 3
-G1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null); G2=$(adb shell grep -c '^A\.one$' /sdcard/Documents/kpproj/sp.py 2>/dev/null); G3=$(adb shell grep -c '^A\.two$' /sdcard/Documents/kpproj/sp.py 2>/dev/null)
+G1=$(adb shell grep -c '^A\.mro()$' /sdcard/Documents/kpproj/sp.py 2>/dev/null); G2=$(adb shell grep -c '^A\.one()$' /sdcard/Documents/kpproj/sp.py 2>/dev/null); G3=$(adb shell grep -c '^A\.two()$' /sdcard/Documents/kpproj/sp.py 2>/dev/null)
 NM=$(( ${G1:-0} + ${G2:-0} + ${G3:-0} ))
 adb shell tail -14 /sdcard/Documents/kpproj/sp.py | tr -d '\r' > "$OUT/accept-ime-file.txt" 2>/dev/null || true   # the reading the cell cites, kept in the archive
-res ACCEPT-IME-FILE "saved sp.py holds the committed member lines (A.mro=$G1 A.one=$G2 A.two=$G3 total=$NM, expect 6: IME-MID + IME-EOF + FLIP-KEYS Down+Enter + FLIP-KEYS Tab-commit + FLIP-ONE + LAND)" $([ "$NM" = 6 ] && echo 1 || echo 0) "accept-ime-file.txt (the last 14 lines of the saved sp.py, pulled off the device): $(tr '\n' '|' < "$OUT/accept-ime-file.txt" 2>/dev/null)"
+res ACCEPT-IME-FILE "saved sp.py holds the committed member lines (A.mro()=$G1 A.one()=$G2 A.two()=$G3 total=$NM, expect 6: IME-MID + IME-EOF + FLIP-KEYS Down+Enter + FLIP-KEYS Tab-commit + FLIP-ONE + LAND)" $([ "$NM" = 6 ] && echo 1 || echo 0) "accept-ime-file.txt (the last 14 lines of the saved sp.py, pulled off the device): $(tr '\n' '|' < "$OUT/accept-ime-file.txt" 2>/dev/null)"
 # ---- THE PROVIDER'S OWN PUBLISH, AND THE ADAPTER'S COUNT, EACH READ IN A BOUNDED WINDOW ----
 # A popup being up says nothing about what it holds, and its item count says nothing about whether those items are
 # members. Two lines say it: the provider's own publish line (py-complete published jedi=N snippets=M) and the one

@@ -170,14 +170,14 @@ open_doc() { # the folder picker -> kpproj -> sp.py, three attempts; leaves sp.p
 open_doc
 # accept_settings_popup: ACCEPT-SETTINGS-POPUP gate for the Settings-kills-completion fix.
 # After a Settings visit the completion popup must still appear AND the keyboard restore must still work.
-# Asserted by an actual commit (Enter -> A.mro/A.one line, caret Col 6), frames as secondary evidence.
+# Asserted by an actual commit (Enter -> A.mro()/A.one() line, caret Col 7), frames as secondary evidence.
 imeup() { adb shell dumpsys input_method | grep -q 'mInputShown=true'; }
 type_dot() { adb shell input keycombination $CTRL 123; sleep 1; key enter; adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; }
 
 # stack_restore_rows: the gate that counts for kp-ime-restore2 on the STACK (flip + ime-restore2), QA 2026-12-03.
 # ASP warmup; Settings with the IME up -> Esc -> A. popup within 10 s MID-FILE and at EOF (keyboard restored);
 # ASP with the IME down (stays down); KPINSET-IME before/(a)/(b)/(c) with restore-on-close ASSERTED;
-# the Esc/Tab accept guards once. Commits asserted by caret Col 6; frames are QA's visual proof.
+# the Esc/Tab accept guards once. Commits asserted by caret Col 7; frames are QA's visual proof.
 stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }
 stlnr() { local v=""; for i in 1 2 3; do v=$(stln "$1"); [ -n "$v" ] && break; sleep 1; done; echo "$v"; }
 is_land() { adb exec-out screencap -p > /tmp/kpwh.png 2>/dev/null; file /tmp/kpwh.png | grep -oE '[0-9]+ x [0-9]+' | awk -F' x ' '{exit !($1>$2)}'; }
@@ -235,9 +235,9 @@ type_dot; sleep 8; shot asp-warmup-before
 adb shell input keyevent 66; sleep 1.2; shot asp-warmup-after; LA=$(status awa)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
 if [ -n "$DOCW" ]; then
-  resn ASP-WARMUP "control: A. -> wait -> Enter commits the first member (status '$LA', expect Col 6)" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; window in front when it typed: ${FGP:-unread}${FOREIGN:+, after clearing $FOREIGN}; ${FRONTWHY}; it read: see asp-warmup-before.png asp-warmup-after.png"
+  resn ASP-WARMUP "control: A. -> wait -> Enter commits the first member (status '$LA', expect Col 7)" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; window in front when it typed: ${FGP:-unread}${FOREIGN:+, after clearing $FOREIGN}; ${FRONTWHY}; it read: see asp-warmup-before.png asp-warmup-after.png"
 else
-  res ASP-WARMUP "control: A. -> wait -> Enter commits the first member (status '$LA', expect Col 6)" $(echo "$LA" | grep -q 'Col 6' && echo 1 || echo 0) "the fixture's own proof: window in front ${FGP:-unread}, the caret at $(stln docchk) on the 30-line sp.py, ${FRONTWHY}${FOREIGN:+; cleared $FOREIGN}${DOCFIX:+; $DOCFIX}; see asp-warmup-before.png asp-warmup-after.png"
+  res ASP-WARMUP "control: A. -> wait -> Enter commits the first member (status '$LA', expect Col 7)" $(echo "$LA" | grep -q 'Col 7' && echo 1 || echo 0) "the fixture's own proof: window in front ${FGP:-unread}, the caret at $(stln docchk) on the 30-line sp.py, ${FRONTWHY}${FOREIGN:+; cleared $FOREIGN}${DOCFIX:+; $DOCFIX}; see asp-warmup-before.png asp-warmup-after.png"
 fi
 
 # ACCEPT-SETTINGS-POPUP-IMEUP: keyboard UP -> Settings -> Esc: keyboard RESTORED (the ime-restore2 fix) AND
@@ -248,9 +248,9 @@ type_dot; sleep 8; shot asp-imeup-before
 adb shell input keyevent 66; sleep 1.2; shot asp-imeup-after; LA=$(status aia)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
 if [ -n "$DOCW" ]; then
-  resn ACCEPT-SETTINGS-POPUP-IMEUP "IME up ($IME0) -> Settings -> Esc: keyboard restored ($IME1, expect yes) AND A. popup at EOF within 10 s, Enter commits (status '$LA', expect Col 6)" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; it read: see asp-imeup-before.png asp-imeup-after.png"
+  resn ACCEPT-SETTINGS-POPUP-IMEUP "IME up ($IME0) -> Settings -> Esc: keyboard restored ($IME1, expect yes) AND A. popup at EOF within 10 s, Enter commits (status '$LA', expect Col 7)" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; it read: see asp-imeup-before.png asp-imeup-after.png"
 else
-  res ACCEPT-SETTINGS-POPUP-IMEUP "IME up ($IME0) -> Settings -> Esc: keyboard restored ($IME1, expect yes) AND A. popup at EOF within 10 s, Enter commits (status '$LA', expect Col 6)" $([ "$IME0" = yes ] && [ "$IME1" = yes ] && echo "$LA" | grep -q 'Col 6' && echo 1 || echo 0) "see asp-imeup-before.png asp-imeup-after.png"
+  res ACCEPT-SETTINGS-POPUP-IMEUP "IME up ($IME0) -> Settings -> Esc: keyboard restored ($IME1, expect yes) AND A. popup at EOF within 10 s, Enter commits (status '$LA', expect Col 7)" $([ "$IME0" = yes ] && [ "$IME1" = yes ] && echo "$LA" | grep -q 'Col 7' && echo 1 || echo 0) "see asp-imeup-before.png asp-imeup-after.png"
 fi
 
 # ACCEPT-SETTINGS-POPUP-IMEUP-MID: keyboard UP -> Settings -> Esc: restored, then MID-FILE (room below):
@@ -261,9 +261,9 @@ goto 15; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; slee
 adb shell input keyevent 66; sleep 1.2; shot asp-mid-after; LA=$(status ama)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
 if [ -n "$DOCW" ]; then
-  resn ACCEPT-SETTINGS-POPUP-IMEUP-MID "IME up ($IME0) -> Settings -> Esc: restored ($IME1, expect yes) AND mid-file A. popup within 10 s (asp-mid-before.png), Enter commits on the new line (status '$LA', expect Ln $LB, Col 6)" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; it read: see asp-mid-before.png asp-mid-after.png"
+  resn ACCEPT-SETTINGS-POPUP-IMEUP-MID "IME up ($IME0) -> Settings -> Esc: restored ($IME1, expect yes) AND mid-file A. popup within 10 s (asp-mid-before.png), Enter commits on the new line (status '$LA', expect Ln $LB, Col 7)" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; it read: see asp-mid-before.png asp-mid-after.png"
 else
-  res ACCEPT-SETTINGS-POPUP-IMEUP-MID "IME up ($IME0) -> Settings -> Esc: restored ($IME1, expect yes) AND mid-file A. popup within 10 s (asp-mid-before.png), Enter commits on the new line (status '$LA', expect Ln $LB, Col 6)" $([ "$IME0" = yes ] && [ "$IME1" = yes ] && [ -n "$LB" ] && echo "$LA" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0) "see asp-mid-before.png asp-mid-after.png"
+  res ACCEPT-SETTINGS-POPUP-IMEUP-MID "IME up ($IME0) -> Settings -> Esc: restored ($IME1, expect yes) AND mid-file A. popup within 10 s (asp-mid-before.png), Enter commits on the new line (status '$LA', expect Ln $LB, Col 7)" $([ "$IME0" = yes ] && [ "$IME1" = yes ] && [ -n "$LB" ] && echo "$LA" | grep -q "Ln $LB, Col 7" && echo 1 || echo 0) "see asp-mid-before.png asp-mid-after.png"
 fi
 
 # ACCEPT-SETTINGS-POPUP-IMEDOWN: keyboard DOWN -> Settings -> Esc: stays down AND the popup still appears at EOF.
@@ -273,9 +273,9 @@ type_dot; sleep 8; shot asp-imedown-before
 adb shell input keyevent 66; sleep 1.2; shot asp-imedown-after; LA=$(status ada)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
 if [ -n "$DOCW" ]; then
-  resn ACCEPT-SETTINGS-POPUP-IMEDOWN "IME down ($IME0) -> Settings -> Esc: keyboard stays down ($IME1, expect no; probe while Settings is open: $IMEP, yes would mean the palette path raised it) AND A. popup appears, Enter commits (status '$LA', expect Col 6)" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; it read: see asp-imedown-before.png asp-imedown-after.png"
+  resn ACCEPT-SETTINGS-POPUP-IMEDOWN "IME down ($IME0) -> Settings -> Esc: keyboard stays down ($IME1, expect no; probe while Settings is open: $IMEP, yes would mean the palette path raised it) AND A. popup appears, Enter commits (status '$LA', expect Col 7)" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; it read: see asp-imedown-before.png asp-imedown-after.png"
 else
-  res ACCEPT-SETTINGS-POPUP-IMEDOWN "IME down ($IME0) -> Settings -> Esc: keyboard stays down ($IME1, expect no; probe while Settings is open: $IMEP, yes would mean the palette path raised it) AND A. popup appears, Enter commits (status '$LA', expect Col 6)" $([ "$IME0" = no ] && [ "$IME1" = no ] && echo "$LA" | grep -q 'Col 6' && echo 1 || echo 0) "see asp-imedown-before.png asp-imedown-after.png"
+  res ACCEPT-SETTINGS-POPUP-IMEDOWN "IME down ($IME0) -> Settings -> Esc: keyboard stays down ($IME1, expect no; probe while Settings is open: $IMEP, yes would mean the palette path raised it) AND A. popup appears, Enter commits (status '$LA', expect Col 7)" $([ "$IME0" = no ] && [ "$IME1" = no ] && echo "$LA" | grep -q 'Col 7' && echo 1 || echo 0) "see asp-imedown-before.png asp-imedown-after.png"
 fi
 
 # KPINSET-IME (batch4 block, restore ASSERTED on the stack): (a) IME up in landscape, Settings from the palette:
@@ -342,15 +342,15 @@ fi
 
 # ASP-FILE: the saved file proves the four commits landed (WARMUP + IMEUP-EOF + IMEUP-MID + IMEDOWN)
 ctrl s; sleep 3
-PYNOSIG=""; dev_count PYN1 '^A\.mro$' /sdcard/Documents/kpproj/sp.py || PYNOSIG="$COUNT_WHY"
-dev_count PYN2 '^A\.one$' /sdcard/Documents/kpproj/sp.py || PYNOSIG="${PYNOSIG:-$COUNT_WHY}"
+PYNOSIG=""; dev_count PYN1 '^A\.mro\(\)$' /sdcard/Documents/kpproj/sp.py || PYNOSIG="$COUNT_WHY"
+dev_count PYN2 '^A\.one\(\)$' /sdcard/Documents/kpproj/sp.py || PYNOSIG="${PYNOSIG:-$COUNT_WHY}"
 PYN=$(( ${PYN1:-0} + ${PYN2:-0} ))
 if [ -n "$PYNOSIG" ]; then
-  resn ASP-FILE "saved sp.py holds one A.mro|A.one line per commit (expect 4: WARMUP + IMEUP-EOF + IMEUP-MID + IMEDOWN)" 0 "$PYNOSIG, so the saved file was never counted and this row measured nothing about the commits"
+  resn ASP-FILE "saved sp.py holds one A.mro()|A.one() line per commit (expect 4: WARMUP + IMEUP-EOF + IMEUP-MID + IMEDOWN)" 0 "$PYNOSIG, so the saved file was never counted and this row measured nothing about the commits"
 elif [ -n "$DOCW" ]; then
-  resn ASP-FILE "saved sp.py holds one A.mro|A.one line per commit (lines=$PYN, expect 4: WARMUP + IMEUP-EOF + IMEUP-MID + IMEDOWN)" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; it read: tail of sp.py"
+  resn ASP-FILE "saved sp.py holds one A.mro()|A.one() line per commit (lines=$PYN, expect 4: WARMUP + IMEUP-EOF + IMEUP-MID + IMEDOWN)" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; it read: tail of sp.py"
 else
-  res ASP-FILE "saved sp.py holds one A.mro|A.one line per commit (lines=$PYN, expect 4: WARMUP + IMEUP-EOF + IMEUP-MID + IMEDOWN)" $([ "$PYN" = 4 ] && echo 1 || echo 0) "tail of sp.py"
+  res ASP-FILE "saved sp.py holds one A.mro()|A.one() line per commit (lines=$PYN, expect 4: WARMUP + IMEUP-EOF + IMEUP-MID + IMEDOWN)" $([ "$PYN" = 4 ] && echo 1 || echo 0) "tail of sp.py"
 fi
 
 # SETTINGS-IME-TERM: the TERMINAL owns focus with the IME up -> Settings -> Esc: the terminal owns input again, the typed

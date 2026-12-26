@@ -314,6 +314,14 @@ fi
 # ACCEPT-PY-OK-FLIP: the Enter-guard positive control through the FLIPPED popup: a fresh matching flipped
 # popup must still commit on Enter. Saved-file count: this is the only row in this script that commits a
 # member (the earlier committing rows live in completion_ime_rows.sh), so sp.py must hold exactly 1.
+#
+# WHAT A COMMITTED MEMBER LOOKS LIKE, AND THE TWO GREP FLAVOURS THAT COUNT IT. A callable is committed WITH ITS
+# BRACKETS and the caret between them (PythonCompletionStyle: "function"/"method" -> "$name()", caretFromEnd 1), so
+# the line a commit writes is "A.mro()" and the caret sits at Col 7 - not "A.mro" and Col 6. Every count below was
+# written for the bare name and could never match, which is why this row never passed in any build that commits with
+# brackets. The two counters do NOT take the same pattern: dev_count runs grep -cE locally (ERE), while acnt/mcnt/
+# badcnt run `adb shell grep -c` (BRE, where ( and ) are literal and \( is a group). Writing \(\) in the BRE ones
+# would count "A.mro" again and put the row back where it started, silently.
 # ---- ACCEPT-POPUP-ITEMS-FLIP: the popup ACCEPT-PY-OK-FLIP below stands on ----
 # This script has one row that commits a member, and a key landing on no popup leaves the caret exactly where an Enter that
 # committed nothing leaves it. So the popup is established first, from the app's own lines, by the same probe the other
@@ -348,16 +356,16 @@ fi
 
 adb shell input keyevent 66; sleep 1.2; shot pyokflip-after; LA=$(status pfa)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
-PFNOSIG=""; dev_count PF1 '^A\.mro$' /sdcard/Documents/kpproj/sp.py || PFNOSIG="$COUNT_WHY"
-dev_count PF2 '^A\.one$' /sdcard/Documents/kpproj/sp.py || PFNOSIG="${PFNOSIG:-$COUNT_WHY}"
-dev_count PF3 '^A\.two$' /sdcard/Documents/kpproj/sp.py || PFNOSIG="${PFNOSIG:-$COUNT_WHY}"
+PFNOSIG=""; dev_count PF1 '^A\.mro\(\)$' /sdcard/Documents/kpproj/sp.py || PFNOSIG="$COUNT_WHY"
+dev_count PF2 '^A\.one\(\)$' /sdcard/Documents/kpproj/sp.py || PFNOSIG="${PFNOSIG:-$COUNT_WHY}"
+dev_count PF3 '^A\.two\(\)$' /sdcard/Documents/kpproj/sp.py || PFNOSIG="${PFNOSIG:-$COUNT_WHY}"
 PFN=$(( ${PF1:-0} + ${PF2:-0} + ${PF3:-0} ))
 if [ "${POPUP_OK:-0}" != 1 ]; then
   resn ACCEPT-PY-OK-FLIP "EOF, A. -> fresh FLIPPED popup -> Enter: still commits the selected member" 0 "${DOC3}the popup was not established before this row ran (ACCEPT-POPUP-ITEMS-FLIP: $PI_EV), so the commit cannot be told from an Enter that landed on no popup; the status line read '$LA' (expect Ln $LB, Col 6)"
 elif [ -n "$PFNOSIG" ]; then
   resn ACCEPT-PY-OK-FLIP "EOF, A. -> fresh FLIPPED popup -> Enter: still commits the selected member" 0 "$PFNOSIG; the status line read '$LA' (expect Ln $LB, Col 6), so this row measured the status line only; see pyokflip-before.png pyokflip-after.png"
 else
-res ACCEPT-PY-OK-FLIP "EOF, A. -> fresh FLIPPED popup (pyokflip-before.png) -> Enter: still commits the selected member (status '$LA', expect Ln $LB, Col 6; saved-file mro/one/two lines=$PFN, expect 1)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PFN" = 1 ] && echo 1 || echo 0) "see pyokflip-before.png pyokflip-after.png; the chord's own state: $(mfp_why)"
+res ACCEPT-PY-OK-FLIP "EOF, A. -> fresh FLIPPED popup (pyokflip-before.png) -> Enter: still commits the selected member (status '$LA', expect Ln $LB, Col 7 - A.mro() with the caret inside the brackets; saved-file mro()/one()/two() lines=$PFN, expect 1)" $(echo "$LA" | grep -q "Ln $LB, Col 7" && [ "$PFN" = 1 ] && echo 1 || echo 0) "see pyokflip-before.png pyokflip-after.png; the chord's own state: $(mfp_why)"
 fi
 
 # ACCEPT-SIDE-BELOW (real row, QA on run 47189600960): the BELOW-caret placement with the IME DOWN
@@ -602,9 +610,10 @@ fi
 # ACCEPT-ROTATE-POPUP-RETRIGGER (hard): the rotate dismiss proven by what lands in the FILE, not by the status bar.
 # In landscape with the IME up the dump has no status bar at all (run 47231175848: every read ''), and the popup rows
 # are not in the dump either, so the old probe saw nothing even with the popup up. The file is the signal:
-# with the popup showing, Enter commits and the line becomes "A.mro"; with the popup gone, Enter is a plain newline
-# and the "A." line stays "A.". Count both line shapes in the saved file before and after each direction: each
-# direction must add exactly one "A." and one "A.mro".
+# with the popup showing, Enter commits and the line becomes "A.mro()" (the brackets are the product's documented
+# callable commit, and the caret lands inside them); with the popup gone, Enter is a plain newline and the "A." line
+# stays "A.". Count both line shapes in the saved file before and after each direction: each direction must add
+# exactly one "A." and one "A.mro()".
 # The saved file is the signal, so the read has to wait for the save. Run 47283193428 read the counts right after a
 # rotation and got 0 and 0, then the same two edits turned up in the next phase's numbers (+2 and +2): the ctrl+s had
 # not flushed yet. The retry is BOUNDED (15 x 1 s, re-issuing ctrl+s); if the file never moves the counts stay put and
@@ -612,8 +621,8 @@ fi
 # it took, the 'A.mroA.' grep (must be 0: a window that survived at stale coordinates commits into the A. line), and
 # sp.py's size and mtime after the save.
 acnt()  { adb shell grep -c '^A\.$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'; }
-mcnt()  { adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'; }
-badcnt(){ adb shell grep -c 'A\.mroA\.' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'; }
+mcnt()  { adb shell grep -c '^A\.mro()$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'; }
+badcnt(){ adb shell grep -c 'A\.mro()A\.' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'; }
 statline() { adb shell "stat -c '%s %Y' /sdcard/Documents/kpproj/sp.py" 2>/dev/null | tr -d '\r'; }
 savedcnt() { # savedcnt <prevA> <prevM> -> "a m tries"
   local pa=$1 pm=$2 a m i
@@ -656,7 +665,7 @@ pressre() { # pressre <dump-name> <caret-before> -> how many RE-SENDS it took fo
 }
 port; sleep 2
 ctrl s; sleep 3                                          # flush what the earlier rows left unsaved
-FA0=$(adb shell grep -c '^A\.$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'); FM0=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r')
+FA0=$(adb shell grep -c '^A\.$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'); FM0=$(adb shell grep -c '^A\.mro()$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r')
 goto 12; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; sleep 3; shot rot-rt-before
 land; sleep 3; shot rot-rt-land
 IME1=$(imewait 10)                                       # the soft IME has to be back before a press can land
