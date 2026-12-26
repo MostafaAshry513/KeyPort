@@ -234,10 +234,10 @@ fi
 
 # ===== FIXTURE: pstep.py, caret at 1:1, file checked =====
 TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
-tree_pick pstep.py 8; sleep 6; shot pstep-open
+TP1=""; tree_pick pstep.py 8 || TP1="$TREE_WHY"; sleep 6; shot pstep-open
 TABWHY=$(tab_is tabchk-pstep pstep.py 'undefined_two' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
-  WHY="the app never opened pstep.py: ${TABWHY} - so nothing below was measured"
+  WHY="the app never opened pstep.py: ${TABWHY} - so nothing below was measured${TP1:+; $TP1}"
   resn PROBLEM-NEXT "Alt+F8 moves the caret to the next problem in the open file" "$WHY"
   resn PROBLEM-NEXT-WRAP "the step wraps: after the last problem the next press goes back to the first" "$WHY"
   resn PROBLEM-NONE "a file with no problems is left alone and the status line says so" "$WHY"
@@ -300,10 +300,10 @@ res PROBLEM-NEXT-WRAP "the step wraps: the second press lands on the second prob
 # pclean.py has no problems. The same key must leave the caret exactly where it was and say so: a build that jumps
 # to line 1 on every press, or that keeps a stale list from the previous file, fails here while the rows above pass.
 TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
-tree_pick pclean.py 8; sleep 6; shot pclean-open
+TP2=""; tree_pick pclean.py 8 || TP2="$TREE_WHY"; sleep 6; shot pclean-open
 TABWHY=$(tab_is tabchk-pclean pclean.py 'y = x + 1' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
-  WHY="the app never opened pclean.py: ${TABWHY} - so nothing below was measured"
+  WHY="the app never opened pclean.py: ${TABWHY} - so nothing below was measured${TP2:+; $TP2}"
   resn PROBLEM-NONE "a file with no problems is left alone and the status line says so" "$WHY"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi

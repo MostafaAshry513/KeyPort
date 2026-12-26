@@ -94,14 +94,14 @@ for try in 1 2 3; do
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
-tree_pick sp.py 8; sleep 3; want_close
+TPWHY=""; tree_pick sp.py 8 || TPWHY="$TREE_WHY"; sleep 3; want_close
 # THE FIXTURE IS PROVED BEFORE THE FOUR THEMES ARE JUDGED. These rows are manual - a person reads the screenshots - but the
 # cell claims "completion popup after typing A. in sp.py", and with a refused folder or a missed tap that claim is about a
 # screen that was never the fixture. sp.py is Python, so the status line naming Python is the proof; a tree row cannot
 # produce it. NO-SIGNAL here means the screenshots are of the wrong document, which is exactly what the reader needs to know.
 texts popup-open >/dev/null 2>&1
 if ! grep -q 'text="Python' "$OUT/popup-open.xml" 2>/dev/null; then
-  _WHY="sp.py is not the open document: after the picker chain and the tree tap the status line names no Python grammar (popup-open.xml), so the four screenshots below are of a blank or previous document. This is a harness fact, not a product finding"
+  _WHY="sp.py is not the open document: after the picker chain and the tree tap the status line names no Python grammar (popup-open.xml), so the four screenshots below are of a blank or previous document. This is a harness fact, not a product finding${TPWHY:+; $TPWHY}"
   for T in darcula ayu-dark solarized_dark quietlight; do precondition_row "POPUP-THEME-$T" "theme $T: completion popup after typing A. in sp.py (first row selected, more rows below)" "$_WHY"; done
   echo "QA NO-SIGNAL: the fixture never opened, so the four POPUP-THEME rows are not product findings on this build"
   kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 0

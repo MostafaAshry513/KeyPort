@@ -526,10 +526,10 @@ clear_hot F14-RENAME-CROSS-CONTROL other.py
 # A name that lives in one file only. The open file is renamed in its buffer, which is not a disk write, so NO fixture
 # may change: a build that rewrote every file in the project whenever a rename ran would fail here and pass the row above.
 TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
-tree_pick other.py 8; sleep 5; shot f14-cross-ctl-open
+TP1=""; tree_pick other.py 8 || TP1="$TREE_WHY"; sleep 5; shot f14-cross-ctl-open
 TABWHY=$(tab_is tabchk-other other.py 'x = 1' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
-  WHY="the app never opened other.py: ${TABWHY} - so nothing below was measured"
+  WHY="the app never opened other.py: ${TABWHY} - so nothing below was measured${TP1:+; $TP1}"
   resn_sel F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all" "$WHY"
   resn_sel F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$WHY"
   resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
@@ -579,20 +579,20 @@ $ADB push "$OUT/lib-orig.py" $DIR/lib.py >/dev/null; $ADB push "$OUT/app-orig.py
 $ADB push "$OUT/other-orig.py" $DIR/other.py >/dev/null
 ctrl p; sleep 2
 TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
-tree_pick lib.py 8; sleep 5; shot f14-tab-lib-open
+TP2=""; tree_pick lib.py 8 || TP2="$TREE_WHY"; sleep 5; shot f14-tab-lib-open
 TABWHY=$(tab_is tabchk-lib1 lib.py '    return' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
-  WHY="the app never opened lib.py: ${TABWHY} - so nothing below was measured"
+  WHY="the app never opened lib.py: ${TABWHY} - so nothing below was measured${TP2:+; $TP2}"
   resn_sel F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$WHY"
   resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 ctrl p; sleep 2
 TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
-tree_pick app.py 8; sleep 5; shot f14-tab-app-open
+TP3=""; tree_pick app.py 8 || TP3="$TREE_WHY"; sleep 5; shot f14-tab-app-open
 TABWHY=$(tab_is tabchk-app2 app.py 'from lib import greet' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
-  WHY="the app never opened app.py: ${TABWHY} - so nothing below was measured"
+  WHY="the app never opened app.py: ${TABWHY} - so nothing below was measured${TP3:+; $TP3}"
   resn_sel F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$WHY"
   resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
@@ -649,20 +649,20 @@ clear_hot F14-RENAME-TAB-CONTROL lib.py app.py
 $ADB push "$OUT/lib-orig.py" $DIR/lib.py >/dev/null; $ADB push "$OUT/app-orig.py" $DIR/app.py >/dev/null
 ctrl p; sleep 2
 TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
-tree_pick lib.py 8; sleep 5; shot f14-tabc-lib-open
+TP4=""; tree_pick lib.py 8 || TP4="$TREE_WHY"; sleep 5; shot f14-tabc-lib-open
 TABWHY=$(tab_is tabchk-lib2 lib.py '    return' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
-  WHY="the app never opened lib.py: ${TABWHY} - so nothing below was measured"
+  WHY="the app never opened lib.py: ${TABWHY} - so nothing below was measured${TP4:+; $TP4}"
   resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 txt "x"; sleep 2                                            # an unsaved edit: this tab is dirty
 ctrl p; sleep 2
 TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
-tree_pick app.py 8; sleep 5; shot f14-tabc-app-open
+TP5=""; tree_pick app.py 8 || TP5="$TREE_WHY"; sleep 5; shot f14-tabc-app-open
 TABWHY=$(tab_is tabchk-app3 app.py 'from lib import greet' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
-  WHY="the app never opened app.py: ${TABWHY} - so nothing below was measured"
+  WHY="the app never opened app.py: ${TABWHY} - so nothing below was measured${TP5:+; $TP5}"
   resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi

@@ -433,10 +433,10 @@ if [ -n "$CAPWHY" ]; then
   resn F14-TYPEDEF-ELSEWHERE "$TDEWHAT" "$CAPWHY"
 else
   TDEFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true); TDEFO=${TDEFO:-0}
-  tree_pick tdel.py 8; sleep 5; shot f14-tde-open
+  TPWHY=""; tree_pick tdel.py 8 || TPWHY="$TREE_WHY"; sleep 5; shot f14-tde-open
   TDETAB=$(tab_is tabchk-tde tdel.py 'tdel marker' 15 "$TDEFO")
   if [ -n "$TDETAB" ]; then
-    resn F14-TYPEDEF-ELSEWHERE "$TDEWHAT" "the app never opened tdel.py, so no type definition was asked for and nothing below was measured: ${TDETAB}"
+    resn F14-TYPEDEF-ELSEWHERE "$TDEWHAT" "the app never opened tdel.py, so no type definition was asked for and nothing below was measured: ${TDETAB}${TPWHY:+; $TPWHY}"
   else
     ctrl g; sleep 1
     txt "4"; key enter; sleep 3

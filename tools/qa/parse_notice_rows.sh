@@ -219,10 +219,10 @@ fi
 
 # ===== PARSE-NOTICE: pnbad.py, caret on the blank line 3, Ctrl+Shift+Y =====
 TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
-tree_pick pnbad.py 8; sleep 6; shot pn-open
+TP1=""; tree_pick pnbad.py 8 || TP1="$TREE_WHY"; sleep 6; shot pn-open
 TABWHY=$(tab_is tabchk-pnbad pnbad.py 'x = (' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
-  WHY="the app never opened pnbad.py: ${TABWHY} - so nothing below was measured"
+  WHY="the app never opened pnbad.py: ${TABWHY} - so nothing below was measured${TP1:+; $TP1}"
   resn PARSE-NOTICE "an empty type-definition answer on a file that does not parse names the parse error and its line instead of claiming the symbol does not exist" "$WHY"
   resn PARSE-NOTICE-CTRL "an empty type-definition answer on a file that parses and carries an ordinary problem still says No definition found" "$WHY"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
@@ -254,10 +254,10 @@ res PARSE-NOTICE "an empty type-definition answer on a file that does not parse 
 
 # ===== PARSE-NOTICE-CTRL: pnctl.py parses, has one ordinary problem, caret on its blank line 3 =====
 TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
-tree_pick pnctl.py 8; sleep 6; shot pnctl-open
+TP2=""; tree_pick pnctl.py 8 || TP2="$TREE_WHY"; sleep 6; shot pnctl-open
 TABWHY=$(tab_is tabchk-pnctl pnctl.py 'print(missing_thing)' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
-  WHY="the app never opened pnctl.py: ${TABWHY} - so nothing below was measured"
+  WHY="the app never opened pnctl.py: ${TABWHY} - so nothing below was measured${TP2:+; $TP2}"
   resn PARSE-NOTICE-CTRL "an empty type-definition answer on a file that parses and carries an ordinary problem still says No definition found" "$WHY"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi

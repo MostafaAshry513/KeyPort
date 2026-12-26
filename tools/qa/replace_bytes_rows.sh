@@ -138,7 +138,7 @@ fi
 # The first is the precondition and the second is the subject, so the row does not assume a selection existed.
 # CONTROL: the same command with nothing selected must log replace.sel chars=0 AND replace.fromsel chars=0, so the row
 # cannot pass on a box that is always filled from something else, such as the last search.
-tree_pick seltok.py 8; sleep 4; shot r09-sel-open
+OPEN_SEL=""; tree_pick seltok.py 8 || OPEN_SEL="$TREE_WHY"; sleep 4; shot r09-sel-open
 $ADB shell input keyevent 122; sleep 1                       # Home: start of the line
 for i in 1 2 3 4 5; do $ADB shell input keycombination $SHIFT 22; sleep 0.3; done   # Shift+Right x5 = the token
 shot r09-sel-selected
@@ -149,7 +149,14 @@ LS=$(grep 'id=replace.sel' "$OUT/logcat-full.txt" | tail -1)
 LF=$(grep 'id=replace.fromsel' "$OUT/logcat-full.txt" | tail -1)
 SELOK=$([ "${C1:-0}" -gt "${C0:-0}" ] && echo "$LS" | grep -q 'chars=5' && echo 1 || echo 0)
 FROMOK=$(echo "$LF" | grep -q 'chars=5 text=token' && echo 1 || echo 0)
-res R09-REPLACE-FROM-SEL "Ctrl+Shift+H opens the find box with the word selected in the editor: the selection was there before the command (replace.sel chars=5: $SELOK expect 1) and the prompt was given exactly it (replace.fromsel chars=5 text=token: $FROMOK expect 1); lines: $LS / $LF" $([ "$SELOK" = 1 ] && [ "$FROMOK" = 1 ] && echo 1 || echo 0) "the id=replace.sel and id=replace.fromsel lines this invocation wrote to logcat-full.txt, plus r09-sel-selected.png (the selection) and r09-sel-prompt.png (the prompt)"
+# A ROW THAT NEVER OPENED ITS FILE IS NOT A VERDICT ON THE REPLACE. tree_pick answers whether the node was on the
+# screen at all; the row then selects, replaces and reads bytes off the device, and a miss measured whatever file was
+# in front. That is what the tap bought here: not "found below the fold", but "the file this row is about is the one
+# that was open, or this row says nothing".
+if [ -n "$OPEN_SEL" ]; then
+  resn R09-REPLACE-FROM-SEL "Ctrl+Shift+H opens the find box with the word selected in the editor" "not measured: the file this row selects in (seltok.py) was never opened, so the bytes this row would read belong to whatever was in front ($OPEN_SEL)"
+  res R09-REPLACE-FROM-SEL "Ctrl+Shift+H opens the find box with the word selected in the editor: the selection was there before the command (replace.sel chars=5: $SELOK expect 1) and the prompt was given exactly it (replace.fromsel chars=5 text=token: $FROMOK expect 1); lines: $LS / $LF" $([ "$SELOK" = 1 ] && [ "$FROMOK" = 1 ] && echo 1 || echo 0) "the id=replace.sel and id=replace.fromsel lines this invocation wrote to logcat-full.txt, plus r09-sel-selected.png (the selection) and r09-sel-prompt.png (the prompt)"
+fi
 $ADB shell input keyevent 4; sleep 2                          # Back: close the prompt, the selection stays
 $ADB shell input keyevent 22; sleep 1                         # Right: collapse the selection to a caret
 shot r09-sel-collapsed
@@ -158,7 +165,14 @@ cshift h; sleep 3; shot r09-sel-prompt-empty
 C3=$(grep -c 'id=replace.sel' "$OUT/logcat-full.txt")
 LS3=$(grep 'id=replace.sel' "$OUT/logcat-full.txt" | tail -1)
 LF3=$(grep 'id=replace.fromsel' "$OUT/logcat-full.txt" | tail -1)
-res R09-REPLACE-FROM-SEL-CONTROL "with nothing selected the same command opens the find box empty: replace.sel chars=0 ($C3 line(s) after $C2 before: $LS3) and replace.fromsel chars=0 ($LF3)" $([ "${C3:-0}" -gt "${C2:-0}" ] && echo "$LS3" | grep -q 'chars=0' && echo "$LF3" | grep -q 'chars=0' && echo 1 || echo 0) "the two id lines this invocation wrote, plus r09-sel-collapsed.png and r09-sel-prompt-empty.png"
+# A ROW THAT NEVER OPENED ITS FILE IS NOT A VERDICT ON THE REPLACE. tree_pick answers whether the node was on the
+# screen at all; the row then selects, replaces and reads bytes off the device, and a miss measured whatever file was
+# in front. That is what the tap bought here: not "found below the fold", but "the file this row is about is the one
+# that was open, or this row says nothing".
+if [ -n "$OPEN_SEL" ]; then
+  resn R09-REPLACE-FROM-SEL-CONTROL "with nothing selected the same command opens the find box empty" "not measured: the file this row selects in (seltok.py) was never opened, so the bytes this row would read belong to whatever was in front ($OPEN_SEL)"
+  res R09-REPLACE-FROM-SEL-CONTROL "with nothing selected the same command opens the find box empty: replace.sel chars=0 ($C3 line(s) after $C2 before: $LS3) and replace.fromsel chars=0 ($LF3)" $([ "${C3:-0}" -gt "${C2:-0}" ] && echo "$LS3" | grep -q 'chars=0' && echo "$LF3" | grep -q 'chars=0' && echo 1 || echo 0) "the two id lines this invocation wrote, plus r09-sel-collapsed.png and r09-sel-prompt-empty.png"
+fi
 $ADB shell input keyevent 4; sleep 2                          # Back out of the prompt
 ctrl p; sleep 2                                               # the file palette again, for the rows that follow
 # ===== R09-REPLACE-AGAIN-CONTROL =====
@@ -182,7 +196,7 @@ fi
 ctrl p; sleep 2                                               # the file palette again, for the rows that follow
 
 # ===== R09-BYTES-CRLF =====
-tree_pick crlf.py 8; sleep 4; shot r09-crlf-open
+OPEN_CRLF=""; tree_pick crlf.py 8 || OPEN_CRLF="$TREE_WHY"; sleep 4; shot r09-crlf-open
 pull crlf.py crlf-before.py
 B=$(cmp -s "$OUT/crlf-orig.py" "$OUT/crlf-before.py" && echo 1 || echo 0)
 cshift h; sleep 2; shot r09-crlf-find; txt "hello"; key enter; sleep 2; txt "HOLA"; key enter; sleep 4; shot r09-crlf-plan
@@ -197,18 +211,32 @@ R09READ=1; [ -f "$OUT/crlf-after.py" ] && [ -n "$NL" ] && [ -n "$CR" ] || R09REA
 if [ "$R09READ" = 0 ]; then
   resn R09-BYTES-CRLF "a replace on a CRLF file changes the token and nothing else: the file on disk is byte-for-byte the original with hello->HOLA applied" "the pulled crlf-after.py is not on disk or gave no line count (lines='$NL', CRLF='$CR'), so there is no file to compare bytes with: no verdict"
 else
-res R09-BYTES-CRLF "a replace on a CRLF file changes the token and nothing else: the file on disk is byte-for-byte the original with hello->HOLA applied (opened as the fixture: $B expect 1; bytes match the expected file: $EX expect 1; lines $NL, of them CRLF $CR expect equal, so no line ending was rewritten)" $([ "$B" = 1 ] && [ "$EX" = 1 ] && [ "$NL" = "$CR" ] && echo 1 || echo 0) "cmp of the pulled file against the original and against the expected transform; r09-crlf-open.png r09-crlf-find.png r09-crlf-plan.png r09-crlf-applied.png"
+# A ROW THAT NEVER OPENED ITS FILE IS NOT A VERDICT ON THE REPLACE. tree_pick answers whether the node was on the
+# screen at all; the row then selects, replaces and reads bytes off the device, and a miss measured whatever file was
+# in front. That is what the tap bought here: not "found below the fold", but "the file this row is about is the one
+# that was open, or this row says nothing".
+if [ -n "$OPEN_CRLF" ]; then
+  resn R09-BYTES-CRLF "a replace on a CRLF file changes the token and nothing else" "not measured: the CRLF file this row replaces in (crlf.py) was never opened, so the bytes this row would read belong to whatever was in front ($OPEN_CRLF)"
+  res R09-BYTES-CRLF "a replace on a CRLF file changes the token and nothing else: the file on disk is byte-for-byte the original with hello->HOLA applied (opened as the fixture: $B expect 1; bytes match the expected file: $EX expect 1; lines $NL, of them CRLF $CR expect equal, so no line ending was rewritten)" $([ "$B" = 1 ] && [ "$EX" = 1 ] && [ "$NL" = "$CR" ] && echo 1 || echo 0) "cmp of the pulled file against the original and against the expected transform; r09-crlf-open.png r09-crlf-find.png r09-crlf-plan.png r09-crlf-applied.png"
+fi
 fi
 
 # ===== R09-NOMATCH =====
-tree_pick nomatch.py 8; sleep 4; shot r09-nm-open
+OPEN_NM=""; tree_pick nomatch.py 8 || OPEN_NM="$TREE_WHY"; sleep 4; shot r09-nm-open
 pull nomatch.py nm-before.py
 S0=$(sha256sum "$OUT/nm-before.py" | cut -d' ' -f1)
 cshift h; sleep 2; txt "absenttoken"; key enter; sleep 2; txt "X"; key enter; sleep 4; shot r09-nm-plan
 key enter; sleep 5; shot r09-nm-applied
 pull nomatch.py nm-after.py
 S1=$(sha256sum "$OUT/nm-after.py" | cut -d' ' -f1)
-res R09-NOMATCH "a replace whose search text appears nowhere writes nothing at all: the file's sha256 is unchanged after APPLY (before $S0, after $S1)" $([ -n "$S0" ] && [ "$S0" = "$S1" ] && echo 1 || echo 0) "sha256 of the pulled file before and after; r09-nm-open.png r09-nm-plan.png r09-nm-applied.png"
+# A ROW THAT NEVER OPENED ITS FILE IS NOT A VERDICT ON THE REPLACE. tree_pick answers whether the node was on the
+# screen at all; the row then selects, replaces and reads bytes off the device, and a miss measured whatever file was
+# in front. That is what the tap bought here: not "found below the fold", but "the file this row is about is the one
+# that was open, or this row says nothing".
+if [ -n "$OPEN_NM" ]; then
+  resn R09-NOMATCH "a replace whose search text appears nowhere writes nothing at all" "not measured: the file this row replaces in (nomatch.py) was never opened, so the bytes this row would read belong to whatever was in front ($OPEN_NM)"
+  res R09-NOMATCH "a replace whose search text appears nowhere writes nothing at all: the file's sha256 is unchanged after APPLY (before $S0, after $S1)" $([ -n "$S0" ] && [ "$S0" = "$S1" ] && echo 1 || echo 0) "sha256 of the pulled file before and after; r09-nm-open.png r09-nm-plan.png r09-nm-applied.png"
+fi
 
 # ===== R09-MULTI =====
 # The feature is called replace IN FILES: a replace that only touches the open file is a different, smaller feature,
@@ -228,18 +256,25 @@ res R09-MULTI "a replace across the folder changes every file that holds the tok
 # ignores the toggle goes wrong in a way the user sees later: [aa] on and only the exact case changed leaves
 # half the identifiers renamed, and [Aa] on and every casing changed renames code nobody asked to touch.
 # Both directions are judged, on two copies of the same three-line file.
-tree_pick case1.py 8; sleep 4; shot r09-case1-open
+OPEN_C1=""; tree_pick case1.py 8 || OPEN_C1="$TREE_WHY"; sleep 4; shot r09-case1-open
 cshift h; sleep 2; txt "token"; key enter; sleep 2; txt "ID"; key enter; sleep 4; shot r09-case1-plan
 key enter; sleep 5; shot r09-case1-applied
 pull case1.py c1-after.py
 CI=$(cmp -s "$OUT/case1-expect.py" "$OUT/c1-after.py" && echo 1 || echo 0)
-tree_pick case2.py 8; sleep 4; shot r09-case2-open
+OPEN_C2=""; tree_pick case2.py 8 || OPEN_C2="$TREE_WHY"; sleep 4; shot r09-case2-open
 cshift h; sleep 2; alt c; sleep 1; shot r09-case2-flags
 txt "token"; key enter; sleep 2; txt "ID"; key enter; sleep 4; shot r09-case2-plan
 key enter; sleep 5; shot r09-case2-applied
 pull case2.py c2-after.py
 CS=$(cmp -s "$OUT/case2-expect.py" "$OUT/c2-after.py" && echo 1 || echo 0)
-res R09-CASE "the case toggle decides which casings a replace touches: [aa] default changed all three casings $CI (expect 1), [Aa] after Alt+C changed only the exact one $CS (expect 1 - the two sides cannot both pass on one output)" $([ "$CI" = 1 ] && [ "$CS" = 1 ] && echo 1 || echo 0) "cmp of each pulled file against its expected transform, with r09-case2-flags.png showing the [Aa] label before the find text was typed; r09-case1-open.png r09-case1-plan.png r09-case1-applied.png r09-case2-open.png r09-case2-plan.png r09-case2-applied.png"
+# A ROW THAT NEVER OPENED ITS FILE IS NOT A VERDICT ON THE REPLACE. tree_pick answers whether the node was on the
+# screen at all; the row then selects, replaces and reads bytes off the device, and a miss measured whatever file was
+# in front. That is what the tap bought here: not "found below the fold", but "the file this row is about is the one
+# that was open, or this row says nothing".
+if [ -n "$OPEN_C1" ]; then
+  resn R09-CASE "the case toggle decides which casings a replace touches" "not measured: the case fixtures this row replaces in (case1.py case2.py) were not both opened, so the bytes this row would read belong to whatever was in front ($OPEN_C1)"
+  res R09-CASE "the case toggle decides which casings a replace touches: [aa] default changed all three casings $CI (expect 1), [Aa] after Alt+C changed only the exact one $CS (expect 1 - the two sides cannot both pass on one output)" $([ "$CI" = 1 ] && [ "$CS" = 1 ] && echo 1 || echo 0) "cmp of each pulled file against its expected transform, with r09-case2-flags.png showing the [Aa] label before the find text was typed; r09-case1-open.png r09-case1-plan.png r09-case1-applied.png r09-case2-open.png r09-case2-plan.png r09-case2-applied.png"
+fi
 
 # ===== R09-UNDO-STACK =====
 # The undo store held ONE snapshot: the next replace deleted the folder it lived in, so a user who replaced across the
@@ -247,7 +282,7 @@ res R09-CASE "the case toggle decides which casings a replace touches: [aa] defa
 # twice and undoes twice, reading the file's bytes off the device after each undo.
 # CONTROL: a third undo with nothing left must leave the bytes alone AND say undo.nothing in the log, so the row cannot
 # pass on a command that silently did nothing.
-tree_pick undo1.py 8; sleep 4; shot r09-undo-open
+OPEN_UNDO=""; tree_pick undo1.py 8 || OPEN_UNDO="$TREE_WHY"; sleep 4; shot r09-undo-open
 pull undo1.py un-before.py
 S0=$(sha256sum "$OUT/un-before.py" | cut -d' ' -f1)
 cshift h; sleep 2; txt "token"; key enter; sleep 2; txt "AAA"; key enter; sleep 4; shot r09-undo-p1-plan
@@ -270,7 +305,14 @@ else
   palcmd "Search: Undo Last Replace in Files" undo2; sleep 6; shot r09-undo-2
   pull undo1.py un-u2.py
   U2=$(cmp -s "$OUT/un-before.py" "$OUT/un-u2.py" && echo 1 || echo 0)
-  res R09-UNDO-STACK "a replace and the replace after it can both be undone, newest first: the two replaces landed first (first $P1, second $P2), then undo #1 left the file byte-for-byte at the state the first replace made ($U1 expect 1) and undo #2 left it byte-for-byte at the original ($U2 expect 1, sha before $S0 after $(sha256sum "$OUT/un-u2.py" | cut -d' ' -f1))" $([ "$U1" = 1 ] && [ "$U2" = 1 ] && echo 1 || echo 0) "cmp of the pulled file after each undo against the bytes that undo must leave; r09-undo-1.png, r09-undo-2.png"
+# A ROW THAT NEVER OPENED ITS FILE IS NOT A VERDICT ON THE REPLACE. tree_pick answers whether the node was on the
+# screen at all; the row then selects, replaces and reads bytes off the device, and a miss measured whatever file was
+# in front. That is what the tap bought here: not "found below the fold", but "the file this row is about is the one
+# that was open, or this row says nothing".
+if [ -n "$OPEN_UNDO" ]; then
+  resn R09-UNDO-STACK "a replace and the replace after it can both be undone, newest first" "not measured: the file this row undoes in (undo1.py) was never opened, so the bytes this row would read belong to whatever was in front ($OPEN_UNDO)"
+    res R09-UNDO-STACK "a replace and the replace after it can both be undone, newest first: the two replaces landed first (first $P1, second $P2), then undo #1 left the file byte-for-byte at the state the first replace made ($U1 expect 1) and undo #2 left it byte-for-byte at the original ($U2 expect 1, sha before $S0 after $(sha256sum "$OUT/un-u2.py" | cut -d' ' -f1))" $([ "$U1" = 1 ] && [ "$U2" = 1 ] && echo 1 || echo 0) "cmp of the pulled file after each undo against the bytes that undo must leave; r09-undo-1.png, r09-undo-2.png"
+fi
   # ===== R09-UNDO-STACK-CONTROL =====
   # The stack is empty here. A third undo must do nothing to the file AND say so, and the two halves are read
   # separately: the bytes come off the device, the id comes from logcat.
@@ -290,7 +332,7 @@ fi
 # The subject is the dirty file; the control is the clean one in the SAME run, because "a skip line exists" alone would
 # pass on a build that logs every file in the plan.
 ctrl p; sleep 2
-tree_pick skipme.py 8; sleep 4; shot r09-skip-open
+OPEN_SKIP=""; tree_pick skipme.py 8 || OPEN_SKIP="$TREE_WHY"; sleep 4; shot r09-skip-open
 txt "x"; sleep 2                                              # an unsaved edit: this tab is now dirty
 pull skipme.py sk-before.py
 S0=$(sha256sum "$OUT/sk-before.py" | cut -d' ' -f1)
@@ -312,7 +354,14 @@ cap_why=$(logcap_why)
 if [ -n "$cap_why" ]; then
   resn R09-SKIP-NAMED "$cap_why" 0 "logcat-full.txt in this run; r09-skip-open.png r09-skip-plan.png r09-skip-applied.png"
 else
-  res R09-SKIP-NAMED "a file the replace left alone is named in the log with its reason: the unsaved tab produced replace.skip 'skipme.py reason=unsaved' ($LME) and the file on disk was not written (sha before $S0 after $S1, expect equal)" $([ "${K1:-0}" -gt "${K0:-0}" ] && echo "$LME" | grep -q 'skipme.py reason=unsaved' && [ -n "$S0" ] && [ "$S0" = "$S1" ] && echo 1 || echo 0) "the id=replace.skip line from logcat-full.txt, and the file's sha256 before and after the run; r09-skip-open.png r09-skip-plan.png r09-skip-applied.png"
+# A ROW THAT NEVER OPENED ITS FILE IS NOT A VERDICT ON THE REPLACE. tree_pick answers whether the node was on the
+# screen at all; the row then selects, replaces and reads bytes off the device, and a miss measured whatever file was
+# in front. That is what the tap bought here: not "found below the fold", but "the file this row is about is the one
+# that was open, or this row says nothing".
+if [ -n "$OPEN_SKIP" ]; then
+  resn R09-SKIP-NAMED "a file the replace left alone is named in the log with its reason" "not measured: the file this row skips (skipme.py) was never opened, so the bytes this row would read belong to whatever was in front ($OPEN_SKIP)"
+    res R09-SKIP-NAMED "a file the replace left alone is named in the log with its reason: the unsaved tab produced replace.skip 'skipme.py reason=unsaved' ($LME) and the file on disk was not written (sha before $S0 after $S1, expect equal)" $([ "${K1:-0}" -gt "${K0:-0}" ] && echo "$LME" | grep -q 'skipme.py reason=unsaved' && [ -n "$S0" ] && [ "$S0" = "$S1" ] && echo 1 || echo 0) "the id=replace.skip line from logcat-full.txt, and the file's sha256 before and after the run; r09-skip-open.png r09-skip-plan.png r09-skip-applied.png"
+fi
 fi
 # THE COUNTS THIS ROW JUDGES COME FROM THE LOGCAT CAPTURE, AND A DEAD CAPTURE IS NOT A QUIET APP. logcap_why prints the
 # sentence a NO-SIGNAL row carries when logcat-full.txt wrote nothing and prints nothing when it has lines
@@ -331,7 +380,7 @@ fi
 # write the file. The undo is what makes the second run have anything to do - a re-run against a file that already holds
 # the replacement would find no matches and prove nothing.
 ctrl p; sleep 2
-tree_pick again1.py 8; sleep 4; shot r09-again-open
+OPEN_AGAIN=""; tree_pick again1.py 8 || OPEN_AGAIN="$TREE_WHY"; sleep 4; shot r09-again-open
 cshift h; sleep 2; txt "zzz9"; key enter; sleep 2; txt "QQQ"; key enter; sleep 4; shot r09-again-plan1
 key enter; sleep 6; shot r09-again-applied1
 pull again1.py ag-1.py
@@ -353,7 +402,14 @@ cap_why=$(logcap_why)
 if [ -n "$cap_why" ]; then
   resn R09-REPLACE-AGAIN "$cap_why" 0 "logcat-full.txt in this run; r09-again-*.png"
 else
-  res R09-REPLACE-AGAIN "Replace in Files Again rebuilds the last plan without asking for the two strings: the first replace landed ($P1) and the undo put the file back ($U1), then the command logged replace.again for the same pair ($LAG, $B1 after $B0 before) and applying that plan wrote the file again ($P2 expect 1)" $([ "$P1" = 1 ] && [ "$U1" = 1 ] && [ "${B1:-0}" -gt "${B0:-0}" ] && echo "$LAG" | grep -q 'find=4 repl=3' && [ "$P2" = 1 ] && echo 1 || echo 0) "cmp of the pulled file at each step against the bytes it must hold, and the id=replace.again line with the two lengths; r09-again-*.png"
+# A ROW THAT NEVER OPENED ITS FILE IS NOT A VERDICT ON THE REPLACE. tree_pick answers whether the node was on the
+# screen at all; the row then selects, replaces and reads bytes off the device, and a miss measured whatever file was
+# in front. That is what the tap bought here: not "found below the fold", but "the file this row is about is the one
+# that was open, or this row says nothing".
+if [ -n "$OPEN_AGAIN" ]; then
+  resn R09-REPLACE-AGAIN "Replace in Files Again rebuilds the last plan and applying it writes the file" "not measured: the file this row replaces again in (again1.py) was never opened, so the bytes this row would read belong to whatever was in front ($OPEN_AGAIN)"
+    res R09-REPLACE-AGAIN "Replace in Files Again rebuilds the last plan without asking for the two strings: the first replace landed ($P1) and the undo put the file back ($U1), then the command logged replace.again for the same pair ($LAG, $B1 after $B0 before) and applying that plan wrote the file again ($P2 expect 1)" $([ "$P1" = 1 ] && [ "$U1" = 1 ] && [ "${B1:-0}" -gt "${B0:-0}" ] && echo "$LAG" | grep -q 'find=4 repl=3' && [ "$P2" = 1 ] && echo 1 || echo 0) "cmp of the pulled file at each step against the bytes it must hold, and the id=replace.again line with the two lengths; r09-again-*.png"
+fi
 fi
 
 printf '\n' >> "$OUT/results.md"

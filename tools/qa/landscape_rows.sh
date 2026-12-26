@@ -101,7 +101,7 @@ for try in 1 2 3; do
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt fo_a '^Documents$'; sleep 2; tapt fo_b '^kpproj$'; sleep 2; tapt fo_c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt fo_d '^ALLOW$|^Allow$'; sleep 5
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
-tree_pick fold.py 8; sleep 3; want_close   # open the file, hide the tree so gutter/marker taps have fixed coordinates
+TAPWHY=""; tree_pick fold.py 8 || TAPWHY="$TREE_WHY"; sleep 3; want_close   # open the file, hide the tree so gutter/marker taps have fixed coordinates
 shot 200-fixture; S0=$(ST); echo "fixture status: $S0" >> "$OUT/results.md"
 
 # ---- landscape helpers
@@ -255,7 +255,7 @@ l6_row() { # $1 = tag
   fi
   if [ "${H:-0}" -eq 0 ] || [ "${pt:-0}" -eq 0 ]; then
     adb shell settings put secure show_ime_with_hard_keyboard 0; backtofront
-    resn L6$T "landscape soft keyboard: no editor status line to read before the keyboard was raised (status top y=${pt:-0} of ${H:-0}; keyboard $IME_PRE, so the keyboard was down and the line was not drawn), so a line hidden afterwards could not be told from an editor with no document" "L6$T-pre.xml L6$T-pre.png"
+    resn L6$T "landscape soft keyboard: no editor status line to read before the keyboard was raised (status top y=${pt:-0} of ${H:-0}; keyboard $IME_PRE, so the keyboard was down and the line was not drawn), so a line hidden afterwards could not be told from an editor with no document${TAPWHY:+; $TAPWHY}" "L6$T-pre.xml L6$T-pre.png"
     return
   fi
   adb shell settings put secure show_ime_with_hard_keyboard 1; sleep 1
@@ -353,7 +353,7 @@ landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
   local room=$(( ft - tb ))
   # Editor room with the soft keyboard up can never reach 40% on the emulator (the IME covers the lower half of a landscape screen); that target only applies to a hardware keyboard. The hard checks are placement and no overlap; judge the room on the screenshot.
   if [ "${st:-0}" -eq 0 ]; then
-    resn L2$T "landscape find bar: the status line was not on screen (top y=0), so the overlap it is meant to sit above cannot be read (find top y=$ft bottom y=$fb)" "L2$T-find.png"
+    resn L2$T "landscape find bar: the status line was not on screen (top y=0), so the overlap it is meant to sit above cannot be read (find top y=$ft bottom y=$fb)${TAPWHY:+; $TAPWHY}" "L2$T-find.png"
   else
   res L2$T "landscape find bar: top y=$ft bottom y=$fb, status top y=$st (no overlap: find bottom <= status top), editor room above the bar ${room}px of $H (soft IME covers the rest on the emulator; judge L2$T-find.png)" $([ "$ft" -gt 0 ] && [ "$fb" -le "$st" ] && echo 1 || echo 0) "L2$T-find.png"
   fi
@@ -519,7 +519,7 @@ adb shell wm size 2000x1200; adb shell wm density 240; sleep 3
 { adb shell wm size; adb shell wm density; } > "$OUT/geometry-C.txt" 2>&1
 if grep -q 'Override size: 2000x1200' "$OUT/geometry-C.txt"; then
   adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; want_open
-  tree_pick fold.py 8; sleep 3; want_close
+  TAPWHY=""; tree_pick fold.py 8 || TAPWHY="$TREE_WHY"; sleep 3; want_close
   if land; then l6_row C; else resn L6C "third geometry 2000x1200 at density 240: the screen would not turn to landscape, so this geometry has no landscape layout to read" "paths.txt land_rotation, geometry-C.txt (a rotate that did not land is a precondition, not a layout finding)"; fi
 else
   resn L6C "third geometry 2000x1200 at density 240: the override did not apply, so no screen at that size was measured" "geometry-C.txt (wm size and wm density as the device read them back)"
