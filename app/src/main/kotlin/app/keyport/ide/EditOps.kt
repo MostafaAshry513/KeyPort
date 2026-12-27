@@ -484,6 +484,29 @@ object EditOps {
     }
 
     /**
+     * Trim spaces/tabs at the end of the selected lines, or just the caret's line when nothing is selected - the
+     * selection-scoped sibling of [trimTrailing], which always rewrote the whole document. A selection ending at
+     * column 0 of a later line does not take that line (the EditOps.range rule). One batch edit, one undo; returns
+     * how many lines changed.
+     */
+    fun trimTrailingSelection(ed: CodeEditor): Int {
+        val (a, b) = ed.range()
+        val t = ed.text
+        var n = 0
+        t.beginBatchEdit()
+        try {
+            for (l in a..b) {
+                val s = t.getLineString(l)
+                val e = s.trimEnd(' ', '\t').length
+                if (e < s.length) { t.delete(l, e, l, s.length); n++ }
+            }
+        } finally {
+            t.endBatchEdit()
+        }
+        return n
+    }
+
+    /**
      * Convert every line's indentation to spaces or to tabs, as one undo step. Only the lines that change are written, so
      * a file that is already in the asked-for shape is left alone - and only the leading run is rewritten, which is what
      * keeps alignment, trailing whitespace and tabs inside literals exactly as they were.
