@@ -552,6 +552,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("File: Delete Selected in Explorer", "") { explorerCommand("file.explorerDelete") },
         Cmd("File: Copy Explorer Path", "") { explorerCopySelectedPath() },
         Cmd("File: Refresh Explorer", "") { refreshExplorer() },
+        Cmd("File: Collapse All Folders", "") { collapseExplorerAll() },
         Cmd("View: Toggle Sidebar", "Ctrl+B") { toggleSidebar() },
         Cmd("View: Explorer Panel", "") { showSidePanel(SidePanel.EXPLORER) },
         Cmd("View: Explorer Tree", "Ctrl+Shift+E") { focusTree() },
@@ -575,6 +576,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Remote: Delete Selected in Server Tree", "") { remoteExplorerCommand("remote.treeDelete") },
         Cmd("Remote: Copy Server Tree Path", "") { remoteCopySelectedPath() },
         Cmd("Remote: Refresh Server Tree", "") { refreshServerTree() },
+        Cmd("Remote: Collapse All Server Folders", "") { collapseServerTreeAll() },
         Cmd("Terminal: New Terminal", "Ctrl+Shift+`") { newTerminal() },
         Cmd("View: Split Editor / Close Split", "Ctrl+\\") { toggleSplit() },
         Cmd("View: Focus Left Pane", "Ctrl+1") { focusPane(false) },
@@ -860,7 +862,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var keyPendingToast = 0L
 
     private val cmdIds: Map<String, () -> Unit> by lazy { mapOf(
-        "file.save" to { save(false) }, "file.saveAs" to { save(true) }, "file.new" to { newDoc() }, "file.reopenClosed" to { reopenClosed() }, "file.closeOthers" to { closeTabs(true) }, "file.closeAll" to { closeTabs(false) }, "file.closeSaved" to { closeSavedTabs() }, "file.closeRight" to { closeTabsSide(true) }, "file.closeLeft" to { closeTabsSide(false) }, "file.explorerNewFile" to { explorerCommand("file.explorerNewFile") }, "file.explorerNewFolder" to { explorerCommand("file.explorerNewFolder") }, "file.explorerRename" to { explorerCommand("file.explorerRename") }, "file.explorerDelete" to { explorerCommand("file.explorerDelete") }, "file.explorerCopyPath" to { explorerCopySelectedPath() }, "file.explorerRefresh" to { refreshExplorer() }, "file.revert" to { revertActive() }, "file.saveAll" to { saveAll() },
+        "file.save" to { save(false) }, "file.saveAs" to { save(true) }, "file.new" to { newDoc() }, "file.reopenClosed" to { reopenClosed() }, "file.closeOthers" to { closeTabs(true) }, "file.closeAll" to { closeTabs(false) }, "file.closeSaved" to { closeSavedTabs() }, "file.closeRight" to { closeTabsSide(true) }, "file.closeLeft" to { closeTabsSide(false) }, "file.explorerNewFile" to { explorerCommand("file.explorerNewFile") }, "file.explorerNewFolder" to { explorerCommand("file.explorerNewFolder") }, "file.explorerRename" to { explorerCommand("file.explorerRename") }, "file.explorerDelete" to { explorerCommand("file.explorerDelete") }, "file.explorerCopyPath" to { explorerCopySelectedPath() }, "file.explorerRefresh" to { refreshExplorer() }, "file.explorerCollapseAll" to { collapseExplorerAll() }, "file.revert" to { revertActive() }, "file.saveAll" to { saveAll() },
         "file.open" to { launchFilePicker() }, "file.openFolder" to { launchFolderPicker(null) },
         "tab.close" to { closeActive() }, "tab.next" to { switchBy(1) }, "tab.prev" to { switchBy(-1) },
         "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
@@ -926,7 +928,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "lsp.gotoDefinition" to { lspDefinition() }, "lsp.typeDefinition" to { lspTypeDefinition() }, "lsp.references" to { lspReferences() }, "lsp.rename" to { lspRename() }, "lsp.quickfix" to { lspQuickFix() },
         "lsp.format" to { lspFormat() }, "lsp.hover" to { hoverAtCursor() },
         "git.status" to { openPalette(PalMode.GIT) }, "git.diff" to { openDiffView() }, "git.stageCurrent" to { gitStageCurrent(false) }, "git.unstageCurrent" to { gitStageCurrent(true) }, "go.outline" to { outline() }, "go.selectBlock" to { selectBlock() }, "go.bracket" to { jumpBracket() }, "go.encloseBrackets" to { selectEnclosingBrackets() },
-        "remote.tree" to { toggleRemoteTree() }, "remote.browse" to { openPalette(PalMode.REMOTE) }, "remote.treeNewFile" to { remoteExplorerCommand("remote.treeNewFile") }, "remote.treeNewFolder" to { remoteExplorerCommand("remote.treeNewFolder") }, "remote.treeRename" to { remoteExplorerCommand("remote.treeRename") }, "remote.treeDelete" to { remoteExplorerCommand("remote.treeDelete") }, "remote.treeCopyPath" to { remoteCopySelectedPath() }, "remote.treeRefresh" to { refreshServerTree() },
+        "remote.tree" to { toggleRemoteTree() }, "remote.browse" to { openPalette(PalMode.REMOTE) }, "remote.treeNewFile" to { remoteExplorerCommand("remote.treeNewFile") }, "remote.treeNewFolder" to { remoteExplorerCommand("remote.treeNewFolder") }, "remote.treeRename" to { remoteExplorerCommand("remote.treeRename") }, "remote.treeDelete" to { remoteExplorerCommand("remote.treeDelete") }, "remote.treeCopyPath" to { remoteCopySelectedPath() }, "remote.treeRefresh" to { refreshServerTree() }, "remote.treeCollapseAll" to { collapseServerTreeAll() },
         "terminal.new" to { newTerminal() }, "terminal.close" to { closeTerminal() },
         "terminal.copyOutput" to { copyTerminalOutput() },
         "terminal.paste" to { pasteIntoTerminal() },
@@ -4484,6 +4486,35 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (row == null) { say("remote.treeCopyPath", "No item is selected in the server tree"); return }
         setClipboard(row.path)
         say("remote.treeCopyPath", "Copied ${row.path}")
+    }
+
+    /**
+     * File: Collapse All Folders - fold every expanded folder in the local tree. The loop runs from the last row
+     * upward because collapse removes the rows below the folder, so every index below the current one still names
+     * its own row; a folder already removed as a descendant is skipped. No folder open or nothing expanded is said.
+     */
+    private fun collapseExplorerAll() {
+        val ws = workspace ?: run { say("file.explorerCollapseAll", "No folder is open"); return }
+        var n = 0
+        for (i in ws.rows.size - 1 downTo 0) {
+            val row = ws.rows.getOrNull(i) ?: continue
+            if (row.expanded) { ws.collapse(i); n++ }
+        }
+        say("file.explorerCollapseAll", if (n == 0) "No folder is expanded" else "Collapsed $n folder(s)")
+    }
+
+    /**
+     * Remote: Collapse All Server Folders - the same bottom-up fold for the server tree; rows below a collapsed folder
+     * disappear with it, and a descendant already gone is skipped. No server tree or nothing expanded is said.
+     */
+    private fun collapseServerTreeAll() {
+        val rt = remoteTree ?: run { say("remote.treeCollapseAll", "No server folder is shown in the sidebar"); return }
+        var n = 0
+        for (i in rt.rows.size - 1 downTo 0) {
+            val row = rt.rows.getOrNull(i) ?: continue
+            if (row.expanded) { rt.collapse(i); n++ }
+        }
+        say("remote.treeCollapseAll", if (n == 0) "No folder is expanded" else "Collapsed $n folder(s)")
     }
 
     /** Remote: Refresh Server Tree - the remote `r` key without a keyboard. */
