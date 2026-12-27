@@ -492,6 +492,31 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
     }
 
     /**
+     * Edit: Expand Selection - grow the selection to the next containing thing: word, bracket pair, line, document.
+     *
+     * The decision is [ExpandSelection]'s (pure, and tested without an editor); this only applies it and says when there is
+     * nothing left to grow into, since a command that silently stops is indistinguishable from a key that never arrived.
+     */
+    fun expandSelection(): Boolean {
+        val str = text.toString()
+        val sel = primary()
+        val scope = (tag as? Doc)?.scope
+        val p = EditOps.commentPrefix(scope)?.trim()
+        val mask = BracketTools.codeMask(str, if (p != null) listOf(p) else emptyList(), p == "//")
+        val next = ExpandSelection.next(str, sel, mask)
+        if (next == null) {
+            onCaretRefused?.invoke("The selection already covers the whole file")
+            return false
+        }
+        val a = text.indexer.getCharPosition(next.start)
+        val b = text.indexer.getCharPosition(next.end)
+        setSelectionRegion(a.line, a.column, b.line, b.column)
+        ensureSelectionVisible()
+        postInvalidate()
+        return true
+    }
+
+    /**
      * Edit: Select All Occurrences - a caret on every occurrence of the selection, or of the word at the caret.
      *
      * THE SELECTION IS THE NEEDLE WHEN THERE IS ONE, so the command composes with Ctrl+D: pick one occurrence, then take them
