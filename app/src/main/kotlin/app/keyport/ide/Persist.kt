@@ -130,6 +130,30 @@ object RecentNames {
     fun get(raw: String?, uri: String): String? = (raw ?: "").lines().firstOrNull { it.startsWith("$uri\t") }?.substring(uri.length + 1)?.takeIf { it.isNotBlank() }
 }
 
+/**
+ * The labels a list of files is shown with, when two of them share a name.
+ *
+ * TWO FILES CALLED `app.py` ARE THE COMMON CASE ON A PHONE - one per project - and a recent list that showed the name alone gave two
+ * identical rows that opened different files, with no way to tell them apart before tapping. A name that occurs once is left alone
+ * (the folder is noise there); a name that occurs more than once gets its folder appended, so the row says which one it is.
+ *
+ * A URI the app cannot place (a remote tab, another provider) keeps its bare name: a suffix nobody can read is worse than a repeated
+ * row, and the harness is told nothing it cannot act on.
+ */
+object RecentLabels {
+    fun disambiguate(names: List<String>, folders: List<String?>): List<String> {
+        val counts = names.groupingBy { it }.eachCount()
+        val folderOf = names.indices.map { i -> folders.getOrNull(i)?.trimEnd('/')?.substringAfterLast('/')?.takeIf { it.isNotBlank() } }
+        // ALL OF THEM OR NONE OF THEM: labelling one row of a repeated pair and not the other is worse than labelling neither - the
+        // reader cannot tell whether the bare one is in the same folder as the suffixed one.
+        val resolvable = names.indices.groupBy { names[it] }.filterValues { idx -> idx.all { folderOf[it] != null } }.keys
+        return names.mapIndexed { i, n ->
+            val f = folderOf[i]
+            if ((counts[n] ?: 0) > 1 && n in resolvable && f != null) "$n  ($f)" else n
+        }
+    }
+}
+
 class ViewIntentQueue {
     private var restored = false
     private var pending: String? = null

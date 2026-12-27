@@ -8528,7 +8528,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun showRecentFiles() {
         val l = prefs.getString("recent_files", null)?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
         if (l.isEmpty()) { say("recent.nofiles", "No recent files"); return }
-        showList(l.map { s -> PRow(recentName(s)) { openUri(Uri.parse(s)) } }, "Recent files")
+        // TWO FILES WITH THE SAME NAME ARE TWO IDENTICAL ROWS OTHERWISE: the folder is appended only where the name repeats.
+        val labels = RecentLabels.disambiguate(l.map { recentName(it) }, l.map { SharedStorage.folderOf(it) })
+        showList(l.mapIndexed { i, s -> PRow(labels[i]) { openUri(Uri.parse(s)) } }, "Recent files")
     }
 
     private fun showRecentFolders() {
