@@ -50,4 +50,36 @@ class MdTaskNextTest {
         assertTrue("caret at the end of the new marker", handler.contains("ed.setSelection(line + 1, marker.length)"))
         assertTrue("marks the document dirty", handler.contains("doc.dirty = true"))
     }
+
+    @Test fun anExistingListMarkerKeepsItsShapeAndGetsACheckbox() {
+        assertEquals("- [ ] item", MdTaskNext.newItem("- item", 0))
+        assertEquals("  * [ ] item", MdTaskNext.newItem("  * item", 0))
+        assertEquals("1. [ ] item", MdTaskNext.newItem("1. item", 0))
+        assertEquals("2) [ ] item", MdTaskNext.newItem("2) item", 0))
+    }
+
+    @Test fun plainTextGetsABulletTaskAtTheSameIndent() {
+        assertEquals("- [ ] buy milk", MdTaskNext.newItem("buy milk", 0))
+        assertEquals("  - [ ] buy milk", MdTaskNext.newItem("  buy milk", 0))
+    }
+
+    @Test fun newItemRefusesAnExistingTaskAFenceAndAnOutOfRangeLine() {
+        assertNull(MdTaskNext.newItem("- [ ] already", 0))
+        assertNull(MdTaskNext.newItem("```\n- item\n```", 1))
+        assertNull(MdTaskNext.newItem("text", 5))
+        assertNull(MdTaskNext.newItem("text", -1))
+    }
+
+    @Test fun theMakeTaskRowAndBindableIdReachTheHandler() {
+        val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        assertTrue(act.contains("Cmd(\"Markdown: Make Task Item\", \"\") { makeMarkdownTask() }"))
+        assertTrue(act.contains("\"markdown.makeTask\" to { makeMarkdownTask() }"))
+        val handler = Regex("private fun makeMarkdownTask\\(\\) \\{([\\s\\S]{0,1200}?)\\n    }").find(act)?.groupValues?.get(1) ?: ""
+        assertTrue("shapes through the pure helper", handler.contains("MdTaskNext.newItem(ed.text.toString(), line)"))
+        assertTrue("refuses an existing task / fence out loud", handler.contains("say(\"markdown.makeTask\", \"This line is already a task or inside a code fence\")"))
+        assertTrue("replaces the caret line", handler.contains("t.replace(line, 0, line, before.length, after)"))
+        assertTrue("caret at the line end", handler.contains("ed.setSelection(line, after.length)"))
+        assertTrue("marks the document dirty", handler.contains("doc.dirty = true"))
+    }
+
 }

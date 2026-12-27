@@ -629,6 +629,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Markdown: Insert Link...", "") { insertMarkdownLink() },
         Cmd("Markdown: Insert Image...", "") { insertMarkdownImage() },
         Cmd("Markdown: Continue Task List", "") { continueTaskList() },
+        Cmd("Markdown: Make Task Item", "") { makeMarkdownTask() },
         Cmd("Markdown: Wrap in Code Block", "") { wrapMarkdownCodeBlock() },
         Cmd("Markdown: Toggle Task Checkbox at Caret", "") { toggleTaskAtCaret() },
         Cmd("Markdown: Insert Table...", "") { insertMarkdownTable() },
@@ -928,7 +929,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "terminal.paste" to { pasteIntoTerminal() },
         "terminal.find" to { findInTerminal() },
         "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") }, "terminal.eof" to { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") }, "terminal.tab" to { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") }, "terminal.esc" to { if (term?.sendEsc() != true) say("terminal.esc", "No terminal to send Escape to") }, "terminal.up" to { terminalCursor('U') }, "terminal.down" to { terminalCursor('D') }, "terminal.left" to { terminalCursor('L') }, "terminal.right" to { terminalCursor('R') }, "terminal.home" to { terminalEdge(false) }, "terminal.end" to { terminalEdge(true) }, "terminal.clear" to { if (term?.sendClear() != true) say("terminal.clear", "No terminal to clear") }, "terminal.killWord" to { if (term?.sendKillWord() != true) say("terminal.killWord", "No terminal to delete a word in") }, "terminal.killLine" to { if (term?.sendKillLine() != true) say("terminal.killLine", "No terminal to clear the input line in") },
-        "markdown.preview" to { showPreview() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.nextTask" to { continueTaskList() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.insertTable" to { insertMarkdownTable() },
+        "markdown.preview" to { showPreview() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.insertTable" to { insertMarkdownTable() },
     ) }
 
     private fun reloadKeymap() {
@@ -7109,6 +7110,27 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.setSelection(line + 1, marker.length)
         doc.dirty = true
         say("markdown.nextTask", "New task item")
+    }
+
+    /**
+     * Markdown: Make Task Item - turn the caret's line into an unchecked task via [MdTaskNext.newItem]: a bullet or
+     * ordered list marker keeps its indent and gets `[ ] `, other text gets `- [ ] ` before it. Existing tasks and
+     * lines inside a fence are refused with a message. One line replace, caret at the line's end, doc marked dirty.
+     */
+    private fun makeMarkdownTask() {
+        val doc = docs.getOrNull(active) ?: run { say("markdown.makeTask", "No file is open"); return }
+        val ed = editor ?: return
+        val line = ed.cursor.leftLine
+        val before = ed.text.getLineString(line)
+        val after = MdTaskNext.newItem(ed.text.toString(), line)
+        if (after == null) { say("markdown.makeTask", "This line is already a task or inside a code fence"); return }
+        val t = ed.text
+        t.beginBatchEdit()
+        t.replace(line, 0, line, before.length, after)
+        t.endBatchEdit()
+        ed.setSelection(line, after.length)
+        doc.dirty = true
+        say("markdown.makeTask", "Task item added")
     }
 
     /**

@@ -11,7 +11,32 @@ package app.keyport.ide
  */
 object MdTaskNext {
     private val TASK = Regex("^([ \\t]*)([-*+]|(\\d{1,9})([.)]))[ \\t]+\\[[ xX]\\](?:[ \\t].*)?$")
+    private val LIST = Regex("^([ \\t]*)([-*+]|\\d{1,9}[.)])[ \\t]+(.*)$")
     private val FENCE = Regex("^[ \\t]{0,3}(```|~~~)")
+
+    /**
+     * Turn [line] into an unchecked task item: an existing bullet/ordered list marker keeps its indent and gets
+     * `[ ] ` after it (`- item` -> `- [ ] item`, `1. item` -> `1. [ ] item`); any other line gets `- [ ] ` before its
+     * content at the same indent (`buy milk` -> `- [ ] buy milk`). An existing task, a line inside a fenced block and
+     * an out-of-range line answer null.
+     */
+    fun newItem(content: String, line: Int): String? {
+        if (line < 0) return null
+        val lines = content.split("\n")
+        if (line !in lines.indices) return null
+        var fenced = false
+        for (i in 0 until line) if (FENCE.containsMatchIn(lines[i])) fenced = !fenced
+        if (fenced) return null
+        val text = lines[line]
+        if (TASK.matchEntire(text) != null) return null
+        val list = LIST.matchEntire(text)
+        if (list != null) {
+            val g = list.groupValues
+            return g[1] + g[2] + " [ ] " + g[3]
+        }
+        val indent = text.takeWhile { it == ' ' || it == '\t' }
+        return indent + "- [ ] " + text.substring(indent.length)
+    }
 
     fun continuation(content: String, line: Int): String? {
         if (line < 0) return null
