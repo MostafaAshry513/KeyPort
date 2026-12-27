@@ -327,7 +327,8 @@ if [ "$RCONN" = 0 ] && [ "$RREAD" = 0 ]; then
   # A SCREEN NOBODY READ IS NOT A CONNECTION THAT DID NOT FINISH. The wait above judges a screen, so the case where no
   # screen was ever certified has to be separated from it: an unread palette and a palette that never got a directory are
   # two different findings, and the first one is about this instrument.
-  REMOTE_WHY="none of the $RBUD dumps of the palette could be read, so whether the connection finished was never measured and remoteFs.cwd was never set"
+  RWHY=$(dump_why sftp-wait)
+  REMOTE_WHY="none of the $RBUD dumps of the palette could be read, so whether the connection finished was never measured and remoteFs.cwd was never set: ${RWHY:-the dump helper recorded no reason, which is itself a defect in the instrument}"
   resn R11A-REMOTE "$REMOTE_FEAT" 0 "$REMOTE_WHY - sftp-wait.xml"
 elif [ "$RCONN" = 0 ]; then
   REMOTE_WHY="the connection to the server did not finish in ${RBUD}s: the palette's own header was read $RREAD time(s) and never carried $RBASE (last '${RHDR0:-no header line}'), so RemoteFs.ensure() had not returned, there was no directory for the browser to list and remoteFs.cwd was never set"
@@ -343,7 +344,8 @@ else
     key down
   done
   if [ "$RFOUND" = 0 ] && [ "$SREAD" = 0 ]; then
-    REMOTE_WHY="the palette opened at $RBASE but none of the $RSCROLL dumps taken while scrolling could be read, so whether $RLEAF/ was on screen was never measured and remoteFs.cwd stayed at $RBASE"
+    SWHY=$(dump_why sftp-scroll)
+    REMOTE_WHY="the palette opened at $RBASE but none of the $RSCROLL dumps taken while scrolling could be read, so whether $RLEAF/ was on screen was never measured and remoteFs.cwd stayed at $RBASE: ${SWHY:-the dump helper recorded no reason, which is itself a defect in the instrument}"
     resn R11A-REMOTE "$REMOTE_FEAT" 0 "$REMOTE_WHY - sftp-scroll.xml"
   elif [ "$RFOUND" = 0 ]; then
     REMOTE_WHY="the palette opened at $RBASE (header '${RHDR0:-unreadable}') but $RLEAF/ was not among its rows after $RSCROLL DPAD_DOWN scroll(s) (the rows it showed were ${RSEEN:-none}), so the fixture was never reachable from here, no press was made and remoteFs.cwd stayed at $RBASE"

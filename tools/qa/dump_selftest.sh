@@ -131,9 +131,21 @@ check 'a stale device file that survives the delete is a failure, and the pre-ki
 check 'the failure line names the row and the reason it failed' \
   'grep -q "^row=probe dump=probe outcome=FAIL attempts=3 retries=2 reason=the_dump_is_older_than_the_request" "$OUTDIR/dump-stats.txt"'
 
+# THE REASON SURVIVES THE SUBSHELL, WHICH IS THE WHOLE POINT. run executes the dump inside `bash -c`, exactly the way a
+# row reads a screen with `TXT=$(texts name)`: the variable the failure set is gone by the time the caller decides what to
+# say. On 2026-12-27 a row lost thirty consecutive failures that way and reported "the screen could not be read" thirty
+# times while the helper had written the reason thirty times. The file is what a caller can still read.
+check 'the first reason a failed dump gave is kept where the caller can read it, not only in a variable the subshell swallowed' \
+  '[ "${SABOTAGE:-0}" != 1 ] && [ -s "$OUTDIR/dumpfail-probe.txt" ] && [ "$(cat "$OUTDIR/dumpfail-probe.txt")" = "$REASON" ] && [ "$(OUT=$OUTDIR bash -c ". $INC; dump_why probe")" = "$REASON" ]'
+
 prep path; run path path "" "" /sdcard/fg.xml
 check 'a per-call device path is used for that call and written to its own artifact' \
   '[ "$rc" = 0 ] && grep -q fresh <<< "$PRINTED" && grep -q fresh "$OUTDIR/probe.xml" && [ -s "$tmp/state-path/fg.xml" ]'
+
+prep ok2; mkdir -p "$tmp/out-ok2"; printf 'a reason an earlier failure of this name left behind\n' > "$tmp/out-ok2/dumpfail-probe.txt"
+run ok ok2
+check 'a dump that succeeded clears the reason an earlier one left under the same name, so the next row cannot quote it' \
+  '[ "$rc" = 0 ] && [ ! -e "$OUTDIR/dumpfail-probe.txt" ]'
 
 prep pathbad; run nowrite pathbad "" "" /sdcard/fg.xml
 check 'a per-call path the dump cannot write names that path in its reason' \

@@ -136,6 +136,24 @@ _dump_log() { # name outcome attempts
       "${DUMP_ROW:-$1}" "$1" "$2" "$3" "$(( $3 - 1 ))" "$why" >> "$f"; } 2>/dev/null || true
 }
 
+# THE REASON OUTLIVES THE SUBSHELL THAT SAW IT. DUMP_LASTFAIL is a shell variable, and the way rows read a screen is
+# `TXT=$(texts name)` - a subshell - so the variable a failed dump set is gone by the time the row decides what to say.
+# That is why run after run reported "the screen could not be read" and never the reason the helper had already written:
+# on 2026-12-27 a row lost 30 consecutive dump failures to it, and the run had to be rebuilt to ask a question the
+# instrument had answered 30 times. So the first reason is also kept in $OUT/dumpfail-<name>.txt, which a subshell cannot
+# swallow, and dump_why reads it. First, not last: the first failure is what the retries were trying to get past.
+_dump_why_keep() { # NAME
+  [ -n "${OUT:-}" ] || return 0
+  local f="${OUT}/dumpfail-$1.txt"
+  [ -s "$f" ] && return 0
+  printf '%s\n' "$DUMP_REASON" > "$f" 2>/dev/null || true
+}
+
+dump_why() { # NAME -> the first reason this dump name failed, or nothing when it never did
+  [ -n "${OUT:-}" ] && [ -s "${OUT}/dumpfail-$1.txt" ] && cat "${OUT}/dumpfail-$1.txt"
+  return 0
+}
+
 dump() { # NAME [DEVICE_PATH]
   local name=$1 dev=${2:-$DUMP_DEVICE_PATH} f=${OUT:-}/$1.xml attempt=0 t0 t1 msg rc=0 COMP="" t0s=$SECONDS
   local A=${DUMP_ADB:-${ADB:-adb}}
@@ -163,7 +181,7 @@ dump() { # NAME [DEVICE_PATH]
       # NO-SIGNAL and the 12 MB tab never opened. The exit status and whether uiautomator said anything at all are the two
       # facts that separate a timeout (it prints "could not get idle state") from a kill (it prints nothing).
       DUMP_REASON="the dump command failed (exit $rc after $((SECONDS-t0s))s, attempt $attempt of $DUMP_ATTEMPTS${COMP:+, compressed}): ${out:-no output at all from uiautomator}"
-      DUMP_LASTFAIL=$DUMP_REASON
+      DUMP_LASTFAIL=$DUMP_REASON; _dump_why_keep "$name"
       # ASK FOR A SMALLER TREE ONCE. Empty output with a non-zero exit is what a killed uiautomator looks like, and
       # --compressed is the same screen with the per-node attributes dropped: on the 12 MB screen that is the difference
       # between a dump and no dump. One named attempt, not a silent retry loop.
@@ -175,7 +193,7 @@ dump() { # NAME [DEVICE_PATH]
     fi
     if ! $A shell test -s "$dev" >/dev/null 2>&1; then
       DUMP_REASON="the dump wrote nothing to $dev and still exited 0: $(printf '%s' "$msg" | tr -d '\r' | head -1)"
-      DUMP_LASTFAIL=$DUMP_REASON
+      DUMP_LASTFAIL=$DUMP_REASON; _dump_why_keep "$name"
       sleep "$DUMP_SETTLE"; continue
     fi
     t1=$($A shell stat -c %Y "$dev" 2>/dev/null | tr -d '\r')
@@ -183,22 +201,23 @@ dump() { # NAME [DEVICE_PATH]
     # file against, and a check that quietly steps aside on that path certifies exactly the dumps it cannot vouch for.
     if [ -z "$t0" ] || [ -z "$t1" ]; then
       DUMP_REASON="no freshness proof: the device reported $( [ -z "$t0" ] && printf 'no clock time' || printf 'no mtime for %s' "$dev" ), so there is nothing to compare the file against and the dump is not evidence"
-      DUMP_LASTFAIL=$DUMP_REASON
+      DUMP_LASTFAIL=$DUMP_REASON; _dump_why_keep "$name"
       sleep "$DUMP_SETTLE"; continue
     fi
     if [ "$t1" -lt "$t0" ] 2>/dev/null; then
       DUMP_REASON="the dump is older than the request (mtime $t1 is before $t0), so it is a screen from before the ask"
-      DUMP_LASTFAIL=$DUMP_REASON
+      DUMP_LASTFAIL=$DUMP_REASON; _dump_why_keep "$name"
       sleep "$DUMP_SETTLE"; continue
     fi
     $A exec-out cat "$dev" > "$f" 2>/dev/null
     if [ ! -s "$f" ] || ! grep -q '<hierarchy' "$f" 2>/dev/null; then
       DUMP_REASON="what came back is not a hierarchy dump ($(wc -c < "$f" 2>/dev/null | tr -d ' ') bytes)"
-      DUMP_LASTFAIL=$DUMP_REASON
+      DUMP_LASTFAIL=$DUMP_REASON; _dump_why_keep "$name"
       sleep "$DUMP_SETTLE"; continue
     fi
     _dump_log "$name" ok "$attempt"
     _dump_mark "$name" ok ""
+    rm -f "${OUT:-}/dumpfail-$name.txt" 2>/dev/null || true
     cat "$f"
     return 0
   done
