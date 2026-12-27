@@ -227,6 +227,14 @@ object MdFlatten {
      * a screenshot previewed as a line of text where the picture should be. Resolution happens here rather
      * than in the pane so that the answer - local, remote, unsupported, outside the document - is testable
      * without a device.
+     *
+     * A LINK OR IMAGE TITLE IS PARSED AND THEN DROPPED IN THE PANE, ON PURPOSE, and this is where it happens:
+     * `[x](url "title")` keeps its title in MdSpan.Link, and MdItem.Image and MdPiece carry no field for it. A
+     * title is a tooltip, and a phone has no hover: the only gesture that could show one is long-press, which is
+     * already the context menu everywhere in this app, so a title would either never appear or take an gesture
+     * the reader needs for something else. The alt text is what serves a reader who cannot see the picture, and
+     * that is carried. MdHtml keeps the title, and that is not a contradiction: the same document is shown two
+     * ways, and a browser has the hover the pane does not.
      */
     private fun images(spans: List<MdSpan>, depth: Int, quote: Boolean, out: MutableList<MdItem>, docPath: String?) {
         for (s in spans) when (s) {
@@ -260,6 +268,7 @@ object MdFlatten {
             is MdSpan.Bold -> walkSpans(s.children, true, italic, strike, link, out)
             is MdSpan.Italic -> walkSpans(s.children, bold, true, strike, link, out)
             is MdSpan.Strike -> walkSpans(s.children, bold, italic, true, link, out)
+            // s.title is dropped here; see the note on titles in images() above.
             is MdSpan.Link -> walkSpans(s.children, bold, italic, strike, s.url, out)
             is MdSpan.Image -> {}   // drawn as its own MdItem.Image; see images()
             is MdSpan.LineBreak -> out.add(MdPiece(if (s.hard) "\n" else " ", bold, italic, strike, false, link))
