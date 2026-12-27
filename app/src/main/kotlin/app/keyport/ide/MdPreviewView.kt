@@ -65,12 +65,32 @@ object MdPreviewView {
         private var state: LazyListState? = null
         private var scope: CoroutineScope? = null
         private var count: Int = 0
+        /** The model this controller drives. Kept so a line can be answered without the caller holding the items too. */
+        private var items: List<MdItem> = emptyList()
 
-        internal fun attach(state: LazyListState, scope: CoroutineScope, count: Int) {
+        internal fun attach(state: LazyListState, scope: CoroutineScope, count: Int, items: List<MdItem>) {
             this.state = state
             this.scope = scope
             this.count = count
+            this.items = items
         }
+
+        /**
+         * Move the pane so the item containing [line] is at the top. A line with no answer (-1: a footnote body, or a
+         * model that carries no lines) leaves the pane exactly where it is, which is what the reader expects when the
+         * caret moves inside a block the pane is already showing.
+         */
+        fun syncToLine(line: Int) {
+            if (items.isEmpty()) return
+            val index = MdScrollSync.itemForLine(items, line)
+            if (index >= 0) jumpTo(index)
+        }
+
+        /**
+         * The document line at the top of the pane, or -1 when this model has no lines - the editor keeps its caret
+         * where it is rather than jumping to the start of the file.
+         */
+        fun topLine(): Int = if (items.isEmpty()) -1 else MdScrollSync.lineForItem(items, top())
 
         fun scrollBy(px: Float) {
             val s = state ?: return
@@ -143,10 +163,20 @@ object MdPreviewView {
 
     @Composable
     fun Preview(display: MdDisplay, controller: Controller, onClose: (() -> Unit)? = null, onOpenLink: (String) -> Unit = {},
-                onToggle: ((line: Int, checked: Boolean) -> Unit)? = null) {
+                onToggle: ((line: Int, checked: Boolean) -> Unit)? = null, onVisibleLine: ((Int) -> Unit)? = null) {
         val state = rememberLazyListState(initialFirstVisibleItemIndex = controller.startIndex)
         val scope = rememberCoroutineScope()
-        SideEffect { controller.attach(state, scope, display.items.size) }
+        SideEffect { controller.attach(state, scope, display.items.size, display.items) }
+        // THE LINE AT THE TOP OF THE PANE, reported as the reader scrolls. It is collected rather than pushed from the key
+        // handlers because the pane also scrolls by fling and by the scrollbar, and a caret that only followed the keys
+        // would be wrong the moment a finger touched the screen. A -1 is passed through: the caller decides, and an item
+        // with no line is not a reason to move anything.
+        if (onVisibleLine != null) {
+            androidx.compose.runtime.LaunchedEffect(state, display.items) {
+                androidx.compose.runtime.snapshotFlow { state.firstVisibleItemIndex }
+                    .collect { i -> onVisibleLine(MdScrollSync.lineForItem(display.items, i)) }
+            }
+        }
         Box(Modifier.fillMaxSize().background(Pal.bg)) {
             LazyColumn(state = state, modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 items(display.items.size, key = { it }) { i -> Item(display.items[i], onOpenLink, onToggle) }
