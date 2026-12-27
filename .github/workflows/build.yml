@@ -492,7 +492,7 @@ jobs:
           #     nothing missing is stale, never_ran is red either way) until it is.
           # Neither is a correctness risk tonight because the direction split makes growth non-fatal; both are the reason a
           # good tree has redded three times, which is why they are written down here with a date rather than remembered.
-          EXPECTED_CLASSES = 173
+          EXPECTED_CLASSES = 174   # 173 reported on 5c035f89, +1 for MdRemoteImagesTest.
           # 528 = 524 + 4: ClosedTabsTest's four methods, from File: Reopen Closed File (81e66a80). Build 50553153229
           # reported 528 against 524.
           # THE SAME ARGUMENT ONE LEVEL DOWN. A class count cannot see a method deleted or skipped inside a class that
@@ -578,7 +578,7 @@ jobs:
           # and the run's id is written beside it.
           # EXPECTED_CLASSES = 175 = 172 classes reported by the same build, +3 for these classes. The previous 117 was 55
           # behind: a positive delta passes, so the census printed the right number every run and nothing reded on it.
-          EXPECTED_TESTS = 1159   # 1157 is what gradle reported on 5c035f89; +2 for the choice placeholder's own cases, which land inside the existing SnippetEngineTest class, so EXPECTED_CLASSES does not move.
+          EXPECTED_TESTS = 1168   # 1157 is what gradle reported on 5c035f89; +2 for the choice placeholder's own cases, which land inside the existing SnippetEngineTest class, and +9 for MdRemoteImagesTest (a new class, so EXPECTED_CLASSES moves by one).
           # THE CENSUS STATES ITS OWN POPULATION, IN A FILE THAT TRAVELS WITH THE XMLs IT DESCRIBES. The step's stdout
           # goes to $GITHUB_STEP_SUMMARY, so the numbers a reader needs are not in the job log at all - they are on the run
           # page and nowhere a script can reach them, and the log archive of run 47715354826 shows a green step whose
