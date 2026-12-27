@@ -343,10 +343,13 @@ class MultiOpsTest {
     @Test fun theCollapseEdgeHookChoosesTheEdgeForEachSelection() {
         val text = "abcdef"
         // A reversed mapping stands for a right-to-left line, where the logical start is the visual right edge.
-        val hook: (Sel, Char) -> Int = { s, key -> if (key == 'L') s.end else s.start }
-        assertEquals(listOf(Sel(3, 3)), MultiOps.moveWithCollapse(text, listOf(Sel(1, 3)), 'L', false, null, hook))
-        assertEquals(listOf(Sel(1, 1)), MultiOps.moveWithCollapse(text, listOf(Sel(1, 3)), 'R', false, null, hook))
+        // The hook is the product's own edge hook shape (start, end, key). moveWithCollapse, the (Sel, Char) adapter the
+        // features branch carried, had no product caller and is gone (report 2026-12-27-524622f7): this test now drives
+        // move()'s edge parameter, which is what KpEditor passes.
+        val hook: (Int, Int, Char) -> Int = { a, b, key -> if (key == 'L') b else a }
+        assertEquals(listOf(Sel(3, 3)), MultiOps.move(text, listOf(Sel(1, 3)), 'L', false, hook))
+        assertEquals(listOf(Sel(1, 1)), MultiOps.move(text, listOf(Sel(1, 3)), 'R', false, hook))
         // Extending a selection still moves its head; the hook is a collapse rule, not a movement rule.
-        assertEquals(listOf(Sel(1, 4)), MultiOps.moveWithCollapse(text, listOf(Sel(1, 3)), 'R', true, null, hook))
+        assertEquals(listOf(Sel(1, 4)), MultiOps.move(text, listOf(Sel(1, 3)), 'R', true, hook))
     }
 }

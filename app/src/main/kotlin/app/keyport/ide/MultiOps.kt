@@ -216,22 +216,6 @@ object MultiOps {
         if (extend) Sel(s.anchor, nh) else Sel(nh, nh)
     })
 
-    /**
-     * [move] with a collapse-edge hook, kept for the features branch's own callers and tests: it adapts the
-     * (Sel, Char) hook to move()'s (start, end, key) edge. Main's move() is the one implementation of the rule.
-     */
-    fun moveWithCollapse(
-        text: String,
-        sels: List<Sel>,
-        key: Char,
-        extend: Boolean,
-        step: ((Int) -> Int)?,
-        collapseEdge: ((Sel, Char) -> Int)?,
-    ): List<Sel> = move(
-        text, sels, key, extend,
-        edge = collapseEdge?.let { c -> { a, b, k -> c(Sel(a, b), k) } },
-        step = step,
-    )
 
     /**
      * Where a bare Left or Right puts the caret when it collapses a selection, and the one place the direction the
