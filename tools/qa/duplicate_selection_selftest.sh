@@ -9,7 +9,7 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=${1:-$HERE/r07_rows.sh}
-SABOTAGE=${SABOTAGE:-0}
+SABOTAGE=${SABOTAGE:-no}   # "no" and not 0: a switch, not a count (verdict reading guard)
 
 [ -s "$SRC" ] || { echo "FAIL: $SRC is not readable, so no function was driven"; exit 2; }
 fn=$(sed -n '/^dup_ok() {/,/^}/p' "$SRC")

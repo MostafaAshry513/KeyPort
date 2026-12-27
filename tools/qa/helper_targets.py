@@ -474,6 +474,10 @@ TARGETS = {
     # is `[ "$1" = yes ]` - a tap that missed is NO-SIGNAL - so inverting that one comparison turns a landed tap into
     # nosignal and the self-test's second and third cases disagree with their expectations.
     'esctap_verdict_selftest.sh':   ('merged_flip_rows.sh', 'esctap_ok: the missed-tap verdict the fixture extracts and drives, whose `[ "$1" = yes ]` is the decision'),
+    # dup_ok() IS THE VERDICT ITSELF, read out of r07_rows.sh by sed and driven on the working shape and the two
+    # failure modes (nodup, noundo). Its comparisons are the count `na -eq nb + 1`, the adjacent `alphaalpha` and the undo
+    # equality; inverting the count comparison turns a working duplicate into nodup and the first case reds.
+    'duplicate_selection_selftest.sh': ('r07_rows.sh', 'dup_ok: the duplicate-selection verdict (count +1, adjacent copy, undo restores) the fixture extracts and drives'),
     # THE GRANT GUARD IS ONE `if [ "$GRANT_OK" != 1 ]` AND EIGHT ABSTENTIONS BEHIND IT. Inverted, the guard emits every
     # tree-dependent NO-SIGNAL when the grant DID land, so the case asserting an empty `got1` reds.
     'folder_grant_guard_selftest.sh': ('folder_open_rows.sh', 'the GRANT_OK guard block the fixture extracts and drives: no grant means the eight tree rows abstain'),

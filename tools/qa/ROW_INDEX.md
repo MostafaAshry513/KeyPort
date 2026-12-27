@@ -406,8 +406,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | DSTATE4 | diff_frames.sh | 479 | asserting | - | - | F12 |
 | DTERM | diff_frames.sh | 175 | asserting | - | - | F12 |
 | DTERM | diff_frames.sh | 176 | asserting | - | - | F12 |
-| DUPLICATE-SELECTION | r07_rows.sh | 129 | asserting | - | - | F01b |
-| DUPLICATE-SELECTION-NOSEL | r07_rows.sh | 136 | asserting | - | - | F01b |
+| DUPLICATE-SELECTION | r07_rows.sh | 130 | asserting | - | - | F01b |
+| DUPLICATE-SELECTION-NOSEL | r07_rows.sh | 137 | asserting | - | - | F01b |
 | EF01 | qa_features.sh | 77 | asserting | - | - | F10 |
 | EF02 | qa_features.sh | 79 | asserting | - | - | F10 |
 | EF03 | qa_features.sh | 81 | asserting | - | - | F10 |

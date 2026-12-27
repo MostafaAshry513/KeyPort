@@ -53,8 +53,8 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - AR-BACKSPACE-LAND: arabic_ime_rows.sh:328, arabic_ime_rows.sh:330
 - AR-SOFTKEY-HAND: arabic_ime_rows.sh:466, arabic_ime_rows.sh:468
 - DISCARD-ROUTE: r11a_hunk_rows.sh:556, r11a_hunk_rows.sh:567
-- DUPLICATE-SELECTION: r07_rows.sh:129
-- DUPLICATE-SELECTION-NOSEL: r07_rows.sh:136
+- DUPLICATE-SELECTION: r07_rows.sh:130
+- DUPLICATE-SELECTION-NOSEL: r07_rows.sh:137
 - E1: NO DECLARATION
 - E2: NO DECLARATION
 - E3: NO DECLARATION
