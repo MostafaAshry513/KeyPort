@@ -193,7 +193,7 @@ resn() { # id feature ok evidence
   fi
   echo "| $1 | $2 | MANUAL | NO-SIGNAL: $why |" >> "$OUT/results.md"; echo "$1 MANUAL NO-SIGNAL"; row_window_close; }
 tap_text() {
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump "$1" >/dev/null || return 1   # the certified read: a dump that fails empties $OUT/$1.xml and says why, instead of leaving the previous screen there to be tapped
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
