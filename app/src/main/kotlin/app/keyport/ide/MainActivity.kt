@@ -757,6 +757,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Select Next Occurrence", "Ctrl+D") { (editor as? KpEditor)?.addNextOccurrence() },
         Cmd("Edit: Select All Occurrences", "") { selectAllOccurrences() },
         Cmd("Edit: Select Line", "Ctrl+L") { editOp { EditOps.selectLine(it) } },
+        Cmd("Edit: Show Completions", "") { requestCompletions() },
         Cmd("View: Toggle Word Wrap", "Alt+Z") { toggleWrap() },
         Cmd("View: Zoom In", "Ctrl+=") { zoom(2f) },
         Cmd("View: Zoom Out", "Ctrl+-") { zoom(-2f) },
@@ -825,7 +826,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.addCursorBelow" to { (editor as? KpEditor)?.addCaretLine(true) },
         "edit.addCursorAbove" to { (editor as? KpEditor)?.addCaretLine(false) },
         "edit.clearCursors" to { (editor as? KpEditor)?.clearExtras() },
-        "edit.selectLine" to { editOp { EditOps.selectLine(it) } },
+        "edit.selectLine" to { editOp { EditOps.selectLine(it) } }, "edit.complete" to { requestCompletions() },
         "edit.toggleComment" to { toggleCommentHere() },
         "edit.toggleBlockComment" to { toggleBlockCommentHere() },
         "edit.deleteLine" to { deleteLine() },
@@ -4882,6 +4883,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
 
     private fun editOp(f: (CodeEditor) -> Unit) {
         editor?.let { f(it) }
+    }
+
+    /**
+     * Edit: Show Completions - the same request Ctrl+Space makes, reachable from the palette because a phone
+     * keyboard has no Ctrl. The editor's own completion component is asked (word completion outside Python, jedi in
+     * Python), so the popup, its Up/Down/Enter/Esc handling and the snippet session stay the one implementation.
+     */
+    private fun requestCompletions() {
+        editor?.getComponent(io.github.rosemoe.sora.widget.component.EditorAutoCompletion::class.java)?.requireCompletion()
     }
 
     private fun openPalette(mode: PalMode = PalMode.FILES) {
