@@ -68,7 +68,7 @@ difference is a call site.
 A comment may state a number only if it also states how that number is reproduced, because a number without its
 method is not wrong, it is undefined, and an undefined number invites the next reader to re-derive it: `app/src/test`
 measured three ways on this tree gives 88 line-anchored top-level class declarations, 121 declarations (118 distinct
-names), and 76 top-level classes holding a `@Test`. That is why the census compares `EXPECTED_CLASSES` against the
+names), and 76 top-level classes holding a `@Test`. That is why the census no longer stores a count:
 run's own artifact, which prints `Population: N classes reported`, and names the reference run, rather than against
 a grep of the tree. A tree-derived count may be kept as a tripwire - if the run reports 76 or more classes the
 constant is stale and the run says so - but never as the gate's population. The figures above are one scanner's: a
