@@ -574,6 +574,21 @@ object EditOps {
         ed.setSelectionRegion(c.leftLine, c.leftColumn, c.leftLine, 0)
     }
 
+    /**
+     * Edit: Select Word at Caret - select the word the caret is in or touches on its left ([MultiOps.wordAt]'s rule,
+     * the same one Copy Word and Select All Occurrences use), without the awkward long-press selection gesture.
+     * Returns false and leaves the selection alone when the caret is over whitespace/punctuation.
+     */
+    fun selectWordAt(ed: CodeEditor): Boolean {
+        val t = ed.text
+        val r = MultiOps.wordAt(t.toString(), ed.cursor.left) ?: return false
+        val a = t.indexer.getCharPosition(r.first)
+        val b = t.indexer.getCharPosition(r.second)
+        ed.setSelectionRegion(a.line, a.column, b.line, b.column)
+        ed.ensureSelectionVisible()
+        return true
+    }
+
     /** Go: Go to Start of Line - collapse the caret at column 0 of its line (the Home key a phone lacks). */
     fun moveToLineStart(ed: CodeEditor) {
         val c = ed.cursor
