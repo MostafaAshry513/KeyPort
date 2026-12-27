@@ -73,7 +73,6 @@ key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyeven
 # moving this line by seven made the same Ctrl+Enter look like a new finding and its old entry look deleted, and dev B had
 # to hand-move the baseline. Naming the key retires the entry instead of maintaining it.
 centry(){ local k; k=$(keycode_checked enter) || exit 2; adb shell input keycombination $CTRL "$k"; sleep 1; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; sleep 1; }
 KBOK=0
 kbup()  { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
@@ -310,60 +309,72 @@ REMOTE_FEAT="the fixture is open as a server folder and the browser's own header
 hdr_of() { # SCREEN TEXT -> the palette's own header line, or nothing when the screen carries none
   printf '%s\n' "$1" | grep -m1 -E "@[^ ]+ +/|^sftp" || true
 }
-cshift r
-RHDR0=""; RCONN=0; RREAD=0; RBUD=${R11A_CONNECT_BUDGET:-30}
-for i in $(seq 1 "$RBUD"); do
-  # THE READ'S OWN STATUS IS CONSUMED, NOT SWALLOWED: texts returns non-zero when the dump could not be certified, and that
-  # is the difference between "the screen says no directory yet" and "there was no screen". A read that tolerated failing
-  # and was then counted would put an unread palette on the product's side of the verdict.
-  RTXT=$(texts sftp-wait 2>/dev/null); TRC=$?
-  if [ "$TRC" = 0 ] && [ -n "$RTXT" ]; then RREAD=$((RREAD + 1)); fi
-  RHDR0=$(hdr_of "$RTXT")
-  printf '%s\n' "$RTXT" | grep -q -- "$RBASE" && { RCONN=1; break; }
-  sleep 1
-done
-shot r11a-sftp
-if [ "$RCONN" = 0 ] && [ "$RREAD" = 0 ]; then
-  # A SCREEN NOBODY READ IS NOT A CONNECTION THAT DID NOT FINISH. The wait above judges a screen, so the case where no
-  # screen was ever certified has to be separated from it: an unread palette and a palette that never got a directory are
-  # two different findings, and the first one is about this instrument.
-  RWHY=$(dump_why sftp-wait)
-  REMOTE_WHY="none of the $RBUD dumps of the palette could be read, so whether the connection finished was never measured and remoteFs.cwd was never set: ${RWHY:-the dump helper recorded no reason, which is itself a defect in the instrument}"
-  resn R11A-REMOTE "$REMOTE_FEAT" 0 "$REMOTE_WHY - sftp-wait.xml"
-elif [ "$RCONN" = 0 ]; then
-  REMOTE_WHY="the connection to the server did not finish in ${RBUD}s: the palette's own header was read $RREAD time(s) and never carried $RBASE (last '${RHDR0:-no header line}'), so RemoteFs.ensure() had not returned, there was no directory for the browser to list and remoteFs.cwd was never set"
-  res R11A-REMOTE "$REMOTE_FEAT" 0 "$REMOTE_WHY - sftp-wait.xml, frame r11a-sftp.png"
+# THE ROW PROVES ITS OWN INSTRUMENT BEFORE IT MEASURES. On 2026-12-27 this block ran thirty iterations of
+# `texts sftp-wait` where `texts` was not in this script's closure at all: every call was "command not found" inside a
+# subshell whose stderr was discarded, so the row reported "none of the 30 dumps of the palette could be read" without
+# taking one dump. A row that cannot tell "my instrument is missing" from "the product said nothing" is not a row, so the
+# three names it depends on are proved to exist first and their absence is its own named abstention.
+RMISSING=""
+for t in texts dump dump_why; do command -v "$t" >/dev/null 2>&1 || RMISSING="$RMISSING $t"; done
+if [ -n "$RMISSING" ]; then
+  REMOTE_WHY="this row cannot measure: its own helpers are missing from this script's closure (${RMISSING# }), so any dump it took would be unreadable and a verdict here would describe the instrument rather than the product"
+  resn R11A-REMOTE "$REMOTE_FEAT" 0 "$REMOTE_WHY"
 else
-  RSCROLL=0; RSEEN=""; RFOUND=0; SREAD=0
-  for k in $(seq 1 "${R11A_SCROLLS:-12}"); do
-    RTXT=$(texts sftp-scroll 2>/dev/null); TRC=$?
-    RSCROLL=$k
-    if [ "$TRC" = 0 ] && [ -n "$RTXT" ]; then SREAD=$((SREAD + 1)); fi
-    RSEEN=$(printf '%s\n' "$RTXT" | grep -E '^(\.\./|[^ ][^ ]*/)$' | tr '\n' ' ')
-    printf '%s\n' "$RTXT" | grep -qx -- "$RLEAF/" && { RFOUND=1; break; }
-    key down
+  cshift r
+  RHDR0=""; RCONN=0; RREAD=0; RBUD=${R11A_CONNECT_BUDGET:-30}
+  for i in $(seq 1 "$RBUD"); do
+    # THE READ'S OWN STATUS IS CONSUMED, NOT SWALLOWED: texts returns non-zero when the dump could not be certified, and that
+    # is the difference between "the screen says no directory yet" and "there was no screen". A read that tolerated failing
+    # and was then counted would put an unread palette on the product's side of the verdict.
+    RTXT=$(texts sftp-wait 2>/dev/null); TRC=$?
+    if [ "$TRC" = 0 ] && [ -n "$RTXT" ]; then RREAD=$((RREAD + 1)); fi
+    RHDR0=$(hdr_of "$RTXT")
+    printf '%s\n' "$RTXT" | grep -q -- "$RBASE" && { RCONN=1; break; }
+    sleep 1
   done
-  if [ "$RFOUND" = 0 ] && [ "$SREAD" = 0 ]; then
-    SWHY=$(dump_why sftp-scroll)
-    REMOTE_WHY="the palette opened at $RBASE but none of the $RSCROLL dumps taken while scrolling could be read, so whether $RLEAF/ was on screen was never measured and remoteFs.cwd stayed at $RBASE: ${SWHY:-the dump helper recorded no reason, which is itself a defect in the instrument}"
-    resn R11A-REMOTE "$REMOTE_FEAT" 0 "$REMOTE_WHY - sftp-scroll.xml"
-  elif [ "$RFOUND" = 0 ]; then
-    REMOTE_WHY="the palette opened at $RBASE (header '${RHDR0:-unreadable}') but $RLEAF/ was not among its rows after $RSCROLL DPAD_DOWN scroll(s) (the rows it showed were ${RSEEN:-none}), so the fixture was never reachable from here, no press was made and remoteFs.cwd stayed at $RBASE"
-    resn R11A-REMOTE "$REMOTE_FEAT" 0 "$REMOTE_WHY - sftp-scroll.xml, frame r11a-sftp.png"
-  elif ! tapt sftp-scroll "^$RLEAF/$"; then
-    REMOTE_WHY="the row $RLEAF/ is in the dump after $RSCROLL scroll(s) but no addressable node was found for it, so no press was made and remoteFs.cwd stayed at $RBASE"
-    resn R11A-REMOTE "$REMOTE_FEAT" 0 "$REMOTE_WHY - sftp-scroll.xml"
+  shot r11a-sftp
+  if [ "$RCONN" = 0 ] && [ "$RREAD" = 0 ]; then
+    # A SCREEN NOBODY READ IS NOT A CONNECTION THAT DID NOT FINISH. The wait above judges a screen, so the case where no
+    # screen was ever certified has to be separated from it: an unread palette and a palette that never got a directory are
+    # two different findings, and the first one is about this instrument.
+    RWHY=$(dump_why sftp-wait)
+    REMOTE_WHY="none of the $RBUD dumps of the palette could be read, so whether the connection finished was never measured and remoteFs.cwd was never set: ${RWHY:-the dump helper recorded no reason, which is itself a defect in the instrument}"
+    resn R11A-REMOTE "$REMOTE_FEAT" 0 "$REMOTE_WHY - sftp-wait.xml"
+  elif [ "$RCONN" = 0 ]; then
+    REMOTE_WHY="the connection to the server did not finish in ${RBUD}s: the palette's own header was read $RREAD time(s) and never carried $RBASE (last '${RHDR0:-no header line}'), so RemoteFs.ensure() had not returned, there was no directory for the browser to list and remoteFs.cwd was never set"
+    res R11A-REMOTE "$REMOTE_FEAT" 0 "$REMOTE_WHY - sftp-wait.xml, frame r11a-sftp.png"
   else
-    RHDR1=""; RCD=0; RCDBUD=${R11A_CD_BUDGET:-15}
-    for j in $(seq 1 "$RCDBUD"); do
-      RTXT=$(texts sftp-after 2>/dev/null || true)
-      RHDR1=$(hdr_of "$RTXT")
-      printf '%s\n' "$RTXT" | grep -q -- "$RFIX" && { RCD=1; break; }
-      sleep 1
+    RSCROLL=0; RSEEN=""; RFOUND=0; SREAD=0
+    for k in $(seq 1 "${R11A_SCROLLS:-12}"); do
+      RTXT=$(texts sftp-scroll 2>/dev/null); TRC=$?
+      RSCROLL=$k
+      if [ "$TRC" = 0 ] && [ -n "$RTXT" ]; then SREAD=$((SREAD + 1)); fi
+      RSEEN=$(printf '%s\n' "$RTXT" | grep -E '^(\.\./|[^ ][^ ]*/)$' | tr '\n' ' ')
+      printf '%s\n' "$RTXT" | grep -qx -- "$RLEAF/" && { RFOUND=1; break; }
+      key down
     done
-    shot r11a-sftp-fixture
-    if [ "$RCD" = 1 ]; then REMOTE_OK=1; else REMOTE_WHY="the $RLEAF/ row was pressed by its own text after $RSCROLL scroll(s) and the palette's header still read '${RHDR1:-unreadable}' ${RCDBUD}s later, so the press did not set remoteFs.cwd to $RFIX"; fi
-    res R11A-REMOTE "$REMOTE_FEAT" "$REMOTE_OK" "the palette opened at $RBASE (header '${RHDR0:-unreadable}'), $RLEAF/ was reached after $RSCROLL DPAD_DOWN scroll(s) and pressed by its own text, and the header after the press read '${RHDR1:-unreadable}': $RFIX in it: $([ "$RCD" = 1 ] && echo yes || echo no) - sftp-scroll.xml, sftp-after.xml, frames r11a-sftp.png r11a-sftp-fixture.png"
+    if [ "$RFOUND" = 0 ] && [ "$SREAD" = 0 ]; then
+      SWHY=$(dump_why sftp-scroll)
+      REMOTE_WHY="the palette opened at $RBASE but none of the $RSCROLL dumps taken while scrolling could be read, so whether $RLEAF/ was on screen was never measured and remoteFs.cwd stayed at $RBASE: ${SWHY:-the dump helper recorded no reason, which is itself a defect in the instrument}"
+      resn R11A-REMOTE "$REMOTE_FEAT" 0 "$REMOTE_WHY - sftp-scroll.xml"
+    elif [ "$RFOUND" = 0 ]; then
+      REMOTE_WHY="the palette opened at $RBASE (header '${RHDR0:-unreadable}') but $RLEAF/ was not among its rows after $RSCROLL DPAD_DOWN scroll(s) (the rows it showed were ${RSEEN:-none}), so the fixture was never reachable from here, no press was made and remoteFs.cwd stayed at $RBASE"
+      resn R11A-REMOTE "$REMOTE_FEAT" 0 "$REMOTE_WHY - sftp-scroll.xml, frame r11a-sftp.png"
+    elif ! tapt sftp-scroll "^$RLEAF/$"; then
+      REMOTE_WHY="the row $RLEAF/ is in the dump after $RSCROLL scroll(s) but no addressable node was found for it, so no press was made and remoteFs.cwd stayed at $RBASE"
+      resn R11A-REMOTE "$REMOTE_FEAT" 0 "$REMOTE_WHY - sftp-scroll.xml"
+    else
+      RHDR1=""; RCD=0; RCDBUD=${R11A_CD_BUDGET:-15}
+      for j in $(seq 1 "$RCDBUD"); do
+        RTXT=$(texts sftp-after 2>/dev/null || true)
+        RHDR1=$(hdr_of "$RTXT")
+        printf '%s\n' "$RTXT" | grep -q -- "$RFIX" && { RCD=1; break; }
+        sleep 1
+      done
+      shot r11a-sftp-fixture
+      if [ "$RCD" = 1 ]; then REMOTE_OK=1; else REMOTE_WHY="the $RLEAF/ row was pressed by its own text after $RSCROLL scroll(s) and the palette's header still read '${RHDR1:-unreadable}' ${RCDBUD}s later, so the press did not set remoteFs.cwd to $RFIX"; fi
+      res R11A-REMOTE "$REMOTE_FEAT" "$REMOTE_OK" "the palette opened at $RBASE (header '${RHDR0:-unreadable}'), $RLEAF/ was reached after $RSCROLL DPAD_DOWN scroll(s) and pressed by its own text, and the header after the press read '${RHDR1:-unreadable}': $RFIX in it: $([ "$RCD" = 1 ] && echo yes || echo no) - sftp-scroll.xml, sftp-after.xml, frames r11a-sftp.png r11a-sftp-fixture.png"
+    fi
   fi
 fi
 key esc; sleep 1
