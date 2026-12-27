@@ -63,7 +63,16 @@ import shutil
 import sys
 import tempfile
 
-SRC = re.compile(r'(?m)^\s*\.\s+"?(?:\$\(dirname\s+"\$(?:\{BASH_SOURCE\[0\]\}|0)"\)|\.)/([^"\s]+)"?')
+# THE THIRD FORM IS THE SAME INTENT AND WAS INVISIBLE. `. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/x"` reads a
+# file relative to the sourcing file exactly as the other two do, and eight files under tools/qa use it. Reading two of the
+# three reported elements missing that are there - the failure this check's own header warns about, because a check that
+# reds on correct code gets deleted. Measured on the tree carrying the fg-wait patch: the anr-stall arm's closure goes from
+# 11 files to 12 and gains lib/fgsnap.inc.sh, which is where fg_wait is defined; before this, ready.inc.sh's call to it had
+# no definition behind it, and the manifest line saying "unused" was the only reading available.
+# THE ALTERNATIVES ARE ORDERED AND NARROW: the third form only matches a line whose source target begins `$(cd "` and whose
+# dirname takes `$0` or `${BASH_SOURCE[0]}`, so it cannot swallow a plain `$(dirname "$0")/x` line (the second alternative
+# still owns that) and cannot reach into a comment, because the match is anchored on a line that starts with a bare `.`.
+SRC = re.compile(r'(?m)^\s*\.\s+"?(?:\$\(cd\s+"\$\(dirname\s+"\$(?:\{BASH_SOURCE\[0\]\}|0)"\)"\s*&&\s*pwd\)|\$\(dirname\s+"\$(?:\{BASH_SOURCE\[0\]\}|0)"\)|\.)/([^"\s]+)"?')
 
 
 def closure(start):
