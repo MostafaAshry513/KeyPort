@@ -64,7 +64,14 @@ ledger_rows() { # $1 = a results.md : prints its row count, or fails saying whic
   # line count would report the machine lines as rows - the same "table lines are not rows" mistake the arm summary made.
   # `^|` NOT `^| `: the separator row is written both ways in this tree (`| --- | --- |` and `|---|`), and a pattern that
   # needs the space counts the second spelling as a data row. Header + separator are the two lines subtracted.
-  n=$(grep -c '^|' "$f" 2>/dev/null || true); n=${n:-0}
+    # GREP 1 IS A LEGITIMATE ZERO AND GREP 2 IS A REFUSAL, and this is the selftest's own reader: an unreadable
+  # file has to red here, not read as a ledger with no rows.
+  n=$(grep -c '^|' "$f" 2>/dev/null); rc=$?
+  case $rc in
+    0) ;;
+    1) n=0 ;;
+    *) printf 'results.md could not be read (%s, grep exit %s)\n' "$f" "$rc" >&2; return 1 ;;
+  esac
   [ "$n" -ge 2 ] || { echo "results.md holds $n table line(s), fewer than the header every ledger carries, so it was not written by the flush"; return 1; }
   printf '%d' $((n - 2))
 }
