@@ -619,6 +619,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // and the dispatcher answers it with View: Problems, so the copy-mode entry advertised a chord that could never
         // reach it. Problems keeps the chord it actually runs and copy mode moves to Ctrl+Alt+M, which neither table
         // assigns: giving the lying entry a true chord is the fix, taking a working binding away is not.
+        Cmd("Terminal: Copy Output", "") { copyTerminalOutput() },
         Cmd("Terminal: Interrupt (Ctrl+C)", "") { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") },
         Cmd("Terminal: Copy mode", "Ctrl+Alt+M") { term?.let { it.startCopyMode(); termOpen = true; goFocus(Focus.TERMINAL) } },
         Cmd("Terminal: Show SSH Public Key", "") { if (term == null) newTerminal(); term?.let { it.showSshKey(); termOpen = true; goFocus(Focus.TERMINAL) } },
@@ -831,6 +832,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "git.status" to { openPalette(PalMode.GIT) }, "git.diff" to { openDiffView() }, "go.outline" to { outline() }, "go.selectBlock" to { selectBlock() }, "go.bracket" to { jumpBracket() }, "go.encloseBrackets" to { selectEnclosingBrackets() },
         "remote.tree" to { toggleRemoteTree() }, "remote.browse" to { openPalette(PalMode.REMOTE) },
         "terminal.new" to { newTerminal() }, "terminal.close" to { closeTerminal() },
+        "terminal.copyOutput" to { copyTerminalOutput() },
         "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") },
         "markdown.preview" to { showPreview() },
     ) }
@@ -4720,6 +4722,18 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (folder == null) { say("file.copyFolderPath", "This file has no folder the app can name"); return }
         setClipboard(folder)
         say("file.copyFolderPath", "Copied $folder")
+    }
+
+    /**
+     * Terminal: Copy Output - the last rows the pane can show, on the clipboard, so a build error or a stack trace leaves the app
+     * without twenty rows of finger-selection. [TerminalText] trims only the empty tail the screen keeps below the prompt.
+     */
+    private fun copyTerminalOutput() {
+        val t = term ?: run { say("terminal.copyOutput", "No terminal is open"); return }
+        val text = TerminalText.copy(t.recentLines(200))
+        if (text.isEmpty()) { say("terminal.copyOutput", "The terminal has no output to copy"); return }
+        setClipboard(text)
+        say("terminal.copyOutput", "Copied ${text.count { it == '\n' } + 1} line(s) of terminal output")
     }
 
     private fun copyLineRef() {
