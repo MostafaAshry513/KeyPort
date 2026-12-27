@@ -125,3 +125,28 @@ been measured against an escaped pipe. Converting 59 files to `\|` before that m
 wrong for a table that counts wrong, which is the worse of the two. Order: measure the three readers, fix any that split
 blind, then convert.
 
+## A number in a cell, and the comment it came from
+
+`F14-REFS-CROSS`'s matrix clause said "the app answered 3 locations in 2 files". A device run at `3de8c648` answered 4 -
+the definition in `lib.py`, the import in `app.py`, and the two calls - and the row, which asserts the answer, passed. The
+matrix was the thing that was wrong, and a reader checking the clause against a passing row would have concluded the row
+measured something else.
+
+The 3 came from `lsp_refs_rows.sh`'s own note, which counted the definition and the two calls and forgot the import. A
+number in a comment looks like a fact about the fixture and is really somebody's memory of it. The rule: a number in a
+comment or a cell says what measured it, or it is not written. "The answer" is the one number that needs no source,
+because the row reads it at run time.
+
+Measured across the matrix for the same shape - a count of locations, rows, files, cells, lines, bytes, problems, ids,
+scripts or entries in a cell with no `measured on`, no run id and no sha - that was the only cell. `R16`'s "5000 files,
+30 min" is the other number-bearing cell and it is a fixture size the tree carries, not a reading.
+
+## The semicolon is the parser's separator, not punctuation
+
+A clause in `QA_MATRIX.md` ends at `;`. A cell that uses a semicolon inside a sentence is read as two clauses, and the one
+before the separator ends with no id - which the checkers report as "a clause names no id", or as a clause carrying two
+bracketed groups when the new sentence is glued onto the previous one. Both were measured on the night of 2026-12-27, in
+different files, from the same habit.
+
+The rule: one clause, one sentence, one bracketed id group at its end, and `;` only between clauses.
+
