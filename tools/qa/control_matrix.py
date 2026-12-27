@@ -320,6 +320,16 @@ ENTRIES = [
     ('palette_reach_rows.sh', '', '', '', '', 'green:1'),
     ('palette_reach_rows.sh', 'tools/qa/mutations/palette-run-off.patch', 'EXPECT=norun', '',
      '', 'rows:PALETTE-REACH=FAIL'),
+    # ONE PRESS IS HANDLED ONCE. Ctrl+P from the terminal runs its DOWN in the app-chord route, which flips the focus
+    # to the palette mid-press, and the matching UP then arrives with focus=PALETTE. TERMCHORD-UP counts
+    # `palette key ... action=1` lines because that is paletteKey's first effect: palette-up-off.patch lets the palette
+    # answer non-DOWN events, so the UP reaches the handler and logs one. The screen would look the same - a plain P
+    # only types a character into the query - which is why the row reads a log line and not the list.
+    # MEANT TO RED: TERMCHORD-UP. The green half of this pair is deliberately absent: green:N is a required pass count,
+    # and this script has eight rows of which two (CTRLC's capture, E's manual judge) can legitimately come back
+    # NO-SIGNAL, so any N written here today would be a number nobody measured.
+    ('term_chords_rows.sh', 'tools/qa/mutations/palette-up-off.patch', '', '',
+     '', 'rows:TERMCHORD-UP=FAIL'),
     # The corrected F19 pair as it ships, on a branch cut from the tree under test. A control branch is never
     # cut from a historical branch that happens to carry the right script: the thing being mutated has to be
     # the thing that is correct. kp-f19-roundtrip was 80 commits behind main and still held the pre-fix encode

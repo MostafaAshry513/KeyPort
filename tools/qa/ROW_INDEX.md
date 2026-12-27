@@ -2044,13 +2044,15 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 162 | asserting | - | - | - |
 | TERM-ZOOM | term_zoom_rows.sh | 74 | asserting | - | - | F06 |
 | TERMCHORD-CTRL | term_chords_rows.sh | 75 | control | - | - | F06 |
-| TERMCHORD-CTRLC | term_chords_rows.sh | 143 | manual | - | BASE (proximity) | F06 |
-| TERMCHORD-CTRLC | term_chords_rows.sh | 145 | control | - | COPYC | F06 |
+| TERMCHORD-CTRLC | term_chords_rows.sh | 172 | manual | - | BASE (proximity) | F06 |
+| TERMCHORD-CTRLC | term_chords_rows.sh | 174 | control | - | COPYC | F06 |
 | TERMCHORD-CTRLP | term_chords_rows.sh | 120 | control | - | SZ | F06 |
-| TERMCHORD-E | term_chords_rows.sh | 151 | manual | - | COPYC (proximity) | F06 |
+| TERMCHORD-E | term_chords_rows.sh | 180 | manual | - | COPYC (proximity) | F06 |
 | TERMCHORD-G | term_chords_rows.sh | 92 | asserting | - | SZ | F06 |
 | TERMCHORD-P | term_chords_rows.sh | 84 | asserting | - | SZ | F06 |
 | TERMCHORD-SETTINGS | term_chords_rows.sh | 98 | asserting | - | SZ | F06 |
+| TERMCHORD-UP | term_chords_rows.sh | 146 | manual | - | SZ | F06 |
+| TERMCHORD-UP | term_chords_rows.sh | 148 | asserting | - | SZ | F06 |
 | TERMRESIZE1 | qa_touch.sh | 641 | manual | - | - | F06 |
 | TERMRESIZE1 | qa_touch.sh | 643 | manual | - | - | F06 |
 | TERMRESIZE1 | qa_touch.sh | 645 | asserting | - | - | F06 |
