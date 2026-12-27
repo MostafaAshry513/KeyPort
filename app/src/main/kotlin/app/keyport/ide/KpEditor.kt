@@ -341,6 +341,20 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
         setSelectionRegion(last, col, last, col)
         ensureSelectionVisible()
     }
+
+    /**
+     * Go: Next/Previous Blank Line - move to the start of the next empty or whitespace-only line below/above the
+     * caret's line, via [LineNav.blankLine]. The selection collapses there and the target is scrolled into view;
+     * false when there is no such line, leaving the caret where it was.
+     */
+    fun gotoBlankLine(down: Boolean): Boolean {
+        val off = LineNav.blankLine(text.toString(), cursor.left, down) ?: return false
+        val p = text.indexer.getCharPosition(off)
+        jumpToLine(p.line)
+        setSelectionRegion(p.line, 0, p.line, 0)
+        ensureSelectionVisible()
+        return true
+    }
     /**
      * ENTER AFTER AN OPENING BRACE INDENTS ONE UNIT, in the languages BraceIndent names.
      *
