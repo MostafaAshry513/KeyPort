@@ -32,7 +32,14 @@ def call_site_features(script):
     lines = rpc.strip_comments(text)
     emitters = rpc.emitter_names(lines, script)
     pos = rpc.emitter_positions(lines, script)
+    # A ROW THE SCRIPT ITSELF DECLARES CONDITIONAL IS NOT ONE THIS RUN OWED. r11a_hunk_rows.sh marks
+    # R11A-CTL-PANEL and R11A-CTL-PALETTE `# conditional row: ... written only on the control build`, and
+    # row_population_check honours that marker - so a fix build is not required to write them. This reader did not, so
+    # the EXIT trap invented both on every fix build and said the script had "stopped before this row ran" when it had
+    # done nothing of the kind. Two readers of one declaration, disagreeing: the population check's rule is the one the
+    # script wrote, and this reader now reads it too.
     feats = {}
+    cond, _reasons, _defects = rpc.conditional_rows(text)
     for line in lines:
         spans = rpc._quoted_spans(line)
         for name in emitters:
@@ -61,6 +68,8 @@ def call_site_features(script):
                 # THE FIRST CALL SITE WINS: a row's feature is declared once, and a later conditional site that
                 # repeats the id does not get to rewrite the sentence the ledger will carry.
                 feats.setdefault(rid, feat)
+    for rid in cond:
+        feats.pop(rid, None)
     return feats
 
 

@@ -130,5 +130,36 @@ check 'a ledger that was never written fails the read and says so' \
 check 'and an empty file is refused as not written, not counted as zero rows' \
       '! ledger_rows "$tmp/empty.md" >/dev/null 2>&1'
 
+# A ROW THE SCRIPT ITSELF DECLARES CONDITIONAL IS NOT ONE THIS RUN OWED. r11a_hunk_rows.sh marks its two control rows
+# `# conditional row: ... written only on the control build`, row_population_check honours that marker, and this flush did
+# not - so on every fix build the trap invented both and told the ledger the script had "stopped before this row ran"
+# when it had run to its end. Two readers of one declaration, disagreeing; the script's own marker is the rule.
+cat > "$tmp/cond_rows.sh" <<'FIX'
+emit_row() { echo "| $1 | $2 | PASS | $3 |" >> "$OUT/results.md"; }
+# conditional row: CCC-COND - written only on the control build (EXPECT=stub), where the control asserts it
+emit_row CCC-KEEP "a row every build writes" ev1
+emit_row CCC-COND "a row only the control build writes" ev2
+FIX
+mkdir -p "$tmp/t3"; printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$tmp/t3/results.md"
+OUT="$tmp/t3" UNRUN_SCRIPT="$tmp/cond_rows.sh" bash -c '
+  set -u
+  . tools/qa/lib/unrun_rows.inc.sh
+  unrun_rows_flush "the fixture never opened"
+' >/dev/null 2>&1
+check 'a row the script declares conditional is not invented by the flush' "! grep -q 'CCC-COND' \"$tmp/t3/results.md\""
+check 'and the row it does declare is still written' "grep -q '| CCC-KEEP |' \"$tmp/t3/results.md\""
+
+# A SCRIPT THAT FINISHED DID NOT STOP. The cell used to say "the script stopped before this row ran (exit status 0)" - a
+# contradiction that reads as a crash when what happened is that the script ran to its end without writing an id.
+mkdir -p "$tmp/t4"; printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$tmp/t4/results.md"
+OUT="$tmp/t4" UNRUN_SCRIPT="$tmp/fixture_rows.sh" bash -c '
+  set -u
+  . tools/qa/lib/unrun_rows.inc.sh
+  trap "unrun_rows_on_exit \"\$?\"" EXIT
+  exit 0
+' >/dev/null 2>&1
+check 'a clean exit says the script finished without writing the row' "grep -q 'finished without writing this row' \"$tmp/t4/results.md\""
+check 'and it does not claim the script stopped' "! grep -q 'stopped before this row ran' \"$tmp/t4/results.md\""
+
 echo "unrun_rows selftest: $pass passed, $fail failed"
 [ "$fail" = 0 ]

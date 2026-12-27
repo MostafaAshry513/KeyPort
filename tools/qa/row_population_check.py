@@ -359,6 +359,13 @@ def emitter_positions(lines, path=None, _seen=None, extra=None):
             if len(ks) == 1 and None not in ks:
                 pos[name] = ks.pop()
                 changed = True
+    # A ROW A SCRIPT HAS TO ASK FOR IS NOT DECLARED BY EVERY SCRIPT THAT OPENS A FILE. openfile() writes DOPEN only when
+    # the caller sets OPENFILE_RECORD_TREE=1 (lib/openfile.inc.sh), and its first argument is a FILE PATTERN, not an id.
+    # Read as a plain emitter, `openfile 'two.txt'` declares a row whose id is two.txt and whose feature is empty - which
+    # is how r11a_hunk_rows.sh's ledger came to carry a row named after its own fixture file. Read at the top level only:
+    # the flag lives in the script, and the recursion here is over includes that have no call sites of their own.
+    if _seen is None and 'openfile' in pos and not re.search(r'^\s*OPENFILE_RECORD_TREE=1\b', '\n'.join(lines), re.M):
+        pos.pop('openfile', None)
     return pos
 
 
