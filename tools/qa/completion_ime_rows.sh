@@ -31,7 +31,8 @@ shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 # image of the past (lib/dump.inc.sh's header carries the measurement: r16r.xml byte-identical to r16pre.xml). The helper
 # returns non-zero and sets DUMP_REASON instead, and lib/row_cells.inc.sh's res() abstains on it - so the rows here did not
 # change and none of them can now report the product from a screen nobody read.
-. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
+. "$(dirname "$0")/lib/dump.inc.sh"
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the picker, driven once, with its remembered folder cleared first   # dump(): the screen, or nothing with a reason
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl+Shift+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
 # v5: on phone widths a file opened from the tree closes the floating tree by itself, so Ctrl+B is a plain
@@ -101,25 +102,18 @@ python3 -c "print(' '.join(['\u0645\u0631\u062d\u0628\u0627 \u0628\u0643\u0645 \
 adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/sp.py /sdcard/Documents/kpproj/sp.py >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sp.py >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear; fresh
-for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
-  texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
-done
-# THE OPEN'S OWN FAILURE, IN THE OPEN'S OWN WORDS. Three attempts that leave the app's tree without the project folder
-# have a cause, and on 2026-12-26 it was the picker returning a different tree (result=path:primary:Download/kp_saf_split)
-# while the taps aimed at kpproj. The rows below then abstained naming the tree - "sp.py not found" - which is the symptom
-# and points the next reader at the wrong thing. The app logs the path it granted, so the reason names that path.
-OPEN_RET=$(adb logcat -d -s KeyPort 2>/dev/null | grep 'folder.picker return result=path:' | tail -1)
-OPEN_OK=0
-grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" 2>/dev/null && grep -q 'kpproj' "$OUT/openchk.xml" 2>/dev/null && OPEN_OK=1
-OPEN_WHY=""
-if [ "$OPEN_OK" != 1 ]; then
-  case "$OPEN_RET" in
-    "") OPEN_WHY="the picker logged no 'folder.picker return result=path:' in three attempts, so no folder was granted and no document was opened" ;;
-    *"/kpproj") OPEN_WHY="the picker returned '$OPEN_RET' but the app's own tree never showed kpproj (openchk.xml), so the open did not land" ;;
-    *) OPEN_WHY="the picker returned '$OPEN_RET' and not a path ending in /kpproj, so the app opened a different folder and every row below would measure that instead" ;;
-  esac
-fi
+# THE PICKER IS DRIVEN BY THE LIBRARY, NOT BY A PRIVATE COPY. This block used to open the chord, tap Documents, tap
+# kpproj and tap USE THIS FOLDER itself, three times, and then read the log to explain a failure. lib/saf_folder.inc.sh
+# does the same steps through the bar guard and adds the one thing the private copy lacked: it clears the picker's
+# remembered folder first, so a grant cannot inherit the tree the previous script left selected. That inheritance is
+# exactly how kp_saf_split was granted on a run that meant kpproj, and no amount of retrying fixes it.
+#
+# THE BEHAVIOUR CHANGE, NAMED: saf_open_folder clears the picker state (pm clear) where this copy did not. On a device
+# whose picker already remembers the right folder that is a no-op; where it remembers a different one, the old copy
+# granted the wrong folder and this one grants the right one. That is the difference the conversion was for, not a
+# side effect of it.
+if saf_open_folder kpproj openchk; then OPEN_OK=1; OPEN_WHY=""; else OPEN_OK=0; OPEN_WHY="$SAF_WHY"; fi
+OPEN_RET="$SAF_RET"
 # completion_ime_rows: permanent completion rows with the soft keyboard UP (QA permanent set).
 # The popup must work with the IME visible: mid-file (room below), at EOF (flips above the caret when the
 # editor cannot scroll), landscape EOF, the undefined-name negative, and Enter/Esc/Tab through the flipped
@@ -601,8 +595,27 @@ if [ -n "$PYT_POP" ]; then
   if [ "$PYT_OK" = 1 ]; then adb shell input keyevent 61; sleep 2; else PYT_POP=""; fi
 fi
 tail -n +$((PYT0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-throttle-window.txt" 2>/dev/null || : > "$OUT/accept-py-throttle-window.txt"
-PYT_N=$(wc -l < "$OUT/accept-py-throttle-window.txt" 2>/dev/null || true); PYT_N=${PYT_N:-0}
-PYT_KP=$(grep -c 'KeyPort *:' "$OUT/accept-py-throttle-window.txt" 2>/dev/null || true); PYT_KP=${PYT_KP:-0}
+# A ZERO FROM A FAILED READ IS NOT A ZERO. These two counts used to end in ${X:-0}, so a window that could not be read
+# became 0 KeyPort lines and the row below reported "no KeyPort line in the window" - a verdict on the product produced
+# by a failure of the instrument. It is loud and it points the wrong way, which is worse than silence: the reader of a
+# FAIL goes looking in the product. A failed read is named here and the rows abstain on it; a read that succeeded and
+# found nothing is still a statement about the product and still reds.
+PYT_KP_WHY=""
+if [ ! -s "$OUT/accept-py-throttle-window.txt" ]; then
+  PYT_KP_WHY="the throttle window $OUT/accept-py-throttle-window.txt is empty or absent, so the KeyPort lines in it were never counted"
+  PYT_N=""; PYT_KP=""
+else
+  PYT_N=$(wc -l < "$OUT/accept-py-throttle-window.txt" 2>/dev/null)
+  case "${PYT_N:-}" in
+    ''|*[!0-9]*) PYT_KP_WHY="the line count of the throttle window came back as '${PYT_N:-nothing}', so it was not read" ;;
+  esac
+  if [ -z "$PYT_KP_WHY" ]; then
+    PYT_KP=$(grep -c 'KeyPort *:' "$OUT/accept-py-throttle-window.txt" 2>/dev/null)
+    case "${PYT_KP:-}" in
+      ''|*[!0-9]*) PYT_KP_WHY="the count of KeyPort lines came back as '${PYT_KP:-nothing}', so the window was not read" ;;
+    esac
+  fi
+fi
 PYT_FIRST=$(head -1 "$OUT/accept-py-throttle-window.txt" 2>/dev/null | cut -c1-18)
 PYT_LAST=$(tail -1 "$OUT/accept-py-throttle-window.txt" 2>/dev/null | cut -c1-18)
 TK=$(grep -o 'commit-key k=61.*' "$OUT/accept-py-throttle-window.txt" 2>/dev/null | tail -1)
@@ -620,7 +633,12 @@ TKH=$(grep -c 'reason=commit' "$OUT/accept-py-throttle-window.txt" 2>/dev/null |
 TPUB=$(grep -o "py-complete published jedi=[0-9]* snippets=[0-9]* prefix='pr'" "$OUT/accept-py-throttle-window.txt" 2>/dev/null | tail -1)
 TPUB_J=$(printf '%s' "$TPUB" | sed -n 's/.*jedi=\([0-9]*\).*/\1/p'); TPUB_S=$(printf '%s' "$TPUB" | sed -n 's/.*snippets=\([0-9]*\).*/\1/p')
 PYT_EV=$(grep -E 'py-complete (jedi items|published)' "$OUT/accept-py-throttle-window.txt" 2>/dev/null | tail -3 | cut -c1-18 | tr '\n' ' ')
-if [ "${PYT_KP:-0}" -eq 0 ]; then
+if [ -n "$PYT_KP_WHY" ]; then
+  # THE WINDOW WAS NOT READ, SO NOTHING IN IT WAS MEASURED. This arm exists so the two failures never share a sentence:
+  # "the window was read and held no KeyPort line" is a verdict on the product, and "the window was not read" is not.
+  resn ACCEPT-PY-THROTTLE "$PYT_SUBJ" "not measured: $PYT_KP_WHY"
+  resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "not measured: $PYT_KP_WHY"
+elif [ "${PYT_KP:-0}" -eq 0 ]; then
   res ACCEPT-PY-THROTTLE "$PYT_SUBJ" 0 "THE WINDOW IS THE FAILURE, NOT THE BURST: $OUT/accept-py-throttle-window.txt carries $PYT_N line(s) from ${PYT_FIRST:-?} to ${PYT_LAST:-?} and not one of them is a KeyPort line, so nothing in it is the app's own statement about anything. The row typed into a window the app never logged into - the app was not running or not in front, or the capture was not the app's - and no verdict about the completion can be read from it"
   resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "the window carried no app line at all ($PYT_N line(s), ${PYT_FIRST:-?} to ${PYT_LAST:-?}), so there was no deferred popup to commit from"
 elif [ -z "$PYT_THR" ]; then
