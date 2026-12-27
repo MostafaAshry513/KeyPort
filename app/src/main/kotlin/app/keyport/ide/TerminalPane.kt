@@ -749,6 +749,23 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
     internal val pendingLine: String get() = line.toString()
 
     /** Type [cmd] and Enter into the connected shell. False when there is no SSH session. */
+    /**
+     * Stop whatever is running: the byte a Ctrl+C key press sends (0x03), straight to the session.
+     *
+     * A PHONE HAS NO CTRL KEY, so "stop that command" had no way in from the palette or the menu - the only route was the
+     * keyboard's own on-screen Ctrl, when it has one. This writes the byte rather than the text "^C" because the terminal driver,
+     * not the shell, is what turns it into a signal; and it does NOT append a Return, because the point is to interrupt the line
+     * the reader is in the middle of, not to submit it.
+     *
+     * False when there is no session to interrupt, so the caller can say so instead of appearing to work.
+     */
+    fun interrupt(): Boolean {
+        if (!connected && shell == null) return false
+        sendRaw("\u0003")
+        invalidate()
+        return true
+    }
+
     fun sendCommand(cmd: String): Boolean {
         if (!connected && shell == null) return false
         top = 0
