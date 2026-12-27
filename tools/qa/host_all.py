@@ -385,6 +385,8 @@ CHECKS = [
     # and reds any file that declares a private declare -A K unless keymap_set_exemptions.txt names it with a reason.
     # RED AT THIS COMMIT BY DESIGN: 38 private maps remain, and their conversions are their own patches.
     ('keymap set check', [PY, 'tools/qa/keymap_set_check.py'], {}),
+    ('keymap decisions', [PY, 'tools/qa/keymap_decisions_check.py'], {}),
+    ('keymap decisions self-test', [PY, 'tools/qa/keymap_decisions_check.py', '--self-test'], {}),
     # EVERY COMMAND WITH NO DEFAULT CHORD HAS A PALETTE ENTRY THAT RUNS IT, and the table a device row types from is
     # generated from the two lists rather than written by hand. The generator refuses by name when a command has neither
     # a chord nor an entry, when a label two entries share would make a typed label ambiguous, and when a declared line
