@@ -847,6 +847,22 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
         return true
     }
 
+    /** Terminal: Delete Previous Word - the Ctrl+W readline key (0x17) a phone keyboard lacks, sent via sendRaw. */
+    fun sendKillWord(): Boolean {
+        if (!connected && shell == null) return false
+        sendRaw("\u0017")
+        invalidate()
+        return true
+    }
+
+    /** Terminal: Clear Input Line - the Ctrl+U readline key (0x15) that discards the line being typed. */
+    fun sendKillLine(): Boolean {
+        if (!connected && shell == null) return false
+        sendRaw("\u0015")
+        invalidate()
+        return true
+    }
+
     fun sendCommand(cmd: String): Boolean {
         if (!connected && shell == null) return false
         top = 0
