@@ -241,6 +241,61 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
     fun deleteForward() = applyReps { t, sels -> MultiOps.deleteForward(t, sels) }
 
     /**
+     * Edit: Move Line Up/Down at every caret. [LineMove] decides the ordering (a block of adjacent lines travels as one, runs
+     * separated by untouched lines move independently, and the edges refuse); this applies the result as one replacement and puts
+     * each caret on the line its text went to.
+     *
+     * THE CARET FOLLOWS ITS TEXT, not its line number: after a move the reader expects to be on the same characters they were on.
+     * A selection spanning lines moves with its first line, which is where its anchor is.
+     */
+    fun moveLinesAll(down: Boolean): Boolean {
+        val t = text
+        val total = t.lineCount
+        // A FILE THAT ENDS WITH A NEWLINE HAS AN EMPTY LAST LINE, and that empty line is not a line anyone moves: swapping the last
+        // real line "down" into it would leave the blank in the middle of the text. The plan is given only the real lines, and the
+        // empty one is never touched.
+        val lastReal = if (total > 1 && t.getLineString(total - 1).isEmpty()) total - 2 else total - 1
+        if (lastReal < 0) return false
+        val lines = (0..lastReal).map { t.getLineString(it) }
+        val carets = all()
+        val moving = carets.flatMap { s ->
+            val a = t.indexer.getCharPosition(s.start).line.coerceIn(0, lastReal)
+            val b = t.indexer.getCharPosition(s.end).line.coerceIn(0, lastReal)
+            (a..b).toList()
+        }.toSet()
+        val plan = LineMove.plan(lines, moving, down)
+        if (!plan.changed) {
+            onCaretRefused?.invoke(if (down) "The last line cannot move down" else "The first line cannot move up")
+            return false
+        }
+        // A MOVE TOUCHES ITS NEIGHBOUR TOO: the line the block swapped with is part of the replacement, or the swap would write one
+        // line twice and drop the one that moved out of the span.
+        val from = if (down) moving.min() else maxOf(moving.min() - 1, 0)
+        val to = if (down) minOf(moving.max() + 1, lastReal) else moving.max()
+        val joined = plan.lines.subList(from, to + 1).joinToString("\n")
+        val anchors = carets.map { t.indexer.getCharPosition(it.start) to t.indexer.getCharPosition(it.end) }
+        guarded {
+            t.beginBatchEdit()
+            try {
+                t.replace(from, 0, to, t.getLineString(to).length, joined)
+            } finally {
+                t.endBatchEdit()
+            }
+            val placed = anchors.map { (a, b) ->
+                val la = plan.moved[a.line] ?: a.line
+                val lb = plan.moved[b.line] ?: b.line
+                (la to a.column.coerceAtMost(t.getColumnCount(la))) to (lb to b.column.coerceAtMost(t.getColumnCount(lb)))
+            }
+            val first = placed.first()
+            setSelectionRegion(first.first.first, first.first.second, first.second.first, first.second.second)
+            extras = placed.drop(1).map { Sel(t.indexer.getCharIndex(it.first.first, it.first.second), t.indexer.getCharIndex(it.second.first, it.second.second)) }
+            ensureSelectionVisible()
+        }
+        postInvalidate()
+        return true
+    }
+
+    /**
      * Edit: Duplicate Line - a copy of each caret's line, right below it, at every caret, in one undo step.
      *
      * [MultiOps.duplicateLineReps] decides where each copy goes (after its own line, once per distinct line); the carets stay where

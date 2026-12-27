@@ -728,8 +728,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Duplicate Line", "Shift+Alt+Down") { duplicateLine() },
         Cmd("Edit: Duplicate Selection", "") { editOp { if (!EditOps.duplicateSelection(it)) say("edit.duplicateSelection", "Select text to duplicate") } },
         Cmd("Edit: Delete Line", "Ctrl+Shift+K") { deleteLine() },
-        Cmd("Edit: Move Line Up", "Alt+Up") { editOp { EditOps.moveLines(it, -1) } },
-        Cmd("Edit: Move Line Down", "Alt+Down") { editOp { EditOps.moveLines(it, 1) } },
+        Cmd("Edit: Move Line Up", "Alt+Up") { moveLine(false) },
+        Cmd("Edit: Move Line Down", "Alt+Down") { moveLine(true) },
         Cmd("Edit: Select Next Occurrence", "Ctrl+D") { (editor as? KpEditor)?.addNextOccurrence() },
         Cmd("Edit: Select All Occurrences", "") { selectAllOccurrences() },
         Cmd("Edit: Select Line", "Ctrl+L") { editOp { EditOps.selectLine(it) } },
@@ -798,8 +798,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.deleteLine" to { deleteLine() },
         "edit.duplicateLine" to { duplicateLine() },
         "edit.duplicateSelection" to { editOp { if (!EditOps.duplicateSelection(it)) say("edit.duplicateSelection", "Select text to duplicate") } },
-        "edit.moveLineUp" to { editOp { EditOps.moveLines(it, -1) } },
-        "edit.moveLineDown" to { editOp { EditOps.moveLines(it, 1) } },
+        "edit.moveLineUp" to { moveLine(false) },
+        "edit.moveLineDown" to { moveLine(true) },
         "edit.duplicateUp" to { editOp { EditOps.duplicateUp(it) } },
         "edit.insertLineBelow" to { editOp { EditOps.insertLine(it, true) } }, "edit.insertLineAbove" to { editOp { EditOps.insertLine(it, false) } },
         "edit.joinLines" to { editOp { EditOps.joinLines(it) } },
@@ -8103,6 +8103,17 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * Edit: Duplicate Line at every caret. One caret keeps the old behaviour (the copy is selected, as it always was); several go
      * through [KpEditor.duplicateLinesAll], so each line gets its own copy below it instead of the primary's line being copied once.
      */
+    /**
+     * Edit: Move Line Up/Down at every caret. Several carets go through [KpEditor.moveLinesAll], where the ordering lives; one caret
+     * keeps [EditOps.moveLines], whose block swap and caret placement are what a keyboard user already has in their fingers.
+     */
+    private fun moveLine(down: Boolean) {
+        val ed = editor
+        val kp = ed as? KpEditor
+        if (kp != null && kp.extras.isNotEmpty()) { kp.moveLinesAll(down); return }
+        ed?.let { EditOps.moveLines(it, if (down) 1 else -1) }
+    }
+
     private fun duplicateLine() {
         val ed = editor
         val kp = ed as? KpEditor
