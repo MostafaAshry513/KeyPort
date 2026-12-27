@@ -235,6 +235,48 @@ def _git(root, *args):
 # dropped: it is excluded by name with the reason, it is counted in the summary as NOT MEASURED HERE, and the gate's
 # self-tests-can-fail job runs it. A stale entry - a name the registry no longer holds - is a red, so this list cannot
 # outlive its subjects.
+# THE SWEEP'S DECISION IS A FUNCTION SO IT CAN BE A CASE. It removes directories, so a wrong answer deletes a live
+# pass's temp dir and the next mktemp in that pass fails - which is how this defect reached a real prepush. A decision
+# that deletes files and cannot be tested is a decision nobody can be wrong about in public.
+STALE_AFTER_SECONDS = 1800
+
+
+def tmp_dir_is_live(d, live_pids=None):
+    """True when the pass that owns this prepush-* directory is still running.
+
+    A directory names its owner in a `pid` file. No pid file, an unreadable one, or a pid that is gone all mean the pass
+    is not alive. `live_pids` is injectable so the self-test can drive the answer without a second process.
+    """
+    try:
+        with open(os.path.join(d, 'pid'), encoding='utf-8') as fh:
+            pid = int(fh.read().strip())
+    except (OSError, ValueError):
+        return False
+    if live_pids is not None:
+        return pid in live_pids
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def should_remove_tmp_dir(d, now, live_pids=None, age_floor=STALE_AFTER_SECONDS):
+    """True only when the directory is old enough AND its owning pass is not alive.
+
+    Two conditions because they answer different questions: the age floor says no pass can still be using it, the
+    liveness check says its pass is not running right now. Removing on age alone deletes a concurrent pass's directory;
+    removing on liveness alone deletes a directory whose pid file was never written.
+    """
+    try:
+        age = now - os.path.getmtime(d)
+    except OSError:
+        return False
+    return age > age_floor and not tmp_dir_is_live(d, live_pids)
+
+
 UNMEASURABLE_HERE = {
     # MEASURED ON 2026-12-20, AND IT IS THE SAME FIXED POINT AS THE ONE BELOW: host_all's "row self-tests that need no
     # device" took 92.6s in the pass that pushed 11609436, which is the whole wall this pass runs in. With it in the set,
@@ -931,6 +973,29 @@ def self_test():
                   'the next pass skips the green that shared the record and re-runs only the red (%r)' % (seen2,)))
     cases.append((tree_moved_policy() == 'keep',
                   'a pass whose tree moved under it keeps the record, keyed to the tree it started on'))
+    # THE SWEEP DELETES DIRECTORIES, SO ITS DECISION IS A CASE AND NOT A READING. Three shapes, and the middle one is the
+    # defect this replaced: a directory old enough to look stale whose pass is still running must be left alone.
+    import tempfile as _tf
+    with _tf.TemporaryDirectory() as _sweep:
+        def _mk(name, age, pid=None):
+            d = os.path.join(_sweep, name)
+            os.makedirs(d)
+            if pid is not None:
+                with open(os.path.join(d, 'pid'), 'w', encoding='utf-8') as fh:
+                    fh.write(str(pid))
+            _t = time.time() - age
+            os.utime(d, (_t, _t))
+            return d
+        _now = time.time()
+        _dead = _mk('old-dead', STALE_AFTER_SECONDS + 600, pid=999999)
+        _live = _mk('old-live', STALE_AFTER_SECONDS + 600, pid=4242)
+        _young = _mk('young', 60, pid=999999)
+        cases.append((should_remove_tmp_dir(_dead, _now, live_pids=set()) is True,
+                      'an old directory whose pass is gone is removed'))
+        cases.append((should_remove_tmp_dir(_live, _now, live_pids={4242}) is False,
+                      'an old directory whose pass is still running is left alone'))
+        cases.append((should_remove_tmp_dir(_young, _now, live_pids=set()) is False,
+                      'a young directory is left alone even when its pass is gone'))
     # THE SWITCH, IN THE DIRECTION THAT MATTERS: with the old answer restored, the two cases above are the ones that
     # refuse it - no red in the record, and a tree move that takes the greens with it.
     globals()['SABOTAGE'] = True
@@ -1321,34 +1386,11 @@ def summary(names=None, runner=None, path=None, wall=None):
         # Two conditions, and they answer different questions: the age floor says "this dir is old enough that no pass
         # can still be using it", and the pid check says "and its pass is not alive right now". A dir is removed only
         # when BOTH hold.
-        STALE_AFTER_SECONDS = 1800
         now = time.time()
-
-        def _live(d):
-            """True when a pass that owns d is still running."""
-            try:
-                with open(os.path.join(d, 'pid'), encoding='utf-8') as fh:
-                    pid = int(fh.read().strip())
-            except (OSError, ValueError):
-                return False
-            try:
-                os.kill(pid, 0)
-            except ProcessLookupError:
-                return False
-            except PermissionError:
-                return True
-            return True
-
-        def _old(d):
-            try:
-                return (now - os.path.getmtime(d)) > STALE_AFTER_SECONDS
-            except OSError:
-                return False
-
         candidates = sorted(d for d in glob.glob(os.path.join(tempfile.gettempdir(), 'prepush-*'))
                             if os.path.isdir(d))
-        stale_dirs = [d for d in candidates if _old(d) and not _live(d)]
-        skipped_live = [d for d in candidates if _live(d)]
+        stale_dirs = [d for d in candidates if should_remove_tmp_dir(d, now)]
+        skipped_live = [d for d in candidates if tmp_dir_is_live(d)]
         for old_dir in stale_dirs:
             shutil.rmtree(old_dir, ignore_errors=True)
         if stale_dirs:
