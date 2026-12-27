@@ -17,6 +17,16 @@ object DocPath {
     fun full(uri: String?, name: String): String = SharedStorage.pathOf(uri) ?: name
 
     /**
+     * The folder the file sits in, or null when the app cannot name it.
+     *
+     * IT IS A DIFFERENT QUESTION FROM [relative]: that one answers "where inside the project", this one answers "where on the device" -
+     * the directory a reader would `cd` to, or paste into a file picker. The volume root answers its own path (a file in the root of
+     * shared storage lives in /storage/emulated/0, not in nothing), and a document the app cannot map - a remote tab, another
+     * provider - answers null rather than a plausible-looking directory.
+     */
+    fun folder(uri: String?): String? = SharedStorage.pathOf(uri)?.let { if (it.contains('/')) it.substringBeforeLast('/') else null }
+
+    /**
      * The position a reader pastes into a message: `path:line:col`, the shape every compiler, grep and `file:line` link uses.
      *
      * THE NUMBERS ARE 1-BASED HERE because every tool that prints them is: the editor counts lines and columns from zero, and a

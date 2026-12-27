@@ -573,6 +573,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("File: Copy Path", "") { copyDocPath(false) },
         Cmd("File: Copy Relative Path", "") { copyDocPath(true) },
         Cmd("File: Copy Line Reference", "") { copyLineRef() },
+        Cmd("File: Copy Folder Path", "") { copyFolderPath() },
         Cmd("Remote: Browse Server Files (SFTP)", "Ctrl+Shift+R") { openPalette(PalMode.REMOTE) },
         Cmd("Remote: Quick Open File", "Alt+P") { openPalette(PalMode.RFILES) },
         Cmd("Remote: Search in Files (grep)", "Alt+G") { openPalette(PalMode.RGREP) },
@@ -780,6 +781,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "search.project" to { openPalette(PalMode.SEARCH) }, "run.start" to { runCurrentFile() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "problems.next" to { problemStep(true) }, "problems.prev" to { problemStep(false) }, "symbols.project" to { openPalette(PalMode.SYMBOLS) }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO },
         "file.copyPath" to { copyDocPath(false) }, "file.copyRelativePath" to { copyDocPath(true) },
         "file.copyLineRef" to { copyLineRef() },
+        "file.copyFolderPath" to { copyFolderPath() },
         "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
         "edit.cut" to { cutLineOrSelection() }, "edit.copy" to { copyLineOrSelection() },
         "edit.copyLine" to { copyLineOrSelection() }, "edit.cutLine" to { cutLineOrSelection() },
@@ -4706,6 +4708,18 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * The column is the caret's, not the selection's start, so a reader who selected a word and then asked for the reference gets the
      * place they are looking at. It says what it copied, because a clipboard write is otherwise invisible.
      */
+    /**
+     * File: Copy Folder Path - the directory the open file sits in, which is the one thing a reader needs to `cd` there or to point a
+     * picker at it. A file the app cannot place (a remote tab, another provider) says why instead of copying a guess.
+     */
+    private fun copyFolderPath() {
+        val doc = docs.getOrNull(active) ?: run { say("file.copyFolderPath", "No file is open"); return }
+        val folder = DocPath.folder(doc.uri?.toString())
+        if (folder == null) { say("file.copyFolderPath", "This file has no folder the app can name"); return }
+        setClipboard(folder)
+        say("file.copyFolderPath", "Copied $folder")
+    }
+
     private fun copyLineRef() {
         val doc = docs.getOrNull(active) ?: run { say("file.copyLineRef", "No file is open"); return }
         val ed = editor ?: run { say("file.copyLineRef", "No editor to read a position from"); return }

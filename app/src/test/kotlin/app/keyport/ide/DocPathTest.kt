@@ -83,4 +83,21 @@ class DocPathTest {
         )
         assertTrue(src.contains("say(\"file.copyLineRef\", \"Copied "))
     }
+
+    @Test fun theFolderIsTheDirectoryTheFileSitsIn() {
+        assertEquals("/storage/emulated/0/sub", DocPath.folder(file))
+        // A file at the root of shared storage lives in that root, not in nothing.
+        val atRoot = "content://com.android.externalstorage.documents/document/primary%3Aa.py"
+        assertEquals("/storage/emulated/0", DocPath.folder(atRoot))
+        // A document the app cannot place answers null rather than a plausible directory.
+        assertNull(DocPath.folder(null))
+        assertNull(DocPath.folder(foreign))
+    }
+
+    @Test fun theFolderCommandIsWired() {
+        val src = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        assertTrue(Regex("Cmd\\(\"File: Copy Folder Path\", \"\"\\) \\{ copyFolderPath\\(\\) }").containsMatchIn(src))
+        assertTrue(src.contains("\"file.copyFolderPath\" to { copyFolderPath() }"))
+        assertTrue(src.contains("DocPath.folder(doc.uri?.toString())"))
+    }
 }
