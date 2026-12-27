@@ -739,6 +739,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Copy", "Ctrl+C") { copyLineOrSelection() },
         Cmd("Edit: Copy Line", "") { copyLineOrSelection() },
         Cmd("Edit: Paste from Clipboard History", "") { pasteHistory() },
+        Cmd("Find: Replace All (preview)", "") { replaceAllPreview() },
         Cmd("Edit: Cut Line", "") { cutLineOrSelection() },
         Cmd("Edit: Paste", "Ctrl+V") { pasteIntoEditor(clipboardText()) },
         Cmd("Edit: Select All", "Ctrl+A") { editor?.selectAll() },
@@ -777,7 +778,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
         "edit.cut" to { cutLineOrSelection() }, "edit.copy" to { copyLineOrSelection() },
         "edit.copyLine" to { copyLineOrSelection() }, "edit.cutLine" to { cutLineOrSelection() },
-        "edit.pasteHistory" to { pasteHistory() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
+        "edit.pasteHistory" to { pasteHistory() },
+        "find.replacePreview" to { replaceAllPreview() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
         "edit.selectAll" to { editor?.selectAll() },
         "edit.selectNext" to { (editor as? KpEditor)?.addNextOccurrence() },
         "edit.addNextOccurrence" to { (editor as? KpEditor)?.addNextOccurrence() },
@@ -8071,6 +8073,36 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * Nothing is persisted. [ClipRing] keeps them in memory for this process only, so a restart forgets them; a clipboard is
      * where passwords pass through and a history written to disk is one more place to leak from.
      */
+    /**
+     * Find: Replace All (preview) - say how many matches would go and what they become, then do it only when that row is picked.
+     *
+     * THE COUNT COMES FROM THE SEARCH THAT IS ALREADY RUNNING, so the number is the one the find row is showing and not a second
+     * count that could disagree with it. A count the searcher capped is passed on as a floor ([ReplacePreview] says "at least"),
+     * because a preview that promises 2000 and replaces 41000 is worse than no preview.
+     *
+     * The row that does the work is the first one, so the reader who is sure presses Enter twice; Cancel is the second, so the
+     * list is never a trap where the only way out is the back key.
+     */
+    private fun replaceAllPreview() {
+        val ed = editor ?: return
+        if (!replMode) { say("find.replacePreview", "Open replace first: Ctrl+H"); return }
+        if (findText.isEmpty()) { say("find.replacePreview", "Nothing to find"); return }
+        val n = ed.searcher.matchedPositionCount
+        if (n == 0) { say("find.replacePreview", "No matches to replace"); return }
+        val truncated = ed.searcher.isResultTruncated
+        showList(
+            listOf(
+                PRow(ReplacePreview.sentence(n, truncated, replText)) {
+                    runCatching { ed.searcher.replaceAll(replText) { refreshInfo() } }
+                        .onFailure { say("find.replacePreview", "Replace failed: ${it.message ?: it.javaClass.simpleName}") }
+                    handler.postDelayed({ refreshInfo() }, 100)
+                },
+                PRow("Cancel") { },
+            ),
+            "replace all",
+        )
+    }
+
     private fun pasteHistory() {
         clipRing.add(clipboardText())
         if (clipRing.isEmpty()) { say("edit.pasteHistory", "The clipboard is empty"); return }
