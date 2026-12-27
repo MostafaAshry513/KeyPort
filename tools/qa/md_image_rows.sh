@@ -171,6 +171,23 @@ for try in 1 2 3; do
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
 want_open
+# THE APP THE HARNESS STARTED MUST STILL BE THERE BEFORE A ROW READS IT. On 2026-12-27 13:17 this leg's own cold start on
+# a loaded emulator ANR'd - "Input dispatching timed out ... Waited 5015ms for FocusEvent" (logcat-full.txt) - the ANR
+# dialog's Close app ended the process, and every row below then read the shared guard's "app not running" as a product
+# FAIL over a feature that was never on screen. A dead app at this point is the harness's own start, not a measurement of
+# the feature, so the rows that need the app are NO-SIGNAL naming the death instead of FAIL.
+if ! alive; then
+  DEAD_WHY="the app was not running when the picker sequence ended - it ANR'd or was killed during this run's own cold start (logcat-full.txt carries the ANR), so no row below could see its subject"
+  precondition_row MD-IMG-CONTROL "control: the pane is a PREVIEW-capable editor with notes.md open" "$DEAD_WHY"
+  precondition_row MD-IMG-DRAWN "the pane draws the image" "$DEAD_WHY"
+  precondition_row MD-IMG-EDITOR-TEXT "the editor node in the pane's own dump carries the end of the document" "$DEAD_WHY"
+  precondition_row MD-IMG-PERCENT "a picture whose file name has a space draws when the link escapes it" "$DEAD_WHY"
+  precondition_row MD-IMG-MISSING "a missing image is named rather than silently blank" "$DEAD_WHY"
+  precondition_row MD-IMG-ESC "Esc leaves the preview" "$DEAD_WHY"
+  kill $LCPID 2>/dev/null
+  cat "$OUT/results.md"
+  exit 0
+fi
 # THE TREE IS ASKED WHAT IT HOLDS BEFORE ANYTHING IS TAPPED. CONTROL failed twice on "notes.md was never
 # opened" and the cell could not say whether the file was missing from the tree, whether the tap missed it, or
 # whether the editor refused it - three different defects that all read the same. So the tree's own text nodes
