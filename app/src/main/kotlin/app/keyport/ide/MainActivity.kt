@@ -7692,6 +7692,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         paletteSel = sel.coerceIn(0, rows.size - 1)
     }
 
+    // THE STREAM IS CLOSED BY KOTLIN'S use BELOW; LINT CANNOT SEE THROUGH IT (the same reader as undoReplace's note).
+    @android.annotation.SuppressLint("Recycle")
     private fun applyPlan(changes: List<FileChange>) {
         val todo = changes.filter { it.included }
         if (todo.isEmpty()) { say("plan.nosel", "Nothing selected"); return }
@@ -7755,6 +7757,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         return r as T
     }
 
+    // THE STREAM IS CLOSED BY KOTLIN'S use BELOW; LINT CANNOT SEE THROUGH IT. The OutputStream this function opens is
+    // written inside `os.use { }`, which closes it on every path including a throw - the Recycle warning is the reader that
+    // stops at the call (report 2026-12-27-524622f7, the last Recycle family).
+    @android.annotation.SuppressLint("Recycle")
     private fun undoReplace() {
         if (!undoStore.exists()) { say("undo.nothing", "Nothing to undo"); return }
         toast("Undoing last replace...")

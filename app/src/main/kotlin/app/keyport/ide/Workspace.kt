@@ -43,6 +43,9 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St
 
     private val skipDirs = setOf(".git", "node_modules", "build", "__pycache__", ".gradle", ".idea", ".venv", "venv")
 
+    // THE CURSOR IS CLOSED BY KOTLIN'S use BELOW; LINT CANNOT SEE THROUGH IT. query(...)?.use { c -> ... } closes the cursor on
+    // every path including a throw, so the Recycle warning is the reader that stops at the call.
+    @android.annotation.SuppressLint("Recycle")
     fun list(parentDocId: String, parentPath: String): List<Entry> {
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
         val out = ArrayList<Entry>()
