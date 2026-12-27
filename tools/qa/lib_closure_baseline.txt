@@ -1,7 +1,7 @@
 # Accepted lib-closure findings, one "driver	lib	helper" per line. A LINE HERE IS DEBT, NOT A PASS:
 # the helper really is called by a lib that driver sources and really is defined nowhere in its closure.
 # Remove lines as the tree is cleaned up. Never add a line to make a new failure quiet - fix the driver.
-# count: 56
+# count: 54
 anr_stall_cell.sh	ready.inc.sh	ctrl	lib/ready.inc.sh calls ctrl() and the driver sources that lib but never sources screen.inc.sh, which defines it
 anr_stall_cell.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
 anr_stall_cell.sh	ready.inc.sh	txt	lib/ready.inc.sh calls txt() and the driver sources that lib but never sources screen.inc.sh, which defines it
@@ -24,10 +24,8 @@ paste_rows.sh	ready.inc.sh	tapt	lib/ready.inc.sh calls tapt() and the driver sou
 persist_rows.sh	term_verified.inc.sh	tv_type	lib/term_verified.inc.sh calls tv_type() and the driver sources that lib but never sources type_verified.inc.sh, which defines it
 pty_resize_rows.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
 pty_resize_rows.sh	ready.inc.sh	tapt	lib/ready.inc.sh calls tapt() and the driver sources that lib but never sources screen.inc.sh, which defines it
-pty_rows.sh	pty_rows.sh	dcnt	the driver calls dcnt() itself and never sources gap_rows.sh, which defines it
 pty_texts_selftest.sh	text_attrs.inc.sh	res	lib/text_attrs.inc.sh calls res() and the driver sources that lib but never sources row_cells.inc.sh, which defines it
 pty_texts_selftest.sh	text_attrs.inc.sh	resn	lib/text_attrs.inc.sh calls resn() and the driver sources that lib but never sources rows.inc.sh, which defines it
-pty_vline_selftest.sh	pty_rows.sh	dcnt	lib/pty_rows.sh calls dcnt() and the driver sources that lib but never sources gap_rows.sh, which defines it
 qa_matrix.sh	ready.inc.sh	ctrl	lib/ready.inc.sh calls ctrl() and the driver sources that lib but never sources screen.inc.sh, which defines it
 qa_matrix.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
 qa_matrix.sh	ready.inc.sh	tapt	lib/ready.inc.sh calls tapt() and the driver sources that lib but never sources screen.inc.sh, which defines it

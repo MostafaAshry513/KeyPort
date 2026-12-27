@@ -40,6 +40,18 @@ dev_count() { # VAR PATTERN DEVFILE
   if ! n=$(_count_local "$pat" "$out"); then eval "$var="; return 1; fi
   eval "$var=\$n"; return 0
 }
+# dcnt FILE PATTERN [EXTRA_FLAGS] - the same question as xml_count, in the form that ECHOES its answer, for a caller that
+# reads it with `X=$(dcnt ...)`. It lived in tools/qa/gap_rows.sh, where it was written for that file's own rows; pty_rows.sh
+# calls it too and could not see it, so `CS=$(dcnt "$OUT/g0.xml" 'Close settings')` was a status-127 whose answer was an
+# empty string, and a row comparing that number would have judged a screen nobody read. A counter belongs here, not in the
+# first script that needed one. It prints NOTHING when the file was not written (return 1), which is why every caller has to
+# treat an empty answer as an abstention rather than a 0.
+dcnt() { # file pattern [extra flags] -> occurrence count, or nothing when the file was not written
+  local f="$1" pat="$2" fl="${3:-o}"
+  [ -s "$f" ] || return 1
+  grep -"$fl" -- "$pat" "$f" | wc -l
+}
+
 xml_count() { # VAR PATTERN XMLFILE
   local var=$1 pat=$2 f=$3 n
   COUNT_WHY=""

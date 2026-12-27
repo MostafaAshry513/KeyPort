@@ -6,6 +6,7 @@
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
 . "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 . "$(dirname "$0")/lib/logcount.inc.sh"   # count_read(): the capture's status decides whether there was a read
+. "$(dirname "$0")/lib/count.inc.sh"   # dcnt(): occurrence count, or nothing when the file was not written
 # THE CAPTURE'S STATUS DECIDES WHETHER THERE IS A READING; THE FILE'S CONTENTS DECIDE THE COUNT, ZERO INCLUDED. count_read()
 # refuses an empty file by default (a dump with no node is not a reading), and this row wants the other answer: a grant that did
 # not take effect makes `run-as cat` SUCCEED and print nothing, and that must stay the red it is. So the flag names the choice
@@ -50,11 +51,6 @@ shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 # does for a screen with no matching node, and the rows below compare the number - so "the panel has no Close settings" and
 # "the dump never arrived" would reach a verdict as the same 0. This counter says nothing when the file is absent, and each
 # row that compares its answer abstains by name in that case instead of judging a screen it never read.
-dcnt() { # file pattern [extra flags] -> occurrence count, or nothing when the file was not written
-  local f="$1" pat="$2" fl="${3:-o}"
-  [ -s "$f" ] || return 1
-  grep -"$fl" -- "$pat" "$f" | wc -l
-}
 # texts() RETURNS NON-ZERO WHEN THE DISPLAY COULD NOT BE READ, and prints nothing then, so a caller can tell "no such node"
 # from "nothing was ever read". The output shape is the one the rows already grep: one unescaped value per line.
 texts() { local _x; _x=$(dump "$1") || return 1; printf '%s\n' "$_x" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$' || true; return 0; }
