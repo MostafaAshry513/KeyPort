@@ -90,15 +90,15 @@ sealed class MdItem {
         val align: List<MdAlign> = emptyList(),
         override val line: Int = -1
     ) : MdItem()
-    data class Rule(override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
+    data class Rule(override val depth: Int = 0, override val quote: Boolean = false, override val line: Int = -1) : MdItem()
     /** The first lines of the document, drawn dimmed while the real model is being built. */
     /**
      * A markdown image, with its target already resolved against the document it appears in. The pane draws
      * [target]; [alt] is what the author wrote, kept for a local file that will not decode and for TalkBack.
      */
-    data class Image(val target: MdImageTarget, val alt: String, override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
+    data class Image(val target: MdImageTarget, val alt: String, override val depth: Int = 0, override val quote: Boolean = false, override val line: Int = -1) : MdItem()
 
-    data class Pending(val lines: List<String>, override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
+    data class Pending(val lines: List<String>, override val depth: Int = 0, override val quote: Boolean = false, override val line: Int = -1) : MdItem()
 }
 
 /**
