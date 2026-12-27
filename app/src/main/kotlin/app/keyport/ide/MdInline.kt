@@ -10,10 +10,15 @@ package app.keyport.ide
  * because there is no useful link without one.
  */
 object MdInline {
-    fun link(label: String, url: String): String? {
+    fun link(label: String, url: String): String? = build(label, url, "link text")
+
+    /** An inline image, the same grammar as [link] with the `!` marker and "image" as the empty-alt fallback. */
+    fun image(alt: String, url: String): String? = build(alt, url, "image")?.let { "!$it" }
+
+    private fun build(label: String, url: String, fallback: String): String? {
         val u = url.trim()
         if (u.isEmpty()) return null
-        val l = label.replace('\r', ' ').replace('\n', ' ').trim().ifEmpty { "link text" }
+        val l = label.replace('\r', ' ').replace('\n', ' ').trim().ifEmpty { fallback }
             .replace("[", "\\[").replace("]", "\\]")
         val dest = if (u.any { it.isWhitespace() } && u.none { it == '<' || it == '>' }) "<$u>" else u
         return "[$l]($dest)"

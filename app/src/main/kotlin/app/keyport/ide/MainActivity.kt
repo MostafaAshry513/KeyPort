@@ -623,6 +623,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // nothing checked that they resolve. This reads the document the way a tap does and names the dead ones by line.
         Cmd("Markdown: Check Links", "") { checkMarkdownLinks() },
         Cmd("Markdown: Insert Link...", "") { insertMarkdownLink() },
+        Cmd("Markdown: Insert Image...", "") { insertMarkdownImage() },
         Cmd("Markdown: Toggle Task Checkbox at Caret", "") { toggleTaskAtCaret() },
         Cmd("Markdown: Insert Table...", "") { insertMarkdownTable() },
         Cmd("Python: Go to Definition", "F12") { lspDefinition() },
@@ -894,7 +895,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "terminal.paste" to { pasteIntoTerminal() },
         "terminal.find" to { findInTerminal() },
         "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") }, "terminal.eof" to { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") }, "terminal.tab" to { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") }, "terminal.esc" to { if (term?.sendEsc() != true) say("terminal.esc", "No terminal to send Escape to") },
-        "markdown.preview" to { showPreview() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.insertTable" to { insertMarkdownTable() },
+        "markdown.preview" to { showPreview() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.insertTable" to { insertMarkdownTable() },
     ) }
 
     private fun reloadKeymap() {
@@ -6994,6 +6995,31 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             ed.setSelectionRegion(p.line, p.column, p.line, p.column)
             doc.dirty = true
             say("markdown.insertLink", "Inserted link (${link.length} chars)")
+        }
+    }
+
+    /**
+     * Markdown: Insert Image... - the sibling of Insert Link: selected text is the alt text (or "image" when there
+     * is none) and the prompt asks for the image path or URL; [MdInline.image] shapes it. The selection (or caret)
+     * gets the image in one batch edit, the caret goes after it, the doc is marked dirty, and a blank path is refused.
+     */
+    private fun insertMarkdownImage() {
+        val doc = docs.getOrNull(active) ?: run { say("markdown.insertImage", "No file is open"); return }
+        val ed = editor ?: run { say("markdown.insertImage", "No editor to insert into"); return }
+        val c = ed.cursor
+        val start = c.left
+        val end = if (c.isSelected) c.right else c.left
+        val alt = if (c.isSelected) ed.text.subSequence(start, end).toString() else ""
+        promptInput("image path or URL (selected text becomes the alt text)") { url ->
+            val image = MdInline.image(alt, url) ?: run { say("markdown.insertImage", "Enter a path or URL for the image"); return@promptInput }
+            val t = ed.text
+            t.beginBatchEdit()
+            t.replace(start, end, image)
+            t.endBatchEdit()
+            val p = t.indexer.getCharPosition(start + image.length)
+            ed.setSelectionRegion(p.line, p.column, p.line, p.column)
+            doc.dirty = true
+            say("markdown.insertImage", "Inserted image (${image.length} chars)")
         }
     }
 

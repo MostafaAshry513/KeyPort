@@ -53,4 +53,28 @@ class MdInlineTest {
         assertTrue("marks the document dirty", handler.contains("doc.dirty = true"))
         assertTrue("refuses an empty url out loud", handler.contains("say(\"markdown.insertLink\", \"Enter a URL for the link\")"))
     }
+
+    @Test fun anImageUsesTheSameGrammarWithABangAndAnImageFallback() {
+        assertEquals("![shot](img/a.png)", MdInline.image("shot", "img/a.png"))
+        assertEquals("![image](img/a.png)", MdInline.image("", "img/a.png"))
+        assertEquals("![a \\[b\\]](u)", MdInline.image("a [b]", "u"))
+        assertEquals("![x](<a b>)", MdInline.image("x", "a b"))
+        assertNull(MdInline.image("x", "   "))
+        // The link fallback is still its own word, not image's.
+        assertEquals("[link text](u)", MdInline.link("", "u"))
+    }
+
+    @Test fun theImagePaletteRowAndBindableIdReachTheCommand() {
+        val src = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        assertTrue(src.contains("Cmd(\"Markdown: Insert Image...\", \"\") { insertMarkdownImage() }"))
+        assertTrue(src.contains("\"markdown.insertImage\" to { insertMarkdownImage() }"))
+        val handler = Regex("private fun insertMarkdownImage\\(\\) \\{([\\s\\S]{0,1600}?)\\n    }").find(src)?.groupValues?.get(1) ?: ""
+        assertTrue("captures the selection as alt", handler.contains("val alt = if (c.isSelected) ed.text.subSequence(start, end).toString() else \"\""))
+        assertTrue("shapes through the pure helper", handler.contains("MdInline.image(alt, url)"))
+        assertTrue("replaces the selection in one batch", handler.contains("t.replace(start, end, image)"))
+        assertTrue("caret after the image", handler.contains("t.indexer.getCharPosition(start + image.length)"))
+        assertTrue("marks the document dirty", handler.contains("doc.dirty = true"))
+        assertTrue("refuses an empty path out loud", handler.contains("say(\"markdown.insertImage\", \"Enter a path or URL for the image\")"))
+    }
+
 }
