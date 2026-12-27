@@ -492,6 +492,29 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
     }
 
     /**
+     * Edit: Shrink Selection - the step back down [ExpandSelection]'s ladder, applied the same way [expandSelection] applies a
+     * step up. False means there was nothing to give back: no selection at all, or already a bare caret.
+     */
+    fun shrinkSelection(): Boolean {
+        val str = text.toString()
+        val sel = primary()
+        val scope = (tag as? Doc)?.scope
+        val p = EditOps.commentPrefix(scope)?.trim()
+        val mask = BracketTools.codeMask(str, if (p != null) listOf(p) else emptyList(), p == "//")
+        val prev = ExpandSelection.previous(str, sel, mask)
+        if (prev == null) {
+            onCaretRefused?.invoke("Nothing is selected to shrink")
+            return false
+        }
+        val a = text.indexer.getCharPosition(prev.start)
+        val b = text.indexer.getCharPosition(prev.end)
+        setSelectionRegion(a.line, a.column, b.line, b.column)
+        ensureSelectionVisible()
+        postInvalidate()
+        return true
+    }
+
+    /**
      * Edit: Expand Selection - grow the selection to the next containing thing: word, bracket pair, line, document.
      *
      * The decision is [ExpandSelection]'s (pure, and tested without an editor); this only applies it and says when there is

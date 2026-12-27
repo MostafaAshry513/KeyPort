@@ -41,6 +41,44 @@ object ExpandSelection {
         return if (grows(current, all)) all else null
     }
 
+    /**
+     * Edit: Shrink Selection - the step back down the same ladder, for a reader who grew one step too far.
+     *
+     * IT IS THE LARGEST THING THE LADDER HAS THAT IS STILL SMALLER than the current selection and is either inside it or under
+     * the caret, so pressing it after an overshoot lands on the step that was there before rather than somewhere new - and a
+     * range grown by hand, which the ladder never had, still shrinks to something the caret is in. When nothing is smaller, the
+     * selection collapses to the caret - the bottom of the ladder - and the press after that answers null, which is the signal
+     * that there is nothing left to give back.
+     */
+    fun previous(text: String, sel: Sel, mask: BooleanArray? = null): Sel? {
+        if (sel.empty) return null
+        val head = sel.head.coerceIn(0, text.length)
+        val m = mask ?: BracketTools.codeMask(text)
+        val candidates = ArrayList<Sel>(4)
+        // THE WORD IS LOOKED FOR AT THE CARET AND JUST INSIDE IT. After growing into a bracket pair the caret sits on the closing
+        // bracket, where there is no word at all - so the word the reader came through would be unreachable from the step above
+        // it. Looking one character back finds the word the pair holds, which is the step the ladder climbed through.
+        (MultiOps.wordAt(text, head) ?: if (head > 0) MultiOps.wordAt(text, head - 1) else null)
+            ?.let { candidates.add(Sel(it.first, it.second)) }
+        // THE PAIR AROUND THE CARET, not around the whole selection: this is the shrink direction, and the pair being looked for
+        // is the one the selection is in.
+        BracketTools.selectEnclosing(text, head, head, m)?.let { (o, c) -> candidates.add(Sel(o, c)) }
+        candidates.add(Sel(MultiOps.lineStart(text, head), MultiOps.lineEnd(text, head)))
+        candidates.add(Sel(0, text.length))
+        // SMALLER, AND EITHER INSIDE THE OLD SELECTION OR UNDER THE CARET. Inside alone misses the step a reader grew by hand
+        // (a range the ladder never had); under the caret alone misses the step back from a bracket pair, whose closing bracket
+        // is where the caret sits after growing into it, so the word inside it is not "under the caret" at all. Together they
+        // walk down the same ladder the grow step climbs, whichever end the caret is on.
+        return candidates
+            .filter { c ->
+                val inside = c.start >= sel.start && c.end <= sel.end
+                val underCaret = c.start <= head && head <= c.end
+                (inside || underCaret) && (c.end - c.start) < (sel.end - sel.start)
+            }
+            .maxByOrNull { it.end - it.start }
+            ?: Sel(head, head)
+    }
+
     /** True when [candidate] contains [sel] and is not the same range: the only thing a step may do. */
     private fun grows(sel: Sel, candidate: Sel): Boolean =
         candidate.start <= sel.start && candidate.end >= sel.end && (candidate.start < sel.start || candidate.end > sel.end)
