@@ -269,7 +269,7 @@ object MdFlatten {
                 out.add(MdItem.TableRow(b.header.map { pieces(it) }, header = true, depth = depth, quote = quote, align = b.align, line = b.line))
                 for (r in b.rows) out.add(MdItem.TableRow(r.map { pieces(it) }, header = false, depth = depth, quote = quote, align = b.align, line = b.line))
             }
-            is MdBlock.ThematicBreak -> out.add(MdItem.Rule(depth, quote))
+            is MdBlock.ThematicBreak -> out.add(MdItem.Rule(depth, quote, b.line))
         }
     }
 

@@ -57,9 +57,14 @@ sealed class MdBlock {
         val rows: List<List<List<MdSpan>>>,
         val line: Int = -1
     ) : MdBlock()
-    object ThematicBreak : MdBlock() {
-        override fun toString() = "ThematicBreak"
-    }
+    /**
+     * A thematic break, on the line the author drew it.
+     *
+     * IT WAS AN OBJECT, and that made it the one block with no line to give: the pane drew the rule and could not be
+     * told where it sits, so a scroll or a contents link that landed on `---` answered -1 and left the reader where
+     * they were. -1 still means "no line", for a rule parsed inside a block whose own offset was unknown.
+     */
+    data class ThematicBreak(val line: Int = -1) : MdBlock()
 }
 
 object Markdown {
@@ -292,7 +297,7 @@ class MarkdownParser {
             }
 
             // hr
-            if (reHr.matches(line)) { out.add(MdBlock.ThematicBreak); i++; continue }
+            if (reHr.matches(line)) { out.add(MdBlock.ThematicBreak(at)); i++; continue }
 
             // block quote
             if (line.trimStart().startsWith(">") && indentOf(line) < 4) {

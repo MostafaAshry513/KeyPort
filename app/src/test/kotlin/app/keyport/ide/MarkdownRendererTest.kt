@@ -39,6 +39,7 @@ object MarkdownRendererTest {
         is MdBlock.BlockQuote -> v.copy(blocks = noLines(v.blocks) as List<MdBlock>, line = -1)
         is MdBlock.ListBlock -> v.copy(items = noLines(v.items) as List<MdListItem>, line = -1, footnotes = false)
         is MdBlock.Table -> v.copy(line = -1)
+        is MdBlock.ThematicBreak -> v.copy(line = -1)
         is MdListItem -> v.copy(blocks = noLines(v.blocks) as List<MdBlock>)
         else -> v
     }
@@ -106,7 +107,7 @@ object MarkdownRendererTest {
         val ps = Markdown.parse("one\ntwo\n\nthree")
         eq("2 paragraphs", ps.size, 2)
         eq("hr", Markdown.parse("a\n\n***\n\n---\n\n___"),
-            listOf(MdBlock.Paragraph(listOf(t("a"))), MdBlock.ThematicBreak, MdBlock.ThematicBreak, MdBlock.ThematicBreak))
+            listOf(MdBlock.Paragraph(listOf(t("a"))), MdBlock.ThematicBreak(), MdBlock.ThematicBreak(), MdBlock.ThematicBreak()))
 
         // quotes
         eq("quote", Markdown.parse("> a\n> b\n>\n> # H"),
@@ -136,7 +137,7 @@ object MarkdownRendererTest {
         val l8 = Markdown.parse("1. a\n   lazy\n2. b")[0] as MdBlock.ListBlock
         eq("lazy item", l8.items[0].blocks, listOf(MdBlock.Paragraph(listOf(t("a"), MdSpan.LineBreak(false), t("lazy")))))
         eq("para then list", Markdown.parse("text\n- a").size, 2)
-        eq("hr not list", Markdown.parse("- - -"), listOf(MdBlock.ThematicBreak))
+        eq("hr not list", Markdown.parse("- - -"), listOf(MdBlock.ThematicBreak()))
         eq("number text not list", Markdown.parse("text\n2. x").size, 1)
 
         // tables

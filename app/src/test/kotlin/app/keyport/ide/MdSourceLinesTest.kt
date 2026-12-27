@@ -46,7 +46,7 @@ class MdSourceLinesTest {
                 "BlockQuote" to 10,
                 "ListBlock" to 12,
                 "Table" to 14,
-                "ThematicBreak" to -1,
+                "ThematicBreak" to 18,
             ),
             seen,
         )
@@ -98,6 +98,23 @@ class MdSourceLinesTest {
         assertEquals(-1, notes.items[0].line)
     }
 
+    @Test fun aRuleCarriesTheLineItWasDrawnOn() {
+        // THE RULE IS THE ONE BLOCK THAT COULD NOT BE PLACED. It was an object, so the pane drew the divider and answered
+        // -1 when anything asked where it was: a scroll to it, or a contents link that landed on it, moved nothing.
+        val blocks = Markdown.parse("text\n\n---\n\nmore\n")
+        val rule = blocks.filterIsInstance<MdBlock.ThematicBreak>().single()
+        assertEquals("the rule is on line 2, not the paragraph's line", 2, rule.line)
+        val item = MdFlatten.display(blocks).filterIsInstance<MdItem.Rule>().single()
+        assertEquals("the pane's rule names the same line the block does", 2, item.line)
+    }
+
+    @Test fun aRuleBelowFrontMatterKeepsTheDocumentLine() {
+        // The front matter is SKIPPED, not trimmed: the rule is the seventh line of the file, and an index taken from the
+        // trimmed document would say 3 - a line that holds the front matter's closing marker, not the rule.
+        val blocks = Markdown.parse("---\na: 1\n---\n\nbody\n\n---\n")
+        assertEquals(6, blocks.filterIsInstance<MdBlock.ThematicBreak>().single().line)
+    }
+
     private fun lineOf(b: MdBlock): Int = when (b) {
         is MdBlock.Heading -> b.line
         is MdBlock.Paragraph -> b.line
@@ -105,6 +122,6 @@ class MdSourceLinesTest {
         is MdBlock.BlockQuote -> b.line
         is MdBlock.ListBlock -> b.line
         is MdBlock.Table -> b.line
-        is MdBlock.ThematicBreak -> -1
+        is MdBlock.ThematicBreak -> b.line
     }
 }
