@@ -622,6 +622,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // reach it. Problems keeps the chord it actually runs and copy mode moves to Ctrl+Alt+M, which neither table
         // assigns: giving the lying entry a true chord is the fix, taking a working binding away is not.
         Cmd("Terminal: Copy Output", "") { copyTerminalOutput() },
+        Cmd("Terminal: Paste from Clipboard", "") { pasteIntoTerminal() },
         Cmd("Terminal: Find in Output", "") { findInTerminal() },
         Cmd("Terminal: Interrupt (Ctrl+C)", "") { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") },
         Cmd("Terminal: Copy mode", "Ctrl+Alt+M") { term?.let { it.startCopyMode(); termOpen = true; goFocus(Focus.TERMINAL) } },
@@ -849,6 +850,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "remote.tree" to { toggleRemoteTree() }, "remote.browse" to { openPalette(PalMode.REMOTE) },
         "terminal.new" to { newTerminal() }, "terminal.close" to { closeTerminal() },
         "terminal.copyOutput" to { copyTerminalOutput() },
+        "terminal.paste" to { pasteIntoTerminal() },
         "terminal.find" to { findInTerminal() },
         "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") },
         "markdown.preview" to { showPreview() },
@@ -4783,6 +4785,21 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (text.isEmpty()) { say("terminal.copyOutput", "The terminal has no output to copy"); return }
         setClipboard(text)
         say("terminal.copyOutput", "Copied ${text.count { it == '\n' } + 1} line(s) of terminal output")
+    }
+
+    /**
+     * Terminal: Paste from Clipboard - the phone's route for a command or path copied elsewhere: with no hardware
+     * keyboard there is no Ctrl+Shift+V to reach [TerminalPane.paste]. Empty clipboard and a missing terminal are said
+     * out loud rather than swallowed; a real paste brings the terminal on screen and leaves the caret focused there.
+     */
+    private fun pasteIntoTerminal() {
+        val t = term ?: run { say("terminal.paste", "No terminal is open"); return }
+        val text = clipboardText()
+        if (text.isEmpty()) { say("terminal.paste", "The clipboard is empty"); return }
+        termOpen = true
+        goFocus(Focus.TERMINAL)
+        t.paste()
+        say("terminal.paste", "Pasted ${text.length} character(s) into the terminal")
     }
 
     private fun copyLineRef() {
