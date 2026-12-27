@@ -3862,6 +3862,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     }
 
     private fun openAllFilesSettings() {
+        // THE ALL-FILES SWITCH IS API 30 AND THIS APP RUNS ON 26. Both Settings constants below are API 30 fields, so on an
+        // older device the reference is a NoSuchFieldError caught by runCatching and the user is sent nowhere. Lint's
+        // NewApi warning named the same fact; the version check makes it explicit and says so instead of failing silently.
+        if (android.os.Build.VERSION.SDK_INT < 30) { toast("This Android version has no all-files switch; use a folder instead"); return }
         runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))) }
             .onFailure { runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) } }
     }
