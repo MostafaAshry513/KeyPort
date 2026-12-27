@@ -222,6 +222,16 @@ def chord_problems(sources):
                 continue
             if any(m in mods and not _positive(text, m) for m in ('ctrl', 'alt')):
                 continue
+            # A BRANCH THAT ASKS FOR MORE THAN THE CHORD IS NOT A CLAIM ON IT. The two lines above reject a branch
+            # that fails to require a modifier the chord carries; neither rejected a branch that requires a modifier
+            # the chord does NOT carry, and that is the false positive this rule shipped with. Ctrl+Alt+T
+            # (cycleTheme) was reported as a claim on the advertised Shift+Alt+T, and it can never answer that chord
+            # because it demands Ctrl. Measured before the fix by adding `&& !shift` to that branch - no change to
+            # the chord it answers - and watching the finding disappear: the verdict was on a token in the text, not
+            # on whether the branch could ever see the chord. A check that cries wolf on a clean tree is the check
+            # people learn to ignore, which costs more than the finding it was written for.
+            if any(m not in mods and _positive(text, m) for m in ('ctrl', 'alt', 'shift')):
+                continue
             missing = [m for m in mods if not _tests(text, m)]
             if not missing:
                 continue
@@ -284,6 +294,28 @@ SELFTEST_ALT_ONLY = SELFTEST_HEAD + '''        if (alt && !ctrl && focus == Focu
         return false
     }
 '''
+SELFTEST_T_TABLE = '''        Cmd("Edit: Trim Trailing Whitespace", "Shift+Alt+T") { trimTrailing() },
+'''
+# The shape that produced a false positive on the real tree: the branch claims the advertised key while requiring a
+# modifier the chord does not have, so it cannot answer the chord. Ctrl+Alt+T next to an advertised Shift+Alt+T.
+SELFTEST_EXTRA_MODIFIER = SELFTEST_HEAD + '''        if (ctrl && alt && event.action == KeyEvent.ACTION_DOWN) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_T -> { cycleTheme(); return true }
+            }
+        }
+        return false
+    }
+'''
+# The shape the rule exists for, on the same key and the same advertised chord: the branch requires only Alt and
+# never asks whether Shift was down, so it answers the plain chord and the advertised one alike.
+SELFTEST_T_BLIND = SELFTEST_HEAD + '''        if (alt && !ctrl && focus == Focus.EDITOR) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_T -> { trimTrailing(); return true }
+            }
+        }
+        return false
+    }
+'''
 SELFTEST_COMMENTED = SELFTEST_HEAD + '''        if (event.keyCode == KeyEvent.KEYCODE_GRAVE && event.isCtrlPressed) {
             if (event.action == KeyEvent.ACTION_DOWN) {
                 // TWO CHORDS ON ONE KEY, AND THE TEST SITS BELOW THE EXPLANATION OF WHY IT IS THERE.
@@ -319,6 +351,11 @@ def self_test():
     clean = chord_problems({'A.kt': 'Cmd("View: Problems", "Ctrl+Shift+M") { openPalette() },\n',
                             'MainActivity.kt': SELFTEST_AWARE})
     cases.append(('an agreeing table is silent', clean == [], clean))
+    extra = chord_problems({'A.kt': SELFTEST_T_TABLE, 'MainActivity.kt': SELFTEST_EXTRA_MODIFIER})
+    cases.append(('a branch that requires a modifier the chord lacks is not a claim on it', extra == [], extra))
+    tblind = chord_problems({'A.kt': SELFTEST_T_TABLE, 'MainActivity.kt': SELFTEST_T_BLIND})
+    kinds4 = sorted(k for k, _, _, _ in tblind)
+    cases.append(('the same key with a branch that skips Shift is still blind', kinds4 == ['BLIND'], kinds4))
     commented = chord_problems({'A.kt': SELFTEST_COMMENTED_TABLE, 'MainActivity.kt': SELFTEST_COMMENTED})
     cases.append(('a test below comments still counts', commented == [], commented))
     bad = [c for c in cases if not c[1]]
