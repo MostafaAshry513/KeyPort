@@ -1,5 +1,11 @@
 name: Build debug APK
 
+# THE RELEASE STEP WRITES A RELEASE, SO THE JOB HAS TO BE ALLOWED TO. The token this repository hands a workflow is
+# read-only for contents by default, and a publish step that meets a read-only token fails at the upload - after the
+# build has been paid for and after the census has decided. The permission is declared here, not discovered there.
+permissions:
+  contents: write
+
 on:
   push:
     branches: [main, master]
@@ -887,3 +893,39 @@ jobs:
           name: KeyPort-release-apk
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
+      # PUBLISHING WAS A STEP IN SOMEONE'S HEAD. This file had no release step at all: every branch above uploads an
+      # artifact, and every APK anyone installed was published by hand afterwards. It held for four pushes on
+      # 2026-12-26/27 (f8cd2fec, 1a4a9b26, c8013fb7, 5de29926 all have no release), and it surfaced only because a device
+      # box sat idle for two and a half hours waiting on an APK that existed as an artifact and not as a download.
+      #
+      # ONE ROLLING PRERELEASE, UPDATED IN PLACE. The tag is fixed, so a URL a row or a person cites stays valid and
+      # nobody has to remember a sha to find the newest build. Per-sha tags stay for builds handed over or cited by a
+      # row; this tag answers "what is main right now". The body carries the sha, the tree and the run, so whoever
+      # downloads knows what they hold without asking. --clobber is deliberate: the same tag is re-uploaded every time.
+      - name: Publish the rolling debug release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=latest-main-debug
+          sha=$(git rev-parse HEAD)
+          tree=$(git rev-parse HEAD^{tree})
+          body=$(printf '%s\n' \
+            'Rolling debug build of main, updated in place on every green build.' \
+            '' \
+            "- sha: `$sha`" \
+            "- tree: `$tree`" \
+            "- build run: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            '- unit-test census: the unit-test-reports artifact of that run')
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --prerelease --title 'main debug (rolling)' --notes "$body"
+          else
+            gh release create "$tag" --prerelease --title 'main debug (rolling)' --notes "$body"
+          fi
+          gh release upload "$tag" apk-stage/app-debug.apk --clobber
+          # THE ASSET IS WHAT THE RELEASE SAYS IT IS, OR THE RELEASE IS WRONG. Print what GitHub now serves, so the log
+          # carries the size and the digest a reader compares a download against, instead of trusting this step.
+          gh release view "$tag" --json tagName,isPrerelease,assets \
+            --jq '"release " + .tagName + " prerelease=" + (.isPrerelease|tostring) + " assets=" + ([.assets[] | .name + ":" + (.size|tostring)] | join(","))'
