@@ -101,6 +101,16 @@ judge() {
   command -v gh >/dev/null 2>&1 || { echo 'release_gate: gh is not on PATH, so the runs cannot be read' >&2; return 2; }
   [ -n "${GH_TOKEN:-}" ] || { echo 'release_gate: GH_TOKEN is not set, so the runs cannot be read' >&2; return 2; }
 
+  # A SHA THAT IS NOT A COMMIT IS NOT A SHA WITH NO RUNS. On 2026-12-27 this script was asked to judge ae7d46da, a
+  # string one character away from the real head ae7b46da. gh answers a commit that does not exist with an empty list and
+  # exit 0, so the gate said "no runs at all for ae7d46da" - which is true and useless: it reads as "the runs are missing"
+  # and sent three people looking for a bug in the query. The two states are different and only one of them is a refusal,
+  # so a sha that is not a commit here exits 2 (cannot tell) and says which of the two it is.
+  if git rev-parse --git-dir >/dev/null 2>&1 && ! git cat-file -e "${sha}^{commit}" 2>/dev/null; then
+    printf 'release_gate: %s is not a commit in this clone, so it has no runs and no release; check the sha against git ls-remote\n' "$sha" >&2
+    return 2
+  fi
+
   local runs=/tmp/release_gate_runs.txt
   if ! GH_REPO="$REPO" gh run list --commit "$sha" --limit 30 \
         --json databaseId,workflowName,status,conclusion \
@@ -110,6 +120,9 @@ judge() {
     return 2
   fi
   if [ ! -s "$runs" ]; then
+    # SAY WHICH SHA WAS ASKED ABOUT, IN FULL. The message used to print eight characters, so a wrong sha and a sha whose
+    # runs had not been created yet looked identical in the log.
+    printf 'release_gate: the query returned no runs for %s (asked gh run list --commit %s)\n' "$sha" "${sha:0:8}" >&2
     printf 'release_gate: REFUSED - no runs at all for %s; a release with no run is a claim, not a build\n' "${sha:0:8}" >&2
     return 1
   fi
