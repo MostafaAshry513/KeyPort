@@ -224,6 +224,26 @@ object RefRows {
  * the one it is. Every resolved site carries the key of the file it is in, so the count is the distinct set of those
  * keys, and the open document is in that set exactly when one of its own sites is.
  */
+/**
+ * WHICH PROBLEMS A QUICK FIX IS ASKED ABOUT, AND WHEN ONE CANNOT BE APPLIED.
+ *
+ * A code action is asked about a position, and the server needs the diagnostics it is fixing: sending none gets an empty
+ * answer from a server that had fixes to offer. The problems that belong to a position are the ones whose range covers
+ * its line - a squiggle spans the token, and the caret can sit anywhere in it.
+ *
+ * An action's edit can name files this app does not write from here. The rename command already refuses that shape and
+ * names the files; a quick fix that wrote one file of a two-file fix would leave the code half-fixed, so the same
+ * refusal applies and the sentence says why.
+ */
+object QuickFix {
+    fun atLine(spans: List<Pair<Int, Int>>, line: Int): List<Int> =
+        spans.mapIndexedNotNull { i, (from, to) -> if (line in from..to) i else null }
+
+    fun refusal(otherFiles: List<String>): String? =
+        if (otherFiles.isEmpty()) null
+        else "This fix also changes " + otherFiles.joinToString(", ") + ", and a quick fix writes the open file only"
+}
+
 object RefFiles {
     fun count(fileKeys: List<String>): Int = fileKeys.toSet().size
 }

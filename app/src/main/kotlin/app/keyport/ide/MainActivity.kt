@@ -620,6 +620,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Terminal: SSH connect", "") { promptInput("ssh user@host[:port]") { t -> if (term == null) newTerminal(); term?.let { it.sshConnect(t.trim().removePrefix("ssh ").trim()); termOpen = true; goFocus(Focus.TERMINAL) } } },
         Cmd("Terminal: Local shell (new tab)", "") { newTerminal() },
         Cmd("Python: Rename Symbol", "F2") { lspRename() },
+        Cmd("Python: Quick Fix", "Ctrl+.") { lspQuickFix() },
         Cmd("Python: Format Document", "Alt+Shift+F") { lspFormat() },
         // THE ONE PYTHON REFACTOR THAT NEEDS NO LANGUAGE SERVER: black does not order imports, so the block at the
         // top of the file was reordered by hand or left unsorted. Pure text, refused rather than guessed - see
@@ -796,7 +797,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "view.explorerTree" to { focusTree() },
         "settings.open" to { openSettings() }, "settings.ui" to { showSettingsUi = true }, "settings.keybindings" to { openKeybindings() },
         "settings.defaultKeybindings" to { showKeyList() },
-        "lsp.gotoDefinition" to { lspDefinition() }, "lsp.typeDefinition" to { lspTypeDefinition() }, "lsp.references" to { lspReferences() }, "lsp.rename" to { lspRename() },
+        "lsp.gotoDefinition" to { lspDefinition() }, "lsp.typeDefinition" to { lspTypeDefinition() }, "lsp.references" to { lspReferences() }, "lsp.rename" to { lspRename() }, "lsp.quickfix" to { lspQuickFix() },
         "lsp.format" to { lspFormat() }, "lsp.hover" to { hoverAtCursor() },
         "git.status" to { openPalette(PalMode.GIT) }, "git.diff" to { openDiffView() }, "go.outline" to { outline() }, "go.selectBlock" to { selectBlock() }, "go.bracket" to { jumpBracket() }, "go.encloseBrackets" to { selectEnclosingBrackets() },
         "remote.tree" to { toggleRemoteTree() }, "remote.browse" to { openPalette(PalMode.REMOTE) },
@@ -5891,6 +5892,62 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             if (rows.isEmpty()) say("lsp.norefs", "No references")
             else showList(rows, "${rows.size} references" + (if (there.isEmpty()) "" else " in $files files"))
         }
+    }
+
+    /**
+     * Ctrl+.: the fixes the server offers for the problem on this line, applied to the open buffer.
+     *
+     * THE PROBLEMS SENT ARE THE ONES ON SCREEN. The request carries the diagnostics this app is showing for the caret's
+     * line, because a server asked with an empty context answers nothing even when it had a fix, and the list the user is
+     * reading is the list the fix is about.
+     */
+    private fun lspQuickFix() = lspPython("fix") { _, f, uri, l, c, text, doc ->
+        val spans = lspDiags[uri]?.map { it.range.start.line to it.range.end.line } ?: emptyList()
+        val mine = QuickFix.atLine(spans, l)
+        val diags = (lspDiags[uri] ?: emptyList()).filterIndexed { i, _ -> i in mine }
+        val actions = kotlinx.coroutines.runBlocking {
+            f.codeActions(uri, l, c, diags.map { f.diagnosticMap(it) })
+        }
+        runOnUiThread {
+            if (actions.isEmpty()) {
+                lspSay("fix", "empty", l, c, uri, text)
+                say("lsp.nofix", "No quick fixes here")
+                return@runOnUiThread
+            }
+            showList(actions.map { a -> PRow(a.title) { applyQuickFix(a, doc, uri, l, c) } },
+                actions.size.toString() + " quick fix" + (if (actions.size == 1) "" else "es"))
+        }
+    }
+
+    /** The chosen fix, applied the way the rename command applies an edit: to this buffer, under the unchanged guard. */
+    private fun applyQuickFix(a: KpAction, doc: Doc, uri: String, l: Int, c: Int) {
+        val plan = LspFeatures.renamePlan(a.edit, uri)
+        val why = QuickFix.refusal(plan.otherFiles)
+        if (why != null) {
+            lspSay("fix", "elsewhere", l, c, uri, doc.content.toString(),
+                "title=" + a.title + " files=" + plan.otherFiles.size)
+            say("lsp.fixother", why)
+            return
+        }
+        val edits = plan.current
+        if (edits.isNullOrEmpty()) {
+            lspSay("fix", "noedit", l, c, uri, doc.content.toString(), "title=" + a.title)
+            say("lsp.nofix", "That fix carries no edit for this file")
+            return
+        }
+        val before = doc.content.toString()
+        val after = LspFeatures.applyEdits(before, edits)
+        val applied = Fresh.ifUnchanged(before, doc.content.toString()) {
+            doc.content.replace(0, doc.content.length, after)
+            true
+        } ?: false
+        if (!applied) {
+            lspSay("fix", "stale", l, c, uri, before, "title=" + a.title)
+            say("lsp.fixstale", "Not applied: the file changed meanwhile. Run it again")
+            return
+        }
+        lspSay("fix", "ok", l, c, uri, after, "title=" + a.title + " edits=" + edits.size)
+        say("lsp.fix", "Fixed: " + a.title)
     }
 
     private fun lspOutline() = lspPython("symbols") { _, f, uri, l, c, text, _ ->

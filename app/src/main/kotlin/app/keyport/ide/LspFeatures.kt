@@ -28,6 +28,16 @@ data class PopupItem(val label: String, val kindName: String, val detail: String
  * Higher-level features over any [LspRpc]. All suspend functions run the request on a helper thread, never throw
  * (empty/null on error), and use [timeoutMs]. Positions are zero-based, UTF-16 columns.
  */
+/**
+ * One fix the server offered: the words the user reads and the edit that carries it.
+ *
+ * TOP LEVEL, NOT IN THE COMPANION. A class declared inside a companion is not reachable as `LspFeatures.KpAction` from
+ * another file - measured on the compiler, not assumed: `class Nested` in a public companion does not resolve through the
+ * outer name, while a function declared beside it does. The call site names this type directly, so it lives at file scope
+ * where both the class and the Activity can see it.
+ */
+class KpAction(val title: String, val edit: WorkspaceEdit)
+
 class LspFeatures(private val rpc: LspRpc, private val timeoutMs: Long = 5_000) {
 
     private suspend fun call(method: String, params: Any?): Any? = suspendCoroutine { c ->
@@ -54,6 +64,38 @@ class LspFeatures(private val rpc: LspRpc, private val timeoutMs: Long = 5_000) 
     /** Null if the server refused/failed. Apply with [applyEdits] per uri. */
     suspend fun rename(uri: String, line: Int, col: Int, newName: String): WorkspaceEdit? =
         parseWorkspaceEdit(call("textDocument/rename", pos(uri, line, col) + mapOf("newName" to newName)))
+
+    /**
+     * textDocument/codeAction: the fixes the server offers for the problems on the caret's line. [diagnostics] is what the
+     * app is showing there, so the server is asked about the problems on screen rather than about a list of its own.
+     *
+     * Only actions that carry an edit are returned. A CodeAction may instead carry a command, which this app cannot
+     * execute (there is no workspace/executeCommand), and a row of titles where choosing one does nothing would be a list
+     * of promises the app cannot keep.
+     */
+    suspend fun codeActions(uri: String, line: Int, col: Int, diagnostics: List<Map<String, Any?>>): List<KpAction> {
+        val range = mapOf("start" to mapOf("line" to line, "character" to 0),
+                          "end" to mapOf("line" to line, "character" to col))
+        val params = mapOf("textDocument" to mapOf("uri" to uri), "range" to range,
+                           "context" to mapOf("diagnostics" to diagnostics))
+        val res = call("textDocument/codeAction", params) as? List<*> ?: return emptyList()
+        return res.mapNotNull { item ->
+            val m = item as? Map<*, *> ?: return@mapNotNull null
+            val title = m["title"] as? String ?: return@mapNotNull null
+            val edit = parseWorkspaceEdit(m["edit"]) ?: return@mapNotNull null
+            KpAction(title, edit)
+        }
+    }
+
+    /** One problem as the request's context: the fields the server states, and nothing invented. */
+    fun diagnosticMap(d: Diagnostic): Map<String, Any?> = mapOf(
+        "range" to mapOf(
+            "start" to mapOf("line" to d.range.start.line, "character" to d.range.start.character),
+            "end" to mapOf("line" to d.range.end.line, "character" to d.range.end.character)),
+        "severity" to d.severity,
+        "message" to d.message,
+        "source" to d.source,
+        "code" to d.code)
 
     /** Outline tree (flat SymbolInformation results are returned as top-level nodes). */
     suspend fun documentSymbols(uri: String): List<DocSymbol> = parseSymbols(call("textDocument/documentSymbol", mapOf("textDocument" to mapOf("uri" to uri))))
@@ -146,6 +188,7 @@ class LspFeatures(private val rpc: LspRpc, private val timeoutMs: Long = 5_000) 
 
         /** Rename safety: edits for files other than [uri] would land a partial rename; refuse and name them. */
         class RenamePlan(val current: List<LspTextEdit>?, val otherFiles: List<String>)
+
         /**
          * The text a rename produces: every edit the plan carries for [uri], applied, or null when the plan
          * carries none for it. Every edit is applied and never part of the list: a plan that carried several edits
