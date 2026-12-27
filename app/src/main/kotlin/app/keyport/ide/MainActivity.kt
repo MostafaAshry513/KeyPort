@@ -5808,6 +5808,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     /** Outline for any language: pylsp for Python, regex outline for the rest. */
     private fun outline() {
         val doc = docs.getOrNull(active) ?: return
+        // THE PANE IS WHAT IS ON SCREEN, SO THE OUTLINE MOVES THE PANE. With the preview open the editor sits behind it, so
+        // every row here used to call editor.jumpToLine and move something the reader could not see - the one thing an
+        // outline exists not to do. The pane already holds the heading list it is drawing, so the row scrolls that list.
+        // LARGE-FILE MODE IS NOT A REASON TO REFUSE ON THIS PATH: the rows only scroll a pane, they edit nothing, and the
+        // guard below is about the editor's own outline.
+        val shown = preview
+        if (shown != null && doc.scope == "text.html.markdown") { outlineOfPreview(shown); return }
         if (doc.light || doc.readOnly) { toast("Outline is off in large-file mode"); return }
         if (hasLspFor(doc)) { lspOutline(); return }
         val syms = SymbolOutline.extract(doc.content.toString(), doc.name)
@@ -5815,6 +5822,18 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         showList(syms.map { s -> PRow("  ".repeat(s.level) + s.kind + " " + s.name + "  :" + (s.line + 1)) {
             editor?.let { it.jumpToLine(s.line.coerceIn(0, it.text.lineCount - 1)) }
         } }, "${syms.size} symbols")
+    }
+
+    /**
+     * The headings of the pane the reader is looking at. Each row scrolls the pane's lazy list to that item; the index is
+     * the pane's own, not the source line, because one item can be several lines and several items can come from one.
+     */
+    private fun outlineOfPreview(display: MdDisplay) {
+        val rows = MdOutline.entries(display.items)
+        if (rows.isEmpty()) { say("outline.nosyms", "No symbols found"); return }
+        showList(rows.map { e ->
+            PRow("  ".repeat(MdOutline.indent(e.level)) + e.text) { previewCtl.jumpTo(e.index) }
+        }, "${rows.size} headings")
     }
 
     private fun showList(rows: List<PRow>, info: String) {
