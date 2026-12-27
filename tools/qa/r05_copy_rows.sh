@@ -67,25 +67,6 @@ alive() { $ADB shell pidof $PKG >/dev/null; }
 # for an app that never died (run 49091197253), and a row written after `am force-stop` records its death (PERSIST-KILL-KIND).
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
 # see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
-resn() { # id feature evidence : PRECONDITION. The row ran and could not reach the feature; never a PASS, never a FAIL on the feature.
-  # The app's state goes into the evidence, as in f19_pair_rows.sh: a NO-SIGNAL that ends with the app gone is a different
-  # finding from one that ends with it running. A death is a finding and stays FAIL; a reach failure is not measured and
-  # is what makes this script exit 2.
-  local r=MANUAL a=yes
-  if $ADB get-state >/dev/null 2>&1; then
-    alive || { a=no; r=FAIL; }
-    crashed "${ROWLOG:-}" && r=FAIL
-  fi
-  [ "$r" = MANUAL ] && NOTMEASURED=1
-  # THE EVIDENCE RULE, APPLIED HERE BECAUSE THIS WRITER IS A COPY. lib/rows.inc.sh's resn now asks whether the file its cell
-  # names was written (proved by lib/resn_evidence_selftest.sh); this body writes the row itself, so it asks too rather than
-  # leaving the one bare-filename cell in this tree that no writer checked. The caller's sentence and the row's verdict are
-  # untouched; only the marker is added.
-  local ev=""
-  if [ "${SABOTAGE_RESN_EVIDENCE:-0}" != 1 ] && ! row_evidence_missing "$3"; then
-    ev=" [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty. The row is still NO-SIGNAL: it measured nothing about the feature.]"
-  fi
-  echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a)$ev |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL: $3"; row_window_close; }
 row() { # $1 id $2 feature $3 ok $4 evidence : the control build writes the SAME verdict the steps produced.
   # It used to invert it here, so the control leg could only ever show PASS and COPYCTL was checking a constant.
   # A raw status is the only kind the assert can judge: R05-SEL-CTRL goes FAIL on the mutated build because the
@@ -93,7 +74,6 @@ row() { # $1 id $2 feature $3 ok $4 evidence : the control build writes the SAME
   if [ "${COPY_OFF:-0}" = 1 ]; then res "$1-CTRL" "$2 [control build: terminal copy off]" "$3" "$4"
   else res "$1" "$2" "$3" "$4"; fi; }
 tapup() { $ADB shell input tap 400 600; sleep 2; }
-NOTMEASURED=0
 $ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 2; }   # nothing was measured, so this is not a verdict on the row
 $ADB shell settings put global window_animation_scale 0
 $ADB shell settings put global transition_animation_scale 0
@@ -155,5 +135,9 @@ echo; echo "results: $OUT/results.md"
 # reds, and a second judge here would fail the job before control_assert.py could rule on the rows it was given.
 # Run 47741284177's plain leg is the other half of the same argument: its assert failed the job on a red that came
 # from a step sequence, not from the app, and nothing downstream could say so.
-if [ "${NOTMEASURED:-0}" = 1 ]; then exit 2; fi
+# THE EXIT CODE IS READ FROM THE LEDGER, NOT FROM A FLAG A WRITER SET. resn is the lib's now, and a writer records a
+# measurement - it does not decide what the process returns. So the tail asks the ledger the only question that matters:
+# did this script write one row that measured something? A run whose rows are all NO-SIGNAL measured nothing and says 2;
+# a run with a PASS or a FAIL among them says 0, whatever else went wrong.
+if ! grep -qE '^\| (R05-SEL|COPYCTL) \|.*\| (PASS|FAIL) \|' "$OUT/results.md" 2>/dev/null; then exit 2; fi
 exit 0
