@@ -626,6 +626,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Markdown: Check Links", "") { checkMarkdownLinks() },
         Cmd("Markdown: Insert Link...", "") { insertMarkdownLink() },
         Cmd("Markdown: Insert Image...", "") { insertMarkdownImage() },
+        Cmd("Markdown: Continue Task List", "") { continueTaskList() },
         Cmd("Markdown: Toggle Task Checkbox at Caret", "") { toggleTaskAtCaret() },
         Cmd("Markdown: Insert Table...", "") { insertMarkdownTable() },
         Cmd("Python: Go to Definition", "F12") { lspDefinition() },
@@ -904,7 +905,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "terminal.paste" to { pasteIntoTerminal() },
         "terminal.find" to { findInTerminal() },
         "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") }, "terminal.eof" to { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") }, "terminal.tab" to { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") }, "terminal.esc" to { if (term?.sendEsc() != true) say("terminal.esc", "No terminal to send Escape to") }, "terminal.up" to { terminalCursor('U') }, "terminal.down" to { terminalCursor('D') }, "terminal.left" to { terminalCursor('L') }, "terminal.right" to { terminalCursor('R') },
-        "markdown.preview" to { showPreview() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.insertTable" to { insertMarkdownTable() },
+        "markdown.preview" to { showPreview() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.nextTask" to { continueTaskList() }, "markdown.insertTable" to { insertMarkdownTable() },
     ) }
 
     private fun reloadKeymap() {
@@ -7031,6 +7032,27 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             doc.dirty = true
             say("markdown.insertLink", "Inserted link (${link.length} chars)")
         }
+    }
+
+    /**
+     * Markdown: Continue Task List - the caret on a task item adds the next item below it (same indent/bullet, next
+     * number for an ordered item, a fresh empty box), via [MdTaskNext.continuation] so a fenced or non-task line is
+     * refused with a message rather than guessed at. One insert, caret at the end of the new marker, doc marked dirty.
+     */
+    private fun continueTaskList() {
+        val doc = docs.getOrNull(active) ?: run { say("markdown.nextTask", "No file is open"); return }
+        val ed = editor ?: return
+        val line = ed.cursor.leftLine
+        val marker = MdTaskNext.continuation(ed.text.toString(), line)
+        if (marker == null) { say("markdown.nextTask", "Put the caret on a Markdown task item first"); return }
+        val t = ed.text
+        val atCol = t.getColumnCount(line)
+        t.beginBatchEdit()
+        t.insert(line, atCol, "\n" + marker)
+        t.endBatchEdit()
+        ed.setSelection(line + 1, marker.length)
+        doc.dirty = true
+        say("markdown.nextTask", "New task item")
     }
 
     /**
