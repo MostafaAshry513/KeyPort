@@ -20,8 +20,13 @@ if [ "${SABOTAGE:-0}" = 1 ]; then
     done < <(python3 "$(dirname "${BASH_SOURCE[0]}")/../unrun_rows.py" --script "${UNRUN_SCRIPT:-$0}" --results "$OUT/results.md" 2>/dev/null)
   }'
 fi
-cd "$(dirname "$0")/../.." || exit 1
-cd "$(dirname "$0")/../.." || exit 1
+# THE SCRIPT'S OWN DIRECTORY, NOT $0's. Invoked as `bash unrun_rows_selftest.sh` from tools/qa, $0 carries no path, so
+# dirname is '.' and `cd ./../..` lands ABOVE the repository: the test then reads files that are not there and reports
+# nine failures that belong to the caller's shell rather than to the library. Measured 2026-12-27: 13 passed from the
+# repo root, 4 passed / 9 failed from tools/qa, identically on main and on a patched tree - so it was never the patch.
+# BASH_SOURCE names the file this test lives in, and the python call twenty lines above already relies on it.
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || exit 1
+cd "$HERE/../.." || exit 1
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 pass=0; fail=0
 check() { if eval "$2"; then echo "  ok   $1"; pass=$((pass+1)); else echo "  FAIL $1"; fail=$((fail+1)); fi; }
