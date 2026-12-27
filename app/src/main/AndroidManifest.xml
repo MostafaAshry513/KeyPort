@@ -12,6 +12,17 @@
         android:label="KeyPort"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
+        <!-- THE COMPOSE TEST RULE LAUNCHES androidx.activity.ComponentActivity, AND ONLY THE DEBUG VARIANT DECLARED IT.
+             debugImplementation("androidx.compose.ui:ui-test-manifest") carries that declaration, so the release variant's
+             unit tests could not resolve the activity: 25 failures, all "Unable to resolve activity for Intent { ... cmp=
+             app.keyport.ide/androidx.activity.ComponentActivity }" in ChromeScreenshotTest, S8Test, S7Test and
+             BannerWrapTest (report 2026-12-27-524622f7 row 77). Declared here for both variants: not exported and with no
+             intent filter, so nothing outside the app can start it, and the class is already in every APK through
+             androidx.activity. -->
+        <activity
+            android:name="androidx.activity.ComponentActivity"
+            android:exported="false" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

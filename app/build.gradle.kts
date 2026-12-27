@@ -115,7 +115,10 @@ dependencies {
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.32.0")
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.32.0")
     testImplementation("androidx.compose.ui:ui-test-junit4")
-    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    // ui-test-manifest used to be here: it declares androidx.activity.ComponentActivity for the Compose test rule, and
+    // it is debug-only, so the release variant's unit tests could not resolve the activity (25 failures, report
+    // 2026-12-27-524622f7 row 77). The activity is declared in app/src/main/AndroidManifest.xml for both variants now,
+    // and keeping this dependency as well is a manifest-merge conflict (exported=true vs our exported=false).
 }
 
 // language-textmate depends on the published editor artifact; use the vendored fork instead.
