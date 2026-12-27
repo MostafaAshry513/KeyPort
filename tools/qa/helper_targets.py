@@ -63,6 +63,12 @@ TARGETS = {
     # `if not missing` for a branch that does not test a modifier the chord carries. Flipping either makes the
     # subject red on the tree, which is what the walk requires. Four call sites, all in self_test().
     'chord_check.py':               ('chord_problems', 4),
+    # read_doc() HOLDS THE ONLY INVERTIBLE COMPARISON IN THIS SUBJECT. The decision table's rows are read here and the
+    # reason rule is `len(reason) < MIN_REASON` - a comparison. check() is set arithmetic (`unbound - set(rows)`) and
+    # chordless() is a regex harvest, so neither offers the walk anything to flip; inverting the reason rule makes the
+    # self-test's short-reason case disagree with its expectation, which is the walk reaching the decision rather than a
+    # line near it. Two calls, both through check() from self_test().
+    'keymap_decisions_check.py':    ('read_doc', 2),
     # ---- python: the helper its self_test calls most, and how many times the self_test calls it
     # body_span() IS WHERE A CLASS'S BODY ENDS, and every fixture in this subject's self-test turns on it: the span it
     # returns is the population the member set is read from, so inverting its `depth == 0` makes a class's body end in
