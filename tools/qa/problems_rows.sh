@@ -350,18 +350,28 @@ else
     fi
   fi
   if [ -n "$SYNCLINE" ]; then
-    PUSHCRC=0; PUSHB=$(grep -c 'op=diags result=behind' "$OUT/logcat-full.txt" 2>/dev/null) || PUSHCRC=$?
+    # THE PUSH-BEHIND COUNT IS FOR THIS FILE, NOT FOR THE CAPTURE. A push that stated an older version for ANOTHER
+    # document says nothing about which cause put the sentence on screen for this one - and counting the whole capture
+    # made the row abstain on any run where a second file happened to be behind, which is the abstention that never ends.
+    # The uri comes from the failure line itself, so the row attributes the sentence to the file it is about.
+    SYNCURI=$(printf '%s' "$SYNCLINE" | sed -n 's/.*uri=\([^ ]*\).*/\1/p')
+    PUSHCRC=0
+    if [ -z "$SYNCURI" ]; then
+      PUSHB=0; PUSHCRC=3
+    else
+      PUSHB=$(awk -v u="uri=$SYNCURI" '$0 ~ /op=diags result=behind/ && $0 ~ (" " u "$")' "$OUT/logcat-full.txt" 2>/dev/null | wc -l | tr -d ' ') || PUSHCRC=$?
+    fi
     shot pbehindsync
     BAR2=$(texts pbehindsync 2>/dev/null | grep -m1 -E 'problems|server behind' || true)
     if [ "${PUSHCRC:-0}" -ge 2 ]; then
-      resn LSP-BEHIND-SYNC "$SYNCCLAIM" "the capture holds a failed sync ('$SYNCLINE') but the push-behind read failed (grep exit ${PUSHCRC}), so this run cannot tell which cause the bar's sentence belongs to"
+      resn LSP-BEHIND-SYNC "$SYNCCLAIM" "the capture holds a failed sync ('$SYNCLINE') but the push-behind read for that file failed (exit ${PUSHCRC}), so this run cannot tell which cause the bar's sentence belongs to"
     elif [ "${PUSHB:-0}" != 0 ]; then
-      resn LSP-BEHIND-SYNC "$SYNCCLAIM" "the capture holds both causes - a failed sync ('$SYNCLINE') and ${PUSHB} op=diags result=behind push(es) - so the sentence on screen cannot be attributed to the sync failure. Run this row under mutations/lsp-sync-throws.patch alone"
+      resn LSP-BEHIND-SYNC "$SYNCCLAIM" "the capture holds both causes for this file - a failed sync ('$SYNCLINE') and ${PUSHB} op=diags result=behind push(es) for the same uri - so the sentence on screen cannot be attributed to the sync failure. Run this row under mutations/lsp-sync-throws.patch alone"
     else
       OKS=0; printf '%s' "$BAR2" | grep -q 'server behind' && OKS=1
       WHYS=$(first_failure \
         "the app logged a failed sync ('$SYNCLINE') and the bar does not say the server is behind (bar text: '${BAR2:-nothing}'), so the list describes older text and the reader is not told" "$OKS")
-      res LSP-BEHIND-SYNC "$SYNCCLAIM: the app logged '$SYNCLINE' and the bar reads '${BAR2:-nothing}', with no op=diags result=behind anywhere in the capture" "$OKS" "the lsp.sync failed line naming server-holds-older-copy, the absence of any push-behind line, and the bar's own text beside them${WHYS:+; FIRST FAILURE: $WHYS}; pbehindsync.png; mutations/lsp-sync-throws.patch"
+      res LSP-BEHIND-SYNC "$SYNCCLAIM: the app logged '$SYNCLINE' and the bar reads '${BAR2:-nothing}', with no op=diags result=behind for that uri" "$OKS" "the lsp.sync failed line naming server-holds-older-copy, the absence of any push-behind line, and the bar's own text beside them${WHYS:+; FIRST FAILURE: $WHYS}; pbehindsync.png; mutations/lsp-sync-throws.patch"
     fi
   fi
 fi
