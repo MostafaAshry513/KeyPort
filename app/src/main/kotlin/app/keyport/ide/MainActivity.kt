@@ -409,6 +409,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * so main had it twice - a conflicting declaration, which is a compile error rather than a shadowing bug.
      */
     private var previewDoc: Doc? = null
+    /**
+     * True while the preview is the one moving the caret.
+     *
+     * THE TWO DIRECTIONS FEED EACH OTHER OTHERWISE: the pane scrolls, the caret moves to follow it, that selection change
+     * asks the pane to scroll to the caret, and the reader's scroll is yanked back to where it started. The flag says
+     * which direction is driving, and it is cleared in the same call that sets it - the work between is synchronous.
+     */
+    private var caretFromPreview = false
     // Scroll handle for the preview's lazy list, which owns its own scroll state.
     private val previewCtl = MdPreviewView.Controller()
     /** where each document was last left in the pane: the tab remembers, so a second tab never inherits it */
@@ -2377,7 +2385,23 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                       }
                     }
 
-                    preview?.let { MdPreviewView.Preview(it, previewCtl, onClose = { closePreview() }, onOpenLink = { url -> openMarkdownLink(url) }, onToggle = { line, checked -> togglePreviewTask(line, checked) }) }
+                    preview?.let {
+                        MdPreviewView.Preview(
+                            it, previewCtl,
+                            onClose = { closePreview() },
+                            onOpenLink = { url -> openMarkdownLink(url) },
+                            onToggle = { line, checked -> togglePreviewTask(line, checked) },
+                            // THE PANE MOVED, SO THE CARET FOLLOWS IT. A line of -1 means this model has no line for the
+                            // item at the top (a footnote body, or a document the parser has not finished), and then the
+                            // caret stays where the reader left it rather than jumping to the top of the file.
+                            onVisibleLine = { line ->
+                                if (line >= 0 && !caretFromPreview) {
+                                    caretFromPreview = true
+                                    try { runCatching { editor?.setSelectionRegion(line, 0, line, 0) } } finally { caretFromPreview = false }
+                                }
+                            },
+                        )
+                    }
                     bigViewer?.let { BigViewer.Content(it) { bigViewer = null } }
                     diffView?.let { DiffView.Content(it) { diffView = null } }
                     if (openMenu != null) MenuDropdown()
@@ -2490,6 +2514,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             // to its own caret, and the document's own pair stays the focused pane's caret for the status line.
             (ed.tag as? Doc)?.let { it.setCaret(ed.primaryPane, ev.left.line, ev.left.column, ed === editor) }
             if (ed === editor) { cursorText = statusText(ed); updateCrumbs(ev.left.line); scheduleSignature(); scheduleHighlight(); caretRead(ed) }
+            // THE CARET DRIVES THE PANE, from the subscription the editor already has rather than a second one registered
+            // per document. A caret moved by the pane itself is ignored - that is the flag - and that one check is what
+            // stops the two directions from pulling each other. It is deliberately the only one: a caret that moved while
+            // the pane is open is a caret the pane should follow, whatever moved it.
+            if (ed === editor && !caretFromPreview && preview != null) previewCtl.syncToLine(ev.left.line)
         }
         ed.subscribeAlways(io.github.rosemoe.sora.event.ContentChangeEvent::class.java) { ev ->
             if (ed.tag == null && ed === editor && docs.isEmpty() && OrphanText.decide(false, ed.text) == OrphanText.Act.ADOPT) ed.post {
