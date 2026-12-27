@@ -12,10 +12,12 @@ import org.junit.Test
 class ProblemsListTest {
     @Test fun theRowCarriesSeverityPositionMessageAndProducer() {
         assertEquals(
-            "E 12:5  Tab in YAML indentation: YAML indents with spaces  \u2014 yaml",
+            "E 12:5  Tab in YAML indentation: YAML indents with spaces  \u2014 yaml TAB",
             ProblemsList.row(Diag(11, 4, 1, "Tab in YAML indentation: YAML indents with spaces", "yaml", "TAB")),
         )
         assertEquals("W 1:1  something", ProblemsList.row(Diag(0, 0, 2, "something")))
+        // A code with no producer still shows: the token is the part a reader greps for.
+        assertEquals("W 1:1  something  \u2014 DUP", ProblemsList.row(Diag(0, 0, 2, "something", code = "DUP")))
     }
 
     @Test fun aLongMessageIsCappedAndABlankProducerIsNotShown() {

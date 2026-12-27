@@ -45,7 +45,11 @@ object ProblemsList {
     fun row(d: Diag): String {
         val sev = if (d.severity == 1) "E " else "W "
         val msg = if (d.message.length > MESSAGE_MAX) d.message.take(MESSAGE_MAX - 1) + "\u2026" else d.message
-        val who = d.source?.takeIf { it.isNotBlank() }?.let { "  \u2014 $it" }.orEmpty()
+        // THE CODE IS THE PART A READER SEARCHES FOR. A row that says what went wrong but not the token ("TAB", "TOML-DUP") leaves the
+        // help text, the docs and the log line unfindable from the list; it is shown only when the checker gave one.
+        val who = listOfNotNull(d.source?.takeIf { it.isNotBlank() }, d.code?.takeIf { it.isNotBlank() })
+            .joinToString(" ")
+            .let { if (it.isEmpty()) "" else "  \u2014 $it" }
         return sev + "${d.line + 1}:${d.col + 1}  " + msg + who
     }
 }
