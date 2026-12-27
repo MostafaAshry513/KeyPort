@@ -57,7 +57,10 @@ KBOK=0
 kbup()  { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
 hidekb(){ [ "$KBOK" = 1 ] || return 0; local i; for i in 1 2 3; do kbup || return 0; adb shell input keyevent 4; sleep 1; done; }
 shot()  { hidekb; adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { hidekb; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
+# THE SCREEN READ IS THE HELPER'S. The local body called hidekb itself and then ran the two dump commands with their statuses
+# discarded; lib/dump.inc.sh calls hidekb before every attempt too (declare -F hidekb) when the script defines it, so this
+# script keeps its keyboard handling and gains the freshness proof and DUMP_REASON.
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
 has()   { grep -q "$1" "$OUT/$2.xml"; }
 alive() { adb shell pidof $PKG >/dev/null; }
 
@@ -79,7 +82,7 @@ res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   fi
   echo "| $1 | $2 | $r | $(cell "$4") |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 tap_text() {
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump_to "$1" || return 2
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
