@@ -215,29 +215,123 @@ object Diagnostics {
      * reading a different document than the one on screen, because a tab that a tool expanded to eight columns is not
      * the indentation the file means.
      *
-     * A LINE WHOSE FIRST CHARACTER IS A TAB IS AN ERROR, AND THAT IS THE WHOLE RULE. A tab is legal inside a quoted
-     * scalar and inside a block scalar's content, and telling those from indentation needs the block context this
-     * checker deliberately does not keep - so the finding is limited to the one case that cannot be legal: indentation
-     * may not hold a tab, and a block scalar's content is indented past its key, so neither can put a tab in the first
-     * column. A checker that reds a correct file is worse than no checker, which is why the ambiguous cases are left to
-     * a real parser rather than guessed at here.
+     * WHERE A TAB IS LEGAL, AND HOW THAT IS DECIDED. A tab is content - not indentation - inside a quoted scalar, inside
+     * a block scalar's body, and anywhere inside a flow collection, where indentation carries no meaning at all. The
+     * scan therefore keeps three pieces of state across lines (the open block scalar's indentation, the open flow
+     * brackets, and an unterminated quote) and only judges a line that is outside all three. That is the difference
+     * between this and a checker that reds a correct file, which is worse than no checker.
+     *
+     * TWO FINDINGS, BECAUSE THE TWO CASES DIFFER IN HOW SURE THEY ARE. A line whose first character is a tab is reported
+     * whatever follows it: indentation may not hold a tab and a block scalar's body is indented past its key, so no
+     * legal reading puts a tab in the first column. A tab after some spaces is reported only when what follows it is
+     * structure - a mapping key or a sequence entry - because a plain scalar can continue on the next line and the tab
+     * there is content. `key: first` and then `  \tsecond` is legal YAML; the same line as `  \tname: value` is not.
      */
     internal fun checkYaml(text: String): List<Diag> {
         if (text.isEmpty()) return emptyList()
         val out = ArrayList<Diag>()
         var line = 0
         var start = 0
+        var blockIndent = -1     // indent of the block scalar whose body we are in, or -1
+        var flow = 0             // open [ and { across lines
+        var quote = ' '          // an unterminated ' or " from an earlier line, or ' '
         while (start <= text.length) {
             val nl = text.indexOf('\n', start)
             val end = if (nl < 0) text.length else nl
-            if (end > start && text[start] == '\t') {
-                out.add(Diag(line, 0, 1, "Tab in YAML indentation: YAML indents with spaces", "yaml", "TAB"))
+            var raw = text.substring(start, end)
+            if (raw.endsWith("\r")) raw = raw.dropLast(1)
+            start = if (nl < 0) text.length + 1 else nl + 1
+
+            // A BLOCK SCALAR'S BODY IS CONTENT, so its tabs are not judged. It ends at the first non-blank line that is
+            // not indented past the key, and that line is then read as YAML again below.
+            if (blockIndent >= 0) {
+                val spaces = raw.takeWhile { it == ' ' }.length
+                if (raw.isBlank() || spaces > blockIndent) { line++; continue }
+                blockIndent = -1
             }
-            if (nl < 0) break
-            start = nl + 1
+            if (raw.isBlank()) { line++; continue }
+
+            // A QUOTE OR A FLOW COLLECTION OPEN ACROSS LINES means this line is inside a scalar or a bracketed node, where
+            // indentation is content or meaningless. It is scanned only to keep that state honest.
+            if (quote != ' ' || flow > 0) {
+                val (f, q) = scanYamlState(raw, 0, flow, quote)
+                flow = f; quote = q
+                line++
+                continue
+            }
+
+            var lead = raw.takeWhile { it == ' ' || it == '\t' }
+            val content = raw.substring(lead.length)
+            if (content.isEmpty() || content.startsWith("#")) {
+                // A comment carries no indentation rule of its own: `\t# note` is legal, and judging it would be noise.
+                line++
+                continue
+            }
+            if (lead.contains('\t')) {
+                val first = lead[0] == '\t'
+                if (first || looksLikeYamlStructure(content)) {
+                    out.add(Diag(line, 0, 1, "Tab in YAML indentation: YAML indents with spaces", "yaml", "TAB"))
+                }
+            }
+            // The header of a block scalar opens a body whose tabs are content: `key: |`, `key: >-`, `- |2`, and the
+            // indent is the spaces before it.
+            if (blockScalarHeader(content)) blockIndent = raw.takeWhile { it == ' ' }.length
+            val (f, q) = scanYamlState(raw, lead.length, flow, quote)
+            flow = f; quote = q
             line++
         }
         return out
+    }
+
+    /** True when [content] opens a YAML value rather than continuing a scalar: `key: ...` or `- ...`. */
+    private fun looksLikeYamlStructure(content: String): Boolean {
+        if (content == "-" || content.startsWith("- ")) return true
+        return YAML_KEY.containsMatchIn(content)
+    }
+
+    private val YAML_KEY = Regex("""^("[^"]*"|'[^']*'|[^\s:#][^:#]*?)\s*:(\s|$)""")
+
+    /**
+     * True when [content] is a block scalar header: an optional `- ` for a sequence entry, an optional `key:`, then `|`
+     * or `>` with the chomping and indentation indicators YAML allows. A bare `|` at the top of a document is one too.
+     */
+    private val YAML_BLOCK_HEADER = Regex("""^(-[ \t]+)?([^#]*?:[ \t]*)?[|>][+-]?\d*[ \t]*(#.*)?$""")
+
+    private fun blockScalarHeader(content: String): Boolean = YAML_BLOCK_HEADER.containsMatchIn(content)
+
+    /**
+     * Walk [s] and return the open flow depth and quote as they stand at its end.
+     *
+     * A QUOTE ONLY OPENS A SCALAR WHERE A SCALAR CAN BEGIN - after `:`, `-`, `[`, `{`, `,` or at the start of the content.
+     * An apostrophe inside a plain scalar ("it's fine") is then not mistaken for the start of a quoted one, which would
+     * otherwise swallow the rest of the file and silently stop the checker from looking at it.
+     */
+    private fun scanYamlState(s: String, from: Int, flow0: Int, quote0: Char): Pair<Int, Char> {
+        var flow = flow0
+        var quote = quote0
+        var last = ' '
+        var i = from
+        while (i < s.length) {
+            val c = s[i]
+            if (quote != ' ') {
+                if (quote == '"' && c == '\\') { i += 2; continue }
+                if (c == quote) {
+                    if (quote == '\'' && i + 1 < s.length && s[i + 1] == '\'') { i += 2; continue }
+                    quote = ' '
+                }
+                i++
+                continue
+            }
+            if (c == '#' && (i == from || s[i - 1] == ' ' || s[i - 1] == '\t')) break
+            when (c) {
+                '"', '\'' -> if (last == ' ' || last == ':' || last == '-' || last == '[' || last == '{' || last == ',') quote = c
+                '[' , '{' -> flow++
+                ']', '}' -> if (flow > 0) flow--
+            }
+            if (c != ' ') last = c
+            i++
+        }
+        return flow to quote
     }
 
     // ------------------------------------------------------ bracket balance
