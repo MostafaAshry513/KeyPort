@@ -44,7 +44,7 @@ echo "device: $LBL" | tee "$OUT/device.txt"
 adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" & LCPID=$!
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 . "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
-dump() { dump_to "$1"; }   # this script read the file and never the stream
+DUMP_SOURCE=file   # the file, not the stream: the lib's dump() reads dump_to when this is set
 txt() { adb shell "input text '${1// /%s}'"; sleep 0.8; }
 kc() { adb shell input keycombination "$@"; sleep 0.9; }
 alive() { adb shell pidof $PKG >/dev/null; }

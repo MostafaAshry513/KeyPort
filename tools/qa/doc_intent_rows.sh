@@ -27,7 +27,7 @@ printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\
 alive() { adb shell pidof $PKG >/dev/null; }
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0); }
 . "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
-dump() { dump_to "$1"; }   # this script read the file and never the stream
+DUMP_SOURCE=file   # the file, not the stream: the lib's dump() reads dump_to when this is set
 adb wait-for-device
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &

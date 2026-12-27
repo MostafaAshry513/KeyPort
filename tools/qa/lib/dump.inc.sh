@@ -155,6 +155,10 @@ dump_why() { # NAME -> the first reason this dump name failed, or nothing when i
 }
 
 dump() { # NAME [DEVICE_PATH]
+  # A SCRIPT THAT WANTS THE FILE, NOT THE STREAM, SAYS SO INSTEAD OF SHADOWING THIS FUNCTION. Six scripts defined
+  # dump() { dump_to "$1"; } after sourcing this lib, which leaves this body dead in them and is what lib_shadow_check
+  # reds. DUMP_SOURCE=file is the same request in one line and keeps this body the only reader in the tree.
+  if [ "${SABOTAGE_DUMP_SOURCE:-0}" != 1 ] && [ "${DUMP_SOURCE:-stream}" = file ]; then dump_to "$@"; return; fi
   local name=$1 dev=${2:-$DUMP_DEVICE_PATH} f=${OUT:-}/$1.xml attempt=0 t0 t1 msg rc=0 COMP="" t0s=$SECONDS
   local A=${DUMP_ADB:-${ADB:-adb}}
   DUMP_REASON=

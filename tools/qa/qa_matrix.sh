@@ -46,7 +46,7 @@ key() { adb shell input keyevent "$1"; sleep 0.6; }
 txt() { local t="${1// /%s}"; adb shell "input text '$t'"; sleep 0.8; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 . "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
-dump() { dump_to "$1"; }   # this script read the file and never the stream
+DUMP_SOURCE=file   # the file, not the stream: the lib's dump() reads dump_to when this is set
 alive() { adb shell pidof $PKG >/dev/null; }
 pngwh() { python3 - "$1" <<'PYX'
 import struct,sys
