@@ -4933,12 +4933,20 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     lspSync(c, lspUri(doc), text, lspLangId(doc))
                     val ranges = kotlinx.coroutines.runBlocking { LspFeatures(c.asRpc(), 8_000).documentHighlights(lspUri(doc), line, col) }
                     logSaid("highlight.ranges", "ranges=" + ranges.size + " word=" + word)
-                    runOnUiThread { if (seq == hlSeq) { ed.highlightRanges = ranges; ed.postInvalidate() } }
+                    // Highlights.after says what the editor holds: this answer when it is still the newest request, nothing
+                    // when the answer carried no ranges, and null - leave it alone - when a newer request owns the marks.
+                    Highlights.after(ranges, seq == hlSeq, false)?.let { paint ->
+                        runOnUiThread { ed.highlightRanges = paint; ed.postInvalidate() }
+                    }
                 } catch (t: Throwable) {
-                    // THE OLD RANGES STAY PAINTED WHEN THIS FAILS. The marks then sit on a word the buffer has moved past,
-                    // which reads as "this name is still here" - a wrong mark is worse than no mark. One line per uri, so
-                    // a server that is down costs one line rather than one per caret move.
+                    // A FAILED REQUEST IS NOT A MISSING ONE, AND THE MARKS GO. One line per uri, so a server that is down
+                    // costs one line rather than one per caret move.
                     if (hlFailLogged.add(lspUri(doc))) android.util.Log.e("KeyPort", "lsp.highlight failed uri=" + lspUri(doc) + " word=" + word + " msg=" + t.message, t)
+                    // A FAILED REQUEST CLEARS THE MARKS. They used to stay painted, which leaves a mark on a word the buffer
+                    // has moved past - this comment said a wrong mark is worse than no mark, and then kept them anyway.
+                    Highlights.after<LspRange>(null, seq == hlSeq, true)?.let { paint ->
+                        runOnUiThread { if (seq == hlSeq) { ed.highlightRanges = paint; ed.postInvalidate() } }
+                    }
                 }
             }.start()
         }, 350)

@@ -283,6 +283,25 @@ object RefFiles {
  */
 class ApplyRefusal(val token: String, val sentence: String)
 
+/**
+ * WHAT THE EDITOR SHOULD HOLD AFTER A documentHighlight REQUEST SETTLES.
+ *
+ * THREE OUTCOMES, THREE DIFFERENT THINGS TO DO, and the old code did one of them. The success path painted only if the
+ * answer was still the newest request, which is right: a newer request owns the marks and blanking them would blink. The
+ * failure path logged once and left the marks painted - on a word the buffer has moved past, which reads as "this name is
+ * still here". The code said that itself, in the comment above the catch, and then kept them anyway.
+ *
+ * null means "leave the editor alone", not "no ranges": the difference between a request that lost the race and a request
+ * that answered nothing is the whole point of keeping them apart.
+ */
+object Highlights {
+    fun <T> after(answer: List<T>?, stillCurrent: Boolean, failed: Boolean): List<T>? = when {
+        failed -> emptyList()
+        !stillCurrent -> null
+        else -> answer ?: emptyList()
+    }
+}
+
 object LspApply {
     /**
      * WHAT A DISPLAYED ANSWER CARRIES WHEN THE SERVER THAT PRODUCED IT IS BEHIND THIS BUFFER.
