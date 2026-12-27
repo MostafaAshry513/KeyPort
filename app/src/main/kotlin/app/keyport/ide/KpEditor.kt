@@ -374,6 +374,13 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
      * row, bidi included, in a binary search over the row's own offsets (TextRow.getIndexForCursorOffset), so there is
      * nothing to cap. The coordinates are the layout's: the editor's view X minus the text-region offset, plus the
      * scroll.
+     *
+     * THREE THINGS THE LAYOUT CANNOT ANSWER, AND ALL THREE KEEP THE CARET'S COLUMN (CaretGeometry.caretOnLine's
+     * fallback): there is no layout yet; the row it named is not the target line; and the x is not on that row at all.
+     * The third is the one that was wrong. A row 98 wide answers "the position after the last character" when asked
+     * about x=115, and on a SHORTER row that answer is past the column the caret came from, so a caret at column 5 of
+     * abcdef came back at column 6 - offset 13 where 12 is correct. There is no x=115 on that row; what the row said was
+     * that it had ended. See CaretGeometry.xInsideRow.
      */
     private fun offsetAtSameX(refOff: Int, targetStart: Int): Int {
         val r = text.indexer.getCharPosition(refOff)
@@ -386,10 +393,22 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
             // line, and there is no layout to ask before the first measure or while one is being replaced. The caller
             // then keeps the column rather than jumping to the start of the line - see CaretGeometry.caretOnLine.
             if (lay == null) null else {
-                val x = getCharOffsetX(r.line, r.column) - measureTextRegionOffset() + offsetX
-                val y = getCharOffsetY(t.line, 0) + offsetY
+                val region = measureTextRegionOffset()
+                val x = getCharOffsetX(r.line, r.column) - region + offsetX
+                // THE TARGET ROW'S OWN END, in the coordinates the hit test is asked in: the same lookup the reference
+                // x came from, at the position after the row's last character. No scan, no second metric source.
+                val rowEnd = getCharOffsetX(t.line, len) - region + offsetX
+                // THE ROW'S MIDDLE, NOT ITS BOTTOM EDGE. getCharLayoutOffset answers the row's BOTTOM, and
+                // getCharPositionForLayoutOffset divides that y by the row height - so asking at the line's bottom edge
+                // is asking at the boundary with the line BELOW it, which the line check then rejects, and the caret
+                // kept its column. On every line but the last, that is: there the division is clamped back onto the
+                // last line and the answer looked right, which is why a two-line file cannot see this and a three-line
+                // one can.
+                val y = getCharOffsetY(t.line, 0) + offsetY - rowHeight / 2f
                 val packed = lay.getCharPositionForLayoutOffset(x, y)
-                if (IntPair.getFirst(packed) != t.line) null else IntPair.getSecond(packed)
+                if (IntPair.getFirst(packed) != t.line) null
+                else if (!CaretGeometry.xInsideRow(x, rowEnd)) null
+                else IntPair.getSecond(packed)
             }
         }
     }

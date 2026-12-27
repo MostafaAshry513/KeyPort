@@ -1,6 +1,7 @@
 package app.keyport.ide
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -46,5 +47,29 @@ class CaretGeometryTest {
 
     @Test fun theColumnTheCaretHadIsClampedToAShorterTargetLine() {
         assertEquals(5, CaretGeometry.caretOnLine(50, 1, 4, null))
+    }
+
+    /**
+     * The x the layout is asked about belongs to the target row or it does not, and on a shorter row the difference is
+     * between the caret's own column and the row's end.
+     */
+    @Test fun anXPastTheEndOfAShorterRowIsNotOnIt() {
+        // a row whose text ends at 98 answers "98" for every x after it; that is the row ending, not a place on it
+        assertFalse(CaretGeometry.xInsideRow(115f, 98f))
+        assertFalse("a negative x is left of the row", CaretGeometry.xInsideRow(-1f, 98f))
+    }
+
+    @Test fun bothEdgesOfTheRowBelongToIt() {
+        // 0 is the leading edge of the first character on a left-to-right row, and on a right-to-left row it is the
+        // leading edge of the FIRST character too - at the row's end, which is why that edge is inclusive.
+        assertTrue(CaretGeometry.xInsideRow(0f, 98f))
+        assertTrue(CaretGeometry.xInsideRow(98f, 98f))
+        assertTrue("inside the last character's cell", CaretGeometry.xInsideRow(97.5f, 98f))
+    }
+
+    @Test fun anEmptyRowHasOnlyItsOwnEdge() {
+        // column 0 of an empty line: its start is its end
+        assertTrue(CaretGeometry.xInsideRow(0f, 0f))
+        assertFalse(CaretGeometry.xInsideRow(0.5f, 0f))
     }
 }

@@ -36,4 +36,23 @@ object CaretGeometry {
         val column = hitTest?.invoke() ?: refColumn
         return lineStart + column.coerceIn(0, lineLength)
     }
+
+    /**
+     * Whether [x] lies on the target row at all: [rowEnd] is the layout's own X for the position after the row's last
+     * character, so the row spans 0..[rowEnd] in the same coordinates the hit test is asked in.
+     *
+     * PAST THE ROW'S END THE LAYOUT HAS NO X TO REPORT, ONLY A CLAMP. A row whose text ends at 98 answers the position
+     * after its last character - its length - when asked about 115, and that is not a place on the row: it is where the
+     * row ran out. On a SHORTER row that clamp lands PAST the column the caret came from, so a caret at column 5 of
+     * abcdef, asked on a row 98 wide, came back at column 6 (offset 13 where 12 is correct) - the last character of
+     * the caret's own row skipped, and nothing in the result says the row had ended. The caller drops an x outside the
+     * row and keeps the caret's column instead, which is caretOnLine's fallback and never moves a caret past the column
+     * it asked from.
+     *
+     * BOTH EDGES ARE PART OF THE ROW. 0 is the leading edge of the first character on a left-to-right row; on a
+     * right-to-left row it is the position after its LAST character, and the leading edge of the first character sits
+     * at [rowEnd] - which is why the end is inclusive and not exclusive. A character's own leading edge belongs to that
+     * character, so an x exactly on one answers that character's column rather than the one after it.
+     */
+    fun xInsideRow(x: Float, rowEnd: Float): Boolean = x >= 0f && x <= rowEnd
 }
