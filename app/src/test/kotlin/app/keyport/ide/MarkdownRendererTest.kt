@@ -1,5 +1,8 @@
 package app.keyport.ide
 
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
 /** Plain-JVM tests, no junit. Run: MarkdownRendererTest.main */
 object MarkdownRendererTest {
     private var pass = 0
@@ -10,8 +13,10 @@ object MarkdownRendererTest {
     private fun eq(name: String, a: Any?, b: Any?) = check(name, a == b) { "\n  got:      $a\n  expected: $b" }
     private fun t(s: String) = MdSpan.Text(s)
 
-    @JvmStatic
-    fun main(args: Array<String>) {
+    /** Every case, returning the number that failed. main exits on it; the JUnit class below fails on it. */
+    fun run(): Int {
+        pass = 0
+        fail = 0
         // headings
         eq("atx", Markdown.parse("# Hi\n## Two ##\n###### Six"),
             listOf(MdBlock.Heading(1, listOf(t("Hi"))), MdBlock.Heading(2, listOf(t("Two"))), MdBlock.Heading(6, listOf(t("Six")))))
@@ -127,9 +132,12 @@ object MarkdownRendererTest {
             listOf(MdBlock.Paragraph(listOf(t("a"), MdSpan.LineBreak(true), t("b")))))
         eq("trailing spaces at paragraph end are dropped", Markdown.parse("a  \n\nb  \n"),
             listOf(MdBlock.Paragraph(listOf(t("a"))), MdBlock.Paragraph(listOf(t("b")))))
+        // THE ITEM CARRIES ITS OWN DOCUMENT LINE, and this case predated that: -1 is the default for "the parser could
+        // not place it", and a real item on the first line of the document is line 0. MdTaskToggle.toggle() reads that
+        // number as a 0-based line index, so a -1 here would have asserted that a task box cannot be ticked at all.
         eq("hard break in a list item", Markdown.parse("- a  \n  b"),
             listOf(MdBlock.ListBlock(false, 1, true, listOf(MdListItem(listOf(
-                MdBlock.Paragraph(listOf(t("a"), MdSpan.LineBreak(true), t("b")))))))))
+                MdBlock.Paragraph(listOf(t("a"), MdSpan.LineBreak(true), t("b")))), line = 0)))))
         eq("reference definition with trailing spaces", Markdown.parse("[x]: http://e.com  \n\n[x]"),
             listOf(MdBlock.Paragraph(listOf(MdSpan.Link(listOf(t("x")), "http://e.com", null)))))
 
@@ -176,6 +184,20 @@ object MarkdownRendererTest {
         check("weird brackets", Markdown.parseInline("[[[[[[a](b)").isNotEmpty())
 
         println("MarkdownRendererTest: $pass passed, $fail failed")
-        if (fail > 0) System.exit(1)
+        return fail
+    }
+
+    @JvmStatic
+    fun main(args: Array<String>) { if (run() > 0) System.exit(1) }
+}
+
+/**
+ * THE SAME CASES, UNDER THE GATE. MarkdownRendererTest is an object with a main, and `gradle :app:testDebugUnitTest` runs
+ * JUnit classes only - so its assertions ran on a developer's machine and never in CI, while the census counted the
+ * @Test methods it can see and reported a whole suite. This class is what makes those assertions part of the build.
+ */
+class MarkdownRendererJUnitTest {
+    @Test fun everyRendererCasePasses() {
+        assertEquals("MarkdownRendererTest failures", 0, MarkdownRendererTest.run())
     }
 }

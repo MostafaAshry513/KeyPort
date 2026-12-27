@@ -1,5 +1,8 @@
 package app.keyport.ide
 
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
@@ -87,7 +90,10 @@ object MdPreviewTest {
     }
 
     @JvmStatic
-    fun main(args: Array<String>) {
+    /** Every case, returning the number that failed. main exits on it; the JUnit class below fails on it. */
+    fun run(): Int {
+        pass = 0
+        fail = 0
         val caller = Thread.currentThread()
 
         // ------------------------------------------------ red: the shape this replaces must fail both
@@ -309,8 +315,11 @@ object MdPreviewTest {
         }
 
         println("MdPreviewTest: $pass passed, $fail failed")
-        if (fail > 0) System.exit(1)
+        return fail
     }
+
+    @JvmStatic
+    fun main(args: Array<String>) { if (run() > 0) System.exit(1) }
 
 
     /** Independent recursive walk of the parsed model, used as the oracle for the flat model. */
@@ -364,4 +373,15 @@ object MdPreviewTest {
     }
 
     private fun flat(pieces: List<MdPiece>): String = pieces.joinToString("") { it.text }
+}
+
+/**
+ * THE SAME CASES, UNDER THE GATE. MdPreviewTest is an object with a main, and `gradle :app:testDebugUnitTest` runs JUnit classes
+ * only, so its assertions never ran in CI while the census counted the @Test methods it can see and reported a whole
+ * suite. This class is what makes them part of the build.
+ */
+class MdPreviewJUnitTest {
+    @Test fun everyCasePasses() {
+        assertEquals("MdPreviewTest failures", 0, MdPreviewTest.run())
+    }
 }

@@ -1,5 +1,8 @@
 package app.keyport.ide
 
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
 import java.util.Random
 
 /**
@@ -147,7 +150,10 @@ object MarkdownMemoDiffTest {
     fun canonOldForTest(blocks: List<app.keyport.ide.mdold.MdBlock>): String = canonOld(blocks)
 
     @JvmStatic
-    fun main(args: Array<String>) {
+    /** Every case, returning the number that failed. main exits on it; the JUnit class below fails on it. */
+    fun run(): Int {
+        pass = 0
+        fail = 0
         val corpus = ArrayList<String>(FIXED.size + 3000)
         FIXED.forEach { corpus.add(normalize(it)) }
 
@@ -186,6 +192,20 @@ object MarkdownMemoDiffTest {
         check("differential: a parse does not leak into the next", canon(Markdown.parse(a)) == canon(Markdown.parse(a)))
 
         println("MarkdownMemoDiffTest: $pass passed, $fail failed")
-        if (fail > 0) System.exit(1)
+        return fail
+    }
+
+    @JvmStatic
+    fun main(args: Array<String>) { if (run() > 0) System.exit(1) }
+}
+
+/**
+ * THE SAME CASES, UNDER THE GATE. MarkdownMemoDiffTest is an object with a main, and `gradle :app:testDebugUnitTest` runs JUnit classes
+ * only, so its assertions never ran in CI while the census counted the @Test methods it can see and reported a whole
+ * suite. This class is what makes them part of the build.
+ */
+class MarkdownMemoDiffJUnitTest {
+    @Test fun everyCasePasses() {
+        assertEquals("MarkdownMemoDiffTest failures", 0, MarkdownMemoDiffTest.run())
     }
 }
