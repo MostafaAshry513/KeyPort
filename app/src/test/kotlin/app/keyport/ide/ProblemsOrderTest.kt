@@ -28,6 +28,17 @@ class ProblemsOrderTest {
 
     @Test fun theProblemsPaletteUsesIt() {
         val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
-        assertTrue(act.contains("PalMode.PROBLEMS -> palRows = ProblemsList.order(problems).map { d ->"))
+        assertTrue(act.contains("PalMode.PROBLEMS -> palRows = ProblemsList.order(problems).also { palInfo = ProblemsList.header(it) }.map { d ->"))
+    }
+
+    @Test fun theHeaderCountsWhatIsThere() {
+        val e = Diag(0, 0, 1, "e", "x")
+        val w = Diag(0, 0, 2, "w", "x")
+        assertEquals("problems: none", ProblemsList.header(emptyList()))
+        assertEquals("problems: 1 error", ProblemsList.header(listOf(e)))
+        assertEquals("problems: 2 warnings", ProblemsList.header(listOf(w, w)))
+        assertEquals("problems: 2 errors, 1 warning", ProblemsList.header(listOf(e, e, w)))
+        val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        assertTrue(act.contains("palInfo = ProblemsList.header(it)"))
     }
 }

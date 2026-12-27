@@ -4892,7 +4892,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 palRows = ranked.map { c -> PRow(c.name + "    " + c.keys) { c.run() } }
             }
             PalMode.SEARCH -> {}
-            PalMode.PROBLEMS -> palRows = ProblemsList.order(problems).map { d ->
+            PalMode.PROBLEMS -> palRows = ProblemsList.order(problems).also { palInfo = ProblemsList.header(it) }.map { d ->
                 PRow(ProblemsList.row(d)) {
                     // THE COLUMN IS PART OF THE POSITION: jumping to the line alone dropped the reader at column 0 of a diagnostic that
                     // named column 20, which on a long line is a hunt. The row says line:col, so picking it lands there - clamped to the

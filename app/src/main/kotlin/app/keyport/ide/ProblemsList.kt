@@ -20,6 +20,25 @@ object ProblemsList {
      * fold while a warning is on the first screen - which reads as "no errors" to the person scrolling it. Severity is the first key for
      * that reason, and line/column after it so two errors of the same file read top to bottom.
      */
+    /**
+     * What the problems palette says beside its header: "2 errors, 5 warnings" - or one of them, or nothing.
+     *
+     * THE COUNT IS THE ONLY THING VISIBLE BEFORE SCROLLING. A phone shows about six rows, so "is anything wrong, and how badly" has to be
+     * answerable from the header word alone; the rows then say which. Zero problems says "none", because a blank header reads as a list
+     * that failed to load.
+     */
+    fun header(diags: List<Diag>): String {
+        val e = diags.count { it.severity == 1 }
+        val w = diags.size - e
+        fun n(k: Int, one: String, many: String) = "$k " + (if (k == 1) one else many)
+        return when {
+            diags.isEmpty() -> "problems: none"
+            e > 0 && w > 0 -> "problems: ${n(e, "error", "errors")}, ${n(w, "warning", "warnings")}"
+            e > 0 -> "problems: ${n(e, "error", "errors")}"
+            else -> "problems: ${n(w, "warning", "warnings")}"
+        }
+    }
+
     fun order(diags: List<Diag>): List<Diag> =
         diags.sortedWith(compareBy<Diag> { it.severity }.thenBy { it.line }.thenBy { it.col })
 
