@@ -578,7 +578,7 @@ jobs:
           # and the run's id is written beside it.
           # EXPECTED_CLASSES = 175 = 172 classes reported by the same build, +3 for these classes. The previous 117 was 55
           # behind: a positive delta passes, so the census printed the right number every run and nothing reded on it.
-          EXPECTED_TESTS = 1168   # 1157 is what gradle reported on 5c035f89; +2 for the choice placeholder's own cases, which land inside the existing SnippetEngineTest class, and +9 for MdRemoteImagesTest (a new class, so EXPECTED_CLASSES moves by one).
+          EXPECTED_TESTS = 1168   # 1157 is what gradle reported on 5c035f89; +2 for the choice placeholder's own cases, which land inside the existing SnippetEngineTest class, and +9 for MdRemoteImagesTest (a new class, so EXPECTED_CLASSES moves by one). THIS CONSTANT DIES WITH THE CENSUS REWRITE: that patch removes both constants and compares the declared set against the reported set, so do not update this number after it lands - delete it with the rest.
           # THE CENSUS STATES ITS OWN POPULATION, IN A FILE THAT TRAVELS WITH THE XMLs IT DESCRIBES. The step's stdout
           # goes to $GITHUB_STEP_SUMMARY, so the numbers a reader needs are not in the job log at all - they are on the run
           # page and nowhere a script can reach them, and the log archive of run 47715354826 shows a green step whose
