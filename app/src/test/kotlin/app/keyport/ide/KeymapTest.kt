@@ -130,11 +130,32 @@ class KeymapTest {
     }
 
     /** Every shortcut must also be reachable on screen: these default chords need a menu/palette entry showing them. */
-    @Test fun shortcutsAlsoHaveMenuEntries() {
-        val src = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
-        val shown = Regex("Cmd\\(\"([^\"]+)\", \"([^\"]*)\"").findAll(src).map { it.groupValues[2].lowercase() }.toSet()
+    /**
+     * THE NINE SHORTCUTS EVERY USER LEARNS FIRST ARE STILL SHIPPED DEFAULTS, AND THE TABLE IS WHERE THAT IS TRUE.
+     *
+     * This test used to read `Cmd("label", "chord")` out of MainActivity.kt and assert the nine chords were in that
+     * list. That worked while the palette carried a chord string beside each label - and it is exactly the string
+     * 3ee075ad removed, because it was a second copy of a fact the table owns: the palette advertised Ctrl+Alt+T for
+     * "View: Cycle Color Theme" while the table bound ctrl+k ctrl+t, so the row promised a chord keybindings.json
+     * could not reach. Seven of the nine then read as absent, from a file that no longer holds them.
+     *
+     * So the population moved to the source that owns it: tools/qa/keymap_defaults.txt, generated from
+     * Keymap.DEFAULTS and read by the device rows. What this proves is that each of the nine chords is a shipped
+     * default and which command it runs.
+     *
+     * WHAT IT NO LONGER PROVES, said plainly: that the command has a palette row. The rows for these nine carry no
+     * command id yet - they are part of the 68 palette_ids_check.py ratchets - and without an id nothing joins a row
+     * to the command it runs. That join is its own item ("every chord in the table appears in a palette row"), and
+     * when it lands this test can assert it again from the ids.
+     */
+    @Test fun theNineShortcutsStillShipAsDefaults() {
+        val table = File(File(".."), "tools/qa/keymap_defaults.txt")
+        assertTrue("the generated table is missing: ${table.absolutePath}", table.isFile)
+        val chordOf = table.readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+            .map { it.split("\t") }.filter { it.size >= 2 }.associate { it[0].lowercase() to it[1] }
+        assertTrue("the table parsed to ${chordOf.size} chords, which is too few to be the shipped table", chordOf.size > 20)
         for (k in listOf("ctrl+shift+p", "ctrl+tab", "ctrl+shift+tab", "ctrl+s", "ctrl+p", "ctrl+w", "ctrl+f", "ctrl+g", "ctrl+b"))
-            assertTrue("no menu entry shows $k", k in shown)
+            assertTrue("no shipped default chord $k (the table has ${chordOf.size})", k in chordOf)
     }
 
     /**
