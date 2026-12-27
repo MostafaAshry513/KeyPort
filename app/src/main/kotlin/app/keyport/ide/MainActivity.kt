@@ -4683,11 +4683,26 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             }
             PalMode.SYMBOLS -> palRows = symbolRows(query)
             PalMode.GIT -> {}
-            PalMode.LIST -> palRows = listAll.filter { query.isEmpty() || it.label.contains(query, ignoreCase = true) }.take(40)
+            // A SHORT LIST IS SEARCHED BY CONTAINS, A LONG ONE BY THE SCORER: see FuzzySearch.usesFuzzyForList. The same
+            // palette shows a folder's children (a handful) and a file's symbols (hundreds), so the decision is per list
+            // and not per mode.
+            PalMode.LIST -> palRows = when {
+                query.isEmpty() -> listAll.take(40)
+                FuzzySearch.usesFuzzyForList(listAll.size) ->
+                    FuzzySearch.filter(query, listAll.map { it.label }, 40).map { listAll[it.index] }
+                else -> listAll.filter { it.label.contains(query, ignoreCase = true) }.take(40)
+            }
             PalMode.INPUT -> palRows = emptyList()
             PalMode.RGREP -> {}
             PalMode.RFILES -> {
-                palRows = FuzzySearch.filter(query, remoteAll, 10).map { m -> val pth = m.text; PRow(pth.removePrefix(remoteFs.cwd).trimStart('/')) { openRemote(pth) } }
+                // AN EMPTY QUERY IS NOT A SEARCH, AND A REMOTE TREE HAS NO RECENT LIST TO STAND IN FOR ONE. The local
+                // list answers a blank query with the session's recent files (FuzzySearch.recentFirst), read from the
+                // stored recent URIs and matched against this workspace's files; there is no such record for a remote
+                // tree, and feeding the local one in would show files from another machine under a remote heading -
+                // worse than saying nothing. So it says what it has: how many files, and that typing is how to search.
+                palRows = if (query.isBlank())
+                    listOf(PRow("type to search ${remoteAll.size} file(s) under ${remoteFs.cwd}") {})
+                else FuzzySearch.filter(query, remoteAll, 10).map { m -> val pth = m.text; PRow(pth.removePrefix(remoteFs.cwd).trimStart('/')) { openRemote(pth) } }
             }
             PalMode.REMOTE -> {
                 val q = query.lowercase()
