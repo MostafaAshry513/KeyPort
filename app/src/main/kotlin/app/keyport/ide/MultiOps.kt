@@ -344,6 +344,40 @@ object MultiOps {
         return i
     }
 
+    /**
+     * The word at [off]: the run of word characters the caret is in or touches on its left, or null over whitespace.
+     *
+     * THE LEFT SIDE WINS when the caret sits between a word and a space, which is where a caret lands after typing a word - the
+     * reader means the word they just wrote, not the space they are about to write over. A caret in the middle of a word answers
+     * the whole word, so the answer does not depend on which half of it the caret happens to be in.
+     */
+    fun wordAt(text: String, off: Int): Pair<Int, Int>? {
+        val o = off.coerceIn(0, text.length)
+        val inside = (o > 0 && wordEndsAt(text, o)) || wordStartsAt(text, o)
+        if (!inside) return null
+        val a = wordLeft(text, o)
+        val b = wordRight(text, a)
+        return if (b > a) a to b else null
+    }
+
+    /**
+     * Every non-overlapping occurrence of [needle] in [text], at most [limit] of them.
+     *
+     * NON-OVERLAPPING AND IN DOCUMENT ORDER, which is what the carets need: two carets on overlapping ranges are merged by
+     * [normalize] and the edit would then not mean what the count said. The cap is there because a one-character needle in a
+     * large file is hundreds of thousands of carets, and no editor survives that - the caller says how many it stopped at.
+     */
+    fun allOccurrences(text: String, needle: String, limit: Int = 500): List<Sel> {
+        if (needle.isEmpty() || limit <= 0) return emptyList()
+        val out = ArrayList<Sel>()
+        var i = text.indexOf(needle)
+        while (i >= 0 && out.size < limit) {
+            out.add(Sel(i, i + needle.length))
+            i = text.indexOf(needle, i + needle.length)
+        }
+        return out
+    }
+
     private fun wordEndsAt(text: String, off: Int): Boolean = off > 0 && isWordCp(text.codePointBefore(off))
 
     private fun wordStartsAt(text: String, off: Int): Boolean = off < text.length && isWordCp(text.codePointAt(off))

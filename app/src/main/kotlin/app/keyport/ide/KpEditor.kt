@@ -491,7 +491,36 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
         return text.indexer.getCharIndex(line, column)
     }
 
-    /** Ctrl+D: first press selects the word, later presses add the next occurrence as a new cursor. */
+    /**
+     * Edit: Select All Occurrences - a caret on every occurrence of the selection, or of the word at the caret.
+     *
+     * THE SELECTION IS THE NEEDLE WHEN THERE IS ONE, so the command composes with Ctrl+D: pick one occurrence, then take them
+     * all. With nothing selected the word under the caret is used, and a caret on whitespace says so rather than selecting the
+     * whole document's empty string. The count comes back so the host can report it - and it is the count of CARETS, which is
+     * what a reader counts on screen.
+     */
+    fun selectAllOccurrences(limit: Int = 500): Int {
+        val c = cursor
+        val str = text.toString()
+        val needle = if (c.isSelected) str.substring(c.left, c.right)
+        else MultiOps.wordAt(str, c.left)?.let { str.substring(it.first, it.second) }.orEmpty()
+        if (needle.isEmpty()) {
+            onCaretRefused?.invoke("Put the caret in a word, or select the text to match")
+            return 0
+        }
+        val found = MultiOps.allOccurrences(str, needle, limit)
+        if (found.isEmpty()) return 0
+        guarded {
+            val first = found[0]
+            extras = found.drop(1)
+            setPrimary(first)
+            ensureSelectionVisible()
+        }
+        postInvalidate()
+        return found.size
+    }
+
+    /** Ctrl+D: first press selects the word, later presses add the next occurrence as a new cursor. */    /** Ctrl+D: first press selects the word, later presses add the next occurrence as a new cursor. */
     fun addNextOccurrence() {
         val c = cursor
         if (!c.isSelected) {

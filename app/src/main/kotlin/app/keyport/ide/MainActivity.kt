@@ -729,6 +729,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Move Line Up", "Alt+Up") { editOp { EditOps.moveLines(it, -1) } },
         Cmd("Edit: Move Line Down", "Alt+Down") { editOp { EditOps.moveLines(it, 1) } },
         Cmd("Edit: Select Next Occurrence", "Ctrl+D") { (editor as? KpEditor)?.addNextOccurrence() },
+        Cmd("Edit: Select All Occurrences", "") { selectAllOccurrences() },
         Cmd("Edit: Select Line", "Ctrl+L") { editOp { EditOps.selectLine(it) } },
         Cmd("View: Toggle Word Wrap", "Alt+Z") { toggleWrap() },
         Cmd("View: Zoom In", "Ctrl+=") { zoom(2f) },
@@ -782,6 +783,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "find.replacePreview" to { replaceAllPreview() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
         "edit.selectAll" to { editor?.selectAll() },
         "edit.selectNext" to { (editor as? KpEditor)?.addNextOccurrence() },
+        "edit.selectAllOccurrences" to { selectAllOccurrences() },
         "edit.addNextOccurrence" to { (editor as? KpEditor)?.addNextOccurrence() },
         "edit.addCursorBelow" to { (editor as? KpEditor)?.addCaretLine(true) },
         "edit.addCursorAbove" to { (editor as? KpEditor)?.addCaretLine(false) },
@@ -8083,6 +8085,19 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * The row that does the work is the first one, so the reader who is sure presses Enter twice; Cancel is the second, so the
      * list is never a trap where the only way out is the back key.
      */
+    /**
+     * Edit: Select All Occurrences - one caret on every occurrence, and the count on the status line.
+     *
+     * The editor does the selection ([KpEditor.selectAllOccurrences]); this says how many carets the reader should now see, which
+     * is the only feedback there is: the extra carets draw as carets, not as a list.
+     */
+    private fun selectAllOccurrences() {
+        val ed = editor as? KpEditor ?: return
+        val n = ed.selectAllOccurrences()
+        if (n <= 1) return   // the refusal already spoke; one occurrence needs no announcement
+        say("edit.selectAllOccurrences", "$n occurrences selected")
+    }
+
     private fun replaceAllPreview() {
         val ed = editor ?: return
         if (!replMode) { say("find.replacePreview", "Open replace first: Ctrl+H"); return }
