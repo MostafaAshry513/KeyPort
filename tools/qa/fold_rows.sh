@@ -13,6 +13,11 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb()   { command adb "$@"; }
+sleep() { command sleep "$@"; }
+# THE WRAPPERS SIT ABOVE THE FIRST CALL, not below it. Defined at :27 they left three top-level adb calls above this
+# line resolving to PATH instead of through the wrapper - the same binary, so the leg never noticed, and a wrapper that
+# ever grows a device selector or a timeout would have been bypassed by exactly the three calls it was added for.
 adb wait-for-device
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
@@ -24,8 +29,6 @@ CTRL=113; SHIFT=59; ALT=57
 # READY_PATTERN IS THIS FILE'S OWN READINESS TEST, not the library's wider one: every row here starts from `fresh clear`, and
 # a cleared app sits on Welcome, so the library's `Ln [0-9]+, Col|Welcome` would call that screen ready where this file's
 # copy kept waiting for the status line. The conversion keeps the member's behaviour; it does not inherit the library's.
-adb()   { command adb "$@"; }
-sleep() { command sleep "$@"; }
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; }

@@ -922,6 +922,11 @@ CHECKS = [
         bash('if SABOTAGE=1 bash tools/qa/trig_reader_selftest.sh >/tmp/trig_reader.sab.log 2>&1; then\n'
              '  echo "::error title=trig_reader_selftest: SABOTAGE=1 exited 0::a reader anchored at the start of the attribute must red this self-test"; exit 1\n'
              'fi'), {}),
+    # THE ORDER A NAME BECOMES AVAILABLE. bash -n checks syntax, not order: a call above the include that defines it parses
+    # clean and fails at run time - or passes because an earlier row had already sourced the file. Ceiling 0 with a ratchet:
+    # the tree it lands on is clean, so a rise is a regression and a fall needs the number lowered.
+    ('source order', [PY, 'tools/qa/source_order_check.py', '--ratchet', 'tools/qa/source_order_ceiling.txt'], {}),
+    ('source order self-test', [PY, 'tools/qa/source_order_check.py', '--self-test'], {}),
 ]
 
 

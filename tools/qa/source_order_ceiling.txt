@@ -1,0 +1,12 @@
+# A RATCHET, NOT A BASELINE. The number of top-level calls that run before the line making the name available, recorded
+# so the gate reds on the way up and on the way down. It is 0 because the tree it landed on is clean: the one real
+# finding on the branch it was written on (ux1_rows.sh calling doc_open_project at :108 with its include at :193) was
+# already fixed on main by the time it landed there; the three it found on main (fold_rows.sh calling adb above its own
+# pass-through wrapper) are fixed in this commit. 3 findings before, 0 after, and the ceiling is the after.
+#
+# THE MEASUREMENT LINE IS PART OF THE NUMBER, as in provenance_gap_ceiling.txt: measurement= is bumped once for any
+# change to what is counted, and carries the reason on the same line.
+#
+# Measured with: python3 tools/qa/source_order_check.py --ratchet tools/qa/source_order_ceiling.txt
+ceiling=0
+measurement=1 (population: every *.sh under tools/qa, 204 scripts; predicate: a top-level call to a name a lib include or the script itself defines, above the line that makes it available; calls inside a function body are not judged)
