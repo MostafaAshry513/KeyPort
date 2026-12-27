@@ -119,4 +119,26 @@ class DocPathTest {
             Regex("private fun copyFileName\\(\\) \\{[\\s\\S]{0,500}?DocPath\\.fileName\\(doc\\.name\\)[\\s\\S]{0,200}?setClipboard\\(name\\)[\\s\\S]{0,200}?say\\(\"file\\.copyFileName\", \"Copied \\\$name\"\\)").containsMatchIn(src),
         )
     }
+
+    @Test fun theFolderNameIsTheLastSegmentWithoutTheWholePath() {
+        assertEquals("0", DocPath.folderName("/storage/emulated/0"))
+        assertEquals("sub", DocPath.folderName("/storage/emulated/0/sub/"))
+        assertEquals("proj", DocPath.folderName("proj"))
+        // The root has no own name, and neither has an absent folder.
+        assertNull(DocPath.folderName("/"))
+        assertNull(DocPath.folderName(""))
+        assertNull(DocPath.folderName("///"))
+        assertNull(DocPath.folderName(null))
+    }
+
+    @Test fun theFolderNameCommandCopiesTheNameAndSaysSo() {
+        val src = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        assertTrue(Regex("Cmd\\(\"File: Copy Folder Name\", \"\"\\) \\{ copyFolderName\\(\\) }").containsMatchIn(src))
+        assertTrue(src.contains("\"file.copyFolderName\" to { copyFolderName() }"))
+        assertTrue(
+            "the name is copied and named on the status line",
+            Regex("private fun copyFolderName\\(\\) \\{[\\s\\S]{0,600}?DocPath\\.folderName\\(DocPath\\.folder\\(doc\\.uri\\?\\.toString\\(\\)\\)\\)[\\s\\S]{0,200}?setClipboard\\(name\\)[\\s\\S]{0,200}?say\\(\"file\\.copyFolderName\", \"Copied \\\$name\"\\)").containsMatchIn(src),
+        )
+    }
+
 }

@@ -34,6 +34,17 @@ object DocPath {
     fun folder(uri: String?): String? = SharedStorage.pathOf(uri)?.let { if (it.contains('/')) it.substringBeforeLast('/') else null }
 
     /**
+     * The last segment of a folder path - the folder's own name, which is what a message or a commit line usually
+     * wants instead of the whole directory path. A trailing slash is not a different folder; the root itself has no
+     * name (null) rather than an empty string.
+     */
+    fun folderName(folder: String?): String? {
+        val p = folder?.trimEnd('/') ?: return null
+        if (p.isEmpty()) return null
+        return p.substringAfterLast('/').takeIf { it.isNotEmpty() }
+    }
+
+    /**
      * The position a reader pastes into a message: `path:line:col`, the shape every compiler, grep and `file:line` link uses.
      *
      * THE NUMBERS ARE 1-BASED HERE because every tool that prints them is: the editor counts lines and columns from zero, and a

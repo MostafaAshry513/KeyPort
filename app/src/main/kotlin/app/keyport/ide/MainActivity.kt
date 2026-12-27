@@ -590,6 +590,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("File: Copy File Name", "") { copyFileName() },
         Cmd("File: Copy Line Reference", "") { copyLineRef() },
         Cmd("File: Copy Folder Path", "") { copyFolderPath() },
+        Cmd("File: Copy Folder Name", "") { copyFolderName() },
         Cmd("Remote: Browse Server Files (SFTP)", "Ctrl+Shift+R") { openPalette(PalMode.REMOTE) },
         Cmd("Remote: Quick Open File", "Alt+P") { openPalette(PalMode.RFILES) },
         Cmd("Remote: Search in Files (grep)", "Alt+G") { openPalette(PalMode.RGREP) },
@@ -834,6 +835,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "file.copyFileName" to { copyFileName() },
         "file.copyLineRef" to { copyLineRef() },
         "file.copyFolderPath" to { copyFolderPath() },
+        "file.copyFolderName" to { copyFolderName() },
         "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
         "edit.cut" to { cutLineOrSelection() }, "edit.copy" to { copyLineOrSelection() },
         "edit.copyLine" to { copyLineOrSelection() }, "edit.cutLine" to { cutLineOrSelection() },
@@ -4873,6 +4875,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (folder == null) { say("file.copyFolderPath", "This file has no folder the app can name"); return }
         setClipboard(folder)
         say("file.copyFolderPath", "Copied $folder")
+    }
+
+    /** File: Copy Folder Name - just the folder's own last segment, on the clipboard and said out loud. */
+    private fun copyFolderName() {
+        val doc = docs.getOrNull(active) ?: run { say("file.copyFolderName", "No file is open"); return }
+        val name = DocPath.folderName(DocPath.folder(doc.uri?.toString()))
+        if (name == null) { say("file.copyFolderName", "This file has no folder name the app can name"); return }
+        setClipboard(name)
+        say("file.copyFolderName", "Copied $name")
     }
 
     /**
