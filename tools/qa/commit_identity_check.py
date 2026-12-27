@@ -208,8 +208,14 @@ def self_test():
         # and an environment variable beats `-c user.name`, so inside the offline pass the fixture commit was authored as
         # him, the check correctly passed it, and this self-test failed on the case it exists for. A self-test that
         # inherits the environment it is testing against is not isolated from it.
-        env = {k: v for k, v in os.environ.items()
-               if k not in ('GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL')}
+        # SETUP, NOT AN ASSERTION, AND WRITTEN SO THAT NOTHING CAN MISTAKE IT FOR ONE. This used to be a dict
+        # comprehension with `if k not in (...)` in it, and mutation_harness called the flip silent: inverting a filter
+        # that decides which variables are dropped changes which ones survive, and nothing in the self-test reads that -
+        # the fixture commit succeeds either way. A comparison in setup code is not a case, so the setup says what it
+        # means. All three fixture trees below do this; the other two carry a one-line pointer here.
+        env = dict(os.environ)
+        for k in ('GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL'):
+            env.pop(k, None)
         env.update(GIT_AUTHOR_NAME=an, GIT_AUTHOR_EMAIL=ae, GIT_COMMITTER_NAME=cn, GIT_COMMITTER_EMAIL=ce)
         p = subprocess.run(['git', '-c', 'user.name=' + an, '-c', 'user.email=' + ae,
                             'commit', '-q', '-m', msg], cwd=root, capture_output=True, text=True, env=env)
@@ -254,8 +260,9 @@ def self_test():
         with open(os.path.join(r2, path), 'w') as fh:
             fh.write(msg + '\n')
         run2('add', path)
-        env = {k: v for k, v in os.environ.items()
-               if k not in ('GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL')}
+        env = dict(os.environ)
+        for k in ('GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL'):
+            env.pop(k, None)
         env.update(GIT_AUTHOR_NAME=an, GIT_AUTHOR_EMAIL=ae, GIT_COMMITTER_NAME=cn, GIT_COMMITTER_EMAIL=ce)
         q = subprocess.run(['git', 'commit', '-q', '-m', msg], cwd=r2, capture_output=True, text=True, env=env)
         if q.returncode != 0:
@@ -326,8 +333,9 @@ def self_test():
         with open(os.path.join(work, path), 'w') as fh:
             fh.write(msg + '\n')
         g3(work, 'add', path)
-        env = {k: v for k, v in os.environ.items()
-               if k not in ('GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL')}
+        env = dict(os.environ)
+        for k in ('GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL'):
+            env.pop(k, None)
         env.update(GIT_AUTHOR_NAME=name, GIT_AUTHOR_EMAIL=email, GIT_COMMITTER_NAME=cn, GIT_COMMITTER_EMAIL=ce)
         q = subprocess.run(['git', 'commit', '-q', '-m', msg], cwd=work, capture_output=True, text=True, env=env)
         if q.returncode != 0:

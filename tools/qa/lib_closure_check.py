@@ -421,7 +421,7 @@ def self_test():
          not [g for g in got2 if g[0] == 'c.sh'])
     case('a real call beside the heredoc is still a finding on the driver that lacks it',
          [g for g in got2 if g[0] == 'e.sh'] == [('e.sh', 'y.inc.sh', 'helper_a')])
-    case('the heredoc body does not hide the call that follows it', any(g[0] == 'e.sh' for g in got2))
+    case('the heredoc body does not hide the call that follows it', 'e.sh' in [g[0] for g in got2])
     # FIVE SHAPES THAT LOOK LIKE A CALL AND ARE NOT, AND THE ONE THAT IS. Each was a real false positive on a real library
     # (anr.inc.sh's `v=$($AD ...)`, dump.inc.sh's `ok)` and `local ... why` and `declare -F hidekb && hidekb` and `sleep`,
     # exit_tail.inc.sh's `bad=0`), and the positive case sits in the same fixture, so a rule that quietly swallowed real
@@ -594,7 +594,7 @@ def self_test():
     finally:
         del os.environ['SABOTAGE']
     case('SABOTAGE=1 reds the quiet case, so the source edges are what make it quiet',
-         bool([g for g in got4 if g[0] == 'i.sh']))
+         'i.sh' in [g[0] for g in got4])
     # THE DEFAULTED-ANSWER SHAPE, WHICH IS WHAT MADE THE TWO NIGHTS DANGEROUS RATHER THAN MERELY BROKEN: a row that reads
     # `X=$(helper ...)` and then `${X:-0}` cannot tell "the helper never ran" from "the helper counted zero".
     open(os.path.join(d, 'j.sh'), 'w').write(

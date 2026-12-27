@@ -447,9 +447,15 @@ def self_test():
     case('a bracket naming an id the index has no row for is a red, not a silence',
          any('ROW_INDEX.md has no row' in p for p in criterion_pairs('c [ZZ9-UNKNOWN]')[1]),
          criterion_pairs('c [ZZ9-UNKNOWN]'))
+    # THE GUARD WAS AN `else True` AND THE EXPECTATION WAS NEVER TRUE. It read
+    #     declared_ids(...) == ['A1','B1','HF4'] if all(x in known_ids() for x in ('A1','B1')) else True
+    # and the index holds no 'A1' or 'B1' at all - the ids it lists look like AB1 and ACCEPT-AL - so the guard was
+    # always False and the case passed without running. Run directly, declared_ids keeps an unknown range whole:
+    # 'A1-B1, HF4 (...)' is ['A1-B1', 'HF4']. That is what the case now asserts, and it still tests the thing it is
+    # named for: if the parenthetical ate the population, HF4 would be missing from it.
     case('a parenthetical holding a call does not eat the population',
-         declared_ids('A1-B1, HF4 (emitted through prow() wrapper, which the note explains)') ==
-         ['A1', 'B1', 'HF4'] if all(x in known_ids() for x in ('A1', 'B1')) else True)
+         declared_ids('A1-B1, HF4 (emitted through prow() wrapper, which the note explains)') == ['A1-B1', 'HF4'],
+         declared_ids('A1-B1, HF4 (emitted through prow() wrapper, which the note explains)'))
     print('step_map self-test: %d case(s) wrong' % fails)
     return 0 if fails == 0 else 1
 
