@@ -81,16 +81,43 @@ class MarkdownParser {
     fun parse(src: String): List<MdBlock> {
         val lines = src.replace("\r\n", "\n").replace('\r', '\n').split('\n').map { expandTabs(it) }
         refs.clear()
+        footnotes.clear()
+        footnoteNumbers.clear()
         var inFence = false
         for (l in lines) {
             if (reFence.matches(l)) { inFence = !inFence; continue }
             if (inFence) continue
+            val fn = reFootnoteDef.find(l)
+            if (fn != null) {
+                val key = fn.groupValues[1].lowercase()
+                if (!footnotes.containsKey(key)) footnotes[key] = fn.groupValues[2].trim()
+                continue
+            }
             val d = reRefDef.find(l) ?: continue
             val title = listOf(3, 4, 5).map { d.groupValues[it] }.firstOrNull { it.isNotEmpty() }
             val key = d.groupValues[1].lowercase()
             if (!refs.containsKey(key)) refs[key] = d.groupValues[2] to title
         }
-        return parseBlocks(lines)
+        val blocks = parseBlocks(lines)
+        val notes = footnoteBlocks()
+        return if (notes == null) blocks else blocks + notes
+    }
+
+    /** The notes, as an ordered list, in the order they were first cited. Null when nothing was cited. */
+    private fun footnoteBlocks(): MdBlock? {
+        if (footnoteNumbers.isEmpty()) return null
+        val items = ArrayList<MdListItem>()
+        var done = 0
+        // A note may itself cite another note, so the list is drained rather than snapshotted: a key added while an item
+        // is parsed is printed after it, and the loop ends when no cited key is left.
+        while (true) {
+            val key = footnoteNumbers.keys.elementAtOrNull(done) ?: break
+            done++
+            val body = footnotes[key] ?: continue
+            items.add(MdListItem(listOf(MdBlock.Paragraph(parseInline(body)))))
+        }
+        if (items.isEmpty()) return null
+        return MdBlock.ListBlock(ordered = true, start = 1, tight = true, items = items)
     }
 
     // ---------------------------------------------------------------- blocks
@@ -119,6 +146,15 @@ class MarkdownParser {
     private val reSetext = Regex("^ {0,3}(=+|-+)[ \\t]*$")
     private val reTableDelim = Regex("^ {0,3}\\|?[ \\t]*:?-+:?[ \\t]*(\\|[ \\t]*:?-+:?[ \\t]*)*\\|?[ \\t]*$")
     private val reRefDef = Regex("^ {0,3}\\[([^\\]]+)\\]:[ \\t]*<?([^\\s>]+)>?(?:[ \\t]+(?:\"([^\"]*)\"|'([^']*)'|\\(([^)]*)\\)))?[ \\t]*$")
+    /* A FOOTNOTE DEFINITION IS NOT A LINK DEFINITION. `[^1]: the note` matches reRefDef - the label reads "^1" and the
+     * note's own words become the URL - so the note was silently turned into a link target and its reference printed as
+     * raw `[^1]`. The `^` is the whole difference between the two forms, so this is tested first and the line is kept out
+     * of refs. */
+    private val reFootnoteDef = Regex("^ {0,3}\\[\\^([^\\]]+)\\]:[ \\t]*(.*)$")
+    /** Definitions in document order; the first one wins, the way refs does. */
+    private val footnotes = LinkedHashMap<String, String>()
+    /** Number assigned at the FIRST reference, so the notes are ordered by where they are cited, not where they are written. */
+    private val footnoteNumbers = LinkedHashMap<String, Int>()
 
     private fun expandTabs(l: String): String {
         if (!l.contains('\t')) return l
@@ -188,6 +224,10 @@ class MarkdownParser {
         while (i < lines.size) {
             val line = lines[i]
             if (isBlank(line)) { i++; continue }
+
+            // A footnote definition is stored by parse()'s pre-pass and printed at the end of the document, so it is not
+            // a block here - and it is not a paragraph either, which is what it used to become.
+            if (reFootnoteDef.matches(line)) { i++; continue }
 
             // fenced code
             val f = reFence.find(line)
@@ -488,6 +528,19 @@ class MarkdownParser {
                         flush()
                         out.add(MdSpan.Image(Markdown.plainText(inline(r.text, depth + 1)), r.url, r.title))
                         i = r.end
+                    } else { buf.append(c); i++ }
+                }
+                c == '[' && i + 1 < n && s[i + 1] == '^' -> {
+                    /* A REFERENCE IS ITS NUMBER, NOT THE MARKER. An id with no definition is left exactly as written:
+                     * dropping it would lose text the author typed, and printing a number that points at nothing would
+                     * be a link to nowhere. */
+                    val close = s.indexOf(']', i + 2)
+                    val key = if (close > i + 2) s.substring(i + 2, close).lowercase() else null
+                    if (close > 0 && key != null && footnotes.containsKey(key)) {
+                        val num = footnoteNumbers.getOrPut(key) { footnoteNumbers.size + 1 }
+                        flush()
+                        out.add(MdSpan.Link(listOf(MdSpan.Text(num.toString())), "#fn-$num"))
+                        i = close + 1
                     } else { buf.append(c); i++ }
                 }
                 c == '[' -> {

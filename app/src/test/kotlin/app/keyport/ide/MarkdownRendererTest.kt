@@ -133,6 +133,37 @@ object MarkdownRendererTest {
         eq("reference definition with trailing spaces", Markdown.parse("[x]: http://e.com  \n\n[x]"),
             listOf(MdBlock.Paragraph(listOf(MdSpan.Link(listOf(t("x")), "http://e.com", null)))))
 
+        // footnotes: a reference is its number, the notes print at the end in citation order, and a reference with no
+        // definition is left as the author wrote it rather than becoming a link to nowhere
+        eq("footnote ref and note", Markdown.parse("See[^1].\n\n[^1]: the note"),
+            listOf(MdBlock.Paragraph(listOf(t("See"), MdSpan.Link(listOf(t("1")), "#fn-1"), t("."))),
+                MdBlock.ListBlock(true, 1, true, listOf(MdListItem(listOf(MdBlock.Paragraph(listOf(t("the note")))))))))
+        eq("a footnote definition is not a link definition", Markdown.parse("[^1]: not a url\n\n[^1]"),
+            listOf(MdBlock.Paragraph(listOf(MdSpan.Link(listOf(t("1")), "#fn-1"))),
+                MdBlock.ListBlock(true, 1, true, listOf(MdListItem(listOf(MdBlock.Paragraph(listOf(t("not a url")))))))))
+        eq("notes print in citation order, not definition order",
+            Markdown.parse("b[^b] then a[^a]\n\n[^a]: first written\n[^b]: second written"),
+            listOf(MdBlock.Paragraph(listOf(t("b"), MdSpan.Link(listOf(t("1")), "#fn-1"), t(" then a"),
+                MdSpan.Link(listOf(t("2")), "#fn-2"))),
+                MdBlock.ListBlock(true, 1, true, listOf(
+                    MdListItem(listOf(MdBlock.Paragraph(listOf(t("second written"))))),
+                    MdListItem(listOf(MdBlock.Paragraph(listOf(t("first written")))))))))
+        eq("a reference with no definition is left as written", Markdown.parse("See[^nope]."),
+            listOf(MdBlock.Paragraph(listOf(t("See[^nope].")))))
+        eq("a link definition still works beside a footnote", Markdown.parse("[x]: http://e.com\n\n[x] and [^1]\n\n[^1]: n"),
+            listOf(MdBlock.Paragraph(listOf(MdSpan.Link(listOf(t("x")), "http://e.com", null), t(" and "),
+                MdSpan.Link(listOf(t("1")), "#fn-1"))),
+                MdBlock.ListBlock(true, 1, true, listOf(MdListItem(listOf(MdBlock.Paragraph(listOf(t("n")))))))))
+        // SABOTAGE=1 ASSERTS THE PRE-FIX RENDERING, and must fail. Before this change `[^1]: the note` was a link
+        // DEFINITION whose URL was the note's own words, and the reference printed as a link labelled `^1` pointing at
+        // them. Asserting that here is what proves the assertions above are coupled to the behaviour rather than to a
+        // shape that would hold either way.
+        if (System.getenv("SABOTAGE") == "1") {
+            eq("SABOTAGE: the pre-fix misparse",
+                Markdown.parse("[^1]: the note\n\n[^1]"),
+                listOf(MdBlock.Paragraph(listOf(MdSpan.Link(listOf(t("^1")), "the note", null)))))
+        }
+
         // robustness
         check("empty", Markdown.parse("").isEmpty())
         check("crlf", Markdown.parse("# a\r\n\r\nb").size == 2)
