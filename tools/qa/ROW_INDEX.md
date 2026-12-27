@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 705 carry a guard, 293 derived, 412 proximity (58%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2169 rows below, 1835 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 334 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2175 rows below, 1841 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 334 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -158,6 +158,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ALL | run_f01_f22.sh | 2648 | asserting | - | ANRN (proximity) | - |
 | ALL | run_f01_f22.sh | 2650 | asserting | - | ANRN (proximity) | - |
 | ALL | run_f01_f22.sh | 2652 | asserting | - | ANRN (proximity) | - |
+| ALT-CLICK-CARET | alt_click_rows.sh | 36 | asserting | - | - | F01c |
+| ALT-CLICK-CARET | alt_click_rows.sh | 39 | asserting | - | - | F01c |
+| ALT-CLICK-CARET | alt_click_rows.sh | 40 | asserting | - | - | F01c |
+| ALT-CLICK-CARET | alt_click_rows.sh | 43 | asserting | - | - | F01c |
+| ALT-CLICK-CARET | alt_click_rows.sh | 45 | asserting | - | - | F01c |
+| ALT-CLICK-CARET | alt_click_rows.sh | 47 | asserting | - | - | F01c |
 | ANR-INDUCE | run_f01_f22.sh | 615 | manual | - | - | R16 |
 | ANR-INDUCE | run_f01_f22.sh | 617 | manual | - | - | R16 |
 | ANR-INDUCE | run_f01_f22.sh | 633 | manual | - | - | R16 |

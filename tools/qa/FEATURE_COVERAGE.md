@@ -10,6 +10,7 @@ Legend: PASS-run = a script row asserts it and it has passed on an emulator run;
 | Editing | duplicate, delete, move line, indent, comment, select next/line | y | - | run_f01_f22 F10-* (move), R07-*; qa_features EF01-EF03, EF06 | partial; comment NONE (needs file content read) |
 | Multi-cursor | add cursor above/below, Ctrl+D, Esc | y | - | R07-* | PASS-run |
 | Multi-caret | backspace removes the same grapheme cluster with two carets as with one (landed 2026-12-26, 584e5f39f) | y | - | arabic_ime_rows.sh MULTI-BACKSPACE-CLUSTER | ROW (written, not yet run) |
+| Multi-caret | Alt+Click toggles a caret on the same line (features/main 7622f097): add a caret, type at both, refusal reasons, drag toggles nothing | - | y | alt_click_rows.sh ALT-CLICK-CARET (instrumented AltClickCaretAndroidTest) | ROW (written; needs the androidTest APK + device) |
 | Multi-caret | the continuation bar sits on the side the line ends on (RTL vs LTR), read from the app's rtl-cont line (landed 2026-12-26, 584e5f39f) | y | - | arabic_ime_rows.sh MULTI-RTL-CONTINUATION | ROW (written, not yet run) |
 | Find / replace | Ctrl+F, Ctrl+H, replace all, flags | y | - | e2e E2; qa_features EF05 | ROW |
 | Go to line / bracket / outline / block range | Ctrl+G, Ctrl+Shift+\, Alt+O | y | - | F04-GOTO (Ctrl+G lands on the typed line, read from the status line's own Ln); the older qa_features row for the same chord was retired into it; jump-bracket, outline, block range NONE | partial |
@@ -48,6 +49,7 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - ACCEPT-ZZ: accept_rows.sh:229
 - AF-FIRSTOPEN: r03_tab_rows.sh:149
 - AF-FIRSTOPEN-EXPLAIN: r03_tab_rows.sh:195
+- ALT-CLICK-CARET: alt_click_rows.sh:36, alt_click_rows.sh:39, alt_click_rows.sh:40, alt_click_rows.sh:43, alt_click_rows.sh:45, alt_click_rows.sh:47
 - AR-BACKSPACE-LAND: arabic_ime_rows.sh:328, arabic_ime_rows.sh:330
 - AR-SOFTKEY-HAND: arabic_ime_rows.sh:466, arabic_ime_rows.sh:468
 - DISCARD-ROUTE: r11a_hunk_rows.sh:556, r11a_hunk_rows.sh:567
