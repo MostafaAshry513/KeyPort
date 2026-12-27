@@ -1,0 +1,47 @@
+package app.keyport.ide
+
+/**
+ * WHERE THE CARET GOES AFTER ENTER IN A BRACED BLOCK.
+ *
+ * The same cost PythonIndent was written for, in the languages that open a block with a brace: on a phone the indent is
+ * the expensive part of writing a function, and the newline copies the line above and stops there, so a body began in
+ * its header's column and the user supplied the unit by hand.
+ *
+ * THE DECISION IS THE LINE'S, NOT THE FILE'S. The indent inserted is the line's own plus one unit, so a block nested
+ * three levels deep starts one unit past its header rather than at a column counted from the start of the file, and
+ * [unit] is the indent the settings name, which is why a tab-indented file gets a tab.
+ *
+ * THE CALLER PASSES CODE, NOT TEXT. A brace inside a string or a comment is text, and the mask that decides that is
+ * BracketTools.codeMask; KpEditor reads the two characters out of that mask and hands them here, so this object decides
+ * only the indent and a JVM test can read the decision without an editor.
+ */
+object BraceIndent {
+    /**
+     * The scopes that indent on an opening brace: the C family, the JS family, and the config formats whose grammar
+     * carries JSON's braces. A .json or .jsonc file is written by hand on a phone as often as a .kt one.
+     *
+     * Not here, deliberately: Python (its own block rule), and the languages whose blocks are keywords - shell, ruby,
+     * yaml, toml, sql, dockerfile. A brace there is data, and indenting on it would move a caret the user did not ask
+     * to move.
+     */
+    private val SCOPES = setOf(
+        "source.kotlin", "source.java", "source.c", "source.cpp", "source.go", "source.rust",
+        "source.js", "source.js.jsx", "source.ts", "source.tsx",
+        "source.json", "source.json.comments", "source.css",
+    )
+
+    /** True when this scope opens a block with a brace. */
+    fun indents(scope: String?): Boolean = scope in SCOPES
+
+    /**
+     * What Enter should insert at the caret, or null when the line opens no block.
+     *
+     * [lastCode] is the last character of code before the caret and [nextCode] the first one after it, both read from
+     * the mask. With the caret between a brace and its closer, Enter opens a body line AND closes it, which is the shape
+     * a user pressing Enter inside `{}` is asking for.
+     */
+    fun afterEnter(indent: String, lastCode: Char?, nextCode: Char?, unit: String = "    "): String? {
+        if (lastCode != '{') return null
+        return if (nextCode == '}') "\n" + indent + unit + "\n" + indent else "\n" + indent + unit
+    }
+}

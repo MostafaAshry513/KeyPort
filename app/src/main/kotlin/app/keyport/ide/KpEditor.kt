@@ -90,7 +90,7 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
         if (ch == '\n') {
             if (cur.isSelected()) return false
             val e = BracketTools.enterBetween(w.s, a, IndentStyle.unit)
-            if (e == null) return pythonBlockIndent()
+            if (e == null) return pythonBlockIndent() || braceBlockIndent()
             if (inNonCode(w, a)) return false
             applyBracketEdit(e, w.base); return true
         }
@@ -218,6 +218,35 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
     fun type(s: String) = applyReps { _, sels -> MultiOps.typed(sels, s) }
     fun backspace() = applyReps { t, sels -> MultiOps.backspace(t, sels) }
     fun deleteForward() = applyReps { t, sels -> MultiOps.deleteForward(t, sels) }
+    /**
+     * ENTER AFTER AN OPENING BRACE INDENTS ONE UNIT, in the languages BraceIndent names.
+     *
+     * The soft keyboard and a hardware keyboard both reach this: the newline key calls it, and commitText's '\n' asks it
+     * after enterBetween declined, which is the case a lone `{` at the end of a line produces. False means the caller
+     * falls through to the plain newline, so a language this does not cover keeps the behaviour it had.
+     */
+    fun braceBlockIndent(): Boolean {
+        if (!BraceIndent.indents(bracketScope())) return false
+        val cur = cursor
+        if (cur.isSelected()) return false
+        val a0 = cur.left
+        val w = bracketWin(a0, a0) ?: return false
+        val a = a0 - w.base
+        if (inNonCode(w, a)) return false
+        val ls = w.s.lastIndexOf('\n', a - 1) + 1
+        val le = w.s.indexOf('\n', a).let { if (it < 0) w.s.length else it }
+        var last: Char? = null
+        var i = a - 1
+        while (i >= ls) { if (w.mask[i]) { last = w.s[i]; break }; i-- }
+        var next: Char? = null
+        i = a
+        while (i < le) { if (w.mask[i]) { next = w.s[i]; break }; i++ }
+        val indent = w.s.substring(ls, a).takeWhile { it == ' ' || it == '\t' }
+        val ins = BraceIndent.afterEnter(indent, last, next, IndentStyle.unit) ?: return false
+        applyBracketEdit(TextEdit(a, a, ins, a + ins.length), w.base)
+        return true
+    }
+
     fun newline() = applyReps { t, sels -> MultiOps.newline(t, sels) }
     fun paste(clip: String) = applyReps { _, sels -> MultiOps.paste(sels, clip) }
 
