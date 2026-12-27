@@ -766,6 +766,19 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
         return true
     }
 
+    /**
+     * Terminal: Send EOF - the Ctrl+D a phone has no key for. 0x04 is what a terminal driver turns into end-of-input
+     * (a shell exits at it, a here-doc or a REPL such as Python ends its input with it), so the control byte goes
+     * through sendRaw and no Return is appended: the byte is the line discipline's EOF, not text followed by Enter.
+     * False when neither a shell nor a connected session exists, so the palette can say so.
+     */
+    fun sendEof(): Boolean {
+        if (!connected && shell == null) return false
+        sendRaw("\u0004")
+        invalidate()
+        return true
+    }
+
     fun sendCommand(cmd: String): Boolean {
         if (!connected && shell == null) return false
         top = 0
