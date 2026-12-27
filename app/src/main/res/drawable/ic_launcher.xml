@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  THE APP HAD NO ICON AT ALL, AND LINT'S MissingApplicationIcon WARNING IS THE ONLY THING THAT SAID SO: a launcher shows the
+  default system glyph for an app that declares none. A vector, so it costs no density buckets: a dark rounded square with a
+  light code bracket, which is what the app is.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#1B1F23"
+        android:pathData="M24,4h60a20,20 0 0 1 20,20v60a20,20 0 0 1 -20,20h-60a20,20 0 0 1 -20,-20v-60a20,20 0 0 1 20,-20z" />
+    <path
+        android:fillColor="#7FD1B9"
+        android:pathData="M46,34l-14,20 14,20 6,-4 -11,-16 11,-16z" />
+    <path
+        android:fillColor="#7FD1B9"
+        android:pathData="M62,34l14,20 -14,20 -6,-4 11,-16 -11,-16z" />
+</vector>

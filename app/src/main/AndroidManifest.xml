@@ -13,6 +13,7 @@
         android:fullBackupContent="false"
         android:extractNativeLibs="true"
         android:label="KeyPort"
+        android:icon="@drawable/ic_launcher"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <!-- THE COMPOSE TEST RULE LAUNCHES androidx.activity.ComponentActivity, AND ONLY THE DEBUG VARIANT DECLARED IT.
