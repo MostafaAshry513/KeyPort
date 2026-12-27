@@ -43,6 +43,54 @@ object PyTestTarget {
     /** The name of the first parameter a `def` or `class` line declares, which is the class's own name too. */
     private fun className(t: String): String = t.removePrefix("class ").trimStart().takeWhile { it.isLetterOrDigit() || it == '_' }
 
+    /**
+     * The collected test class the caret is inside, for running a whole Test* class (`path::ClassName`). Walks upward
+     * for the nearest class declaration as [find] does for the nearest def; a class not named Test* is refused with
+     * the same reason, and a Test* class nested inside another class is refused (pytest does not collect it). An
+     * earlier top-level class above this one is not an enclosing class: only the nearest line at a smaller indent
+     * than the found class decides, so two sibling Test classes both work.
+     */
+    fun findClass(source: String, caretLine: Int): Result {
+        val lines = source.split('\n')
+        if (lines.isEmpty()) return Result(null, "the buffer is empty")
+        var i = (caretLine.coerceAtLeast(0)).coerceAtMost(lines.size - 1)
+        var minIndent = Int.MAX_VALUE
+        var clsLine = -1
+        var clsName = ""
+        var clsIndent = 0
+        while (i >= 0) {
+            val raw = lines[i]
+            val t = raw.trim()
+            if (t.isNotEmpty() && !t.startsWith("#")) {
+                val ind = indentOf(raw)
+                if (isClass(t) && ind < minIndent) {
+                    clsLine = i; clsName = className(t); clsIndent = ind
+                    break
+                }
+                if (ind < minIndent) minIndent = ind
+            }
+            i--
+        }
+        if (clsLine < 0) return Result(null, "the caret is not inside a class")
+        if (!clsName.startsWith("Test")) {
+            return Result(null, "the nearest class is '$clsName', which pytest does not collect (python_classes is Test* by default)")
+        }
+        var k = clsLine - 1
+        while (k >= 0) {
+            val raw = lines[k]
+            val t = raw.trim()
+            if (t.isNotEmpty() && !t.startsWith("#")) {
+                val ind = indentOf(raw)
+                if (ind < clsIndent) {
+                    if (isClass(t)) return Result(null, "'$clsName' is nested inside '${className(t)}', and pytest does not collect a class inside a class")
+                    break
+                }
+            }
+            k--
+        }
+        return Result(Target(clsName, clsName, clsName), "")
+    }
+
     fun find(source: String, caretLine: Int): Result {
         val lines = source.split('\n')
         if (lines.isEmpty()) return Result(null, "the buffer is empty")

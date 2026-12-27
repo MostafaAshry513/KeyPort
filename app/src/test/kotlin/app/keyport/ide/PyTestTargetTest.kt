@@ -90,4 +90,32 @@ class PyTestTargetTest {
         val src = "if True:\n    def test_guarded():\n        pass\n"
         assertEquals("test_guarded", find(src, 2).target?.nodeId)
     }
+
+    @Test fun findClassNamesTheCollectedClassAroundTheCaret() {
+        val src = "class TestThing:\n    def test_beta(self):\n        assert True\n"
+        assertEquals("TestThing", PyTestTarget.findClass(src, 2).target?.nodeId)
+        assertEquals("TestThing", PyTestTarget.findClass(src, 0).target?.nodeId)
+    }
+
+    @Test fun findClassAcceptsASiblingTopLevelTestClassAfterAnotherClass() {
+        val src = "class TestFirst:\n    pass\n\nclass TestSecond:\n    def test_ok(self):\n        pass\n"
+        val r = PyTestTarget.findClass(src, 4)
+        assertEquals("TestSecond", r.target?.nodeId)
+        assertEquals("TestSecond", r.target?.cls)
+    }
+
+    @Test fun findClassRefusesUncollectedAndNestedTestClassesAndNoClass() {
+        val helper = "class Helper:\n    def test_x(self):\n        pass\n"
+        val h = PyTestTarget.findClass(helper, 2)
+        assertNull(h.target)
+        assertTrue(h.reason.contains("Helper") && h.reason.contains("does not collect"))
+        val nested = "class TestOuter:\n    class TestInner:\n        def test_deep(self):\n            pass\n"
+        val n = PyTestTarget.findClass(nested, 3)
+        assertNull(n.target)
+        assertTrue(n.reason.contains("nested"))
+        val none = PyTestTarget.findClass("import os\nX = 1\n", 1)
+        assertNull(none.target)
+        assertTrue(none.reason.contains("not inside a class"))
+    }
+
 }
