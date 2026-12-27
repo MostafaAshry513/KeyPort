@@ -35,8 +35,17 @@ sealed class MdItem {
     abstract val depth: Int
     abstract val quote: Boolean
 
-    data class Heading(val level: Int, val pieces: List<MdPiece>, override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
-    data class Para(val pieces: List<MdPiece>, override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
+    /**
+     * The document line this item starts on, or -1 when the parser could not place it.
+     *
+     * The editor knows a line and the pane knows an item index, and these two coordinate systems are only connected if
+     * every item carries the line it came from. A footnote body has no line because it is printed somewhere other than
+     * where it was written; nothing may scroll to it or write to it.
+     */
+    open val line: Int = -1
+
+    data class Heading(val level: Int, val pieces: List<MdPiece>, override val depth: Int = 0, override val quote: Boolean = false, override val line: Int = -1) : MdItem()
+    data class Para(val pieces: List<MdPiece>, override val depth: Int = 0, override val quote: Boolean = false, override val line: Int = -1) : MdItem()
     /**
      * A slice of a code block; long blocks are split so one item never holds thousands of lines.
      *
@@ -49,7 +58,8 @@ sealed class MdItem {
         val closesBlock: Boolean,
         override val depth: Int = 0,
         override val quote: Boolean = false,
-        val language: String? = null
+        val language: String? = null,
+        override val line: Int = -1
     ) : MdItem()
     /* [tight] is the list's own spacing rule: `- a\n- b` is one compact block and `- a\n\n- b` is a loose list whose
      * items get room between them. The parser records it in ListBlock.tight and the preview drew both the same way, so
@@ -59,7 +69,8 @@ sealed class MdItem {
         val pieces: List<MdPiece>,
         override val depth: Int,
         override val quote: Boolean = false,
-        val tight: Boolean = true
+        val tight: Boolean = true,
+        override val line: Int = -1
     ) : MdItem()
 
     /**
@@ -67,7 +78,7 @@ sealed class MdItem {
      * (MdListItem.checked), and the flattener used to turn it into a bullet whose MARKER was the literal string
      * "[x] " - so a README's checklist previewed as punctuation instead of boxes. The pane draws a box now.
      */
-    data class Checkbox(val checked: Boolean, val pieces: List<MdPiece>, override val depth: Int, override val quote: Boolean = false, val line: Int = -1) : MdItem()
+    data class Checkbox(val checked: Boolean, val pieces: List<MdPiece>, override val depth: Int, override val quote: Boolean = false, override val line: Int = -1) : MdItem()
     /* [align] is the table's own column spec, one entry per cell: the parser reads `:---:`, `---:` and `:---` and the
      * preview used to drop them, so every table drew left-aligned whatever the author wrote. It travels with the row
      * rather than being looked up again, because the pane has one row at a time and no table to ask. */
@@ -76,7 +87,8 @@ sealed class MdItem {
         val header: Boolean,
         override val depth: Int = 0,
         override val quote: Boolean = false,
-        val align: List<MdAlign> = emptyList()
+        val align: List<MdAlign> = emptyList(),
+        override val line: Int = -1
     ) : MdItem()
     data class Rule(override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
     /** The first lines of the document, drawn dimmed while the real model is being built. */
@@ -146,13 +158,13 @@ object MdFlatten {
             is MdBlock.Heading -> {
                 val text = pieces(b.spans)
                 if (text.any { it.text.isNotBlank() } || b.spans.none { it is MdSpan.Image })
-                    out.add(MdItem.Heading(b.level, text, depth, quote))
+                    out.add(MdItem.Heading(b.level, text, depth, quote, b.line))
                 images(b.spans, depth, quote, out, docPath)
             }
             is MdBlock.Paragraph -> {
                 val text = pieces(b.spans)
                 if (text.any { it.text.isNotBlank() } || b.spans.none { it is MdSpan.Image })
-                    out.add(MdItem.Para(text, depth, quote))
+                    out.add(MdItem.Para(text, depth, quote, b.line))
                 images(b.spans, depth, quote, out, docPath)
             }
             is MdBlock.CodeBlock -> {
@@ -168,11 +180,14 @@ object MdFlatten {
                             depth = depth,
                             quote = quote,
                             language = b.language,
+                            // THE SLICE KNOWS ITS OWN LINE: a long block starts at b.line and this slice starts `at`
+                            // lines into it, which is what lets the pane follow a caret into the middle of a block.
+                            line = if (b.line < 0) -1 else b.line + at,
                         )
                     )
                     at = end
                 }
-                if (lines.isEmpty()) out.add(MdItem.Code("", true, true, depth, quote, b.language))
+                if (lines.isEmpty()) out.add(MdItem.Code("", true, true, depth, quote, b.language, b.line))
             }
             is MdBlock.BlockQuote -> walk(b.blocks, depth + 1, true, out, docPath)
             is MdBlock.ListBlock -> b.items.forEachIndexed { i, item ->
@@ -202,19 +217,19 @@ object MdFlatten {
                     return@forEachIndexed
                 }
                 if (first is MdBlock.Paragraph) {
-                    out.add(MdItem.Bullet(marker, pieces(first.spans), depth, quote, b.tight))
+                    out.add(MdItem.Bullet(marker, pieces(first.spans), depth, quote, b.tight, item.line))
                     // A PICTURE INSIDE A LIST ITEM WAS NEVER DRAWN AT ALL: the bullet row takes the text pieces and the
                     // item's own images() call was missing, so "- see ![alt](p.png)" showed the words and nothing else.
                     images(first.spans, depth + 1, quote, out, docPath)
                     walk(item.blocks.drop(1), depth + 1, quote, out, docPath)
                 } else {
-                    out.add(MdItem.Bullet(marker, emptyList(), depth, quote, b.tight))
+                    out.add(MdItem.Bullet(marker, emptyList(), depth, quote, b.tight, item.line))
                     walk(item.blocks, depth + 1, quote, out, docPath)
                 }
             }
             is MdBlock.Table -> {
-                out.add(MdItem.TableRow(b.header.map { pieces(it) }, header = true, depth = depth, quote = quote, align = b.align))
-                for (r in b.rows) out.add(MdItem.TableRow(r.map { pieces(it) }, header = false, depth = depth, quote = quote, align = b.align))
+                out.add(MdItem.TableRow(b.header.map { pieces(it) }, header = true, depth = depth, quote = quote, align = b.align, line = b.line))
+                for (r in b.rows) out.add(MdItem.TableRow(r.map { pieces(it) }, header = false, depth = depth, quote = quote, align = b.align, line = b.line))
             }
             is MdBlock.ThematicBreak -> out.add(MdItem.Rule(depth, quote))
         }

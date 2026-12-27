@@ -1,0 +1,110 @@
+package app.keyport.ide
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/**
+ * Every block and every item says which document line it came from.
+ *
+ * Without it the editor and the pane are two coordinate systems with nothing between them: the caret knows a line, the
+ * pane knows an item, and no scroll can follow anything. A missing line is invisible - the pane still draws, it just
+ * cannot be told where the reader is - so each kind of block is named here rather than trusted to the default.
+ */
+class MdSourceLinesTest {
+
+    private val all = """
+        # Title
+
+        A paragraph
+
+        ```kotlin
+        val x = 1
+        ```
+
+            indented
+
+        > quoted
+
+        - item
+
+        | a | b |
+        |---|---|
+        | 1 | 2 |
+
+        ---
+    """.trimIndent() + "\n"
+
+    @Test fun everyKindOfBlockCarriesTheLineItStartsOn() {
+        val blocks = Markdown.parse(all)
+        val seen = blocks.map { it::class.simpleName to lineOf(it) }
+        assertEquals(
+            listOf(
+                "Heading" to 0,
+                "Paragraph" to 2,
+                "CodeBlock" to 4,
+                "CodeBlock" to 8,
+                "BlockQuote" to 10,
+                "ListBlock" to 12,
+                "Table" to 14,
+                "ThematicBreak" to -1,
+            ),
+            seen,
+        )
+    }
+
+    @Test fun aBlockInsideAQuoteCarriesTheDocumentsLineNotTheQuotesOwn() {
+        val q = Markdown.parse("intro\n\n> ## In the quote\n> body\n").filterIsInstance<MdBlock.BlockQuote>().single()
+        assertEquals(2, q.line)
+        val inner = q.blocks
+        assertEquals("the heading inside the quote", 2, lineOf(inner[0]))
+        assertEquals("and the paragraph after it", 3, lineOf(inner[1]))
+    }
+
+    @Test fun aListItemAndItsFirstBlockNameTheSameLine() {
+        val list = Markdown.parse("- one\n- two\n\n- three\n").filterIsInstance<MdBlock.ListBlock>().single()
+        assertEquals(0, list.line)
+        assertEquals(listOf(0, 1, 3), list.items.map { it.line })
+        assertEquals(listOf(0, 1, 3), list.items.map { lineOf(it.blocks[0]) })
+    }
+
+    @Test fun thePaneItemsCarryTheBlocksLine() {
+        val items = MdFlatten.display(Markdown.parse("# Head\n\ntext\n\n```\ncode\n```\n\n| a |\n|---|\n| 1 |\n"))
+        assertEquals(0, items.filterIsInstance<MdItem.Heading>().single().line)
+        assertEquals(2, items.filterIsInstance<MdItem.Para>().single().line)
+        assertEquals(4, items.filterIsInstance<MdItem.Code>().single().line)
+        assertEquals(8, items.filterIsInstance<MdItem.TableRow>().first().line)
+    }
+
+    @Test fun aBulletCarriesItsItemsLine() {
+        val items = MdFlatten.display(Markdown.parse("- one\n- two\n"))
+        assertEquals(listOf(0, 1), items.filterIsInstance<MdItem.Bullet>().map { it.line })
+    }
+
+    @Test fun everySliceOfALongCodeBlockKnowsWhereItStarts() {
+        val lines = (1..(MdFlatten.CODE_CHUNK_LINES + 5)).joinToString("\n")
+        val items = MdFlatten.display(Markdown.parse("```\n$lines\n```\n"))
+        val slices = items.filterIsInstance<MdItem.Code>()
+        assertEquals(2, slices.size)
+        assertEquals("the block starts on line 0, its first slice too", 0, slices[0].line)
+        assertEquals("the second slice starts CODE_CHUNK_LINES into the block", MdFlatten.CODE_CHUNK_LINES, slices[1].line)
+    }
+
+    @Test fun aNotePrintedAtTheEndHasNoLineInTheDocument() {
+        // The notes are printed where they are read, not where they were written, so placing them would point the pane at
+        // a line that has nothing to do with them.
+        val blocks = Markdown.parse("text[^1]\n\n[^1]: the note\n")
+        val notes = blocks.last() as MdBlock.ListBlock
+        assertEquals(-1, notes.line)
+        assertEquals(-1, notes.items[0].line)
+    }
+
+    private fun lineOf(b: MdBlock): Int = when (b) {
+        is MdBlock.Heading -> b.line
+        is MdBlock.Paragraph -> b.line
+        is MdBlock.CodeBlock -> b.line
+        is MdBlock.BlockQuote -> b.line
+        is MdBlock.ListBlock -> b.line
+        is MdBlock.Table -> b.line
+        is MdBlock.ThematicBreak -> -1
+    }
+}

@@ -22,7 +22,26 @@ object MarkdownRendererTest {
         ran++
         if (cond) pass++ else { fail++; println("FAIL: $name ${info()}") }
     }
-    private fun eq(name: String, a: Any?, b: Any?) = check(name, a == b) { "\n  got:      $a\n  expected: $b" }
+    private fun eq(name: String, a: Any?, b: Any?) = check(name, noLines(a) == noLines(b)) { "\n  got:      $a\n  expected: $b" }
+
+    /**
+     * THE STRUCTURE A CASE IS ABOUT, WITH THE SOURCE LINES TAKEN OUT.
+     *
+     * Every block now carries the document line it came from, so a case written before that field existed would compare
+     * a line against -1 and red on a value it was never about. The line has its own cases in MdSourceLinesTest; these
+     * compare shape.
+     */
+    private fun noLines(v: Any?): Any? = when (v) {
+        is List<*> -> v.map { noLines(it) }
+        is MdBlock.Heading -> v.copy(line = -1)
+        is MdBlock.Paragraph -> v.copy(line = -1)
+        is MdBlock.CodeBlock -> v.copy(line = -1)
+        is MdBlock.BlockQuote -> v.copy(blocks = noLines(v.blocks) as List<MdBlock>, line = -1)
+        is MdBlock.ListBlock -> v.copy(items = noLines(v.items) as List<MdListItem>, line = -1)
+        is MdBlock.Table -> v.copy(line = -1)
+        is MdListItem -> v.copy(blocks = noLines(v.blocks) as List<MdBlock>)
+        else -> v
+    }
     private fun t(s: String) = MdSpan.Text(s)
 
     /** Every case, returning the number that failed. main exits on it; the JUnit class below fails on it. */

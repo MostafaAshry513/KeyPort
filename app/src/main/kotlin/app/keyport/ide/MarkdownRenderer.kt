@@ -32,20 +32,22 @@ enum class MdAlign { NONE, LEFT, CENTER, RIGHT }
 data class MdListItem(val blocks: List<MdBlock>, val checked: Boolean? = null, val line: Int = -1)
 
 sealed class MdBlock {
-    data class Heading(val level: Int, val spans: List<MdSpan>) : MdBlock()
-    data class Paragraph(val spans: List<MdSpan>) : MdBlock()
-    data class CodeBlock(val language: String?, val code: String, val fenced: Boolean) : MdBlock()
-    data class BlockQuote(val blocks: List<MdBlock>) : MdBlock()
+    data class Heading(val level: Int, val spans: List<MdSpan>, val line: Int = -1) : MdBlock()
+    data class Paragraph(val spans: List<MdSpan>, val line: Int = -1) : MdBlock()
+    data class CodeBlock(val language: String?, val code: String, val fenced: Boolean, val line: Int = -1) : MdBlock()
+    data class BlockQuote(val blocks: List<MdBlock>, val line: Int = -1) : MdBlock()
     data class ListBlock(
         val ordered: Boolean,
         val start: Int,
         val tight: Boolean,
-        val items: List<MdListItem>
+        val items: List<MdListItem>,
+        val line: Int = -1
     ) : MdBlock()
     data class Table(
         val header: List<List<MdSpan>>,
         val align: List<MdAlign>,
-        val rows: List<List<List<MdSpan>>>
+        val rows: List<List<List<MdSpan>>>,
+        val line: Int = -1
     ) : MdBlock()
     object ThematicBreak : MdBlock() {
         override fun toString() = "ThematicBreak"
@@ -231,6 +233,9 @@ class MarkdownParser {
         var i = 0
         while (i < lines.size) {
             val line = lines[i]
+            // THE DOCUMENT LINE THIS BLOCK STARTS ON, before anything below advances i. A block carries it so the pane can
+            // be told a line and answer which item holds it; -1 means the offset was lost and nothing may place it.
+            val at = if (base < 0) -1 else base + i
             if (isBlank(line)) { i++; continue }
 
             // A footnote definition is stored by parse()'s pre-pass and printed at the end of the document, so it is not
@@ -253,7 +258,7 @@ class MarkdownParser {
                     code.add(if (indentOf(l) >= indent) l.substring(indent) else l.trimStart())
                     i++
                 }
-                out.add(MdBlock.CodeBlock(lang, code.joinToString("\n"), true))
+                out.add(MdBlock.CodeBlock(lang, code.joinToString("\n"), true, at))
                 continue
             }
 
@@ -265,7 +270,7 @@ class MarkdownParser {
                     i++
                 }
                 while (code.isNotEmpty() && code.last().isEmpty()) code.removeAt(code.size - 1)
-                out.add(MdBlock.CodeBlock(null, code.joinToString("\n"), false))
+                out.add(MdBlock.CodeBlock(null, code.joinToString("\n"), false, at))
                 continue
             }
 
@@ -273,7 +278,7 @@ class MarkdownParser {
             val h = reAtx.find(line)
             if (h != null) {
                 val text = h.groupValues[2]
-                out.add(MdBlock.Heading(h.groupValues[1].length, parseInline(text.trim())))
+                out.add(MdBlock.Heading(h.groupValues[1].length, parseInline(text.trim()), at))
                 i++
                 continue
             }
@@ -298,7 +303,7 @@ class MarkdownParser {
                     } else break
                     i++
                 }
-                out.add(MdBlock.BlockQuote(parseBlocks(inner, if (base < 0) -1 else base + q0)))
+                out.add(MdBlock.BlockQuote(parseBlocks(inner, if (base < 0) -1 else base + q0), at))
                 continue
             }
 
@@ -331,7 +336,7 @@ class MarkdownParser {
                         rows.add(cells.take(head.size).map { parseInline(it) })
                         j++
                     }
-                    out.add(MdBlock.Table(head.map { parseInline(it) }, aligns, rows))
+                    out.add(MdBlock.Table(head.map { parseInline(it) }, aligns, rows, at))
                     i = j
                     continue
                 }
@@ -364,8 +369,9 @@ class MarkdownParser {
             if (para.isEmpty()) continue
             // trim only the end of the paragraph, so inner lines keep the spaces that mean a break
             val text = para.joinToString("\n").trimEnd()
-            if (setext > 0) out.add(MdBlock.Heading(setext, parseInline(text)))
-            else out.add(MdBlock.Paragraph(parseInline(text)))
+            // THE PARAGRAPH'S LINE IS WHERE IT STARTED, not where the setext underline or its last line sits.
+            if (setext > 0) out.add(MdBlock.Heading(setext, parseInline(text), at))
+            else out.add(MdBlock.Paragraph(parseInline(text), at))
         }
         return out
     }
@@ -435,7 +441,7 @@ class MarkdownParser {
                 }
             }
         }
-        out.add(MdBlock.ListBlock(ordered, startNum, !(loose || sawBlankBetween), items))
+        out.add(MdBlock.ListBlock(ordered, startNum, !(loose || sawBlankBetween), items, if (base < 0) -1 else base + start))
         return i
     }
 
