@@ -749,6 +749,39 @@ object Snippets {
         s("req", "require", "require '\${1:lib}'\$0")
     )
 
+    /**
+     * GROOVY, WHICH IS WHAT A build.gradle FILE IS, and the pack is five lines because that is what repeats in a build
+     * file: a dependency coordinate and a plugin id are written ten times each, and the blocks that hold them are
+     * written once.
+     *
+     * WHAT IS NOT HERE, ON PURPOSE. `plugins { }`, `dependencies { }` and `android { }` are templates, not snippets: a
+     * popup that offers a block the user writes once per file is noise in front of the names they are typing, and the
+     * test below fails if one of them is ever added.
+     */
+    val groovy: List<Snippet> = listOf(
+        s("impl", "implementation dependency", "implementation '\${1:group}:\${2:artifact}:\${3:version}'\$0"),
+        s("testImpl", "test implementation", "testImplementation '\${1:group}:\${2:artifact}:\${3:version}'\$0"),
+        s("androidTestImpl", "android test implementation", "androidTestImplementation '\${1:group}:\${2:artifact}:\${3:version}'\$0"),
+        s("kapt", "kapt dependency", "kapt '\${1:group}:\${2:artifact}:\${3:version}'\$0"),
+        s("id", "plugin id", "id '\${1:com.android.application}'\$0"),
+        // A PROJECT DEPENDENCY IS THE SAME COORDINATE LINE IN A DIFFERENT SHAPE, and a multi-module build repeats it as
+        // often as any other: `implementation project(':core')` is what a reader types when the dependency is a module.
+        s("proj", "project dependency", "implementation project('\${1::core}')"),
+    )
+
+    /**
+     * PHP: the definitions and the loops that are written over and over. `<?php` is first because every .php file starts
+     * with it, and `?->` is the nullsafe call a reader reaches for on a nullable object.
+     */
+    val php: List<Snippet> = listOf(
+        s("php", "php open tag", "<?php", "\$0"),
+        s("fn", "function", "function \${1:name}(\${2:\$arg}) {", "	\$0", "}"),
+        s("pubfn", "public typed function", "public function \${1:name}(\${2}): \${3:string} {", "	\$0", "}"),
+        s("foreach", "foreach", "foreach (\${1:\$items} as \${2:\$key} => \${3:\$value}) {", "	\$0", "}"),
+        s("try", "try/catch", "try {", "	\$0", "} catch (\${1:Exception} \${2:\$e}) {", "	throw \${2:\$e};", "}"),
+        s("nullsafe", "nullsafe call", "\${1:\$object}?->\${2:method}(\${3})\$0"),
+    )
+
     val html: List<Snippet> = listOf(
         s("html5", "HTML5 skeleton", "<!DOCTYPE html>", "<html lang=\"\${1:en}\">", "<head>", "\t<meta charset=\"utf-8\">", "\t<title>\${2:Title}</title>", "</head>", "<body>", "\t\$0", "</body>", "</html>"),
         s("a", "link", "<a href=\"\${1:url}\">\${2:text}</a>\$0"),
@@ -807,6 +840,10 @@ object Snippets {
             "toml", "ini", "cfg", "conf", "service" -> "toml"
             "json", "jsonc" -> "json"
             "rb", "ruby" -> "ruby"
+            // A .gradle AND A .groovy FILE ARE ONE LANGUAGE, as .tsx and .jsx are one pack above: two ids that each
+            // quietly had nothing is the state this line ends. .phtml is a PHP template and takes the PHP pack.
+            "groovy", "gradle", "gvy" -> "groovy"
+            "php", "phtml" -> "php"
             // markdown has no pack (see the test that names why), but its two extensions must still name ONE language,
             // so the absence is a decision about "markdown" rather than two ids that quietly have nothing
             "md", "markdown" -> "markdown"
@@ -832,6 +869,8 @@ object Snippets {
         "toml" -> toml
         "json" -> json
         "ruby" -> ruby
+        "groovy" -> groovy
+        "php" -> php
         "html" -> html
         "css" -> css
         "xml" -> xml
