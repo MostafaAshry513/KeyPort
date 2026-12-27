@@ -577,9 +577,14 @@ for pyt_try in 1 2 3; do
   done
   [ -n "$PYT_THR" ] && break
 done
+# THE WAIT ASKS THE LIBRARY, NOT A PRIVATE GREP. This line used to wait on `grep -q 'popup-pos .*items=[1-9]'`, which
+# is a local copy of one third of the question popup_items_probe() answers: items alone says a list existed in the adapter,
+# and run 50899229527 read items=1 with h=0 - a list that never reached the screen. A pre-filter that says "no popup" here
+# makes the row abstain on something the library would have seen, which is the row going blind in its own copy rather than
+# in the product. Same 16 x 0.25 s, same place, one source.
 PYT_POP=""
 for i in $(seq 1 16); do
-  if tail -n +$((PYT0 + 1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -q 'popup-pos .*items=[1-9]'; then PYT_POP=1; break; fi
+  if popup_items_probe "$OUT/logcat-full.txt" "$PYT0"; then PYT_POP=1; break; fi
   sleep 0.25
 done
 shot accept-py-throttle
