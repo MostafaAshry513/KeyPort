@@ -214,9 +214,30 @@ object EditOps {
         ed.setSelectionRegion(a, 0, b, ed.len(b))
     }
 
-    /** Pure sort used by [sortLines]. */
-    fun sortBlock(lines: List<String>, desc: Boolean): List<String> =
-        if (desc) lines.sortedDescending() else lines.sorted()
+    /**
+     * Pure sort used by [sortLines]: case does not decide the order, and the exact text decides a tie.
+     *
+     * ORDINAL SORTING PUTS `Zebra` BEFORE `apple`, which is right for bytes and wrong for a reader sorting a word list, an
+     * import block or a set of labels - the one thing anyone sorts by hand. So the comparison key is the lower-cased line
+     * (a no-op for scripts without case, Arabic included) and the original text breaks a tie, which keeps two lines that
+     * differ only in case in a fixed order rather than whichever the sort happened to leave. Descending is that same order
+     * reversed, so pressing the other sort command twice returns exactly the list you started from.
+     *
+     * THE KEY IS COMPUTED ONCE PER LINE, not inside the comparator: lower-casing on every comparison turns a sort of a large
+     * selection into thousands of string allocations.
+     *
+     * INDENTATION TRAVELS WITH ITS LINE, which is what "sort these lines" means and what every editor does; a block whose
+     * meaning depends on its indentation (a function body) is not a block to sort, and no comparator can know that.
+     */
+    fun sortBlock(lines: List<String>, desc: Boolean): List<String> {
+        val keyed = lines.map { it to it.lowercase() }
+        val order = if (desc) {
+            compareByDescending<Pair<String, String>> { it.second }.thenByDescending { it.first }
+        } else {
+            compareBy<Pair<String, String>> { it.second }.thenBy { it.first }
+        }
+        return keyed.sortedWith(order).map { it.first }
+    }
 
     /** Upper or lower case for the selection, or the word at the caret. */
     fun changeCase(ed: CodeEditor, upper: Boolean) {
