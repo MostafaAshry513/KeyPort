@@ -2942,6 +2942,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             ed.moveWord(wordKey, shift)
             return true
         }
+        // CTRL+BACKSPACE / CTRL+DELETE DELETE A WORD AT EVERY CARET, answered here for the same reason the word arrows above
+        // are: with one caret this branch is never reached (the multi-caret gate is extras.isNotEmpty()), so the single-caret
+        // path keeps Sora's own handler, which already deletes a word. With several, that handler acts on the primary alone
+        // and the other carets look ignored.
+        if (ctrl && !alt && !shift && (k == KeyEvent.KEYCODE_DEL || k == KeyEvent.KEYCODE_FORWARD_DEL)) {
+            ed.deleteWord(k == KeyEvent.KEYCODE_DEL)
+            return true
+        }
         if (ctrl || alt || event.isMetaPressed) return false
         when (k) {
             KeyEvent.KEYCODE_DEL -> { ed.backspace(); return true }

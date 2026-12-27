@@ -117,6 +117,24 @@ object MultiOps {
     }).map { Rep(it.start, it.end, "") }
 
     /**
+     * Ctrl+Backspace / Ctrl+Delete: delete by a WORD at every caret, in one pass.
+     *
+     * THE BOUNDARIES ARE THE ONES CTRL+LEFT/RIGHT MOVE BY, because they are the same two functions ([wordLeft] and
+     * [wordRight]): a reader who moves by word and then deletes by word must not watch the caret jump somewhere the move
+     * would never have put it. A caret holding a selection deletes the selection, exactly as a plain backspace does.
+     *
+     * A WORD STEP THAT DOES NOT MOVE produces an empty range rather than a deletion, so a caret at the very start (or end) of
+     * the document is a no-op for that caret instead of eating its neighbour.
+     */
+    fun deleteWordBack(text: String, sels: List<Sel>): List<Rep> = normalize(sels.map {
+        if (it.empty) { val a = wordLeft(text, it.start); if (a < it.start) Sel(a, it.start) else it } else it
+    }).map { Rep(it.start, it.end, "") }
+
+    fun deleteWordForward(text: String, sels: List<Sel>): List<Rep> = normalize(sels.map {
+        if (it.empty) { val b = wordRight(text, it.end); if (b > it.end) Sel(it.start, b) else it } else it
+    }).map { Rep(it.start, it.end, "") }
+
+    /**
      * Delete [n] code points before each caret, for the callers that already counted the characters they want gone -
      * the composing-text mirror and the IME's deleteSurroundingText, both of which diff strings rather than press a
      * key. They must NOT go through [backspace]: a cluster step there would delete more than the tail they measured.

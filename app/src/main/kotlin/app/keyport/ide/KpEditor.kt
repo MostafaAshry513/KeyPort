@@ -239,6 +239,11 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
     fun type(s: String) = applyReps { _, sels -> MultiOps.typed(sels, s) }
     fun backspace() = applyReps { t, sels -> MultiOps.backspace(t, sels) }
     fun deleteForward() = applyReps { t, sels -> MultiOps.deleteForward(t, sels) }
+
+    /** Ctrl+Backspace / Ctrl+Delete: the word step Ctrl+Left/Right move by, deleting at every caret in one undo step. */
+    fun deleteWord(back: Boolean) = applyReps { t, sels ->
+        if (back) MultiOps.deleteWordBack(t, sels) else MultiOps.deleteWordForward(t, sels)
+    }
     /**
      * ENTER AFTER AN OPENING BRACE INDENTS ONE UNIT, in the languages BraceIndent names.
      *
