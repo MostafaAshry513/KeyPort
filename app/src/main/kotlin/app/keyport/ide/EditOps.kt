@@ -559,6 +559,21 @@ object EditOps {
         if (b < t.lineCount - 1) ed.setSelectionRegion(a, 0, b + 1, 0) else ed.setSelectionRegion(a, 0, b, ed.len(b))
     }
 
+    /**
+     * Edit: Select to End of Line - select from the caret to the end of its line (not the line break). The phone has
+     * no Shift+End, and dragging a selection handle to the end of a long line is the gesture this command replaces.
+     */
+    fun selectToLineEnd(ed: CodeEditor) {
+        val c = ed.cursor
+        ed.setSelectionRegion(c.leftLine, c.leftColumn, c.leftLine, ed.text.getColumnCount(c.leftLine))
+    }
+
+    /** Edit: Select to Start of Line - the same selection from the caret back to column 0. */
+    fun selectToLineStart(ed: CodeEditor) {
+        val c = ed.cursor
+        ed.setSelectionRegion(c.leftLine, c.leftColumn, c.leftLine, 0)
+    }
+
     /** Ctrl+D: select the word, then each next occurrence (wraps). Single selection, not multi-cursor. */
     fun selectNext(ed: CodeEditor) {
         val c = ed.cursor
