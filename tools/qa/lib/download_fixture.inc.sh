@@ -1,4 +1,4 @@
-# download_fixture.inc.sh - a fixture pushed into /sdcard/Download is removed when the script exits, however it exits.
+# download_fixture.inc.sh - a fixture pushed onto the device is removed when the script exits, however it exits.
 #
 # WHY THIS FILE EXISTS. /sdcard/Download is where the platform folder picker opens, so anything sitting there is a
 # candidate for USE THIS FOLDER. Seventeen scripts push fixtures into it and most never removed them: the picker returned
@@ -15,9 +15,18 @@
 # or a person put there.
 DF_LIST="${TMPDIR:-/tmp}/kp-download-fixtures.$$"
 
-fixture_push() { # <src> <name> -> push to /sdcard/Download/<name> and remember it for cleanup
-  local src=$1 name=$2 dest
-  dest="/sdcard/Download/$name"
+# THE ROOT IS A PARAMETER, AND ITS DEFAULT IS THE OLD LITERAL. Android 11+ refuses /sdcard/Download, /sdcard/Documents
+# and the root of internal storage as a tree: the picker draws "Can't use this folder" where the contents would be, so a
+# leg that opens its fixture THROUGH THE PICKER cannot reach anything sitting in Download - on 2026-12-28 the nine
+# F16-PREVIEW rows abstained for exactly that reason, with opened=0 and an empty status line, and the renderer was never
+# asked. A leg like that passes the root it grants (DCIM, or wherever the image grants) as the third argument or in
+# DF_ROOT. Every existing caller passes neither and keeps pushing to /sdcard/Download, byte for byte: a library that moved
+# its default would move what sixteen legs measure, including the ones with no picker in them.
+DF_ROOT=${DF_ROOT:-/sdcard/Download}
+
+fixture_push() { # <src> <name> [root] -> push to <root>/<name> and remember it for cleanup
+  local src=$1 name=$2 root=${3:-$DF_ROOT} dest
+  dest="$root/$name"
   ${ADB:-adb} push "$src" "$dest" >/dev/null 2>&1 || return 1
   printf '%s\n' "$dest" >> "$DF_LIST"
   fixture_install_cleanup

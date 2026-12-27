@@ -20,5 +20,9 @@
 # lib/apk_arg.inc.sh's install_or_stop() took both with it, and the ceiling falls with the count in the same commit -
 # which is the rule, and which also clears a red that was already here: on f5f01809 the count was 3046 against this
 # 3054 ceiling and the ratchet refused it before this patch touched anything.
-ceiling=2899
-measurement=2 (population: every *.sh under tools/qa, 207 scripts, 107 holding a site - the count is measured on the tree it guards, and install_stop_selftest.sh is the one script this patch adds; predicate: adb in command position - start of line, ; & | ( { backtick, after time/then/do - with a space after it; $ADB and ${ADB} are not sites; quoted $ADB is a separate finding and is 0)
+# 2889, LOWERED BY THE PREVIEW LEG'S OWN FIXTURE PATCH. f16_preview_rows.sh pushed ten fixtures with ten bare `adb push`
+# lines; they go through lib/download_fixture.inc.sh now, with the root the picker grants, and the ceiling falls with them
+# in the same commit. The back press the refusal walk sends is the shared key map's `key back`, not a new `adb shell input
+# keyevent`, so the count does not rise where the leg grew.
+ceiling=2889
+measurement=3 (population: every *.sh under tools/qa, 207 scripts, 107 holding a site - the count is measured on the tree it guards, and install_stop_selftest.sh is the one script the install patch adds; predicate: adb in command position - start of line, ; & | ( { backtick, after time/then/do - with a space after it; $ADB and ${ADB} are not sites; quoted $ADB is a separate finding and is 0)

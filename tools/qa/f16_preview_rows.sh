@@ -15,6 +15,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 #
 #   The route is the snippet rows' route, guarded the same way: the picker must be inside kpproj with no "Can't use
 #   this folder" refusal before the grant is pressed (run 51053153126 pressed it at the root and the Files app hung).
+#   kpproj is under DCIM and not under Documents, because Android 11+ refuses Documents and Download as trees: the fixture
+#   has to be somewhere the picker will actually grant.
 #   The code block is indented rather than fenced because backticks in a device shell command are one quoting layer
 #   too many.
 #
@@ -96,6 +98,8 @@ alive() { adb shell pidof $PKG >/dev/null; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/anr.inc.sh"         # crashed(): row_cells calls it on every cell and nothing else defines it
 . "$(cd "$(dirname "$0")" && pwd)/lib/storage.inc.sh"     # the all-files grant the picker needs
 . "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"  # text_attrs_tap(): the node readers
+. "$(cd "$(dirname "$0")" && pwd)/lib/download_fixture.inc.sh"   # fixture_push(): the fixture leaves when the leg does
+. "$(cd "$(dirname "$0")" && pwd)/lib/saf_picker_state.inc.sh"   # picker_state(): a refusal on screen is not a listing
 
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
@@ -156,17 +160,25 @@ printf '# Anchors\n\n[jump to the emoji heading](#-utilities)\n\n## Utilities\n\
     printf '## section %s\n\nbody of section %s, one line of prose so the heading above it is not the whole screen.\n\n' "$i" "$i"
   done; } > "$OUT/f16anchor.md"
 echo "== fixtures on the host:"; ls -l "$OUT/f16.md" "$OUT/f16long.md" "$OUT/f16anchor.md" "$OUT/f16table.md" "$OUT/f16comment.md" "$OUT/f16emoji.md" 2>&1
-adb shell mkdir -p /sdcard/Documents/kpproj
-adb push "$OUT/f16.md" /sdcard/Documents/kpproj/f16.md >/dev/null
-adb push "$OUT/f16long.md" /sdcard/Documents/kpproj/f16long.md >/dev/null
-adb push "$OUT/f16anchor.md" /sdcard/Documents/kpproj/f16anchor.md >/dev/null
-adb push "$OUT/f16table.md" /sdcard/Documents/kpproj/f16table.md >/dev/null
-adb push "$OUT/f16comment.md" /sdcard/Documents/kpproj/f16comment.md >/dev/null
-adb push "$OUT/f16emoji.md" /sdcard/Documents/kpproj/f16emoji.md >/dev/null
+# THE FIXTURES LIVE IN DCIM, BECAUSE THE ROWS REACH THEM THROUGH THE PICKER. Android 11+ refuses /sdcard/Documents and
+# /sdcard/Download as a tree: the picker draws "Can't use this folder" where kpproj's contents would be, the grant is never
+# pressed, and every row below abstains with opened=0 and an empty status line - which is what happened on 2026-12-28, with
+# the renderer never asked. DCIM is grantable and the provider reads the filesystem directly, so the fixture is a real file
+# in a real tree. The push goes through lib/download_fixture.inc.sh with that root, so it is also removed when the leg exits
+# - a leftover kpproj is the shape that once made the device box read a dialog as a pass.
+F16_ROOT=/sdcard/DCIM
+F16_DIR=$F16_ROOT/kpproj
+adb shell mkdir -p "$F16_DIR"
+fixture_push "$OUT/f16.md" kpproj/f16.md "$F16_ROOT" || true
+fixture_push "$OUT/f16long.md" kpproj/f16long.md "$F16_ROOT" || true
+fixture_push "$OUT/f16anchor.md" kpproj/f16anchor.md "$F16_ROOT" || true
+fixture_push "$OUT/f16table.md" kpproj/f16table.md "$F16_ROOT" || true
+fixture_push "$OUT/f16comment.md" kpproj/f16comment.md "$F16_ROOT" || true
+fixture_push "$OUT/f16emoji.md" kpproj/f16emoji.md "$F16_ROOT" || true
 # THE PRECONDITION IS A MEASUREMENT OR IT IS NOT A PRECONDITION: adb failing, the file being absent, wc failing and a truly
 # empty file all used to reach the row as 0 bytes there, and the row then reds on its own instrument.
-if ! dev_bytes /sdcard/Documents/kpproj/f16.md; then DEV_MD=0; DEV_WHY="$LC_WHY"; else DEV_MD=$LC_N; DEV_WHY=""; fi
-if ! dev_bytes /sdcard/Documents/kpproj/f16long.md; then DEV_LONG=0; DEV_LONG_WHY="$LC_WHY"; else DEV_LONG=$LC_N; DEV_LONG_WHY=""; fi
+if ! dev_bytes "$F16_DIR/f16.md"; then DEV_MD=0; DEV_WHY="$LC_WHY"; else DEV_MD=$LC_N; DEV_WHY=""; fi
+if ! dev_bytes "$F16_DIR/f16long.md"; then DEV_LONG=0; DEV_LONG_WHY="$LC_WHY"; else DEV_LONG=$LC_N; DEV_LONG_WHY=""; fi
 if [ -n "$DEV_WHY$DEV_LONG_WHY" ]; then
   resn F16-PREVIEW-FIXTURE "precondition, read from the device: both fixtures are on the device with bytes in them" "${DEV_WHY:-$DEV_LONG_WHY}"
 else
@@ -175,12 +187,20 @@ fi
 
 # OPEN A .md THROUGH THE TREE, with the folder grant guarded: the picker must be inside kpproj and must not be showing
 # Android's refusal before the grant is pressed, or the Files app hangs and every row after it measures nothing.
+# THE PICKER OPENS WHERE IT LAST WAS, AND THAT CAN BE A LOCATION THE OS REFUSES - a run whose last grant came from
+# Download reopens inside it. So the first screen is backed out of, twice at most, before DCIM is looked for: a refusal the
+# leg can walk out of is a waypoint and never a row, and the guard below still refuses to press USE THIS FOLDER on one.
 open_md() { # $1 = file name as a regex, $2 = text that must appear in the editor once it is open
   local try k j inp ref
   for try in 1 2 3; do
     cshift o; sleep 12
     for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done
-    tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
+    for k in 1 2; do
+      dump picker >/dev/null 2>&1
+      [ "$(picker_state "$OUT/picker.xml")" = REFUSED ] || break
+      key back; sleep 2   # the shared key map's [back]=4, so the press is the same one every other row sends
+    done
+    tapt a '^DCIM$'; sleep 2; tapt b '^kpproj$'; sleep 2
     dump picker >/dev/null 2>&1
     inp=$(grep -o 'text="kpproj"' "$OUT/picker.xml" 2>/dev/null | wc -l)
     ref=$(grep -o 'Can.t use this folder' "$OUT/picker.xml" 2>/dev/null | wc -l)
@@ -400,11 +420,11 @@ PYX
 # AN IMAGE-ONLY BULLET IS THE SHAPE A REAL README HAS, not a fixture invention: Best-README-Template flattens to 94 items
 # with 9 of them text-empty, and they are exactly these - a bullet or a paragraph whose whole content is a picture.
 printf -- '## ![logoimg](l.png)\n\n- see ![bulletimg](b.png) here\n\n- [x] done ![taskimg](t.png)\n\n- ![bulletonly](b.png)\n' > "$OUT/imgblock.md"
-adb push "$OUT/l.png" /sdcard/Documents/kpproj/l.png >/dev/null
-adb push "$OUT/l.png" /sdcard/Documents/kpproj/b.png >/dev/null
-adb push "$OUT/l.png" /sdcard/Documents/kpproj/t.png >/dev/null
-adb push "$OUT/imgblock.md" /sdcard/Documents/kpproj/imgblock.md >/dev/null
-if ! dev_bytes '/sdcard/Documents/kpproj/imgblock.md'; then DEV_IB=0; DEV_IB_WHY="$LC_WHY"; else DEV_IB=$LC_N; DEV_IB_WHY=""; fi
+fixture_push "$OUT/l.png" kpproj/l.png "$F16_ROOT" || true
+fixture_push "$OUT/l.png" kpproj/b.png "$F16_ROOT" || true
+fixture_push "$OUT/l.png" kpproj/t.png "$F16_ROOT" || true
+fixture_push "$OUT/imgblock.md" kpproj/imgblock.md "$F16_ROOT" || true
+if ! dev_bytes "$F16_DIR/imgblock.md"; then DEV_IB=0; DEV_IB_WHY="$LC_WHY"; else DEV_IB=$LC_N; DEV_IB_WHY=""; fi
 IB=0; open_md 'imgblock\.md' 'bulletimg' && IB=1
 if [ "$IB" = 1 ]; then
   cshift v; sleep 4; shot f16-imgblock; texts f16-imgblock >/dev/null

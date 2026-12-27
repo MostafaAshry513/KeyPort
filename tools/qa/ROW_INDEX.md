@@ -712,41 +712,41 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F15-SNIPPET-B | run_f01_f22.sh | 1868 | manual | - | - | F15 |
 | F15-SNIPPET-B | run_f01_f22.sh | 1870 | asserting | - | - | F15 |
 | F16 | run_f01_f22.sh | 1647 | asserting | - | - | R02 |
-| F16-PREVIEW-ANCHOR | f16_preview_rows.sh | 437 | manual | - | IBAD (proximity) | F16 |
-| F16-PREVIEW-ANCHOR | f16_preview_rows.sh | 445 | manual | - | IBAD (proximity) | F16 |
-| F16-PREVIEW-ANCHOR | f16_preview_rows.sh | 452 | asserting | - | - | F16 |
-| F16-PREVIEW-ANCHOR-EMOJI | f16_preview_rows.sh | 532 | manual | - | - | F16 |
-| F16-PREVIEW-ANCHOR-EMOJI | f16_preview_rows.sh | 537 | manual | - | - | F16 |
-| F16-PREVIEW-ANCHOR-EMOJI | f16_preview_rows.sh | 551 | asserting | - | - | F16 |
-| F16-PREVIEW-ANCHOR-MISS | f16_preview_rows.sh | 505 | manual | - | - | F16 |
-| F16-PREVIEW-ANCHOR-MISS | f16_preview_rows.sh | 511 | manual | - | - | F16 |
-| F16-PREVIEW-ANCHOR-MISS | f16_preview_rows.sh | 519 | asserting | - | - | F16 |
-| F16-PREVIEW-AUTOLINK | f16_preview_rows.sh | 335 | asserting | - | - | F16 |
-| F16-PREVIEW-BLOCKS | f16_preview_rows.sh | 238 | asserting | - | - | F16 |
-| F16-PREVIEW-COMMENT | f16_preview_rows.sh | 487 | manual | - | SW (proximity) | F16 |
-| F16-PREVIEW-COMMENT | f16_preview_rows.sh | 493 | asserting | - | SW (proximity) | F16 |
-| F16-PREVIEW-CONTROL | f16_preview_rows.sh | 226 | asserting | - | - | F16 |
-| F16-PREVIEW-ESC | f16_preview_rows.sh | 246 | asserting | - | - | F16 |
-| F16-PREVIEW-FENCE | f16_preview_rows.sh | 317 | asserting | - | - | F16 |
-| F16-PREVIEW-FILE | f16_preview_rows.sh | 205 | asserting | - | - | F16 |
-| F16-PREVIEW-FIXTURE | f16_preview_rows.sh | 171 | manual | - | - | F16 |
-| F16-PREVIEW-FIXTURE | f16_preview_rows.sh | 173 | asserting | - | - | F16 |
-| F16-PREVIEW-HARDBREAK | f16_preview_rows.sh | 347 | asserting | - | - | F16 |
-| F16-PREVIEW-HEADING | f16_preview_rows.sh | 232 | asserting | - | - | F16 |
-| F16-PREVIEW-IMG-BLOCK | f16_preview_rows.sh | 418 | manual | - | - | F16 |
-| F16-PREVIEW-IMG-BLOCK | f16_preview_rows.sh | 420 | asserting | - | IBAD | F16 |
-| F16-PREVIEW-IMG-BLOCK | f16_preview_rows.sh | 423 | manual | - | IBAD (proximity) | F16 |
-| F16-PREVIEW-INLINE | f16_preview_rows.sh | 342 | asserting | - | - | F16 |
-| F16-PREVIEW-ORDERED | f16_preview_rows.sh | 326 | asserting | - | - | F16 |
-| F16-PREVIEW-QUOTE | f16_preview_rows.sh | 322 | asserting | - | - | F16 |
-| F16-PREVIEW-RAWHTML | f16_preview_rows.sh | 353 | asserting | - | - | F16 |
-| F16-PREVIEW-REFLINK | f16_preview_rows.sh | 331 | asserting | - | - | F16 |
-| F16-PREVIEW-RULE | f16_preview_rows.sh | 313 | asserting | - | - | F16 |
-| F16-PREVIEW-SCROLL | f16_preview_rows.sh | 366 | manual | - | - | F16 |
-| F16-PREVIEW-SCROLL | f16_preview_rows.sh | 378 | asserting | - | - | F16 |
-| F16-PREVIEW-SETEXT | f16_preview_rows.sh | 309 | asserting | - | - | F16 |
-| F16-PREVIEW-TABLE-WIDTH | f16_preview_rows.sh | 465 | manual | - | - | F16 |
-| F16-PREVIEW-TABLE-WIDTH | f16_preview_rows.sh | 477 | asserting | - | SW | F16 |
+| F16-PREVIEW-ANCHOR | f16_preview_rows.sh | 457 | manual | - | IBAD (proximity) | F16 |
+| F16-PREVIEW-ANCHOR | f16_preview_rows.sh | 465 | manual | - | IBAD (proximity) | F16 |
+| F16-PREVIEW-ANCHOR | f16_preview_rows.sh | 472 | asserting | - | - | F16 |
+| F16-PREVIEW-ANCHOR-EMOJI | f16_preview_rows.sh | 552 | manual | - | - | F16 |
+| F16-PREVIEW-ANCHOR-EMOJI | f16_preview_rows.sh | 557 | manual | - | - | F16 |
+| F16-PREVIEW-ANCHOR-EMOJI | f16_preview_rows.sh | 571 | asserting | - | - | F16 |
+| F16-PREVIEW-ANCHOR-MISS | f16_preview_rows.sh | 525 | manual | - | - | F16 |
+| F16-PREVIEW-ANCHOR-MISS | f16_preview_rows.sh | 531 | manual | - | - | F16 |
+| F16-PREVIEW-ANCHOR-MISS | f16_preview_rows.sh | 539 | asserting | - | - | F16 |
+| F16-PREVIEW-AUTOLINK | f16_preview_rows.sh | 355 | asserting | - | - | F16 |
+| F16-PREVIEW-BLOCKS | f16_preview_rows.sh | 258 | asserting | - | - | F16 |
+| F16-PREVIEW-COMMENT | f16_preview_rows.sh | 507 | manual | - | SW (proximity) | F16 |
+| F16-PREVIEW-COMMENT | f16_preview_rows.sh | 513 | asserting | - | SW (proximity) | F16 |
+| F16-PREVIEW-CONTROL | f16_preview_rows.sh | 246 | asserting | - | - | F16 |
+| F16-PREVIEW-ESC | f16_preview_rows.sh | 266 | asserting | - | - | F16 |
+| F16-PREVIEW-FENCE | f16_preview_rows.sh | 337 | asserting | - | - | F16 |
+| F16-PREVIEW-FILE | f16_preview_rows.sh | 225 | asserting | - | - | F16 |
+| F16-PREVIEW-FIXTURE | f16_preview_rows.sh | 183 | manual | - | - | F16 |
+| F16-PREVIEW-FIXTURE | f16_preview_rows.sh | 185 | asserting | - | - | F16 |
+| F16-PREVIEW-HARDBREAK | f16_preview_rows.sh | 367 | asserting | - | - | F16 |
+| F16-PREVIEW-HEADING | f16_preview_rows.sh | 252 | asserting | - | - | F16 |
+| F16-PREVIEW-IMG-BLOCK | f16_preview_rows.sh | 438 | manual | - | - | F16 |
+| F16-PREVIEW-IMG-BLOCK | f16_preview_rows.sh | 440 | asserting | - | IBAD | F16 |
+| F16-PREVIEW-IMG-BLOCK | f16_preview_rows.sh | 443 | manual | - | IBAD (proximity) | F16 |
+| F16-PREVIEW-INLINE | f16_preview_rows.sh | 362 | asserting | - | - | F16 |
+| F16-PREVIEW-ORDERED | f16_preview_rows.sh | 346 | asserting | - | - | F16 |
+| F16-PREVIEW-QUOTE | f16_preview_rows.sh | 342 | asserting | - | - | F16 |
+| F16-PREVIEW-RAWHTML | f16_preview_rows.sh | 373 | asserting | - | - | F16 |
+| F16-PREVIEW-REFLINK | f16_preview_rows.sh | 351 | asserting | - | - | F16 |
+| F16-PREVIEW-RULE | f16_preview_rows.sh | 333 | asserting | - | - | F16 |
+| F16-PREVIEW-SCROLL | f16_preview_rows.sh | 386 | manual | - | - | F16 |
+| F16-PREVIEW-SCROLL | f16_preview_rows.sh | 398 | asserting | - | - | F16 |
+| F16-PREVIEW-SETEXT | f16_preview_rows.sh | 329 | asserting | - | - | F16 |
+| F16-PREVIEW-TABLE-WIDTH | f16_preview_rows.sh | 485 | manual | - | - | F16 |
+| F16-PREVIEW-TABLE-WIDTH | f16_preview_rows.sh | 497 | asserting | - | SW | F16 |
 | F17-SETTINGS | run_f01_f22.sh | 1013 | asserting | - | TQB1 (proximity) | F17 |
 | F17-THEME | run_f01_f22.sh | 1026 | manual | - | TQB1 (proximity) | F02 |
 | F17-THEME | run_f01_f22.sh | 1028 | asserting | - | TQB1 (proximity) | F02 |
