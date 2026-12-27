@@ -117,6 +117,25 @@ else
   fi
 fi
 
+# 10. THE COUNT AND THE BOOLEAN COME FROM ONE READER. Two rows publish the count in their cell; they wrote the grep
+# themselves, which is the same expression as this library's and drifts the first time the predicate changes. Three cases:
+# a window with two such lines, one with none (a reading, not a failure), and a file that could not be read (not a zero).
+printf 'popup-pos x=1 y=2 items=3\npopup-pos x=1 y=2 items=0\npopup-pos x=3 y=4 items=7\n' > "$TMP/count.txt"
+got=$(popup_items_lines "$TMP/count.txt"); rc=$?
+if [ "$got" = 2 ] && [ "$rc" = 0 ]; then :; else echo "  FAIL popup_items_lines counted '$got' (want 2) rc $rc on a window with two items>=1 lines"; fail=1; fi
+printf 'popup-pos x=1 y=2 items=0\n' > "$TMP/none.txt"
+got=$(popup_items_lines "$TMP/none.txt"); rc=$?
+if [ "$got" = 0 ] && [ "$rc" = 0 ]; then :; else echo "  FAIL popup_items_lines said '$got' (want 0) rc $rc on a window whose only line is items=0"; fail=1; fi
+got=$(popup_items_lines "$TMP/never-written.txt"); rc=$?
+if [ -z "$got" ] && [ "$rc" = 2 ]; then :; else echo "  FAIL a file that could not be read came back as '$got' rc $rc (want nothing, rc 2)"; fail=1; fi
+# and the rows take their counts from it, not from a grep of their own
+ROW_SRC=${ROW_SRC:-$HERE/completion_ime_rows.sh}
+if [ ! -s "$ROW_SRC" ]; then
+  echo "  FAIL the row script is not readable, so whether it keeps its own count was never asked"; fail=1
+elif ! grep -q 'popup_items_lines "$OUT/accept-py-dot-window.txt"' "$ROW_SRC"; then
+  echo "  FAIL completion_ime_rows does not take the dot window's count from popup_items_lines"; fail=1
+fi
+
 if [ "$fail" = 0 ]; then
   echo "popup items: a snippet pack refuses, a member window is accepted, neither carrier alone is enough, the commit key is pressed only into a popup that reports showing with a row selected, and the row asks this library rather than a copy of it"
 fi

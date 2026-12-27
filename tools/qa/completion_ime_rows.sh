@@ -679,7 +679,7 @@ MDT_KP=$(grep -c -w 'KeyPort' "$OUT/accept-py-dot-window.txt" 2>/dev/null || tru
 [ -n "$MDT_KP" ] || MDT_KP=0   # a count that could not be read is zero here, and zero is this row's abstention, not a verdict
 MDT_PUB=$(grep -o "py-complete published jedi=[0-9]* snippets=[0-9]* prefix=''" "$OUT/accept-py-dot-window.txt" 2>/dev/null | tail -1)
 MDT_S=$(printf '%s' "$MDT_PUB" | sed -n 's/.*snippets=\([0-9]*\).*/\1/p')
-MDT_POP=$(grep -c 'popup-pos .*items=[1-9]' "$OUT/accept-py-dot-window.txt" 2>/dev/null || true); MDT_POP=${MDT_POP:-0}
+MDT_POP=$(popup_items_lines "$OUT/accept-py-dot-window.txt"); MDT_POP_RC=$?   # the count from the reader that answers the boolean
 # the other half, from a fresh line so the prefix is the member name and not the dot line's tail
 MDT_W1=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
 key enter; sleep 1
@@ -689,9 +689,9 @@ MDT_KP1=$(grep -c -w 'KeyPort' "$OUT/accept-py-member-window.txt" 2>/dev/null ||
 [ -n "$MDT_KP1" ] || MDT_KP1=0   # a count that could not be read is zero here, and zero is this row's abstention, not a verdict
 MDT_PUB1=$(grep -o "py-complete published jedi=[0-9]* snippets=[0-9]* prefix='A'" "$OUT/accept-py-member-window.txt" 2>/dev/null | tail -1)
 MDT_J1=$(printf '%s' "$MDT_PUB1" | sed -n 's/.*jedi=\([0-9]*\).*/\1/p')
-MDT_POP1=$(grep -c 'popup-pos .*items=[1-9]' "$OUT/accept-py-member-window.txt" 2>/dev/null || true); MDT_POP1=${MDT_POP1:-0}
+MDT_POP1=$(popup_items_lines "$OUT/accept-py-member-window.txt"); MDT_POP1_RC=$?
 shot accept-py-member-dot
-if [ "$MDT_KP" -eq 0 ] || [ ! -s "$OUT/accept-py-dot-window.txt" ] || [ "$MDT_KP1" -eq 0 ] || [ ! -s "$OUT/accept-py-member-window.txt" ]; then
+if [ "$MDT_KP" -eq 0 ] || [ ! -s "$OUT/accept-py-dot-window.txt" ] || [ "$MDT_KP1" -eq 0 ] || [ ! -s "$OUT/accept-py-member-window.txt" ] || [ "${MDT_POP_RC:-0}" != 0 ] || [ "${MDT_POP1_RC:-0}" != 0 ]; then
   resn ACCEPT-PY-MEMBER-DOT "$MDT_SUBJ" "THE WINDOW IS THE FAILURE, NOT THE DOT: accept-py-dot-window.txt carries $MDT_KP KeyPort line(s) and accept-py-member-window.txt carries $MDT_KP1, so one of the two windows holds no statement by the app at all - the typing did not reach it, or the capture was not the app's, and nothing about the dot can be read from here (dot window: $(wc -l < "$OUT/accept-py-dot-window.txt" 2>/dev/null || echo 0) line(s); member window: $(wc -l < "$OUT/accept-py-member-window.txt" 2>/dev/null || echo 0) line(s))"
 elif [ -z "$MDT_PUB" ] || [ -z "$MDT_PUB1" ]; then
   resn ACCEPT-PY-MEMBER-DOT "$MDT_SUBJ" "no publish line for one of the two requests: the dot window's prefix='' line is '${MDT_PUB:-none}' and the member window's prefix='A' line is '${MDT_PUB1:-none}'. A build without the publish line and a request that never ran read the same here, so this is NO-SIGNAL and not a verdict about what a dot offers (accept-py-dot-window.txt, accept-py-member-window.txt)"
