@@ -33,6 +33,12 @@ class SyntaxScopeForTest {
         assertEquals("source.toml", Syntax.scopeFor("Cargo.lock"))
     }
 
+    @Test fun theCssPreprocessorsTakeTheirOwnGrammars() {
+        assertEquals("source.css.scss", Syntax.scopeFor("theme.scss"))
+        assertEquals("source.css.less", Syntax.scopeFor("theme.less"))
+        assertEquals("plain css keeps the css grammar", "source.css", Syntax.scopeFor("theme.css"))
+    }
+
     @Test fun makeFragmentsTakeTheMakeGrammarByExtension() {
         // .mk and .make are what a project calls an included fragment of its Makefile; the file named Makefile itself has
         // no extension and is answered by ConfigNames, which the config-name test holds.

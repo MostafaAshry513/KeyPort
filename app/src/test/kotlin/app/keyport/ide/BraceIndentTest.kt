@@ -64,7 +64,7 @@ class BraceIndentTest {
     }
 
     @Test fun onlyTheBracedLanguagesIndent() {
-        for (s in listOf("source.kotlin", "source.java", "source.js", "source.ts", "source.go", "source.rust", "source.json", "source.json.comments", "source.css", "source.groovy", "source.php")) {
+        for (s in listOf("source.kotlin", "source.java", "source.js", "source.ts", "source.go", "source.rust", "source.json", "source.json.comments", "source.css", "source.groovy", "source.php", "source.css.scss", "source.css.less")) {
             assertTrue("$s opens a block with a brace", BraceIndent.indents(s))
         }
         for (s in listOf("source.python", "source.shell", "source.ruby", "source.yaml", "source.toml", "source.sql", "source.dockerfile", null)) {

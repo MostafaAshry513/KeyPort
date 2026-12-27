@@ -77,6 +77,18 @@ class GrammarAssetsTest {
         assertEquals("a Makefile has no block comment", null, CommentSyntax.block("source.makefile"))
     }
 
+    @Test fun theTwoCssPreprocessorsAreIndexedUnderTheScopesTheAppAnswers() {
+        // Both take `//` AND `/* */`, which is what separates them from the plain CSS grammar they embed: a chord that
+        // answered only the block comment would be half the language.
+        val scopes = entries().map { it[3] }.toSet()
+        assertTrue("scss must be indexed as source.css.scss", "source.css.scss" in scopes)
+        assertTrue("less must be indexed as source.css.less", "source.css.less" in scopes)
+        assertEquals("// ", CommentSyntax.linePrefix("source.css.scss"))
+        assertEquals("// ", CommentSyntax.linePrefix("source.css.less"))
+        assertEquals("/*" to "*/", CommentSyntax.block("source.css.scss"))
+        assertEquals("/*" to "*/", CommentSyntax.block("source.css.less"))
+    }
+
     @Test fun rubyIsIndexedUnderTheScopeTheRestOfTheAppUses() {
         // the scope is the key CommentSyntax answers " # " for and the name Syntax.extToScope maps the extension to; a
         // grammar registered under any other scope would colour the file and leave Ctrl+/ dead

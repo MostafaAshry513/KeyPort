@@ -35,6 +35,8 @@ object BraceIndent {
         // scope has to reach and nothing said so. A .gradle file that is coloured and cannot be typed into is the
         // state this whole night has been about.
         "source.groovy", "source.php",
+        // A PREPROCESSOR'S BLOCK IS STILL A BRACE BLOCK: the nesting a .scss file is written in is the reason it exists.
+        "source.css.scss", "source.css.less",
     )
 
     /** True when this scope opens a block with a brace. */

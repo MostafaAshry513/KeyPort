@@ -15,6 +15,8 @@
     {"id":"groovy","name":"Groovy","extensions":["groovy","gradle","gvy"],"scopeName":"source.groovy","path":"groovy/groovy.tmLanguage.json","license":"MIT","source":"microsoft/vscode extensions/groovy"},
     {"id":"php","name":"PHP","extensions":["php","phtml"],"scopeName":"source.php","path":"php/php.tmLanguage.json","license":"MIT","source":"microsoft/vscode extensions/php","dependsOn":["text.html.basic","source.css","source.js","source.json","source.sql","text.xml"]},
     {"id":"ignore","name":"Ignore","filenames":[".gitignore",".dockerignore",".npmignore",".eslintignore"],"scopeName":"source.ignore","path":"ignore/ignore.tmLanguage.json","license":"MIT","source":"microsoft/vscode extensions/git-base/syntaxes/ignore.tmLanguage.json"},
-    {"id":"make","name":"Makefile","extensions":["mk","make"],"filenames":["Makefile","makefile","GNUmakefile"],"scopeName":"source.makefile","path":"make/make.tmLanguage.json","license":"MIT","source":"microsoft/vscode extensions/make"}
+    {"id":"make","name":"Makefile","extensions":["mk","make"],"filenames":["Makefile","makefile","GNUmakefile"],"scopeName":"source.makefile","path":"make/make.tmLanguage.json","license":"MIT","source":"microsoft/vscode extensions/make"},
+    {"id":"scss","name":"SCSS","extensions":["scss"],"scopeName":"source.css.scss","path":"scss/scss.tmLanguage.json","license":"MIT","source":"microsoft/vscode extensions/scss","dependsOn":["source.css"]},
+    {"id":"less","name":"Less","extensions":["less"],"scopeName":"source.css.less","path":"less/less.tmLanguage.json","license":"MIT","source":"microsoft/vscode extensions/less"}
   ]
 }

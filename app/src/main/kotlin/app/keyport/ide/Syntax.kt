@@ -44,6 +44,11 @@ object Syntax {
         "xml" to "text.xml", "svg" to "text.xml",
         "html" to "text.html.basic", "htm" to "text.html.basic",
         "css" to "source.css",
+        // THE TWO PREPROCESSORS OF THE LANGUAGE THE TREE ALREADY COLOURS. Most projects keep their styles in a .scss or
+        // .less file and compile it, so the file a reader opens was grey while the output beside it was coloured. Both
+        // grammars are vscode's, vendored unmodified; scss embeds the css grammar's own repository rules, less stands
+        // alone.
+        "scss" to "source.css.scss", "less" to "source.css.less",
         "md" to "text.html.markdown", "markdown" to "text.html.markdown",
         "c" to "source.c", "h" to "source.c",
         "cpp" to "source.cpp", "cc" to "source.cpp", "cxx" to "source.cpp", "c++" to "source.cpp",
@@ -230,6 +235,8 @@ object Syntax {
         "source.php" -> "PHP"
         "source.ignore" -> "Ignore file"
         "source.makefile" -> "Makefile"
+        "source.css.scss" -> "SCSS"
+        "source.css.less" -> "Less"
         else -> extOf(fileName).let { if (it.isEmpty()) "Plain text" else "Plain text, no grammar for .$it" }
     }
 

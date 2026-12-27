@@ -109,6 +109,16 @@
    "grammar": "textmate/languages-extra/make/make.tmLanguage.json",
    "name": "make",
    "scopeName": "source.makefile"
+  },
+  {
+   "grammar": "textmate/languages-extra/scss/scss.tmLanguage.json",
+   "name": "scss",
+   "scopeName": "source.css.scss"
+  },
+  {
+   "grammar": "textmate/languages-extra/less/less.tmLanguage.json",
+   "name": "less",
+   "scopeName": "source.css.less"
   }
  ]
 }

@@ -14,6 +14,9 @@ object CommentSyntax {
         "source.ignore", "source.makefile" -> "# "
         "source.kotlin", "source.java", "source.js", "source.c", "source.cpp", "source.go", "source.rust", "source.ts",
         "source.tsx", "source.js.jsx", "source.groovy", "source.php" -> "// "
+        // SCSS AND LESS TAKE `//` AS WELL AS `/* */`, and plain CSS does not: a preprocessor's line comment is part of
+        // the language, so the chord inserts the one the file already uses elsewhere.
+        "source.css.scss", "source.css.less" -> "// "
         "source.sql", "source.lua" -> "-- "
         "source.json.comments" -> "// "
         else -> null
@@ -26,7 +29,7 @@ object CommentSyntax {
      */
     fun block(scope: String?): Pair<String, String>? = when (scope) {
         "text.html.basic", "text.xml", "text.html.markdown" -> "<!--" to "-->"
-        "source.css", "source.json.comments", "source.sql",
+        "source.css", "source.css.scss", "source.css.less", "source.json.comments", "source.sql",
         "source.kotlin", "source.java", "source.js", "source.js.jsx", "source.ts", "source.tsx",
         "source.c", "source.cpp", "source.go", "source.rust", "source.groovy", "source.php" -> "/*" to "*/"
         else -> null

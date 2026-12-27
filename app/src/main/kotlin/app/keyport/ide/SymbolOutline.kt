@@ -160,7 +160,7 @@ object SymbolOutline {
             // A .dockerfile IS A DOCKERFILE WITH A SUFFIX, and it was the one extension the colouring knew that this
             // switch did not: app.dockerfile resolves to source.dockerfile in the extension table and had no outline.
             "dockerfile" -> "docker"
-            "css" -> "css"
+            "css", "scss", "less" -> "css"
             "html", "htm" -> "html"
             "xml", "svg" -> "xml"
             else -> null
