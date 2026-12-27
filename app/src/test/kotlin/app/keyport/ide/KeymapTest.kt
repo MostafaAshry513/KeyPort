@@ -55,7 +55,7 @@ class KeymapTest {
     /**
      * NO CHORD IN THE SHIPPED TABLE ANSWERS TWO COMMANDS.
      *
-     * This is the check a person cannot be asked to do. The table carries 76 single-chord bindings written as string
+     * This is the check a person cannot be asked to do. The table carries 89 single-chord bindings written as string
      * pairs, and the only way to know that a new chord is free is to hold all of them at once - which is what this
      * does, reading the table itself rather than a list somebody typed beside it. It is deliberately stricter than
      * [Keymap.findConflicts]: that one reports SAME only when the two bindings also share a context, so a global
@@ -68,6 +68,35 @@ class KeymapTest {
         assertTrue("chords that answer more than one command: " + clash.entries.joinToString("; ") { (seq, bs) ->
             "$seq -> " + bs.joinToString(", ") { it.command }
         }, clash.isEmpty())
+    }
+
+    /**
+     * A GLOBAL CHORD AND A SCOPED ONE ON THE SAME KEY IS A CONFLICT, AND IT USED TO BE REPORTED BY NOTHING.
+     *
+     * findConflicts asked for equal contexts before it called a repeated chord a conflict, so this pair fell between
+     * its two branches: not SAME, because the contexts differ, and not PREFIX, because the sequences are equal. Both
+     * are live where the scoped one applies, the global one is what every route finds first, so the scoped command is
+     * dead everywhere and the table reads as if both work - the one collision a user can never see for himself.
+     */
+    @Test fun aGlobalAndAScopedBindingOnOneChordAreAConflict() {
+        val global = Binding(KeySeq.parse("ctrl+j")!!, "view.togglePanel")
+        val scoped = Binding(KeySeq.parse("ctrl+j")!!, "edit.joinLines", whenCtx = "editorFocus")
+        val found = Keymap.findConflicts(listOf(global, scoped))
+        assertEquals("a global binding and an editor-scoped one on one chord, and nothing reported it",
+            listOf("view.togglePanel/edit.joinLines"), found.map { it.a.command + "/" + it.b.command })
+        assertEquals(listOf(Conflict.Kind.SAME), found.map { it.kind })
+    }
+
+    /**
+     * TWO SCOPES THAT CANNOT BOTH HOLD ARE NOT A COLLISION. Without this, the fix above could be satisfied by
+     * reporting every repeated chord, and the panel and the terminal would be told they conflict over a key they take
+     * turns on.
+     */
+    @Test fun twoScopesThatCannotBothApplyAreNotAConflict() {
+        val editor = Binding(KeySeq.parse("ctrl+j")!!, "view.togglePanel", whenCtx = "editorFocus")
+        val terminal = Binding(KeySeq.parse("ctrl+j")!!, "edit.joinLines", whenCtx = "terminalFocus")
+        assertTrue("editorFocus and terminalFocus never hold at once, so one chord in both is not a collision",
+            Keymap.findConflicts(listOf(editor, terminal)).isEmpty())
     }
 
     /** Every shortcut must also be reachable on screen: these default chords need a menu/palette entry showing them. */

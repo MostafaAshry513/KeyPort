@@ -831,7 +831,16 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         android.util.Log.i("KeyPort", "keymap defaults=" + km.bindings.size +
             " single=" + km.bindings.count { it.seq.chords.size == 1 } +
             " multi=" + km.bindings.count { it.seq.chords.size > 1 } +
-            " dispatchable=" + dispatchable.size)
+            " dispatchable=" + dispatchable.size +
+            // A COLLISION IN THE TABLE IS SAID OUT LOUD AT LOAD, BESIDE THE OTHER THREE COUNTS. findConflicts used to
+            // report a default against a default only when their contexts were identical, so a global chord and an
+            // editor-scoped one on the same key passed in silence while the global won everywhere and the other was
+            // dead. Nothing in the app ever asked, so the shipped table could carry such a pair for as long as nobody
+            // pressed the loser. The count is on this line because the keymap row already reads it: a build whose own
+            // conflicts= is not zero is a build whose table answers one chord with two commands, and the first pair is
+            // named so a reader does not have to search for it.
+            " conflicts=" + km.conflicts.size +
+            (km.conflicts.firstOrNull()?.let { " conflict-first=" + it.a.seq + ":" + it.a.command + "/" + it.b.command } ?: ""))
     }
 
     /** Returns true when the key was consumed by the keymap layer. [passThrough] is set when a removed default must reach the view unhandled. */

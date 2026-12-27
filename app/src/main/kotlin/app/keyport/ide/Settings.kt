@@ -359,7 +359,10 @@ data class Binding(val seq: KeySeq, val command: String, val whenCtx: String? = 
                    val surface: Boolean = false)
 
 data class Conflict(val a: Binding, val b: Binding, val kind: Kind) {
-    /** SAME = identical sequence & context; PREFIX = one sequence is a strict prefix of the other. */
+    /**
+     * SAME = one chord that two commands both claim, where at least one of them applies in the other's context.
+     * PREFIX = one sequence is a strict prefix of the other, which is the same collision one keystroke later.
+     */
     enum class Kind { SAME, PREFIX }
 }
 
@@ -367,7 +370,7 @@ class KeymapIssue(val index: Int, val message: String)
 
 class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyList()) {
 
-    /** Same-context duplicates and prefix clashes between bindings with different commands. */
+    /** Chords two commands both claim, and prefix clashes between bindings with different commands. */
     val conflicts: List<Conflict> by lazy { findConflicts(bindings) }
 
     fun forCommand(cmd: String) = bindings.filter { it.command == cmd }
@@ -598,8 +601,16 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
                 if (a.command == b.command) continue
                 val ctxClash = a.whenCtx == b.whenCtx || a.whenCtx == null || b.whenCtx == null
                 if (!ctxClash) continue
-                if (a.seq == b.seq && a.whenCtx == b.whenCtx) out.add(Conflict(a, b, Conflict.Kind.SAME))
-                else if (a.seq != b.seq) {
+                // ONE CHORD, TWO COMMANDS, IS A CONFLICT WHATEVER THE CONTEXTS - and this line used to ask for equal
+                // contexts as well, which made the worst pair invisible: a global binding and a scoped one on the same
+                // chord are both live in the scoped one's context, the global one is what every route finds first, and
+                // so the scoped command is dead everywhere while the table reads as if both work. That pair is
+                // ctxClash by the line above and was reported by neither branch below - not SAME (the contexts
+                // differ) and not PREFIX (the sequences are equal) - so nothing in the app ever said it. A scoped
+                // binding against a scoped binding in a DIFFERENT context is not a conflict: editorFocus and
+                // terminalFocus never hold at once, and ctxClash has already excluded it.
+                if (a.seq == b.seq) out.add(Conflict(a, b, Conflict.Kind.SAME))
+                else {
                     val x = a.seq.chords; val y = b.seq.chords
                     val (s, l) = if (x.size <= y.size) x to y else y to x
                     if (s.size < l.size && l.subList(0, s.size) == s) out.add(Conflict(a, b, Conflict.Kind.PREFIX))
