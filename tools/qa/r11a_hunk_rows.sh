@@ -63,6 +63,7 @@ adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # keycode_checked(): the one map, instead of a private copy that drifts
+. "$(dirname "$0")/lib/screen.inc.sh"   # texts(): the dump as text, the reader this file called without sourcing it
 ctrl()  { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL "$k"; sleep 1; }
 cshift(){ local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL $SHIFT "$k"; sleep 1; }
 key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyevent "$k"; sleep 0.6; }
@@ -78,7 +79,17 @@ KBOK=0
 kbup()  { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
 hidekb(){ [ "$KBOK" = 1 ] || return 0; local k i; k=$(keycode_checked back) || exit 2; for i in 1 2 3; do kbup || return 0; adb shell input keyevent "$k"; sleep 1; done; }
 shot()  { hidekb; adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { hidekb; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
+# THIS SCRIPT USED TO CARRY ITS OWN dump() AND IT IS GONE ON PURPOSE. The local body was one line with no exit status, no
+# retry and no freshness proof, and because it was defined after lib/dump.inc.sh was sourced (through lib/openfile.inc.sh)
+# it SHADOWED the library's: every dump in this file - twenty rows - landed on the body that cannot fail, so a dump that
+# never happened left the previous screen in $OUT/<name>.xml and the row judged it. That is the defect the library exists
+# to remove, and it was live in this file the whole time. The library's dump is now the one that runs: it removes the
+# device file first, retries, asks for --compressed on empty output, writes dump-stats.txt and keeps the first failure
+# reason in $OUT/dumpfail-<name>.txt.
+#
+# AND lib/screen.inc.sh WAS NOT IN THIS FILE'S CLOSURE EITHER. `texts` is that library's reader, and this script called
+# `texts sftp-wait` without sourcing it - thirty "command not found" in a subshell whose stderr was discarded, which is
+# why the 2026-12-27 run had no dump, no stats line and no reason: nothing ran at all. It is sourced below with the rest.
 has()   { grep -q "$1" "$OUT/$2.xml"; }
 # A GUARD THE OPPOSITE LABEL CANNOT SATISFY. `has 'stage a hunk'` is true on the staged pane as well, because
 # "unstage a hunk" CONTAINS "stage a hunk" - so a route that greps for the staging title passes on the pane whose
@@ -263,17 +274,96 @@ tapt foc '^Welcome$' || adb shell input tap 400 500; sleep 2
 # THE FIXTURE HAS TO BE OPENED THE WAY THE PRODUCT OPENS A FOLDER. The Git panel reads remoteFs.cwd and nothing else
 # (MainActivity.kt:2674-2678), so a local folder never fills it: run 52011133547 read 5 PASS, 2 FAIL and 12 MANUAL on a build
 # whose panel was simply empty. RemoteFs.ensure() takes its target from the last `ssh user@host` typed in the terminal
-# (RemoteFs.kt:28) and its key from the app's own vault, so the ssh above IS the connection - this is the browse. Ctrl+Shift+R
-# opens the SFTP palette on the SFTP home, and the fixture is one row down from there.
+# (RemoteFs.kt:28) and its key from the app's own vault, so the ssh above IS the connection - this is the browse.
+#
+# THE CONNECTION IS WAITED FOR, NOT SLEPT THROUGH. The palette's header carries the target and the directory it shows, and
+# that directory stays empty until RemoteFs.ensure() has returned: on this box the chord at 01:23:05.259 reached the server
+# at 01:23:10 (sshd: Accepted publickey for qa), so the old fixed `sleep 5; dump` photographed the palette while it was
+# still opening and the row read the empty screen as "the browser never listed the folder". The wait is on the header
+# carrying $RBASE, it has a budget, and a budget that runs out is a FAILURE this row names: the connection is the
+# product's to finish (s.connect(15000), ch.connect(10000) in RemoteFs.kt:36-38, and a failure raises and toasts), so
+# "it did not finish in N seconds" is a reading about the product, not an abstention.
+#
+# AND THE CORD IS NOT IN THE KEYMAP. Ctrl+Shift+R is the raw handler at MainActivity.kt:3207, which the keymap layer never
+# sees, so a `keymap ... result=none` line here would say nothing about it: this row asserts the palette opened by its own
+# header and never reads the keymap line at all.
+#
+# THE TARGET ROW IS BELOW THE FOLD. The palette opens on /home/qa with ../ .cache/ .config/ .npm/ .ssh/ dbgm/ go/ above it,
+# and r11a/ took six DPAD_DOWNs to reach. The scroll is bounded, it dumps on every step, and the press is a tap on the row
+# BY ITS TEXT from the dump that step just took - so a press that lands on .profile, which is what seven DOWN plus Enter
+# did in the 03:0x reading, cannot happen here: a scroll that never reaches the row abstains naming the count, and a press
+# is only ever made on a node the dump shows.
+#
+# WHAT THE ROW DECIDES. Whether tapping a folder row fills remoteFs.cwd, and the palette's own header is the witness: it
+# reads $RBASE before the press and $RFIX after it. Reaching the row is the precondition, not the finding.
 RFIX=/home/qa/r11a
+RBASE=$(dirname "$RFIX")
+RLEAF=$(basename "$RFIX")
 REMOTE_OK=0
-REMOTE_WHY="the SFTP browser never listed $RFIX (sftp0.xml after Ctrl+Shift+R, sftp1.xml after the $(basename "$RFIX")/ row), so remoteFs.cwd stayed empty and the Git panel had no directory to read"
-cshift r; sleep 5; dump sftp0; shot r11a-sftp
-if tapt sftpdir "^$(basename "$RFIX")/$"; then
-  sleep 4; dump sftp1; shot r11a-sftp-fixture
-  has "$RFIX" sftp1 && REMOTE_OK=1
+# REMOTE_WHY IS READ FURTHER DOWN, BY THE TWO palette_verdict CALLS THE GIT-PANEL ROWS MAKE. It was assigned by the old
+# one-line fixture-open and this rewrite replaced that line, which left the variable read and never assigned - the
+# unassigned-reads check caught it, not a reader. So every branch below assigns it to the sentence it emits: one text, used
+# both as the row's own evidence and as the reason the panel rows abstain with, and never a leftover sentence describing a
+# state this run did not reach.
+REMOTE_WHY=""
+REMOTE_FEAT="the fixture is open as a server folder and the browser's own header moved onto it, which is the only way the Git panel gets a directory to read: the palette header names $RFIX after the $RLEAF/ row was pressed, not $RBASE"
+hdr_of() { # SCREEN TEXT -> the palette's own header line, or nothing when the screen carries none
+  printf '%s\n' "$1" | grep -m1 -E "@[^ ]+ +/|^sftp" || true
+}
+cshift r
+RHDR0=""; RCONN=0; RREAD=0; RBUD=${R11A_CONNECT_BUDGET:-30}
+for i in $(seq 1 "$RBUD"); do
+  # THE READ'S OWN STATUS IS CONSUMED, NOT SWALLOWED: texts returns non-zero when the dump could not be certified, and that
+  # is the difference between "the screen says no directory yet" and "there was no screen". A read that tolerated failing
+  # and was then counted would put an unread palette on the product's side of the verdict.
+  RTXT=$(texts sftp-wait 2>/dev/null); TRC=$?
+  if [ "$TRC" = 0 ] && [ -n "$RTXT" ]; then RREAD=$((RREAD + 1)); fi
+  RHDR0=$(hdr_of "$RTXT")
+  printf '%s\n' "$RTXT" | grep -q -- "$RBASE" && { RCONN=1; break; }
+  sleep 1
+done
+shot r11a-sftp
+if [ "$RCONN" = 0 ] && [ "$RREAD" = 0 ]; then
+  # A SCREEN NOBODY READ IS NOT A CONNECTION THAT DID NOT FINISH. The wait above judges a screen, so the case where no
+  # screen was ever certified has to be separated from it: an unread palette and a palette that never got a directory are
+  # two different findings, and the first one is about this instrument.
+  REMOTE_WHY="none of the $RBUD dumps of the palette could be read, so whether the connection finished was never measured and remoteFs.cwd was never set"
+  resn R11A-REMOTE "$REMOTE_FEAT" 0 "$REMOTE_WHY - sftp-wait.xml"
+elif [ "$RCONN" = 0 ]; then
+  REMOTE_WHY="the connection to the server did not finish in ${RBUD}s: the palette's own header was read $RREAD time(s) and never carried $RBASE (last '${RHDR0:-no header line}'), so RemoteFs.ensure() had not returned, there was no directory for the browser to list and remoteFs.cwd was never set"
+  res R11A-REMOTE "$REMOTE_FEAT" 0 "$REMOTE_WHY - sftp-wait.xml, frame r11a-sftp.png"
+else
+  RSCROLL=0; RSEEN=""; RFOUND=0; SREAD=0
+  for k in $(seq 1 "${R11A_SCROLLS:-12}"); do
+    RTXT=$(texts sftp-scroll 2>/dev/null); TRC=$?
+    RSCROLL=$k
+    if [ "$TRC" = 0 ] && [ -n "$RTXT" ]; then SREAD=$((SREAD + 1)); fi
+    RSEEN=$(printf '%s\n' "$RTXT" | grep -E '^(\.\./|[^ ][^ ]*/)$' | tr '\n' ' ')
+    printf '%s\n' "$RTXT" | grep -qx -- "$RLEAF/" && { RFOUND=1; break; }
+    key down
+  done
+  if [ "$RFOUND" = 0 ] && [ "$SREAD" = 0 ]; then
+    REMOTE_WHY="the palette opened at $RBASE but none of the $RSCROLL dumps taken while scrolling could be read, so whether $RLEAF/ was on screen was never measured and remoteFs.cwd stayed at $RBASE"
+    resn R11A-REMOTE "$REMOTE_FEAT" 0 "$REMOTE_WHY - sftp-scroll.xml"
+  elif [ "$RFOUND" = 0 ]; then
+    REMOTE_WHY="the palette opened at $RBASE (header '${RHDR0:-unreadable}') but $RLEAF/ was not among its rows after $RSCROLL DPAD_DOWN scroll(s) (the rows it showed were ${RSEEN:-none}), so the fixture was never reachable from here, no press was made and remoteFs.cwd stayed at $RBASE"
+    resn R11A-REMOTE "$REMOTE_FEAT" 0 "$REMOTE_WHY - sftp-scroll.xml, frame r11a-sftp.png"
+  elif ! tapt sftp-scroll "^$RLEAF/$"; then
+    REMOTE_WHY="the row $RLEAF/ is in the dump after $RSCROLL scroll(s) but no addressable node was found for it, so no press was made and remoteFs.cwd stayed at $RBASE"
+    resn R11A-REMOTE "$REMOTE_FEAT" 0 "$REMOTE_WHY - sftp-scroll.xml"
+  else
+    RHDR1=""; RCD=0; RCDBUD=${R11A_CD_BUDGET:-15}
+    for j in $(seq 1 "$RCDBUD"); do
+      RTXT=$(texts sftp-after 2>/dev/null || true)
+      RHDR1=$(hdr_of "$RTXT")
+      printf '%s\n' "$RTXT" | grep -q -- "$RFIX" && { RCD=1; break; }
+      sleep 1
+    done
+    shot r11a-sftp-fixture
+    if [ "$RCD" = 1 ]; then REMOTE_OK=1; else REMOTE_WHY="the $RLEAF/ row was pressed by its own text after $RSCROLL scroll(s) and the palette's header still read '${RHDR1:-unreadable}' ${RCDBUD}s later, so the press did not set remoteFs.cwd to $RFIX"; fi
+    res R11A-REMOTE "$REMOTE_FEAT" "$REMOTE_OK" "the palette opened at $RBASE (header '${RHDR0:-unreadable}'), $RLEAF/ was reached after $RSCROLL DPAD_DOWN scroll(s) and pressed by its own text, and the header after the press read '${RHDR1:-unreadable}': $RFIX in it: $([ "$RCD" = 1 ] && echo yes || echo no) - sftp-scroll.xml, sftp-after.xml, frames r11a-sftp.png r11a-sftp-fixture.png"
+  fi
 fi
-res R11A-REMOTE "the fixture is open as a server folder, which is the only way the Git panel gets a directory" "$REMOTE_OK" "sftp0.xml (the SFTP palette after Ctrl+Shift+R) and sftp1.xml (after the $(basename "$RFIX")/ row); the palette's own header names the target and the directory it shows, and $RFIX in it: $(has "$RFIX" sftp1 && echo yes || echo no); frames r11a-sftp.png r11a-sftp-fixture.png"
 key esc; sleep 1
 
 # --- open the fixture repo's file so the remote working folder is the repo the git panel reads
