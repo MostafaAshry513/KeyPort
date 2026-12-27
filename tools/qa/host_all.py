@@ -126,6 +126,10 @@ CHECKS = [
     # spare parts and there is no claim to make true.
     ('allowance entry check', [PY, 'tools/qa/allowance_entry_check.py'], {}),
     ('anr setup check', [PY, 'tools/qa/anr_setup_check.py'], {}),
+    # ADB IS "adb -s <serial>" ONCE A DEVICE IS SELECTED, so a quoted "$ADB" is exit 127 and a leg that measured nothing.
+    # Six of those survived the env_precondition fix and stopped the LSP legs at their own input helper.
+    ('adb argv check', [PY, 'tools/qa/adb_argv_check.py'], {}),
+    ('adb argv check self-test', [PY, 'tools/qa/adb_argv_check.py', '--self-test'], {}),
     ('cell form check', [PY, 'tools/qa/cell_form_check.py'], {}),
     ('control legs check', [PY, 'tools/qa/control_legs_check.py'], {}),
     ('control matrix', [PY, 'tools/qa/control_matrix.py'], {}),
