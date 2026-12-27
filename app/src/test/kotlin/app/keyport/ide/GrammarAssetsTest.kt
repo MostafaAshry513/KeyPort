@@ -68,6 +68,15 @@ class GrammarAssetsTest {
         assertEquals("an ignore file has no block comment", null, CommentSyntax.block("source.ignore"))
     }
 
+    @Test fun theMakeGrammarIsIndexedUnderTheScopeConfigNamesAnswers() {
+        // A Makefile has no extension either, so the same three things have to agree: the index entry, the grammar's own
+        // scopeName (checked above for every entry), and the comment table the chord reads.
+        val scopes = entries().map { it[3] }.toSet()
+        assertTrue("the make grammar must be indexed as source.makefile", "source.makefile" in scopes)
+        assertEquals("# ", CommentSyntax.linePrefix("source.makefile"))
+        assertEquals("a Makefile has no block comment", null, CommentSyntax.block("source.makefile"))
+    }
+
     @Test fun rubyIsIndexedUnderTheScopeTheRestOfTheAppUses() {
         // the scope is the key CommentSyntax answers " # " for and the name Syntax.extToScope maps the extension to; a
         // grammar registered under any other scope would colour the file and leave Ctrl+/ dead

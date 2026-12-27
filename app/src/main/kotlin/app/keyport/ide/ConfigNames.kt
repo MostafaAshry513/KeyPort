@@ -41,6 +41,21 @@ object ConfigNames {
         ".dockerignore" to "source.ignore",
         ".npmignore" to "source.ignore",
         ".eslintignore" to "source.ignore",
+        // THE LAST EXTENSION-LESS FILE A PYTHON OR SHELL DEVELOPER OPENS EVERY DAY. A Makefile is recognised by its name
+        // because it has no extension, and it was grey with a dead Ctrl+/ while the tree it builds was coloured.
+        "makefile" to "source.makefile",
+        "gnumakefile" to "source.makefile",
+        // THE RUBY-NOSCRIPT FAMILY: files that are Ruby by convention and by their first line, with no extension to say
+        // so. The Ruby grammar, its comment prefix and its outline already ship, so these are names and nothing else.
+        "gemfile" to "source.ruby",
+        "rakefile" to "source.ruby",
+        "podfile" to "source.ruby",
+        "vagrantfile" to "source.ruby",
+        "brewfile" to "source.ruby",
+        "guardfile" to "source.ruby",
+        "capfile" to "source.ruby",
+        "fastfile" to "source.ruby",
+        "appraisals" to "source.ruby",
     )
 
     /** A shell script is often nameless: these are shell by convention, and a dotfile has no extension to go on. */

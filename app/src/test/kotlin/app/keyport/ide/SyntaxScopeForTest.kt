@@ -33,6 +33,13 @@ class SyntaxScopeForTest {
         assertEquals("source.toml", Syntax.scopeFor("Cargo.lock"))
     }
 
+    @Test fun makeFragmentsTakeTheMakeGrammarByExtension() {
+        // .mk and .make are what a project calls an included fragment of its Makefile; the file named Makefile itself has
+        // no extension and is answered by ConfigNames, which the config-name test holds.
+        assertEquals("source.makefile", Syntax.scopeFor("rules.mk"))
+        assertEquals("source.makefile", Syntax.scopeFor("common.make"))
+    }
+
     @Test fun ignoreFilesTakeTheIgnoreGrammarByName() {
         // NO EXTENSION TO MATCH: .gitignore is a name, so the extension table cannot answer it and ConfigNames must.
         // Before this it came back null, which is why a .gitignore was grey and its Ctrl+/ did nothing.

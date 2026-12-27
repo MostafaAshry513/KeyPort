@@ -104,6 +104,11 @@
    "grammar": "textmate/languages-extra/ignore/ignore.tmLanguage.json",
    "name": "ignore",
    "scopeName": "source.ignore"
+  },
+  {
+   "grammar": "textmate/languages-extra/make/make.tmLanguage.json",
+   "name": "make",
+   "scopeName": "source.makefile"
   }
  ]
 }

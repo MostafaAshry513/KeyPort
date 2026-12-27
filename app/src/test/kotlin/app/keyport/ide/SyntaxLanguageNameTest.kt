@@ -24,6 +24,7 @@ class SyntaxLanguageNameTest {
             "a.py", "a.kt", "a.java", "a.js", "a.json", "a.xml", "a.html", "a.css", "a.md", "a.sh",
             "a.c", "a.cpp", "a.go", "a.rs", "a.ts", "a.yaml", "a.toml", "a.sql", "Dockerfile", "a.rb",
             "build.gradle", "a.groovy", "a.php", "a.phtml", ".gitignore", ".dockerignore",
+            "Makefile", "rules.mk", "Gemfile",
             ".bashrc", ".env", "setup.ini",
         )
         for (n in names) {

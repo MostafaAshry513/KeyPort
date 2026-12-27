@@ -76,6 +76,9 @@ object Syntax {
         // use. It embeds the scopes this tree already ships (text.html.basic, source.css, source.js, source.json,
         // source.sql, text.xml), so nothing here is an unresolved include.
         "php" to "source.php", "phtml" to "source.php",
+        // A MAKEFILE HAS NO EXTENSION, so its names live in ConfigNames; .mk and .make are the extensions a project gives
+        // an included fragment of one, and they resolve to the same grammar the names do.
+        "mk" to "source.makefile", "make" to "source.makefile",
         "sh" to "source.shell", "bash" to "source.shell", "zsh" to "source.shell",
     )
 
@@ -226,6 +229,7 @@ object Syntax {
         "source.groovy" -> "Groovy"
         "source.php" -> "PHP"
         "source.ignore" -> "Ignore file"
+        "source.makefile" -> "Makefile"
         else -> extOf(fileName).let { if (it.isEmpty()) "Plain text" else "Plain text, no grammar for .$it" }
     }
 

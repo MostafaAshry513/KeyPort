@@ -78,6 +78,16 @@ object SymbolOutline {
     )
 
     /**
+     * A MAKEFILE IS NAVIGATED BY ITS TARGETS. `build: clean` is the name a reader jumps to, and the lines around it -
+     * variable assignments, `.PHONY`, comments - are not symbols. The lookahead keeps `VAR = value` out: an assignment
+     * with a colon in it (`PATH := $(PATH):/opt/bin`) is a variable, not a target, and the grammar's own scope is what
+     * says the file is a Makefile in the first place.
+     */
+    private val make = listOf(
+        Rule("target", Regex("^([A-Za-z0-9_][A-Za-z0-9_.\\-/]*)\\s*:(?!=)")),
+    )
+
+    /**
      * PHP, for the same reason. Its `#` is NOT a comment here: `#[Attribute]` is PHP 8 code that starts a line, and
      * skipping those lines the way the shell's `#` is skipped would hide the class under an attribute. `function &name`
      * is a function returning by reference and the name is still the name, and a namespace is a symbol because it is
@@ -109,6 +119,11 @@ object SymbolOutline {
                 "source.shell" -> "shell"
                 "source.json" -> "json"
                 "source.toml" -> "ini"
+                // A NAME RULE CAN ANSWER A SCOPE THIS WHEN DOES NOT LIST, AND THEN THE OUTLINE IS EMPTY WHILE THE FILE IS
+                // COLOURED - the state the extension switch below was written to end. Every scope ConfigNames can answer
+                // has to be here: a Makefile is navigated by its targets, and a Gemfile or a Rakefile is Ruby.
+                "source.makefile" -> "make"
+                "source.ruby" -> "ruby"
                 else -> null
             }
         }
@@ -131,6 +146,7 @@ object SymbolOutline {
             "json", "jsonc" -> "json"
             "groovy", "gradle", "gvy" -> "groovy"
             "php", "phtml" -> "php"
+            "makefile", "gnumakefile", "mk", "make" -> "make"
             "css" -> "css"
             "html", "htm" -> "html"
             "xml", "svg" -> "xml"
@@ -154,6 +170,7 @@ object SymbolOutline {
             "json" -> json(lines)
             "groovy" -> generic(lines, groovy, "groovy", maxSymbols)
             "php" -> generic(lines, php, "php", maxSymbols)
+            "make" -> generic(lines, make, "make", maxSymbols)
             "css" -> css(lines)
             "html", "xml" -> markup(lines)
             else -> generic(lines, when (lang) {
@@ -168,7 +185,8 @@ object SymbolOutline {
         val out = ArrayList<Symbol>()
         var inBlock = false
         // RUBY'S # IS A COMMENT LIKE THE SHELL'S: without this a commented-out `# def old_helper` became a symbol
-        val hashComments = lang == "shell" || lang == "docker" || lang == "ruby"
+        // A MAKEFILE'S # IS A COMMENT TOO, and a commented-out target is not a symbol the reader can jump to.
+        val hashComments = lang == "shell" || lang == "docker" || lang == "ruby" || lang == "make"
         // =begin ... =end is Ruby's other comment, and the only one that is not a line prefix
         val rubyDoc = lang == "ruby"
         val sqlc = lang == "sql"

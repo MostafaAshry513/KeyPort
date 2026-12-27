@@ -21,6 +21,19 @@ class SyntaxConfigNameTest {
         }
     }
 
+    @Test fun makefilesAndTheRubyNoScriptFamilyAreNamedNotExtended() {
+        // None of these has an extension, so ConfigNames is the only table that can recognise them. A Makefile was grey
+        // with a dead Ctrl+/; the Ruby files take a grammar the tree already ships, so their names were the whole gap.
+        for (n in listOf("Makefile", "makefile", "GNUmakefile")) {
+            assertEquals("$n is a Makefile", "source.makefile", Syntax.scopeFor(n))
+        }
+        for (n in listOf("Gemfile", "Rakefile", "Podfile", "Vagrantfile", "Brewfile", "Guardfile", "Capfile", "Fastfile", "Appraisals")) {
+            assertEquals("$n is Ruby by convention", "source.ruby", Syntax.scopeFor(n))
+        }
+        assertEquals("case does not matter", "source.makefile", Syntax.scopeFor("MAKEFILE"))
+        assertEquals("case does not matter here either", "source.ruby", Syntax.scopeFor("gemfile"))
+    }
+
     @Test fun ignoreFilesAreNamedNotExtended() {
         // A .gitignore has no extension, so this is the only table that can recognise it. It was null here before the
         // ignore grammar was vendored, and the file was grey with a dead Ctrl+/ while the same window listed the very
