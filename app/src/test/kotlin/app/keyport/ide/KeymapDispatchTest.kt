@@ -48,6 +48,7 @@ class KeymapDispatchTest {
         "+" -> listOf("KEYCODE_PLUS", "KEYCODE_EQUALS", "KEYCODE_NUMPAD_ADD")
         "-" -> listOf("KEYCODE_MINUS", "KEYCODE_NUMPAD_SUBTRACT")
         "," -> listOf("KEYCODE_COMMA")
+        "." -> listOf("KEYCODE_PERIOD")
         "/" -> listOf("KEYCODE_SLASH")
         "`" -> listOf("KEYCODE_GRAVE")
         "\\" -> listOf("KEYCODE_BACKSLASH")
