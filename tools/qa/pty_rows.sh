@@ -59,7 +59,11 @@ hwkeyboard() { # -> the running AVD's hw.keyboard (yes|no|absent), or why it can
     # refuses, and that sentence is what the row's NO-SIGNAL carries instead of a keyboard it guessed at.
     local cfgs=("$HOME"/.android/avd/*.avd/config.ini)
     [ -e "${cfgs[0]}" ] || { echo "unreadable"; return; }
-    f=$(pick_one "the AVD config on this box" "${cfgs[@]}" 2>&1) || { echo "unreadable: $f"; return; }
+    f=$(pick_one "the AVD config on this box" "${cfgs[@]}" 2>&1) || { _prc=$?
+      # A REFUSAL IS NOT AN UNREADABLE BOX. 3 means two AVDs were found and this reader will not choose between them - the
+      # row says so with the sentence that names both, instead of reporting a box it could not read.
+      [ "$_prc" = 3 ] && { echo "refused: $f"; return; }
+      echo "unreadable: $f"; return; }
   fi
   [ -n "$f" ] && [ -f "$f" ] || { echo "unreadable"; return; }
   # A TOLERANT KEY, because the line's spelling is not ours to choose: avdmanager writes "hw.keyboard = no" with spaces around

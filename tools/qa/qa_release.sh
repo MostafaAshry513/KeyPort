@@ -12,7 +12,19 @@ if [ $# -le 3 ] && [ ! -f "$OLD" ] && [ -f apk-old/app-debug.apk ]; then OUT=${2
 . "$(dirname "$0")/lib/pick.inc.sh"
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 if [ -z "$REL" ]; then
-  REL=$(pick_one "apk-rel/*.apk" $(ls -1 apk-rel/*.apk 2>/dev/null)) || { _rc=$?; [ "$_rc" = 2 ] && exit 2; REL=; }
+  # THREE ANSWERS, THREE HANDLERS: 3 is a refusal and stops the run, 1 is "no artifact" and leaves REL empty for the rows
+  # that say so, and "nobody could look" is decided HERE, before the list is handed over - a missing apk-rel/ is no
+  # artifact, while a directory that exists and still lists nothing is a read that failed. The old line swallowed ls's
+  # error and the two arrived as the same empty list.
+  if [ -d apk-rel ]; then
+    _rel_list=$(ls -1 apk-rel/*.apk 2>/dev/null)
+    if [ -z "$_rel_list" ] && [ "$(ls -1 apk-rel 2>/dev/null | wc -l)" -gt 0 ]; then
+      echo "qa_release: apk-rel/ holds entries and none of them is an .apk this run can read, so which APK to measure is not a reading" >&2; exit 2
+    fi
+  else _rel_list=; fi
+  REL=$(pick_one "apk-rel/*.apk" $_rel_list) || { _rc=$?
+    [ "$_rc" = 3 ] && { echo "qa_release: refusing to choose between the APKs in apk-rel/ - see the sentence above" >&2; exit 2; }
+    REL=; }
 fi
 HERE=$(cd "$(dirname "$0")" && pwd); mkdir -p "$OUT"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger

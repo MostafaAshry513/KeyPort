@@ -22,7 +22,8 @@ WHAT IS OUT OF IT, AND WHY
 WHAT IT CHECKS
   A listing call followed by [0] in python, and a listing piped into head -1 or tail -1 in shell. Each site is a finding
   unless a refusal sits next to it (a count compared with 1 or 2, or the word refuse), or the site is on the baseline.
-  The refusal has to name what it saw: pick_one in lib/pick.inc.sh prints every candidate and returns 2, and the three
+  The refusal has to name what it saw: pick_one in lib/pick.inc.sh prints every candidate and returns 3 (2 is reserved for
+  a list that could not be read), and the three
   sites fixed with this check say in their own evidence which files they were choosing between.
   The baseline reds BOTH ways: a site that is not listed, and a listed site that no longer exists.
 

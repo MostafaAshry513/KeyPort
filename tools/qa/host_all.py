@@ -291,6 +291,10 @@ CHECKS = [
     # partial delivery that must not be doubled, foreign text it must not type into, and a reading still moving between the
     # two reads of a pass.
     ('typing helper self-test', bash('bash tools/qa/type_verified_selftest.sh'), {}),
+    # THE THREE ANSWERS OF pick_one. A refusal shared its code with "the list could not be read", so a row that found two
+    # APKs and a row whose listing failed arrived as the same number. The refusing case is the two-candidate call and the
+    # SABOTAGE arm puts the old shared code back, which must make the self-test fail.
+    ('pick one self-test', bash('bash tools/qa/lib/pick_selftest.sh\nSABOTAGE=1 bash tools/qa/lib/pick_selftest.sh >/dev/null 2>&1 && exit 1 || true'), {}),
     # THE WELCOME GUARD'S THIRD ANSWER. welcome_marker used to return 1 both for "no Welcome tab" and for "the dump was
     # never written", and r12's WELCOME-TAB turned the second into a PASS. The refusing case is the unread dump, and the
     # SABOTAGE arm proves it can go red: with SABOTAGE=1 the guard answers 1 again and the self-test must fail.
