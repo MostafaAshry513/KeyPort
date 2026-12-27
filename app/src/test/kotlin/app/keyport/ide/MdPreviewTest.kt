@@ -319,6 +319,16 @@ object MdPreviewTest {
             println("  model of 330 KB: ${items.size} items, ${mb} MB")
         }
 
+        // CodeBlock.fenced IS THE ONE FIELD WITH NOTHING TO DRAW. A fenced block and an indented one are the same thing
+        // to a reader - the flag says how the author wrote it, not what it looks like - so the two flatten to the same
+        // item, and this case records that so the next person does not go looking for a difference to implement.
+        check("a fenced block and an indented one flatten to the same item",
+            MdFlatten.display(Markdown.parse("```\nx\n```")) == MdFlatten.display(Markdown.parse("    x"))) {
+            "fenced=${MdFlatten.display(Markdown.parse("```\nx\n```"))} indented=${MdFlatten.display(Markdown.parse("    x"))}" }
+        check("and neither carries a language, because neither named one",
+            MdFlatten.display(Markdown.parse("```\nx\n```")).filterIsInstance<MdItem.Code>().firstOrNull()?.language == null &&
+                MdFlatten.display(Markdown.parse("    x")).filterIsInstance<MdItem.Code>().firstOrNull()?.language == null)
+
         // a loose list keeps the room its author put between the items, a tight one stays compact
         fun bullets(s: String) = MdFlatten.display(Markdown.parse(s)).filterIsInstance<MdItem.Bullet>()
         check("a tight list marks its items tight",
