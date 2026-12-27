@@ -111,15 +111,16 @@ cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 palcmd(){ cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
 dup_ok() { # before after undo -> 1 | nodup | noundo
   local b="$1" a="$2" u="$3" nb na
-  nb=$(printf '%s' "$b" | grep -o 'alpha' | wc -l | tr -d ' ')
-  na=$(printf '%s' "$a" | grep -o 'alpha' | wc -l | tr -d ' ')
+  alpha_count() { local s=$1 n=0; while :; do case "$s" in *alpha*) n=$((n + 1)); s=${s#*alpha} ;; *) break ;; esac; done; echo "$n"; }
+  nb=$(alpha_count "$b")
+  na=$(alpha_count "$a")
   [ "$na" -eq $((nb + 1)) ] || { echo nodup; return; }
-  printf '%s' "$a" | grep -q 'alphaalpha' || { echo nodup; return; }
+  case "$a" in *alphaalpha*) : ;; *) echo nodup; return ;; esac
   [ "$u" = "$b" ] || { echo noundo; return; }
   echo 1
 }
 fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "alpha beta alpha"
-adb shell input keycombination $CTRL 122; sleep 1; ctrl d; sleep 1; texts s76a >/dev/null
+adb shell input keycombination $CTRL ${K[home]}; sleep 1; ctrl d; sleep 1; texts s76a >/dev/null
 BEFORE=$(grep -o 'text="[^"]*alpha[^"]*"' "$OUT/s76a.xml" | head -1 | sed 's/^text="//;s/"$//')
 palcmd 'Edit: Duplicate Selection'; sleep 1; texts s76b >/dev/null; shot 76-dup
 AFTER=$(grep -o 'text="[^"]*alpha[^"]*"' "$OUT/s76b.xml" | head -1 | sed 's/^text="//;s/"$//')
