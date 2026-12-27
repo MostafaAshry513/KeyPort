@@ -130,9 +130,66 @@
         },
         {
             "name": "Markup Headings",
-            "scope": "markup.heading",
+            "scope": "markup.heading, heading.1.markdown, heading.2.markdown, heading.3.markdown, heading.4.markdown, heading.5.markdown, heading.6.markdown, entity.name.section.markdown",
             "settings": {
                 "foreground": "#CC8242"
+            }
+        },
+        {
+            "name": "Markup Emphasis",
+            "scope": "markup.bold.markdown",
+            "settings": {
+                "fontStyle": "bold"
+            }
+        },
+        {
+            "name": "Markup Italic",
+            "scope": "markup.italic.markdown",
+            "settings": {
+                "fontStyle": "italic"
+            }
+        },
+        {
+            "name": "Markup Inline Code",
+            "scope": "markup.inline.raw.string.markdown, markup.raw.block.markdown",
+            "settings": {
+                "foreground": "#6A8759"
+            }
+        },
+        {
+            "name": "Markup Fenced Code",
+            "scope": "markup.fenced_code.block.markdown, fenced_code.block.language",
+            "settings": {
+                "foreground": "#707070"
+            }
+        },
+        {
+            "name": "Markup Lists",
+            "scope": "markup.list.numbered.markdown, markup.list.unnumbered.markdown",
+            "settings": {
+                "foreground": "#CC8242"
+            }
+        },
+        {
+            "name": "Markup Quote",
+            "scope": "markup.quote.markdown",
+            "settings": {
+                "foreground": "#707070"
+            }
+        },
+        {
+            "name": "Markup Links",
+            "scope": "markup.underline.link.markdown, markup.underline.link.image.markdown",
+            "settings": {
+                "foreground": "#7A9EC2"
+            }
+        },
+        {
+            "name": "Markup Strikethrough",
+            "scope": "markup.strikethrough.markdown",
+            "settings": {
+                "foreground": "#707070",
+                "fontStyle": "strikethrough"
             }
         },
         {
