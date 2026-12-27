@@ -37,6 +37,16 @@ check 'a row already saying NO-SIGNAL is left alone'             "row A-NS | gre
 check 'a device path is not a citation'                          "row A-DEV | grep -q '| PASS | /sdcard/device.png |'"
 check 'a file written empty is not evidence'                     "row A-EMPTY | grep -q 'which this run wrote empty'"
 check 'the sweep says how many rows it rewrote'                  "case \"\$out\" in *'2 row(s) rewritten'*) : ;; *) false ;; esac"
+# THE POPULATION IS THE ONE NUMBER THAT CAN BE ZERO AND STILL LOOK LIKE A MEASUREMENT, SO IT IS CHECKED, NOT PRINTED.
+# This self-test sources the rule from the repository root, which is the one working directory where the old
+# `dirname/../..` looked right; the case that catches the wrong root is the one that runs it from somewhere else.
+check 'the sweep finds the tree it is in'                        "case \"\$out\" in *' 0 script(s) under tools/qa'*) false ;; *'script(s) under tools/qa'*) : ;; *) false ;; esac"
+# THE ROOT THIS SELF-TEST STARTED IN, TAKEN BEFORE ANY cd, BECAUSE THE PATH HAS TO BE ABSOLUTE ON THE OTHER SIDE.
+root_here=$PWD
+out_elsewhere=$(cd "$tmp" && OUT="$tmp/out" bash -c ". $root_here/tools/qa/lib/row_evidence_sweep.inc.sh; row_evidence_sweep" 2>&1)
+check 'and it finds it from a working directory that is not the root' "case \"\$out_elsewhere\" in *' 0 script(s) under tools/qa'*) false ;; *'script(s) under tools/qa'*) : ;; *) false ;; esac"
+out_noroot=$(python3 tools/qa/row_evidence_sweep.py --results "$tmp/out/results.md" --out "$tmp/out" --repo-root "$tmp" 2>&1); noroot_rc=$?
+check 'a root with no tools/qa is refused, not counted as zero'   "case \"\$out_noroot\" in *'NOT RUN'*'no tools/qa'*) : ;; *) false ;; esac && [ \"\$noroot_rc\" = 2 ]"
 
 echo "row evidence sweep selftest: $pass passed, $fail failed"
 [ "$fail" = 0 ]
