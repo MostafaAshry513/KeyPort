@@ -2,6 +2,7 @@ package app.keyport.ide
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -97,6 +98,35 @@ class KeymapTest {
         val terminal = Binding(KeySeq.parse("ctrl+j")!!, "edit.joinLines", whenCtx = "terminalFocus")
         assertTrue("editorFocus and terminalFocus never hold at once, so one chord in both is not a collision",
             Keymap.findConflicts(listOf(editor, terminal)).isEmpty())
+    }
+
+    /**
+     * THE TERMINAL ANSWERS SEVENTEEN CHORDS AND KEEPS THE SIX A SHELL READS.
+     *
+     * Measured before this landed: of the 69 single-chord defaults, 42 never reached the app while the terminal had the
+     * focus - 19 of them need a caret and belong on that side of the line, and 23 need none. Six of those 23 are keys a
+     * shell reads (Ctrl+S is XOFF, Ctrl+O operate-and-get-next, Ctrl+N next-history, Ctrl+W kill-word, Ctrl+G abort,
+     * Ctrl+B backward-char) and stay with the shell; the other seventeen were dead keys: their branches exist and sit
+     * after the terminal takes the key, so the PTY consumed the chord and the command never ran.
+     *
+     * This asserts the routing decision itself - what ChordScope.surface answers with the terminal focused - for both
+     * halves, so an entry that is dropped reds here and an entry that is added for a shell key reds here too.
+     */
+    @Test fun theTerminalAnswersSeventeenChordsAndKeepsTheSixShellKeys() {
+        val answered = listOf(
+            "ctrl+shift+s" to "file.saveAs", "ctrl+tab" to "tab.next", "ctrl+shift+tab" to "tab.prev",
+            "alt+z" to "view.toggleWrap", "ctrl++" to "view.zoomIn", "ctrl+-" to "view.zoomOut",
+            "ctrl+shift+y" to "lsp.typeDefinition", "ctrl+." to "lsp.quickfix", "ctrl+shift+o" to "file.openFolder",
+            "ctrl+e" to "palette.recent", "ctrl+shift+h" to "search.replaceInFiles", "ctrl+alt+w" to "file.closeOthers",
+            "ctrl+alt+s" to "file.saveAll", "alt+h" to "lsp.hover", "alt+o" to "go.outline", "alt+e" to "remote.tree",
+            "ctrl+shift+r" to "remote.browse",
+        )
+        for ((chord, cmd) in answered) {
+            assertEquals("$chord must reach $cmd with the terminal focused", cmd, ChordScope.surface(true, chord))
+        }
+        for (chord in listOf("ctrl+s", "ctrl+o", "ctrl+n", "ctrl+w", "ctrl+g", "ctrl+b")) {
+            assertNull("$chord is a key a shell reads and must stay with the shell", ChordScope.surface(true, chord))
+        }
     }
 
     /** Every shortcut must also be reachable on screen: these default chords need a menu/palette entry showing them. */

@@ -434,6 +434,19 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
         val SURFACE_SCOPED: Set<String> = setOf(
             "palette.files", "palette.commands", "git.status", "view.explorerTree", "settings.open",
             "run.start", "debug.start", "debug.toggleBreakpoint", "debug.step", "debug.return",
+            // THE SEVENTEEN CHORDS THE SHELL WAS SWALLOWING. Measured on this tree: of the 69 single-chord defaults,
+            // 42 never reached the app while the terminal had the focus - 19 of them need a caret and belong on that
+            // side of the line, and 23 need none. Six of the 23 are keys a shell reads, and they stay with the shell:
+            // Ctrl+S is XOFF, which freezes terminal output - a user pressing it wants to save, not to freeze, but a
+            // shell that never sees it cannot be stopped from a chord either, and the honest thing is to leave the key
+            // where the shell put it rather than to make Ctrl+S mean two things depending on the pane; Ctrl+O is
+            // operate-and-get-next, Ctrl+N next-history, Ctrl+W kill-word, Ctrl+G abort and Ctrl+B backward-char.
+            // The other seventeen have no meaning to a shell and every one of them was a dead key in the terminal:
+            // their branches exist (each names the command's own action) and sit after the terminal takes the key, so
+            // until this set named them the chord was consumed by the PTY and the command never ran.
+            "file.saveAs", "tab.next", "tab.prev", "view.toggleWrap", "view.zoomIn", "view.zoomOut",
+            "lsp.typeDefinition", "lsp.quickfix", "file.openFolder", "palette.recent", "search.replaceInFiles",
+            "file.closeOthers", "file.saveAll", "lsp.hover", "go.outline", "remote.tree", "remote.browse",
         )
 
         val EDITOR_SCOPED: Set<String> = setOf(
