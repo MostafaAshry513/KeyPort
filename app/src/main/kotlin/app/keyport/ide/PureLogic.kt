@@ -248,6 +248,34 @@ object RefFiles {
     fun count(fileKeys: List<String>): Int = fileKeys.toSet().size
 }
 
+/**
+ * THE ORDER THE REFERENCES LIST IS DRAWN IN: the declaration first, then every other site by file, line and column.
+ *
+ * WHY THE DECLARATION IS NOT "THE FIRST FILE ALPHABETICALLY". The list was sorted by uri, which is a stable order and the
+ * wrong one to read: with the definition in lib.py and the import and calls in app.py it drew app.py:1:17 above
+ * lib.py:1:5. Measured on the box, on 3de8c648. A reader scans the declaration first, so the declaration is moved to the
+ * front and everything else keeps the file/line/column order that makes two runs comparable line by line.
+ *
+ * THE CALLER DECIDES WHAT THE DECLARATION IS, and says so per site, because the rule here must not guess: a references
+ * answer carries the declaration among its sites without marking it, so the position the server answered for
+ * textDocument/definition is what the caller compares against. When there is no such answer every flag is false and this
+ * degrades to the plain file/line/column order instead of inventing a declaration.
+ *
+ * INDICES, NOT LOCATIONS, so the rule is testable without a server, a document or an Android type: the four lists describe
+ * one answer in the order it arrived, and what comes back is the order to draw.
+ */
+object RefOrder {
+    fun order(isDeclaration: List<Boolean>, files: List<String>, lines: List<Int>, cols: List<Int>): List<Int> {
+        require(files.size == lines.size && lines.size == cols.size && cols.size == isDeclaration.size) {
+            "four lists describe one answer: flags=" + isDeclaration.size + " files=" + files.size +
+                " lines=" + lines.size + " cols=" + cols.size
+        }
+        return files.indices.sortedWith(
+            compareBy({ if (isDeclaration[it]) 0 else 1 }, { files[it] }, { lines[it] }, { cols[it] })
+        )
+    }
+}
+
 object LspFreshness {
     fun behind(published: Int?, sent: Int?): Boolean =
         published != null && sent != null && published < sent

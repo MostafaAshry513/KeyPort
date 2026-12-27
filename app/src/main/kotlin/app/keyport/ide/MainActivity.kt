@@ -5827,6 +5827,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
 
     private fun lspReferences() = lspPython("refs") { _, f, uri, l, c, text, _ ->
         val locs = kotlinx.coroutines.runBlocking { f.references(uri, l, c) }
+        // THE DECLARATION IS ASKED FOR SEPARATELY. A references answer carries the declaration among its sites and does
+        // not say which one it is, so "the definition comes first" cannot be read off the answer alone. This is the same
+        // request F12 makes on the same position, so a server that answers one answers the other.
+        val declLocs = kotlinx.coroutines.runBlocking { f.definition(uri, l, c) }
         val lines = text.split("\n")
         runOnUiThread {
             // A REFERENCE IN ANOTHER FILE IS STILL A REFERENCE. This list dropped every location whose uri was not the open
@@ -5834,9 +5838,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             // IDE is asked for most often. Other files are now listed with their own name and open at the line on Enter; the
             // same-file rows keep the line text they always had, because that is what a reader scans first. The count in the
             // app's own line names the files as well as the locations, so a row can read both without a screenshot.
-            // DOCUMENT ORDER. The server answers in its own order, which for jedi is not the order a reader scans, so the list
-            // is sorted by file, line and column before it is shown: the same references in a stable order, which is also what
-            // makes two runs comparable line by line instead of by set.
+            // A STABLE BASE ORDER. The server answers in its own order, which for jedi is not the order a reader scans, so the
+            // list is first sorted by uri, line and column: the same references in a stable order, which is also what makes two
+            // runs comparable line by line instead of by set. The declaration is moved to the front below.
             val sorted = locs.sortedWith(compareBy({ it.uri }, { it.range.start.line }, { it.range.start.character }))
             // WHERE EACH LOCATION ACTUALLY IS: a staged copy is resolved to the document that owns it before any row is
             // built, so the file count counts that document once instead of counting the copy beside it.
@@ -5851,40 +5855,62 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             // name for the file, and the dedupe, the split and the file count all use it.
             val resolved = sorted.map { resolveRef(it) }
                 .distinctBy { fileKey(it.uri) + "|" + it.range.start.line + "|" + it.range.start.character }
+            // THE DECLARATION FIRST, THEN EVERY OTHER SITE BY FILE, LINE AND COLUMN. Sorting by uri alone put the import in
+            // app.py above the definition in lib.py: a correct order for a file listing and the wrong one for a reader, who
+            // scans the declaration first. Measured on the box on 3de8c648 - the list drew app.py:1:17 before lib.py:1:5.
+            // A site is the declaration when it is where textDocument/definition answered for this same position; when the
+            // server answers no definition the rule degrades to file, line and column rather than inventing one.
+            val declKeys = declLocs.map {
+                val r = resolveRef(it)
+                fileKey(r.uri) + "|" + r.range.start.line + "|" + r.range.start.character
+            }.toSet()
+            val ordered = RefOrder.order(
+                resolved.map { (fileKey(it.uri) + "|" + it.range.start.line + "|" + it.range.start.character) in declKeys },
+                resolved.map { fileKey(it.uri) },
+                resolved.map { it.range.start.line },
+                resolved.map { it.range.start.character }
+            ).map { resolved[it] }
             // THE OPEN DOCUMENT IS RESOLVED TOO. The uri this command asked with is the one the server was handed - for a
             // local document that is the staged path - while every resolved location now carries the document's own uri, so
             // comparing a location against the raw request uri would put the whole file in the "other files" list.
             val selfKey = fileKey(docOwningLocation(uri)?.uri?.toString() ?: uri)
-            val here = resolved.filter { fileKey(it.uri) == selfKey }
-            val there = resolved.filter { fileKey(it.uri) != selfKey }
+            val there = ordered.filter { fileKey(it.uri) != selfKey }
             // THE COUNT IS THE FILES THE ANSWER NAMES, NOT "THE OPEN DOCUMENT PLUS THE OTHERS": a name used only in
             // another file answered one location in two files, because the open document was counted without having a
             // site. RefFiles holds the rule and a JVM test holds the rule.
-            val files = RefFiles.count(resolved.map { fileKey(it.uri) })
-            val copies = resolved.count { it.serverCopy }
+            val files = RefFiles.count(ordered.map { fileKey(it.uri) })
+            val copies = ordered.count { it.serverCopy }
             // EVERY ROW NAMES ITS FILE, THE OPEN DOCUMENT INCLUDED. This list used to print a bare "line:column" for a
             // location inside the document being searched and a file name only for the others, so four references in two
             // files read as four anonymous lines. RefRows.label is the rule, and a JVM test holds it.
             val selfName = docOwningLocation(uri)?.name ?: uri.substringAfterLast('/')
-            val rows = here.map { loc ->
-                PRow(RefRows.label(selfName, loc.range.start.line + 1, loc.range.start.character + 1) +
-                    "  " + (lines.getOrNull(loc.range.start.line)?.trim()?.take(70) ?: "")) { jumpTo(loc.range) }
-            } + there.map { loc ->
-                // openAt takes a ONE-BASED line and subtracts one itself (MainActivity.kt:6771), while an LSP range is
-                // zero-based, so the line is converted here: passing the raw range line would land every jump one line high.
-                PRow(RefRows.label(loc.uri.substringAfterLast('/'), loc.range.start.line + 1, loc.range.start.character + 1,
-                    loc.serverCopy)) {
-                    // A COPY NO TAB OWNS IS NOT OPENED: an edit there is discarded by the next sync, so the row says where
-                    // the location is instead - the same rule as a location with no tab at all.
-                    if (loc.serverCopy) say("lsp.refcopy", "That reference is in a language-server copy no open tab owns; it was not opened")
-                    else openAt(Uri.parse(loc.uri), loc.range.start.line + 1)
+            // ONE SEQUENCE, NOT TWO CONCATENATED ONES. The rows used to be built as "the open document's rows, then the
+            // others", which put every other file after the open one - so a definition in lib.py was always drawn below a
+            // call in app.py, whatever the sort above said. The label and the Enter behaviour still differ by file; the
+            // ORDER is now the ordered answer's own, and that is what makes the declaration reach the top of the list.
+            val rows = ordered.map { loc ->
+                if (fileKey(loc.uri) == selfKey) {
+                    PRow(RefRows.label(selfName, loc.range.start.line + 1, loc.range.start.character + 1) +
+                        "  " + (lines.getOrNull(loc.range.start.line)?.trim()?.take(70) ?: "")) { jumpTo(loc.range) }
+                } else {
+                    // openAt takes a ONE-BASED line and subtracts one itself (MainActivity.kt:6771), while an LSP range is
+                    // zero-based, so the line is converted here: passing the raw range line would land every jump one line high.
+                    PRow(RefRows.label(loc.uri.substringAfterLast('/'), loc.range.start.line + 1, loc.range.start.character + 1,
+                        loc.serverCopy)) {
+                        // A COPY NO TAB OWNS IS NOT OPENED: an edit there is discarded by the next sync, so the row says where
+                        // the location is instead - the same rule as a location with no tab at all.
+                        if (loc.serverCopy) say("lsp.refcopy", "That reference is in a language-server copy no open tab owns; it was not opened")
+                        else openAt(Uri.parse(loc.uri), loc.range.start.line + 1)
+                    }
                 }
             }
             // EVERY RESOLVED SITE, SAID OUT LOUD. The answer line carries three numbers and no names, so a count that
             // looks wrong can only be guessed at from outside. This carries the uri and position behind each number,
             // under the same gate, on the same tag - so the next measurement can name the files instead of inferring them.
-            if (lspLogEnabled) resolved.forEachIndexed { i, loc ->
-                android.util.Log.i(LspOutcome.TAG, "refs-site " + (i + 1) + "/" + resolved.size +
+            // THE LINES ARE WRITTEN IN THE ORDER THE LIST DRAWS, so a row comparing the log to the screen compares the
+            // same sequence and not one order against another.
+            if (lspLogEnabled) ordered.forEachIndexed { i, loc ->
+                android.util.Log.i(LspOutcome.TAG, "refs-site " + (i + 1) + "/" + ordered.size +
                     " uri=" + loc.uri + " line=" + (loc.range.start.line + 1) + " col=" + (loc.range.start.character + 1) +
                     (if (loc.serverCopy) " copy=1" else "") + (if (fileKey(loc.uri) == selfKey) " self=1" else ""))
             }
