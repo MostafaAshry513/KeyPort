@@ -761,6 +761,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("View: Toggle Word Wrap", "Alt+Z") { toggleWrap() },
         Cmd("View: Zoom In", "Ctrl+=") { zoom(2f) },
         Cmd("View: Zoom Out", "Ctrl+-") { zoom(-2f) },
+        Cmd("View: Reset Zoom", "") { resetZoom() },
         Cmd("Edit: Undo", "Ctrl+Z") { editor?.undo() },
         Cmd("Edit: Redo", "Ctrl+Shift+Z") { editor?.redo() },
         Cmd("Edit: Cut", "Ctrl+X") { cutLineOrSelection() },
@@ -855,7 +856,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "view.gitPanel" to { showSidePanel(SidePanel.GIT) }, "view.runPanel" to { showSidePanel(SidePanel.RUN) },
         "view.devicesPanel" to { showSidePanel(SidePanel.DEVICES) },
         "view.togglePanel" to { togglePanel() }, "view.toggleWrap" to { toggleWrap() },
-        "view.zoomIn" to { zoom(2f) }, "view.zoomOut" to { zoom(-2f) }, "view.cycleTheme" to { cycleTheme() },
+        "view.zoomIn" to { zoom(2f) }, "view.zoomOut" to { zoom(-2f) }, "view.zoomReset" to { resetZoom() }, "view.cycleTheme" to { cycleTheme() },
         "view.split" to { toggleSplit() }, "view.focusLeft" to { focusPane(false) }, "view.focusRight" to { focusPane(true) },
         "view.menuBar" to { openMenuBar() }, "view.nextPart" to { focusNextPart(1) }, "view.prevPart" to { focusNextPart(-1) },
         "view.explorerTree" to { focusTree() },
@@ -4646,6 +4647,17 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         listOf(ed1, ed2).forEach { it?.setTextSize(fontSize) }   // both split panes
         terms.forEach { it.setTextSize(LocalShell.sizeSp(fontSize)) }   // and every terminal: the size setting is the app's, not the editor's
         prefs.edit().putFloat("font", fontSize).apply()
+    }
+
+    /**
+     * View: Reset Zoom - zoom in/out persist, so on a phone a reader who enlarged a file had no way back to the
+     * normal size except pressing Zoom Out until the cap. Reset goes through the SAME [zoom] path with the delta to
+     * the Settings default (not an assignment of its own), so both split editors, every terminal, the state and the
+     * saved `font` pref agree exactly as after a Zoom In, and the status toast names the size.
+     */
+    private fun resetZoom() {
+        zoom(Settings().fontSize - fontSize)
+        toast("Zoom reset to ${fontSize.toInt()} sp")
     }
 
     private fun toggleWrap() {
