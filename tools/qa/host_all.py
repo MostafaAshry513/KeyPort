@@ -36,6 +36,9 @@ def bash(cmd):
 # HOW MANY SLICES THE HELPER WALK IS CUT INTO. It is a constant because the rows are generated from it, so the name of a
 # shard and the slice it runs cannot drift apart, and the number is changed in one place with its measurement.
 HELPER_SHARDS = 26
+# How many slices the case walk is cut into. 166 subjects at 3.1 s each was 515 s as one subject; eight slices are about
+# 64 s each and fit a runner's wall with room for the subject that ran before them.
+CASE_SHARDS = 8
 
 # label, argv, options. expect_fail marks a check whose verdict is a non-zero exit (a sabotage run that must red).
 CHECKS = [
@@ -750,9 +753,18 @@ CHECKS = [
     ('every leg that takes the apk refuses a flag there', bash(
         'python3 tools/qa/apk_guard_check.py --self-test\n'
         'python3 tools/qa/apk_guard_check.py'), {}),
-    ('every self-test can fail', bash(
+    # EIGHT SLICES, BECAUSE ONE WAS 515 SECONDS. Measured on 2026-12-27: the whole case walk took 515s as a single
+    # subject, on a shard whose floor is about 18 minutes - 8.6 minutes of one job spent inside one subject, which is the
+    # largest remaining lever on the wall and the reason a red in it arrives late. The walk already takes --shard (the
+    # prepush cuts it in four for the same reason), so this is a distribution and not a code change: eight slices of
+    # about 21 subjects and 64 seconds each, spread across the four runners by the same label hash as every other
+    # subject. The slices are named 'every self-test can fail (shard k of 8)' and prepush excludes the family by prefix.
+] + [
+    ('every self-test can fail (shard %d of %d)' % (k + 1, CASE_SHARDS), bash(
         'python3 tools/qa/mutation_harness.py --self-test\n'
-        'python3 tools/qa/mutation_harness.py'), {}),
+        'python3 tools/qa/mutation_harness.py --shard %d/%d' % (k, CASE_SHARDS)), {})
+    for k in range(CASE_SHARDS)
+] + [
     # ONE crashed(), IN THE LIB. The gate members and the runner lost their copies in kp-170; forty-one other scripts
     # still carry one and are listed as debt. The check reds both ways, so the list can only shrink.
     # THE FRAMEWORK'S TIMEOUT LINE HAS TO NAME THE APP. anr_stallwatch.py has always attributed it; the monolith's

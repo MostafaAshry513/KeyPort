@@ -284,8 +284,10 @@ UNMEASURABLE_HERE = {
     # never be RECORDED, so it is re-run and re-killed forever. The gate's host job runs it, in full, with no wall.
     'row self-tests that need no device': 'measured at 92.6s in the pass that pushed 11609436 - longer than the command wall '
                                           'that runs this pass; the gate host job runs it',
+    # ONE ENTRY FOR THE WHOLE FAMILY: host_all cuts this walk into CASE_SHARDS subjects and the skip below matches the
+    # '(shard k of n)' suffix, so the count can change without this line going stale.
     'every self-test can fail': 'the sabotage walk takes about five minutes, longer than the command wall that runs this '
-                                'pass; the gate self-tests-can-fail job runs it',
+                                'pass; the gate host job runs it in slices',
     # THE SUBJECT THAT USED TO SIT HERE IS GONE, and its absence is the improvement: 'every gate member has passed once
     # on its own' needed GITHUB_REPOSITORY and a token because it read each entry's cited run over the network, so it was
     # named here as unmeasurable on a push box. The entry check now reads a committed cache bound to run ids and fetch
@@ -1297,7 +1299,12 @@ def summary(names=None, runner=None, path=None, wall=None):
     tree, pid = (tree_id(), pass_id()) if runner is None else ('self-test', 'self-test')
     STATE.update(tree=tree, total=len(names), done=0, red=[])
     if runner is None:
-        stale = sorted(set(UNMEASURABLE_HERE) - set(registry()))
+        # A FAMILY, NOT A NAME. The case walk is eight subjects now ('every self-test can fail (shard k of 8)'), and the
+        # exclusion is one entry with a prefix: listing eight names would be eight places to forget when the count
+        # changes, and the staleness check below would red on each of them the moment it did.
+        reg = set(registry())
+        stale = sorted(k for k in UNMEASURABLE_HERE
+                       if k not in reg and not any(r.startswith(k + ' (shard ') for r in reg))
         if stale:
             print('prepush: RED - %s is excluded from this pass by name and the registry no longer holds it, so the '
                   'exclusion excludes nothing' % ', '.join(stale))
@@ -1427,7 +1434,8 @@ def summary(names=None, runner=None, path=None, wall=None):
                       'subject run now would judge cases against an environment that is not there' % (tmpdir, exc),
                       flush=True)
                 return 2
-        if runner is None and n in UNMEASURABLE_HERE:
+        if runner is None and (n in UNMEASURABLE_HERE
+                               or any(n.startswith(k + ' (shard ') for k in UNMEASURABLE_HERE)):
             continue
         if n in done:
             print('SKIP  ' + n + '  (recorded green here at %s)' % done[n], flush=True)
