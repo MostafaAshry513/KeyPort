@@ -627,6 +627,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Markdown: Insert Link...", "") { insertMarkdownLink() },
         Cmd("Markdown: Insert Image...", "") { insertMarkdownImage() },
         Cmd("Markdown: Continue Task List", "") { continueTaskList() },
+        Cmd("Markdown: Wrap in Code Block", "") { wrapMarkdownCodeBlock() },
         Cmd("Markdown: Toggle Task Checkbox at Caret", "") { toggleTaskAtCaret() },
         Cmd("Markdown: Insert Table...", "") { insertMarkdownTable() },
         Cmd("Python: Go to Definition", "F12") { lspDefinition() },
@@ -905,7 +906,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "terminal.paste" to { pasteIntoTerminal() },
         "terminal.find" to { findInTerminal() },
         "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") }, "terminal.eof" to { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") }, "terminal.tab" to { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") }, "terminal.esc" to { if (term?.sendEsc() != true) say("terminal.esc", "No terminal to send Escape to") }, "terminal.up" to { terminalCursor('U') }, "terminal.down" to { terminalCursor('D') }, "terminal.left" to { terminalCursor('L') }, "terminal.right" to { terminalCursor('R') },
-        "markdown.preview" to { showPreview() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.nextTask" to { continueTaskList() }, "markdown.insertTable" to { insertMarkdownTable() },
+        "markdown.preview" to { showPreview() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.nextTask" to { continueTaskList() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.insertTable" to { insertMarkdownTable() },
     ) }
 
     private fun reloadKeymap() {
@@ -7053,6 +7054,31 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.setSelection(line + 1, marker.length)
         doc.dirty = true
         say("markdown.nextTask", "New task item")
+    }
+
+    /**
+     * Markdown: Wrap in Code Block - wrap the selection in a fenced block via [MdCodeBlock.wrap], or insert an empty
+     * fence with the caret on its middle line when there is no selection. One batch edit, doc marked dirty, and the
+     * status line says which of the two happened; a missing file/editor is refused.
+     */
+    private fun wrapMarkdownCodeBlock() {
+        val doc = docs.getOrNull(active) ?: run { say("markdown.codeBlock", "No file is open"); return }
+        val ed = editor ?: run { say("markdown.codeBlock", "No editor to insert into"); return }
+        val t = ed.text
+        val c = ed.cursor
+        val had = c.isSelected
+        val start = c.left
+        val end = if (had) c.right else c.left
+        val body = if (had) t.subSequence(start, end).toString() else ""
+        val block = MdCodeBlock.wrap(body)
+        t.beginBatchEdit()
+        t.replace(start, end, block)
+        t.endBatchEdit()
+        val rel = if (had) block.length else 4 // after the block, or after "```\n" in the empty fence
+        val p = t.indexer.getCharPosition(start + rel)
+        ed.setSelectionRegion(p.line, p.column, p.line, p.column)
+        doc.dirty = true
+        say("markdown.codeBlock", if (had) "Wrapped selection in a code fence" else "Inserted a code fence")
     }
 
     /**
