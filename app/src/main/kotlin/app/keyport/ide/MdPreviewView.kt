@@ -178,10 +178,18 @@ object MdPreviewView {
                 modifier = Modifier.placed(it).padding(top = 12.dp, bottom = 6.dp))
             is MdItem.Para -> Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp,
                 modifier = Modifier.placed(it).padding(vertical = 4.dp))
-            is MdItem.Code -> Text(it.code, color = Pal.text2, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
-                modifier = Modifier.fillMaxWidth().background(Pal.panel)
-                    .padding(horizontal = 8.dp)
-                    .padding(top = if (it.opensBlock) 8.dp else 0.dp, bottom = if (it.closesBlock) 8.dp else 0.dp))
+            is MdItem.Code -> Column(Modifier.fillMaxWidth().background(Pal.panel)) {
+                // THE LANGUAGE THE AUTHOR NAMED, on the block's first slice. A fenced block that said ```kotlin used to
+                // draw exactly like one that said nothing; the name was parsed and dropped on the way to the pane.
+                val lang = it.language
+                if (it.opensBlock && !lang.isNullOrBlank()) Text(lang, color = Pal.text2, fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace, modifier = Modifier.padding(start = 8.dp, top = 6.dp))
+                Text(it.code, color = Pal.text2, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(horizontal = 8.dp)
+                        .padding(top = if (it.opensBlock && lang.isNullOrBlank()) 8.dp else if (it.opensBlock) 2.dp else 0.dp,
+                            bottom = if (it.closesBlock) 8.dp else 0.dp))
+            }
             is MdItem.Checkbox -> Row(Modifier.placed(it).then(
                 // the box is the control, not the whole line: a tap on the text must still select it
                 if (onToggle != null && it.line >= 0) Modifier.clickable { onToggle(it.line, it.checked) } else Modifier

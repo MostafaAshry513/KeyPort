@@ -319,6 +319,26 @@ object MdPreviewTest {
             println("  model of 330 KB: ${items.size} items, ${mb} MB")
         }
 
+        // a fenced block keeps the language its author named, which the parser had and the preview never saw
+        fun codes(s: String) = MdFlatten.display(Markdown.parse(s)).filterIsInstance<MdItem.Code>()
+        check("a fenced block carries the language it was tagged with",
+            codes("```kotlin\nval x = 1\n```").firstOrNull()?.language == "kotlin") {
+            "got ${codes("```kotlin\nval x = 1\n```").firstOrNull()?.language}" }
+        check("a fence with no tag carries no language",
+            codes("```\nplain\n```").firstOrNull()?.language == null) {
+            "got ${codes("```\nplain\n```").firstOrNull()?.language}" }
+        check("an indented block carries no language either",
+            codes("    val x = 1").firstOrNull()?.language == null) {
+            "got ${codes("    val x = 1").firstOrNull()?.language}" }
+        check("every slice of a long fenced block carries it, so a split block does not lose its name",
+            codes("```python\n" + (1..80).joinToString("\n") { "line$it" } + "\n```").all { it.language == "python" }) {
+            "got ${codes("```python\n" + (1..80).joinToString("\n") { "line$it" } + "\n```").map { it.language }}" }
+        if (System.getenv("SABOTAGE") == "1") {
+            check("SABOTAGE: the pre-fix code item carried no language",
+                codes("```kotlin\nval x = 1\n```").firstOrNull()?.language == null) {
+                "got ${codes("```kotlin\nval x = 1\n```").firstOrNull()?.language}" }
+        }
+
         // table alignment, end to end from the parser's own spec to the row the pane is handed
         val aligned = tableRows("| l | c | r |\n|:---|:---:|---:|\n| 1 | 2 | 3 |")
         check("a table flattens to a header row and its body rows", aligned.size == 2) { "got ${aligned.size}" }

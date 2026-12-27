@@ -37,8 +37,20 @@ sealed class MdItem {
 
     data class Heading(val level: Int, val pieces: List<MdPiece>, override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
     data class Para(val pieces: List<MdPiece>, override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
-    /** A slice of a code block; long blocks are split so one item never holds thousands of lines. */
-    data class Code(val code: String, val opensBlock: Boolean, val closesBlock: Boolean, override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
+    /**
+     * A slice of a code block; long blocks are split so one item never holds thousands of lines.
+     *
+     * [language] is what the author wrote after the fence - the parser has kept it in MdBlock.CodeBlock.language all
+     * along and the preview never saw it, so a ```kotlin block drew exactly like a block that named nothing.
+     */
+    data class Code(
+        val code: String,
+        val opensBlock: Boolean,
+        val closesBlock: Boolean,
+        override val depth: Int = 0,
+        override val quote: Boolean = false,
+        val language: String? = null
+    ) : MdItem()
     data class Bullet(val marker: String, val pieces: List<MdPiece>, override val depth: Int, override val quote: Boolean = false) : MdItem()
 
     /**
@@ -146,11 +158,12 @@ object MdFlatten {
                             closesBlock = end == lines.size,
                             depth = depth,
                             quote = quote,
+                            language = b.language,
                         )
                     )
                     at = end
                 }
-                if (lines.isEmpty()) out.add(MdItem.Code("", true, true, depth, quote))
+                if (lines.isEmpty()) out.add(MdItem.Code("", true, true, depth, quote, b.language))
             }
             is MdBlock.BlockQuote -> walk(b.blocks, depth + 1, true, out, docPath)
             is MdBlock.ListBlock -> b.items.forEachIndexed { i, item ->
