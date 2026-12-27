@@ -22,7 +22,10 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = HERE
-DEF_RE = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)\(\)', re.M)
+# A DEFINITION CAN BE INDENTED. exit_chain_selftest.sh defines restorewm() inside a case arm four spaces in, and a pattern
+# anchored at column 0 called that a missing dependency while the definition sat on the line above it. Indented text in a
+# heredoc can add a name to the universe, which can only remove findings, never invent one.
+DEF_RE = re.compile(r'^[ \t]*([A-Za-z_][A-Za-z0-9_]*)\(\)', re.M)
 # A call is a name in COMMAND POSITION after comments and quoted strings are gone: start of line, after a separator, after a
 # shell keyword that opens a command, or inside a substitution. Prose in comments and text in strings are the noise this
 # avoids - without that, "one", "row" and "written" appear thousands of times and the check is worthless.
@@ -63,8 +66,17 @@ STRING_RE = re.compile(r"'[^']*'|\"[^\"]*\"")
 # was every lib-to-lib edge (a lib sources its sibling without the lib/ prefix), which is why one no-op hook ended up
 # defined in three includes to keep this check green. The target is read as the .inc.sh name the line names, with the
 # comment tail removed so a note about another lib is not read as a source edge.
-SRC_LINE = re.compile(r'^\s*(?:\.|source)\s')
-LIB_REF = re.compile(r'([A-Za-z0-9_.-]+\.inc\.sh)\b')
+# A SOURCE LINE CAN CARRY ITS OWN ENVIRONMENT IN FRONT OF IT. term_text_selftest.sh sources its row driver as
+# `ADB=false TT_PREDICATES_ONLY=1 . "$HERE/term_text_rows.sh"`, and a pattern that wanted the '.' first saw no edge at all:
+# ten tt*_ok predicates defined by the file it sources read as ten missing dependencies. Leading VAR=value words are part
+# of the source line, not a different statement.
+SRC_LINE = re.compile(r'^\s*(?:(?:[A-Za-z_][A-Za-z0-9_]*=(?:\S*|"[^"]*")|then|else|do|elif|if|\{)\s+)*(?:\.|source)\s')
+# A SOURCE LINE WITH NO LITERAL NAME LEAVES THE CLOSURE UNKNOWABLE. verdict_selftest.sh sources `. "$ROWS"` and
+# `. "$INC"`, and esctap_verdict_selftest.sh reads a function out of another file with sed and evals it. What such a driver
+# can call is not a fact this reader can establish, so the driver is ABSTAINED, not reported: a finding there would be a
+# claim about a closure the check never saw, which is the failure mode this whole file exists to prevent.
+
+LIB_REF = re.compile(r'([A-Za-z0-9_.-]+\.sh)\b')
 COMMENT_TAIL = re.compile(r'\s+#.*$')
 
 
@@ -119,7 +131,16 @@ def unquoted(line, stack):
     while i < n:
         c = line[i]
         top = stack[-1] if stack else None
-        if top == 'arith':
+        if top == 'param':
+            # A PARAMETER EXPANSION IS NOT A COMMAND. `${row%%$'\t'*}` and `${line##*result=}` put a bare word at what
+            # looks like the start of a command, so a variable named row or line read as a call to row() or line(). The
+            # expansion is blanked to its closing brace; nested braces keep their own frame.
+            if c == '}':
+                stack.pop()
+            elif c == '{':
+                stack.append('param')
+            out.append(' ')
+        elif top == 'arith':
             if c == ')' and line[i + 1:i + 2] == ')':
                 stack.pop()
                 out.append('  ')
@@ -144,6 +165,11 @@ def unquoted(line, stack):
                 continue
             elif c == '$' and i + 1 < n and line[i + 1] == '(':
                 stack.append('sub')
+                out.append('( ')
+                i += 2
+                continue
+            elif c == '$' and i + 1 < n and line[i + 1] == '{':
+                stack.append('param')
                 out.append('  ')
                 i += 2
                 continue
@@ -160,6 +186,11 @@ def unquoted(line, stack):
             continue
         elif c == '$' and i + 1 < n and line[i + 1] == '(':
             stack.append('sub')
+            out.append('( ')
+            i += 2
+            continue
+        elif c == '$' and i + 1 < n and line[i + 1] == '{':
+            stack.append('param')
             out.append('  ')
             i += 2
             continue
@@ -187,6 +218,13 @@ def case_pattern_end(line):
     if '(' in head or '$' in head or any(c.isspace() for c in head):
         return None
     return line.index(head) + j
+
+
+# A CASE ARM IS NOT A COMMAND, AND case_pattern_end() ONLY SEES ONE AT THE START OF A LINE. The tree writes arms inline as
+# often as it writes them on their own line - `case "$pass" in down) k=$DOWN ;; right) k=$RIGHT ;; esac` and
+# `case "$1" in enter) set -- 66 ;; back) set -- 4 ;; esac` - and every one of those labels read as a call to a helper
+# named right() or back(). The arm is the pattern before a ')' that follows ` in ` or `;;`, and it is blanked here.
+CASE_ARM_RE = re.compile(r'(?:(?<=;;)|(?<= in )|(?<=\tin)|(?<=\nin))\s*[^\s()\'"]*\)')
 
 
 def commands(path):
@@ -225,6 +263,7 @@ def commands(path):
         end = case_pattern_end(line)
         if end is not None:
             line = ' ' * (end + 1) + line[end + 1:]
+        line = CASE_ARM_RE.sub(lambda m: ' ' * len(m.group(0)), line)
         for m in CALL_RE.finditer(line):
             name = m.group(1)
             if not line[:m.start(1)].strip() and line[m.end(1):m.end(1) + 1] == ')':
@@ -236,15 +275,28 @@ def commands(path):
 
 
 def lib_files():
-    """The libs a source line can resolve to, by basename."""
-    d = os.path.join(ROOT, 'lib')
-    if not os.path.isdir(d):
-        return set()
-    return {f for f in os.listdir(d) if f.endswith('.inc.sh')}
+    """The scripts a source line can resolve to, by basename: the includes, then the drivers beside them."""
+    out = set()
+    for d in (os.path.join(ROOT, 'lib'), ROOT):
+        if os.path.isdir(d):
+            out |= {f for f in os.listdir(d) if f.endswith('.sh')}
+    return out
+
+
+def dynamic_sources(path):
+    """True when this file sources something whose name is not literal, so its closure cannot be computed."""
+    for line in read(path).splitlines():
+        if not SRC_LINE.match(line):
+            continue
+        if not LIB_REF.search(COMMENT_TAIL.sub('', line)):
+            return True
+    return False
 
 
 def sources_of(path):
     """The lib basenames this file sources, in every shape the tree writes a source line in."""
+    if os.environ.get('SABOTAGE'):
+        return set()  # the switch: a closure that ignores its source edges must red the case that only they make quiet
     libs = lib_files()
     out = set()
     for line in read(path).splitlines():
@@ -257,6 +309,14 @@ def sources_of(path):
 
 
 def lib_path(name):
+    # A SOURCE LINE CAN NAME A SCRIPT THAT IS NOT AN INCLUDE. gitcmd_selftest.sh sources gitcmd_rows.sh - a driver in the
+    # same directory - to run that driver's own row bodies as its test subjects, and pty_vline_selftest.sh sources
+    # pty_rows.sh the same way. LIB_REF only matched a name ending .inc.sh, so those edges did not exist for this reader and
+    # every helper the self-test inherited from the driver it sources (thirteen in gitcmd_selftest.sh alone) read as a
+    # missing dependency. A name resolves in lib/ first, where every include lives, and then beside the sourcing file.
+    for cand in (os.path.join(ROOT, 'lib', name), os.path.join(ROOT, name)):
+        if os.path.exists(cand):
+            return cand
     return os.path.join(ROOT, 'lib', name)
 
 
@@ -283,13 +343,33 @@ def findings():
     for f in os.listdir(ROOT):
         if f.endswith('.sh'):
             universe |= definitions(os.path.join(ROOT, f))
+    # AND A HELPER ONLY A LIB DEFINES IS A HELPER. The universe used to be driver-defined alone, on the reasoning that a name
+    # only a lib defines is in every closure that sources it - true of the lib, false of the driver that calls it without
+    # sourcing that lib, which is the whole 2026-12-27 shape: texts() lives in lib/screen.inc.sh, r11a_hunk_rows.sh calls it
+    # from the driver body, and the name was outside this rule's world. Both halves of the night fell through that gap.
+    libdir = os.path.join(ROOT, 'lib')
+    if os.path.isdir(libdir):
+        for f in os.listdir(libdir):
+            if f.endswith('.inc.sh'):
+                universe |= definitions(os.path.join(libdir, f))
     out = []
     for f in sorted(os.listdir(ROOT)):
-        if not f.endswith('.sh'):
-            continue
+        if not f.endswith('.sh') or f.endswith('.inc.sh'):
+            continue  # a top-level include is judged in the closure of the drivers that source it, never on its own
         driver = os.path.join(ROOT, f)
         names, libs = closure_of(driver)
         own = definitions(driver)
+        if dynamic_sources(driver) or any(dynamic_sources(lp) for lp in libs):
+            continue  # the closure is unknowable here: abstain rather than describe a closure this check never saw
+        # THE DRIVER'S OWN CALLS ARE THE OTHER HALF OF THE QUESTION, AND THIS CHECK ONLY EVER ASKED ONE. Every finding above
+        # is a call made BY A LIB; a driver that calls a helper defined only in a lib it never sources was invisible, because
+        # the universe is driver-defined and a driver's own calls were never scanned at all. That is the shape of the
+        # 2026-12-27 run: r11a_hunk_rows.sh called texts() from the driver body, texts() is defined in lib/screen.inc.sh,
+        # the driver sourced twenty libs and not that one, and thirty `RTXT=$(texts ...)` reads were thirty status-127s
+        # whose stderr a 2>/dev/null had already eaten.
+        for call in sorted(commands(driver)):
+            if call in universe and call not in names:
+                out.append((f, f, call))
         for lp in sorted(libs):
             # The rule: a lib's call must be satisfied by the lib's own closure or by the driver. What neither defines is a
             # name bash resolves at run time - the "command not found" that started this.
@@ -479,11 +559,62 @@ def self_test():
     case('a baseline with no declared count reds', baseline_problem({('a', 'b', 'c')}, None) is not None)
     case('a baseline holding more than it declares reds', baseline_problem({('a', 'b', 'c')}, 0) is not None)
     case('a baseline holding exactly what it declares is quiet', baseline_problem({('a', 'b', 'c')}, 1) is None)
+    # THE TWO NIGHTS THIS CHECK WAS WIDENED FOR, IN THE SHAPE THEY REALLY HAD. Neither was a finding before: the universe
+    # held only driver-defined names, and a driver's own calls were never scanned at all.
+    #   fg_wait - a helper a LIB defines, called by ANOTHER LIB, in a driver that never sources the defining lib. Every cold
+    #             start answered "fg_wait: command not found" and the row reported that the app had not drawn.
+    #   texts   - a helper a LIB defines, called by the DRIVER in `RTXT=$(texts sftp-wait)`. Thirty iterations of that were
+    #             thirty status-127s behind a discarded stderr, and the row wrote "none of the 30 dumps could be read".
+    open(os.path.join(d, 'lib', 'fgsnap.inc.sh'), 'w').write('fg_wait() { :; }\n')
+    open(os.path.join(d, 'lib', 'ready.inc.sh'), 'w').write('fresh() { fg_wait; }\n')
+    open(os.path.join(d, 'lib', 'screen.inc.sh'), 'w').write('texts() { :; }\n')
+    open(os.path.join(d, 'h.sh'), 'w').write(
+        '. "$(dirname "$0")/lib/ready.inc.sh"\nRTXT=$(texts sftp-wait 2>/dev/null)\n')
+    open(os.path.join(d, 'i.sh'), 'w').write(
+        '. "$(dirname "$0")/lib/ready.inc.sh"\n. "$(dirname "$0")/lib/fgsnap.inc.sh"\n'
+        '. "$(dirname "$0")/lib/screen.inc.sh"\nRTXT=$(texts sftp-wait 2>/dev/null)\n')
+    was, ROOT = ROOT, d
+    try:
+        got3 = findings()
+    finally:
+        ROOT = was
+    case('fg_wait: a lib calls a helper another lib defines and the driver never sources it',
+         ('h.sh', 'ready.inc.sh', 'fg_wait') in got3)
+    case('texts: the driver itself calls a helper a lib defines, inside $( )',
+         ('h.sh', 'h.sh', 'texts') in got3)
+    case('the same calls in a driver that sources both defining libs are quiet',
+         not [g for g in got3 if g[0] == 'i.sh'])
+    os.environ['SABOTAGE'] = '1'
+    try:
+        was, ROOT = ROOT, d
+        try:
+            got4 = findings()
+        finally:
+            ROOT = was
+    finally:
+        del os.environ['SABOTAGE']
+    case('SABOTAGE=1 reds the quiet case, so the source edges are what make it quiet',
+         bool([g for g in got4 if g[0] == 'i.sh']))
     print('lib_closure_check self-test: %d case(s) wrong' % fails)
     return 1 if fails else 0
 
 
 BASELINE = os.path.join(ROOT, 'lib_closure_baseline.txt')
+
+
+def why(driver, lib, helper):
+    """The reason a baseline line carries, generated from the tree so it cannot drift from what it describes."""
+    definer = 'nowhere'
+    libs = ['lib/' + f for f in sorted(os.listdir(os.path.join(ROOT, 'lib')))
+            if f.endswith('.inc.sh')] if os.path.isdir(os.path.join(ROOT, 'lib')) else []
+    for name in libs + [f for f in sorted(os.listdir(ROOT)) if f.endswith('.sh')]:
+        path = os.path.join(ROOT, name)
+        if os.path.exists(path) and helper in definitions(path):
+            definer = os.path.basename(name)
+            break
+    if lib == driver:
+        return 'the driver calls %s() itself and never sources %s, which defines it' % (helper, definer)
+    return 'lib/%s calls %s() and the driver sources that lib but never sources %s, which defines it' % (lib, helper, definer)
 
 
 def load_baseline():
@@ -503,7 +634,10 @@ def load_baseline():
             continue
         line = line.split('#', 1)[0].strip()
         if line:
-            out.add(tuple(line.split('\t')))
+            # THE REASON COLUMN IS NOT PART OF THE IDENTITY. A line may carry a fourth column saying why it is accepted;
+            # the finding it accepts is still (driver, lib, helper), so the same finding with a rewritten reason is not a
+            # new entry and a line without a reason is not a different one.
+            out.add(tuple(line.split('\t')[:3]))
     return out, declared
 
 
@@ -528,7 +662,7 @@ def main(argv):
             fh.write('# Remove lines as the tree is cleaned up. Never add a line to make a new failure quiet - fix the driver.\n')
             fh.write('# count: %d\n' % len(set(got)))
             for d, l, h in sorted(set(got)):
-                fh.write('%s\t%s\t%s\n' % (d, l, h))
+                fh.write('%s\t%s\t%s\t%s\n' % (d, l, h, why(d, l, h)))
         print('lib closure: baseline written with %d finding(s)' % len(set(got)))
         return 0
     base, declared = load_baseline()
@@ -537,11 +671,20 @@ def main(argv):
         print('lib closure: RED - ' + problem)
         return 1
     new = [g for g in got if g not in base]
+    # A LINE THE TREE HAS OUTGROWN IS SAID OUT LOUD, NOT LEFT TO ROT. The baseline was two entries ahead of the tree for two
+    # days (53 declared, 51 found) and nothing reported it: a ratchet that only ratchets one way keeps accepting debt the
+    # tree has already paid, and the count stops meaning anything. A stale line is red until it is removed, so the number in
+    # the header is the number of real findings.
+    stale = [g for g in base if g not in set(got)]
     for driver, lib, helper in new:
         print("lib closure: NEW - %s sources lib/%s, which calls %s(), and %s() is defined nowhere in that driver's closure"
               % (driver, lib, helper, helper))
-    print('lib closure: %d finding(s), %d new, baseline accepts %d' % (len(got), len(new), len(base)))
-    return 1 if new else 0
+    for driver, lib, helper in stale:
+        print('lib closure: STALE - %s / %s / %s is in the baseline and is not a finding any more; remove the line'
+              % (driver, lib, helper))
+    print('lib closure: %d finding(s), %d new, %d stale, baseline accepts %d'
+          % (len(got), len(new), len(stale), len(base)))
+    return 1 if new or stale else 0
     for driver, lib, helper in got:
         print("lib closure: %s sources lib/%s, which calls %s(), and %s() is defined nowhere in that driver's closure"
               % (driver, lib, helper, helper))

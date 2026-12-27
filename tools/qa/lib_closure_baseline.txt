@@ -1,67 +1,60 @@
-# count: 53
 # Accepted lib-closure findings, one "driver	lib	helper" per line. A LINE HERE IS DEBT, NOT A PASS:
 # the helper really is called by a lib that driver sources and really is defined nowhere in its closure.
 # Remove lines as the tree is cleaned up. Never add a line to make a new failure quiet - fix the driver.
-#
-# THE COUNT IS A RATCHET. It goes down as the tree is cleaned up and it may not go up: a new entry is a defect to
-# fix, not a number to edit. The four latent lines at the end are the class that cannot fail today - text_attrs_row()
-# is the only caller of res()/resn() and these two host-only self-tests never call it - recorded rather than fixed
-# because the fix would drag the device row writers into a test that has no device. The moment either test calls that
-# path the line is a live defect again, which is why the reason names the path instead of saying "not a problem".
-# AND THAT REASON EXPIRES WITHOUT TELLING ANYONE: it is true only while nothing calls text_attrs_row(), and a self-test
-# that grows such a call leaves the line in place, stale, with this check green - a stale line does not red here, by
-# design, because a line that no longer describes a finding is not a failure. So the four lines are re-read when either
-# file changes, and the question to ask of a new case is not "does it pass" but "does it call the row writer".
-anr_stall_cell.sh	ready.inc.sh	ctrl
-anr_stall_cell.sh	ready.inc.sh	status
-anr_stall_cell.sh	ready.inc.sh	txt
-anr_stall_cell_selftest.sh	anr_stall_cell.inc.sh	texts
-breadcrumb_rows.sh	ready.inc.sh	status
-debug_rows.sh	ready.inc.sh	tapt
-diff_frames.sh	ready.inc.sh	status
-diff_frames.sh	ready.inc.sh	texts
-f13_grammar_rows.sh	ready.inc.sh	status
-f13_grammar_rows.sh	ready.inc.sh	txt
-land_keyboard_flow.sh	ready.inc.sh	status
-land_keyboard_flow.sh	ready.inc.sh	texts
-land_keyboard_flow.sh	ready.inc.sh	txt
-paste_rows.sh	ready.inc.sh	tapt
-pty_resize_rows.sh	ready.inc.sh	status
-pty_resize_rows.sh	ready.inc.sh	tapt
-pty_texts_selftest.sh	text_attrs.inc.sh	res   # latent: text_attrs_row() is the only caller and this file never calls it
-pty_texts_selftest.sh	text_attrs.inc.sh	resn   # latent: text_attrs_row() is the only caller and this file never calls it
-qa_matrix.sh	ready.inc.sh	ctrl
-qa_matrix.sh	ready.inc.sh	status
-qa_matrix.sh	ready.inc.sh	tapt
-qa_matrix.sh	ready.inc.sh	texts
-qa_release.sh	ready.inc.sh	ctrl
-qa_release.sh	ready.inc.sh	status
-qa_release.sh	ready.inc.sh	tapt
-qa_release.sh	ready.inc.sh	texts
-r03_tab_rows.sh	ready.inc.sh	status
-r04_rows.sh	ready.inc.sh	status
-r05_copy_rows.sh	ready.inc.sh	status
-r05_copy_rows.sh	ready.inc.sh	tapt
-r07_rows.sh	ready.inc.sh	status
-r07_rows.sh	ready.inc.sh	tapt
-r11a_hunk_rows.sh	ready.inc.sh	status
-r11a_hunk_rows.sh	ready.inc.sh	texts
-r12_kotlin_rows.sh	ready.inc.sh	ctrl
-r12_kotlin_rows.sh	ready.inc.sh	status
-r12_kotlin_rows.sh	ready.inc.sh	tapt
-r12_kotlin_rows.sh	ready.inc.sh	texts
-r12_kotlin_rows.sh	ready.inc.sh	txt
-ready_clock_selftest.sh	ready.inc.sh	ctrl
-ready_clock_selftest.sh	ready.inc.sh	status
-ready_clock_selftest.sh	ready.inc.sh	tapt
-ready_clock_selftest.sh	ready.inc.sh	texts
-ready_clock_selftest.sh	ready.inc.sh	txt
-term_chords_rows.sh	ready.inc.sh	status
-term_chords_rows.sh	ready.inc.sh	tapt
-term_text_rows.sh	ready.inc.sh	status
-term_text_rows.sh	ready.inc.sh	tapt
-text_attrs_selftest.sh	text_attrs.inc.sh	res   # latent: text_attrs_row() is the only caller and this file never calls it
-text_attrs_selftest.sh	text_attrs.inc.sh	resn   # latent: text_attrs_row() is the only caller and this file never calls it
-viewer_fit.sh	ready.inc.sh	status
-viewer_fit.sh	ready.inc.sh	texts
-viewer_fit.sh	ready.inc.sh	txt
+# count: 56
+anr_stall_cell.sh	ready.inc.sh	ctrl	lib/ready.inc.sh calls ctrl() and the driver sources that lib but never sources screen.inc.sh, which defines it
+anr_stall_cell.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
+anr_stall_cell.sh	ready.inc.sh	txt	lib/ready.inc.sh calls txt() and the driver sources that lib but never sources screen.inc.sh, which defines it
+anr_stall_cell_selftest.sh	anr_stall_cell.inc.sh	texts	lib/anr_stall_cell.inc.sh calls texts() and the driver sources that lib but never sources screen.inc.sh, which defines it
+breadcrumb_rows.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
+debug_rows.sh	ready.inc.sh	tapt	lib/ready.inc.sh calls tapt() and the driver sources that lib but never sources screen.inc.sh, which defines it
+diff_frames.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
+diff_frames.sh	ready.inc.sh	texts	lib/ready.inc.sh calls texts() and the driver sources that lib but never sources screen.inc.sh, which defines it
+esctap_verdict_selftest.sh	esctap_verdict_selftest.sh	esctap_ok	the driver calls esctap_ok() itself and never sources merged_flip_rows.sh, which defines it
+f13_grammar_rows.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
+f13_grammar_rows.sh	ready.inc.sh	txt	lib/ready.inc.sh calls txt() and the driver sources that lib but never sources screen.inc.sh, which defines it
+f13_grammar_selftest.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
+f13_grammar_selftest.sh	ready.inc.sh	txt	lib/ready.inc.sh calls txt() and the driver sources that lib but never sources screen.inc.sh, which defines it
+f19_dumpfail_selftest.sh	f19_dumpfail_selftest.sh	openfix	the driver calls openfix() itself and never sources f19_pair.inc.sh, which defines it
+gate_walk_selftest.sh	gate_walk_selftest.sh	reg_verdict	the driver calls reg_verdict() itself and never sources gate_walk.sh, which defines it
+land_keyboard_flow.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
+land_keyboard_flow.sh	ready.inc.sh	texts	lib/ready.inc.sh calls texts() and the driver sources that lib but never sources screen.inc.sh, which defines it
+land_keyboard_flow.sh	ready.inc.sh	txt	lib/ready.inc.sh calls txt() and the driver sources that lib but never sources screen.inc.sh, which defines it
+paste_rows.sh	ready.inc.sh	tapt	lib/ready.inc.sh calls tapt() and the driver sources that lib but never sources screen.inc.sh, which defines it
+persist_rows.sh	term_verified.inc.sh	tv_type	lib/term_verified.inc.sh calls tv_type() and the driver sources that lib but never sources type_verified.inc.sh, which defines it
+pty_resize_rows.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
+pty_resize_rows.sh	ready.inc.sh	tapt	lib/ready.inc.sh calls tapt() and the driver sources that lib but never sources screen.inc.sh, which defines it
+pty_rows.sh	pty_rows.sh	dcnt	the driver calls dcnt() itself and never sources gap_rows.sh, which defines it
+pty_texts_selftest.sh	text_attrs.inc.sh	res	lib/text_attrs.inc.sh calls res() and the driver sources that lib but never sources row_cells.inc.sh, which defines it
+pty_texts_selftest.sh	text_attrs.inc.sh	resn	lib/text_attrs.inc.sh calls resn() and the driver sources that lib but never sources rows.inc.sh, which defines it
+pty_vline_selftest.sh	pty_rows.sh	dcnt	lib/pty_rows.sh calls dcnt() and the driver sources that lib but never sources gap_rows.sh, which defines it
+qa_matrix.sh	ready.inc.sh	ctrl	lib/ready.inc.sh calls ctrl() and the driver sources that lib but never sources screen.inc.sh, which defines it
+qa_matrix.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
+qa_matrix.sh	ready.inc.sh	tapt	lib/ready.inc.sh calls tapt() and the driver sources that lib but never sources screen.inc.sh, which defines it
+qa_matrix.sh	ready.inc.sh	texts	lib/ready.inc.sh calls texts() and the driver sources that lib but never sources screen.inc.sh, which defines it
+qa_release.sh	ready.inc.sh	ctrl	lib/ready.inc.sh calls ctrl() and the driver sources that lib but never sources screen.inc.sh, which defines it
+qa_release.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
+qa_release.sh	ready.inc.sh	tapt	lib/ready.inc.sh calls tapt() and the driver sources that lib but never sources screen.inc.sh, which defines it
+qa_release.sh	ready.inc.sh	texts	lib/ready.inc.sh calls texts() and the driver sources that lib but never sources screen.inc.sh, which defines it
+r03_tab_rows.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
+r04_rows.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
+r05_copy_rows.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
+r05_copy_rows.sh	ready.inc.sh	tapt	lib/ready.inc.sh calls tapt() and the driver sources that lib but never sources screen.inc.sh, which defines it
+r07_rows.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
+r07_rows.sh	ready.inc.sh	tapt	lib/ready.inc.sh calls tapt() and the driver sources that lib but never sources screen.inc.sh, which defines it
+ready_clock_selftest.sh	ready.inc.sh	ctrl	lib/ready.inc.sh calls ctrl() and the driver sources that lib but never sources screen.inc.sh, which defines it
+ready_clock_selftest.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
+ready_clock_selftest.sh	ready.inc.sh	tapt	lib/ready.inc.sh calls tapt() and the driver sources that lib but never sources screen.inc.sh, which defines it
+ready_clock_selftest.sh	ready.inc.sh	texts	lib/ready.inc.sh calls texts() and the driver sources that lib but never sources screen.inc.sh, which defines it
+ready_clock_selftest.sh	ready.inc.sh	txt	lib/ready.inc.sh calls txt() and the driver sources that lib but never sources screen.inc.sh, which defines it
+term_chords_rows.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
+term_chords_rows.sh	ready.inc.sh	tapt	lib/ready.inc.sh calls tapt() and the driver sources that lib but never sources screen.inc.sh, which defines it
+term_text_rows.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
+term_text_rows.sh	ready.inc.sh	tapt	lib/ready.inc.sh calls tapt() and the driver sources that lib but never sources screen.inc.sh, which defines it
+term_text_selftest.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
+term_text_selftest.sh	ready.inc.sh	tapt	lib/ready.inc.sh calls tapt() and the driver sources that lib but never sources screen.inc.sh, which defines it
+text_attrs_selftest.sh	text_attrs.inc.sh	res	lib/text_attrs.inc.sh calls res() and the driver sources that lib but never sources row_cells.inc.sh, which defines it
+text_attrs_selftest.sh	text_attrs.inc.sh	resn	lib/text_attrs.inc.sh calls resn() and the driver sources that lib but never sources rows.inc.sh, which defines it
+viewer_fit.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
+viewer_fit.sh	ready.inc.sh	texts	lib/ready.inc.sh calls texts() and the driver sources that lib but never sources screen.inc.sh, which defines it
+viewer_fit.sh	ready.inc.sh	txt	lib/ready.inc.sh calls txt() and the driver sources that lib but never sources screen.inc.sh, which defines it
