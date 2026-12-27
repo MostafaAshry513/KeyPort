@@ -54,5 +54,5 @@ class ImeBridge(ctx: Context) : View(ctx) {
     }
 }
 
-/** What a go-to-line field accepts from the IME: digits only. */
-fun gotoDigits(s: String): String = s.filter { it in '0'..'9' }
+/** What a go-to-line field accepts from the IME: digits, and the one colon a `Ln:Col` position carries. */
+fun gotoDigits(s: String): String = GotoInput.filter(s)

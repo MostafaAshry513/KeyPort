@@ -4467,7 +4467,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * user can read instead of a clamp they cannot see. A tab that is not truncated keeps the old clamp: that one is a jump inside a
      * document the app holds in full, not a jump past a limit.
      */
-    private fun gotoLine(n: Int) {
+    private fun gotoLine(n: Int, col: Int? = null) {
         val ed = editor ?: return
         val want = n - 1
         val last = ed.text.lineCount - 1
@@ -4476,7 +4476,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             say("goto.past-loaded", "Line $n is past what this file loaded: lines 1-${last + 1} are here")
             return
         }
-        ed.jumpToLine(want.coerceIn(0, last))
+        val target = want.coerceIn(0, last)
+        ed.jumpToLine(target)
+        if (col == null) return
+        // THE COLUMN IS PLACED AFTER THE JUMP AND AGAINST THE LINE THE TAB HOLDS, so it is clamped by the same line the
+        // caret landed on: a position past the end of a shortened line puts the caret at that end rather than nowhere.
+        val c = (col - 1).coerceIn(0, ed.text.getColumnCount(target))
+        ed.setSelectionRegion(target, c, target, c)
+        ed.ensureSelectionVisible()
     }
 
     /** Key handling while the find or go-to bar is open. True when consumed. */
@@ -4492,7 +4499,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     KeyEvent.KEYCODE_C -> { if (gotoText.isNotEmpty()) setClipboard(gotoText); return true }
                     KeyEvent.KEYCODE_X -> { if (gotoText.isNotEmpty()) { setClipboard(gotoText); gotoText = ""; gotoSelected = false }; return true }
                     KeyEvent.KEYCODE_V -> {
-                        val t = clipboardText().filter { it in '0'..'9' }
+                        val t = GotoInput.filter(clipboardText())
                         if (t.isNotEmpty()) { gotoText = (if (gotoSelected) "" else gotoText) + t; gotoSelected = false }
                         return true
                     }
@@ -4501,15 +4508,16 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             when (k) {
                 KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> { gotoSelected = false; goFocus(Focus.EDITOR) }
                 KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                    val n = gotoText.toIntOrNull()
+                    val at = GotoInput.parse(gotoText)
                     gotoSelected = false
                     goFocus(Focus.EDITOR)
-                    if (n != null) gotoLine(n)
+                    if (at != null) gotoLine(at.first, at.second)
                 }
                 KeyEvent.KEYCODE_DEL -> { gotoText = if (gotoSelected) "" else gotoText.dropLast(1); gotoSelected = false }
                 else -> if (!ctrl && !alt) {
                     val c = event.unicodeChar
-                    if (c in '0'.code..'9'.code) { gotoText = (if (gotoSelected) "" else gotoText) + c.toChar(); gotoSelected = false } else return true
+                    // THE COLON IS PART OF THE POSITION, not a typo: `42:10` is what a log prints and what a reader types.
+                    if (c in '0'.code..'9'.code || c == ':'.code) { gotoText = (if (gotoSelected) "" else gotoText) + c.toChar(); gotoSelected = false } else return true
                 } else return false
             }
             return true
