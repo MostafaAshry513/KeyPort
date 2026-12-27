@@ -923,12 +923,12 @@ jobs:
             "- build run: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
             '- unit-test census: the unit-test-reports artifact of that run')
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --prerelease --title 'main debug (rolling)' --notes "$body"
+            gh release edit "$tag" --prerelease=false --title 'main debug (rolling)' --notes "$body"
           else
-            gh release create "$tag" --prerelease --title 'main debug (rolling)' --notes "$body"
+            gh release create "$tag" --prerelease=false --title 'main debug (rolling)' --notes "$body"
           fi
           gh release upload "$tag" apk-stage/app-debug.apk --clobber
           # THE ASSET IS WHAT THE RELEASE SAYS IT IS, OR THE RELEASE IS WRONG. Print what GitHub now serves, so the log
           # carries the size and the digest a reader compares a download against, instead of trusting this step.
           gh release view "$tag" --json tagName,isPrerelease,assets \
-            --jq '"release " + .tagName + " prerelease=" + (.isPrerelease|tostring) + " assets=" + ([.assets[] | .name + ":" + (.size|tostring)] | join(","))'
+            --jq '"release " + .tagName + " prerelease=" + (.isPrerelease|tostring) + " assets=" + ([.assets[] | .name + ":" + (.size|tostring) + ":" + .url] | join(","))'
