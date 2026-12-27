@@ -64,6 +64,31 @@ object SymbolOutline {
         Rule("def", Regex("^\\s*def\\s+(?:self\\.)?([A-Za-z_][A-Za-z0-9_]*[?!=]?)")),
     )
 
+    /**
+     * GROOVY, WHICH IS WHAT A build.gradle FILE IS. The language became real in three tables tonight - the extension
+     * table, the grammar index and the comment table - and not in this one, which is the state Ruby was in before this
+     * file learned "rb": coloured, named in the status line, Ctrl+/ working, and Alt+O showing nothing. A Gradle build
+     * file's outline is its tasks and the classes beside them, so `task clean(type: Delete) {` is a symbol and
+     * `dependencies {` is not: a configuration block is not a name a reader navigates to.
+     */
+    private val groovy = listOf(
+        Rule("class", Regex("^\\s*(?:(?:public|protected|private|abstract|final|static)\\s+)*(?:class|interface|trait|enum)\\s+($id)")),
+        Rule("task", Regex("^\\s*task\\s+($id)")),
+        Rule("def", Regex("^\\s*(?:(?:public|protected|private|static|final|synchronized)\\s+)*def\\s+($id)\\s*\\(")),
+    )
+
+    /**
+     * PHP, for the same reason. Its `#` is NOT a comment here: `#[Attribute]` is PHP 8 code that starts a line, and
+     * skipping those lines the way the shell's `#` is skipped would hide the class under an attribute. `function &name`
+     * is a function returning by reference and the name is still the name, and a namespace is a symbol because it is
+     * the first thing a reader of a PHP file looks for.
+     */
+    private val php = listOf(
+        Rule("class", Regex("^\\s*(?:(?:abstract|final)\\s+)*(?:class|interface|trait|enum)\\s+($id)")),
+        Rule("function", Regex("^\\s*(?:(?:public|protected|private|static|final|abstract)\\s+)*function\\s+&?\\s*($id)\\s*\\(")),
+        Rule("namespace", Regex("^\\s*namespace\\s+([A-Za-z_\\\\][A-Za-z0-9_\\\\]*)")),
+    )
+
     fun languageFor(fileName: String): String? {
         val raw = fileName.substringAfterLast('/')
         val n = raw.lowercase()
@@ -104,6 +129,8 @@ object SymbolOutline {
             "md", "markdown" -> "markdown"; "yaml", "yml" -> "yaml"; "toml" -> "toml"
             "ini", "cfg", "conf", "env", "service" -> "ini"
             "json", "jsonc" -> "json"
+            "groovy", "gradle", "gvy" -> "groovy"
+            "php", "phtml" -> "php"
             "css" -> "css"
             "html", "htm" -> "html"
             "xml", "svg" -> "xml"
@@ -125,6 +152,8 @@ object SymbolOutline {
             "toml" -> toml(lines)
             "ini", "env" -> ini(lines)
             "json" -> json(lines)
+            "groovy" -> generic(lines, groovy, "groovy", maxSymbols)
+            "php" -> generic(lines, php, "php", maxSymbols)
             "css" -> css(lines)
             "html", "xml" -> markup(lines)
             else -> generic(lines, when (lang) {
