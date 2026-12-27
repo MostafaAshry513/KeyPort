@@ -619,7 +619,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Go: Previous Tab", id = "tab.prev") { switchBy(-1) },
         Cmd("Remote: Join as Guest", keys = "") { startActivity(Intent(this, LinkTerminalActivity::class.java)) },
         Cmd("Remote: Server Folder in Sidebar (toggle)", id = "remote.tree") { toggleRemoteTree() },
-        Cmd("Terminal: New Terminal", keys = "Ctrl+Shift+`") { newTerminal() },
+        // TWO ROWS, ONE COMMAND. Both entries run newTerminal(), so the id names the command, not the row: a
+        // command may have more than one way in, and the check that guards this asks for at least one row per
+        // command rather than exactly one. Giving either row an id of its own would have hidden the fact that
+        // they are the same command behind two labels.
+        Cmd("Terminal: New Terminal", id = "terminal.new") { newTerminal() },
         Cmd("View: Split Editor / Close Split", id = "view.split") { toggleSplit() },
         Cmd("View: Focus Left Pane", id = "view.focusLeft") { focusPane(false) },
         Cmd("View: Focus Right Pane", id = "view.focusRight") { focusPane(true) },
@@ -677,7 +681,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Terminal: Copy mode", keys = "Ctrl+Alt+M") { term?.let { it.startCopyMode(); termOpen = true; goFocus(Focus.TERMINAL) } },
         Cmd("Terminal: Show SSH Public Key", keys = "") { if (term == null) newTerminal(); term?.let { it.showSshKey(); termOpen = true; goFocus(Focus.TERMINAL) } },
         Cmd("Terminal: SSH connect", keys = "") { promptInput("ssh user@host[:port]") { t -> if (term == null) newTerminal(); term?.let { it.sshConnect(t.trim().removePrefix("ssh ").trim()); termOpen = true; goFocus(Focus.TERMINAL) } } },
-        Cmd("Terminal: Local shell (new tab)", keys = "") { newTerminal() },
+        Cmd("Terminal: Local shell (new tab)", id = "terminal.new") { newTerminal() },
         Cmd("Python: Rename Symbol", id = "lsp.rename") { lspRename() },
         Cmd("Python: Quick Fix", id = "lsp.quickfix") { lspQuickFix() },
         Cmd("Python: Format Document", id = "lsp.format") { lspFormat() },
