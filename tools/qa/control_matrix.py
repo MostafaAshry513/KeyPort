@@ -506,12 +506,23 @@ ENTRIES = [
      'one is a keybinding missing from Settings.kt, the other is the pdb route returning null, and a leg that named one '
      'mechanism for both would leave the other unproven', '', 'rows:DBG1=FAIL,DBG1-CONTROL=PASS'),
     ('debug_rows.sh', '', '', '', '', 'rows:DBG1=PASS'),
+
+    # A HARNESS FAULT, WHICH NO APP PATCH CAN REACH. The row it guards is subfolder_restart_dirty.sh's read of
+    # lib/list_row_index.py: a helper that could not read the dump wrote an empty file, the four counts below it read 0,
+    # and the leg reported "the list after the ENTER carries no '../' row" - a no-signal naming a row the app never drew.
+    # SABOTAGE_ROW_INDEX=1 injects that failure AT THE CALL SITE, so the abstention branch runs on its real path rather
+    # than being skipped. MEANT TO: RD-DIRTY NO-SIGNAL, with the sentence naming dirty-parent-rows.txt and the helper's
+    # own stderr; a PASS here would mean the guard did not fire and a FAIL would mean the harness's failure was charged
+    # to the app.
+    ('subfolder_restart_dirty.sh', '', 'SABOTAGE_ROW_INDEX=1',
+     'no app patch can reach a harness helper; the fault is an env var the row honours at its own call site', '',
+     'rows:RD-DIRTY=NO-SIGNAL', 'harness-fault'),
 ]
 
 
 def entries():
-    """Every entry as a 6-tuple, so an entry written before the expect column still reads."""
-    return [tuple(list(e) + [''] * (6 - len(e))) for e in ENTRIES]
+    """Every entry as a 7-tuple, so an entry written before the expect or kind column still reads."""
+    return [tuple(list(e) + [''] * (7 - len(e))) for e in ENTRIES]
 
 
 def select(only='', skip_mutations=False, ref='', entries_list=None):
@@ -528,8 +539,26 @@ def select(only='', skip_mutations=False, ref='', entries_list=None):
 def check(kept):
     """Every defect the matrix can carry, each as a sentence naming the entry it is about."""
     bad = []
-    for s, p, g, w, r, x in kept:
+    for _e in kept:
+        s, p, g, w, r, x, k = tuple(list(_e) + [''] * (7 - len(_e)))
         leg = '%s (%s)' % (s, p or 'no mutation')
+        # THE SECOND KIND OF LEG. Every fault this suite found in one night was in the harness, and the matrix could only
+        # break the app - so a row guarding the harness had nowhere to live and would have been a row with no mutation,
+        # which is the shape that looks like a guard. A harness-fault names the environment variable that injects the
+        # failure at the call site and carries no app patch; app-mutation is the default, so entries written before this
+        # column keep their meaning.
+        k = k or 'app-mutation'
+        if k not in ('app-mutation', 'harness-fault'):
+            bad.append('%s states kind %r; the two kinds are app-mutation and harness-fault' % (leg, k))
+            continue
+        if k == 'harness-fault' and p:
+            bad.append('%s is a harness-fault and carries a patch (%s); a harness fault is an environment variable the '
+                       'script honours at its own call site, not an app patch' % (leg, p))
+            continue
+        if k == 'harness-fault' and not g:
+            bad.append('%s is a harness-fault and names no variable; the variable is what injects the failure, so a leg '
+                       'without one cannot run' % leg)
+            continue
         if not x:
             bad.append('%s states no expect; every leg states what it must produce, because the old default '
                        'asserted one PASS row and no FAIL' % leg)
@@ -670,7 +699,7 @@ def population_refusal(script, count):
 def matrix(kept):
     """The job matrix, in the shape the workflow's prepare step publishes."""
     return {'include': [dict(script=s, patches=p, guards=g, why_no_guard=w, ref=r, expect=x)
-                        for s, p, g, w, r, x in kept]}
+                        for s, p, g, w, r, x, k in (tuple(list(_e) + [''] * (7 - len(_e))) for _e in kept)]}
 
 
 def self_test():
@@ -682,6 +711,23 @@ def self_test():
 
     # The two shapes that must pass.
     cases.append(('a numbered green leg passes', ([], ), (check([('rows.sh', '', '', '', '', 'green:2')]), )))
+    # THE HARNESS-FAULT KIND, BOTH DIRECTIONS. A leg whose subject is the harness itself names the variable that injects the
+    # failure instead of an app patch; a leg that claims that kind and carries a patch, or names no variable, is the
+    # row-with-no-mutation this column exists to refuse.
+    cases.append(('a harness fault that names its variable passes', ([], ),
+                  (check([('rows.sh', '', 'SABOTAGE_X=1', '', '', 'green:1', 'harness-fault')]), )))
+    cases.append(defect_cases(
+        'a harness fault that carries an app patch is refused',
+        [('rows.sh', 'tools/qa/mutations/x.patch', 'SABOTAGE_X=1', '', '', 'green:1', 'harness-fault')],
+        'harness-fault and carries a patch'))
+    cases.append(defect_cases(
+        'a harness fault that names no variable is refused',
+        [('rows.sh', '', '', '', '', 'green:1', 'harness-fault')],
+        'harness-fault and names no variable'))
+    cases.append(defect_cases(
+        'an unknown kind is refused',
+        [('rows.sh', '', 'X=1', '', '', 'green:1', 'harness-fualt')],
+        'states kind'))
     cases.append(('a numbered mutation leg passes', ([], ), (check([('rows.sh', 'mutations/x.patch', 'X=1', '', '', 'red:1')]), )))
 
     # The shapes that must be refused, one case each, and the message has to say which one it is.
@@ -763,8 +809,8 @@ def self_test():
     cases.append(defect_cases('a refused leg that names no sentence is refused',
                               [('rows.sh', 'mutations/x.patch', 'ENV_SIM=nokvm', '', '', 'refused:ENV-KVM')],
                               'names no sentence'))
-    cases.append(('every entry in the live matrix reads as six fields',
-                  (True, len(ENTRIES)), (all(len(e) == 6 for e in entries()), len(entries()))))
+    cases.append(('every entry in the live matrix reads as seven fields',
+                  (True, len(ENTRIES)), (all(len(e) == 7 for e in entries()), len(entries()))))
 
     bad = 0
     for name, want, got in cases:

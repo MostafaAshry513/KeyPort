@@ -58,7 +58,12 @@ def check(entries, exists, declared, applies=None, rules=None):
     """Defects as sentences. exists(path)->bool, declared(script)->set of ids that script declares,
     applies(path)->None when the patch still applies to this tree, or the reason it does not."""
     bad = []
-    for s, p, g, w, r, x in entries:
+    for _e in entries:
+        # THE ENTRY GREW A KIND COLUMN, AND A CONSUMER THAT UNPACKS A FIXED WIDTH BREAKS ON IT. The matrix's own
+        # entries() pads to seven now; this pads whatever it is handed, so a six-tuple from an older caller still reads and
+        # a seven-tuple does not raise. A checker that reads a callee's shape has to know that shape - the same lesson as
+        # emitter_args_check and the resn arity shim.
+        s, p, g, w, r, x = tuple(list(_e) + [''] * (6 - len(_e)))[:6]
         leg = '%s (%s%s)' % (s, p or 'no mutation', ', instance %s' % r if r else '')
         # A UNIT-TEST LEG'S SUBJECT IS A CLASS, NOT A ROW SCRIPT. unit:<fully.qualified.Class> is run by
         # unit_test_rule_leg.py, which asserts both directions on that one class in a single run, so the population is the
@@ -120,7 +125,8 @@ def rule_defects(rules, entries):
     """
     bad = []
     applied = set()
-    for _s, p, _g, _w, _r, _x in entries:
+    for _e in entries:
+        _s, p = tuple(list(_e) + [''] * (6 - len(_e)))[:2]
         if p.startswith('rule:'):
             applied.add(p[5:])
     for name, (pattern, _replacement, root) in sorted(rules.items()):

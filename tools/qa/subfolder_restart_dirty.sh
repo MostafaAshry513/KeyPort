@@ -377,7 +377,10 @@ run_flow() {
   # SABOTAGE_ROW_INDEX=1 injects the failure HERE, at the call site, so the branch below runs on its real path instead of
   # being skipped - a control-build mutation reaches the app, and this helper is the harness, which no app patch can break.
   if [ "${SABOTAGE_ROW_INDEX:-0}" = 1 ] || ! python3 "$HERE/lib/list_row_index.py" "$OUT/dirty-parent.xml" --texts > "$OUT/dirty-parent-rows.txt" 2>"$OUT/dirty-parent-rows.err"; then
-    blocked dirty "list_row_index.py could not read dirty-parent.xml into dirty-parent-rows.txt ($(tr '\n' ' ' < "$OUT/dirty-parent-rows.err" 2>/dev/null | cut -c1-160)), so which rows the child's list carries is not measured" fail; return 1
+    # NO-SIGNAL, NOT FAIL. The row's verdict says what the app did; a helper that could not read the dump says nothing about
+    # the app, so this is the abstention branch and not the accusation branch. It carried "fail" and would have redded the
+    # product for the harness's own failure - the same shape as the reads this whole pass is about, one level up.
+    blocked dirty "list_row_index.py could not read dirty-parent.xml into dirty-parent-rows.txt ($(tr '\n' ' ' < "$OUT/dirty-parent-rows.err" 2>/dev/null | cut -c1-160)), so which rows the child's list carries is not measured"; return 1
   fi
   local CHILD_UP CHILD_SELF CHILD_CUR CHILD_CUR_TEXT CT_RC
   CHILD_UP=$(grep -c '^\.\./$' "$OUT/dirty-parent-rows.txt" 2>/dev/null)
