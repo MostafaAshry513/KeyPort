@@ -442,6 +442,15 @@ class LinkMirrorView(
         c.drawBitmap(b, null, dst, paint)
     }
 
+    /**
+     * ACCESSIBILITY: THE MIRROR IS A TOUCH-HANDLING VIEW TOO. Lint's ClickableViewAccessibility wants the click action
+     * exposed (report 2026-12-27-524622f7, same rule as KpEditor's); the touch forwarding below is unchanged.
+     */
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+
     override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
         val b = bmp ?: return true
         fit(b)
@@ -454,7 +463,7 @@ class LinkMirrorView(
                 sendTouch(android.view.MotionEvent.ACTION_DOWN, nx, ny)
             }
             android.view.MotionEvent.ACTION_MOVE -> if (touching) sendTouch(android.view.MotionEvent.ACTION_MOVE, nx.coerceIn(0f, 1f), ny.coerceIn(0f, 1f))
-            android.view.MotionEvent.ACTION_UP -> if (touching) { touching = false; sendTouch(android.view.MotionEvent.ACTION_UP, nx.coerceIn(0f, 1f), ny.coerceIn(0f, 1f)) }
+            android.view.MotionEvent.ACTION_UP -> if (touching) { performClick(); touching = false; sendTouch(android.view.MotionEvent.ACTION_UP, nx.coerceIn(0f, 1f), ny.coerceIn(0f, 1f)) }
             android.view.MotionEvent.ACTION_CANCEL -> if (touching) { touching = false; sendTouch(android.view.MotionEvent.ACTION_CANCEL, nx.coerceIn(0f, 1f), ny.coerceIn(0f, 1f)) }
         }
         return true

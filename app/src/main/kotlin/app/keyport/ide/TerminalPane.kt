@@ -100,10 +100,21 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
         })
     }
 
+    /**
+     * ACCESSIBILITY: A TOUCH-HANDLING VIEW MUST EXPOSE THE CLICK ACTION. Lint's ClickableViewAccessibility reads an
+     * onTouchEvent override without performClick as a view a screen reader cannot activate; the terminal's own tap handling
+     * stays below and this gives TalkBack's activate a target (report 2026-12-27-524622f7, same rule as KpEditor's).
+     */
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+
     override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
         if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
             touchScroll.reset()
             if (!hasFocus()) requestFocus()
+            performClick()
             onTapped?.invoke()
         }
         gestures.onTouchEvent(e)
