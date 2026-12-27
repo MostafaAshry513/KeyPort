@@ -362,6 +362,13 @@ TARGETS = {
     # what the harness now reds on.
     'f19_dumpfail_selftest.sh':     ('f19_pair.inc.sh', 'the openfix/consumer pair the F19 rows carry, extracted from it'),
     'logcount_selftest.sh':         ('lib/logcount.inc.sh', 'the mark/count helper every row windows with'),
+    # fgsnap/fg_wait ARE THE WHOLE SUBJECT, and the two properties that decide whether a row's foreground fact is real:
+    # the device dump is removed before one is taken, so a failed dump yields no packages rather than the last screen's,
+    # and the adb is the CALLER's $ADB rather than a bare `adb` that probes whichever device adb picked. Break either and
+    # the self-test's stale-file case or its $ADB case disagrees with its expectation - which is the walk reaching the
+    # decision, not the print beside it. The second defect was live in this library while ready.inc.sh's copy of the same
+    # probe had it right, so the declaration is also the record of what the unification fixed.
+    'fgsnap_selftest.sh':           ('lib/fgsnap.inc.sh', 'the foreground probe and its retry: fgsnap and fg_wait'),
     'tsw_selftest.sh':              ('lib/tsw.inc.sh', "the wait a root switch's next keystroke goes through: wait_shell_ready, which TSW-AFTER now waits on"),
     'lsp_witness_selftest.sh':      ('lib/lsp_lines.inc.sh', 'the LSP line readers the keymap row judges with: lsp_term and lsp_typedefs'),
     'gitcmd_selftest.sh':           ('gitcmd_rows.sh', 'the four log predicates the git rows judge with'),

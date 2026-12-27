@@ -57,6 +57,7 @@ key() {
   adb shell input keyevent "$1"
 }
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # keycode_of: the one map, so ctrl/cshift take a name
+. "$(dirname "$0")/lib/fgsnap.inc.sh"   # fgsnap/fg_wait: the foreground probe, one copy, and it never reads a dump it did not just take
 # THE CHORD'S FINAL KEY IS A NAME, NOT A CODE. This file used to pass its argument straight to keycombination, so
 # `ctrl p` sent Ctrl+P and `ctrl p` pressed NOTHING - the same helper speaking two contracts, one of them silent, which
 # is what lib/screen.inc.sh's ctrl speaks instead: a name, resolved through the one map in lib/keycodes.inc.sh. The 40
@@ -125,7 +126,7 @@ FEAT=(
 app_foreground() { # up to 15s
   local i
   for i in $(seq 1 15); do
-    adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus > "$OUT/project.window.txt"
+    fgsnap focus | grep -m1 mCurrentFocus > "$OUT/project.window.txt"
     grep -q 'mCurrentFocus=.*app.keyport.ide' "$OUT/project.window.txt" && return 0
     sleep 1
   done

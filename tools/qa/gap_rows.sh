@@ -37,6 +37,7 @@ CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/row_evidence.inc.sh"   # row_evidence_missing(): a cited file this run did not finish writing is a missing token
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds, not a fixed swipe
 . "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
+. "$(dirname "$0")/lib/fgsnap.inc.sh"   # fgsnap/fg_wait: the foreground probe, one copy, and it never reads a dump it did not just take
 device_select_require
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
@@ -563,7 +564,7 @@ fi
 # "Allow all files access?", buttons "Allow" (system All-files-access screen for this package) and "Not now". Banner in the
 # terminal panel until granted: "Folders look empty: the terminal needs All files access (permission)." with a tappable
 # "Allow all files access". Palette: "Settings: Grant all-files access (terminal reads /sdcard)".
-topact() { adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'mResumedActivity|topResumedActivity' | tr -d '\r'; }
+topact() { fgsnap focus | grep -m1 -E 'mResumedActivity|topResumedActivity' | tr -d '\r'; }
 pickfolder() { cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b "^$PROJ$"; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 3; tapt d '^ALLOW$|^Allow$'; sleep 4; }
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE deny >/dev/null 2>&1
 fresh clear; sleep 2; pickfolder; texts fs-p0 >/dev/null

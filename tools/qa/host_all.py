@@ -264,6 +264,11 @@ CHECKS = [
     # printed in a section below the row it was about. The row-level property has its own test now: it runs the
     # real block against fixture ledgers, and it is red on the block that preceded kp-153.
     ('aggregate table self-test', bash('bash tools/qa/table_selftest.sh'), {}),
+    # THE FOREGROUND PROBE IS WHAT EVERY ROW THAT WAITS FOR THE APP STANDS ON, and until now it had no test of its own: the
+    # library was written to stop a failed dump handing back the previous screen, and the only thing that proved it was
+    # r16_rows.sh's picker row on a device. The two properties are device-free - a fake adb answers both - and the SABOTAGE
+    # line proves the refusing cases can fail, so this row is a check rather than a ceremony.
+    ('foreground probe self-test', bash('bash tools/qa/fgsnap_selftest.sh\nSABOTAGE=1 bash tools/qa/fgsnap_selftest.sh >/dev/null 2>&1 && exit 1 || true'), {}),
     # THE BRACKET PREDICATE, WHICH WAS A CHECKER NO PUSH-TRIGGERED JOB JUDGED. judging_baseline.txt carried it as "no
     # push-triggered job names it", so its self-test could have been red for months and stopped nothing - and on 40c050b9
     # it WAS red, at the full gate's sabotage walk, for a reason that was not about the predicate at all (it asked for a

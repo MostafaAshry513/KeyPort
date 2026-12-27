@@ -32,6 +32,7 @@ CTRL=113; SHIFT=59; TAB=61; ENTER=66; BACK=4
 . "$HERE/lib/anr.inc.sh"      # crashed(): row_cells.inc.sh calls it, and the note below claims this lib is in scope
 . "$HERE/lib/screen.inc.sh"   # texts/status/tapt/txt/ctrl: the helpers ready.inc.sh calls, in one home
 . "$HERE/lib/dump.inc.sh"     # dump_to(): what screen.inc.sh reads through
+. "$(dirname "$0")/lib/fgsnap.inc.sh"   # fgsnap/fg_wait: the foreground probe, one copy, and it never reads a dump it did not just take
 key() { adb shell input keyevent "$1"; }
 alive() { true; }                       # the subject here is the system picker, not the app under test
 # NO LOCAL crashed(). It was a stub returning 1 - a local copy of a shared predicate that always said "the app did not crash" and shadowed the one reader in lib/anr.inc.sh, which is the drift anr_reader_check.py exists to find. Nothing in this probe called it; the lib is sourced above, so the shared definition is the only one in scope.
@@ -89,7 +90,7 @@ run_probe() {
   adb shell am start -a android.intent.action.OPEN_DOCUMENT_TREE --eu android.provider.extra.INITIAL_URI "$uri" > "$OUT/am-start.txt" 2>&1
   sleep 4
   probe_dump uri-open || { resn PICKER-URI-OPEN 'the picker opens at a folder named by EXTRA_INITIAL_URI' "no readable hierarchy after the launch: $PROBE_WHY"; resn PICKER-URI-USE 'a TAB pass reaches USE THIS FOLDER on that screen' 'not run: no readable screen'; resn PICKER-URI-ENTER 'Enter on USE THIS FOLDER finishes the picker' 'not run: no readable screen'; return 1; }
-  adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | tr -d '\r' > "$OUT/uri-open.window.txt"
+  fgsnap focus | grep -E 'mCurrentFocus' | tr -d '\r' > "$OUT/uri-open.window.txt"
   IFS=$'\t' read -r FCLS FLABEL USE ENAB LABELS < <(node_read uri-open)
   printf 'focus=%s/%s use=%s labels=%s\n' "${FCLS:-none}" "${FLABEL:-none}" "${USE:-none}" "${LABELS:-none}" > "$OUT/uri-open.reading.txt"
   if xml_has uri-open 'KpFlow' && [ "${USE:-}" = true ]; then
@@ -112,7 +113,7 @@ run_probe() {
   if [ "$hit" -gt 0 ]; then
     res PICKER-URI-USE "a TAB pass reaches USE THIS FOLDER on the screen the picker opened at (TAB $hit of 24)" 1 "uri-tab-$hit.xml uri-tab.reading.txt"
     key $ENTER; sleep 2
-    adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | tr -d '\r' > "$OUT/uri-enter.window.txt"
+    fgsnap focus | grep -E 'mCurrentFocus' | tr -d '\r' > "$OUT/uri-enter.window.txt"
     if grep -q 'documentsui' "$OUT/uri-enter.window.txt"; then
       resn PICKER-URI-ENTER 'Enter on USE THIS FOLDER finishes the picker' "the picker window still holds input focus after Enter: $(head -1 "$OUT/uri-enter.window.txt")"
     else

@@ -48,6 +48,7 @@ device_select_require
 . "$(dirname "$0")/lib/doc_sts.inc.sh"   # doc_sts_line/pos/verdict: the status line carries the language, status() carries only the position
 . "$(dirname "$0")/lib/count.inc.sh"   # dev_count(): a count the device did not give is not a zero
 . "$(dirname "$0")/lib/unrun_rows.inc.sh"   # unrun_rows_flush(): every declared id the ledger is missing, when a stop ends the script
+. "$(dirname "$0")/lib/fgsnap.inc.sh"   # fgsnap/fg_wait: the foreground probe, one copy, and it never reads a dump it did not just take
 trap 'unrun_rows_on_exit "$?" "row_evidence_sweep"' EXIT
 
 # resn IS NOT IN lib/row_cells.inc.sh - it is defined per script, because "the subject was not in this run" is written
@@ -477,7 +478,7 @@ fi
 # answered. A keyboard that went down and an app that is not in front are the row's preconditions, not the product's
 # defects, and each says which fact was missing instead of leaving a window with nothing in it.
 PYT_SUBJ="a burst is deferred, not dropped: p and r sent inside cancelCompletionNs still start a request after both keys are in the text, and it puts up a member list (jedi members, snippets=0) with no key in between"
-PY_FG=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'topResumedActivity|mResumedActivity' | tr -d '\r')
+PY_FG=$(fgsnap focus | grep -m1 -E 'topResumedActivity|mResumedActivity' | tr -d '\r')
 PY_IME_WHY=$(ime_ensure_up tapup) || true
 PY_PRE=""
 case "$PY_FG" in *app.keyport.ide*) : ;; *) PY_PRE="the app is not the resumed activity (${PY_FG:-nothing readable from dumpsys activity activities}), so the typing below would land somewhere else" ;; esac

@@ -53,6 +53,7 @@ _ready_needs() { # NAME... : the calling script's functions this file calls
 # --compressed once when uiautomator prints nothing, and names the exit status, the elapsed seconds, the attempt and
 # whether the command said anything at all. So this delegates to it, and the freshness proof comes with it.
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/dump.inc.sh"
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fgsnap.inc.sh"   # fg_wait(): the foreground probe _fresh_fg() is, one copy, and it never reads a dump it did not just take
 
 _fresh_dump() { # NAME : the screen as this call took it, or non-zero with _FRESH_DUMP_WHY set
   local name=$1
@@ -168,16 +169,13 @@ fresh_split_check() { # $1 = the total the cell will print, in ms: sets FRESH_SP
 #                        and give it one more window with its own dump name. fold_rows.sh had exactly this retry; a single
 #                        window is what made its rows return 0 on a cold start that never arrived.
 # Both are read from the environment at call time, so a member opts in with one line and nothing else moves.
+# THE FOREGROUND PROBE IS THE LIBRARY'S, NOT A SECOND BODY OF IT. This function was a copy of fg_wait with the UI dump
+# removed, which is what fg_wait's `focus` mode is now: the same two dumpsys lines, read live on every attempt, no file to
+# be stale from. The copy used $A=${ADB:-adb} and the library used a bare `adb` - the one difference between them was a
+# defect in the library, fixed there rather than preserved here. What stays is the name, because READY_FG's two call sites
+# below and the scripts that read this file's contract call it.
 _fresh_fg() { # $1 = the fragment that has to be in the foreground; echoes the evidence
-  local i out A=${ADB:-adb}
-  for i in 1 2 3 4 5 6; do
-    out=$({ $A shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus
-             $A shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'topResumedActivity|mResumedActivity'; } 2>/dev/null)
-    printf '%s' "$out" | grep -q -- "$1" && { printf '%s' "$out" | tr '\n' ' '; return 0; }
-    sleep 1
-  done
-  printf '%s' "$out" | tr '\n' ' '
-  return 1
+  fg_wait "$1" focus
 }
 
 fresh() { # [clear] : force-stop (and optionally clear data), start, wait for the editor, bounded by time

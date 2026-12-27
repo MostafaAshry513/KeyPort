@@ -150,7 +150,7 @@ dismiss_welcome() { # $1 = dump name
 # below read com.android.settings as the window in front: sp.py had never become the active tab, so six IME rows reported
 # NO-SIGNAL with the same sentence and ASP-FILE read 0 of its 4 commits. Nothing here had ever cleared a window another
 # script left behind, and nothing proved KeyPort was the window in front before the rows typed into it.
-front_pkg() { adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -o '[a-zA-Z0-9_.]*/[a-zA-Z0-9_.$]*' | cut -d/ -f1; }
+front_pkg() { fgsnap focus | grep -m1 mCurrentFocus | grep -o '[a-zA-Z0-9_.]*/[a-zA-Z0-9_.$]*' | cut -d/ -f1; }
 front_clear() { # force-stop the window in front unless it is this app or a launcher; echoes the package it cleared
   local p; p=$(front_pkg)
   case "$p" in

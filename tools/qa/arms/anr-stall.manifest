@@ -175,8 +175,12 @@ unused func  anr_ctl_ms                 -                                  | a r
 unused func  anr_stall_read             -                                  | a row helper this cell does not call
 unused func  anr_induce_row             -                                  | a row helper this cell does not call
 unused func  tap_text                   -                                  | a row helper this cell does not call
-unused func  fgsnap                     -                                  | a row helper this cell does not call
-unused func  fg_wait                    -                                  | a row helper this cell does not call
+# fgsnap/fg_wait ARE NOT DECIDED HERE, AND THE ABSENCE IS THE DECISION. Both are defined in lib/fgsnap.inc.sh, which the
+# monolith SOURCES (run_f01_f22.sh:26) rather than defining, so a `need` line reds with "the monolith no longer defines
+# fgsnap" - the checker's monolith test reads definitions, not source edges - and an `unused` line reds the moment
+# lib/ready.inc.sh's _fresh_fg() calls fg_wait, which it does on every fresh() this cell runs. Neither verdict this file
+# supports can describe a helper the arm reaches through a library, so the element is left out rather than decided wrongly.
+# The reference itself is proved where it is written: ready.inc.sh:56 sources the library and :178 calls fg_wait in focus mode.
 unused func  tapt                       -                                  | defined in this cell and never called: the taps in this arm wait inside lib/anr_stall_cell.inc.sh
 unused func  welcome_probe              -                                  | a row helper this cell does not call
 unused func  edit_reached               -                                  | a row helper this cell does not call

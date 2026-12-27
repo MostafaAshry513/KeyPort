@@ -42,6 +42,7 @@ alive() { adb shell pidof $PKG >/dev/null; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/storage.inc.sh"   # the all-files grant the picker needs
 . "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"   # text_attrs_tap(): the node reader, quote-aware
+. "$(dirname "$0")/lib/fgsnap.inc.sh"   # fgsnap/fg_wait: the foreground probe, one copy, and it never reads a dump it did not just take
 
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 descs() { dump "$1" | grep -o 'content-desc="[^"]*"' | sed 's/content-desc="//;s/"$//' | grep -v '^$'; }
@@ -135,16 +136,16 @@ res MD-LINK-CONTROL "control: the preview shows both links as their own text - '
 
 # THE TAP THAT MUST LEAVE THE APP: an http link is handed to the browser, so the resumed activity is no longer
 # KeyPort. That is the surface the app produces when the link worked - not a toast, not a screenshot.
-BEFORE=$(adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity' | tr -d '\r')
+BEFORE=$(fgsnap focus | grep -m1 -E 'topResumedActivity|mResumedActivity' | tr -d '\r')
 tapt mdl-preview '^example$'; sleep 6
-AFTER=$(adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity' | tr -d '\r')
+AFTER=$(fgsnap focus | grep -m1 -E 'topResumedActivity|mResumedActivity' | tr -d '\r')
 LEFT=$(echo "$AFTER" | grep -q 'app.keyport.ide' && echo 0 || echo 1)
 res MD-LINK-OPENS "tapping the http link leaves the app for a browser: resumed before '$BEFORE', after '$AFTER'. KeyPort still resumed would mean the tap did nothing" $([ "$LEFT" = 1 ] && [ -n "$AFTER" ] && echo 1 || echo 0) "see mdl-preview.png"
 
 # and back, then the link that cannot be opened: the app must stay, say why, and not die
 adb shell input keyevent 4; sleep 3
 tapt mdl-preview '^gone$'; sleep 4
-AFTER2=$(adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity' | tr -d '\r')
+AFTER2=$(fgsnap focus | grep -m1 -E 'topResumedActivity|mResumedActivity' | tr -d '\r')
 STAY=$(echo "$AFTER2" | grep -q 'app.keyport.ide' && echo 1 || echo 0)
 res MD-LINK-UNSUPPORTED "tapping a link the preview cannot open (ftp://) leaves the app where it was ('$AFTER2') and does not kill it - a dead link that looks live must at least say so rather than crash" $([ "$STAY" = 1 ] && echo 1 || echo 0) "see the resumed-activity line above"
 
