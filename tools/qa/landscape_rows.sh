@@ -69,7 +69,7 @@ PYX
 # v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 # THE GEOMETRY IS AN INPUT THIS SCRIPT SETS, the way step 1's four scripts do, not a property it inherits from whatever the workflow
 # left behind. Pass A used to inherit the dispatch geometry and then rotate it, which is how a portrait screen came to be labelled
 # landscape. Set, record, refuse if the override did not apply - and only then let land() verify the turn from the dump.

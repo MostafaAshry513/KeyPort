@@ -274,7 +274,7 @@ rfile() { palcmd "File: New File"; sleep 2
 # Shared helpers only, used by the isolated Kotlin red/green/control row.
 [ "${R12_HELPERS_ONLY:-0}" = 1 ] && return 0
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 '^Wait$|^OK$' || break; done; adb shell input keyevent 3; sleep 2
 

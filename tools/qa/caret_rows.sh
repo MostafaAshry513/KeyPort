@@ -469,7 +469,7 @@ r06_caret_ok() { # $1 = the caret line, $2 = the left column the settle should r
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 
 # THE ROWS BELOW OPEN A PACKAGE, SO IT HAS TO BE THERE FIRST. A leg whose APK did not install has measured nothing.
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed: the APK was never on the device, so no row below could open it |' >> "$OUT/results.md"; exit 1; }
+install_or_stop "$APK"
 echo '| install | APK install | PASS | adb install -r -t returned 0; every row below ran against this APK |' >> "$OUT/results.md"
 
 # --------------------------------------------------------------------------------------------------------

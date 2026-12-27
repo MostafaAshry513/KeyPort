@@ -167,7 +167,7 @@ res_srv FIXTURE "the fixture is a fresh repo with one committed file and a clean
 # was written and these two never did. On run 50753154332 the emulator therefore had no app, am start failed silently inside
 # fresh(), and the cold start spent 90s over 25 dumps reporting "the app never reached the editor" - the fixture's absence,
 # written in the language of a product failure, on both jobs while the hunk job in the same dispatch ran fine.
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 
 # Landscape, the same phone the screenshot tests use, no soft keyboard over the frames.
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3

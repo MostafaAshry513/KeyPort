@@ -106,7 +106,7 @@ safopen() { cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; 
   tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf; }
 splitkey() { adb shell input keycombination $CTRL 73; sleep 2; }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 D=/sdcard/Documents/kpproj; adb shell mkdir -p $D
 printf 'def one():\n    return 1\n\ndef two():\n    return 2\n\nclass A:\n    def m(self):\n        return 3\n' > /tmp/lt.py

@@ -34,7 +34,7 @@ adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 anr_suppress "$OUT" setup || true
-adb install -r -t "$APK" >/dev/null || { echo '| DOC-INTENT | a handed document is opened, or the refusal is named | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK" DOC-INTENT 'a handed document is opened, or the refusal is named'
 adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 10
 
 # THE FIXTURE, READ BACK OFF THE DEVICE BEFORE ANYTHING IS FIRED. A push that reports success and a file that exists are

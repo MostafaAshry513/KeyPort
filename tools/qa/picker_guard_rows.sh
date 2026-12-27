@@ -51,7 +51,7 @@ resns() { # id feature why
 # expected" to stderr and the evidence cell carried two lines. `|| true` keeps grep's own 0 and nothing else.
 starts() { grep -cE "act=android.intent.action.$1" "$OUT/logcat-full.txt" 2>/dev/null || true; }
 applines() { grep -c "$1" "$OUT/logcat-full.txt" 2>/dev/null || true; }
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0

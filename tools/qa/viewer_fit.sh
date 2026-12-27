@@ -60,7 +60,7 @@ saf_open() { # name
   sleep 8
   return $((1-ok)); }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 # Landscape: the same pinned phone the diff-pane geometry rows use (802x360 dp at xhdpi).
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
@@ -69,7 +69,7 @@ export KP_DENSITY=280   # viewer_fit.py: the footer's 8 dp padding is 8 x densit
 for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime"; done; sleep 2
 # big12.txt: 400000 lines, the same fixture R01 uses for the read-only viewer.
 python3 -c "open('/tmp/big12.txt','w').write(''.join('line of text %d abcdefghijklmnop\n'%i for i in range(400000)))"
-fixture_push /tmp/big12.txt big12.txt || { echo '| FIXTURE | big12.txt pushed | FAIL | adb push failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+fixture_push /tmp/big12.txt big12.txt || { resn FIXTURE "big12.txt pushed" "the fixture never reached the device, so no row below had a document to fit"; kill $LCPID; exit 2; }
 echo '| FIXTURE | big12.txt is on the device | PASS | 12 MB, 400000 lines |' >> "$OUT/results.md"
 
 for fs in 1.0 1.3 1.5; do

@@ -60,7 +60,7 @@ bounds() { # dump-id -> "x1 y1 x2 y2" of the terminal node
 swipe() { # x1 y1 x2 y2
   adb shell input swipe "$1" "$2" "$3" "$4" 400; sleep 2; }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0

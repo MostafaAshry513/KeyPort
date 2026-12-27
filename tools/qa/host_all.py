@@ -935,6 +935,21 @@ CHECKS = [
     # output directory, which a host does not have (it exits 2 in 2 ms with no results file), so what runs here is the
     # script's own self-test: the population it prints, and the local-writer number that has to move.
     ('row evidence sweep population', [PY, 'tools/qa/row_evidence_sweep.py', '--self-test'], {}),
+    # A ROW WRITTEN AND EXITED 1 ON ONE LINE IS A STOP THE EXIT TAIL NEVER SEES, and on 2026-12-28 that stop was the
+    # commonest thing in the suite: 79 scripts, the same line, adb install. The count is a check and not a note because
+    # the number lived in a person's head and shrank from seven to seventy-nine without anyone being wrong on purpose.
+    ('no row is written and exited 1 in one line', [PY, 'tools/qa/row_exit_check.py'], {}),
+    ('row exit check self-test', [PY, 'tools/qa/row_exit_check.py', '--self-test'], {}),
+    # THE STOP ITSELF, ON A FAKE ADB. The device fact is a real one - a downgrade the device refused - and it cannot be
+    # reproduced here; what this proves is what the stop writes, what it exits, whether adb's words survive into the cell,
+    # and whether a two-word ADB still reaches the device.
+    ('the install stop writes a precondition and exits 2', bash('bash tools/qa/install_stop_selftest.sh'), {}),
+    ('sabotage reds the install stop self-test', bash(
+        'if SABOTAGE=1 bash tools/qa/install_stop_selftest.sh >/tmp/install_stop.sab.log 2>&1; then\n'
+        '  cat /tmp/install_stop.sab.log\n'
+        '  echo "::error title=install_stop_selftest: SABOTAGE=1 exited 0::the old FAIL-and-exit-1 stop must red this self-test"\n'
+        '  exit 1\n'
+        'fi'), {}),
 
     # THE EXIT CHAIN, AND THE THREE THINGS IT CAN DROP. Twenty-three scripts now run one handler at exit: the rows the
     # ledger is missing, the sweep over what those rows cite, and the emulator's own geometry back. The failure this

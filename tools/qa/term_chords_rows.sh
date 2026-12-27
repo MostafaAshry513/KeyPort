@@ -52,7 +52,7 @@ rmf() { for f in "$@"; do adb shell rm -f "/sdcard/Download/$f"; done; }
 catfile() { local f=$1; rmf "$f"; line "cat > /sdcard/Download/$f"; sleep 2; }
 endcat()  { ctrl d; sleep 2; }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0

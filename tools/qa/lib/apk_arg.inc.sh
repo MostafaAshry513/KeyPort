@@ -29,3 +29,43 @@ apk_arg() {
   done
   printf '%s' "${1-}"
 }
+
+# install_or_stop: the APK on the device, or the row that says it never got there.
+#
+# WHY THIS EXISTS. 78 legs carried the same stop, character for character:
+#
+#   adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+#
+# Three defects in one line. It wrote FAIL, and a FAIL is a product claim: the APK never reached the device, so no row
+# below had a subject and nothing about the app was measured - the stop is a precondition. It exited 1, so exit_tail
+# never ran on it and the shared rule (the code reports whether the run measured, not what it found) did not apply to
+# the commonest stop in the suite. And it sent adb's own words to /dev/null, so the cell said "adb install failed" and
+# the reason existed only in a log nobody opened. On 2026-12-28 that is how a leg died: FAIL in the report, no reason,
+# and the answer sitting in the run's own log.
+#
+# WHAT IT WRITES. precondition_row - MANUAL, NO-SIGNAL, with adb's return code and adb's last words in the cell - then
+# the ledger, then exit 2. The ledger is printed here because on this path nothing prints it later: the row is written
+# for a reader, and a row nobody prints is the silence this stop was supposed to break.
+#
+# WHY NO PASS ROW ON SUCCESS. A ledger whose only PASS row is the install would satisfy exit_tail's "no PASS row means
+# the run proved nothing" test without one row having measured the app. A working install is the absence of a row;
+# only its failure is a fact the ledger has to carry.
+#
+# THE ADB EXPANSION IS DELIBERATELY UNQUOTED. lib/device_select.inc.sh exports ADB as `adb -s <serial>`, so "$ADB" is
+# one word and the leg measures the host. That is the defect adb_shape_check counts, and it is why this line does not
+# call "$ADB" either.
+install_or_stop() { # [apk] [row id] [feature]
+  local apk=${1:-${APK:-}} id=${2:-install} feat=${3:-APK install} adb=${ADB:-adb} said rc why
+  said=$($adb install -r -t "$apk" 2>&1); rc=$?
+  [ "$rc" = 0 ] && return 0
+  why="the APK never reached the device, so no row below had a subject: adb install -r -t $apk returned $rc and said: $(printf '%s' "$said" | tr '\n' ' ' | cut -c1-400)"
+  if [ -n "${OUT:-}" ] && [ -d "${OUT:-}" ]; then
+    . "$(dirname "${BASH_SOURCE[0]}")/row_precondition.inc.sh"
+    precondition_row "$id" "$feat" "$why"
+    [ -f "$OUT/results.md" ] && cat "$OUT/results.md"
+  else
+    printf 'install_or_stop: %s\n' "$why" >&2
+  fi
+  [ -n "${LCPID:-}" ] && kill "$LCPID" 2>/dev/null
+  exit 2
+}

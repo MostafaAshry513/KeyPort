@@ -97,7 +97,7 @@ tree_home() { fgapp >/dev/null || true; key home; sleep 1; fgapp >/dev/null || t
 clearq()    { for i in $(seq 1 30); do adb shell input keyevent 67; done; sleep 0.5; }
 ondisk()   { [ -n "$(adb shell "[ -e '$1' ] && echo 1" 2>/dev/null)" ] && echo 1 || echo 0; }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 
 # fixture: one folder with one child, and one file at the root. Rows sort dirs first, then files alphabetically,
@@ -205,7 +205,7 @@ for try in 1 2 3; do
   tapt d '^ALLOW$|^Allow$'; sleep 5
   texts openchk >/dev/null 2>&1; grep -q 'kptree' "$OUT/openchk.xml" && break
 done
-grep -q 'kptree' "$OUT/openchk.xml" || { echo "| R03-OPEN | open kptree via SAF picker | FAIL | folder never opened; foreground before the picker steps: ${FGCHK:-no dump}" >> "$OUT/results.md"; kill $LCPID; exit 1; }
+grep -q 'kptree' "$OUT/openchk.xml" || { resn R03-OPEN "open kptree via SAF picker" "the folder was never opened, so this row had no project to open: the picker's own screen never carried the name (foreground before the picker steps: ${FGCHK:-no dump})"; kill $LCPID; exit 2; }
 
 # ===== R03-TABRENAME: F2 on an open file updates the tab =====
 FG1=$(fgapp); focus_tree; tree_home; key j; sleep 1                 # rows: 0 da (dir), 1 fa.txt

@@ -130,7 +130,7 @@ saf_open() { # name : the file is already in /sdcard/Download
 catfile() { $ADB exec-out cat "/sdcard/Download/$1" 2>/dev/null; }
 printf 'AAAFILE first line\nshared second line\n' > /tmp/f06a.txt
 printf 'BBBFILE first line\nshared second line\n' > /tmp/f06b.txt
-$ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 $ADB shell settings put global window_animation_scale 0
 $ADB shell settings put global transition_animation_scale 0
 $ADB shell settings put global animator_duration_scale 0

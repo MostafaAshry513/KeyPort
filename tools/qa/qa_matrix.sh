@@ -37,7 +37,7 @@ anr_suppress "$OUT" setup || true
 printf 'Tested build: run %s\n\n' "$BUILD" >> "$OUT/results.md"
 printf '| Case | State | Result | Findings | Screenshot |\n| --- | --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
-adb install -r -t "$APK" >/dev/null || { echo "| install | APK install | FAIL | adb install failed | |" >> "$OUT/results.md"; exit 1; }
+install_or_stop "$APK"
 adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
 adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" & LCPID=$!
 CTRL=113; SHIFT=59; ALT=57; GRAVE=68; BSLASH=73; LBR=71; RBR=72; MHOME=122

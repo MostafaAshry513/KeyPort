@@ -51,7 +51,7 @@ adb wait-for-device
 # was never on the device. The first dispatch of this script (run 49337452271) is exactly that failure - all six rows came
 # back NO-SIGNAL with "the app never reached the editor in 90s over 25 dump(s)", because this file was cut from the monolith
 # and the monolith's install step was not cut with it.
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed: the APK was never on the device, so no row below could open it |' >> "$OUT/results.md"; exit 1; }
+install_or_stop "$APK"
 echo '| install | APK install | PASS | adb install -r -t returned 0; every row below ran against this APK |' >> "$OUT/results.md"
 
 CTRL=113; SHIFT=59; ALT=57

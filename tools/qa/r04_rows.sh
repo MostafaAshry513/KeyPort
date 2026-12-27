@@ -76,7 +76,7 @@ markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 logwait_new() { for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
 palcmd()  { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 
 # runner-side state: wipe leftovers, then a test dir named .aaa. Dirs sort first by lowercase name and
@@ -92,7 +92,7 @@ fresh clear; sshkey_authorize; PUB="$SSHKEY_PUB"   # key generated, authorized a
 if [ -z "$PUB" ]; then echo "| T04-KEY | ssh key available | MANUAL | NO-SIGNAL: ${SSHKEY_WHY:-no pub key} |" >> "$OUT/results.md"; kill $LCPID; exit 2; fi; row_window_close
 : # authorized_keys written and read back by sshkey_authorize
 markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3
-logwait_new "KeyPort : ssh: shell open" 30 || { echo '| T04-SSH | ssh connect (prereq) | FAIL | shell never opened |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+logwait_new "KeyPort : ssh: shell open" 30 || { resn T04-SSH "ssh connect (prereq)" "the ssh shell never opened within 30s, so no row below had a terminal to read"; kill $LCPID; exit 2; }
 line exit; sleep 2
 closeterm   # closes the terminal panel that hides the editor and the sidebar overlay (TPANEL=0 when it is gone)
 tapt foc '^Welcome$' || adb shell input tap 400 500; sleep 2   # return focus to the editor: the terminal swallows every key, including Ctrl+Shift+P

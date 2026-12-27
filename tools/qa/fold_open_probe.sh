@@ -63,7 +63,7 @@ resn() { # id feature evidence : NO-SIGNAL. The row's subject was not in this ru
 # "Invalid packageName: app.keyport.ide" and START with result code=-92, the launcher was in front when Ctrl+P was
 # sent, and the all-files grant read 0 because there was no package to grant it to. Every row script installs its
 # own APK (fold_rows.sh:108); a probe that assumes one is already there measures the emulator, not the app.
-adb install -r -t "$APK" >/dev/null || { echo "| FOLD-OPEN-PROBE | APK install | NO-SIGNAL | adb install failed: nothing on the device to open fold.py with |" >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0; row_window_close; }
+install_or_stop "$APK" FOLD-OPEN-PROBE 'APK install'
 
 # the fixture, the same bytes fold_rows.sh uses: method one is lines 4-7, method two lines 9-11
 printf 'import os\n\nclass A:\n    def one(self):\n        item = 1\n        b = 2\n        return item + b\n\n    def two(self):\n        item = 3  # zz_hidden\n        return item\n\ndef tail():\n    return item\n' > /tmp/fold.py

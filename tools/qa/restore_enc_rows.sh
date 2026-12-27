@@ -149,7 +149,7 @@ logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" &
 # Before the APK: is there a device at all, and can a host sshd be reached? A dead adb or a missing sshd is not a
 # product finding, and the install row below would be the first to say so - as a FAIL on the build.
 env_precondition kvm adb sshd || { kill $LCPID 2>/dev/null; exit 2; }
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 # And after it: does the app come up? Every row below reads the editor through a dump, so an app that never prints its
 # status line has not measured anything.
 env_precondition app:$PKG:texts || { kill $LCPID 2>/dev/null; exit 2; }

@@ -95,7 +95,7 @@ printf 'QQQ = 1\nb = 2\n' > "$OUT/again1-expect.py"
 printf 'u = AAA\nv = 2\n' > "$OUT/undo1-expect1.py"
 printf 'u = BBB\nv = 2\n' > "$OUT/undo1-expect2.py"
 
-$ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 $ADB shell settings put global window_animation_scale 0; $ADB shell settings put global transition_animation_scale 0; $ADB shell settings put global animator_duration_scale 0
 # THE COLD START IS THE LIBRARY'S, AND ITS FAILURE IS THIS SCRIPT'S TO REPORT. fresh() returns 1 when the editor never
 # arrived and leaves FRESH_FAILED in the dump's own words; a run that went on to the picker anyway would report the

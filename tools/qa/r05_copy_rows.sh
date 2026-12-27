@@ -76,7 +76,7 @@ row() { # $1 id $2 feature $3 ok $4 evidence : the control build writes the SAME
   if [ "${COPY_OFF:-0}" = 1 ]; then res "$1-CTRL" "$2 [control build: terminal copy off]" "$3" "$4"
   else res "$1" "$2" "$3" "$4"; fi; }
 tapup() { $ADB shell input tap 400 600; sleep 2; }
-$ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 2; }   # nothing was measured, so this is not a verdict on the row
+install_or_stop "$APK"   # nothing was measured, so this is not a verdict on the row
 $ADB shell settings put global window_animation_scale 0
 $ADB shell settings put global transition_animation_scale 0
 $ADB shell settings put global animator_duration_scale 0

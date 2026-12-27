@@ -15,5 +15,10 @@
 # nobody re-checked, and this one would have redded the moment it was applied.
 #
 # Measured with: python3 tools/qa/adb_shape_check.py --ratchet tools/qa/adb_sites_ceiling.txt
-ceiling=3054
-measurement=1 (population: every *.sh under tools/qa, 200 scripts, 119 holding a site; predicate: adb in command position - start of line, ; & | ( { backtick, after time/then/do - with a space after it; $ADB and ${ADB} are not sites; quoted $ADB is a separate finding and is 0)
+# 2899, LOWERED BY THE INSTALL STOP'S OWN PATCH. 81 legs carried `adb install` as their own bare call site and their
+# cell text carried "adb install failed" beside it, so each of those lines was two sites. Moving the install into
+# lib/apk_arg.inc.sh's install_or_stop() took both with it, and the ceiling falls with the count in the same commit -
+# which is the rule, and which also clears a red that was already here: on f5f01809 the count was 3046 against this
+# 3054 ceiling and the ratchet refused it before this patch touched anything.
+ceiling=2899
+measurement=2 (population: every *.sh under tools/qa, 207 scripts, 107 holding a site - the count is measured on the tree it guards, and install_stop_selftest.sh is the one script this patch adds; predicate: adb in command position - start of line, ; & | ( { backtick, after time/then/do - with a space after it; $ADB and ${ADB} are not sites; quoted $ADB is a separate finding and is 0)

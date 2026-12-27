@@ -172,7 +172,7 @@ alive() { adb shell pidof $PKG >/dev/null || { sleep 2; adb shell pidof $PKG >/d
 # the row reports NO-SIGNAL rather than a verdict. The exit stays with lib/exit_tail.inc.sh: a FAIL row is a result, not
 # an exit code, and that tail exits 2 on the NO-SIGNAL this leaves.
 INSTALLED=1
-adb install -r -t "$APK" >/dev/null || { INSTALLED=0; echo '| install | APK install | FAIL | adb install failed: the APK was never on the device, so no row below could open it |' >> "$OUT/results.md"; }
+adb install -r -t "$APK" >/dev/null || { INSTALLED=0; resn install "APK install" "the APK never reached the device, so no row below could open it"; }
 PKGPATH=$(adb shell pm path $PKG 2>&1 | tr -d '\r' | head -1)
 
 F01P="a paste with the last tab closed opens an untitled tab holding the clipboard"

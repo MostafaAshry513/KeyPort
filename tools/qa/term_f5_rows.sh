@@ -69,7 +69,7 @@ anr_suppress "$OUT" setup || true
 # place dies with "Server rejected the key. Run 'key' and add it to authorized_keys" - a message about the key, never
 # about the clear. Rewrite authorized_keys after every clear and compare the fingerprint rather than assuming the key
 # survived; on 2026-12-22 that cost one run and read as an auth problem rather than as the reset it was.
-adb install -r -t "$APK" >/dev/null || { echo '| TERM-F5-LOCAL | the F5 key on a local file reaches the runner | FAIL | adb install failed | results.md |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK" TERM-F5-LOCAL 'the F5 key on a local file reaches the runner'
 . "$(dirname "$0")/lib/apk_identity.inc.sh"
 apk_identity_or_nosignal "$APK" TERM-F5-LOCAL "$OUT" || { kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 2; }
 adb shell settings put global window_animation_scale 0

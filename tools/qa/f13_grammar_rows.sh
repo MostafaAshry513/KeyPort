@@ -182,7 +182,7 @@ printf 'FROM alpine:3.19\nRUN apk add --no-cache curl\n' > /tmp/f13in/Dockerfile
 # THEY MUST NOT MOVE ANY OTHER ROW. Nothing in this script counts the folder's files, and the rows below open their own
 # file by name, so the only thing the fillers change is how far the picker has to scroll - which is the point.
 for i in $(seq -w 1 28); do printf 'filler %s\n' "$i" > "/tmp/f13in/0-filler-$i.txt"; done
-$ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 # PUSHED ONCE, BEFORE THE FIRST ROW, and they stay for the run. The count is checked, because a fixture that did not land
 # would put every target back above the fold and produce eleven green cells that prove nothing.
 # THE NAMESPACE IS CLEARED BEFORE IT IS PLANTED, AND THE COUNT IS OF WHAT THIS RUN PLANTED. The count below was a glob

@@ -70,7 +70,7 @@ if [ ! -s "$OUT/tasks.md" ]; then
   kill $LCPID 2>/dev/null; exit 1
 fi
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 adb shell mkdir -p /sdcard/Documents/kpproj
 adb push "$OUT/tasks.md" /sdcard/Documents/kpproj/tasks.md >/dev/null

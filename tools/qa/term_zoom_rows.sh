@@ -55,7 +55,7 @@ zoom_ok() { # before after -> the columns shrank (bigger glyphs, fewer of them) 
   [ -n "$r1" ] && [ -n "$r2" ] && [ "$c2" -lt "$c1" ] && [ "$r2" -le "$r1" ] && echo 1 || echo 0
 }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0

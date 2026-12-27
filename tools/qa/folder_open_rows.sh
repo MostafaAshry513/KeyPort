@@ -319,7 +319,7 @@ saf_pick_folder() { # -> 0 when the picker finished on $FOLDER, 1 with PICK_WHY
   return 0
 }
 
-$ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 $ADB shell settings put global window_animation_scale 0
 $ADB shell settings put global transition_animation_scale 0
 $ADB shell settings put global animator_duration_scale 0
@@ -337,7 +337,11 @@ FIXLIST=$($ADB shell ls "/sdcard/Download/$FOLDER" 2>/dev/null | tr -d '\r' | tr
 # gate read "the row set failed" and the ledger read "nothing was measured" - both true and neither actionable. The row
 # is named FO-FIXTURE and it is a FAIL with the listing that produced it, so the verdict says which layer broke.
 case "$FIXLIST" in *a.py*b.py*) echo "| FO-FIXTURE | the fixture folder carries a.py and b.py | PASS | ls /sdcard/Download/$FOLDER read '$FIXLIST' |" >> "$OUT/results.md"
-  ;; *) echo "| FO-FIXTURE | the fixture folder carries a.py and b.py | FAIL | the push did not land: ls /sdcard/Download/$FOLDER read '$FIXLIST'; no row below had a subject |" >> "$OUT/results.md"; kill $LCPID; exit 0 ;; esac
+  # A FIXTURE THAT DID NOT LAND IS NOT A PRODUCT FAIL, AND IT IS NOT AN EXIT 0 EITHER. It used to write FAIL and exit 0:
+  # the reader got a red for the harness's own push, and the job got a green for a leg that had measured nothing. It is a
+  # precondition - the row names what the device read - and the exit is 2, which is what exit_tail says about a run that
+  # could not judge the build.
+  ;; *) precondition_row FO-FIXTURE "the fixture folder carries a.py and b.py" "the push did not land: ls /sdcard/Download/$FOLDER read '$FIXLIST', so no row below had a subject"; kill $LCPID; exit 2 ;; esac
 
 # ===== FO-OPEN and FO-FILE: ONE PICKER PASS, TWO ROWS. A second pass would double the cost and the risk of a picker
 # that does not come up, and the second row reads the screen the first one left: the tree it just opened. =====
