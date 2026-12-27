@@ -735,8 +735,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("View: Zoom Out", "Ctrl+-") { zoom(-2f) },
         Cmd("Edit: Undo", "Ctrl+Z") { editor?.undo() },
         Cmd("Edit: Redo", "Ctrl+Shift+Z") { editor?.redo() },
-        Cmd("Edit: Cut", "Ctrl+X") { editor?.cutText() },
-        Cmd("Edit: Copy", "Ctrl+C") { editor?.copyText() },
+        Cmd("Edit: Cut", "Ctrl+X") { cutLineOrSelection() },
+        Cmd("Edit: Copy", "Ctrl+C") { copyLineOrSelection() },
+        Cmd("Edit: Copy Line", "") { copyLineOrSelection() },
+        Cmd("Edit: Cut Line", "") { cutLineOrSelection() },
         Cmd("Edit: Paste", "Ctrl+V") { pasteIntoEditor(clipboardText()) },
         Cmd("Edit: Select All", "Ctrl+A") { editor?.selectAll() },
         Cmd("Edit: Copy Line Up", "Shift+Alt+Up") { editOp { EditOps.duplicateUp(it) } },
@@ -772,7 +774,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "search.project" to { openPalette(PalMode.SEARCH) }, "run.start" to { runCurrentFile() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "problems.next" to { problemStep(true) }, "problems.prev" to { problemStep(false) }, "symbols.project" to { openPalette(PalMode.SYMBOLS) }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO },
         "file.copyPath" to { copyDocPath(false) }, "file.copyRelativePath" to { copyDocPath(true) },
         "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
-        "edit.cut" to { editor?.cutText() }, "edit.copy" to { editor?.copyText() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
+        "edit.cut" to { cutLineOrSelection() }, "edit.copy" to { copyLineOrSelection() },
+        "edit.copyLine" to { copyLineOrSelection() }, "edit.cutLine" to { cutLineOrSelection() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
         "edit.selectAll" to { editor?.selectAll() },
         "edit.selectNext" to { (editor as? KpEditor)?.addNextOccurrence() },
         "edit.addNextOccurrence" to { (editor as? KpEditor)?.addNextOccurrence() },
@@ -4642,6 +4645,41 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * empty clipboard - no folder open, or a file outside it - since a path that silently fell back to the name would
      * resolve somewhere the reader did not mean.
      */
+    /**
+     * Edit: Copy / Copy Line - the selection when there is one, the caret's line when there is not.
+     *
+     * A PHONE CANNOT SELECT ONE LINE BY HAND, so "no selection" is the normal state of these keys, and both of them used to do
+     * nothing at all there. The line copy takes its newline with it ([LineClip]) and says what it copied, because a clipboard
+     * write is otherwise invisible - the reader's next paste is where they find out which of the two happened.
+     */
+    private fun copyLineOrSelection() {
+        val ed = editor ?: return
+        if (ed.cursor.isSelected) { ed.copyText(); return }
+        val line = ed.cursor.leftLine
+        setClipboard(LineClip.lineText(ed.text.getLineString(line), line == ed.text.lineCount - 1))
+        say("edit.copy", "Copied line ${line + 1}")
+    }
+
+    /** Edit: Cut / Cut Line - the selection when there is one, the whole line otherwise, in one undo step. */
+    private fun cutLineOrSelection() {
+        val ed = editor ?: return
+        if (ed.cursor.isSelected) { ed.cutText(); return }
+        val t = ed.text
+        val line = ed.cursor.leftLine
+        val last = t.lineCount - 1
+        val len = t.getLineString(line).length
+        val prev = if (line > 0) t.getLineString(line - 1).length else 0
+        setClipboard(LineClip.lineText(t.getLineString(line), line == last))
+        val del = LineClip.deleteSpan(line, t.lineCount, len, prev) ?: return
+        t.beginBatchEdit()
+        try {
+            t.delete(del.fromLine, del.fromCol, del.toLine, del.toCol)
+        } finally {
+            t.endBatchEdit()
+        }
+        say("edit.cut", "Cut line ${line + 1}")
+    }
+
     private fun copyDocPath(relative: Boolean) {
         val doc = docs.getOrNull(active) ?: run { say("file.copyPath", "No file is open"); return }
         val root = projectFsPath()
