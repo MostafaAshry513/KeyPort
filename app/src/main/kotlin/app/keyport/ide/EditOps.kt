@@ -275,6 +275,46 @@ object EditOps {
         return lines.size - kept.size
     }
 
+    /**
+     * Remove every blank line (empty or only spaces/tabs) from the selected lines, or the whole document when nothing
+     * is selected - the same scope rule as Sort Lines and Remove Duplicate Lines, and a final newline's empty last line
+     * is not a line to remove. Runs of blank lines are deleted WITH their line breaks so nothing is left behind; a run
+     * that reaches the end of the file also takes the newline before it, so the file does not keep a trailing blank
+     * line. One undo step; returns how many lines went away.
+     */
+    fun removeBlankLines(ed: CodeEditor): Int {
+        val t = ed.text
+        var (a, b) = ed.range()
+        if (!ed.cursor.isSelected) {
+            a = 0; b = t.lineCount - 1
+            if (b > a && t.getLineString(b).isEmpty()) b--
+        }
+        if (b < a) return 0
+        val runs = ArrayList<IntRange>()
+        var i = a
+        while (i <= b) {
+            if (!t.getLineString(i).isBlank()) { i++; continue }
+            val first = i
+            while (i <= b && t.getLineString(i).isBlank()) i++
+            runs.add(first until i)
+        }
+        if (runs.isEmpty()) return 0
+        var n = 0
+        t.beginBatchEdit()
+        try {
+            for (r in runs.asReversed()) {
+                if (r.last >= t.lineCount - 1) {
+                    if (r.first > 0) t.delete(r.first - 1, ed.len(r.first - 1), r.last, ed.len(r.last))
+                    else t.delete(0, 0, r.last, ed.len(r.last))
+                } else t.delete(r.first, 0, r.last + 1, 0)
+                n += r.count()
+            }
+        } finally {
+            t.endBatchEdit()
+        }
+        return n
+    }
+
     /** Upper or lower case for the selection, or the word at the caret. */
     fun changeCase(ed: CodeEditor, upper: Boolean) {
         val c = ed.cursor
