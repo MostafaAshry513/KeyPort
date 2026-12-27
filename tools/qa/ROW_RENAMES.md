@@ -111,3 +111,17 @@ A matrix clause is covered by an id only when that id's sentence names the claus
 popup was drawn, which is completion, not snippet-variable expansion. `grep TM_CURRENT_WORD tools/qa` is empty. So a
 clause about that expansion stays undeclared until a row measures it, and an author who reads the ids as coverage has
 been told the opposite of the truth. Recorded here rather than in `QA_MATRIX.md`, whose cells are parsed.
+
+## A pipe in a cell, and the temporary answer
+
+`row_flatten` replaces `|` with `/`, so a cell that quotes `a|b` is written `a/b`. That loses the literal character, and it
+is a deliberate temporary answer rather than the best one. Measured 2026-12-27 on the same input with and without it: the
+unflattened row splits into six cells with the verdict in the fourth, the flattened one stays four. A broken table is worse
+than a lost character, so the substitution stays for now.
+
+The better answer is `\|`, and it is not taken yet because it is only better if every reader that splits a row respects the
+escape. Three do that splitting - `row_dup_check.py`, `row_evidence_sweep.py`, `matrix_counts.py` - and none of them has
+been measured against an escaped pipe. Converting 59 files to `\|` before that measurement would trade a table that reads
+wrong for a table that counts wrong, which is the worse of the two. Order: measure the three readers, fix any that split
+blind, then convert.
+
