@@ -51,6 +51,8 @@ data class SnippetContext(
     val selectedText: String = "",
     val clipboard: String = "",
     val currentLine: String = "",
+    /** The word the caret is inside or beside, which is what ${TM_CURRENT_WORD} means. */
+    val currentWord: String = "",
     val lineIndex: Int = 0,
     val now: () -> Long = { System.currentTimeMillis() },
     val indentUnit: String = "    "
@@ -234,6 +236,7 @@ object SnippetEngine {
             "TM_FILEPATH" -> ctx.filename ?: ""
             "TM_SELECTED_TEXT" -> ctx.selectedText
             "TM_CURRENT_LINE" -> ctx.currentLine
+            "TM_CURRENT_WORD" -> ctx.currentWord
             "TM_LINE_INDEX" -> ctx.lineIndex.toString()
             "TM_LINE_NUMBER" -> (ctx.lineIndex + 1).toString()
             "CLIPBOARD" -> ctx.clipboard
@@ -377,6 +380,22 @@ object SnippetEngine {
         val lineStart = if (c == 0) 0 else text.lastIndexOf('\n', c - 1) + 1
         val line = text.substring(lineStart).substringBefore('\n')
         val lineIndex = text.substring(0, lineStart).count { it == '\n' }
+        // THE WORD THE CARET IS IN, from the caret outwards in both directions, because a caret in the middle of a word
+        // and a caret at either end of it name the same word. Letters, digits and underscore, the set the rest of the
+        // engine treats as an identifier.
+        // A CARET THAT IS NOT ON A WORD CHAR NAMES NO WORD, which is what TM_CURRENT_WORD means: whitespace beside a word
+        // is not part of it, and returning the neighbour there would make the variable answer for a place the caret is
+        // not. So the word is expanded from a caret that is inside one, and is empty otherwise.
+        fun wordChar(ch: Char) = ch.isLetterOrDigit() || ch == '_'
+        var word = ""
+        if (c < text.length && wordChar(text[c])) {
+            var wl = c
+            while (wl > lineStart && wordChar(text[wl - 1])) wl--
+            var wr = c
+            val lineEnd = minOf(text.indexOf('\n', lineStart).let { if (it < 0) text.length else it }, text.length)
+            while (wr < lineEnd && wordChar(text[wr])) wr++
+            word = text.substring(wl, wr)
+        }
         val sel = selection?.let {
             val a = it.first.coerceIn(0, text.length)
             val b = (it.last + 1).coerceIn(0, text.length)
@@ -387,6 +406,7 @@ object SnippetEngine {
             selectedText = sel,
             clipboard = clipboard,
             currentLine = line,
+            currentWord = word,
             lineIndex = lineIndex,
             now = now,
             indentUnit = indentUnit

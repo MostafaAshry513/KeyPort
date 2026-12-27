@@ -35,6 +35,30 @@ class SnippetEngineTest {
         assertNull("def is not a kotlin prefix", SnippetEngine.expandAll("def", 3, "kotlin"))
     }
 
+    // ---- ${TM_CURRENT_WORD} is the word the caret is in ----
+    // A snippet written `log.info("${TM_CURRENT_WORD}")` printed an empty string, because the context carried the line
+    // but never the word: the variable was missing, and a missing variable renders as nothing rather than as an error.
+    @Test fun currentWordIsTheWordAtTheCaret() {
+        val text = "val fooBar = baz"
+        fun word(cursor: Int) = SnippetEngine.variable("TM_CURRENT_WORD",
+            SnippetEngine.contextFor("/sdcard/proj/a.kt", text, cursor))
+        assertEquals("a caret inside a word names the whole word", "fooBar", word(text.indexOf("fooBar") + 3))
+        assertEquals("a caret at the start of a word names it too", "fooBar", word(text.indexOf("fooBar")))
+        assertEquals("a caret on the space after a word is not in it, so it names nothing", "",
+            word(text.indexOf("fooBar") + 6))
+        assertEquals("and neither is a caret on the space before one", "", word(text.indexOf(" = ")))
+        assertEquals("the line is still what it was", "val fooBar = baz",
+            SnippetEngine.variable("TM_CURRENT_LINE", SnippetEngine.contextFor("/sdcard/proj/a.kt", text, 5)))
+        // SABOTAGE=1 ASSERTS THE PRE-FIX READING, and must fail: before this, the variable did not exist and rendered
+        // as the empty string for every caret position.
+        if (System.getenv("SABOTAGE") == "1") {
+            // The caret is INSIDE fooBar here, the position the case above asserts names a word - a sabotage case on a
+            // position that names no word either way would pass with or without the fix.
+            assertEquals("SABOTAGE: the pre-fix empty word", "",
+                SnippetEngine.variable("TM_CURRENT_WORD", SnippetEngine.contextFor("/sdcard/proj/a.kt", text, text.indexOf("fooBar") + 3)))
+        }
+    }
+
     // ---- Tab / Shift+Tab move between the stops ----
     @Test fun tabWalksForwardAndShiftTabWalksBack() {
         val x = SnippetEngine.expand("def \${1:name}(\${2:args}):\n\t\${3:\"\"\"\${4:doc}\"\"\"}\n\t\${0:pass}")
