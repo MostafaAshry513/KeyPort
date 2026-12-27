@@ -109,10 +109,11 @@ object Syntax {
         appCtx = app
         FileProviderRegistry.getInstance().addFileProvider(AssetsFileResolver(app.assets))
         // THE THEME STAYS ON THIS THREAD: it is one small JSON file and the editor's colorScheme() needs it before the
-        // first frame. THE TWO GRAMMAR INDEXES DO NOT: they are 2.4 MB of assets and 24 grammars, measured at 1.82 s of
-        // a 4.1 s cold start on the main thread (logcat: languages.json at +0.99 s, languages-extra.json at +1.82 s,
-        // "Skipped 121 frames"). They now load on a thread of their own and the first frame does not wait for them: the
-        // document is on screen as plain text and the highlighting appears when the grammars arrive.
+        // first frame. THE TWO GRAMMAR INDEXES DO NOT: they are 2.4 MB of assets and every grammar the two indexes list,
+        // measured at 1.82 s of a 4.1 s cold start on the main thread (logcat: languages.json at +0.99 s,
+        // languages-extra.json at +1.82 s, "Skipped 121 frames"). They now load on a thread of their own and the first
+        // frame does not wait for them: the document is on screen as plain text and the highlighting appears when the
+        // grammars arrive.
         loadTheme(if (initialTheme in themes) initialTheme else themes[0])
         ThemeRegistry.getInstance().setTheme(if (initialTheme in themes) initialTheme else themes[0])
         Thread({
