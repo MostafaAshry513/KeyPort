@@ -5845,7 +5845,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // THE DECLARATION IS ASKED FOR SEPARATELY. A references answer carries the declaration among its sites and does
         // not say which one it is, so "the definition comes first" cannot be read off the answer alone. This is the same
         // request F12 makes on the same position, so a server that answers one answers the other.
-        val declLocs = kotlinx.coroutines.runBlocking { f.definition(uri, l, c) }
+        // UNDER ITS OWN SHORT DEADLINE, AND ONLY WHEN THERE IS SOMETHING TO ORDER. It decides one row's position, so it is
+        // not worth the command's five seconds: a stalled server costs a reorder and the title says the order is by file,
+        // line and column. An empty references answer has no sites to order, so it does not ask at all.
+        val declLocs = if (locs.isEmpty()) emptyList()
+            else kotlinx.coroutines.runBlocking { f.definitionWithin(uri, l, c, RefOrder.DECL_TIMEOUT_MS) }
         val lines = text.split("\n")
         runOnUiThread {
             // A REFERENCE IN ANOTHER FILE IS STILL A REFERENCE. This list dropped every location whose uri was not the open
@@ -5932,7 +5936,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             lspSay("refs", if (rows.isEmpty()) "empty" else "ok", l, c, uri, text,
                 "n=" + rows.size + " files=" + files + (if (copies > 0) " copies=" + copies else ""))
             if (rows.isEmpty()) say("lsp.norefs", "No references")
-            else showList(rows, "${rows.size} references" + (if (there.isEmpty()) "" else " in $files files"))
+            else showList(rows, "${rows.size} references" + (if (there.isEmpty()) "" else " in $files files") +
+                RefOrder.orderNote(declLocs.isNotEmpty()))
         }
     }
 

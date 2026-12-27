@@ -76,4 +76,23 @@ class RefOrderTest {
         }
         assertTrue("a length mismatch has to be refused", refused)
     }
+
+    @Test fun `a confirmed declaration adds nothing to the title`() {
+        assertEquals("", RefOrder.orderNote(true))
+    }
+
+    @Test fun `an unanswered declaration says which order the list is in`() {
+        // The title is what a reader sees when the list is drawn without the declaration, so it names the order that WAS
+        // used rather than staying silent: a silent fallback reads as a confirmed one.
+        val note = RefOrder.orderNote(false)
+        assertTrue(note.contains("file, line, column"))
+        assertTrue(note.contains("did not answer"))
+    }
+
+    @Test fun `the declaration deadline is far below the command's own timeout`() {
+        // Measured on the installed server: 0.9-1.4 ms warm. The deadline is generous against that and still short enough
+        // that a stalled server costs a reorder, not a list - so it must stay well under the 5000 ms the other calls use.
+        assertTrue(RefOrder.DECL_TIMEOUT_MS in 100..1500)
+        assertTrue(RefOrder.DECL_TIMEOUT_MS < 5000)
+    }
 }

@@ -265,6 +265,21 @@ object RefFiles {
  * one answer in the order it arrived, and what comes back is the order to draw.
  */
 object RefOrder {
+    /**
+     * HOW LONG FIND REFERENCES WAITS FOR THE DECLARATION BEFORE IT DRAWS WITHOUT IT.
+     *
+     * Measured on the server the APK installs (python-lsp-server 1.15.0, jedi 0.19.2), on the references fixture and on a
+     * 601-line file: the definition answers in 0.9-1.4 ms once jedi is warm, and the references call it sits beside costs
+     * 1.3-1.8 ms. So this deadline is three orders of magnitude above the answer it waits for, and still short enough that
+     * a stalled server costs a reorder rather than a list. LspClient waits the deadline plus 500 ms before it gives up, so
+     * the worst case this can add to the chord is 1.3 s, against 5 s when it shared the command's own timeout.
+     */
+    const val DECL_TIMEOUT_MS = 800L
+
+    /** What the list's title says when the declaration did not answer in time: the order is by file, line and column. */
+    fun orderNote(confirmed: Boolean): String =
+        if (confirmed) "" else " (order by file, line, column: the definition did not answer)"
+
     fun order(isDeclaration: List<Boolean>, files: List<String>, lines: List<Int>, cols: List<Int>): List<Int> {
         require(files.size == lines.size && lines.size == cols.size && cols.size == isDeclaration.size) {
             "four lists describe one answer: flags=" + isDeclaration.size + " files=" + files.size +
