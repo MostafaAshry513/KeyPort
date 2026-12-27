@@ -1312,8 +1312,43 @@ def summary(names=None, runner=None, path=None, wall=None):
         # DIRECTORIES ONLY. The glob used to take files too - a person's /tmp/prepush-*.log was counted as debris,
         # named in the line and then not removed, because rmtree on a file does nothing. A count that includes what
         # it did not clear is the same shape as a check that passes on something it never ran.
-        stale_dirs = sorted(d for d in glob.glob(os.path.join(tempfile.gettempdir(), 'prepush-*'))
+        # AN AGE FLOOR AND A LIVENESS CHECK, BECAUSE THIS SWEEP WAS ITSELF THE DEFECT. Removing every prepush-* dir it
+        # could see deleted a CONCURRENT pass's directory, and the next mktemp in that pass then failed against a TMPDIR
+        # that no longer existed - so scripts with no guard judged their cases instead of reporting the environment. The
+        # same family was already recorded once here: on 2026-12-19 five thousand directories made mktemp answer "Too many
+        # links" and ten subjects redded for reasons unrelated to the tree.
+        #
+        # Two conditions, and they answer different questions: the age floor says "this dir is old enough that no pass
+        # can still be using it", and the pid check says "and its pass is not alive right now". A dir is removed only
+        # when BOTH hold.
+        STALE_AFTER_SECONDS = 1800
+        now = time.time()
+
+        def _live(d):
+            """True when a pass that owns d is still running."""
+            try:
+                with open(os.path.join(d, 'pid'), encoding='utf-8') as fh:
+                    pid = int(fh.read().strip())
+            except (OSError, ValueError):
+                return False
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                return False
+            except PermissionError:
+                return True
+            return True
+
+        def _old(d):
+            try:
+                return (now - os.path.getmtime(d)) > STALE_AFTER_SECONDS
+            except OSError:
+                return False
+
+        candidates = sorted(d for d in glob.glob(os.path.join(tempfile.gettempdir(), 'prepush-*'))
                             if os.path.isdir(d))
+        stale_dirs = [d for d in candidates if _old(d) and not _live(d)]
+        skipped_live = [d for d in candidates if _live(d)]
         for old_dir in stale_dirs:
             shutil.rmtree(old_dir, ignore_errors=True)
         if stale_dirs:
@@ -1325,8 +1360,31 @@ def summary(names=None, runner=None, path=None, wall=None):
                   % (len(stale_dirs), tempfile.gettempdir(), shown), flush=True)
         tmpdir = tempfile.mkdtemp(prefix='prepush-')
         os.environ['TMPDIR'] = tmpdir
+        # THE OWNER IS NAMED IN THE DIRECTORY so the next pass can tell a live dir from a dead one instead of guessing
+        # from its age alone.
+        try:
+            with open(os.path.join(tmpdir, 'pid'), 'w', encoding='utf-8') as fh:
+                fh.write(str(os.getpid()))
+        except OSError:
+            pass
+        if skipped_live:
+            print('prepush: %d temp dir(s) belong to a pass that is still running and were left alone: %s'
+                  % (len(skipped_live), ', '.join(skipped_live[:5])), flush=True)
         atexit.register(shutil.rmtree, tmpdir, ignore_errors=True)
     for n in names:
+        # THE LAST GUARD: IF TMPDIR VANISHED, MAKE IT AGAIN BEFORE ANY SUBJECT RUNS. The two conditions above stop this
+        # pass from being the one that deletes a live directory; this one stops any cause at all - a sweep from a future
+        # version, a person, a cleanup daemon - from reaching a subject as "mktemp failed" and becoming a verdict.
+        if runner is None and tmpdir and not os.path.isdir(tmpdir):
+            try:
+                os.makedirs(tmpdir, exist_ok=True)
+                print('prepush: the pass temp dir %s had vanished and was recreated before %s ran' % (tmpdir, n),
+                      flush=True)
+            except OSError as exc:
+                print('prepush: REFUSED - the pass temp dir %s had vanished and could not be recreated (%s), so a '
+                      'subject run now would judge cases against an environment that is not there' % (tmpdir, exc),
+                      flush=True)
+                return 2
         if runner is None and n in UNMEASURABLE_HERE:
             continue
         if n in done:
