@@ -548,6 +548,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("File: New Folder in Explorer", "") { explorerCommand("file.explorerNewFolder") },
         Cmd("File: Rename Selected in Explorer", "") { explorerCommand("file.explorerRename") },
         Cmd("File: Delete Selected in Explorer", "") { explorerCommand("file.explorerDelete") },
+        Cmd("File: Copy Explorer Path", "") { explorerCopySelectedPath() },
+        Cmd("File: Refresh Explorer", "") { refreshExplorer() },
         Cmd("View: Toggle Sidebar", "Ctrl+B") { toggleSidebar() },
         Cmd("View: Explorer Panel", "") { showSidePanel(SidePanel.EXPLORER) },
         Cmd("View: Explorer Tree", "Ctrl+Shift+E") { focusTree() },
@@ -569,6 +571,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Remote: New Folder in Server Tree", "") { remoteExplorerCommand("remote.treeNewFolder") },
         Cmd("Remote: Rename Selected in Server Tree", "") { remoteExplorerCommand("remote.treeRename") },
         Cmd("Remote: Delete Selected in Server Tree", "") { remoteExplorerCommand("remote.treeDelete") },
+        Cmd("Remote: Copy Server Tree Path", "") { remoteCopySelectedPath() },
+        Cmd("Remote: Refresh Server Tree", "") { refreshServerTree() },
         Cmd("Terminal: New Terminal", "Ctrl+Shift+`") { newTerminal() },
         Cmd("View: Split Editor / Close Split", "Ctrl+\\") { toggleSplit() },
         Cmd("View: Focus Left Pane", "Ctrl+1") { focusPane(false) },
@@ -818,7 +822,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var keyPendingToast = 0L
 
     private val cmdIds: Map<String, () -> Unit> by lazy { mapOf(
-        "file.save" to { save(false) }, "file.saveAs" to { save(true) }, "file.new" to { newDoc() }, "file.reopenClosed" to { reopenClosed() }, "file.closeOthers" to { closeTabs(true) }, "file.closeAll" to { closeTabs(false) }, "file.closeSaved" to { closeSavedTabs() }, "file.explorerNewFile" to { explorerCommand("file.explorerNewFile") }, "file.explorerNewFolder" to { explorerCommand("file.explorerNewFolder") }, "file.explorerRename" to { explorerCommand("file.explorerRename") }, "file.explorerDelete" to { explorerCommand("file.explorerDelete") }, "file.revert" to { revertActive() }, "file.saveAll" to { saveAll() },
+        "file.save" to { save(false) }, "file.saveAs" to { save(true) }, "file.new" to { newDoc() }, "file.reopenClosed" to { reopenClosed() }, "file.closeOthers" to { closeTabs(true) }, "file.closeAll" to { closeTabs(false) }, "file.closeSaved" to { closeSavedTabs() }, "file.explorerNewFile" to { explorerCommand("file.explorerNewFile") }, "file.explorerNewFolder" to { explorerCommand("file.explorerNewFolder") }, "file.explorerRename" to { explorerCommand("file.explorerRename") }, "file.explorerDelete" to { explorerCommand("file.explorerDelete") }, "file.explorerCopyPath" to { explorerCopySelectedPath() }, "file.explorerRefresh" to { refreshExplorer() }, "file.revert" to { revertActive() }, "file.saveAll" to { saveAll() },
         "file.open" to { launchFilePicker() }, "file.openFolder" to { launchFolderPicker(null) },
         "tab.close" to { closeActive() }, "tab.next" to { switchBy(1) }, "tab.prev" to { switchBy(-1) },
         "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
@@ -882,7 +886,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "lsp.gotoDefinition" to { lspDefinition() }, "lsp.typeDefinition" to { lspTypeDefinition() }, "lsp.references" to { lspReferences() }, "lsp.rename" to { lspRename() }, "lsp.quickfix" to { lspQuickFix() },
         "lsp.format" to { lspFormat() }, "lsp.hover" to { hoverAtCursor() },
         "git.status" to { openPalette(PalMode.GIT) }, "git.diff" to { openDiffView() }, "git.stageCurrent" to { gitStageCurrent(false) }, "git.unstageCurrent" to { gitStageCurrent(true) }, "go.outline" to { outline() }, "go.selectBlock" to { selectBlock() }, "go.bracket" to { jumpBracket() }, "go.encloseBrackets" to { selectEnclosingBrackets() },
-        "remote.tree" to { toggleRemoteTree() }, "remote.browse" to { openPalette(PalMode.REMOTE) }, "remote.treeNewFile" to { remoteExplorerCommand("remote.treeNewFile") }, "remote.treeNewFolder" to { remoteExplorerCommand("remote.treeNewFolder") }, "remote.treeRename" to { remoteExplorerCommand("remote.treeRename") }, "remote.treeDelete" to { remoteExplorerCommand("remote.treeDelete") },
+        "remote.tree" to { toggleRemoteTree() }, "remote.browse" to { openPalette(PalMode.REMOTE) }, "remote.treeNewFile" to { remoteExplorerCommand("remote.treeNewFile") }, "remote.treeNewFolder" to { remoteExplorerCommand("remote.treeNewFolder") }, "remote.treeRename" to { remoteExplorerCommand("remote.treeRename") }, "remote.treeDelete" to { remoteExplorerCommand("remote.treeDelete") }, "remote.treeCopyPath" to { remoteCopySelectedPath() }, "remote.treeRefresh" to { refreshServerTree() },
         "terminal.new" to { newTerminal() }, "terminal.close" to { closeTerminal() },
         "terminal.copyOutput" to { copyTerminalOutput() },
         "terminal.paste" to { pasteIntoTerminal() },
@@ -4415,6 +4419,38 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             "file.explorerDelete" -> treeDelete(ws, i)
             else -> say(cmd, "Unknown explorer command")
         }
+    }
+
+    /** File: Copy Explorer Path - the selected local tree row's path, the `c` key without a keyboard. */
+    private fun explorerCopySelectedPath() {
+        val ws = workspace ?: run { say("file.explorerCopyPath", "No folder is open"); return }
+        val row = ws.rows.getOrNull(ws.selected)
+        if (row == null) { say("file.explorerCopyPath", "No item is selected in the explorer"); return }
+        setClipboard(row.entry.path)
+        say("file.explorerCopyPath", "Copied ${row.entry.path}")
+    }
+
+    /** File: Refresh Explorer - the `r` key without a keyboard: re-list the open folder, keeping selection/state. */
+    private fun refreshExplorer() {
+        val ws = workspace ?: run { say("file.explorerRefresh", "No folder is open"); return }
+        ws.refresh()
+        toast("Refreshing")
+    }
+
+    /** Remote: Copy Server Tree Path - the selected server row's path, the remote `c` key without a keyboard. */
+    private fun remoteCopySelectedPath() {
+        val rt = remoteTree ?: run { say("remote.treeCopyPath", "No server folder is shown in the sidebar"); return }
+        val row = rt.rows.getOrNull(rt.selected)
+        if (row == null) { say("remote.treeCopyPath", "No item is selected in the server tree"); return }
+        setClipboard(row.path)
+        say("remote.treeCopyPath", "Copied ${row.path}")
+    }
+
+    /** Remote: Refresh Server Tree - the remote `r` key without a keyboard. */
+    private fun refreshServerTree() {
+        val rt = remoteTree ?: run { say("remote.treeRefresh", "No server folder is shown in the sidebar"); return }
+        rt.refresh()
+        toast("Refreshing")
     }
 
     private fun treePrompt(label: String, preset: String, action: (String) -> Unit) {
