@@ -521,12 +521,51 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var palRows by mutableStateOf<List<PRow>>(emptyList())
     private var palInfo by mutableStateOf("")
     private var searchedQuery = ""
-    private class Cmd(val name: String, val keys: String, val run: () -> Unit)
+    private class Cmd(val name: String, val keys: String, val id: String? = null, val run: () -> Unit)
+
+    /**
+     * THE CHORD A PALETTE ROW SHOWS, READ FROM THE LOADED KEYMAP WHEN THE ROW IS DRAWN.
+     *
+     * Two decisions are in this function and both are the point of it:
+     *
+     * A COMMAND WITH NO ID SHOWS NOTHING. Sixty-seven palette entries are labels and lambdas with no command id at
+     * all, so nothing in the table can vouch for the chord they used to print. A blank cell is a gap a reader can see;
+     * the old literal was a chord nothing had verified, which is how the palette came to advertise a chord the table
+     * did not carry. The count of null ids is ratcheted by tools/qa/palette_ids_check.py, so the blank cells can only
+     * get rarer.
+     *
+     * IT READS THE LOADED KEYMAP, NOT Keymap.DEFAULTS. A user who rebinds a command in keybindings.json, or removes a
+     * default with "-id", would still be shown the shipped chord by DEFAULTS - the same lie in a new place. What the
+     * row must promise is the chord that will actually run.
+     */
+    private fun chordSuffix(id: String?): String {
+        val label = chordLabel(id)
+        return if (label.isEmpty()) "" else "    " + label
+    }
+
+    /** Every chord the table holds for [id], as a reader writes it: "Ctrl+K Ctrl+T" for a sequence, "A, B" for two. */
+    private fun chordLabel(id: String?): String {
+        if (id == null) return ""
+        return keymap.bindings.filter { it.command == id }.map { it.seq.toString() }.distinct()
+            .joinToString(", ") { seq -> seq.split(' ').joinToString(" ") { prettyChord(it) } }
+    }
+
+    /** "ctrl+shift+p" -> "Ctrl+Shift+P". A two-chord sequence keeps its space, the way VS Code writes it. */
+    private fun prettyChord(chord: String): String = chord.split('+').joinToString("+") { p ->
+        when (p) {
+            "ctrl" -> "Ctrl"; "shift" -> "Shift"; "alt" -> "Alt"; "meta" -> "Meta"
+            "enter" -> "Enter"; "tab" -> "Tab"; "escape" -> "Esc"; "space" -> "Space"; "backslash" -> "\\"
+            "plus" -> "="; "pageup" -> "PgUp"; "pagedown" -> "PgDn"
+            "up" -> "Up"; "down" -> "Down"; "left" -> "Left"; "right" -> "Right"
+            "home" -> "Home"; "end" -> "End"; "delete" -> "Del"; "insert" -> "Ins"
+            else -> if (p.length == 1) p.uppercase() else p.replaceFirstChar { it.uppercase() }
+        }
+    }
     private val commands: List<Cmd> by lazy { listOf(
-        Cmd("File: Save", "Ctrl+S") { save(false) },
-        Cmd("File: Save As", "Ctrl+Shift+S") { save(true) },
-        Cmd("File: Open File", "Ctrl+O") { launchFilePicker() },
-        Cmd("File: Open Folder", "Ctrl+Shift+O") { launchFolderPicker(null) },
+        Cmd("File: Save", "Ctrl+S", id = "file.save") { save(false) },
+        Cmd("File: Save As", "Ctrl+Shift+S", id = "file.saveAs") { save(true) },
+        Cmd("File: Open File", "Ctrl+O", id = "file.open") { launchFilePicker() },
+        Cmd("File: Open Folder", "Ctrl+Shift+O", id = "file.openFolder") { launchFolderPicker(null) },
         // KEYBOARD SWITCHING INSIDE THE GRANTED FOLDER. The system picker's folder list cannot be entered by keys
         // (measured), but a subfolder of a tree the user already granted needs no picker at all: every URI is built
         // "using tree", so this only moves the workspace's root docId and takes no new permission.
@@ -538,41 +577,41 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // button to reach, which is the kind of control the keys did reach - so a path typed here gives a keyboard-only
         // open without changing the SAF grant the project already uses.
         Cmd("File: Open Folder at Path", "") { openFolderAtPathPrompt() },
-        Cmd("File: New File", "Ctrl+N") { newDoc() },
-        Cmd("File: Close File", "Ctrl+W") { closeActive() },
-        Cmd("File: Close Other Tabs", "Ctrl+Alt+W") { closeTabs(true) },
-        Cmd("File: Close All Tabs", "") { closeTabs(false) },
-        Cmd("File: Reopen Closed File", "Ctrl+Shift+T") { reopenClosed() },
-        Cmd("File: Revert File to Saved", "") { revertActive() },
-        Cmd("File: Save All", "Ctrl+Alt+S") { saveAll() },
-        Cmd("View: Toggle Sidebar", "Ctrl+B") { toggleSidebar() },
-        Cmd("View: Explorer Panel", "Ctrl+Shift+1") { showSidePanel(SidePanel.EXPLORER) },
-        Cmd("View: Explorer Tree", "Ctrl+Shift+E") { focusTree() },
-        Cmd("View: Search Panel", "Ctrl+Shift+2") { showSidePanel(SidePanel.SEARCH) },
-        Cmd("View: Git Panel", "Ctrl+Shift+3") { showSidePanel(SidePanel.GIT) },
-        Cmd("View: Run Panel", "Ctrl+Shift+4") { showSidePanel(SidePanel.RUN) },
-        Cmd("View: Devices Panel", "Ctrl+Shift+5") { showSidePanel(SidePanel.DEVICES) },
-        Cmd("View: Toggle Terminal", "Ctrl+`") { toggleTerminal() },
-        Cmd("View: Show / Hide Terminal Panel", "Ctrl+J") { togglePanel() },
-        Cmd("View: Cycle Color Theme", "Ctrl+Alt+T") { cycleTheme() },
-        Cmd("Go: Quick Open File", "Ctrl+P") { openPalette(PalMode.FILES) },
-        Cmd("Go: Recent Files", "Ctrl+E") { showRecentFiles() },
-        Cmd("Go: Command Palette", "Ctrl+Shift+P") { openPalette(PalMode.COMMANDS) },
-        Cmd("Go: Next Tab", "Ctrl+Tab") { switchBy(1) },
-        Cmd("Go: Previous Tab", "Ctrl+Shift+Tab") { switchBy(-1) },
+        Cmd("File: New File", "Ctrl+N", id = "file.new") { newDoc() },
+        Cmd("File: Close File", "Ctrl+W", id = "tab.close") { closeActive() },
+        Cmd("File: Close Other Tabs", "Ctrl+Alt+W", id = "file.closeOthers") { closeTabs(true) },
+        Cmd("File: Close All Tabs", "", id = "file.closeAll") { closeTabs(false) },
+        Cmd("File: Reopen Closed File", "Ctrl+Shift+T", id = "file.reopenClosed") { reopenClosed() },
+        Cmd("File: Revert File to Saved", "", id = "file.revert") { revertActive() },
+        Cmd("File: Save All", "Ctrl+Alt+S", id = "file.saveAll") { saveAll() },
+        Cmd("View: Toggle Sidebar", "Ctrl+B", id = "view.toggleSidebar") { toggleSidebar() },
+        Cmd("View: Explorer Panel", "Ctrl+Shift+1", id = "view.explorerPanel") { showSidePanel(SidePanel.EXPLORER) },
+        Cmd("View: Explorer Tree", "Ctrl+Shift+E", id = "view.explorerTree") { focusTree() },
+        Cmd("View: Search Panel", "Ctrl+Shift+2", id = "view.searchPanel") { showSidePanel(SidePanel.SEARCH) },
+        Cmd("View: Git Panel", "Ctrl+Shift+3", id = "view.gitPanel") { showSidePanel(SidePanel.GIT) },
+        Cmd("View: Run Panel", "Ctrl+Shift+4", id = "view.runPanel") { showSidePanel(SidePanel.RUN) },
+        Cmd("View: Devices Panel", "Ctrl+Shift+5", id = "view.devicesPanel") { showSidePanel(SidePanel.DEVICES) },
+        Cmd("View: Toggle Terminal", "Ctrl+`", id = "view.toggleTerminal") { toggleTerminal() },
+        Cmd("View: Show / Hide Terminal Panel", "Ctrl+J", id = "view.togglePanel") { togglePanel() },
+        Cmd("View: Cycle Color Theme", "Ctrl+Alt+T", id = "view.cycleTheme") { cycleTheme() },
+        Cmd("Go: Quick Open File", "Ctrl+P", id = "palette.files") { openPalette(PalMode.FILES) },
+        Cmd("Go: Recent Files", "Ctrl+E", id = "palette.recent") { showRecentFiles() },
+        Cmd("Go: Command Palette", "Ctrl+Shift+P", id = "palette.commands") { openPalette(PalMode.COMMANDS) },
+        Cmd("Go: Next Tab", "Ctrl+Tab", id = "tab.next") { switchBy(1) },
+        Cmd("Go: Previous Tab", "Ctrl+Shift+Tab", id = "tab.prev") { switchBy(-1) },
         Cmd("Remote: Join as Guest", "") { startActivity(Intent(this, LinkTerminalActivity::class.java)) },
-        Cmd("Remote: Server Folder in Sidebar (toggle)", "Alt+E") { toggleRemoteTree() },
+        Cmd("Remote: Server Folder in Sidebar (toggle)", "Alt+E", id = "remote.tree") { toggleRemoteTree() },
         Cmd("Terminal: New Terminal", "Ctrl+Shift+`") { newTerminal() },
-        Cmd("View: Split Editor / Close Split", "Ctrl+\\") { toggleSplit() },
-        Cmd("View: Focus Left Pane", "Ctrl+1") { focusPane(false) },
-        Cmd("View: Focus Right Pane", "Ctrl+2") { focusPane(true) },
-        Cmd("View: Open Menu Bar", "F10") { openMenuBar() },
-        Cmd("View: Focus Next Part", "F6") { focusNextPart(1) },
-        Cmd("View: Focus Previous Part", "Shift+F6") { focusNextPart(-1) },
-        Cmd("Terminal: Close Terminal", "Ctrl+Shift+W") { closeTerminal() },
+        Cmd("View: Split Editor / Close Split", "Ctrl+\\", id = "view.split") { toggleSplit() },
+        Cmd("View: Focus Left Pane", "Ctrl+1", id = "view.focusLeft") { focusPane(false) },
+        Cmd("View: Focus Right Pane", "Ctrl+2", id = "view.focusRight") { focusPane(true) },
+        Cmd("View: Open Menu Bar", "F10", id = "view.menuBar") { openMenuBar() },
+        Cmd("View: Focus Next Part", "F6", id = "view.nextPart") { focusNextPart(1) },
+        Cmd("View: Focus Previous Part", "Shift+F6", id = "view.prevPart") { focusNextPart(-1) },
+        Cmd("Terminal: Close Terminal", "Ctrl+Shift+W", id = "terminal.close") { closeTerminal() },
         Cmd("Go: Recent Folders", "") { showRecentFolders() },
-        Cmd("Go: Go to Line", "Ctrl+G") { gotoText = ""; focus = Focus.GOTO },
-        Cmd("Remote: Browse Server Files (SFTP)", "Ctrl+Shift+R") { openPalette(PalMode.REMOTE) },
+        Cmd("Go: Go to Line", "Ctrl+G", id = "goto.line") { gotoText = ""; focus = Focus.GOTO },
+        Cmd("Remote: Browse Server Files (SFTP)", "Ctrl+Shift+R", id = "remote.browse") { openPalette(PalMode.REMOTE) },
         Cmd("Remote: Quick Open File", "Alt+P") { openPalette(PalMode.RFILES) },
         Cmd("Remote: Search in Files (grep)", "Alt+G") { openPalette(PalMode.RGREP) },
         Cmd("Remote: Disconnect SFTP", "") { remoteFs.close(); toast("SFTP closed") },
@@ -588,8 +627,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // FORMAT ON SAVE IS THE LAST MANUAL STEP IN THE EDIT-SAVE LOOP once autosave is on. Off by default, and the
         // status line says when a save went out unformatted, so a reader is never left believing black ran.
         Cmd("File: Toggle Format on Save (Python)", "") { toggleFormatOnSave() },
-        Cmd("Python: Hover Docs at Cursor (pylsp)", "Alt+H") { hoverAtCursor() },
-        Cmd("Markdown: Preview", "Ctrl+Shift+V") { showPreview() },
+        Cmd("Python: Hover Docs at Cursor (pylsp)", "Alt+H", id = "lsp.hover") { hoverAtCursor() },
+        Cmd("Markdown: Preview", "Ctrl+Shift+V", id = "markdown.preview") { showPreview() },
         // THE PREVIEW DRAWS TO A CANVAS, SO THE DOCUMENT COULD NOT LEAVE THE PHONE except as raw markdown. This is the
         // export: one standalone HTML file from the same parse, with what it could not carry over said out loud.
         Cmd("Markdown: Copy HTML", "") { copyMarkdownHtml() },
@@ -603,9 +642,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // THE LOOP THE OTHER TWO OPEN: the contents writer and the heading renamer both write `](#anchor)` fragments, and
         // nothing checked that they resolve. This reads the document the way a tap does and names the dead ones by line.
         Cmd("Markdown: Check Links", "") { checkMarkdownLinks() },
-        Cmd("Python: Go to Definition", "F12") { lspDefinition() },
-        Cmd("Python: Go to Type Definition", "Ctrl+Shift+Y") { lspTypeDefinition() },
-        Cmd("Python: Find References", "Shift+F12") { lspReferences() },
+        Cmd("Python: Go to Definition", "F12", id = "lsp.gotoDefinition") { lspDefinition() },
+        Cmd("Python: Go to Type Definition", "Ctrl+Shift+Y", id = "lsp.typeDefinition") { lspTypeDefinition() },
+        Cmd("Python: Find References", "Shift+F12", id = "lsp.references") { lspReferences() },
         Cmd("Terminal: Next", "Ctrl+PgDn") { switchTerminal(1) },
         Cmd("Terminal: Previous", "Ctrl+PgUp") { switchTerminal(-1) },
         Cmd("View: Terminal Full Screen", "") {
@@ -621,9 +660,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Terminal: Show SSH Public Key", "") { if (term == null) newTerminal(); term?.let { it.showSshKey(); termOpen = true; goFocus(Focus.TERMINAL) } },
         Cmd("Terminal: SSH connect", "") { promptInput("ssh user@host[:port]") { t -> if (term == null) newTerminal(); term?.let { it.sshConnect(t.trim().removePrefix("ssh ").trim()); termOpen = true; goFocus(Focus.TERMINAL) } } },
         Cmd("Terminal: Local shell (new tab)", "") { newTerminal() },
-        Cmd("Python: Rename Symbol", "F2") { lspRename() },
-        Cmd("Python: Quick Fix", "Ctrl+.") { lspQuickFix() },
-        Cmd("Python: Format Document", "Alt+Shift+F") { lspFormat() },
+        Cmd("Python: Rename Symbol", "F2", id = "lsp.rename") { lspRename() },
+        Cmd("Python: Quick Fix", "Ctrl+.", id = "lsp.quickfix") { lspQuickFix() },
+        Cmd("Python: Format Document", "Alt+Shift+F", id = "lsp.format") { lspFormat() },
         // THE ONE PYTHON REFACTOR THAT NEEDS NO LANGUAGE SERVER: black does not order imports, so the block at the
         // top of the file was reordered by hand or left unsorted. Pure text, refused rather than guessed - see
         // PythonImports.
@@ -634,28 +673,28 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // THE DOCSTRING SKELETON, FROM THE SIGNATURE. Six lines of indentation and parameter names typed by thumb is the
         // expensive part of documenting on a phone; PyDocstring writes them and refuses when it cannot read the def.
         Cmd("Python: Insert Docstring", "") { insertDocstring() },
-        Cmd("Settings: Open Settings", "") { showSettingsUi = true },
+        Cmd("Settings: Open Settings", "", id = "settings.ui") { showSettingsUi = true },
         Cmd(AllFilesAccess.PALETTE_LABEL, "") { maybeAskAllFiles(true) },
         Cmd("Settings: Show Welcome on launch (toggle)", "") { changeSettings { it.copy(showWelcome = !it.showWelcome) }; toast("Welcome on launch: " + (if (showWelcomeOn) "on" else "off")) },
         Cmd("File: Show Welcome", "") { showWelcomeTab() },
-        Cmd("Preferences: Open Settings (JSON)", "Ctrl+,") { openSettings() },
-        Cmd("Preferences: Open Keyboard Shortcuts (JSON)", "Ctrl+K Ctrl+S") { openKeybindings() },
-        Cmd("Preferences: Keyboard Shortcut Command Ids", "") { showKeyList() },
-        Cmd("Edit: Add Cursor Below", "Ctrl+Alt+Down") { (editor as? KpEditor)?.addCaretLine(true) },
-        Cmd("Edit: Add Cursor Above", "Ctrl+Alt+Up") { (editor as? KpEditor)?.addCaretLine(false) },
-        Cmd("Go: Jump to Matching Bracket", "Ctrl+Shift+\\") { jumpBracket() },
-        Cmd("Edit: Select Enclosing Brackets (repeat to grow)", "Ctrl+Alt+]") { selectEnclosingBrackets() },
+        Cmd("Preferences: Open Settings (JSON)", "Ctrl+,", id = "settings.open") { openSettings() },
+        Cmd("Preferences: Open Keyboard Shortcuts (JSON)", "Ctrl+K Ctrl+S", id = "settings.keybindings") { openKeybindings() },
+        Cmd("Preferences: Keyboard Shortcut Command Ids", "", id = "settings.defaultKeybindings") { showKeyList() },
+        Cmd("Edit: Add Cursor Below", "Ctrl+Alt+Down", id = "edit.addCursorBelow") { (editor as? KpEditor)?.addCaretLine(true) },
+        Cmd("Edit: Add Cursor Above", "Ctrl+Alt+Up", id = "edit.addCursorAbove") { (editor as? KpEditor)?.addCaretLine(false) },
+        Cmd("Go: Jump to Matching Bracket", "Ctrl+Shift+\\", id = "go.bracket") { jumpBracket() },
+        Cmd("Edit: Select Enclosing Brackets (repeat to grow)", "Ctrl+Alt+]", id = "go.encloseBrackets") { selectEnclosingBrackets() },
         Cmd("Edit: Toggle Auto-Close Brackets", "") { toggleAutoBrackets() },
-        Cmd("Go: Outline (symbols)", "Alt+O") { outline() },
+        Cmd("Go: Outline (symbols)", "Alt+O", id = "go.outline") { outline() },
         Cmd("Edit: Line Endings -> LF", "") { setEol(LineEnding.LF) },
         Cmd("Edit: Line Endings -> CRLF", "") { setEol(LineEnding.CRLF) },
         Cmd("File: Reopen with Encoding UTF-8", "") { reopenAs("UTF-8") },
         Cmd("File: Reopen with Encoding Windows-1252", "") { reopenAs("windows-1252") },
-        Cmd("View: Problems", "Ctrl+Shift+M") { openPalette(PalMode.PROBLEMS) },
-        Cmd("Go: Next Problem", "Alt+F8") { problemStep(true) },
-        Cmd("Go: Previous Problem", "Alt+Shift+F8") { problemStep(false) },
-        Cmd("Go: Symbol in Project", "Ctrl+T") { openPalette(PalMode.SYMBOLS) },
-        Cmd("Git: Status / Changes", "Ctrl+Shift+G") { openPalette(PalMode.GIT) },
+        Cmd("View: Problems", "Ctrl+Shift+M", id = "palette.problems") { openPalette(PalMode.PROBLEMS) },
+        Cmd("Go: Next Problem", "Alt+F8", id = "problems.next") { problemStep(true) },
+        Cmd("Go: Previous Problem", "Alt+Shift+F8", id = "problems.prev") { problemStep(false) },
+        Cmd("Go: Symbol in Project", "Ctrl+T", id = "symbols.project") { openPalette(PalMode.SYMBOLS) },
+        Cmd("Git: Status / Changes", "Ctrl+Shift+G", id = "git.status") { openPalette(PalMode.GIT) },
         Cmd("Git: Commit All Tracked", "") { promptInput("Commit message") { m -> gitRun("Commit") { git.commit(remoteFs.cwd, m) } } },
         // Fetch before pull: it is the read that tells you whether a pull is what you want, and it touches neither the
         // working tree nor the branch.
@@ -664,7 +703,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Git: Push", "") { gitRun("Push") { remoteFs.exec("git -C ${shq(remoteFs.cwd)} push 2>&1") } },
         Cmd("Git: Log", "") { gitRun("Log") { git.log(remoteFs.cwd, 30).joinToString("\n") { "${it.hash.take(8)} ${it.date} ${it.author}: ${it.subject}" } } },
         Cmd("Git: Diff Current File", "") { docs.getOrNull(active)?.remote?.let { r -> gitRun("Diff") { git.diffFile(remoteFs.cwd, r) } } },
-        Cmd("Git: Diff View (working tree vs HEAD)", "Alt+D") { openDiffView() },
+        Cmd("Git: Diff View (working tree vs HEAD)", "Alt+D", id = "git.diff") { openDiffView() },
         Cmd("Git: Commit Staged", "") { promptInput("Commit message (staged)") { m -> gitRun("Commit staged") { git.commitStaged(remoteFs.cwd, m) } } },
         // Amend rewrites HEAD. On a branch whose commits are already on the server that rewrite needs a force push, and a
         // plain push is refused afterwards - so the document this opens is titled with that consequence instead of
@@ -692,7 +731,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Fold: Unfold Block At Caret", "Ctrl+Shift+]") { unfoldHere() },
         Cmd("Fold: Fold All Blocks", "") { foldAllBlocks() },
         Cmd("Fold: Unfold All", "") { unfoldAllBlocks() },
-        Cmd("Go: Select Current Block (repeat for the parent block)", "") { selectBlock() },
+        Cmd("Go: Select Current Block (repeat for the parent block)", "", id = "go.selectBlock") { selectBlock() },
         Cmd("Git: Stage All", "") { gitRun("Stage all") { git.stageAll(remoteFs.cwd) } },
         Cmd("Git: Unstage All", "") { gitRun("Unstage all") { git.unstageAll(remoteFs.cwd) } },
         Cmd("Git: Discard Changes In Current File...", "") { gitDiscard() },
@@ -701,58 +740,58 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Git: Changed Lines In File", "") { gitHunks() },
         Cmd("Git: Blame Current Line", "") { gitBlame() },
         Cmd("Git: Toggle Gutter Marks", "") { toggleGitMarks() },
-        Cmd("Search: Find", "Ctrl+F") { openFind(false) },
-        Cmd("Search: Replace", "Ctrl+H") { openFind(true) },
-        Cmd("Search: Find in Files", "Ctrl+Shift+F") { openPalette(PalMode.SEARCH) },
-        Cmd("Tasks: Run Task...", "") { showTasks() },
-        Cmd("Run: Run Current File (server terminal)", "F5") { runCurrentFile() },
-        Cmd("Debug: Toggle Breakpoint", "F9") { toggleBreakpoint() },
-        Cmd("Debug: Run Current File Under pdb", "Ctrl+F5") { debugCurrentFile() },
-        Cmd("Debug: Next (n)", "") { pdbKey("n") },   // F10 is the menu bar outside a session; inside one DebugKeys sends n
-        Cmd("Debug: Step Into (s)", "F11") { pdbKey("s") },
-        Cmd("Debug: Step Out (return)", "Shift+F11") { pdbKey("r") },
-        Cmd("Debug: Continue (c)", "") { pdbKey("c") },   // F6 cycles focus outside a session; inside one DebugKeys sends c
-        Cmd("Debug: Stop (q)", "") { pdbKey("q") },
+        Cmd("Search: Find", "Ctrl+F", id = "find.open") { openFind(false) },
+        Cmd("Search: Replace", "Ctrl+H", id = "find.replace") { openFind(true) },
+        Cmd("Search: Find in Files", "Ctrl+Shift+F", id = "search.project") { openPalette(PalMode.SEARCH) },
+        Cmd("Tasks: Run Task...", "", id = "task.run") { showTasks() },
+        Cmd("Run: Run Current File (server terminal)", "F5", id = "run.start") { runCurrentFile() },
+        Cmd("Debug: Toggle Breakpoint", "F9", id = "debug.toggleBreakpoint") { toggleBreakpoint() },
+        Cmd("Debug: Run Current File Under pdb", "Ctrl+F5", id = "debug.start") { debugCurrentFile() },
+        Cmd("Debug: Next (n)", "", id = "debug.next") { pdbKey("n") },   // F10 is the menu bar outside a session; inside one DebugKeys sends n
+        Cmd("Debug: Step Into (s)", "F11", id = "debug.step") { pdbKey("s") },
+        Cmd("Debug: Step Out (return)", "Shift+F11", id = "debug.return") { pdbKey("r") },
+        Cmd("Debug: Continue (c)", "", id = "debug.continue") { pdbKey("c") },   // F6 cycles focus outside a session; inside one DebugKeys sends c
+        Cmd("Debug: Stop (q)", "", id = "debug.quit") { pdbKey("q") },
         Cmd("Debug: Clear All Breakpoints", "") { docs.getOrNull(active)?.let { d -> d.breakpoints.clear(); saveBreakpoints(d) }; editor?.postInvalidate() },
-        Cmd("Run: Rerun Last Task", "Shift+F5") { rerunLast() },
-        Cmd("Tasks: Edit tasks.json", "") { openTasksFile() },
-        Cmd("Terminal: Go to Error Location in Output", "F8") { showTerminalErrors() },
-        Cmd("Search: Replace in Files (folder)", "Ctrl+Shift+H") { startReplace(false) },
+        Cmd("Run: Rerun Last Task", "Shift+F5", id = "run.rerun") { rerunLast() },
+        Cmd("Tasks: Edit tasks.json", "", id = "task.edit") { openTasksFile() },
+        Cmd("Terminal: Go to Error Location in Output", "F8", id = "terminal.errors") { showTerminalErrors() },
+        Cmd("Search: Replace in Files (folder)", "Ctrl+Shift+H", id = "search.replaceInFiles") { startReplace(false) },
         Cmd("Search: Replace in Files Again (last find/replace)", "") { repeatReplace() },
-        Cmd("Remote: Replace in Files (server folder)", "") { startReplace(true) },
-        Cmd("Search: Undo Last Replace in Files", "") { undoReplace() },
-        Cmd("Edit: Toggle Line Comment", "Ctrl+/") { toggleCommentHere() },
-        Cmd("Edit: Toggle Block Comment", "Shift+Alt+A") { toggleBlockCommentHere() },
-        Cmd("Edit: Duplicate Line", "Shift+Alt+Down") { editOp { EditOps.duplicate(it) } },
+        Cmd("Remote: Replace in Files (server folder)", "", id = "remote.replaceInFiles") { startReplace(true) },
+        Cmd("Search: Undo Last Replace in Files", "", id = "search.undoReplace") { undoReplace() },
+        Cmd("Edit: Toggle Line Comment", "Ctrl+/", id = "edit.toggleComment") { toggleCommentHere() },
+        Cmd("Edit: Toggle Block Comment", "Shift+Alt+A", id = "edit.toggleBlockComment") { toggleBlockCommentHere() },
+        Cmd("Edit: Duplicate Line", "Shift+Alt+Down", id = "edit.duplicateLine") { editOp { EditOps.duplicate(it) } },
         // THE ONE EDIT OF THE GROUP THAT HAD NO COMMAND AT ALL: not a chord, not a cmdId, not a palette entry. A chord
         // bound to a command nothing implements is the same mistake as a row that measures a log line the app never
         // writes, so the command exists before its chord does.
-        Cmd("Edit: Duplicate Selection", "Shift+Alt+D") { editOp { EditOps.duplicateSelection(it) } },
-        Cmd("Edit: Delete Line", "Ctrl+Shift+K") { editOp { EditOps.deleteLines(it) } },
-        Cmd("Edit: Move Line Up", "Alt+Up") { editOp { EditOps.moveLines(it, -1) } },
-        Cmd("Edit: Move Line Down", "Alt+Down") { editOp { EditOps.moveLines(it, 1) } },
-        Cmd("Edit: Select Next Occurrence", "Ctrl+D") { (editor as? KpEditor)?.addNextOccurrence() },
-        Cmd("Edit: Select Line", "Ctrl+L") { editOp { EditOps.selectLine(it) } },
-        Cmd("View: Toggle Word Wrap", "Alt+Z") { toggleWrap() },
-        Cmd("View: Zoom In", "Ctrl+=") { zoom(2f) },
-        Cmd("View: Zoom Out", "Ctrl+-") { zoom(-2f) },
-        Cmd("Edit: Undo", "Ctrl+Z") { editor?.undo() },
-        Cmd("Edit: Redo", "Ctrl+Shift+Z") { editor?.redo() },
-        Cmd("Edit: Cut", "Ctrl+X") { editor?.cutText() },
-        Cmd("Edit: Copy", "Ctrl+C") { editor?.copyText() },
-        Cmd("Edit: Paste", "Ctrl+V") { pasteIntoEditor(clipboardText()) },
-        Cmd("Edit: Select All", "Ctrl+A") { editor?.selectAll() },
-        Cmd("Edit: Copy Line Up", "Shift+Alt+Up") { editOp { EditOps.duplicateUp(it) } },
-        Cmd("Edit: Insert Line Below", "Ctrl+Enter") { editOp { EditOps.insertLine(it, true) } },
-        Cmd("Edit: Insert Line Above", "Ctrl+Shift+Enter") { editOp { EditOps.insertLine(it, false) } },
-        Cmd("Edit: Join Lines", "Ctrl+Shift+J") { editOp { EditOps.joinLines(it) } },
-        Cmd("Edit: Sort Lines Ascending", "") { editOp { EditOps.sortLines(it, false) } },
-        Cmd("Edit: Sort Lines Descending", "") { editOp { EditOps.sortLines(it, true) } },
-        Cmd("Edit: Transform to Uppercase", "") { editOp { EditOps.changeCase(it, true) } },
-        Cmd("Edit: Transform to Lowercase", "") { editOp { EditOps.changeCase(it, false) } },
-        Cmd("Edit: Trim Trailing Whitespace", "Shift+Alt+T") { editOp { val n = EditOps.trimTrailing(it); toast(if (n == 0) "No trailing whitespace" else "Trimmed $n line(s)") } },
-        Cmd("Edit: Indent", "Ctrl+]") { editOp { EditOps.indent(it, false) } },
-        Cmd("Edit: Outdent", "Ctrl+[") { editOp { EditOps.indent(it, true) } },
+        Cmd("Edit: Duplicate Selection", "Shift+Alt+D", id = "edit.duplicateSelection") { editOp { EditOps.duplicateSelection(it) } },
+        Cmd("Edit: Delete Line", "Ctrl+Shift+K", id = "edit.deleteLine") { editOp { EditOps.deleteLines(it) } },
+        Cmd("Edit: Move Line Up", "Alt+Up", id = "edit.moveLineUp") { editOp { EditOps.moveLines(it, -1) } },
+        Cmd("Edit: Move Line Down", "Alt+Down", id = "edit.moveLineDown") { editOp { EditOps.moveLines(it, 1) } },
+        Cmd("Edit: Select Next Occurrence", "Ctrl+D", id = "edit.selectNext") { (editor as? KpEditor)?.addNextOccurrence() },
+        Cmd("Edit: Select Line", "Ctrl+L", id = "edit.selectLine") { editOp { EditOps.selectLine(it) } },
+        Cmd("View: Toggle Word Wrap", "Alt+Z", id = "view.toggleWrap") { toggleWrap() },
+        Cmd("View: Zoom In", "Ctrl+=", id = "view.zoomIn") { zoom(2f) },
+        Cmd("View: Zoom Out", "Ctrl+-", id = "view.zoomOut") { zoom(-2f) },
+        Cmd("Edit: Undo", "Ctrl+Z", id = "edit.undo") { editor?.undo() },
+        Cmd("Edit: Redo", "Ctrl+Shift+Z", id = "edit.redo") { editor?.redo() },
+        Cmd("Edit: Cut", "Ctrl+X", id = "edit.cut") { editor?.cutText() },
+        Cmd("Edit: Copy", "Ctrl+C", id = "edit.copy") { editor?.copyText() },
+        Cmd("Edit: Paste", "Ctrl+V", id = "edit.paste") { pasteIntoEditor(clipboardText()) },
+        Cmd("Edit: Select All", "Ctrl+A", id = "edit.selectAll") { editor?.selectAll() },
+        Cmd("Edit: Copy Line Up", "Shift+Alt+Up", id = "edit.duplicateUp") { editOp { EditOps.duplicateUp(it) } },
+        Cmd("Edit: Insert Line Below", "Ctrl+Enter", id = "edit.insertLineBelow") { editOp { EditOps.insertLine(it, true) } },
+        Cmd("Edit: Insert Line Above", "Ctrl+Shift+Enter", id = "edit.insertLineAbove") { editOp { EditOps.insertLine(it, false) } },
+        Cmd("Edit: Join Lines", "Ctrl+Shift+J", id = "edit.joinLines") { editOp { EditOps.joinLines(it) } },
+        Cmd("Edit: Sort Lines Ascending", "", id = "edit.sortAsc") { editOp { EditOps.sortLines(it, false) } },
+        Cmd("Edit: Sort Lines Descending", "", id = "edit.sortDesc") { editOp { EditOps.sortLines(it, true) } },
+        Cmd("Edit: Transform to Uppercase", "", id = "edit.upper") { editOp { EditOps.changeCase(it, true) } },
+        Cmd("Edit: Transform to Lowercase", "", id = "edit.lower") { editOp { EditOps.changeCase(it, false) } },
+        Cmd("Edit: Trim Trailing Whitespace", "Shift+Alt+T", id = "edit.trimTrailing") { editOp { val n = EditOps.trimTrailing(it); toast(if (n == 0) "No trailing whitespace" else "Trimmed $n line(s)") } },
+        Cmd("Edit: Indent", "Ctrl+]", id = "edit.indent") { editOp { EditOps.indent(it, false) } },
+        Cmd("Edit: Outdent", "Ctrl+[", id = "edit.outdent") { editOp { EditOps.indent(it, true) } },
     ) }
 
     // ---- Keymap (R08): user keybindings.json layered over the built-in shortcuts ----
@@ -4731,7 +4770,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 // one place that says which command ran. Naming the entry by its label is exactly what runCmdId's own
                 // fallback already resolves (the Welcome page's shortcut rows come through the same fallback), so this
                 // is the same command down the same path, with a line in the log that a row can read.
-                palRows = ranked.map { c -> PRow(c.name + "    " + c.keys) { runCmdId(c.name) } }
+                // THE CHORD ON THIS ROW COMES FROM THE TABLE, AT DRAW TIME. It used to be `c.keys`, a literal
+                // written beside the label - a second copy of a fact the table owns, and the two drifted: the palette
+                // advertised Ctrl+Alt+T for "View: Cycle Color Theme" while the table bound ctrl+k ctrl+t, so the row
+                // promised a chord keybindings.json could not reach and the table had never heard of.
+                palRows = ranked.map { c -> PRow(c.name + chordSuffix(c.id)) { runCmdId(c.name) } }
             }
             PalMode.SEARCH -> {}
             PalMode.PROBLEMS -> palRows = problems.map { d ->

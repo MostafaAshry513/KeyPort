@@ -1,13 +1,13 @@
 diff --git a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
-index 0858ed30..43ab8fca 100644
+index e6005574..c551ebeb 100644
 --- a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
-@@ -4693,7 +4693,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
-                 // one place that says which command ran. Naming the entry by its label is exactly what runCmdId's own
-                 // fallback already resolves (the Welcome page's shortcut rows come through the same fallback), so this
-                 // is the same command down the same path, with a line in the log that a row can read.
--                palRows = ranked.map { c -> PRow(c.name + "    " + c.keys) { runCmdId(c.name) } }
-+                palRows = ranked.map { c -> PRow(c.name + "    " + c.keys) { c.run() } }
+@@ -4770,7 +4770,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+                 // written beside the label - a second copy of a fact the table owns, and the two drifted: the palette
+                 // advertised Ctrl+Alt+T for "View: Cycle Color Theme" while the table bound ctrl+k ctrl+t, so the row
+                 // promised a chord keybindings.json could not reach and the table had never heard of.
+-                palRows = ranked.map { c -> PRow(c.name + chordSuffix(c.id)) { runCmdId(c.name) } }
++                palRows = ranked.map { c -> PRow(c.name + chordSuffix(c.id)) { c.run() } }
              }
              PalMode.SEARCH -> {}
              PalMode.PROBLEMS -> palRows = problems.map { d ->

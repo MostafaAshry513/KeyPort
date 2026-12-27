@@ -71,7 +71,12 @@ def command_bodies(src):
 def palette_entries(src):
     """[(label, normalised body)] for every Cmd entry."""
     out = []
-    for m in re.finditer(r'Cmd\("([^"]*)",\s*"([^"]*)"\)\s*\{', src):
+    # THE ENTRY MAY CARRY AN id NOW. A palette row reads its chord from the keymap table at draw time, so the entry
+    # names the command id it stands for instead of a chord string: `Cmd("File: Save", "Ctrl+S", id = "file.save")`.
+    # The id is optional in the source (the entries with no command id yet carry none) and irrelevant to this
+    # generator, which matches a label to a command by the lambda body - but the pattern has to accept it, or every
+    # entry stops parsing and this tool reports that no command has a palette entry at all.
+    for m in re.finditer(r'Cmd\("([^"]*)",\s*"([^"]*)"(?:,\s*id\s*=\s*"[^"]*")?\)\s*\{', src):
         b = body_at(src, m.end() - 1)
         if b is None:
             sys.exit("gen_palette_reach: the body for the palette entry %r does not close" % m.group(1))

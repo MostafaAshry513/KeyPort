@@ -173,6 +173,8 @@ CHECKS = [
     ('lib entries check', [PY, 'tools/qa/lib_entries_check.py'], {}),
     ('manual guard', [PY, 'tools/qa/manual_guard.py'], {}),
     ('palette chord check', [PY, 'tools/qa/palette_chord_check.py'], {}),
+    ('palette ids check', [PY, 'tools/qa/palette_ids_check.py'], {}),
+    ('palette ids check self-test', [PY, 'tools/qa/palette_ids_check.py', '--self-test'], {}),
     ('plain copies check', [PY, 'tools/qa/plain_copies_check.py'], {}),
     ('row cells check', [PY, 'tools/qa/row_cells_check.py'], {}),
     ('unassigned reads check', [PY, 'tools/qa/unassigned_reads_check.py'], {}),
