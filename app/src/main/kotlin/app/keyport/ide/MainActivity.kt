@@ -544,12 +544,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("File: Revert File to Saved", "") { revertActive() },
         Cmd("File: Save All", "Ctrl+Alt+S") { saveAll() },
         Cmd("View: Toggle Sidebar", "Ctrl+B") { toggleSidebar() },
-        Cmd("View: Explorer Panel", "") { showSidePanel(SidePanel.EXPLORER) },
+        Cmd("View: Explorer Panel", "Ctrl+Shift+1") { showSidePanel(SidePanel.EXPLORER) },
         Cmd("View: Explorer Tree", "Ctrl+Shift+E") { focusTree() },
-        Cmd("View: Search Panel", "") { showSidePanel(SidePanel.SEARCH) },
-        Cmd("View: Git Panel", "") { showSidePanel(SidePanel.GIT) },
-        Cmd("View: Run Panel", "") { showSidePanel(SidePanel.RUN) },
-        Cmd("View: Devices Panel", "") { showSidePanel(SidePanel.DEVICES) },
+        Cmd("View: Search Panel", "Ctrl+Shift+2") { showSidePanel(SidePanel.SEARCH) },
+        Cmd("View: Git Panel", "Ctrl+Shift+3") { showSidePanel(SidePanel.GIT) },
+        Cmd("View: Run Panel", "Ctrl+Shift+4") { showSidePanel(SidePanel.RUN) },
+        Cmd("View: Devices Panel", "Ctrl+Shift+5") { showSidePanel(SidePanel.DEVICES) },
         Cmd("View: Toggle Terminal", "Ctrl+`") { toggleTerminal() },
         Cmd("View: Show / Hide Terminal Panel", "Ctrl+J") { togglePanel() },
         Cmd("View: Cycle Color Theme", "Ctrl+Alt+T") { cycleTheme() },
@@ -722,6 +722,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Toggle Line Comment", "Ctrl+/") { toggleCommentHere() },
         Cmd("Edit: Toggle Block Comment", "Shift+Alt+A") { toggleBlockCommentHere() },
         Cmd("Edit: Duplicate Line", "Shift+Alt+Down") { editOp { EditOps.duplicate(it) } },
+        // THE ONE EDIT OF THE GROUP THAT HAD NO COMMAND AT ALL: not a chord, not a cmdId, not a palette entry. A chord
+        // bound to a command nothing implements is the same mistake as a row that measures a log line the app never
+        // writes, so the command exists before its chord does.
+        Cmd("Edit: Duplicate Selection", "Shift+Alt+D") { editOp { EditOps.duplicateSelection(it) } },
         Cmd("Edit: Delete Line", "Ctrl+Shift+K") { editOp { EditOps.deleteLines(it) } },
         Cmd("Edit: Move Line Up", "Alt+Up") { editOp { EditOps.moveLines(it, -1) } },
         Cmd("Edit: Move Line Down", "Alt+Down") { editOp { EditOps.moveLines(it, 1) } },
@@ -739,12 +743,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Copy Line Up", "Shift+Alt+Up") { editOp { EditOps.duplicateUp(it) } },
         Cmd("Edit: Insert Line Below", "Ctrl+Enter") { editOp { EditOps.insertLine(it, true) } },
         Cmd("Edit: Insert Line Above", "Ctrl+Shift+Enter") { editOp { EditOps.insertLine(it, false) } },
-        Cmd("Edit: Join Lines", "") { editOp { EditOps.joinLines(it) } },
+        Cmd("Edit: Join Lines", "Ctrl+Shift+J") { editOp { EditOps.joinLines(it) } },
         Cmd("Edit: Sort Lines Ascending", "") { editOp { EditOps.sortLines(it, false) } },
         Cmd("Edit: Sort Lines Descending", "") { editOp { EditOps.sortLines(it, true) } },
         Cmd("Edit: Transform to Uppercase", "") { editOp { EditOps.changeCase(it, true) } },
         Cmd("Edit: Transform to Lowercase", "") { editOp { EditOps.changeCase(it, false) } },
-        Cmd("Edit: Trim Trailing Whitespace", "") { editOp { val n = EditOps.trimTrailing(it); toast(if (n == 0) "No trailing whitespace" else "Trimmed $n line(s)") } },
+        Cmd("Edit: Trim Trailing Whitespace", "Shift+Alt+T") { editOp { val n = EditOps.trimTrailing(it); toast(if (n == 0) "No trailing whitespace" else "Trimmed $n line(s)") } },
         Cmd("Edit: Indent", "Ctrl+]") { editOp { EditOps.indent(it, false) } },
         Cmd("Edit: Outdent", "Ctrl+[") { editOp { EditOps.indent(it, true) } },
     ) }
@@ -780,6 +784,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.moveLineUp" to { editOp { EditOps.moveLines(it, -1) } },
         "edit.moveLineDown" to { editOp { EditOps.moveLines(it, 1) } },
         "edit.duplicateUp" to { editOp { EditOps.duplicateUp(it) } },
+        "edit.duplicateSelection" to { editOp { EditOps.duplicateSelection(it) } },
         "edit.insertLineBelow" to { editOp { EditOps.insertLine(it, true) } }, "edit.insertLineAbove" to { editOp { EditOps.insertLine(it, false) } },
         "edit.joinLines" to { editOp { EditOps.joinLines(it) } },
         "edit.sortAsc" to { editOp { EditOps.sortLines(it, false) } }, "edit.sortDesc" to { editOp { EditOps.sortLines(it, true) } },
@@ -3098,8 +3103,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             return true
         }
         if (sigText.isNotEmpty() && focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_ESCAPE) { sigText = ""; sigSeq++ }
-        if (event.keyCode == KeyEvent.KEYCODE_J && event.isCtrlPressed && focus != Focus.PALETTE) {
-            if (event.action == KeyEvent.ACTION_DOWN) togglePanel()
+        // CTRL+J TOGGLES THE PANEL AND CTRL+SHIFT+J JOINS LINES, AND THIS BRANCH USED TO ANSWER BOTH. It asked only
+        // whether Ctrl was down, so the shifted chord never reached the arm below that runs edit.joinLines: the panel
+        // toggled and the lines stayed apart. Shift is excluded here for the same reason Ctrl+W excludes it above.
+        if (event.keyCode == KeyEvent.KEYCODE_J && event.isCtrlPressed && !event.isShiftPressed && focus != Focus.PALETTE) {
+            if (event.action == KeyEvent.ACTION_DOWN) { keyRan("view.togglePanel"); togglePanel() }
             return true
         }
         // THE SETTINGS PAGE IS MODAL, AND A KEY IT DOES NOT USE IS REFUSED OUT LOUD. Esc closes it (above) and the chords
@@ -3132,7 +3140,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 // down, so the shifted chord toggled the panel and the new-terminal command never ran. Same shape as
                 // the W branch below, and neither was on the list the check was written from - which is the argument
                 // for the check.
-                if (event.isShiftPressed) { keyRan("term.new"); newTerminal() } else { keyRan("view.toggleTerminal"); toggleTerminal() }
+                if (event.isShiftPressed) { keyRan("terminal.new"); newTerminal() } else { keyRan("view.toggleTerminal"); toggleTerminal() }
             }
             return true
         }
@@ -3219,17 +3227,25 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     KeyEvent.KEYCODE_EQUALS, KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_NUMPAD_ADD -> { keyRan("view.zoomIn"); zoom(2f); return true }
                     KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> { keyRan("view.zoomOut"); zoom(-2f); return true }
                     KeyEvent.KEYCODE_V -> if (shift && focus == Focus.EDITOR) { keyRan("markdown.preview"); showPreview(); return true }
-                    KeyEvent.KEYCODE_M -> if (shift) { openPalette(PalMode.PROBLEMS); return true }
+                    KeyEvent.KEYCODE_M -> if (shift) { keyRan("palette.problems"); openPalette(PalMode.PROBLEMS); return true }
                     KeyEvent.KEYCODE_G -> if (shift) { keyRan("git.status"); openPalette(PalMode.GIT); return true } else { keyRan("goto.line"); gotoText = ""; focus = Focus.GOTO; return true }
                     KeyEvent.KEYCODE_R -> if (shift && focus == Focus.EDITOR) { openPalette(PalMode.REMOTE); return true }
                     KeyEvent.KEYCODE_F -> { keyRan(if (shift) "search.project" else "find.open"); if (shift) openPalette(PalMode.SEARCH) else openFind(false); return true }
                     KeyEvent.KEYCODE_COMMA -> if (focus == Focus.EDITOR) { keyRan("settings.open"); openSettings(); return true }
                     KeyEvent.KEYCODE_PERIOD -> if (focus == Focus.EDITOR) { keyRan("lsp.quickfix"); lspQuickFix(); return true }
-                    KeyEvent.KEYCODE_BACKSLASH -> if (shift && focus == Focus.EDITOR) { jumpBracket(); return true } else if (!shift) { toggleSplit(); return true }
-                    KeyEvent.KEYCODE_1 -> if (!alt) { focusPane(false); return true }
-                    KeyEvent.KEYCODE_2 -> if (!alt) { focusPane(true); return true }
+                    KeyEvent.KEYCODE_BACKSLASH -> if (shift && focus == Focus.EDITOR) { keyRan("go.bracket"); jumpBracket(); return true } else if (!shift) { keyRan("view.split"); toggleSplit(); return true }
+                    KeyEvent.KEYCODE_1 -> if (shift) { keyRan("view.explorerPanel"); showSidePanel(SidePanel.EXPLORER); return true } else { keyRan("view.focusLeft"); focusPane(false); return true }
+                    KeyEvent.KEYCODE_2 -> if (shift) { keyRan("view.searchPanel"); showSidePanel(SidePanel.SEARCH); return true } else { keyRan("view.focusRight"); focusPane(true); return true }
+                    // THE PANEL ROW IS THE SIDEBAR'S OWN ORDER, AND IT SITS ON THE DIGITS CTRL+1 AND CTRL+2 ALREADY USE.
+                    // VS Code's Ctrl+Shift+E/F/G/D are taken here - E focuses the tree, F and G open the search and git
+                    // palettes, D duplicates the line - so the five panels take the position of the section in the
+                    // sidebar (Explorer, Search, Git, Run, Devices), which is a mnemonic a user can see on screen. The
+                    // arms are in this when, which has already tested ctrl && !alt, so each one only has to read shift.
+                    KeyEvent.KEYCODE_3 -> if (shift) { keyRan("view.gitPanel"); showSidePanel(SidePanel.GIT); return true }
+                    KeyEvent.KEYCODE_4 -> if (shift) { keyRan("view.runPanel"); showSidePanel(SidePanel.RUN); return true }
+                    KeyEvent.KEYCODE_5 -> if (shift) { keyRan("view.devicesPanel"); showSidePanel(SidePanel.DEVICES); return true }
                     KeyEvent.KEYCODE_SLASH -> if (focus == Focus.EDITOR) { keyRan("edit.toggleComment"); toggleCommentHere(); return true }
-                    KeyEvent.KEYCODE_ENTER -> if (focus == Focus.EDITOR) { editOp { EditOps.insertLine(it, !shift) }; return true }
+                    KeyEvent.KEYCODE_ENTER -> if (focus == Focus.EDITOR) { keyRan(if (shift) "edit.insertLineAbove" else "edit.insertLineBelow"); editOp { EditOps.insertLine(it, !shift) }; return true }
                     KeyEvent.KEYCODE_K -> if (shift && focus == Focus.EDITOR) { keyRan("edit.deleteLine"); editOp { EditOps.deleteLines(it) }; return true }
                     KeyEvent.KEYCODE_RIGHT_BRACKET -> if (focus == Focus.EDITOR) { if (shift) unfoldHere() else editOp { IndentCaret.apply(it, false); syncCaretStatus(it) }; return true }
                     KeyEvent.KEYCODE_LEFT_BRACKET -> if (focus == Focus.EDITOR) { if (shift) foldHere() else editOp { IndentCaret.apply(it, true); syncCaretStatus(it) }; return true }
@@ -3242,8 +3258,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     // and Ctrl+Shift+W is advertised as Terminal: Close Terminal; the branch ran tab.close for both, so
                     // the advertised command could not run from the keyboard at all. Its siblings in this when (S, H, E,
                     // T, TAB) all read `shift`; this was the one that did not.
-                    KeyEvent.KEYCODE_W -> if (shift) { keyRan("term.close"); closeTerminal(); return true } else { keyRan("tab.close"); closeActive(); return true }
-                    KeyEvent.KEYCODE_T -> if (shift) { reopenClosed(); return true }
+                    KeyEvent.KEYCODE_W -> if (shift) { keyRan("terminal.close"); closeTerminal(); return true } else { keyRan("tab.close"); closeActive(); return true }
+                    KeyEvent.KEYCODE_T -> if (shift) { keyRan("file.reopenClosed"); reopenClosed(); return true }
+                    // CTRL+SHIFT+J IS edit.joinLines. Ctrl+J itself is the panel toggle and is answered above the when;
+                    // this arm is what the shifted chord reaches once that branch stops claiming it.
+                    KeyEvent.KEYCODE_J -> if (shift && focus == Focus.EDITOR) { keyRan("edit.joinLines"); editOp { EditOps.joinLines(it) }; return true }
                     KeyEvent.KEYCODE_TAB -> { keyRan(if (shift) "tab.prev" else "tab.next"); switchBy(if (shift) -1 else 1); return true }
                     // CTRL+SHIFT+Z IS edit.redo AND IT RAN undo. The vendored editor's Ctrl handler has
                     // `case KEYCODE_Z -> editor.undo()` with no shift check (sora-editor .../EditorKeyEventHandler.java:473),
@@ -3261,11 +3280,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 when (event.keyCode) {
                     KeyEvent.KEYCODE_Z -> { keyRan("view.toggleWrap"); toggleWrap(); return true }
                     KeyEvent.KEYCODE_O -> { outline(); return true }
-                    KeyEvent.KEYCODE_F -> if (shift) { lspFormat(); return true }
+                    KeyEvent.KEYCODE_F -> if (shift) { keyRan("lsp.format"); lspFormat(); return true }
                     KeyEvent.KEYCODE_H -> { hoverAtCursor(); return true }
                     KeyEvent.KEYCODE_P -> { openPalette(PalMode.RFILES); return true }
                     KeyEvent.KEYCODE_E -> { toggleRemoteTree(); return true }
-                    KeyEvent.KEYCODE_D -> { keyRan("git.diff"); openDiffView(); return true }
+                    KeyEvent.KEYCODE_D -> { keyRan(if (shift) "edit.duplicateSelection" else "git.diff"); if (shift) editOp { EditOps.duplicateSelection(it) } else openDiffView(); return true }
+                    // TRIM TRAILING WHITESPACE IS A WHOLE-FILE EDIT AND IT IS NOT ON THE SORT/CASE ROW. Those three
+                    // change the meaning of the text a user is reading; this one removes characters that are invisible
+                    // and cannot be seen to have gone, which is why it takes a chord while sort and case do not.
+                    KeyEvent.KEYCODE_T -> if (shift) { keyRan("edit.trimTrailing"); editOp { val n = EditOps.trimTrailing(it); toast(if (n == 0) "No trailing whitespace" else "Trimmed $n line(s)") }; return true }
                     KeyEvent.KEYCODE_G -> { openPalette(PalMode.RGREP); return true }
                     KeyEvent.KEYCODE_A -> if (shift) { keyRan("edit.toggleBlockComment"); toggleBlockCommentHere(); return true }
                     KeyEvent.KEYCODE_DPAD_UP -> { keyRan(if (shift) "edit.duplicateUp" else "edit.moveLineUp"); if (shift) editOp { EditOps.duplicateUp(it) } else editOp { EditOps.moveLines(it, -1) }; return true }

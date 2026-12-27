@@ -140,6 +140,33 @@ object EditOps {
         ed.setSelectionRegion(a, 0, b, ed.len(b))
     }
 
+    /**
+     * Shift+Alt+D: duplicate the selected text in place, leaving the selection on the copy.
+     *
+     * THIS IS NOT [duplicate] WITH A DIFFERENT ARGUMENT. That one copies whole LINES, because its chord is a line
+     * command. A selection in the middle of a line - the argument list of a call, a list literal, one clause of a long
+     * condition - is what a person duplicates while editing, and copying the lines it sits in is not the same edit. The
+     * copy goes immediately after the selection and the selection moves onto the copy, so pressing the chord twice
+     * doubles and then quadruples, which is what makes it a repeatable edit rather than a one-shot paste. With nothing
+     * selected it takes the word at the caret first, the same fallback [changeCase] makes, so the chord is never a
+     * silent no-op; when there is no word there either, it returns false and the caller has nothing to claim.
+     */
+    fun duplicateSelection(ed: CodeEditor): Boolean {
+        val c = ed.cursor
+        if (!c.isSelected) ed.selectWord(c.leftLine, c.leftColumn)
+        val cur = ed.cursor
+        if (!cur.isSelected) return false
+        val t = ed.text
+        val sel = t.substring(cur.left, cur.right)
+        if (sel.isEmpty()) return false
+        val nl = sel.count { it == '\n' }
+        t.insert(cur.rightLine, cur.rightColumn, sel)
+        val endLine = cur.rightLine + nl
+        val endCol = if (nl == 0) cur.rightColumn + sel.length else sel.substringAfterLast('\n').length
+        ed.setSelectionRegion(cur.rightLine, cur.rightColumn, endLine, endCol)
+        return true
+    }
+
     /** Ctrl+Enter / Ctrl+Shift+Enter: open an empty line below or above, keep indentation. */
     fun insertLine(ed: CodeEditor, below: Boolean) {
         val (a, b) = ed.range()

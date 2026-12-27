@@ -13,3 +13,4 @@ backtick     # the same key as grave, which call sites pass; the alias is kept f
 plus         # call sites pass the literal '+' and keycode_of answers it as its own arm; the word form is unused
 q            # not pressed by any row today
 u            # not pressed by any row today
+\            # the app's own chord string for KEYCODE_BACKSLASH is one backslash; the row reads it from the generated table, so no call site spells it as a word

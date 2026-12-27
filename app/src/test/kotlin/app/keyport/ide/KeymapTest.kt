@@ -42,6 +42,24 @@ class KeymapTest {
         assertEquals("file.saveAs", b.command)
     }
 
+    /**
+     * NO CHORD IN THE SHIPPED TABLE ANSWERS TWO COMMANDS.
+     *
+     * This is the check a person cannot be asked to do. The table carries 76 single-chord bindings written as string
+     * pairs, and the only way to know that a new chord is free is to hold all of them at once - which is what this
+     * does, reading the table itself rather than a list somebody typed beside it. It is deliberately stricter than
+     * [Keymap.findConflicts]: that one reports SAME only when the two bindings also share a context, so a global
+     * binding and an editor-scoped one on the same chord come back as no conflict at all while the global one silently
+     * wins everywhere and the scoped one is dead. A chord belongs to one command, whatever the context.
+     */
+    @Test fun noChordInTheShippedTableAnswersTwoCommands() {
+        val clash = Keymap.DEFAULTS.groupBy { it.seq }
+            .filter { (_, bs) -> bs.map { it.command }.distinct().size > 1 }
+        assertTrue("chords that answer more than one command: " + clash.entries.joinToString("; ") { (seq, bs) ->
+            "$seq -> " + bs.joinToString(", ") { it.command }
+        }, clash.isEmpty())
+    }
+
     /** Every shortcut must also be reachable on screen: these default chords need a menu/palette entry showing them. */
     @Test fun shortcutsAlsoHaveMenuEntries() {
         val src = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()

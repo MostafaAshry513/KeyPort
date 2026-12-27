@@ -58,6 +58,11 @@ keycode_of() { # final key of a chord -> the keyevent code, or nothing
     minus) printf '69' ;;
     comma) printf '55' ;;
     plus) printf '81' ;;
+    # THE KEY A CHORD ENDS WITH WHEN IT IS SPELLED THE WAY THE APP SPELLS IT. KeyChord.toString() renders the backslash
+    # key as a single \, so ctrl+backslash reaches the table - and this row - as `ctrl+\`, and the map answered every
+    # name for that key except the one the app prints: [bsl] is in K, `backslash` is in K, and `\` was in neither. A
+    # chord this map cannot send is a refusal, and it would have refused the whole leg for two bindings that work.
+    '\') printf '73' ;;   # KEYCODE_BACKSLASH
     '+') printf '81' ;;
     '-') printf '69' ;;
     ',') printf '55' ;;
