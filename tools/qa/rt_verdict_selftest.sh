@@ -22,6 +22,15 @@ fn=$(sed -n '/^rtverdict() {/,/^}/p' "$SRC") || { echo "FAIL: could not read $SR
 [ -n "$fn" ] || { echo "FAIL: rtverdict is not defined in $SRC"; exit 2; }
 eval "$fn"
 
+# SABOTAGE=1 PUTS THE PRE-FIX VERDICT BACK: the trigger is not consulted, so a popup judged against a document that never
+# received one reports pass or fail instead of abstaining. That is the shape run 51932400213 shipped - phase 2 read +0 +0
+# with a file tail of "...=os." and the row accused the popup of not re-opening, without ever having typed the trigger.
+# The pre-fix verdict had no abstention at all, so the three cases that demand one go red and the four that judge a
+# measurement stay green - which is the shape the row shipped, not a worse one invented for the test.
+if [ "${SABOTAGE:-0}" = 1 ]; then
+  rtverdict() { case "$1" in *FM0*) echo abstain-read; return 0;; esac; [ "$4" = 1 ] && echo pass || echo fail; }
+fi
+
 P=0; F=0
 ok() { if [ "$2" = "$3" ]; then P=$((P+1)); echo "PASS $1"; else F=$((F+1)); echo "FAIL $1: want <$2> got <$3>"; fi }
 
