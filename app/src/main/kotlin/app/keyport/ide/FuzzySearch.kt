@@ -179,7 +179,7 @@ object FuzzySearch {
         return (bestScore - n / 8) to pos.toList()
     }
 
-    fun filter(query: String, candidates: List<String>, limit: Int): List<Match> {
+    fun filter(query: String, candidates: List<String>, limit: Int, recent: List<String> = emptyList()): List<Match> {
         if (limit <= 0) return emptyList()
         val preparedBefore = prepareCount
         val p = prepare(query)
@@ -202,7 +202,17 @@ object FuzzySearch {
             val r = matchPrepared(p, c) ?: continue
             out.add(Match(i, c, r.first, r.second))
         }
-        out.sortWith(compareByDescending<Match> { it.score }.thenBy { it.text.length }.thenBy { it.index })
+        // A TIE IS BROKEN BY RECENCY BEFORE LENGTH, because two files of the same name in different folders score the same and the
+        // shorter path is not the one the reader was in a minute ago. Only a genuine tie is affected: score still decides first, and a
+        // candidate that is not in the recent list ranks after every one that is.
+        val rank = HashMap<String, Int>(recent.size)
+        for ((i, p) in recent.withIndex()) rank.putIfAbsent(p, i)
+        out.sortWith(
+            compareByDescending<Match> { it.score }
+                .thenBy { rank[it.text] ?: Int.MAX_VALUE }
+                .thenBy { it.text.length }
+                .thenBy { it.index },
+        )
         log("fuzzy: prepare=${prepareCount - preparedBefore} items=${candidates.size} prefix='${query.take(24)}'")
         return if (out.size > limit) out.subList(0, limit).toList() else out
     }

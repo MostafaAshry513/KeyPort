@@ -4821,7 +4821,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 // opened, and the scan order fills the rest - see FuzzySearch.recentFirst.
                 matches = if (ws == null) emptyList() else if (query.isBlank())
                     FuzzySearch.recentFirst(filePaths, recentPathsIn(ws)).map { ws.files[it] }
-                else FuzzySearch.filter(query, filePaths, 8).map { ws.files[it.index] }
+                else FuzzySearch.filter(query, filePaths, 8, recentPathsIn(ws)).map { ws.files[it.index] }
                 palRows = matches.map { e -> PRow(e.path) { openUri(e.uri) } }
             }
             PalMode.COMMANDS -> {
