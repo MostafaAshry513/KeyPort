@@ -4862,10 +4862,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 val c = clientFor(doc)
                 if (c == null) { lspSay("hover", "nostart", line, col, uri, text); runOnUiThread { hoverText = "Language server failed to start" }; return@Thread }
                 lspSync(c, uri, text, lspLangId(doc))
+                val reqV = lspSentVersion(uri)
                 val h = kotlinx.coroutines.runBlocking { c.hover(uri, line, col) }
                 val t = h?.text?.trim()
                 lspSay("hover", if (t.isNullOrEmpty()) "empty" else "ok", line, col, uri, text)
-                runOnUiThread { hoverText = (t?.take(600) ?: "No info") + LspApply.note(synchronized(lspLock) { uri in lspStale }) }
+                runOnUiThread { hoverText = (t?.take(600) ?: "No info") + LspApply.note(lspSentVersion(uri) != reqV) }
             } catch (e: Throwable) {
                 lspSay("hover", "error", line, col, uri, text, e.message ?: e.javaClass.simpleName)
                 runOnUiThread { hoverText = "Hover failed: ${e.message}" }
@@ -5221,16 +5222,23 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * the state a text comparison cannot see, because the buffer did not move while the server fell behind.
      */
     /**
-     * SAYS, ON THE STATUS LINE, THAT THE ANSWER JUST SHOWN CAME FROM A SERVER BEHIND THIS BUFFER.
+     * SAYS, ON THE STATUS LINE, THAT THE SERVER WAS HANDED NEWER TEXT WHILE THIS ANSWER WAS ON ITS WAY.
      *
-     * PER ANSWER, AND APPENDED RATHER THAN REPLACING. The banner this replaces was one string for the whole app, cleared by
-     * the next successful sync of any document, so it could not say which answer it was about - and an answer from a server
-     * that is level with the buffer must carry no warning at all, or the warning stops meaning anything. Appending keeps the
-     * answer's own sentence ("Defined outside this file: ...") instead of overwriting it with a warning.
+     * WHY NOT "THE SERVER IS BEHIND", WHICH IS WHAT THIS FIRST SAID. Every command that shows an answer syncs the buffer to
+     * the server immediately before it asks, and a sync that throws aborts the command - so at the moment an answer is
+     * displayed the server has just been handed this exact text. A note keyed on "the last sync failed" therefore could not
+     * fire on any display path: it was dead code, and dead code in a warning is worse than none because it reads as
+     * coverage. What IS observable is the version moving between the request and the display: a background sync (the
+     * debounced typing path) can hand the server newer text while the answer is in flight, and then the answer really does
+     * describe older text.
+     *
+     * Appended rather than replacing, so the answer keeps its own sentence ("Defined outside this file: ...") and gains the
+     * warning instead of losing it.
      */
-    private fun sayIfBehind(uri: String) {
-        if (!synchronized(lspLock) { uri in lspStale }) return
-        say("lsp.behind", statusMsg.ifEmpty { "Language server behind" } + LspApply.note(true))
+    private fun sayIfMoved(uri: String, requestedVersion: Int?) {
+        val now = lspSentVersion(uri)
+        if (requestedVersion == null || now == null || now == requestedVersion) return
+        say("lsp.moved", statusMsg.ifEmpty { "Language server has newer text" } + LspApply.note(true))
     }
 
     private fun applyRefusal(uri: String, requestedVersion: Int?, snapshot: String, current: String, what: String): ApplyRefusal? =
@@ -5815,6 +5823,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     }
 
     private fun lspDefinition() = lspPython("def") { cl, f, uri, l, c, text, doc ->
+        val reqV = lspSentVersion(uri)
         val locs = kotlinx.coroutines.runBlocking { f.definition(uri, l, c) }
         runOnUiThread {
             val here = locs.filter { it.uri == uri }
@@ -5827,7 +5836,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 locs.isNotEmpty() -> { val name = refLabel(locs[0].uri, locs.map { it.uri }); lspSay("def", "elsewhere", l, c, uri, text, "file=" + name + ":" + (locs[0].range.start.line + 1)); toast("Defined outside this file: " + name + ":" + (locs[0].range.start.line + 1)) }
                 else -> { lspSay("def", "empty", l, c, uri, text); sayNoAnswer(cl, doc, uri, "lsp.nodef", "No definition found") }
             }
-            sayIfBehind(uri)
+            sayIfMoved(uri, reqV)
         }
     }
 
@@ -5839,6 +5848,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * instance's class was reachable only by Find References and reading the file.
      */
     private fun lspTypeDefinition() = lspPython("typedef") { cl, f, uri, l, c, text, doc ->
+        val reqV = lspSentVersion(uri)
         val locs = kotlinx.coroutines.runBlocking { f.typeDefinition(uri, l, c) }
         runOnUiThread {
             val here = locs.filter { it.uri == uri }
@@ -5890,10 +5900,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 }
                 else -> { lspSay("typedef", "empty", l, c, uri, text); sayNoAnswer(cl, doc, uri, "lsp.notypedef", "No type definition found") }
             }
+            sayIfMoved(uri, reqV)
         }
     }
 
     private fun lspReferences() = lspPython("refs") { _, f, uri, l, c, text, _ ->
+        val reqV = lspSentVersion(uri)
         val locs = kotlinx.coroutines.runBlocking { f.references(uri, l, c) }
         // THE DECLARATION IS ASKED FOR SEPARATELY. A references answer carries the declaration among its sites and does
         // not say which one it is, so "the definition comes first" cannot be read off the answer alone. This is the same
@@ -5990,7 +6002,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 "n=" + rows.size + " files=" + files + (if (copies > 0) " copies=" + copies else ""))
             if (rows.isEmpty()) say("lsp.norefs", "No references")
             else showList(rows, "${rows.size} references" + (if (there.isEmpty()) "" else " in $files files") +
-                RefOrder.orderNote(declLocs.isNotEmpty()) + LspApply.note(synchronized(lspLock) { uri in lspStale }))
+                RefOrder.orderNote(declLocs.isNotEmpty()) + LspApply.note(lspSentVersion(uri) != reqV))
         }
     }
 
@@ -6019,7 +6031,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             }
             showList(actions.map { a -> PRow(a.title) { applyQuickFix(a, doc, uri, l, c, reqV) } },
                 actions.size.toString() + " quick fix" + (if (actions.size == 1) "" else "es") +
-                    LspApply.note(synchronized(lspLock) { uri in lspStale }))
+                    LspApply.note(lspSentVersion(uri) != reqV))
         }
     }
 
@@ -6063,6 +6075,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     }
 
     private fun lspOutline() = lspPython("symbols") { _, f, uri, l, c, text, _ ->
+        val reqV = lspSentVersion(uri)
         val syms = kotlinx.coroutines.runBlocking { f.documentSymbols(uri) }
         val rows = ArrayList<PRow>()
         fun walk(l: List<DocSymbol>, d: Int) { for (s in l) { rows.add(PRow("  ".repeat(d) + symbolKindName(s.kind) + " " + s.name + "  :" + (s.selection.start.line + 1)) { jumpTo(s.selection) }); walk(s.children, d + 1) } }
@@ -6070,7 +6083,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         runOnUiThread {
             lspSay("symbols", if (rows.isEmpty()) "empty" else "ok", l, c, uri, text, "n=" + rows.size)
             if (rows.isEmpty()) say("lsp.nosyms", "No symbols")
-            else showList(rows, "${rows.size} symbols" + LspApply.note(synchronized(lspLock) { uri in lspStale }))
+            else showList(rows, "${rows.size} symbols" + LspApply.note(lspSentVersion(uri) != reqV))
         }
     }
 
