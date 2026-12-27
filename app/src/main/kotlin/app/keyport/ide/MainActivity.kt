@@ -5193,6 +5193,18 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun lspSentVersion(uri: String): Int? = synchronized(lspLock) { lspVersions[uri] }
 
     /**
+     * Whether an answer computed for [requestedVersion] may still be written to this buffer.
+     *
+     * ONE PLACE FOR THE THREE QUESTIONS THE APPLY PATHS ASK, because they are asked in three commands (rename, format, a
+     * quick fix) and a rule copied three times is three rules. [LspApply] holds the decision and the sentence; this only
+     * reads the state it needs: the version recorded for the uri now, and whether the last sync for it failed - which is
+     * the state a text comparison cannot see, because the buffer did not move while the server fell behind.
+     */
+    private fun applyRefusal(uri: String, requestedVersion: Int?, snapshot: String, current: String, what: String): ApplyRefusal? =
+        LspApply.refusal(requestedVersion, lspSentVersion(uri), synchronized(lspLock) { uri in lspStale },
+            snapshot == current, what)
+
+    /**
      * What pylsp is told once, at initialize. Both choices were measured against the real server (python-lsp-server
      * 1.15.0 with the pip set in app/build.gradle.kts) before they were made:
      *
@@ -5949,6 +5961,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * reading is the list the fix is about.
      */
     private fun lspQuickFix() = lspPython("fix") { _, f, uri, l, c, text, doc ->
+        // THE VERSION THE SERVER WAS HANDED FOR THESE FIXES. A quick fix is applied after the user picks a row, so the gap
+        // between the answer and the write is as long as the user takes to read the list.
+        val reqV = lspSentVersion(uri)
         val spans = lspDiags[uri]?.map { it.range.start.line to it.range.end.line } ?: emptyList()
         val mine = QuickFix.atLine(spans, l)
         val diags = (lspDiags[uri] ?: emptyList()).filterIndexed { i, _ -> i in mine }
@@ -5961,13 +5976,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 say("lsp.nofix", "No quick fixes here")
                 return@runOnUiThread
             }
-            showList(actions.map { a -> PRow(a.title) { applyQuickFix(a, doc, uri, l, c) } },
+            showList(actions.map { a -> PRow(a.title) { applyQuickFix(a, doc, uri, l, c, reqV) } },
                 actions.size.toString() + " quick fix" + (if (actions.size == 1) "" else "es"))
         }
     }
 
     /** The chosen fix, applied the way the rename command applies an edit: to this buffer, under the unchanged guard. */
-    private fun applyQuickFix(a: KpAction, doc: Doc, uri: String, l: Int, c: Int) {
+    private fun applyQuickFix(a: KpAction, doc: Doc, uri: String, l: Int, c: Int, requestedVersion: Int?) {
         val plan = LspFeatures.renamePlan(a.edit, uri)
         val why = QuickFix.refusal(plan.otherFiles)
         if (why != null) {
@@ -5983,6 +5998,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             return
         }
         val before = doc.content.toString()
+        // THE FIX IS CHECKED BEFORE IT IS WRITTEN. A code action computed on text the server no longer holds would rewrite
+        // the wrong lines, and the buffer being unchanged is exactly what makes that silent.
+        val refuse = applyRefusal(uri, requestedVersion, before, doc.content.toString(), "applied")
+        if (refuse != null) {
+            lspSay("fix", refuse.token, l, c, uri, before, "title=" + a.title + " reqV=" + (requestedVersion ?: -1) + " nowV=" + (lspSentVersion(uri) ?: -1))
+            say("lsp.fixstale", refuse.sentence)
+            return
+        }
         val after = LspFeatures.applyEdits(before, edits)
         val applied = Fresh.ifUnchanged(before, doc.content.toString()) {
             doc.content.replace(0, doc.content.length, after)
@@ -6094,6 +6117,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             try {
                 val c = clientFor(doc) ?: throw IllegalStateException("the language server did not start")
                 lspSync(c, uri, snap, langId)
+                // THE VERSION THE SERVER WAS HANDED, kept for the moment the answer is folded into the save: this path
+                // writes to DISK, so an answer about text the server no longer holds is a stale reformat of the file.
+                val reqV = lspSentVersion(uri)
                 val res = kotlinx.coroutines.runBlocking {
                     LspFeatures(c.asRpc(), 15_000).formatChecked(uri, tabSize.coerceIn(Settings.TAB_MIN, Settings.TAB_MAX), IndentStyle.insertSpaces)
                 }
@@ -6106,6 +6132,17 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                         return@runOnUiThread
                     }
                     val now = doc.content.toString()
+                    // THE SAVE IS NEVER LOST, THE STALE REFORMAT IS. applyFormat already returns null when the edits no
+                    // longer fit the text, which covers the buffer moving under the request; it cannot cover a server that
+                    // fell behind, because edits computed on older text can still fit the current one. So the version is
+                    // checked here too, and a refusal saves the file as the user has it and says why.
+                    val refuse = applyRefusal(uri, reqV, snap, now, "saved with formatting")
+                    if (refuse != null) {
+                        lspSay("format", refuse.token, 0, 0, uri, now, "path=save reqV=" + (reqV ?: -1) + " nowV=" + (lspSentVersion(uri) ?: -1))
+                        say("format.unformatted", "Saved without formatting: " + refuse.sentence)
+                        write(doc)
+                        return@runOnUiThread
+                    }
                     val out = LspFeatures.applyFormat(now, edits ?: emptyList())
                     if (out == null || out == now) { write(doc); return@runOnUiThread }
                     doc.content.replace(0, doc.content.length, out)
@@ -6354,6 +6391,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     }
 
     private fun lspFormat() = lspPython("format") { _, f, uri, l, c, text, doc ->
+        // THE VERSION THE SERVER WAS HANDED, kept until the answer is applied: the apply is what has to be refused, and by
+        // then a second sync may have moved the uri past the text this answer describes.
+        val reqV = lspSentVersion(uri)
         val res = kotlinx.coroutines.runBlocking { f.formatChecked(uri, tabSize.coerceIn(Settings.TAB_MIN, Settings.TAB_MAX), IndentStyle.insertSpaces) }
         val edits = res.getOrNull() ?: emptyList()
         res.exceptionOrNull()?.let { android.util.Log.w("KeyPort", "format failed for $uri", it) }
@@ -6361,6 +6401,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             res.exceptionOrNull()?.let { lspSay("format", "error", l, c, uri, text, it.message ?: it.javaClass.simpleName); toast("Format failed: ${it.message ?: it.javaClass.simpleName}"); return@runOnUiThread }
             val out = LspFeatures.applyFormat(text, edits)
             if (out == null) { lspSay("format", "empty", l, c, uri, text); say("lsp.noformat", "Nothing to format (or no formatter)"); return@runOnUiThread }
+            // THE ANSWER IS CHECKED BEFORE IT IS WRITTEN, not only the buffer. A format answer computed on text the server
+            // no longer holds, applied to a buffer that never moved, is a silent edit to the wrong text - Fresh.ifUnchanged
+            // compares the buffer with itself and cannot see it.
+            val refuse = applyRefusal(uri, reqV, text, doc.content.toString(), "formatted")
+            if (refuse != null) {
+                lspSay("format", refuse.token, l, c, uri, text, "edits=" + edits.size + " reqV=" + (reqV ?: -1) + " nowV=" + (lspSentVersion(uri) ?: -1))
+                toast(refuse.sentence)
+                return@runOnUiThread
+            }
             var changed = false
             val applied = Fresh.ifUnchanged(text, doc.content.toString()) {
                 if (out != text) { doc.content.replace(0, doc.content.length, out); changed = true; toast("Formatted") }
@@ -6376,6 +6425,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun lspRename() {
         promptInput("Rename to") { n ->
             lspPython("rename") { _, f, uri, l, c, snap, doc ->
+                // THE VERSION THE SERVER WAS HANDED FOR THIS ANSWER. The apply can happen after a preview, so it is kept
+                // here rather than read again where the write happens: by then a later sync may have moved the uri on.
+                val reqV = lspSentVersion(uri)
                 val we = kotlinx.coroutines.runBlocking { f.rename(uri, l, c, n) }
                 val plan = LspFeatures.renamePlan(we, uri)
                 val ed = plan.current
@@ -6392,15 +6444,27 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 // THE BUFFER WRITE IS A FUNCTION, because the preview must not do it until the second Enter. It is the same
                 // Fresh.ifUnchanged guard either way, and that is the point: a preview shown for a buffer that changed under
                 // the request would be a promise the apply then breaks, so the guard runs where the write happens.
+                // THE ANSWER IS CHECKED BEFORE THE BUFFER IS WRITTEN, and the reason is kept so the sentence names the right
+                // one: a buffer that moved under the request and a server that fell behind it are different facts, and the
+                // second is invisible to a text comparison because the buffer never moved.
+                var refused: ApplyRefusal? = null
                 fun applyBuffer(): Boolean = runOnUiThreadResult {
+                    val r = applyRefusal(uri, reqV, snap, doc.content.toString(), "renamed")
+                    if (r != null) { refused = r; return@runOnUiThreadResult false }
                     Fresh.ifUnchanged(snap, doc.content.toString()) {
                         doc.content.replace(0, doc.content.length, renamed)
                         true
                     } ?: false
                 }
                 fun bufferRefused() {
-                    lspSay("rename", "stale", l, c, uri, snap, "edits=" + ed.size)
-                    runOnUiThread { toast("Rename not applied: the file changed meanwhile. Run it again") }
+                    val r = refused
+                    if (r != null) {
+                        lspSay("rename", r.token, l, c, uri, snap, "edits=" + ed.size + " reqV=" + (reqV ?: -1) + " nowV=" + (lspSentVersion(uri) ?: -1))
+                        runOnUiThread { toast(r.sentence) }
+                    } else {
+                        lspSay("rename", "stale", l, c, uri, snap, "edits=" + ed.size)
+                        runOnUiThread { toast("Rename not applied: the file changed meanwhile. Run it again") }
+                    }
                 }
                 // WITH THE PREVIEW OFF THIS RUNS HERE AND NOW, exactly where it always did.
                 if (!renamePreviewOn && !applyBuffer()) { bufferRefused(); return@lspPython }

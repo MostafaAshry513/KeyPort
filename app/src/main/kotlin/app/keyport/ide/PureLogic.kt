@@ -264,6 +264,44 @@ object RefFiles {
  * INDICES, NOT LOCATIONS, so the rule is testable without a server, a document or an Android type: the four lists describe
  * one answer in the order it arrived, and what comes back is the order to draw.
  */
+/**
+ * WHY A LANGUAGE-SERVER ANSWER MAY NOT BE WRITTEN TO THE BUFFER, AND WHAT TO SAY INSTEAD.
+ *
+ * THE THREE WAYS AN ANSWER GOES OUT OF DATE ARE DIFFERENT FACTS, so they get different words rather than one "stale":
+ *
+ *  - the buffer moved under the request. The answer is about text the user has already changed, and the guard the
+ *    commands already had (Fresh.ifUnchanged, a text comparison) catches exactly this.
+ *  - the server holds an older copy. The sync that carries the buffer to the server can fail, and then every answer
+ *    describes text the server last received - while the buffer itself never moved, so a text comparison passes. This is
+ *    the case a buffer guard cannot see and the one that would have written a confidently wrong edit.
+ *  - the server was handed newer text while the answer was on its way. Another command synced the same uri between the
+ *    request and the apply, so the version recorded for that uri has moved past the one the answer was computed on.
+ *
+ * THE VERSIONS COME FROM THE CLIENT, because LSP has no acknowledgement for didChange: the only version this app can
+ * compare is the one it last sent, which is what lspVersions holds. When either side is unknown this refuses nothing -
+ * an unknown version is not evidence of staleness, and inventing one would refuse correct work.
+ */
+class ApplyRefusal(val token: String, val sentence: String)
+
+object LspApply {
+    fun refusal(
+        requestedVersion: Int?,
+        currentVersion: Int?,
+        serverBehind: Boolean,
+        bufferUnchanged: Boolean,
+        what: String,
+    ): ApplyRefusal? = when {
+        !bufferUnchanged -> ApplyRefusal("stale", "Not " + what + ": the file changed meanwhile. Run it again")
+        serverBehind -> ApplyRefusal("behind",
+            "Not " + what + ": the language server is on an older copy of this file, so this answer describes text that is " +
+                "no longer here. Run it again")
+        requestedVersion != null && currentVersion != null && currentVersion != requestedVersion ->
+            ApplyRefusal("moved",
+                "Not " + what + ": the language server re-read this file while the answer was on its way. Run it again")
+        else -> null
+    }
+}
+
 object RefOrder {
     /**
      * HOW LONG FIND REFERENCES WAITS FOR THE DECLARATION BEFORE IT DRAWS WITHOUT IT.
