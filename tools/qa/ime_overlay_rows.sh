@@ -66,6 +66,7 @@ if [ -z "$TESTAPK" ]; then
 fi
 adb wait-for-device
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), res(), resm(): the cells, flattened at assembly
+. "$(dirname "$0")/lib/dump.inc.sh"   # DUMP_REASON: row_cells.inc.sh reads the reason dump() left behind, so the lib that assigns it is sourced here too
 # FRESH_FAILED IS DECLARED EMPTY HERE AND THAT IS THE READING, NOT A MISSING ONE. lib/row_cells.inc.sh turns a non-empty
 # FRESH_FAILED into a NO-SIGNAL row, and lib/ready.inc.sh sets it when fresh() exhausts its wait. This file kept its own
 # fresh() when kp-178 moved the shared one, so nothing here sets it, and the guard is -n: empty means the cold start did

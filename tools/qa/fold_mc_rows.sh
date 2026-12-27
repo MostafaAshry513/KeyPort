@@ -84,8 +84,9 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   # A ROW CANNOT STAND ON A FILE THIS RUN NEVER WROTE. Same rule as res() above: a MANUAL row citing a file this run never
   # wrote is a promise about an artifact nothing opened, so it abstains instead and keeps its own measurement in the cell.
   if ! row_evidence_missing "$4"; then
-    local measured=MANUAL
-    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
+    # THE SHAPE IS THE SHARED ONE, not this file's own. A MANUAL row whose evidence this run never wrote measured
+    # nothing, and that is the fact precondition_row exists to say; the sentence is still this script's.
+    precondition_row "$1" "$2" "the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said MANUAL; $4"; return
   fi
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
 }

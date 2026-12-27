@@ -62,6 +62,7 @@ PASS=0; FAILED=0
 # looking like a product answer. Where this driver defines its own copy of a helper, that copy is below and wins.
 . "$(dirname "$0")/lib/doc_open.inc.sh"   # PKG: anr_frame_re() builds its pattern from the package name
 . "$(dirname "$0")/lib/anr.inc.sh"      # crashed()/_anr_tap_text(): what row_cells.inc.sh and screen.inc.sh call
+. "$(dirname "$0")/lib/dump.inc.sh"   # DUMP_REASON: row_cells.inc.sh reads the reason dump() left behind, so the lib that assigns it is sourced here too
 ok() { if [ "$2" = 1 ]; then printf '  ok   %s\n' "$1"; PASS=$((PASS+1)); else printf '  FAIL %s - %s\n' "$1" "$3"; FAILED=$((FAILED+1)); fi; }
 
 same() { # args -> 1 when the wrapper's streams and status equal the real binary's

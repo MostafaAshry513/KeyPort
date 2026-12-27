@@ -60,6 +60,7 @@ shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 # driver"), so the driver brings the emitter its library reaches for. Nothing here calls text_attrs_row(); this is the
 # closure, not a row.
 . "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the emitter lib/text_attrs.inc.sh's row helper calls
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res()/resm(): the row writers, one copy instead of a private copy per script
 texts() { dump "$1" >/dev/null; text_attrs_read "$OUT/$1.xml" "$OUT/$1.textsrc.txt" text; }
 alive() { adb shell pidof $PKG >/dev/null; }
 
@@ -183,7 +184,7 @@ CTL_WHY=""
 openfile 'notes\.txt' || CTL_WHY=${OPENFILE_WHY:-"the open of notes.txt returned non-zero and gave no reason"}
 if [ -n "$CTL_WHY" ]; then
   crumb_wait bc0 'Plain text' >/dev/null
-  resn BC0 "$C_BC0" 0 "notes.txt was never opened, so the control had no subject: $CTL_WHY; evidence: bc0.xml"
+  resn BC0 "$C_BC0" 0 "the notes file was never opened, so the control had no subject: $CTL_WHY; evidence: bc0.xml"
 else
   # THE OPEN BEING PROVED IS NOT THE SAME FACT AS THE CONTROL FILE BEING ON SCREEN, AND THIS BLOCK USED TO TREAT IT AS ONE.
   # openfile returns 0 only after the app wrote its own 'file.open name=notes.txt' (lib/openfile.inc.sh), so the app did take

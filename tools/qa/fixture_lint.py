@@ -463,6 +463,19 @@ def baseline(path):
     return out
 
 
+# NAMED EXEMPTIONS, AND ONLY THIS KIND. A self-test that builds the device bytes it is testing IS the fixture, so its
+# stubs are not a row that read the screen: the payload is the thing under test and the assertion is about what the
+# stub answers. The precedent is texts_old() in fresh_certified_selftest.sh, which is whitelisted by name for the same
+# reason. An exemption is a sentence here, beside the file it names, and never a line in fixture_baseline.txt - the
+# baseline is debt that may only shrink, and this is not debt.
+EXEMPT = {
+    'tools/qa/lib/openfile_restricted_selftest.sh':
+        'adb() and dump_to() are the stubs this self-test tests: the screen is the recording it copies into $OUT/fix, '
+        'and the assertion is about what openfile.inc.sh does with those bytes. A row script that read a real screen '
+        'would be the debt this lint counts; this one never reads a screen at all.',
+}
+
+
 def run(root, base_path, do_check, report, allow_empty=False):
     # A CENSUS THAT FOUND NOTHING IS NOT A CLEAN TREE. Run from tools/qa, the old code found no payload site, printed
     # "clean (0 payload sites ...)" and exited 0 - a lint passing for the reason it exists to catch. Two answers: a root
@@ -501,6 +514,8 @@ def run(root, base_path, do_check, report, allow_empty=False):
     base = baseline(base_path)
     grown = []
     for path, count in sorted(undeclared_by_file.items()):
+        if os.path.relpath(path, root) in EXEMPT or path in EXEMPT:
+            continue
         allowed = base.get(path, 0)
         if count > allowed:
             grown.append((path, allowed, count))

@@ -42,6 +42,7 @@ shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 # defines row_evidence_missing, so the gate in its writers below would be a command not found rather than a
 # refusal. row_evidence.inc.sh defines no writer and no flatten, so nothing it brings can shadow this file.
 . "$(dirname "$0")/lib/row_evidence.inc.sh"   # row_evidence_missing(): the names in a cell this run did not write
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res()/resm(): the row writers, one copy instead of a private copy per script
 declare -F row_evidence_missing >/dev/null || { echo "FATAL: row_evidence_missing is not defined, so a lib was not sourced" >&2; exit 3; }
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }

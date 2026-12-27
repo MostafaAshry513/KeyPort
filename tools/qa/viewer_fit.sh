@@ -27,6 +27,7 @@ ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 alive() { adb shell pidof $PKG >/dev/null; }
 
 . "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res()/resm(): the row writers, one copy instead of a private copy per script
 DUMP_SOURCE=file   # the file, not the stream: the lib's dump() reads dump_to when this is set
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED, AND A ROW THAT RECORDS A DEATH SAYS SO. The app-death checks below

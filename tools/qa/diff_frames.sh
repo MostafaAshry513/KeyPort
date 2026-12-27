@@ -61,6 +61,7 @@ shot()  { hidekb; adb exec-out screencap -p > "$OUT/$1.png"; }
 # discarded; lib/dump.inc.sh calls hidekb before every attempt too (declare -F hidekb) when the script defines it, so this
 # script keeps its keyboard handling and gains the freshness proof and DUMP_REASON.
 . "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res()/resm(): the row writers, one copy instead of a private copy per script
 has()   { grep -q "$1" "$OUT/$2.xml"; }
 alive() { adb shell pidof $PKG >/dev/null; }
 

@@ -58,6 +58,8 @@ key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyeven
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 . "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res()/resm(): the row writers, one copy instead of a private copy per script
+. "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the non-asserting writer, one copy
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 alive() { $ADB shell pidof $PKG >/dev/null; }
 

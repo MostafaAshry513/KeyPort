@@ -104,6 +104,7 @@ f13gone_ok() { # unreadable-lines  count-lines  alive  python-resolved
 # dumps are identical (a list that ended), and tells that apart from a scroll that ran out - with the count, the
 # movement and the bounds in PICKER_WHY, which every F13 row already carries in its cell.
 . "$(cd "$(dirname "$0")" && pwd)/lib/safpick.inc.sh"
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res()/resm(): the row writers, one copy instead of a private copy per script
 if [ "${F13_PREDICATES_ONLY:-0}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
 HERE=$(cd "$(dirname "$0")" && pwd)
 # the index the count is measured against: read from the tree this script ships in, never written here
