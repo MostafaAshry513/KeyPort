@@ -311,7 +311,11 @@ DIR=/sdcard/Documents/kpproj
 # THE FIXTURE. greet() is defined once in lib.py, imported once and called twice in app.py, so a correct answer is 4
 # locations in 2 files: the definition, the import line (app.py:1:17, a place the name is written) and the two calls. The
 # old note said 3, which is what made CROSS red on a correct server answer.
-# OLD NOTE, KEPT FOR THE RECORD. greet() is defined once in lib.py and called twice in app.py, so a correct answer is 3 locations in 2
+# OLD NOTE, KEPT FOR THE RECORD, WITH ITS ARITHMETIC CORRECTED. greet() is defined once in lib.py and called twice in
+# app.py, AND app.py imports it, so a correct answer is 4 locations in 2 files - the definition, the import, and the two
+# calls. This note said 3 and the matrix clause was written from it, until a device run at 3de8c648 answered 4 and the row
+# passed: the count was wrong in the note, not in the app. A number written from memory of the fixture is a claim about
+# the fixture; only the answer does not need a source. A correct answer is 4 locations in 2
 # files; once_only() is defined and never used, so a correct answer for it is empty. Both files carry the same line shape
 # the other LSP fixtures use, so the palette's file list and the tree's rows look the same as theirs.
 mkdir -p "$OUT/kp-refs"

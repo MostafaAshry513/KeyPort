@@ -621,22 +621,22 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F14-HIGHLIGHT-DRAWN | lsp_highlight_rows.sh | 379 | manual | - | - | F14 |
 | F14-HOVER | run_f01_f22.sh | 1827 | manual | - | SAF_NAMED (proximity) | F14 |
 | F14-HOVER | run_f01_f22.sh | 1829 | asserting | - | SAF_NAMED (proximity) | F14 |
-| F14-REFS-CROSS | lsp_refs_rows.sh | 336 | manual | - | - | F14 |
-| F14-REFS-CROSS | lsp_refs_rows.sh | 391 | asserting | - | - | F14 |
-| F14-REFS-NONE | lsp_refs_rows.sh | 337 | manual | - | - | F14 |
-| F14-REFS-NONE | lsp_refs_rows.sh | 449 | asserting | - | - | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 338 | manual | - | - | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 401 | manual | - | - | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 417 | manual | - | - | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 419 | manual | - | DRAWN_N | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 424 | asserting | - | DRAWN_N | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 426 | asserting | - | DRAWN_N (proximity) | F14 |
-| F14-REFS-SAME | lsp_refs_rows.sh | 339 | manual | - | - | F14 |
-| F14-REFS-SAME | lsp_refs_rows.sh | 476 | manual | - | - | F14 |
-| F14-REFS-SAME | lsp_refs_rows.sh | 485 | asserting | - | SKIP_SAME | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 340 | manual | - | - | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 503 | asserting | - | COPIES | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 505 | manual | - | COPIES (proximity) | F14 |
+| F14-REFS-CROSS | lsp_refs_rows.sh | 340 | manual | - | - | F14 |
+| F14-REFS-CROSS | lsp_refs_rows.sh | 395 | asserting | - | - | F14 |
+| F14-REFS-NONE | lsp_refs_rows.sh | 341 | manual | - | - | F14 |
+| F14-REFS-NONE | lsp_refs_rows.sh | 453 | asserting | - | - | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 342 | manual | - | - | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 405 | manual | - | - | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 421 | manual | - | - | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 423 | manual | - | DRAWN_N | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 428 | asserting | - | DRAWN_N | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 430 | asserting | - | DRAWN_N (proximity) | F14 |
+| F14-REFS-SAME | lsp_refs_rows.sh | 343 | manual | - | - | F14 |
+| F14-REFS-SAME | lsp_refs_rows.sh | 480 | manual | - | - | F14 |
+| F14-REFS-SAME | lsp_refs_rows.sh | 489 | asserting | - | SKIP_SAME | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 344 | manual | - | - | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 507 | asserting | - | COPIES | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 509 | manual | - | COPIES (proximity) | F14 |
 | F14-RENAME | run_f01_f22.sh | 1841 | manual | - | SAF_NAMED (proximity) | F14 |
 | F14-RENAME | run_f01_f22.sh | 1845 | manual | - | RDLG | F14 |
 | F14-RENAME | run_f01_f22.sh | 1848 | asserting | - | RDLG | F14 |
