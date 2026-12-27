@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 705 carry a guard, 293 derived, 412 proximity (58%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2173 rows below, 1833 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 340 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 713 carry a guard, 297 derived, 416 proximity (58%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2181 rows below, 1841 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 340 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -37,8 +37,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-ESC | accept_rows.sh | 182 | asserting | - | - | R02 |
 | ACCEPT-ESC-CLOSED | accept_rows.sh | 191 | asserting | - | - | R02 |
 | ACCEPT-ESC-FLIP | merged_flip_rows.sh | 301 | asserting | - | - | R02 |
-| ACCEPT-ESC-TAP | merged_flip_rows.sh | 752 | manual | - | - | R02 |
-| ACCEPT-ESC-TAP | merged_flip_rows.sh | 754 | asserting | - | - | R02 |
+| ACCEPT-ESC-TAP | merged_flip_rows.sh | 780 | manual | - | - | R02 |
+| ACCEPT-ESC-TAP | merged_flip_rows.sh | 782 | asserting | - | - | R02 |
 | ACCEPT-FILE | accept_rows.sh | 276 | asserting | - | - | R02 |
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 282 | asserting | - | - | R02 |
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 284 | manual | - | - | R02 |
@@ -130,8 +130,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-RESTART | accept_rows.sh | 173 | asserting | - | - | R02 |
 | ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 613 | asserting | - | RP_POS_AFTER | R02 |
 | ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 618 | manual | - | RP_POS_AFTER (proximity) | R02 |
-| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 730 | asserting | - | FM1 (proximity) | R02 |
-| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 732 | manual | - | FM1 (proximity) | R02 |
+| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 756 | manual | - | FM1 (proximity) | R02 |
+| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 758 | manual | - | FM1 (proximity) | R02 |
+| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 760 | asserting | - | FM1 (proximity) | R02 |
 | ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 277 | manual | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 279 | asserting | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEUP | stack_restore_rows.sh | 252 | manual | - | - | F17b |
@@ -1128,6 +1129,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | LSP-BEHIND | problems_rows.sh | 313 | manual | lsp-behind-version.patch | BEHCRC | F14 |
 | LSP-BEHIND | problems_rows.sh | 315 | manual | lsp-behind-version.patch | BEHCOUNT | F14 |
 | LSP-BEHIND | problems_rows.sh | 320 | asserting | lsp-behind-version.patch | BEHCOUNT (proximity) | F14 |
+| LSP-BEHIND-SYNC | problems_rows.sh | 336 | manual | lsp-sync-throws.patch | BEHCOUNT (proximity) | F14 |
+| LSP-BEHIND-SYNC | problems_rows.sh | 341 | manual | lsp-sync-throws.patch | SYNCRC | F14 |
+| LSP-BEHIND-SYNC | problems_rows.sh | 347 | manual | lsp-sync-throws.patch | SYNCRC | F14 |
+| LSP-BEHIND-SYNC | problems_rows.sh | 349 | manual | lsp-sync-throws.patch | SYNCRC (proximity) | F14 |
+| LSP-BEHIND-SYNC | problems_rows.sh | 357 | manual | lsp-sync-throws.patch | PUSHCRC | F14 |
+| LSP-BEHIND-SYNC | problems_rows.sh | 359 | manual | lsp-sync-throws.patch | PUSHB | F14 |
+| LSP-BEHIND-SYNC | problems_rows.sh | 364 | asserting | lsp-sync-throws.patch | PUSHB (proximity) | F14 |
 | MA01 | maestro/run_maestro.sh | 125 | asserting | - | - | F01 |
 | MA02 | maestro/run_maestro.sh | 133 | asserting | - | - | F06 |
 | MA03 | maestro/run_maestro.sh | 140 | asserting | - | - | F06 |
@@ -1351,13 +1359,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PROBLEM-NEXT-WRAP | problems_rows.sh | 240 | manual | - | - | F11 |
 | PROBLEM-NEXT-WRAP | problems_rows.sh | 252 | manual | - | TABFO (proximity) | F11 |
 | PROBLEM-NEXT-WRAP | problems_rows.sh | 264 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NEXT-WRAP | problems_rows.sh | 344 | asserting | - | - | F11 |
+| PROBLEM-NEXT-WRAP | problems_rows.sh | 389 | asserting | lsp-sync-throws.patch | - | F11 |
 | PROBLEM-NONE | problems_rows.sh | 241 | manual | - | - | F11 |
 | PROBLEM-NONE | problems_rows.sh | 253 | manual | - | TABFO (proximity) | F11 |
 | PROBLEM-NONE | problems_rows.sh | 265 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NONE | problems_rows.sh | 354 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NONE | problems_rows.sh | 363 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NONE | problems_rows.sh | 376 | asserting | - | TABFO (proximity) | F11 |
+| PROBLEM-NONE | problems_rows.sh | 399 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NONE | problems_rows.sh | 408 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NONE | problems_rows.sh | 421 | asserting | - | TABFO (proximity) | F11 |
 | PTY0 | pty_rows.sh | 222 | asserting | - | - | F06 |
 | PTY0a | pty_rows.sh | 263 | manual | - | T0GOK | F06 |
 | PTY0a-hw | pty_rows.sh | 266 | manual | - | T0GOK | F06 |

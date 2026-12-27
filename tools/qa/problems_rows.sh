@@ -26,7 +26,7 @@
 # VERDICTS. PASS, FAIL, MANUAL - the shapes tools/qa/lib writes. A row whose precondition was never reached is MANUAL
 # with 'NO-SIGNAL:' in front of its evidence, never a PASS.
 
-ROWS="PROBLEM-NEXT PROBLEM-NEXT-WRAP PROBLEM-NONE LSP-BEHIND"
+ROWS="PROBLEM-NEXT PROBLEM-NEXT-WRAP PROBLEM-NONE LSP-BEHIND LSP-BEHIND-SYNC"
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
@@ -319,6 +319,51 @@ else
     "the app logged the server behind ('$BEHLINE') and the bar does not say so (bar text: '${BARTEXT:-nothing}'), so the product knows the list is old and does not tell the reader" "$OKB")
   res LSP-BEHIND "$BEHCLAIM: the app logged '$BEHLINE' and the bar reads '${BARTEXT:-nothing}'" "$OKB" "the op=diags result=behind line with its published and sent versions, and the bar's own text beside it${WHYB:+; FIRST FAILURE: $WHYB}; pbehind.png"
 fi
+fi
+
+# ===== LSP-BEHIND-SYNC =====
+# THE SAME SENTENCE, FROM THE OTHER CAUSE. A sync that throws leaves the server on the text it last received, and no push
+# follows it - so the version it published still looks level with the one that was sent, and the comparison behind
+# LSP-BEHIND cannot see it at all. The bar must still say the server is behind, and this row reads the two channels that
+# carry that: the app's own lsp.sync failed line naming server-holds-older-copy, and the bar's text beside it.
+# THE STATE IS PRODUCED, NOT WAITED FOR: mutations/lsp-sync-throws.patch makes didChangeFull throw, so the first change to
+# an open document leaves the server behind by construction. A run without that mutation never reaches this subject.
+# AND IT CANNOT PASS ON THE OTHER CAUSE: if the capture also holds op=diags result=behind, the sentence on screen could be
+# the push marker's, so this row abstains instead of claiming it.
+SYNCCLAIM="when a sync throws the bar says the server is behind with no push behind it: the app logs lsp.sync failed with state=server-holds-older-copy and the bar reads 'server behind' or '<n> problems (server behind)', while the capture holds no op=diags result=behind, so the sentence cannot be the push marker's own"
+SYNCWHY=$(logcap_why)
+if [ -n "$SYNCWHY" ]; then
+  resn LSP-BEHIND-SYNC "$SYNCCLAIM" "$SYNCWHY"
+else
+  sync_line() { grep -m1 'lsp.sync failed .*state=server-holds-older-copy' "$OUT/logcat-full.txt" 2>/dev/null; }
+  SYNCRC=0; SYNCLINE=$(sync_line) || SYNCRC=$?
+  if [ "${SYNCRC:-0}" -ge 2 ]; then
+    resn LSP-BEHIND-SYNC "$SYNCCLAIM" "logcat-full.txt is there and the read failed (grep exit ${SYNCRC}), so this run cannot say whether a sync threw. The capture being readable is the precondition for reading it, not a verdict"
+  elif [ -z "$SYNCLINE" ]; then
+    # THE TRIGGER IS A CHANGE TO AN OPEN DOCUMENT, so the row makes one rather than assuming the run already typed.
+    ksend 1 text x; sleep 3
+    SYNCRC=0; SYNCLINE=$(sync_line) || SYNCRC=$?
+    if [ "${SYNCRC:-0}" -ge 2 ]; then
+      resn LSP-BEHIND-SYNC "$SYNCCLAIM" "logcat-full.txt is there and the read failed after the keystroke (grep exit ${SYNCRC}), so this run cannot say whether a sync threw"
+    elif [ -z "$SYNCLINE" ]; then
+      resn LSP-BEHIND-SYNC "$SYNCCLAIM" "no 'lsp.sync failed ... state=server-holds-older-copy' line in the capture, even after a keystroke in the open file. The state is produced by mutations/lsp-sync-throws.patch, so a run without it never reaches this row's subject, and a keystroke that never reached the buffer looks exactly the same - this is not a verdict on the bar"
+    fi
+  fi
+  if [ -n "$SYNCLINE" ]; then
+    PUSHCRC=0; PUSHB=$(grep -c 'op=diags result=behind' "$OUT/logcat-full.txt" 2>/dev/null) || PUSHCRC=$?
+    shot pbehindsync
+    BAR2=$(texts pbehindsync 2>/dev/null | grep -m1 -E 'problems|server behind' || true)
+    if [ "${PUSHCRC:-0}" -ge 2 ]; then
+      resn LSP-BEHIND-SYNC "$SYNCCLAIM" "the capture holds a failed sync ('$SYNCLINE') but the push-behind read failed (grep exit ${PUSHCRC}), so this run cannot tell which cause the bar's sentence belongs to"
+    elif [ "${PUSHB:-0}" != 0 ]; then
+      resn LSP-BEHIND-SYNC "$SYNCCLAIM" "the capture holds both causes - a failed sync ('$SYNCLINE') and ${PUSHB} op=diags result=behind push(es) - so the sentence on screen cannot be attributed to the sync failure. Run this row under mutations/lsp-sync-throws.patch alone"
+    else
+      OKS=0; printf '%s' "$BAR2" | grep -q 'server behind' && OKS=1
+      WHYS=$(first_failure \
+        "the app logged a failed sync ('$SYNCLINE') and the bar does not say the server is behind (bar text: '${BAR2:-nothing}'), so the list describes older text and the reader is not told" "$OKS")
+      res LSP-BEHIND-SYNC "$SYNCCLAIM: the app logged '$SYNCLINE' and the bar reads '${BAR2:-nothing}', with no op=diags result=behind anywhere in the capture" "$OKS" "the lsp.sync failed line naming server-holds-older-copy, the absence of any push-behind line, and the bar's own text beside them${WHYS:+; FIRST FAILURE: $WHYS}; pbehindsync.png; mutations/lsp-sync-throws.patch"
+    fi
+  fi
 fi
 
 # ===== PROBLEM-NEXT-WRAP =====
