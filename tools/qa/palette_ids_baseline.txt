@@ -1,0 +1,6 @@
+# Palette entries that carry no command id, and therefore show no chord at all.
+#
+# A ratchet: the number may only fall. An entry gains an id when its command is declared in cmdIds and a table row
+# can vouch for the chord; until then the row is blank rather than printing a chord nothing verified. Lower this in
+# the same commit that gives an entry its id, or tools/qa/palette_ids_check.py fails on the stale number.
+68
