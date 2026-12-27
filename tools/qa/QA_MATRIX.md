@@ -121,7 +121,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
   branch that says its id; this is the hole a future row would fall into if it asserted "every command in cmdIds
   can be seen running". The honest fix then is a witness at that door saying it came from the palette, designed
   together with the test, because the test reads every string literal inside a `keyRan(...)` call.
-- COUNTING TESTS vs CLASSES: `grep -rho '@Test' app/src/test | wc -l` is the population EXPECTED_TESTS counts (verified: main's
+- COUNTING TESTS vs CLASSES: `grep -rho '@Test' app/src/test | wc -l` was the population EXPECTED_TESTS counted (verified: main's
   file-level total equalled the constant). It is NOT the class count - 56 files carry @Test against 69 classes - so a new test
   class is counted from the files added, not from a file total.
 

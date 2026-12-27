@@ -66,30 +66,46 @@ def census_script(yml_path):
     return textwrap.dedent('\n'.join(lines[start:end]))
 
 
-def fixture(root, classes, tests, drop_class=None):
+def fixture(root, classes, tests, drop_class=None, extra_case=None):
+    """A tree and its reports. BOTH SIDES, because the census compares what the source declares with what ran.
+
+    The fixture used to write only the XMLs, because the expectation was a constant in the script. There is no constant
+    any more: the declared side is read from app/src/test, so a fixture without sources is a suite that declares nothing
+    and the census is right to red it.
+    """
     d = os.path.join(root, 'app/build/test-results/testDebugUnitTest')
     os.makedirs(d, exist_ok=True)
+    src = os.path.join(root, 'app/src/test/kotlin/app/keyport/ide')
+    os.makedirs(src, exist_ok=True)
     rec = sorted({c for c, _ in RECOVERED})
     names = rec + ['app.keyport.ide.C%02dTest' % c for c in range(len(rec), classes)]
     assert len(names) == classes
     per, extra = divmod(tests, classes)
     for c, name in enumerate(names):
-        if drop_class == name:
-            continue
         n = per + (1 if c < extra else 0)
         methods = ['t%d' % k for k in range(n)]
         if name in rec:
             want = [m for cls, m in RECOVERED if cls == name]
             methods[:len(want)] = want
-        cases = ''.join('<testcase name="%s" classname="%s" time="0.01"/>' % (m, name) for m in methods)
-        open(os.path.join(d, 'TEST-%s.xml' % name), 'w').write(
-            '<testsuite name="%s" tests="%d" failures="0" errors="0">%s</testsuite>' % (name, len(methods), cases))
+        if drop_class != name:
+            cases = ''.join('<testcase name="%s" classname="%s" time="0.01"/>' % (m, name) for m in methods)
+            if extra_case and c == 0:
+                cases += '<testcase name="%s" classname="%s" time="0.01"/>' % (extra_case, name)
+            open(os.path.join(d, 'TEST-%s.xml' % name), 'w').write(
+                '<testsuite name="%s" tests="%d" failures="0" errors="0">%s</testsuite>'
+                % (name, len(methods) + (1 if extra_case and c == 0 else 0), cases))
+        # the source side declares every method, whether or not the report carried it
+        body = ''.join('    @Test fun %s() = Unit\n' % m for m in methods)
+        kdoc = ('/** A KDoc that mentions a test, which is prose and not a test: @Test fun %sNeverRan() = Unit */\n'
+                % name.rsplit('.', 1)[1]) if c == 0 else ''
+        open(os.path.join(src, name.rsplit('.', 1)[1] + '.kt'), 'w').write(
+            'package app.keyport.ide\n\n%sclass %s {\n%s}\n' % (kdoc, name.rsplit('.', 1)[1], body))
 
 
-def run(script, classes=75, tests=443, drop_class=None):
+def run(script, classes=4, tests=9, drop_class=None, extra_case=None):
     root = tempfile.mkdtemp()
     try:
-        fixture(root, classes, tests, drop_class)
+        fixture(root, classes, tests, drop_class, extra_case)
         summary = os.path.join(root, 'summary.md')
         env = dict(os.environ, GITHUB_STEP_SUMMARY=summary, GITHUB_SHA='0' * 40, GITHUB_RUN_ID='0')
         p = subprocess.run([sys.executable, '-c', script], cwd=root, env=env, capture_output=True, text=True)
@@ -111,16 +127,12 @@ def main():
     script = census_script(a.yml)
     if 'CENSUS_FILE' not in script or 'def record(' not in script:
         raise SystemExit('FAIL: the census has no record(); the population is not written anywhere durable')
-    # THE FIXTURE TAKES ITS POPULATION FROM THE SCRIPT IT IS TESTING. These were literals (75 classes, 443 tests), so
-    # the bump to 78/468 in dev F's census commit left the fixture generating the old tree and the green census
-    # correctly reporting "classes_reported=75, classes_expected=78, verdict=incomplete" - a red self-test that said
-    # nothing about the census, four steps of it. A number here that does not follow the tree is the same defect as a
-    # number in a comment that does not follow the code.
-    try:
-        classes = int(re.search(r'EXPECTED_CLASSES\s*=\s*(\d+)', script).group(1))
-        tests = int(re.search(r'EXPECTED_TESTS\s*=\s*(\d+)', script).group(1))
-    except AttributeError:
-        raise SystemExit('FAIL: %s does not state EXPECTED_CLASSES and EXPECTED_TESTS' % a.yml)
+    # THE FIXTURE'S POPULATION IS THE FIXTURE'S OWN NOW. It used to be read out of the script, because the script stored
+    # EXPECTED_CLASSES and EXPECTED_TESTS and a literal here would have been a second copy of a number that drifted -
+    # which is exactly what happened when the bump to 78/468 left this file generating the old tree. There is no stored
+    # expectation any more: the census reads the declared side from the sources this fixture writes, so the numbers
+    # here are just the size of the world the case builds.
+    classes, tests = 4, 9
     fails = []
 
     p, body = run(script, classes=classes, tests=tests)
@@ -130,13 +142,14 @@ def main():
     if body is None:
         fails.append('green census wrote no CENSUS.txt')
     else:
-        want = {'verdict': 'ok', 'classes_reported': str(classes), 'classes_expected': str(classes),
-                'tests_reported': str(tests), 'tests_expected': str(tests), 'failing_classes': '0'}
+        want = {'verdict': 'ok', 'classes_reported': str(classes), 'tests_declared': str(tests),
+                'tests_reported': str(tests), 'failing_classes': '0'}
         for k, v in want.items():
             if f.get(k) != v:
                 fails.append('green census: %s=%r, expected %r' % (k, f.get(k), v))
 
-    p, body = run(script, classes=classes, tests=tests, drop_class='app.keyport.ide.C05Test')
+    # THE DECLARED-BUT-NEVER-RAN DIRECTION: the source keeps a class, the report does not carry it.
+    p, body = run(script, classes=classes, tests=tests, drop_class='app.keyport.ide.C03Test')
     f = fields(body)
     if p.returncode == 0:
         fails.append('a census missing one class exited 0')
@@ -148,33 +161,38 @@ def main():
         if f.get('classes_reported') != str(classes - 1):
             fails.append('red census: classes_reported=%r, expected %d' % (f.get('classes_reported'), classes - 1))
 
-    # THE DIRECTION DECIDES THE VERDICT, AND BOTH DIRECTIONS ARE TESTED HERE. A landing that adds tests without moving the
-    # constant is a stale number, not a lost test: it must pass and say what to set. A tree that runs fewer tests than the
-    # constant names is the failure the check exists for: it must be red. Without these two cases the split above is a
-    # claim in a comment, and the drop_class case below would pass on a census that had stopped counting methods at all.
-    p, body = run(script, classes=classes, tests=tests + 1)
-    f = fields(body)
-    if p.returncode != 0:
-        fails.append('a census with a positive delta exited %d - a stale constant is not a lost test' % p.returncode)
-    elif f.get('verdict') != 'stale':
-        fails.append('positive delta: verdict=%r, expected stale' % f.get('verdict'))
-    elif f.get('tests_reported') != str(tests + 1):
-        fails.append('positive delta: tests_reported=%r, expected %d' % (f.get('tests_reported'), tests + 1))
-    p, body = run(script, classes=classes, tests=tests - 1)
+    # THE TWO DIRECTIONS, EACH WITH ITS OWN CASE, because a comparison that only checks one of them is a claim in a
+    # comment. A test the source declares and the run does not report is the defect the census exists for; a test the
+    # run reports and the source does not declare means the scan is looking in the wrong place. Both red, and the case
+    # asserts the verdict and the number, not the sentence.
+    p, body = run(script, classes=classes, tests=tests, extra_case='aTestNothingDeclares')
     f = fields(body)
     if p.returncode == 0:
-        fails.append('a census with a negative delta exited 0 - tests stopped running and the build passed')
+        fails.append('a census with a test the source does not declare exited 0')
     elif f.get('verdict') != 'incomplete':
-        fails.append('negative delta: verdict=%r, expected incomplete' % f.get('verdict'))
+        fails.append('unaccounted: verdict=%r, expected incomplete' % f.get('verdict'))
+    elif f.get('tests_reported') != str(tests + 1):
+        fails.append('unaccounted: tests_reported=%r, expected %d' % (f.get('tests_reported'), tests + 1))
 
-    # THE CONTROL. Strip the record() calls: the file must not appear, or this check passes on any census at all.
-    stripped = re.sub(r'^[ \t]*record\(.*\)[ \t]*$', 'pass', script, flags=re.M)
-    if re.search(r'^[ \t]*record\(', stripped, flags=re.M):
-        fails.append('control could not be built: a record() call survived the strip')
+    # A COMMENT IS NOT A TEST. The fixture's first class carries a KDoc naming `@Test fun ...NeverRan()`, and the green
+    # case above already fails if the scan counts it: tests_declared would be one higher than tests_reported. This case
+    # states that reason, so the next reader knows the KDoc is deliberate and not decoration.
+    p, body = run(script, classes=classes, tests=tests)
+    f = fields(body)
+    if f.get('tests_declared') != str(tests):
+        fails.append('a KDoc that names a test was counted as one: tests_declared=%r, expected %d'
+                     % (f.get('tests_declared'), tests))
+
+    # THE CONTROL. Point the writer at /dev/null: the file must not appear, or this check passes on any census at all.
+    # Stripping the record() calls was the first version and it broke on a call that spans lines - a control that
+    # silently stops being a control is worse than none, so it now edits the one write instead of every call.
+    stripped = script.replace("open(CENSUS_FILE, 'w')", "open(os.devnull, 'w')")
+    if stripped == script:
+        fails.append('control could not be built: the CENSUS_FILE write is not in the script any more')
     else:
         p, body = run(stripped, classes=classes, tests=tests)
         if body is not None:
-            fails.append('CONTROL FAILED: a census with no record() still wrote CENSUS.txt')
+            fails.append('CONTROL FAILED: a census that writes nowhere still produced CENSUS.txt')
 
     # THE TEE CASE, AND THE THIRD SHAPE. The same census behind the other redirection has to extract to the same script,
     # and a redirection neither shape names has to FAIL with the shape printed - run 49757279439 is the reason: the file

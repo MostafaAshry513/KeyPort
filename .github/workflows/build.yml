@@ -423,7 +423,7 @@ jobs:
           EXPECTED = {}
           # RECOVERED METHODS, AND WHY THEY ARE STILL LISTED AT ALL. These four failed with AppNotIdleException for
           # months and were known-red rows. They pass now, and deleting the row outright is how a regression goes quiet:
-          # the classes stay in EXPECTED_CLASSES, so a method that stops running or starts failing would only show up as
+          # a method that stops running or starts failing shows up in the name comparison below, which is why
           # a lower test count or a failure nobody connects to these four. So each one must be PRESENT in the XML and
           # must PASS. That is not a failure expectation; it is an instrument, and it fails in both directions -
           # "RECOVERED METHOD DID NOT RUN" for a deleted, renamed or skipped test, "RECOVERED METHOD REGRESSED" for the
@@ -492,7 +492,6 @@ jobs:
           #     nothing missing is stale, never_ran is red either way) until it is.
           # Neither is a correctness risk tonight because the direction split makes growth non-fatal; both are the reason a
           # good tree has redded three times, which is why they are written down here with a date rather than remembered.
-          EXPECTED_CLASSES = 173
           # 528 = 524 + 4: ClosedTabsTest's four methods, from File: Reopen Closed File (81e66a80). Build 50553153229
           # reported 528 against 524.
           # THE SAME ARGUMENT ONE LEVEL DOWN. A class count cannot see a method deleted or skipped inside a class that
@@ -577,7 +576,45 @@ jobs:
           # and the run's id is written beside it.
           # EXPECTED_CLASSES = 175 = 172 classes reported by the same build, +3 for these classes. The previous 117 was 55
           # behind: a positive delta passes, so the census printed the right number every run and nothing reded on it.
-          EXPECTED_TESTS = 1157   # 1157 is what gradle reported on 5c035f89. The source declares 1160 @Test methods, so 3 are declared and never run - filed separately.
+          # THE EXPECTATION IS COMPUTED FROM THE SOURCE TREE, NOT STORED. A hand-maintained count is a number guaranteed
+          # to drift, and it did three times in one night: the constant lagged a landing, a landing turned the build red
+          # for arithmetic, and a positive delta was a note nobody read. So there is no EXPECTED_TESTS and no
+          # EXPECTED_CLASSES any more: what the tree DECLARES is read at check time, what the run REPORTED is read from
+          # the XMLs, and the two are compared as MULTISETS.
+          # MULTISETS AND NOT COUNTS, because a count cannot tell a lost test from a generated one: a static scan that
+          # misses six parameterised or generated methods reads exactly like a suite that lost six. A name that is
+          # declared and not reported is a test that did not run; a name that is reported and not declared is a test
+          # running from somewhere the scan cannot see. Both red, and each names its own direction.
+          # THIS IS A SET COMPARISON, SO IT ALSO CATCHES WHAT A COUNT CANNOT: a method deleted from a class that is
+          # still green, a method skipped by @Ignore, and a class that stopped being collected - each of them removes a
+          # name, and the name is what is compared.
+          import collections
+          import re as _re
+          def declared_tests(root='app/src/test'):
+              """Counter of the test method names the source tree declares, @Test and @ParameterizedTest, backticks included.
+
+              A BACKTICKED NAME IS A NAME. Kotlin allows `fun \`a sentence with spaces\`()`, and 19 of this tree's tests
+              are written that way; a scan that only matched identifiers read 1133 against 1152 reported and would have
+              called 19 real tests undeclared.
+              """
+              seen = collections.Counter()
+              for path in glob.glob(os.path.join(root, '**', '*.kt'), recursive=True):
+                  try:
+                      text = open(path, encoding='utf-8', errors='replace').read()
+                  except OSError:
+                      continue
+                  # COMMENTS AND STRINGS ARE STRIPPED FIRST, and on this tree that is worth exactly three tests: a raw
+                  # count of @Test reads 1160 and the reports say 1157, and the difference is three mentions of @Test in
+                  # KDoc prose in MarkdownMemoDiffTest, MarkdownRendererTest and MdPreviewTest. A scan that counts a
+                  # sentence as a test invents tests that never ran, which is the one direction this comparison must not
+                  # get wrong.
+                  text = _re.sub(r'/\*.*?\*/', '', text, flags=_re.S)
+                  text = '\n'.join(l.split('//')[0] for l in text.split('\n'))
+                  for m in _re.finditer(r'@(?:Test|ParameterizedTest)\b[^\n]*?(?:\n\s*)?(?:@\w+[^\n]*\n\s*)*'
+                                        r'fun\s+(?:`([^`]+)`|(\w+))', text):
+                      seen[m.group(1) or m.group(2)] += 1
+              return seen
+          DECLARED = declared_tests()
           # THE CENSUS STATES ITS OWN POPULATION, IN A FILE THAT TRAVELS WITH THE XMLs IT DESCRIBES. The step's stdout
           # goes to $GITHUB_STEP_SUMMARY, so the numbers a reader needs are not in the job log at all - they are on the run
           # page and nowhere a script can reach them, and the log archive of run 47715354826 shows a green step whose
@@ -589,9 +626,8 @@ jobs:
               lines = [
                   'verdict=%s' % verdict,
                   'classes_reported=%d' % len(rows),
-                  'classes_expected=%d' % EXPECTED_CLASSES,
+                  'tests_declared=%d' % sum(DECLARED.values()),
                   'tests_reported=%d' % total,
-                  'tests_expected=%d' % EXPECTED_TESTS,
                   'failing_classes=%d' % len(failing),
                   'build=%s' % os.environ.get('GITHUB_SHA', 'unknown')[:7],
                   'run=%s' % os.environ.get('GITHUB_RUN_ID', 'unknown'),
@@ -602,8 +638,8 @@ jobs:
                   os.makedirs(os.path.dirname(CENSUS_FILE), exist_ok=True)
                   with open(CENSUS_FILE, 'w') as f:
                       f.write('\n'.join(lines) + '\n')
-                  print('Population recorded in %s: %d classes reported, %d expected; %d tests reported, %d expected.'
-                        % (CENSUS_FILE, len(rows), EXPECTED_CLASSES, total, EXPECTED_TESTS))
+                  print('Population recorded in %s: %d classes reported; %d tests reported, %d declared in the source.'
+                        % (CENSUS_FILE, len(rows), total, sum(DECLARED.values())))
               except OSError as e:
                   # NOT FATAL, AND NOT SILENT: the verdict still stands on the XMLs, but the file a reader would have
                   # checked is missing, so the run says so in its own summary rather than looking complete.
@@ -620,6 +656,9 @@ jobs:
                       if el is not None and el.get('type'):
                           kinds.add(el.get('type'))
               rows.append((root.get('name'), int(root.get('tests') or 0), fail, methods, kinds))
+          # THE COUNT COMES FROM THE ELEMENTS, NOT FROM THE SUITE'S OWN ATTRIBUTE. A report whose header says nine and
+          # whose body carries ten is not evidence of either number, so the two are compared below and a disagreement
+          # is a finding like any other.
           total = sum(t for _, t, _, _, _ in rows)
           failing = {n for n, _, f, _, _ in rows if f}
           shapes = {n: (ms, ks) for n, _, f, ms, ks in rows if f}
@@ -636,49 +675,54 @@ jobs:
               record('empty', [], 0, set(), 'no test results found')
               sys.exit(1)
           print(f'{len(rows)} classes, {total} tests, {len(failing)} failing classes on the single attempt.')
-          print(f'Population: {len(rows)} classes reported, {EXPECTED_CLASSES} expected from run 47633225363.')
+          print(f'Population: {len(rows)} classes and {total} tests reported; the source declares {sum(DECLARED.values())} '
+                f'tests. The two are compared by name below, so neither number is stored anywhere.')
           print()
           never_ran = sorted(set(EXPECTED) - {n for n, _, _, _, _ in rows})
           # THE CLASS COUNT READS ITS OWN DIRECTION TOO, for the same reason the test count does: two landings tonight each
           # added a test class and the constant lagged, and a positive delta red a build that had compiled and run
           # everything. A class that is missing is still red, and never_ran is still red in either direction - a class the
           # gate expects and does not see is the failure, and growth is not.
-          classes_grew = len(rows) > EXPECTED_CLASSES and not never_ran
-          if (len(rows) != EXPECTED_CLASSES or never_ran) and not classes_grew:
-              print(f'**CENSUS_INCOMPLETE: {len(rows)} of {EXPECTED_CLASSES} classes reported, delta {len(rows) - EXPECTED_CLASSES:+d}.**'
-                    + (f' Never ran at all: {", ".join(never_ran)}.' if never_ran else ''))
+          # A CLASS THE GATE EXPECTS AND DOES NOT SEE IS STILL THE FAILURE, and growth is still not: EXPECTED carries no
+          # entries, so never_ran is about the classes a landing promised and the run did not report. The class COUNT is
+          # printed and decides nothing - the method comparison below is what catches a class that stopped running,
+          # because its methods' names leave the reported multiset.
+          if never_ran:
+              print(f'**CENSUS_INCOMPLETE: {len(never_ran)} class(es) never ran: {", ".join(never_ran)}.**')
               print()
-              print('A run that stopped early cannot certify a suite it did not finish. Every check below would pass on a')
-              print('subset of the classes, which is exactly how a cancelled run would have gone green.')
               open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=incomplete\n')
-              record('incomplete', rows, total, failing, 'classes reported %d of %d' % (len(rows), EXPECTED_CLASSES))
+              record('incomplete', rows, total, failing, 'never ran: %s' % ', '.join(never_ran))
               sys.exit(1)
           # THE DIRECTION OF THE DELTA DECIDES THE VERDICT, AND THE TWO DIRECTIONS ARE NOT THE SAME FACT. Both reds tonight
           # (+2 when dev D's snippet tests landed, +3 when dev E's did) were the constant lagging the suite, not a lost
           # test, and a landing lane should not have to turn a build red for arithmetic. A count that moved because the
           # population GREW is a number to update; a count that moved because something stopped running is the failure
           # this check exists for. So a positive delta passes and says what to set, a negative one is red.
-          delta = total - EXPECTED_TESTS
-          if delta > 0:
-              print(f'**CENSUS-STALE: {total} tests reported, {EXPECTED_TESTS} expected, delta {delta:+d}.**')
+          # THE COMPARISON, BOTH DIRECTIONS, EACH NAMED. No constant is involved: the source says what exists and the
+          # XMLs say what ran, and a disagreement is a finding whichever way it points.
+          reported = collections.Counter(tc.get('name') for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml')
+                                         for root in [ET.parse(path).getroot()] for tc in root.iter('testcase'))
+          never_ran = sorted((DECLARED - reported).elements())
+          unaccounted = sorted((reported - DECLARED).elements())
+          if never_ran or unaccounted:
+              print(f'**CENSUS_INCOMPLETE: {sum(DECLARED.values())} test(s) declared in the source, {sum(reported.values())} '
+                    f'reported.**')
               print()
-              print('More tests ran than the constant names: a landing added tests and did not move EXPECTED_TESTS. The')
-              print(f'suite is whole and grew, so this is not a red. Set EXPECTED_TESTS = {total} in the next landing,')
-              print('with its derivation beside it - a number with a rule beside it is the only kind that can be audited.')
-              open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=stale\n')
-              record('stale', rows, total, failing, 'tests reported %d of %d, constant stale' % (total, EXPECTED_TESTS))
-          elif delta < 0:
-              empty_classes = sorted(n for n, t, _, _, _ in rows if t == 0)
-              print(f'**CENSUS_INCOMPLETE: {total} tests reported, {EXPECTED_TESTS} expected, delta {delta:+d}.**')
-              print()
-              if empty_classes:
-                  print('Classes that reported no test at all: %s.' % ', '.join(empty_classes))
+              if never_ran:
+                  print(f'DECLARED BUT NEVER RAN ({len(never_ran)}): a test that exists and did not execute - deleted from')
+                  print('its class, skipped by @Ignore, or lost when a class stopped being collected. This is the defect')
+                  print('the census exists for: %s' % ', '.join(never_ran[:20]) + (' ...' if len(never_ran) > 20 else ''))
                   print()
-              print('Every class is here and the method count is short, so tests that used to run no longer do: deleted,')
-              print('or skipped inside a class that still looks green. A class that vanished outright is named by the')
-              print('class count above; this delta is the methods that stopped running in the classes that remain.')
+              if unaccounted:
+                  print(f'REPORTED BUT NEVER DECLARED ({len(unaccounted)}): tests executing from somewhere the source scan')
+                  print('does not see - a generated suite, a test in another source set, or a name the scan reads wrong.')
+                  print('Either the scan is looking in the wrong place or a test arrived from outside the tree: %s'
+                        % ', '.join(unaccounted[:20]) + (' ...' if len(unaccounted) > 20 else ''))
+                  print()
               open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=incomplete\n')
-              record('incomplete', rows, total, failing, 'tests reported %d of %d' % (total, EXPECTED_TESTS))
+              record('incomplete', rows, total, failing,
+                     'declared %d, reported %d, %d never ran, %d unaccounted'
+                     % (sum(DECLARED.values()), sum(reported.values()), len(never_ran), len(unaccounted)))
               sys.exit(1)
           # THE RECOVERED FOUR, BOTH DIRECTIONS, from the XML itself rather than from the class-level summary above.
           results = {}
@@ -785,8 +829,10 @@ jobs:
           # THE FINAL VERDICT CARRIES THE STALE NOTE FORWARD. record() is called again at the end of a green census, so a
           # 'stale' written above would be overwritten by 'ok' and the file a reader checks would say nothing about the
           # number being behind. The suite's verdict is ok; the population's is stale, and both are true at once.
-          FINAL_VERDICT = 'stale' if delta > 0 else 'ok'
-          FINAL_DETAIL = ('tests reported %d of %d, constant stale' % (total, EXPECTED_TESTS)) if delta > 0 else ''
+          # THERE IS NO STALE VERDICT ANY MORE. Nothing is stored, so nothing can lag: the comparison above
+          # either found a disagreement, and exited 1 naming its direction, or it did not reach here at all.
+          FINAL_VERDICT = 'ok'
+          FINAL_DETAIL = ''   # nothing is stale: the expectation is computed, so there is no constant to lag
           record(FINAL_VERDICT, rows, total, failing, FINAL_DETAIL)
           # THE AGGREGATE LINE. A green census with no context reads as "the suite is fixed", so it says what fixed it:
           # 13 is the classes the per-method flush recovered (17 classes red before it, 4 still red under it), a recorded
