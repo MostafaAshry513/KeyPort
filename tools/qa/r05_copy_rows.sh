@@ -77,7 +77,15 @@ resn() { # id feature evidence : PRECONDITION. The row ran and could not reach t
     crashed "${ROWLOG:-}" && r=FAIL
   fi
   [ "$r" = MANUAL ] && NOTMEASURED=1
-  echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a) |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL: $3"; row_window_close; }
+  # THE EVIDENCE RULE, APPLIED HERE BECAUSE THIS WRITER IS A COPY. lib/rows.inc.sh's resn now asks whether the file its cell
+  # names was written (proved by lib/resn_evidence_selftest.sh); this body writes the row itself, so it asks too rather than
+  # leaving the one bare-filename cell in this tree that no writer checked. The caller's sentence and the row's verdict are
+  # untouched; only the marker is added.
+  local ev=""
+  if [ "${SABOTAGE_RESN_EVIDENCE:-0}" != 1 ] && ! row_evidence_missing "$3"; then
+    ev=" [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty. The row is still NO-SIGNAL: it measured nothing about the feature.]"
+  fi
+  echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a)$ev |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL: $3"; row_window_close; }
 row() { # $1 id $2 feature $3 ok $4 evidence : the control build writes the SAME verdict the steps produced.
   # It used to invert it here, so the control leg could only ever show PASS and COPYCTL was checking a constant.
   # A raw status is the only kind the assert can judge: R05-SEL-CTRL goes FAIL on the mutated build because the
