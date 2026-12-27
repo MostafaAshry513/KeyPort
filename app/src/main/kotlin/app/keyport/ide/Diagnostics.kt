@@ -69,6 +69,7 @@ object Diagnostics {
         "json" -> checkJson(text)
         "jsonc" -> checkJsonc(text)
         "toml" -> checkToml(text)
+        "markdown" -> checkMarkdown(text)
         "yaml" -> checkYaml(text)
         "brackets" -> checkBrackets(text)
         else -> emptyList()
@@ -86,6 +87,7 @@ object Diagnostics {
             "jsonc" -> "jsonc"
             "yaml", "yml" -> "yaml"
             "toml" -> "toml"
+            "md", "markdown" -> "markdown"
             "kt", "kts", "kotlin", "java", "js", "jsx", "ts", "tsx",
             "c", "h", "cpp", "cc", "hpp", "cs", "go", "rs", "swift",
             "php", "rb", "scala", "groovy", "dart" -> "brackets"
@@ -207,6 +209,64 @@ object Diagnostics {
     private fun colForAbsoluteOffset(text: String, offset: Int, expectedLine0: Int): Int {
         val (line, col) = lineColForOffset(text, offset)
         return if (line == expectedLine0) col else 0
+    }
+
+    // -------------------------------------------------------------- Markdown
+
+    /**
+     * A FENCED CODE BLOCK THAT IS NEVER CLOSED SWALLOWS THE REST OF THE DOCUMENT: every heading, list and link below it
+     * renders as one grey block, and the reader's page looks truncated rather than broken - there is nothing on screen
+     * that says which line did it. The app colours .md files and said nothing about it, so the mistake survived until
+     * someone opened the rendered page.
+     *
+     * THE CLOSING RULE IS CommonMark'S, NOT A GUESS: a closing fence uses the same character as the opening one, at least
+     * as many of them, and carries nothing else on the line - a run with text after it is content, which is why a
+     * ```kotlin line inside a block does not end it. Lines indented four or more spaces are an indented code block rather
+     * than a fence, and a fence inside a block quote (a line starting with `>`) is left alone: reading those correctly
+     * needs the quote context this checker does not keep, and saying nothing is better than red-ing a correct file.
+     */
+    internal fun checkMarkdown(text: String): List<Diag> {
+        if (text.isBlank()) return emptyList()
+        var openChar = ' '
+        var openLen = 0
+        var openLine = -1
+        var line = 0
+        var start = 0
+        while (start <= text.length) {
+            val nl = text.indexOf('\n', start)
+            val end = if (nl < 0) text.length else nl
+            var raw = text.substring(start, end)
+            if (raw.endsWith("\r")) raw = raw.dropLast(1)
+            start = if (nl < 0) text.length + 1 else nl + 1
+            val fence = markdownFence(raw)
+            if (openLine < 0) {
+                if (fence != null) { openChar = fence.first; openLen = fence.second; openLine = line }
+            } else if (fence != null && fence.first == openChar && fence.second >= openLen && fence.third.isEmpty()) {
+                openLine = -1
+            }
+            line++
+        }
+        return if (openLine < 0) {
+            emptyList()
+        } else {
+            listOf(Diag(openLine, 0, 1, "Code fence opened here is never closed", "markdown", "MD-FENCE"))
+        }
+    }
+
+    /** The fence a line opens or closes: its character, its run length, and the info string after it (empty for a close). */
+    private fun markdownFence(raw: String): Triple<Char, Int, String>? {
+        val indent = raw.takeWhile { it == ' ' }.length
+        if (indent > 3) return null
+        val body = raw.substring(indent)
+        if (body.startsWith(">")) return null
+        val ch = when {
+            body.startsWith("```") -> '`'
+            body.startsWith("~~~") -> '~'
+            else -> return null
+        }
+        val n = body.takeWhile { it == ch }.length
+        if (n < 3) return null
+        return Triple(ch, n, body.substring(n).trim())
     }
 
     // ------------------------------------------------------------------ TOML
