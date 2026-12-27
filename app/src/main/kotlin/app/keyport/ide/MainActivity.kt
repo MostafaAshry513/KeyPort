@@ -4894,7 +4894,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             PalMode.SEARCH -> {}
             PalMode.PROBLEMS -> palRows = ProblemsList.order(problems).map { d ->
                 PRow(ProblemsList.row(d)) {
-                    editor?.let { it.jumpToLine(d.line.coerceIn(0, it.text.lineCount - 1)) }
+                    // THE COLUMN IS PART OF THE POSITION: jumping to the line alone dropped the reader at column 0 of a diagnostic that
+                    // named column 20, which on a long line is a hunt. The row says line:col, so picking it lands there - clamped to the
+                    // line the tab holds, the same rule gotoLine uses for a position past the end of a shortened line.
+                    editor?.let { ed ->
+                        val l = d.line.coerceIn(0, ed.text.lineCount - 1)
+                        ed.jumpToLine(l)
+                        val c = d.col.coerceIn(0, ed.text.getColumnCount(l))
+                        ed.setSelectionRegion(l, c, l, c)
+                    }
                 }
             }
             PalMode.SYMBOLS -> palRows = symbolRows(query)
