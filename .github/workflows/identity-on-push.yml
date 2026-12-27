@@ -19,6 +19,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # prepares: tools/qa
+      # The checkout above puts the tree these checks read on disk, and each of them names a path
+      # under it in its own run block - that is the tie, not this comment.
       - uses: actions/checkout@v4
         with:
           # the whole pushed range, so the check judges the commits this push carried rather than the tip alone

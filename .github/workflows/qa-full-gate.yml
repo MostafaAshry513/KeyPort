@@ -46,6 +46,10 @@ jobs:
       # depth of 1 that commit is not here, the run_commit comparison silently degrades, and the row-set check against
       # the bytes that actually ran is lost - QA proved it: a full clone is clean, a --depth 1 clone of the same repo
       # produces the extra problem and drops the run_commit line.
+      # prepares: tools/qa
+      # The checkout above puts the tree these checks read on disk, and each of them names a path
+      # under it in its own run block - that is the tie, not this comment.
+      # prepares: tools/qa
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -103,6 +107,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # prepares: tools/qa
       - uses: actions/checkout@v4
       # AND THEY DO NOT HIDE EACH OTHER EITHER. Moving the five out of gate-entry fixed the skip caused by a stale entry,
       # but a job is still a chain: a red in the first check skips the four behind it, and a skipped check is
@@ -174,6 +179,7 @@ jobs:
     outputs:
       build_sha: ${{ steps.read.outputs.build_sha }}
     steps:
+      # prepares: tools/qa
       - uses: actions/checkout@v4
       - name: Read the build run's commit
         id: read
@@ -227,6 +233,7 @@ jobs:
     timeout-minutes: 30
     steps:
       # FULL HISTORY, because gate_entry_check resolves run_commit with `git show <commit>:tools/qa/<script>`.
+      # prepares: tools/qa
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -256,6 +263,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # prepares: tools/qa
       - uses: actions/checkout@v4
       - name: Every check can read the environment it needs
         run: |
@@ -268,6 +276,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # prepares: tools/qa
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -281,6 +290,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # prepares: tools/qa
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -323,6 +333,7 @@ jobs:
       QA_PRODUCT_SHA: ${{ inputs.product_sha || needs.build-guard.outputs.build_sha }}
       QA_BUILD_RUN_ID: ${{ inputs.build_run_id }}
     steps:
+      # prepares: tools/qa
       - uses: actions/checkout@v4
 
       - name: Get debug APK from the build run
@@ -591,6 +602,7 @@ jobs:
     steps:
       # FULL HISTORY: an entry resolves the product tree of the build it cites with `git show <commit>:app/`, and that
       # commit belongs to the build, not to this branch - at depth 1 the comparison degrades instead of failing.
+      # prepares: tools/qa
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -709,6 +721,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      # prepares: tools/qa
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
@@ -746,6 +759,7 @@ jobs:
       QA_PRODUCT_SHA: ${{ inputs.product_sha || needs.build-guard.outputs.build_sha }}
       QA_BUILD_RUN_ID: ${{ inputs.build_run_id }}
     steps:
+      # prepares: tools/qa
       - uses: actions/checkout@v4
       - name: Get debug APK from the build run
         uses: actions/github-script@v7
@@ -829,6 +843,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # prepares: tools/qa
       - uses: actions/checkout@v4   # the tree's own population check, run over the pinned jobs' ledgers
       - uses: actions/download-artifact@v4
         with:
@@ -839,6 +854,7 @@ jobs:
       # identity rather than a string - so it runs here, after the download, and never in the ledger readers. Its
       # population line prints on every gate run, which is the other half of what this step is for.
       - name: Evidence tokens (every evidence cell names the bytes it was read from)
+        if: always()   # its verdict is the product: a red above it must not hide it
         run: |
           set -uo pipefail
           shopt -s nullglob

@@ -51,6 +51,9 @@ jobs:
       # that merge commit and failed on a commit nobody on this project authored: runs 51101289017 and 51103283261, four
       # annotations each, three of them the merge commit's metadata. On push the expression is empty and the checkout
       # behaves exactly as it did.
+      # prepares: tools/qa
+      # The checkout above puts the tree these checks read on disk, and each of them names a path
+      # under it in its own run block - that is the tie, not this comment.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
