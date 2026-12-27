@@ -553,6 +553,12 @@ CHECKS = [
     # reds is the one where a missing helper and a dead app write the same row.
     ('row guard self-test', ['bash', 'tools/qa/row_guard_selftest.sh'], {}),
     ('throttle burst line self-test', ['bash', 'tools/qa/throttle_burst_line_selftest.sh'], {}),
+    # THE PUSH GATE'S CLASSIFIER, DRIVEN AGAINST FIXTURES. This registry is what the pre-push pass derives its subjects
+    # from, so the classifier that decides whether a batch needs a build is measured by the pass that runs before that
+    # build is asked for. A classifier stubbed to answer "not needed" to everything fails 10 of its 15 fixtures; one
+    # that answers "needed" to everything fails 5. On 2026-12-27 the gate passed a tree that did not compile, and the
+    # classifier is the part of that gate which can be wrong in the direction nobody notices.
+    ('build gate classifier self-test', ['bash', 'tools/qa/build_gate.sh', '--self-test'], {}),
     # ACCEPT-ESC-TAP used to FAIL when its own tab-strip tap missed (run mf-cb6: 'tapped=no' beside a status
     # line the editor answered with). A tap that missed is NO-SIGNAL naming the tap; this holds the three cases.
     ('esctap verdict self-test', ['bash', 'tools/qa/esctap_verdict_selftest.sh'], {}),

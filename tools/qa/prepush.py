@@ -1450,7 +1450,7 @@ def summary(names=None, runner=None, path=None, wall=None):
           % (len(names), len(names) - skipped - len(red) - unmeasured - len(wall_skipped), skipped, tree, unmeasured,
              ', '.join(sorted(UNMEASURABLE_HERE)) if unmeasured else 'none', len(red),
              (': ' + ', '.join(red)) if red else '')
-          + '  [build NOT checked]')
+          + '  ' + build_verdict())
     if unmeasured:
         # A GREEN THAT DOES NOT COVER WHAT IT LOOKS LIKE IT COVERS. On 2026-12-21 this pass printed "139 subject(s), 0 red"
         # at 10de1fa77 and the host job redded the same tree minutes later on 'every self-test can fail', which is one of
@@ -1561,6 +1561,32 @@ def regeneration_drift():
         return ['could not regenerate: ' + ', '.join(bad)]
     r = subprocess.run(['git', '-C', root, 'status', '--porcelain'], stdout=subprocess.PIPE)
     return [ln[3:] for ln in r.stdout.decode().splitlines() if ln.strip()]
+
+
+def build_verdict():
+    """What this pass knows about the build, in words, on the verdict line itself.
+
+    THE LINE USED TO SAY '[build NOT checked]' AND A READER READ '0 red'. On 2026-12-27 this pass measured 251 subjects
+    and passed f559562e, a tree whose MainActivity.kt does not compile; CI answered with eight 'Unresolved reference'.
+    The information was on the line and the meaning was not: '0 red' with '[build NOT checked]' is 0 red without a
+    build. So the line carries a verdict from the same classifier the push gate uses, and it says which of three things
+    is true: a build is needed, a build is not needed and why, or this box cannot tell - which is not a green.
+
+    The build itself is not run here. There is no android.jar on this box, so the only compiler that sees this tree is
+    CI's; tools/qa/build_gate.sh pushes the candidate sha to gate/<sha8> and reads that build before main moves.
+    """
+    try:
+        done = subprocess.run(['bash', 'tools/qa/build_gate.sh', '--needed'],
+                              capture_output=True, text=True, timeout=180)
+    except Exception as exc:                                    # noqa: BLE001 - a verdict has to be produced anyway
+        return '[build verdict unavailable: build_gate.sh could not run: %s]' % exc
+    said = (done.stdout or '').strip().splitlines()
+    said = said[-1] if said else ''
+    if done.returncode == 0 and said.startswith('[build needed'):
+        return said
+    if done.returncode == 3 and said.startswith('[build not needed'):
+        return said
+    return '[build verdict unavailable: build_gate.sh exited %d]' % done.returncode
 
 
 def main(argv):
