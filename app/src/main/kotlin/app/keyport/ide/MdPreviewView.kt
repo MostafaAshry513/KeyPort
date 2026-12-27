@@ -179,7 +179,20 @@ object MdPreviewView {
         }
         Box(Modifier.fillMaxSize().background(Pal.bg)) {
             LazyColumn(state = state, modifier = Modifier.fillMaxSize().padding(16.dp)) {
-                items(display.items.size, key = { it }) { i -> Item(display.items[i], onOpenLink, onToggle, display.items) }
+                // TEXT IN THE PREVIEW IS SELECTABLE, ONE ITEM AT A TIME. Nothing in this pane could be selected except a
+                // code block, which got its own copy button, so a reader who wanted one sentence of a README had to open
+                // the file in the editor to take it.
+                //
+                // PER ITEM, NOT AROUND THE LazyColumn: a SelectionContainer around a LazyColumn does not let a selection
+                // cross item boundaries - the items are composed lazily and each is its own node - and the request for
+                // cross-item selection in Compose is still answered with a third-party container. A per-item container is
+                // what the framework supports today, and the item key is what keeps a selection attached to its item when
+                // the list recycles.
+                items(display.items.size, key = { it }) { i ->
+                    androidx.compose.foundation.text.selection.SelectionContainer {
+                        Item(display.items[i], onOpenLink, onToggle, display.items)
+                    }
+                }
                 if (display.placeholder) {
                     // Deliberate, not a blank pane: the top of the document is already readable and the
                     // line below says the rest is on its way.
