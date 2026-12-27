@@ -72,6 +72,20 @@ def self_test():
        row_texts(node('Use this folder: /sub') + node('Back to project root: /KpFlow')))
     ck('an entity-escaped name is unescaped before it is compared', 0,
        index_of(node('a &amp; b/'), 'a & b/'))
+    # THE INPUT CONTRACT, WHICH THE ROWS ABOVE DO NOT TOUCH. A row that reads this helper's status needs it to answer
+    # non-zero for an input it could not read, and "no row matched" (1) is a different answer from "nothing was read" (2).
+    import os, subprocess, tempfile
+    here = os.path.dirname(os.path.abspath(__file__))
+    tool = os.path.join(here, 'list_row_index.py')
+    missing = os.path.join(tempfile.mkdtemp(), 'not-there.xml')
+    empty = tempfile.NamedTemporaryFile('w', suffix='.xml', delete=False); empty.close()
+    notxml = tempfile.NamedTemporaryFile('w', suffix='.xml', delete=False); notxml.write('this is not a dump'); notxml.close()
+    ck('a dump that does not exist is 2, not a no-match', 2,
+       subprocess.run([sys.executable, tool, missing, 'sub2/'], capture_output=True).returncode)
+    ck('an empty file is 2: nothing was read', 2,
+       subprocess.run([sys.executable, tool, empty.name, 'sub2/'], capture_output=True).returncode)
+    ck('a file that is not a dump is 2, not a no-match', 2,
+       subprocess.run([sys.executable, tool, notxml.name, 'sub2/'], capture_output=True).returncode)
     print('list row index self-test: %d passed, %d failed' % (ok, fail))
     return 0 if fail == 0 else 1
 
@@ -87,6 +101,12 @@ def main(argv):
         xml = open(path, errors='ignore').read()
     except OSError as e:
         print('list_row_index: cannot read %s (%s)' % (path, e), file=sys.stderr)
+        return 2
+    # A FILE WITH NO NODE IN IT IS NOT A DUMP WITH NO ROWS. An empty write and a file that is not a uiautomator dump are both
+    # "nothing was read" (2); 1 stays for a real dump whose rows simply do not include the one asked for. A caller that reads
+    # this status cannot otherwise tell "the app drew no such row" from "the reader never had a screen".
+    if '<node' not in xml:
+        print('list_row_index: %s carries no <node, so it is not a dump' % path, file=sys.stderr)
         return 2
     if '--texts' in argv:
         for t in row_texts(xml):
