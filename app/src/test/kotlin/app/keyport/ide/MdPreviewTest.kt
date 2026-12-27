@@ -319,6 +319,19 @@ object MdPreviewTest {
             println("  model of 330 KB: ${items.size} items, ${mb} MB")
         }
 
+        // a loose list keeps the room its author put between the items, a tight one stays compact
+        fun bullets(s: String) = MdFlatten.display(Markdown.parse(s)).filterIsInstance<MdItem.Bullet>()
+        check("a tight list marks its items tight",
+            bullets("- a\n- b").all { it.tight } && bullets("- a\n- b").size == 2) {
+            "got ${bullets("- a\n- b").map { it.tight }}" }
+        check("a loose list marks them loose, so the blank line between items survives to the pane",
+            bullets("- a\n\n- b").all { !it.tight } && bullets("- a\n\n- b").size == 2) {
+            "got ${bullets("- a\n\n- b").map { it.tight }}" }
+        if (System.getenv("SABOTAGE") == "1") {
+            check("SABOTAGE: the pre-fix bullet carried no spacing rule",
+                bullets("- a\n\n- b").all { it.tight }) { "got ${bullets("- a\n\n- b").map { it.tight }}" }
+        }
+
         // a fenced block keeps the language its author named, which the parser had and the preview never saw
         fun codes(s: String) = MdFlatten.display(Markdown.parse(s)).filterIsInstance<MdItem.Code>()
         check("a fenced block carries the language it was tagged with",

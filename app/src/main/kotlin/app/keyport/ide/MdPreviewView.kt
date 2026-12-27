@@ -199,7 +199,9 @@ object MdPreviewView {
                 Text(if (it.checked) "\u2611 " else "\u2610 ", color = if (it.checked) Pal.hi else fg, fontSize = 14.sp)
                 Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp)
             }
-            is MdItem.Bullet -> Row(Modifier.placed(it)) {
+            // A LOOSE LIST GETS ROOM BETWEEN ITS ITEMS. The parser records tight/loose in ListBlock.tight and the pane
+            // drew every list compact, so the blank line an author wrote between two items never reached the screen.
+            is MdItem.Bullet -> Row(Modifier.placed(it).padding(vertical = if (it.tight) 0.dp else 4.dp)) {
                 Text(it.marker, color = fg, fontSize = 14.sp)
                 Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp)
             }

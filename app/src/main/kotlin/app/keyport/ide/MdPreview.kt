@@ -51,7 +51,16 @@ sealed class MdItem {
         override val quote: Boolean = false,
         val language: String? = null
     ) : MdItem()
-    data class Bullet(val marker: String, val pieces: List<MdPiece>, override val depth: Int, override val quote: Boolean = false) : MdItem()
+    /* [tight] is the list's own spacing rule: `- a\n- b` is one compact block and `- a\n\n- b` is a loose list whose
+     * items get room between them. The parser records it in ListBlock.tight and the preview drew both the same way, so
+     * the blank lines an author wrote to separate items disappeared. */
+    data class Bullet(
+        val marker: String,
+        val pieces: List<MdPiece>,
+        override val depth: Int,
+        override val quote: Boolean = false,
+        val tight: Boolean = true
+    ) : MdItem()
 
     /**
      * A task-list item: `- [ ] thing` / `- [x] thing`. The parser has recorded the state since it was written
@@ -193,13 +202,13 @@ object MdFlatten {
                     return@forEachIndexed
                 }
                 if (first is MdBlock.Paragraph) {
-                    out.add(MdItem.Bullet(marker, pieces(first.spans), depth, quote))
+                    out.add(MdItem.Bullet(marker, pieces(first.spans), depth, quote, b.tight))
                     // A PICTURE INSIDE A LIST ITEM WAS NEVER DRAWN AT ALL: the bullet row takes the text pieces and the
                     // item's own images() call was missing, so "- see ![alt](p.png)" showed the words and nothing else.
                     images(first.spans, depth + 1, quote, out, docPath)
                     walk(item.blocks.drop(1), depth + 1, quote, out, docPath)
                 } else {
-                    out.add(MdItem.Bullet(marker, emptyList(), depth, quote))
+                    out.add(MdItem.Bullet(marker, emptyList(), depth, quote, b.tight))
                     walk(item.blocks, depth + 1, quote, out, docPath)
                 }
             }
