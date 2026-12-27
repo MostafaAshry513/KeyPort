@@ -779,6 +779,18 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
         return true
     }
 
+    /**
+     * Terminal: Send Tab - the Tab key a phone software keyboard does not have. A terminal driver reads 0x09 as Tab,
+     * which is the shell's completion key and a REPL's indent key, so the literal tab goes through sendRaw with no
+     * Return after it. False with neither a shell nor a connected session, so the palette can say so.
+     */
+    fun sendTab(): Boolean {
+        if (!connected && shell == null) return false
+        sendRaw("\t")
+        invalidate()
+        return true
+    }
+
     fun sendCommand(cmd: String): Boolean {
         if (!connected && shell == null) return false
         top = 0
