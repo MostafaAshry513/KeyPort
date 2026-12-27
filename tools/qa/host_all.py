@@ -51,6 +51,9 @@ CHECKS = [
     # A FUNCTION NAME DEFINED TWICE IN lib/*.inc.sh. Bash runs the last definition and every call site reads it, which
     # is how text_attrs_node broke nine call sites on 2026-12-20 and how mark_written came to be copied three times.
     ('duplicate definitions', [PY, 'tools/qa/dupdef_check.py'], {}),
+    # Report 2026-12-26-7622f097: Edit: Duplicate Selection (features/main a78db999) landed with JVM tests only. The
+    # device row is DUPLICATE-SELECTION in r07_rows.sh; this drives its verdict (dup_ok) without a device.
+    ('duplicate selection verdict self-test', ['bash', 'tools/qa/duplicate_selection_selftest.sh'], {}),
     # THE CHORD TABLE AND THE BRANCHES THAT ANSWER IT. dupdef_check reads bash, py_dupdef_check reads Python, and
     # neither can see the two shapes this one reads: a chord assigned to two commands, and a chord advertised with
     # Shift whose handler branch never tests Shift. Both shipped on 2026-12-25 - Ctrl+Shift+M is assigned to two

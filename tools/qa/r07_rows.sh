@@ -101,3 +101,37 @@ adb shell input keycombination $CTRL 122; ctrl d; ctrl d; ctrl d; txt "q"; sleep
 D=$(grep -c 'q bar q baz q' $OUT/s74.xml); res R07-CTRL-D "Ctrl+D x3 on a word then type replaces all 3 occurrences" $([ "$D" -gt 0 ] && echo 1 || echo 0) "nodes: $D; s74.xml 74-ctrld.png"
 ctrl z; sleep 1; texts s75 >/dev/null; D2=$(grep -c 'foo bar foo baz foo' $OUT/s75.xml)
 res R07-CTRL-D-UNDO "Ctrl+Z after Ctrl+D replace restores in one step" $([ "$D2" -gt 0 ] && echo 1 || echo 0) "nodes: $D2; s75.xml"
+
+# ===== DUPLICATE-SELECTION: Edit: Duplicate Selection (features/main a78db999) =====
+# The feature landed with JVM tests only (report 2026-12-26-7622f097). Its device behaviour: with a selection the
+# palette command inserts a copy of the selected text directly after itself and selects the copy, in one batch edit so a
+# single Ctrl+Z restores the buffer (EditOps.duplicateSelection, EditOps.kt:129); with no selection it changes nothing
+# and says `Select text to duplicate` (MainActivity.kt:723). The verdict is a function so a host self-test can hold it.
+cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+palcmd(){ cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
+dup_ok() { # before after undo -> 1 | nodup | noundo
+  local b="$1" a="$2" u="$3" nb na
+  nb=$(printf '%s' "$b" | grep -o 'alpha' | wc -l | tr -d ' ')
+  na=$(printf '%s' "$a" | grep -o 'alpha' | wc -l | tr -d ' ')
+  [ "$na" -eq $((nb + 1)) ] || { echo nodup; return; }
+  printf '%s' "$a" | grep -q 'alphaalpha' || { echo nodup; return; }
+  [ "$u" = "$b" ] || { echo noundo; return; }
+  echo 1
+}
+fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "alpha beta alpha"
+adb shell input keycombination $CTRL 122; sleep 1; ctrl d; sleep 1; texts s76a >/dev/null
+BEFORE=$(grep -o 'text="[^"]*alpha[^"]*"' "$OUT/s76a.xml" | head -1 | sed 's/^text="//;s/"$//')
+palcmd 'Edit: Duplicate Selection'; sleep 1; texts s76b >/dev/null; shot 76-dup
+AFTER=$(grep -o 'text="[^"]*alpha[^"]*"' "$OUT/s76b.xml" | head -1 | sed 's/^text="//;s/"$//')
+ctrl z; sleep 1; texts s76c >/dev/null
+UNDO=$(grep -o 'text="[^"]*alpha[^"]*"' "$OUT/s76c.xml" | head -1 | sed 's/^text="//;s/"$//')
+DV=$(dup_ok "$BEFORE" "$AFTER" "$UNDO")
+res DUPLICATE-SELECTION "Edit: Duplicate Selection copies the selected word directly after itself and one Ctrl+Z restores the buffer (before '$BEFORE', after '$AFTER', undo '$UNDO'; verdict $DV)" \
+  $([ "$DV" = 1 ] && echo 1 || echo 0) "s76a.xml s76b.xml s76c.xml 76-dup.png"
+# and the refusal: no selection, nothing changes, the status line says why
+fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "gamma"; sleep 1
+palcmd 'Edit: Duplicate Selection'; sleep 1; texts s77 >/dev/null
+SAID=$(grep -o 'text="Select text to duplicate"' "$OUT/s77.xml" | wc -l | tr -d ' ')
+G=$(grep -o 'text="[^"]*gamma[^"]*"' "$OUT/s77.xml" | head -1 | sed 's/^text="//;s/"$//')
+res DUPLICATE-SELECTION-NOSEL "with no selection Edit: Duplicate Selection changes nothing and says 'Select text to duplicate' (said: $SAID; document '$G')" \
+  $([ "$SAID" -ge 1 ] && [ "$G" = "gamma" ] && echo 1 || echo 0) "s77.xml"
