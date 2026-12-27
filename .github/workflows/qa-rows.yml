@@ -307,7 +307,10 @@ jobs:
           if [ ! -f "$f" ]; then echo "::error::termprobe: the ledger was never written, so nothing was measured"; exit 2; fi
           # DATA ROWS, NOT LINES: '^|' counts the header and its separator, and an arm that stopped inside its first leg
           # then read as "2 row lines, 0 FAIL".
-          total=$(grep -v -e '^| Step |' -e '^| --- |' "$f" | grep -c '^| ' || true); total=${total:-0}
+          # ROWS BY STRUCTURE, NOT BY EXCLUDING A HEADER STRING: see qa-multi.yml. 22 scripts open with
+          # '| Row | What it proves |', whose header the old exclusion missed, and '|---|' was never excluded.
+          total=$(grep -c '^|' "$f" || true); total=${total:-0}
+          [ "$total" -ge 2 ] && total=$((total - 2)) || total=0
           n=$(grep -c '| FAIL |' "$f" || true); n=${n:-0}
           passes=$(grep -c '| PASS |' "$f" || true); passes=${passes:-0}
           echo "termprobe: $total row(s), $passes PASS, $n FAIL in $f"
@@ -335,7 +338,10 @@ jobs:
         run: |
           f=termband-out/results.md
           if [ ! -f "$f" ]; then echo "::error::termband: the ledger was never written, so nothing was measured"; exit 2; fi
-          total=$(grep -v -e '^| Step |' -e '^| --- |' "$f" | grep -c '^| ' || true); total=${total:-0}
+          # ROWS BY STRUCTURE, NOT BY EXCLUDING A HEADER STRING: see qa-multi.yml. 22 scripts open with
+          # '| Row | What it proves |', whose header the old exclusion missed, and '|---|' was never excluded.
+          total=$(grep -c '^|' "$f" || true); total=${total:-0}
+          [ "$total" -ge 2 ] && total=$((total - 2)) || total=0
           n=$(grep -c '| FAIL |' "$f" || true); n=${n:-0}
           passes=$(grep -c '| PASS |' "$f" || true); passes=${passes:-0}
           nosig=$(grep -c '| NO-SIGNAL |' "$f" || true); nosig=${nosig:-0}

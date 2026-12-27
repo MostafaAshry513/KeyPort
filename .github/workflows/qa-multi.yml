@@ -803,7 +803,12 @@ jobs:
           # inside its first leg read as "2 row lines, 0 FAIL" and went on to the population check, which then named
           # declared ids as the thing the run never reached (run 48427528884). A ledger with no row in it is a red here,
           # where the job that wrote it can say so, and its own words are the arm's, not a guess about which ids it missed.
-          total=$(grep -v -e '^| Step |' -e '^| --- |' "$f" | grep -c '^| ' || true)
+          # ROWS BY STRUCTURE, NOT BY EXCLUDING A HEADER STRING. The old form excluded '^| Step |' and '^| --- |'
+          # literally, so the 22 scripts whose header reads '| Row | What it proves |' counted their header as a data row
+          # and read "of M+1" every run, and the '|---|' separator spelling was never excluded at all. Every ledger opens
+          # with a title row and a separator row, so the rows are the table lines minus those two.
+          total=$(grep -c '^|' "$f" || true); total=${total:-0}
+          [ "$total" -ge 2 ] && total=$((total - 2)) || total=0
           fails=$(grep -c '| FAIL |' "$f" || true)
           echo "$f: $total row(s) written, $fails FAIL"
           if [ "$total" = 0 ]; then
