@@ -135,7 +135,7 @@ fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $
   # that as a failure and wrote res ... 0 - "the Welcome tab is still present after Ctrl+W three times" - a FAIL about the
   # product from a screen nobody read. The abstention goes first; only a real 1 is the tab's verdict.
   if [ "$wrc2" = 2 ]; then
-    resn WELCOME-TAB 'the app start document (the Welcome tab) closes and leaves no start-document marker on screen' "close_welcome_tab could not read its own dump on any of three attempts ($wm), so whether the Welcome tab is still present is not measured"
+    resn WELCOME-TAB 'the app start document (the Welcome tab) closes and leaves no start-document marker on screen' 0 "close_welcome_tab could not read its own dump on any of three attempts ($wm), so whether the Welcome tab is still present is not measured"
     echo "r12: the Welcome guard could not read its dump - stopping the leg instead of blaming the property" >&2
     exit 2
   elif [ "$wrc2" != 0 ]; then
@@ -174,7 +174,7 @@ fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $
       # ONE ROW PER ID, AND AN UNREAD DUMP WRITES THE ABSTENTION INSTEAD OF FALLING THROUGH. Before this branch the two
       # answers welcome_marker could give both meant "no marker", and the empty PREL sent the row to the else below, which
       # wrote res ... 1 - a PASS saying the dump carried none of the three markers.
-      resn WELCOME-TAB 'the app start document (the Welcome tab) closes and leaves no start-document marker on screen' "post1.xml, the dump taken after Ctrl+W, could not be read ($postmark), so whether the start document is gone is not measured"
+      resn WELCOME-TAB 'the app start document (the Welcome tab) closes and leaves no start-document marker on screen' 0 "post1.xml, the dump taken after Ctrl+W, could not be read ($postmark), so whether the start document is gone is not measured"
     elif [ "$PREW" != 0 ]; then
       res WELCOME-TAB 'the app start document (the Welcome tab) closes and leaves no start-document marker on screen' 0 "close_welcome_tab closed it with Ctrl+W, but a fresh dump after it (post1.xml) still carries a start-document marker (marker now: ${postmark:-none})"
     elif [ -n "$PREL" ]; then
