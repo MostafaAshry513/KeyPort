@@ -16,6 +16,10 @@ object LocalShell {
     /** Written into the applet directory only after a complete `--install`, so a half-finished one is never trusted. */
     const val STAMP = ".applets-complete"
 
+    // TERMUX'S INSTALL PATH IS A FACT ABOUT THAT APP, NOT THIS ONE'S SANDBOX: the shell it ships lives there, and the app
+    // checks whether it may run it. Lint's SdCardPath would have this built from Context.getFilesDir(), which is KeyPort's
+    // own directory and the wrong one (report 2026-12-27-524622f7, the last SdCardPath family in app code).
+    @android.annotation.SuppressLint("SdCardPath")
     const val TERMUX_BASH = "/data/data/com.termux/files/usr/bin/bash"
     const val SYSTEM_SH = "/system/bin/sh"
 
@@ -90,6 +94,8 @@ object LocalShell {
         }
     } catch (_: Throwable) { null }
 
+    // THE TERMUX PATH AGAIN, THIS TIME AS THE PATH ENTRY IT IS ADDED AS: same fact, same reason as TERMUX_BASH above.
+    @android.annotation.SuppressLint("SdCardPath")
     fun env(shell: String, home: String, rcPath: String, appletDir: String? = null,
             searchable: (String) -> Boolean = { dir -> java.io.File(dir).let { !it.exists() || it.canExecute() } }): Array<String> {
         val termuxBin = "/data/data/com.termux/files/usr/bin"

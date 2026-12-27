@@ -4005,6 +4005,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * The tree URI for a path on the shared volume, or null when the path is not on it. The external storage provider
      * names that volume "primary", so /storage/emulated/0/Documents/KpFlow is primary:Documents/KpFlow.
      */
+    // THESE ARE PATHS BEING RECOGNISED, NOT BUILT: the strings below are compared against what a document provider handed
+    // the app, so "/sdcard/" is one of the spellings a device uses for the same tree. Lint's SdCardPath asks for
+    // Environment.getExternalStorageDirectory(), which would be a different string on a device that reports the other
+    // spelling - the comparison is the point (report 2026-12-27-524622f7, the last SdCardPath family in app code).
+    @android.annotation.SuppressLint("SdCardPath")
     private fun treeUriForPath(path: String): Uri? {
         val p = path.trim().trimEnd('/')
         val rel = when {
@@ -5088,6 +5093,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * so both spellings reduce to that. Anything else (a remote uri, a provider that does not answer to this rule) is
      * returned unchanged: a wrong merge would hide a real second file, which is worse than a duplicate row.
      */
+    // SAME REASON AS treeUriForPath: these are the spellings a provider's document id can arrive in, compared rather than
+    // built, so the Environment call lint asks for would answer a different string.
+    @android.annotation.SuppressLint("SdCardPath")
     private fun fileKey(u: String): String {
         if (u.startsWith("file://")) {
             val p = Uri.decode(u.removePrefix("file://"))
