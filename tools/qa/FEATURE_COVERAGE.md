@@ -117,12 +117,12 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - L3: landscape_rows.sh:364
 - L4: landscape_rows.sh:404
 - L6: landscape_rows.sh:248, landscape_rows.sh:253, landscape_rows.sh:258, landscape_rows.sh:276
-- MD-COPY-HTML: md_link_rows.sh:174, md_link_rows.sh:177
-- MD-EXPORT-HTML: md_link_rows.sh:229, md_link_rows.sh:232
-- MD-EXPORT-HTML-ASK: md_link_rows.sh:244, md_link_rows.sh:248
-- MD-INSERT-TOC: md_link_rows.sh:187, md_link_rows.sh:190
-- MD-LINK-CHECK: md_link_rows.sh:213, md_link_rows.sh:216
-- MD-RENAME-HEADING: md_link_rows.sh:202, md_link_rows.sh:205
+- MD-COPY-HTML: md_link_rows.sh:175, md_link_rows.sh:178
+- MD-EXPORT-HTML: md_link_rows.sh:230, md_link_rows.sh:233
+- MD-EXPORT-HTML-ASK: md_link_rows.sh:245, md_link_rows.sh:249
+- MD-INSERT-TOC: md_link_rows.sh:188, md_link_rows.sh:191
+- MD-LINK-CHECK: md_link_rows.sh:214, md_link_rows.sh:217
+- MD-RENAME-HEADING: md_link_rows.sh:203, md_link_rows.sh:206
 - MULTI-BACKSPACE-CLUSTER: arabic_ime_rows.sh:520, arabic_ime_rows.sh:522, arabic_ime_rows.sh:526
 - MULTI-RTL-CONTINUATION: arabic_ime_rows.sh:488
 - PY-FORMAT-ON-SAVE: python_lsp_rows.sh:741, python_lsp_rows.sh:745
