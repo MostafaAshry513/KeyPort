@@ -239,8 +239,7 @@ object MdPreviewView {
                 // (a slice has no state of its own, so tokenizing it alone would lose a block comment on its second
                 // slice) and this slice is drawn with the runs that fall inside it. When this build has no grammar for
                 // the language, or the block is not in the list, the text is the text - one colour, as before.
-                val ctx = androidx.compose.ui.platform.LocalContext.current
-                val body = androidx.compose.runtime.remember(it, siblings) { codeText(ctx, it, siblings) }
+                val body = androidx.compose.runtime.remember(it) { codeText(it) }
                 Text(body, color = Pal.text2, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
                     modifier = Modifier.fillMaxWidth()
                         .padding(horizontal = 8.dp)
@@ -454,21 +453,17 @@ private val remoteImageSamples = object : LinkedHashMap<String, Int>(16, 0.75f, 
  * A GRAMMAR THIS BUILD DOES NOT HAVE IS NOT AN ERROR: the slice is returned as plain text, which is exactly how the pane
  * drew it before this existed. The work is per visible slice, not per frame: `remember` keys it to the slice.
  */
-private fun codeText(
-    ctx: android.content.Context,
-    slice: MdItem.Code,
-    siblings: List<MdItem>,
-): androidx.compose.ui.text.AnnotatedString {
-    val plain = androidx.compose.ui.text.AnnotatedString(slice.code)
-    val block = MdCodeCopy.slicesContaining(siblings, slice)
-    if (block.isEmpty()) return plain
-    val grammar = MdCodeHighlight.grammarFor(ctx, block.first().language) ?: return plain
-    val offset = MdCodeCopy.offsetInBlock(siblings, slice)
-    if (offset < 0) return plain
-    val spans = MdCodeTokenizer.tokenize(grammar, block.joinToString("") { it.code }).spans
-    val runs = MdCodeSpans.runs(MdCodeSpans.clip(spans, offset, offset + slice.code.length), slice.code.length)
+/**
+ * A code slice as styled text, from the runs the loader already put on it.
+ *
+ * THIS FUNCTION DOES NO TOKENIZING. The block was tokenized once, on the loader's worker, and each slice carries the
+ * runs that fall inside it - so drawing a slice costs a string walk and a span per run, which is what a frame can afford.
+ * The colour comes from the editor's scheme at draw time, which is why the runs carry a slot rather than a colour.
+ */
+private fun codeText(slice: MdItem.Code): androidx.compose.ui.text.AnnotatedString {
+    if (slice.spans.isEmpty()) return androidx.compose.ui.text.AnnotatedString(slice.code)
     return androidx.compose.ui.text.buildAnnotatedString {
-        for (r in runs) {
+        for (r in slice.spans) {
             val from = r.start.coerceIn(0, slice.code.length)
             val to = r.end.coerceIn(0, slice.code.length)
             if (to <= from) continue

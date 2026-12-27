@@ -400,7 +400,17 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var listAll: List<PRow> = emptyList()
     private var preview by mutableStateOf<MdDisplay?>(null)
     // Parses and flattens off the UI thread; the lambda is the hop back to it.
-    private val previewLoader = MdPreview.Loader(mainPost = { runOnUiThread(it) })
+    private val previewLoader = MdPreview.Loader(
+        mainPost = { runOnUiThread(it) },
+        // THE GRAMMAR IS READ HERE; THE WORK HAPPENS ON THE LOADER'S THREAD. A fenced block is tokenized once per block,
+        // before anything is drawn, and each slice carries the runs that fall inside it. Doing this in the pane put the
+        // whole block on the frame, once per visible slice.
+        tokenize = { language, code ->
+            val ctx = this@MainActivity.applicationContext
+            val grammar = if (ctx == null) null else MdCodeHighlight.grammarFor(ctx, language)
+            if (grammar == null) emptyList() else MdCodeTokenizer.tokenize(grammar, code).spans
+        },
+    )
     /**
      * The document the pane is drawing. Two features read it: a tick refuses when the editor has moved to another
      * tab, and closing the pane records the position against this document rather than against the pane.

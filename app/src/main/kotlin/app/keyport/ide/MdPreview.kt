@@ -59,7 +59,16 @@ sealed class MdItem {
         override val depth: Int = 0,
         override val quote: Boolean = false,
         val language: String? = null,
-        override val line: Int = -1
+        override val line: Int = -1,
+        /**
+         * The runs of THIS slice, already clipped into the slice's own coordinates, with a palette slot each.
+         *
+         * THEY ARE COMPUTED ONCE PER BLOCK, OFF THE DRAWING PATH, and carried here as data. The pane used to tokenize
+         * the whole block inside a composable, once per visible slice - measured at 70 ms for a 40-line block and 344 ms
+         * for a 400-line one, per slice, on the main thread. A slot rather than a colour is what makes this possible:
+         * the theme is read at draw time, so the worker never needs to know it.
+         */
+        val spans: List<MdCodeSpan> = emptyList()
     ) : MdItem()
     /* [tight] is the list's own spacing rule: `- a\n- b` is one compact block and `- a\n\n- b` is a loose list whose
      * items get room between them. The parser records it in ListBlock.tight and the preview drew both the same way, so
@@ -143,13 +152,24 @@ object MdFlatten {
     /** Lines of code per item. Small enough that one slice is cheap to lay out, large enough not to flood the list. */
     const val CODE_CHUNK_LINES = 40
 
-    fun display(blocks: List<MdBlock>, docPath: String? = null): List<MdItem> {
+    fun display(
+        blocks: List<MdBlock>,
+        docPath: String? = null,
+        tokenize: (language: String?, code: String) -> List<MdCodeSpan> = { _, _ -> emptyList() },
+    ): List<MdItem> {
         val out = ArrayList<MdItem>(blocks.size)
-        walk(blocks, 0, false, out, docPath)
+        walk(blocks, 0, false, out, docPath, tokenize)
         return out
     }
 
-    private fun walk(blocks: List<MdBlock>, depth: Int, quote: Boolean, out: MutableList<MdItem>, docPath: String?) {
+    private fun walk(
+        blocks: List<MdBlock>,
+        depth: Int,
+        quote: Boolean,
+        out: MutableList<MdItem>,
+        docPath: String?,
+        tokenize: (language: String?, code: String) -> List<MdCodeSpan>,
+    ) {
         for (b in blocks) when (b) {
             // AN IMAGE IS DRAWN AS ITS OWN ITEM, so a block that holds nothing but images must not also be drawn as an
             // empty row above them: pieces() contributes nothing for an image, and the pane is a lazy list, so the empty
@@ -168,13 +188,19 @@ object MdFlatten {
                 images(b.spans, depth, quote, out, docPath)
             }
             is MdBlock.CodeBlock -> {
+                // ONE TOKENIZE FOR THE BLOCK, not one per slice: a slice has no grammar state of its own, so a block
+                // comment would lose its second slice - and doing it per slice repeated the work for every slice the
+                // reader scrolled past. This runs on the loader's worker; the pane only reads the result.
+                val blockSpans = tokenize(b.language, b.code)
                 val lines = b.code.split('\n')
                 var at = 0
+                var sliceStart = 0
                 while (at < lines.size) {
                     val end = (at + CODE_CHUNK_LINES).coerceAtMost(lines.size)
+                    val sliceText = lines.subList(at, end).joinToString("\n")
                     out.add(
                         MdItem.Code(
-                            code = lines.subList(at, end).joinToString("\n"),
+                            code = sliceText,
                             opensBlock = at == 0,
                             closesBlock = end == lines.size,
                             depth = depth,
@@ -183,13 +209,16 @@ object MdFlatten {
                             // THE SLICE KNOWS ITS OWN LINE: a long block starts at b.line and this slice starts `at`
                             // lines into it, which is what lets the pane follow a caret into the middle of a block.
                             line = if (b.line < 0) -1 else b.line + at,
+                            spans = if (blockSpans.isEmpty()) emptyList()
+                                    else MdCodeSpans.clip(blockSpans, sliceStart, sliceStart + sliceText.length),
                         )
                     )
+                    sliceStart += sliceText.length + 1
                     at = end
                 }
-                if (lines.isEmpty()) out.add(MdItem.Code("", true, true, depth, quote, b.language, b.line))
+                if (lines.isEmpty()) out.add(MdItem.Code("", true, true, depth, quote, b.language, b.line, blockSpans))
             }
-            is MdBlock.BlockQuote -> walk(b.blocks, depth + 1, true, out, docPath)
+            is MdBlock.BlockQuote -> walk(b.blocks, depth + 1, true, out, docPath, tokenize)
             is MdBlock.ListBlock -> b.items.forEachIndexed { i, item ->
                 // a task item is a checkbox, not a bullet whose marker happens to be "[x] "
                 if (item.checked != null) {
@@ -198,13 +227,13 @@ object MdFlatten {
                     if (head is MdBlock.Paragraph && head.spans.any { it is MdSpan.Image } && spans.none { it.text.isNotBlank() }) {
                         // a task item whose only content is a picture: the picture is the item
                         images(head.spans, depth + 1, quote, out, docPath)
-                        walk(item.blocks.drop(1), depth + 1, quote, out, docPath)
+                        walk(item.blocks.drop(1), depth + 1, quote, out, docPath, tokenize)
                         return@forEachIndexed
                     }
                     out.add(MdItem.Checkbox(item.checked == true, spans, depth, quote, item.line))
                     // the same missing call as the bullet: a picture in a task item's own text was dropped
                     if (head is MdBlock.Paragraph) images(head.spans, depth + 1, quote, out, docPath)
-                    walk(if (head is MdBlock.Paragraph) item.blocks.drop(1) else item.blocks, depth + 1, quote, out, docPath)
+                    walk(if (head is MdBlock.Paragraph) item.blocks.drop(1) else item.blocks, depth + 1, quote, out, docPath, tokenize)
                     return@forEachIndexed
                 }
                 val marker = if (b.ordered) "${b.start + i}. " else "\u2022 "
@@ -213,7 +242,7 @@ object MdFlatten {
                 if (first is MdBlock.Paragraph && first.spans.any { it is MdSpan.Image } && pieces(first.spans).none { it.text.isNotBlank() }) {
                     // an item whose only content is a picture: the picture is the item, not a bullet above it
                     images(first.spans, depth + 1, quote, out, docPath)
-                    walk(item.blocks.drop(1), depth + 1, quote, out, docPath)
+                    walk(item.blocks.drop(1), depth + 1, quote, out, docPath, tokenize)
                     return@forEachIndexed
                 }
                 if (first is MdBlock.Paragraph) {
@@ -221,10 +250,10 @@ object MdFlatten {
                     // A PICTURE INSIDE A LIST ITEM WAS NEVER DRAWN AT ALL: the bullet row takes the text pieces and the
                     // item's own images() call was missing, so "- see ![alt](p.png)" showed the words and nothing else.
                     images(first.spans, depth + 1, quote, out, docPath)
-                    walk(item.blocks.drop(1), depth + 1, quote, out, docPath)
+                    walk(item.blocks.drop(1), depth + 1, quote, out, docPath, tokenize)
                 } else {
                     out.add(MdItem.Bullet(marker, emptyList(), depth, quote, b.tight, item.line))
-                    walk(item.blocks, depth + 1, quote, out, docPath)
+                    walk(item.blocks, depth + 1, quote, out, docPath, tokenize)
                 }
             }
             is MdBlock.Table -> {
@@ -384,6 +413,17 @@ object MdPreview {
     class Loader(
         private val executor: java.util.concurrent.Executor = defaultExecutor(),
         private val parse: (String) -> List<MdBlock> = Markdown::parse,
+        /**
+         * How a fenced block's runs are found, injected rather than called.
+         *
+         * THE WORK BELONGS ON THIS THREAD. It is a grammar and a tokenizer, which is milliseconds per block and was
+         * measured at 70 ms for a 40-line block - doing it inside a composable put that on the frame, once per visible
+         * slice. Here it runs once per block, on the executor, before anything is drawn.
+         *
+         * The default answers nothing, so a caller with no grammar (and every test that is not about colour) still gets
+         * a model, with every slice plain.
+         */
+        private val tokenize: (language: String?, code: String) -> List<MdCodeSpan> = { _, _ -> emptyList() },
         private val mainPost: (Runnable) -> Unit,
     ) : MdPreviewLoader {
 
@@ -402,7 +442,7 @@ object MdPreview {
                 val model = try {
                     // comments blanked before the parse, so an authoring note is not drawn as a paragraph; blanked, not
                     // deleted, so every line number below it is the one the buffer has
-                    MdDisplay(MdFlatten.display(parse(MdHtml.blankComments(text)), docPath), placeholder = false)
+                    MdDisplay(MdFlatten.display(parse(MdHtml.blankComments(text)), docPath, tokenize), placeholder = false)
                 } catch (t: Throwable) {
                     // A parser bug must not take the pane down or leave it stuck on the stand-in.
                     MdDisplay(listOf(MdItem.Para(listOf(MdPiece("Preview failed: ${t.message ?: t.javaClass.simpleName}")))),
