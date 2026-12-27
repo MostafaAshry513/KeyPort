@@ -25,6 +25,13 @@ object TabClose {
         return all.filter { it !in keep }.sortedDescending()
     }
 
+    /**
+     * The indices to close for File: Close Saved Tabs - every tab whose buffer has no unsaved changes, descending so
+     * each index still names its own tab while the strip shifts under it. A modified tab is never in this list; that
+     * is the whole promise of the command, and it needs no warning because nothing in it can discard a buffer.
+     */
+    fun savedVictims(dirty: List<Boolean>): List<Int> = dirty.indices.filter { !dirty[it] }.sortedDescending()
+
     /** Nothing to close, a warning because modified tabs are in the way, or close now. */
     fun step(toClose: Int, dirtyAmong: Int, armed: Boolean): Step = when {
         toClose <= 0 -> Step.NOTHING

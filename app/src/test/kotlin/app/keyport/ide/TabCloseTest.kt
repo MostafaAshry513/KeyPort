@@ -1,6 +1,7 @@
 package app.keyport.ide
 
 import app.keyport.ide.TabClose.Step
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -57,5 +58,28 @@ class TabCloseTest {
             TabClose.warning(toClose = 3, dirtyAmong = 2))
         assertEquals("Closing 1 tab, 1 with unsaved changes. Run it again to close; Ctrl+Shift+T restores them.",
             TabClose.warning(toClose = 1, dirtyAmong = 1))
+    }
+
+    @Test fun closeSavedPicksOnlyCleanTabsInDescendingOrder() {
+        // 0 clean, 1 dirty, 2 clean, 3 dirty, 4 clean
+        assertEquals(listOf(4, 2, 0), TabClose.savedVictims(listOf(false, true, false, true, false)))
+        assertEquals(emptyList<Int>(), TabClose.savedVictims(listOf(true, true, true)))
+        assertEquals(emptyList<Int>(), TabClose.savedVictims(emptyList()))
+        // Every tab clean: all are closed, and the empty strip needs the same reseed as Close All.
+        val all = listOf(false, false, false)
+        assertEquals(listOf(2, 1, 0), TabClose.savedVictims(all))
+        assertTrue(TabClose.reseed(remaining = all.size - TabClose.savedVictims(all).size))
+    }
+
+    @Test fun theCloseSavedRowAndBindableIdRouteThroughTabCloseAndCloseAt() {
+        val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        assertTrue(act.contains("Cmd(\"File: Close Saved Tabs\", \"\") { closeSavedTabs() }"))
+        assertTrue(act.contains("\"file.closeSaved\" to { closeSavedTabs() }"))
+        val handler = Regex("private fun closeSavedTabs\\(\\) \\{([\\s\\S]{0,900}?)\\n    }").find(act)?.groupValues?.get(1) ?: ""
+        assertTrue("picks victims from the dirty flags", handler.contains("TabClose.savedVictims(docs.map { it.dirty })"))
+        assertTrue("says so when there is nothing to close", handler.contains("toast(\"No saved tabs to close\")"))
+        assertTrue("closes through the shared closeAt door", handler.contains("for (i in victims) closeAt(i)"))
+        assertTrue("reseeds an emptied strip like Close All", handler.contains("if (TabClose.reseed(docs.size)) newDoc()"))
+        assertTrue("reports the count", handler.contains("Closed \${victims.size} saved tab"))
     }
 }

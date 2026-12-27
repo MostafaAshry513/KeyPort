@@ -540,6 +540,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("File: Close File", "Ctrl+W") { closeActive() },
         Cmd("File: Close Other Tabs", "Ctrl+Alt+W") { closeTabs(true) },
         Cmd("File: Close All Tabs", "") { closeTabs(false) },
+        Cmd("File: Close Saved Tabs", "") { closeSavedTabs() },
         Cmd("File: Reopen Closed File", "Ctrl+Shift+T") { reopenClosed() },
         Cmd("File: Revert File to Saved", "") { revertActive() },
         Cmd("File: Save All", "Ctrl+Alt+S") { saveAll() },
@@ -796,7 +797,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var keyPendingToast = 0L
 
     private val cmdIds: Map<String, () -> Unit> by lazy { mapOf(
-        "file.save" to { save(false) }, "file.saveAs" to { save(true) }, "file.new" to { newDoc() }, "file.reopenClosed" to { reopenClosed() }, "file.closeOthers" to { closeTabs(true) }, "file.closeAll" to { closeTabs(false) }, "file.revert" to { revertActive() }, "file.saveAll" to { saveAll() },
+        "file.save" to { save(false) }, "file.saveAs" to { save(true) }, "file.new" to { newDoc() }, "file.reopenClosed" to { reopenClosed() }, "file.closeOthers" to { closeTabs(true) }, "file.closeAll" to { closeTabs(false) }, "file.closeSaved" to { closeSavedTabs() }, "file.revert" to { revertActive() }, "file.saveAll" to { saveAll() },
         "file.open" to { launchFilePicker() }, "file.openFolder" to { launchFolderPicker(null) },
         "tab.close" to { closeActive() }, "tab.next" to { switchBy(1) }, "tab.prev" to { switchBy(-1) },
         "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
@@ -8560,6 +8561,21 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (TabClose.reseed(docs.size)) newDoc()
         editor?.tag = null
         toast("Closed ${victims.size} tab${if (victims.size == 1) "" else "s"}")
+    }
+
+    /**
+     * File: Close Saved Tabs - close every tab with no unsaved changes in one command, leaving modified buffers alone.
+     * [TabClose.savedVictims] chooses the clean indices descending; every close goes through [closeAt], the same door
+     * as Ctrl+W and Close All (so closed-tab recovery, LSP cleanup and the empty-strip handling are shared). If every
+     * tab was clean and the strip empties, the same reseed as Close All opens one fresh tab; the count is reported.
+     */
+    private fun closeSavedTabs() {
+        val victims = TabClose.savedVictims(docs.map { it.dirty })
+        if (victims.isEmpty()) { toast("No saved tabs to close"); return }
+        for (i in victims) closeAt(i)
+        if (TabClose.reseed(docs.size)) newDoc()
+        editor?.tag = null
+        toast("Closed ${victims.size} saved tab${if (victims.size == 1) "" else "s"}")
     }
 
     /** Close the tab at [i] - everything closeActive did inline, so the bulk path and the single path are one close. */
