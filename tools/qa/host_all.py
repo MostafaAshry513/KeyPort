@@ -215,6 +215,12 @@ CHECKS = [
     # a red meaning "work in progress" is a red people learn to ignore; --fail is the gate, and flipping it is one word.
     ('provenance gap', [PY, 'tools/qa/provenance_gap_check.py'], {}),
     ('provenance gap self-test', [PY, 'tools/qa/provenance_gap_check.py', '--self-test'], {}),
+    # A FIXTURE LEFT IN /sdcard/Download IS A FILE THE NEXT PICKER CAN SELECT. It is where the platform folder picker opens,
+    # and a leftover is how a picker returned result=path:primary:Download/kp_saf_split three times while the app opened a
+    # project the row had not made. The count does not grow - a push overwrites its own name - so the measurement is
+    # presence, not accumulation. Ratchet: the eleven left sit in scripts that install their own EXIT trap.
+    ('download fixtures', [PY, 'tools/qa/download_fixture_check.py', '--ratchet', 'tools/qa/download_fixture_ceiling.txt'], {}),
+    ('download fixtures self-test', [PY, 'tools/qa/download_fixture_check.py', '--self-test'], {}),
     # THE OTHER SIDE OF THE SAME GAP, AND THE SIDE THAT CAN GATE. provenance_gap_check reads the row scripts - does each one
     # source the helper that stamps a ledger. This reads the jobs: a job that runs rows on a device must pass QA_PRODUCT_SHA, or
     # its ledger says "product unknown" while the run knew the sha. It is green on the tree it lands on, with no baseline: the

@@ -32,6 +32,7 @@ SIDES=${SIDES:-after}; SPECS=${SPECS:-small:1}; POLLS=${POLLS:-240}   # probe de
 . "$(dirname "$0")/lib_cell.sh"
 mkdir -p "$OUT"; : > "$OUT/results.md"; : > "$OUT/samples.tsv"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/download_fixture.inc.sh"   # fixture_push(): the /sdcard/Download fixture this script plants is removed on every exit path
 anr_suppress "$OUT" setup || true
 printf '| Step | What it shows | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 CTRL=113; SHIFT=59
@@ -108,7 +109,7 @@ open('/tmp/scale_large.md','w').write(doc('Scale Large Title', 4500000, 'SCALE-L
 PYX
 SMALL_B=$(stat -c%s /tmp/scale_small.md); LARGE_B=$(stat -c%s /tmp/scale_large.md)
 row DOC "the two fixtures as generated: $SMALL_B bytes and $LARGE_B bytes" INFO "/tmp/scale_small.md /tmp/scale_large.md"
-for f in scale_small.md scale_large.md; do adb push /tmp/$f /sdcard/Download/$f >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/$f >/dev/null 2>&1; done
+for f in scale_small.md scale_large.md; do fixture_push /tmp/$f $f; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/$f >/dev/null 2>&1; done
 sleep 3
 
 # One open: press Ctrl+Shift+V, poll until the rendered title is on screen, then END until the end marker is.

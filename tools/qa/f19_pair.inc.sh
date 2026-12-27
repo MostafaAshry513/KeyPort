@@ -60,6 +60,7 @@ print(m.group(2) if m else 'NOFILE')
 PYF
 }
 . "$(dirname "${BASH_SOURCE[0]}")/lib/editor_point.inc.sh"   # the editor tap point, read from the dump instead of 400 700
+. "$(dirname "${BASH_SOURCE[0]}")/download_fixture.inc.sh"   # fixture_push(): the /sdcard/Download fixture this script plants is removed on every exit path
 # THE TAP AFTER THE OPEN IS DERIVED, NOT 400 700. 400 700 is a point in a 1080x2400 screen: on another geometry it misses
 # the editor, no keyboard appears, and the row reports a status line the app never had a chance to draw. The point is now
 # the middle of the app's own CodeEditor node from a dump taken at that moment, and a dump without one taps nothing and
@@ -109,7 +110,7 @@ EOLBYTES() { adb exec-out cat "/sdcard/Download/$1" | python3 -c "import sys;d=s
 # conflict guard the remote path has (MainActivity.write, ExternalChange.conflict) and returns without writing, so
 # a save that never happened must read NO-SIGNAL, not FAIL on the feature.
 ZZMARK() { adb exec-out cat "/sdcard/Download/$1" | python3 -c "import sys;print(b'zz' in sys.stdin.buffer.read())"; }
-printf 'lf1\nlf2\nlf3\n' > /tmp/lfonly.txt; adb push /tmp/lfonly.txt /sdcard/Download/lfonly.txt >/dev/null
+printf 'lf1\nlf2\nlf3\n' > /tmp/lfonly.txt; fixture_push /tmp/lfonly.txt lfonly.txt
 LFPRE=$(EOLBYTES lfonly.txt)
 # Is a file actually open before the palette is asked to act on one? Without this the leg that never opened the fixture
 # reported "the command did not take", which points at the command. Run 47721453042's force-crlf leg is the case: its
@@ -152,7 +153,7 @@ elif [ "$LFZ" != "True" ]; then
 else
   res F19-LF "Edit: Line Endings -> CRLF then Ctrl+S writes one CRLF per line, no bare LF and no doubled CR (bare LF, CRLF, CR before: '$LFPRE'; after: '$LFA'; expect '0 3 3')" $([ "$LFA" = "0 3 3" ] && echo 1 || echo 0) "status line: $EOLB -> $EOLA; zz: $LFZ; open retries: $FRETRY; see e19t.xml"
 fi
-printf 'cr1\r\ncr2\r\n' > /tmp/crlfr.txt; adb push /tmp/crlfr.txt /sdcard/Download/crlfr.txt >/dev/null
+printf 'cr1\r\ncr2\r\n' > /tmp/crlfr.txt; fixture_push /tmp/crlfr.txt crlfr.txt
 CRPRE=$(EOLBYTES crlfr.txt)
 FS2=$(openfix crlfr.txt CRLF 2); FSTATE2=${FS2%% *}; FS2=${FS2#* }; FRETRY2=${FS2%% *}; FOPEN2=${FS2#* }
 [ "$FOPEN2" = 1 ] || FOPEN2=""

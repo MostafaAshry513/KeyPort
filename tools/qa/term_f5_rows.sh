@@ -18,6 +18,7 @@
 # then fails. That is read through run-as on a debuggable build, and the app's own "said"/handoff lines are counted beside
 # it as corroboration rather than as the verdict.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/download_fixture.inc.sh"   # fixture_push(): the /sdcard/Download fixture this script plants is removed on every exit path
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-f5-out}; PKG=app.keyport.ide
 PRODUCT_SHA=${3:-}; BUILD_RUN=${4:-}
 [ -n "$PRODUCT_SHA" ] && [ -z "${QA_PRODUCT_SHA:-}" ] && export QA_PRODUCT_SHA="$PRODUCT_SHA"
@@ -77,7 +78,7 @@ adb shell settings put global animator_duration_scale 0
 adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 12
 for i in 1 2 3; do adb shell input tap 400 600; sleep 1; done
 printf 'echo RUN-V1\n' > "$OUT/kp_run.sh"
-adb push "$OUT/kp_run.sh" /sdcard/Download/kp_run.sh > "$OUT/f5-push.txt" 2>&1 || true
+{ ${ADB:-adb} push "$OUT/kp_run.sh" /sdcard/Download/kp_run.sh > "$OUT/f5-push.txt" 2>&1 && printf '%s\n' /sdcard/Download/kp_run.sh >> "$DF_LIST" && fixture_install_cleanup; } || true
 PRESENT=$(adb shell "test -f /sdcard/Download/kp_run.sh && echo 1 || echo 0" | tr -d '\r')
 [ "$PRESENT" = 1 ] || {
   echo '| TERM-F5-LOCAL | the F5 key on a local file reaches the runner | NO-SIGNAL: the fixture is not on the device at /sdcard/Download/kp_run.sh, so there was nothing to run (f5-push.txt) | f5-push.txt |' >> "$OUT/results.md"
