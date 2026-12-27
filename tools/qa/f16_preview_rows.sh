@@ -265,6 +265,28 @@ BACK_ST=$(status f16-after-esc)
 # behaviour changes, revisit this row; do not "tighten" it into a value comparison on its own.
 res F16-PREVIEW-ESC "Esc returns to the editor: the raw text is back ('|' in the dump $BACK_P, expect >=1) and the status bar with it ('$BACK_ST')" $([ "$BACK_P" -ge 1 ] && [ -n "$BACK_ST" ] && echo 1 || echo 0) "see f16-after-esc.png"
 
+# ---------- F16-PREVIEW-A11Y ----------
+# THE EDITOR MUST LEAVE THE ACCESSIBILITY TREE WHILE THE PREVIEW IS UP, AND COME BACK WHEN IT CLOSES (item
+# todo-01MAWXCFK83E00SGMF9N3Q4V5B). The pane draws the document as its own TextViews, and the sora CodeEditor node behind
+# it carried the whole buffer - heading, bullets, code line, table rows - so a screen reader read the raw markdown behind
+# the rendered preview. MainActivity.applyPreviewA11y() sets IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS while
+# preview != null and AUTO in closePreview().
+#
+# BOTH HALVES ARE ASSERTED, AND THE RESTORE IS THE ONE THAT COSTS MORE. tools/qa/ux2_rows.sh measures the editor's bounds
+# from this same node (edbounds(), content-desc="Code editor"); an editor left hidden makes every later row in the session
+# read "0 0", which is a broken instrument rather than a product finding. So the row fails if the node is still in the
+# preview dump AND if it is missing (or has no bounds) in the dump taken after Esc.
+ED_IN_PREVIEW=$(grep -c 'content-desc="Code editor"' "$OUT/f16-preview.xml" 2>/dev/null || true); ED_IN_PREVIEW=${ED_IN_PREVIEW:-0}
+ED_AFTER=$(grep -c 'content-desc="Code editor"' "$OUT/f16-after-esc.xml" 2>/dev/null || true); ED_AFTER=${ED_AFTER:-0}
+ED_BOX=$(grep -o 'content-desc="Code editor"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$OUT/f16-after-esc.xml" 2>/dev/null | head -1)
+f16_preview_a11y_ok() { # in-preview count, after-esc count, after-esc bounds
+  [ "$1" = 0 ] || { echo 0; return; }
+  [ "$2" -ge 1 ] || { echo 0; return; }
+  [ -n "$3" ] || { echo 0; return; }
+  echo 1
+}
+res F16-PREVIEW-A11Y "the editor leaves the accessibility tree while the preview is up (content-desc='Code editor' nodes in the preview dump $ED_IN_PREVIEW, expect 0) and comes back with bounds when Esc closes it ($ED_AFTER node(s), bounds '${ED_BOX:-none}')" "$(f16_preview_a11y_ok "$ED_IN_PREVIEW" "$ED_AFTER" "$ED_BOX")" "f16-preview.xml f16-after-esc.xml"
+
 # TWELVE CONSTRUCTS THE RENDERER HANDLES AND NO ROW NAMED. The renderer parses setext headings, thematic breaks,
 # fenced code, blockquotes, ordered lists, reference links with their definitions, autolinks, bold/italic/strike,
 # inline code spans, hard breaks and raw HTML, and until this fixture every one of them was measured by nothing: the

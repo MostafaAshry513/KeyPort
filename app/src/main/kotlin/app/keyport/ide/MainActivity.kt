@@ -434,11 +434,35 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
 
     private fun previewKey(d: Doc): String = d.uri?.toString() ?: d.name
 
+    /**
+     * THE PREVIEW OWNS THE SCREEN, SO THE EDITOR LEAVES THE ACCESSIBILITY TREE WHILE IT IS UP.
+     *
+     * The pane draws the document as its own TextViews, and the sora CodeEditor behind it kept the whole buffer in its
+     * content-desc node, so a screen reader read the raw markdown behind the rendered preview (item
+     * todo-01MAWXCFK83E00SGMF9N3Q4V5B). NO_HIDE_DESCENDANTS takes the editor and its children out of the tree while
+     * preview != null.
+     *
+     * THE RESTORE IS THE HALF THAT GETS FORGOTTEN, AND IT IS THE ONE THAT COSTS MORE. tools/qa/ux2_rows.sh measures the
+     * editor's bounds from this same node (edbounds(), content-desc="Code editor"), so an editor left hidden makes every
+     * later row in the session read "0 0" - a broken instrument, not a product finding. AUTO is the value the view has
+     * when nothing set it, so restoring it puts the node back exactly as it was.
+     */
+    private fun applyPreviewA11y() {
+        val hide = preview != null
+        for (ed in listOfNotNull(ed1, ed2)) {
+            ed.importantForAccessibility = if (hide)
+                android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            else
+                android.view.View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        }
+    }
+
     /** closes the pane, keeping the place it was left at for that document */
     private fun closePreview() {
         previewDoc?.let { previewTop[previewKey(it)] = previewCtl.top() }
         preview = null
         previewLoader.cancel()
+        applyPreviewA11y()
     }
     private var remoteTree by mutableStateOf<RemoteTree?>(null)
     private var showRemoteTree by mutableStateOf(false)
@@ -6922,7 +6946,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         d.dirty = true
         // the same path Ctrl+Shift+V uses: no second way to render a document
         previewLoader.docPath = MdImages.documentPath(d.uri?.toString()) ?: d.name
-        preview = previewLoader.load(d.content.toString(), preview) { preview = it }
+        preview = previewLoader.load(d.content.toString(), preview) { preview = it; applyPreviewA11y() }
+        applyPreviewA11y()
     }
 
     private fun showPreview() {
@@ -6937,7 +6962,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         previewLoader.docPath = MdImages.documentPath(d.uri?.toString()) ?: d.name
         previewDoc = d
         previewCtl.startIndex = previewTop[previewKey(d)] ?: 0
-        preview = previewLoader.load(d.content.toString(), preview) { preview = it }
+        preview = previewLoader.load(d.content.toString(), preview) { preview = it; applyPreviewA11y() }
+        applyPreviewA11y()
     }
 
     private fun selectRange(a: Int, b: Int) {
