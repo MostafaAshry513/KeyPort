@@ -8536,7 +8536,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun showRecentFolders() {
         val l = prefs.getString("recent_folders", null)?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
         if (l.isEmpty()) { say("recent.nofolders", "No recent folders"); return }
-        showList(l.map { s -> PRow(recentName(s)) { openFolder(Uri.parse(s), remember = true) } }, "Recent folders")
+        // Two folders called src are two identical rows as well; the parent names them apart, by the same rule the file list uses.
+        val labels = RecentLabels.disambiguate(l.map { recentName(it) }, l.map { DocPath.folder(it) })
+        showList(l.mapIndexed { i, s -> PRow(labels[i]) { openFolder(Uri.parse(s), remember = true) } }, "Recent folders")
     }
 
     private fun openUri(uri: Uri) {

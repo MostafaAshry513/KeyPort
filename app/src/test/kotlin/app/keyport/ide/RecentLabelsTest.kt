@@ -34,4 +34,12 @@ class RecentLabelsTest {
         org.junit.Assert.assertTrue(src.contains("val labels = RecentLabels.disambiguate(l.map { recentName(it) }, l.map { SharedStorage.folderOf(it) })"))
         org.junit.Assert.assertTrue(src.contains("showList(l.mapIndexed { i, s -> PRow(labels[i]) { openUri(Uri.parse(s)) } }, \"Recent files\")"))
     }
+
+    @Test fun theRecentFoldersListIsDisambiguatedToo() {
+        val src = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        org.junit.Assert.assertTrue(
+            src.contains("val labels = RecentLabels.disambiguate(l.map { recentName(it) }, l.map { DocPath.folder(it) })"),
+        )
+        org.junit.Assert.assertTrue(src.contains("showList(l.mapIndexed { i, s -> PRow(labels[i]) { openFolder(Uri.parse(s), remember = true) } }, \"Recent folders\")"))
+    }
 }
