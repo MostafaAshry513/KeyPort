@@ -202,14 +202,14 @@ run_flow() {
   probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
   xml_has picker-open 'package="com.google.android.documentsui"' || { blocked picker 'the folder picker did not come up: picker-open.xml is not package="com.google.android.documentsui" after 25s of waiting, so the chord opened nothing' ; return 1; }
   if ! xml_has picker-open 'KpFlow'; then control_tap picker-doc Documents || { blocked picker "the tap on Documents did not land ($PROBE_WHY)"; return 1; }; sleep 1; fi
-  control_tap picker-folder KpFlow || { blocked picker 'the tap on KpFlow did not land'; return 1; }; sleep 1
-  control_tap picker-use 'USE THIS FOLDER' || { blocked picker 'the tap on USE THIS FOLDER did not land'; return 1; }; sleep 2
+  control_tap picker-folder KpFlow || { _ct=$?; blocked picker "the tap on KpFlow did not land (control_tap exit $_ct; probe said: ${PROBE_WHY:-no reason})"; return 1; }; sleep 1
+  control_tap picker-use 'USE THIS FOLDER' || { _ct=$?; blocked picker "the tap on USE THIS FOLDER did not land (control_tap exit $_ct; probe said: ${PROBE_WHY:-no reason})"; return 1; }; sleep 2
   probe picker-confirm || { blocked picker-confirm "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
   # THE GRANT DIALOG IS DOCUMENTSUI'S, SO THE NEEDLE NAMES IT. The needle check caught this guard in run 49726225621: it
   # asked for the bare word 'ALLOW' and judged it against picker-confirm.xml, where 'ALLOW' belongs to
   # com.google.android.documentsui. A guard that asserts what is on screen names whose UI it means.
   if xml_has picker-confirm 'package="com.google.android.documentsui"'; then
-    control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3
+    control_tap picker-allow 'ALLOW' || { _ct=$?; blocked picker-confirm "the tap on ALLOW did not land (control_tap exit $_ct; probe said: ${PROBE_WHY:-no reason})"; return 1; }; sleep 3
   fi
 
   # the switch, by keys
@@ -284,7 +284,7 @@ run_flow() {
   # OPEN THE FILE BY TAPPING ITS ROW, NOT WITH END+ENTER. Run 49689409823's dirty-open.xml carries "Files" and "Search" -
   # the system picker - so the END+ENTER meant to open inner.py opened the folder chooser instead, and the character this
   # leg types went into the picker. The row is the only one under the child root and its text is the file's name.
-  control_tap dirty-file 'inner.py' || { blocked dirty 'the tap on inner.py did not land'; return 1; }; sleep 2
+  control_tap dirty-file 'inner.py' || { _ct=$?; blocked dirty "the tap on inner.py did not land (control_tap exit $_ct; probe said: ${PROBE_WHY:-no reason})"; return 1; }; sleep 2
   # THE PICKER COMING UP IS PART OF OPENING THE FILE, NOT A FAILURE, AND A TWO-SECOND DUMP CATCHES IT. Run
   # 49700303812's logcat shows the DocumentsUI PickActivity window closing at 02:23:13 and the app then resolving
   # source.python and starting pylsp at 02:23:29: the tap brings the picker up, and the file opens after it returns. There

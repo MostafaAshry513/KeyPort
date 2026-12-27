@@ -265,13 +265,13 @@ run_flow() {
   # sdk_gphone64_x86_64 with Pictures, Music, Documents and no KpFlow, and the tap after it had nothing to land on).
   if ! doc_row picker-open KpFlow; then control_tap picker-doc Documents || { blocked picker "the tap on Documents did not land ($PROBE_WHY)"; return 1; }; sleep 1; fi
   control_tap picker-folder KpFlow || { blocked picker "the picker dump carries no KpFlow row to tap, and a missing row is not a failed tap (picker-folder.xml; reader: ${PROBE_WHY:-ok})"; return 1; }; sleep 1
-  control_tap picker-use 'USE THIS FOLDER' || { blocked picker 'the tap on USE THIS FOLDER did not land'; return 1; }; sleep 2
+  control_tap picker-use 'USE THIS FOLDER' || { _ct=$?; blocked picker "the tap on USE THIS FOLDER did not land (control_tap exit $_ct; probe said: ${PROBE_WHY:-no reason})"; return 1; }; sleep 2
   probe picker-confirm || { blocked picker-confirm "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
   # THE NEEDLE NAMES WHOSE UI IT MEANS. This guard asked the dump for the bare word 'ALLOW' and the merge job's needle
   # witness caught it: the dump is com.google.android.documentsui's grant confirmation, so a bare word is satisfied by any
   # node carrying it, including the dialog's own explanation. Both the test and the tap name the package now.
   if xml_has picker-confirm 'package="com.google.android.documentsui"'; then
-    control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3
+    control_tap picker-allow 'ALLOW' || { _ct=$?; blocked picker-confirm "the tap on ALLOW did not land (control_tap exit $_ct; probe said: ${PROBE_WHY:-no reason})"; return 1; }; sleep 3
   fi
 
   # ---- a terminal open BEFORE the switch, with a command already running in it --------------------------
