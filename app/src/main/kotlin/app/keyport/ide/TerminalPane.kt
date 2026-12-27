@@ -482,6 +482,9 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
     private var lastSearch = ""
     private var hint = ""
     private val hintPaint = android.graphics.Paint().apply { color = 0xFFE8BF6A.toInt(); textSize = 13f * ctx.resources.displayMetrics.scaledDensity; isAntiAlias = true; typeface = Typeface.MONOSPACE }
+    /** The hint strip's background, allocated once: onDraw runs per frame and lint's DrawAllocation named the Paint it
+     *  used to build here (report 2026-12-27-524622f7, the last DrawAllocation warning on this tree). */
+    private val hintBgPaint = android.graphics.Paint().apply { color = 0xCC000000.toInt() }
     private var reconnectTarget: String? = null
     // Compose state: the header strip reads this in MainActivity, and a plain @Volatile var never triggers
     // recomposition, so the strip kept showing "local" during a live ssh session (SSH-HEADER frame, run 47132515346).
@@ -646,8 +649,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
         val msg = searchTyping?.let { "Search: $it\u2588  (Enter find, Esc cancel)" } ?: if (copyMode) hint else ""
         if (msg.isNotEmpty()) {
             val y = height - 6f
-            val p = android.graphics.Paint().apply { color = 0xCC000000.toInt() }
-            c.drawRect(0f, y - hintPaint.textSize - 4f, width.toFloat(), height.toFloat(), p)
+            c.drawRect(0f, y - hintPaint.textSize - 4f, width.toFloat(), height.toFloat(), hintBgPaint)
             c.drawText(msg, 6f, y, hintPaint)
         }
     }
