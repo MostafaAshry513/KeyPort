@@ -239,6 +239,42 @@ object EditOps {
         return keyed.sortedWith(order).map { it.first }
     }
 
+    /**
+     * Remove duplicate lines, keeping the first occurrence of each and the order the lines came in.
+     *
+     * EXACT LINE TEXT IS THE KEY, case and indentation included: `A` and `a`, or a line indented four spaces and the
+     * same line at column zero, can mean different things in source, and a cleanup command must not delete one of them.
+     * Duplicate blank lines are duplicates too and collapse to one, which is the same rule with no exception to explain.
+     */
+    fun dedupeBlock(lines: List<String>): List<String> {
+        val seen = HashSet<String>()
+        return lines.filter { seen.add(it) }
+    }
+
+    /**
+     * Remove duplicate lines from the selected lines, or the whole document when nothing is selected (the same scope
+     * rule as Sort Lines; a final newline's empty last line is not a line to dedupe). One undo step, and the kept block
+     * is selected afterwards so a second press is a no-op on what is now unique. Returns how many lines went away.
+     */
+    fun removeDuplicateLines(ed: CodeEditor): Int {
+        val t = ed.text
+        var (a, b) = ed.range()
+        if (!ed.cursor.isSelected) {
+            a = 0; b = t.lineCount - 1
+            if (b > a && t.getLineString(b).isEmpty()) b--
+        }
+        if (b < a) return 0
+        val lines = (a..b).map { t.getLineString(it) }
+        val kept = dedupeBlock(lines)
+        if (kept.size == lines.size) return 0
+        t.beginBatchEdit()
+        t.replace(a, 0, b, ed.len(b), kept.joinToString("\n"))
+        t.endBatchEdit()
+        val last = a + kept.size - 1
+        ed.setSelectionRegion(a, 0, last, kept.last().length)
+        return lines.size - kept.size
+    }
+
     /** Upper or lower case for the selection, or the word at the caret. */
     fun changeCase(ed: CodeEditor, upper: Boolean) {
         val c = ed.cursor
