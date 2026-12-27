@@ -49,7 +49,7 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - AF-FIRSTOPEN-EXPLAIN: r03_tab_rows.sh:218
 - AR-BACKSPACE-LAND: arabic_ime_rows.sh:328, arabic_ime_rows.sh:330
 - AR-SOFTKEY-HAND: arabic_ime_rows.sh:466, arabic_ime_rows.sh:468
-- DISCARD-ROUTE: r11a_hunk_rows.sh:462, r11a_hunk_rows.sh:473
+- DISCARD-ROUTE: r11a_hunk_rows.sh:565, r11a_hunk_rows.sh:576
 - E1: NO DECLARATION
 - E2: NO DECLARATION
 - E3: NO DECLARATION
@@ -105,7 +105,7 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - GT1: qa_touch.sh:805, qa_touch.sh:807, qa_touch.sh:809, qa_touch.sh:811
 - GT3: qa_touch.sh:843
 - GT4: qa_touch.sh:848, qa_touch.sh:850
-- GT5: pty_rows.sh:301, pty_rows.sh:302, qa_touch.sh:868, maestro/run_maestro.sh:237, maestro/run_maestro.sh:239
+- GT5: pty_rows.sh:302, pty_rows.sh:303, qa_touch.sh:868, maestro/run_maestro.sh:237, maestro/run_maestro.sh:239
 - GT6: qa_touch.sh:877, qa_touch.sh:879, qa_touch.sh:881
 - GT7: qa_touch.sh:885
 - GT8: qa_touch.sh:887, maestro/run_maestro.sh:246
