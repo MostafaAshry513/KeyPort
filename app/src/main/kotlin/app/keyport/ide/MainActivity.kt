@@ -752,6 +752,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Git: Toggle Gutter Marks", "") { toggleGitMarks() },
         Cmd("Search: Find", "Ctrl+F") { openFind(false) },
         Cmd("Search: Replace", "Ctrl+H") { openFind(true) },
+        Cmd("Find: Toggle Case Sensitivity", "") { toggleFindCase() },
+        Cmd("Find: Toggle Regex", "") { toggleFindRegex() },
+        Cmd("Find: Toggle Whole Word", "") { toggleFindWholeWord() },
         Cmd("Search: Find in Files", "Ctrl+Shift+F") { openPalette(PalMode.SEARCH) },
         Cmd("Tasks: Run Task...", "") { showTasks() },
         Cmd("Run: Run Current File (server terminal)", "F5") { runCurrentFile() },
@@ -842,7 +845,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "tab.close" to { closeActive() }, "tab.next" to { switchBy(1) }, "tab.prev" to { switchBy(-1) },
         "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
         "palette.recent" to { showRecentFiles() }, "palette.problems" to { openPalette(PalMode.PROBLEMS) },
-        "find.open" to { openFind(false) }, "find.replace" to { openFind(true) },
+        "find.open" to { openFind(false) }, "find.replace" to { openFind(true) }, "find.caseSensitive" to { toggleFindCase() }, "find.regex" to { toggleFindRegex() }, "find.wholeWord" to { toggleFindWholeWord() },
         "search.project" to { openPalette(PalMode.SEARCH) }, "run.start" to { runCurrentFile() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "problems.next" to { problemStep(true) }, "problems.prev" to { problemStep(false) }, "symbols.project" to { openPalette(PalMode.SYMBOLS) }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO }, "goto.fileStart" to { editOp { (it as? KpEditor)?.gotoFileStart() } }, "goto.fileEnd" to { editOp { (it as? KpEditor)?.gotoFileEnd() } }, "go.nextBlankLine" to { gotoBlankLine(true) }, "go.prevBlankLine" to { gotoBlankLine(false) },
         "file.reopenUtf8" to { reopenAs("UTF-8") }, "file.reopenUtf16le" to { reopenAs("UTF-16LE") }, "file.reopenUtf16be" to { reopenAs("UTF-16BE") }, "file.reopenUtf32le" to { reopenAs("UTF-32LE") }, "file.reopenUtf32be" to { reopenAs("UTF-32BE") }, "file.reopenWin1252" to { reopenAs("windows-1252") }, "file.reopenLatin1" to { reopenAs("ISO-8859-1") },
         "file.copyPath" to { copyDocPath(false) }, "file.copyRelativePath" to { copyDocPath(true) },
@@ -4558,6 +4561,21 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 }
             }.start()
         }
+    }
+
+    /**
+     * Find: Toggle Case Sensitivity / Regex / Whole Word - the find bar's flags were shown as text (`[Aa] [.*] [ab]`)
+     * and toggled only by Alt+C/R/W, keys a phone keyboard does not have. Each palette command flips the same shared
+     * flag the bar's branch flips, reruns the live search when the bar is focused, and says the new state in a toast;
+     * the setting persists for the next find and for find-in-files, which read the same three fields.
+     */
+    private fun toggleFindCase() { caseSens = !caseSens; findFlagChanged("Case sensitive", caseSens) }
+    private fun toggleFindRegex() { useRegex = !useRegex; findFlagChanged("Regex", useRegex) }
+    private fun toggleFindWholeWord() { wholeWord = !wholeWord; findFlagChanged("Whole word", wholeWord) }
+
+    private fun findFlagChanged(name: String, on: Boolean) {
+        if (focus == Focus.FIND) runSearch(false)
+        toast("$name: " + if (on) "on" else "off")
     }
 
     private fun openFind(replace: Boolean) {
