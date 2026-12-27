@@ -21,7 +21,8 @@
 # script that sources this emitter without lib/anr.inc.sh would expand an unset name - unassigned_reads_check.py is right
 # about that, and the answer is not to make every caller adopt the reader: it is to say here that the name is optional.
 CRASH_WHY=${CRASH_WHY:-}
-. "$(dirname "${BASH_SOURCE[0]}")/row_cell_text.inc.sh"   # row_flatten: the cells are flattened at assembly, and mark_written's one no-op
+. "$(dirname "${BASH_SOURCE[0]}")/row_cell_text.inc.sh"   # row_flatten: the cells are flattened at assembly, and mark_written
+. "$(dirname "${BASH_SOURCE[0]}")/row_evidence.inc.sh"  # row_evidence_missing: resn may not stand on a file this run never wrote's one no-op
 
 # resn_note() WAS HERE AND HAS NO CALLER. It let a script append its own reading of the app to the evidence; the
 # emitter now computes the app's state itself (alive / gone / unknown), which is what the four scripts that had
@@ -56,6 +57,15 @@ resn() { local r=NO-SIGNAL
   # review target for the deletion batch exists to catch. So a missing fourth argument means the third one is the reason,
   # and an empty fourth argument stays an empty evidence cell - the two are told apart by arity, not by emptiness.
   [ $# -ge 4 ] || set -- "$1" "$2" 0 "$3"
+  # A ROW THAT COULD NOT REACH ITS SUBJECT STILL CANNOT STAND ON A FILE THIS RUN NEVER WROTE. Callers pass a bare artifact
+  # name in the evidence slot (measured on this tree: 24 of the 35 bare-filename cells are resn calls), and a NO-SIGNAL that
+  # names a file nothing wrote reads as "the screen was there and I could not reach it" - a different finding from "the
+  # evidence for this row does not exist". The row keeps its verdict and its prefix; the cell gains the marker, and the
+  # caller's own sentence stays where it was.
+  local ev_marker=""
+  if [ "${SABOTAGE_RESN_EVIDENCE:-0}" != 1 ] && ! row_evidence_missing "$4"; then
+    ev_marker=" [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty. The row is still NO-SIGNAL: it measured nothing about the feature.]"
+  fi
   # CAPTURE, NEVER JUDGE. A row that could not reach its subject has no reading of the feature, so it has nothing to be red
   # about: the verdict stays MANUAL on every path, and what happened to the app goes into the evidence where a reader can see
   # it. This body used to turn a dead app and a crash in the row's window into FAIL, which is the defect caret_rows' resn
@@ -91,7 +101,7 @@ resn() { local r=NO-SIGNAL
   fi
   row_flatten "$1"; local i=$ROWCELL
   row_flatten "$2"; local f=$ROWCELL
-  row_flatten "NO-SIGNAL: $4 (app alive at row end: $a)$note"; local e=$ROWCELL
+  row_flatten "NO-SIGNAL: $4 (app alive at row end: $a)$note$ev_marker"; local e=$ROWCELL
   # THE STDOUT LINE CARRIES THE VERDICT ONCE. It used to be "<id> MANUAL NO-SIGNAL" - the verdict, then the marker
   # saying which state that verdict meant - and now the verdict is the state, so the marker has nothing to add.
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r"; mark_written "$1"; row_window_close; }
