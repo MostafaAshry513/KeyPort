@@ -92,6 +92,14 @@ openfile() { # $1 = file name pattern, $2 = the folder the project must be (defa
     fi
     return 1
   fi
+  # A PICKER THAT CANNOT GRANT WHERE IT LANDED IS NOT A PICKER THAT LACKS THE FOLDER. The device box's run showed the
+  # restriction dialog ("Can't use this folder", with CREATE NEW FOLDER offered where USE THIS FOLDER should be) and no
+  # kpproj row anywhere, and the sentence below then said the folder row was missing - naming the wrong cause for nine
+  # rows. The dialog is read here, before any tap, so the row says what the screen said.
+  if [ "${SABOTAGE_OPENFILE_RESTRICTED:-0}" != 1 ] && grep -q "Can't use this folder" "$OUT/openfile-picker.xml" 2>/dev/null; then
+    OPENFILE_WHY="the picker opened on a location it cannot grant ('Can't use this folder', offering CREATE NEW FOLDER where USE THIS FOLDER belongs), so no folder row was reachable: nothing was opened and the app refused nothing"
+    return 1
+  fi
   # NAVIGATE FROM A KNOWN ROOT, THEN REQUIRE THE FOLDER. The tap this replaces was `&& [ -n "$xy" ] && { tap; }`, which
   # skipped silently when the row was not on screen: the picker then had nothing selected, USE THIS FOLDER was disabled,
   # and the open returned nothing with no line anywhere saying the folder was never reached.

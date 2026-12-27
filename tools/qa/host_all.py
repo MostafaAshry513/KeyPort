@@ -299,6 +299,7 @@ CHECKS = [
     # the same row with the branch switched off, which writes FAIL - the false FAIL this guard exists to prevent.
     ('dump abstain self-test', bash('bash tools/qa/lib/dump_abstain_selftest.sh'), {}),
     ('a script asks for the file instead of shadowing dump()', bash('bash tools/qa/lib/dump_source_selftest.sh'), {}),
+    ('a picker stuck where it cannot grant says so', bash('bash tools/qa/lib/openfile_restricted_selftest.sh'), {}),
     # THE WELCOME GUARD'S THIRD ANSWER. welcome_marker used to return 1 both for "no Welcome tab" and for "the dump was
     # never written", and r12's WELCOME-TAB turned the second into a PASS. The refusing case is the unread dump, and the
     # SABOTAGE arm proves it can go red: with SABOTAGE=1 the guard answers 1 again and the self-test must fail.

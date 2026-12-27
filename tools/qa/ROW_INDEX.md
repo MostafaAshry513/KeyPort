@@ -392,7 +392,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | DOC-INTENT | doc_intent_rows.sh | 61 | asserting | - | - | F03 |
 | DOC-INTENT | doc_intent_rows.sh | 66 | manual | - | - | F03 |
 | DOC-INTENT | doc_intent_rows.sh | 69 | manual | - | - | F03 |
-| DOPEN | lib/openfile.inc.sh | 163 | asserting | - | DOPEN_WRITTEN (proximity) | R13 |
+| DOPEN | lib/openfile.inc.sh | 171 | asserting | - | DOPEN_WRITTEN (proximity) | R13 |
 | DPAGE | diff_frames.sh | 452 | asserting | - | - | F12 |
 | DSTATE1 | diff_frames.sh | 467 | asserting | - | - | F12 |
 | DSTATE2 | diff_frames.sh | 469 | asserting | - | - | F12 |
