@@ -70,6 +70,7 @@ object Diagnostics {
         "jsonc" -> checkJsonc(text)
         "toml" -> checkToml(text)
         "markdown" -> checkMarkdown(text)
+        "dockerfile" -> checkDockerfile(text)
         "yaml" -> checkYaml(text)
         "brackets" -> checkBrackets(text)
         else -> emptyList()
@@ -88,6 +89,7 @@ object Diagnostics {
             "yaml", "yml" -> "yaml"
             "toml" -> "toml"
             "md", "markdown" -> "markdown"
+            "dockerfile" -> "dockerfile"
             "kt", "kts", "kotlin", "java", "js", "jsx", "ts", "tsx",
             "c", "h", "cpp", "cc", "hpp", "cs", "go", "rs", "swift",
             "php", "rb", "scala", "groovy", "dart" -> "brackets"
@@ -209,6 +211,85 @@ object Diagnostics {
     private fun colForAbsoluteOffset(text: String, offset: Int, expectedLine0: Int): Int {
         val (line, col) = lineColForOffset(text, offset)
         return if (line == expectedLine0) col else 0
+    }
+
+    // ------------------------------------------------------------- Dockerfile
+
+    /**
+     * A DOCKERFILE'S FIRST INSTRUCTION MUST BE `FROM`, AND NOTHING IN THE APP SAID SO: the file opened, the grammar
+     * coloured it, and the first sign of trouble was `docker build` refusing it - a round trip to the server for a typo
+     * the editor could see.
+     *
+     * `ARG` MAY COME FIRST: it is how a base image variable is set (`ARG BASE`, then `FROM $BASE`), so it is accepted
+     * ahead of the first `FROM` and nothing else is. Comments, blank lines and parser directives (`# syntax=`,
+     * `# escape=`) are not instructions, and `# escape=` is honoured before the first instruction because it changes
+     * which character continues a line.
+     *
+     * TWO THINGS THAT WOULD OTHERWISE BE READ AS INSTRUCTIONS. A heredoc body (`RUN <<EOF` ... `EOF`) holds text that is
+     * a shell script, not Dockerfile syntax, so the body is skipped to its terminator - a `FROM` line inside one is
+     * content. And a line ending in the escape character continues the instruction above it, so the word after the
+     * continuation is not an instruction of its own. The second finding here falls out of the same scan: a file whose
+     * last instruction still ends in the escape character is incomplete, and that is reported at that line.
+     */
+    internal fun checkDockerfile(text: String): List<Diag> {
+        if (text.isBlank()) return emptyList()
+        val out = ArrayList<Diag>()
+        var escape = '\\'
+        var heredoc: String? = null     // terminator of the heredoc we are inside, prefixed with '-' when tabs are allowed
+        var continued = false
+        var first: String? = null
+        var firstLine = -1
+        var lastLine = -1
+        var line = 0
+        var start = 0
+        while (start <= text.length) {
+            val nl = text.indexOf('\n', start)
+            val end = if (nl < 0) text.length else nl
+            var raw = text.substring(start, end)
+            if (raw.endsWith("\r")) raw = raw.dropLast(1)
+            start = if (nl < 0) text.length + 1 else nl + 1
+            if (line < 2 && raw.startsWith("# escape=")) escape = raw.removePrefix("# escape=").trim().firstOrNull() ?: escape
+            val t = raw.trimStart()
+            if (heredoc != null) {
+                val term = heredoc!!
+                val body = raw.let { if (term.startsWith("-")) it.trimStart('\t') else it.trim() }
+                if (body == term.removePrefix("-")) heredoc = null
+                line++
+                continue
+            }
+            // A blank line or a comment does not end a continued instruction: Docker strips both before it reads the
+            // instruction, so a file whose last line still ends in the escape character is incomplete even though the
+            // line after it is empty.
+            if (t.isEmpty() || t.startsWith("#")) { line++; continue }
+            if (!continued) {
+                val word = t.takeWhile { !it.isWhitespace() }.uppercase()
+                if (first == null) { first = word; firstLine = line }
+            }
+            heredocTerminator(t)?.let { heredoc = it }
+            lastLine = line
+            continued = t.trimEnd().endsWith(escape)
+            line++
+        }
+        if (first != null && first != "FROM" && first != "ARG") {
+            out.add(Diag(firstLine, 0, 1, "A Dockerfile must begin with FROM (ARG may come first), and this one begins with $first", "dockerfile", "DOCKER-FIRST"))
+        }
+        if (continued) out.add(Diag(lastLine, 0, 1, "This instruction continues past the end of the file", "dockerfile", "DOCKER-CONT"))
+        return out
+    }
+
+    /** The terminator of a heredoc opened on this line, or null: `<<EOF`, `<<-EOF`, `<<'EOF'`, `<<"EOF"`. */
+    private fun heredocTerminator(s: String): String? {
+        val i = s.indexOf("<<")
+        if (i < 0) return null
+        var j = i + 2
+        var dash = false
+        if (j < s.length && s[j] == '-') { dash = true; j++ }
+        val quoted = j < s.length && (s[j] == '"' || s[j] == '\'')
+        if (quoted) j++
+        val from = j
+        while (j < s.length && (s[j].isLetterOrDigit() || s[j] == '_')) j++
+        if (j == from) return null
+        return (if (dash) "-" else "") + s.substring(from, j)
     }
 
     // -------------------------------------------------------------- Markdown
