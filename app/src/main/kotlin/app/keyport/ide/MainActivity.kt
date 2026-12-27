@@ -746,6 +746,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Transform to Uppercase", "") { editOp { EditOps.changeCase(it, true) } },
         Cmd("Edit: Transform to Lowercase", "") { editOp { EditOps.changeCase(it, false) } },
         Cmd("Edit: Detect Indentation From This File", "") { detectIndentation() },
+        Cmd("Edit: Convert Indentation to Spaces", "") { editOp { convertIndent(it, true) } },
+        Cmd("Edit: Convert Indentation to Tabs", "") { editOp { convertIndent(it, false) } },
         Cmd("Edit: Trim Trailing Whitespace", "") { editOp { val n = EditOps.trimTrailing(it); toast(if (n == 0) "No trailing whitespace" else "Trimmed $n line(s)") } },
         Cmd("Edit: Indent", "Ctrl+]") { editOp { EditOps.indent(it, false) } },
         Cmd("Edit: Outdent", "Ctrl+[") { editOp { EditOps.indent(it, true) } },
@@ -788,6 +790,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.sortAsc" to { editOp { EditOps.sortLines(it, false) } }, "edit.sortDesc" to { editOp { EditOps.sortLines(it, true) } },
         "edit.upper" to { editOp { EditOps.changeCase(it, true) } }, "edit.lower" to { editOp { EditOps.changeCase(it, false) } },
         "edit.detectIndent" to { detectIndentation() },
+        "edit.indentToSpaces" to { editOp { convertIndent(it, true) } },
+        "edit.indentToTabs" to { editOp { convertIndent(it, false) } },
         "edit.trimTrailing" to { editOp { val n = EditOps.trimTrailing(it); toast(if (n == 0) "No trailing whitespace" else "Trimmed $n line(s)") } },
         "edit.indent" to { editOp { EditOps.indent(it, false) } }, "edit.outdent" to { editOp { EditOps.indent(it, true) } },
         "view.toggleSidebar" to { toggleSidebar() }, "view.toggleTerminal" to { toggleTerminal() },
@@ -4606,6 +4610,20 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * on the next keystroke. A file the detector cannot read changes nothing and says that too, because a default
      * applied silently is worse than no answer.
      */
+    /**
+     * Edit: Convert Indentation to Spaces / to Tabs - rewrite the whole document's indentation at the settings' width,
+     * as one undo step, and say how many lines changed.
+     *
+     * THE COUNT IS THE REPORT because the file itself may not show it: a two-line file converting to what it already is
+     * produces no visible change at all, and "0 lines" is the answer that says the command ran rather than the key being
+     * swallowed.
+     */
+    private fun convertIndent(ed: CodeEditor, toSpaces: Boolean) {
+        val n = EditOps.convertIndent(ed, toSpaces, IndentStyle.tabSize)
+        val what = if (toSpaces) "spaces" else "tabs"
+        toast(if (n == 0) "Already indented with $what" else "Converted $n line(s) to $what")
+    }
+
     private fun detectIndentation() {
         val text = editor?.text?.toString()
         if (text == null) { say("edit.detectIndent", "No editor to read"); return }

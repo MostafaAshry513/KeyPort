@@ -248,6 +248,28 @@ object EditOps {
         return n
     }
 
+    /**
+     * Convert every line's indentation to spaces or to tabs, as one undo step. Only the lines that change are written, so
+     * a file that is already in the asked-for shape is left alone - and only the leading run is rewritten, which is what
+     * keeps alignment, trailing whitespace and tabs inside literals exactly as they were.
+     */
+    fun convertIndent(ed: CodeEditor, toSpaces: Boolean, width: Int): Int {
+        val t = ed.text
+        var n = 0
+        t.beginBatchEdit()
+        try {
+            for (l in 0 until t.lineCount) {
+                val s = t.getLineString(l)
+                val to = IndentConvert.rewrite(s, toSpaces, width) ?: continue
+                t.replace(l, 0, l, IndentConvert.leading(s).length, to)
+                n++
+            }
+        } finally {
+            t.endBatchEdit()
+        }
+        return n
+    }
+
     fun deleteLines(ed: CodeEditor) {
         val (a, b) = ed.range()
         val t = ed.text
