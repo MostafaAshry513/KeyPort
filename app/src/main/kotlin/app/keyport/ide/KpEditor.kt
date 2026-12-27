@@ -950,6 +950,18 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
         return super.onKeyDown(keyCode, event)
     }
 
+    /**
+     * ACCESSIBILITY: A CUSTOM VIEW THAT HANDLES TOUCHES MUST EXPOSE THE CLICK ACTION TOO. Lint's ClickableViewAccessibility
+     * (report 2026-12-27-524622f7, the one warning in a file the feature touched) reads an onTouchEvent override without a
+     * performClick override as a view a screen reader cannot activate: TalkBack's "double-tap to activate" dispatches
+     * performClick, and without this override the tap is delivered to nothing. The editor's own tap handling stays in
+     * onTouchEvent; this only gives the accessibility action a target.
+     */
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+
     override fun onTouchEvent(e: MotionEvent): Boolean {
         // Any touch (including the fold gutter, which returns early below) makes this pane the focus owner.
         if (e.actionMasked == MotionEvent.ACTION_DOWN) { if (!hasFocus()) requestFocus(); onTouched?.invoke(); downX = e.x; downY = e.y; downT = e.eventTime }
@@ -978,7 +990,14 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
         }
         if (e.actionMasked == MotionEvent.ACTION_UP) {
             val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
-            if (Math.abs(e.x - downX) <= slop && Math.abs(e.y - downY) <= slop && e.eventTime - downT < 500) onTapped?.invoke()
+            if (Math.abs(e.x - downX) <= slop && Math.abs(e.y - downY) <= slop && e.eventTime - downT < 500) {
+                // A TAP IS A CLICK, AND LINT IS RIGHT THAT IT MUST REACH performClick. ClickableViewAccessibility reads an
+                // onTouchEvent that detects a click without calling performClick as a view whose accessibility action goes
+                // nowhere: TalkBack's activate dispatches performClick, and the editor's own tap handling would be the only
+                // path. This is the same "plain tap" the host hears about, so the two cannot drift apart.
+                performClick()
+                onTapped?.invoke()
+            }
         }
         if (layout !is FoldingLayout && e.actionMasked == MotionEvent.ACTION_UP && isLineNumberEnabled) {
             // Treat it as a tap, not a scroll: the touch must start in the gutter and stay within slop/time, like onTapped.
