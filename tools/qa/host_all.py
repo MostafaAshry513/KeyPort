@@ -193,6 +193,8 @@ CHECKS = [
     ('emitter guard check', [PY, 'tools/qa/emitter_guard_check.py'], {}),
     ('emitter guard check self-test', [PY, 'tools/qa/emitter_guard_check.py', '--self-test'], {}),
     ('reader lint self-test', [PY, 'tools/qa/reader_lint.py', '--self-test'], {}),
+    ('exec bit self-test', [PY, 'tools/qa/exec_bit_check.py', '--self-test'], {}),
+    ('every row script is executable', [PY, 'tools/qa/exec_bit_check.py'], {}),
     ('fixture lint self-test', [PY, 'tools/qa/fixture_lint.py', '--self-test'], {}),
     ('measurement queue self-test', [PY, 'tools/qa/measurement_queue_check.py', '--self-test'], {}),
     ('measurement queue agrees with the tree', [PY, 'tools/qa/measurement_queue_check.py'], {}),
