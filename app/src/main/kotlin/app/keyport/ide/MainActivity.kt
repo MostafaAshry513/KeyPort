@@ -655,6 +655,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Terminal: Cursor Down", "") { terminalCursor('D') },
         Cmd("Terminal: Cursor Left", "") { terminalCursor('L') },
         Cmd("Terminal: Cursor Right", "") { terminalCursor('R') },
+        Cmd("Terminal: Home", "") { terminalEdge(false) },
+        Cmd("Terminal: End", "") { terminalEdge(true) },
         Cmd("Terminal: Copy mode", "Ctrl+Alt+M") { term?.let { it.startCopyMode(); termOpen = true; goFocus(Focus.TERMINAL) } },
         Cmd("Terminal: Show SSH Public Key", "") { if (term == null) newTerminal(); term?.let { it.showSshKey(); termOpen = true; goFocus(Focus.TERMINAL) } },
         Cmd("Terminal: SSH connect", "") { promptInput("ssh user@host[:port]") { t -> if (term == null) newTerminal(); term?.let { it.sshConnect(t.trim().removePrefix("ssh ").trim()); termOpen = true; goFocus(Focus.TERMINAL) } } },
@@ -905,7 +907,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "terminal.copyOutput" to { copyTerminalOutput() },
         "terminal.paste" to { pasteIntoTerminal() },
         "terminal.find" to { findInTerminal() },
-        "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") }, "terminal.eof" to { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") }, "terminal.tab" to { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") }, "terminal.esc" to { if (term?.sendEsc() != true) say("terminal.esc", "No terminal to send Escape to") }, "terminal.up" to { terminalCursor('U') }, "terminal.down" to { terminalCursor('D') }, "terminal.left" to { terminalCursor('L') }, "terminal.right" to { terminalCursor('R') },
+        "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") }, "terminal.eof" to { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") }, "terminal.tab" to { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") }, "terminal.esc" to { if (term?.sendEsc() != true) say("terminal.esc", "No terminal to send Escape to") }, "terminal.up" to { terminalCursor('U') }, "terminal.down" to { terminalCursor('D') }, "terminal.left" to { terminalCursor('L') }, "terminal.right" to { terminalCursor('R') }, "terminal.home" to { terminalEdge(false) }, "terminal.end" to { terminalEdge(true) },
         "markdown.preview" to { showPreview() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.nextTask" to { continueTaskList() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.insertTable" to { insertMarkdownTable() },
     ) }
 
@@ -4976,6 +4978,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         goFocus(Focus.TERMINAL)
         t.paste()
         say("terminal.paste", "Pasted ${text.length} character(s) into the terminal")
+    }
+
+    /** Terminal: Home / End - delegates to the pane's CSI sequence and names the missing terminal. */
+    private fun terminalEdge(end: Boolean) {
+        if (term?.sendEdge(end) != true) say("terminal.edge", if (end) "No terminal to send End to" else "No terminal to send Home to")
     }
 
     /** Terminal: Cursor Up/Down/Left/Right - delegates to the pane's CSI sequence and names the missing terminal. */

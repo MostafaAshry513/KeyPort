@@ -823,6 +823,18 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
         return true
     }
 
+    /**
+     * Terminal: Home / End - move the cursor to the start or end of the current terminal line, another pair of keys a
+     * phone keyboard does not have. Sends the standard Home/End CSI sequence (ESC [ H / ESC [ F) through sendRaw with
+     * no Return; false with neither a shell nor a connected session.
+     */
+    fun sendEdge(end: Boolean): Boolean {
+        if (!connected && shell == null) return false
+        sendRaw(if (end) "\u001b[F" else "\u001b[H")
+        invalidate()
+        return true
+    }
+
     fun sendCommand(cmd: String): Boolean {
         if (!connected && shell == null) return false
         top = 0
