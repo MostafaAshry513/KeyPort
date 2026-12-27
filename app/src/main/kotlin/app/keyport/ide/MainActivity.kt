@@ -677,6 +677,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // RUNNING ONE TEST IS A DAILY LOOP AND THE APP COULD ONLY RUN THE FILE. The id form and its refusals live in
         // PyTestTarget; this command only decides where the file is and hands the terminal the command.
         Cmd("Python: Run Nearest Test", "") { runNearestTest() },
+        Cmd("Python: Run Tests in Current File", "") { runTestsInFile() },
         // THE DOCSTRING SKELETON, FROM THE SIGNATURE. Six lines of indentation and parameter names typed by thumb is the
         // expensive part of documenting on a phone; PyDocstring writes them and refuses when it cannot read the def.
         Cmd("Python: Insert Docstring", "") { insertDocstring() },
@@ -863,7 +864,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
         "palette.recent" to { showRecentFiles() }, "palette.problems" to { openPalette(PalMode.PROBLEMS) },
         "find.open" to { openFind(false) }, "find.replace" to { openFind(true) }, "find.caseSensitive" to { toggleFindCase() }, "find.regex" to { toggleFindRegex() }, "find.wholeWord" to { toggleFindWholeWord() }, "find.editReplacement" to { editFindReplacement() },
-        "search.project" to { openPalette(PalMode.SEARCH) }, "run.start" to { runCurrentFile() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "problems.next" to { problemStep(true) }, "problems.prev" to { problemStep(false) }, "symbols.project" to { openPalette(PalMode.SYMBOLS) }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO }, "goto.fileStart" to { editOp { (it as? KpEditor)?.gotoFileStart() } }, "goto.fileEnd" to { editOp { (it as? KpEditor)?.gotoFileEnd() } }, "go.nextBlankLine" to { gotoBlankLine(true) }, "go.prevBlankLine" to { gotoBlankLine(false) },
+        "search.project" to { openPalette(PalMode.SEARCH) }, "run.start" to { runCurrentFile() }, "python.runTestsInFile" to { runTestsInFile() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "problems.next" to { problemStep(true) }, "problems.prev" to { problemStep(false) }, "symbols.project" to { openPalette(PalMode.SYMBOLS) }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO }, "goto.fileStart" to { editOp { (it as? KpEditor)?.gotoFileStart() } }, "goto.fileEnd" to { editOp { (it as? KpEditor)?.gotoFileEnd() } }, "go.nextBlankLine" to { gotoBlankLine(true) }, "go.prevBlankLine" to { gotoBlankLine(false) },
         "file.reopenUtf8" to { reopenAs("UTF-8") }, "file.reopenUtf16le" to { reopenAs("UTF-16LE") }, "file.reopenUtf16be" to { reopenAs("UTF-16BE") }, "file.reopenUtf32le" to { reopenAs("UTF-32LE") }, "file.reopenUtf32be" to { reopenAs("UTF-32BE") }, "file.reopenWin1252" to { reopenAs("windows-1252") }, "file.reopenLatin1" to { reopenAs("ISO-8859-1") },
         "file.copyPath" to { copyDocPath(false) }, "file.copyRelativePath" to { copyDocPath(true) },
         "file.copyFileName" to { copyFileName() },
@@ -6540,6 +6541,35 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         say("test.run", "pytest " + target.nodeId)
         android.util.Log.i("KeyPort", "test.run node='" + node + "' doc='" + doc.name + "' remote=false")
         runInTerminal("python3 -m pytest -q " + shq(node), dir.absolutePath, local = true)
+    }
+
+    /**
+     * Python: Run Tests in Current File - pytest on the whole file the reader is in, rather than only the one test the
+     * caret is inside. The remote case refuses a dirty server copy (same rule as Run Nearest Test), then runs
+     * `python3 -m pytest -q` on the server path in its folder; the local case writes the buffer into a per-tab folder
+     * under filesDir/run with the file's own sanitized name (pytest collects a test file by its name) and runs the
+     * local shell there. Every exit names itself on the said channel / log; the local and remote commands use the same
+     * runInTerminal door as Run Current File and Run Nearest Test.
+     */
+    private fun runTestsInFile() {
+        val doc = docs.getOrNull(active) ?: run { say("test.nodoc", "Run tests: no document open"); return }
+        if (doc.scope != "source.python") { say("test.notpython", "Run tests works on .py files"); return }
+        val rp = doc.remote
+        if (rp != null) {
+            if (doc.dirty) { toast("Save first (Ctrl+S), the server copy is older"); return }
+            say("test.runFile", "pytest " + doc.name)
+            android.util.Log.i("KeyPort", "test.runFile path='" + rp + "' remote=true")
+            runInTerminal("python3 -m pytest -q " + shq(rp), rp.substringBeforeLast('/', "/").ifEmpty { "/" })
+            return
+        }
+        val dir = java.io.File(filesDir, "run/" + doc.hotId.take(8)).apply { mkdirs() }
+        val fileName = doc.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val dest = java.io.File(dir, fileName)
+        try { dest.writeText(doc.content.toString()) }
+        catch (e: Throwable) { say("run.writefail", "Could not write ${dest.name}: ${e.message}"); return }
+        say("test.runFile", "pytest " + dest.name)
+        android.util.Log.i("KeyPort", "test.runFile path='" + dest.absolutePath + "' remote=false doc='" + doc.name + "'")
+        runInTerminal("python3 -m pytest -q " + shq(dest.absolutePath), dir.absolutePath, local = true)
     }
 
     private fun toggleFormatOnSave() {
