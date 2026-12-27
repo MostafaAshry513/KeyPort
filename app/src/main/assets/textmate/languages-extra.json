@@ -94,6 +94,11 @@
    "grammar": "textmate/languages-extra/groovy/groovy.tmLanguage.json",
    "name": "groovy",
    "scopeName": "source.groovy"
+  },
+  {
+   "grammar": "textmate/languages-extra/php/php.tmLanguage.json",
+   "name": "php",
+   "scopeName": "source.php"
   }
  ]
 }

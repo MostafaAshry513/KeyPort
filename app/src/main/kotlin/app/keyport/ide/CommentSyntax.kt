@@ -12,7 +12,7 @@ object CommentSyntax {
     fun linePrefix(scope: String?): String? = when (scope) {
         "source.python", "source.shell", "source.yaml", "source.toml", "source.dockerfile", "source.ruby" -> "# "
         "source.kotlin", "source.java", "source.js", "source.c", "source.cpp", "source.go", "source.rust", "source.ts",
-        "source.tsx", "source.js.jsx", "source.groovy" -> "// "
+        "source.tsx", "source.js.jsx", "source.groovy", "source.php" -> "// "
         "source.sql", "source.lua" -> "-- "
         "source.json.comments" -> "// "
         else -> null
@@ -27,7 +27,7 @@ object CommentSyntax {
         "text.html.basic", "text.xml", "text.html.markdown" -> "<!--" to "-->"
         "source.css", "source.json.comments", "source.sql",
         "source.kotlin", "source.java", "source.js", "source.js.jsx", "source.ts", "source.tsx",
-        "source.c", "source.cpp", "source.go", "source.rust", "source.groovy" -> "/*" to "*/"
+        "source.c", "source.cpp", "source.go", "source.rust", "source.groovy", "source.php" -> "/*" to "*/"
         else -> null
     }
 

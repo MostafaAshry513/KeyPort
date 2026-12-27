@@ -47,6 +47,17 @@ class GrammarAssetsTest {
         assertEquals("/*" to "*/", CommentSyntax.block("source.groovy"))
     }
 
+    @Test fun phpIsIndexedUnderTheScopeThatMakesAPhpFileAColouredFile() {
+        // .php opened as plain text: the extension table named it nowhere, the status line said no grammar, and Ctrl+/
+        // did nothing. The grammar embeds six scopes this tree already ships, so the file is HTML with PHP inside it
+        // rather than a language of its own - which is why the index entry carries a dependsOn and this test asks the
+        // one thing that matters for the chord and the status line.
+        val scopes = entries().map { it[3] }.toSet()
+        assertTrue("php must be indexed as source.php", "source.php" in scopes)
+        assertEquals("// ", CommentSyntax.linePrefix("source.php"))
+        assertEquals("/*" to "*/", CommentSyntax.block("source.php"))
+    }
+
     @Test fun rubyIsIndexedUnderTheScopeTheRestOfTheAppUses() {
         // the scope is the key CommentSyntax answers " # " for and the name Syntax.extToScope maps the extension to; a
         // grammar registered under any other scope would colour the file and leave Ctrl+/ dead

@@ -42,6 +42,12 @@ class SyntaxScopeForTest {
         assertEquals("source.kotlin", Syntax.scopeFor("build.gradle.kts"))
     }
 
+    @Test fun phpFilesAndTemplatesTakeThePhpGrammar() {
+        assertEquals("source.php", Syntax.scopeFor("index.php"))
+        assertEquals("source.php", Syntax.scopeFor("template.phtml"))
+        assertEquals("source.php", Syntax.scopeFor("INDEX.PHP"))
+    }
+
     @Test fun aFileWithNoLanguageStaysWithoutOne() {
         assertNull("a file the table does not name must not be given a language", Syntax.scopeFor("notes.zzz"))
         assertNull("a dotfile is a name, not an extension", Syntax.scopeFor(".gitignore"))

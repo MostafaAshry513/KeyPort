@@ -71,6 +71,11 @@ object Syntax {
         // Gradle gives a build script, which vscode maps to the same scope for the same reason. build.gradle.kts is not
         // affected: kts resolves to source.kotlin before this line is reached.
         "groovy" to "source.groovy", "gradle" to "source.groovy", "gvy" to "source.groovy",
+        // A .PHP FILE IS HTML WITH PHP ISLANDS IN IT, and it opened as plain text like Groovy did. The grammar is
+        // vscode's extensions/php, vendored unmodified; .phtml is the same language under the extension PHP templates
+        // use. It embeds the scopes this tree already ships (text.html.basic, source.css, source.js, source.json,
+        // source.sql, text.xml), so nothing here is an unresolved include.
+        "php" to "source.php", "phtml" to "source.php",
         "sh" to "source.shell", "bash" to "source.shell", "zsh" to "source.shell",
     )
 
@@ -218,6 +223,7 @@ object Syntax {
         // GROOVY IS NAMED FOR THE SAME REASON, and it is the language a build.gradle file resolves to: a scope the table
         // can answer with no name here read "Plain text, no grammar for .gradle" under a file that was coloured.
         "source.groovy" -> "Groovy"
+        "source.php" -> "PHP"
         else -> extOf(fileName).let { if (it.isEmpty()) "Plain text" else "Plain text, no grammar for .$it" }
     }
 
