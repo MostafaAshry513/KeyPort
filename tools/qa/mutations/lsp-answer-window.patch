@@ -1,0 +1,17 @@
+# MUTATION ONLY - never lands on main. Applied by the mutation harness (control_matrix.py), never by a push.
+diff --git a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+index 645e874c..baf22e22 100644
+--- a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
++++ b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+@@ -6487,6 +6487,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+                 // here rather than read again where the write happens: by then a later sync may have moved the uri on.
+                 val reqV = lspSentVersion(uri)
+                 val we = kotlinx.coroutines.runBlocking { f.rename(uri, l, c, n) }
++                // QA mutation lsp-answer-window: widen the window the stale and moved refusals exist for, so a keystroke
++                // can land between the request and the write. ON THIS THREAD, NOT INSIDE THE UI HOP: a sleep on the UI
++                // thread freezes the screen, the keystroke queues behind it and arrives after the check, and the rule is
++                // left unexercised while the run looks like it measured something.
++                Thread.sleep(1500)
+                 val plan = LspFeatures.renamePlan(we, uri)
+                 val ed = plan.current
+                 val renamed = LspFeatures.applyRename(snap, we, uri)
