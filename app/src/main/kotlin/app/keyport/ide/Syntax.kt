@@ -14,6 +14,9 @@ import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import org.eclipse.tm4e.core.registry.IThemeSource
 
 /** TextMate syntax highlighting and themes, loaded from assets/textmate. */
+// The object itself is what lint names once its field is suppressed: a static reference to Syntax, which holds appCtx.
+// That field is the application context (see the field's own note), so there is nothing here that outlives a window.
+@android.annotation.SuppressLint("StaticFieldLeak")
 object Syntax {
     // READ FROM THE MAIN THREAD WHILE THE GRAMMAR INDEXES LOAD ON ANOTHER ONE, so both are volatile. ready is the
     // publish point: it is set only after both indexes are registered, and language() returns EmptyLanguage() until
@@ -75,6 +78,10 @@ object Syntax {
      */
     var log: (String) -> Unit = {}
 
+    // THE CONTEXT IS ALREADY THE APPLICATION'S, WHICH IS WHY THE STATIC FIELD IS SAFE. Lint's StaticFieldLeak names a static
+    // Context because an Activity there outlives its window; init() stores context.applicationContext (Syntax.kt:96), and the
+    // suppression says so rather than leaving the next reader to check.
+    @android.annotation.SuppressLint("StaticFieldLeak")
     private var appCtx: Context? = null
     private val loadedThemes = HashSet<String>()
 
