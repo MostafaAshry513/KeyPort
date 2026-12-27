@@ -49,7 +49,7 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - AF-FIRSTOPEN-EXPLAIN: r03_tab_rows.sh:218
 - AR-BACKSPACE-LAND: arabic_ime_rows.sh:328, arabic_ime_rows.sh:330
 - AR-SOFTKEY-HAND: arabic_ime_rows.sh:466, arabic_ime_rows.sh:468
-- DISCARD-ROUTE: r11a_hunk_rows.sh:565, r11a_hunk_rows.sh:576
+- DISCARD-ROUTE: r11a_hunk_rows.sh:569, r11a_hunk_rows.sh:580
 - E1: NO DECLARATION
 - E2: NO DECLARATION
 - E3: NO DECLARATION
