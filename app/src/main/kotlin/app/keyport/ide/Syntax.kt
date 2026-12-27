@@ -177,8 +177,13 @@ object Syntax {
      * comments, so it takes the shell grammar.
      *
      * WHAT THIS DELIBERATELY DOES NOT DO. A format whose grammar the app does not ship and which is not close to one it
-     * does - a Makefile, a .npmrc, a .babelrc - stays without a language. Colouring a Makefile with the shell grammar
-     * would be worse than grey: it would paint targets as commands and mislead the reader.
+     * does - a .npmrc, a .babelrc - stays without a language.
+     *
+     * A MAKEFILE IS NOT ONE OF THOSE ANY MORE, and this paragraph used to say it was. It has its own grammar now, and
+     * ConfigNames answers source.makefile for it by name; what was wrong before was that nothing shipped a grammar for
+     * it, not that grey was the right answer. Colouring it with the SHELL grammar would still be wrong for the reason
+     * above - it would paint targets as commands - and that is a different claim from "a Makefile stays grey", which is
+     * the one that stopped being true.
      */
     private val CONFIG_BY_EXT = mapOf(
         "ini" to "source.toml", "cfg" to "source.toml", "conf" to "source.toml", "service" to "source.toml",

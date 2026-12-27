@@ -11,8 +11,10 @@ import org.junit.Test
  * TypeScript one.
  *
  * The negative cases are half the claim, and they are the ones a careless version of this would fail: a .env.example is
- * not a .env, and a Makefile or a .npmrc is a config file the app cannot colour honestly - painting a Makefile with the
- * shell grammar would mark targets as commands and be worse than grey.
+ * not a .env, and a .npmrc is a config file the app cannot colour honestly - it ships no grammar for it and it is not
+ * close to one it does. A Makefile used to be the other example and no longer is: it has a grammar of its own now, so
+ * "cannot colour" stopped being true of it. Painting it with the SHELL grammar would still be wrong, and that is why it
+ * was grey while nothing shipped a make grammar - a reason that expired rather than a rule.
  */
 class SyntaxConfigNameTest {
     @Test fun iniFilesStillTakeTheTomlGrammarDirectly() {
@@ -82,7 +84,9 @@ class SyntaxConfigNameTest {
     }
 
     @Test fun aConfigFileTheAppCannotColourStaysGrey() {
-        assertNull("a Makefile has no grammar in this app and the shell grammar would mislead", Syntax.scopeFor("Makefile"))
+        // A MAKEFILE WAS THE FIRST CASE HERE AND IS NOT ONE ANY MORE: it resolves to source.makefile by name now, so a
+        // null assertion on it would assert the opposite of what the app does. The two below still carry the name - the
+        // app ships no grammar for either and neither is close to one it does, so grey is the honest answer.
         assertNull(Syntax.scopeFor(".npmrc"))
         assertNull(Syntax.scopeFor(".babelrc"))
     }
