@@ -544,6 +544,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("File: Reopen Closed File", "Ctrl+Shift+T") { reopenClosed() },
         Cmd("File: Revert File to Saved", "") { revertActive() },
         Cmd("File: Save All", "Ctrl+Alt+S") { saveAll() },
+        Cmd("File: New File in Explorer", "") { explorerCommand("file.explorerNewFile") },
+        Cmd("File: New Folder in Explorer", "") { explorerCommand("file.explorerNewFolder") },
+        Cmd("File: Rename Selected in Explorer", "") { explorerCommand("file.explorerRename") },
+        Cmd("File: Delete Selected in Explorer", "") { explorerCommand("file.explorerDelete") },
         Cmd("View: Toggle Sidebar", "Ctrl+B") { toggleSidebar() },
         Cmd("View: Explorer Panel", "") { showSidePanel(SidePanel.EXPLORER) },
         Cmd("View: Explorer Tree", "Ctrl+Shift+E") { focusTree() },
@@ -801,7 +805,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var keyPendingToast = 0L
 
     private val cmdIds: Map<String, () -> Unit> by lazy { mapOf(
-        "file.save" to { save(false) }, "file.saveAs" to { save(true) }, "file.new" to { newDoc() }, "file.reopenClosed" to { reopenClosed() }, "file.closeOthers" to { closeTabs(true) }, "file.closeAll" to { closeTabs(false) }, "file.closeSaved" to { closeSavedTabs() }, "file.revert" to { revertActive() }, "file.saveAll" to { saveAll() },
+        "file.save" to { save(false) }, "file.saveAs" to { save(true) }, "file.new" to { newDoc() }, "file.reopenClosed" to { reopenClosed() }, "file.closeOthers" to { closeTabs(true) }, "file.closeAll" to { closeTabs(false) }, "file.closeSaved" to { closeSavedTabs() }, "file.explorerNewFile" to { explorerCommand("file.explorerNewFile") }, "file.explorerNewFolder" to { explorerCommand("file.explorerNewFolder") }, "file.explorerRename" to { explorerCommand("file.explorerRename") }, "file.explorerDelete" to { explorerCommand("file.explorerDelete") }, "file.revert" to { revertActive() }, "file.saveAll" to { saveAll() },
         "file.open" to { launchFilePicker() }, "file.openFolder" to { launchFolderPicker(null) },
         "tab.close" to { closeActive() }, "tab.next" to { switchBy(1) }, "tab.prev" to { switchBy(-1) },
         "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
@@ -4347,6 +4351,26 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             }
             KeyEvent.KEYCODE_R -> { rt.refresh(); toast("Refreshing") }
             KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> goFocus(Focus.EDITOR)
+        }
+    }
+
+    /**
+     * File: New File / New Folder / Rename Selected / Delete Selected in Explorer - the tree's own keyboard commands
+     * (n, Shift+N, F2, Del) reached from the palette, because a phone has no hardware keyboard and a tree row's tap
+     * only opens or selects it. The selected row is `Workspace.selected`, which every row tap sets before activating;
+     * each command delegates to the existing treeNew/treeRename/treeDelete so the SAF work, prompts, validation and
+     * open-tab updates stay one implementation. No folder open or an empty strip is said out loud.
+     */
+    private fun explorerCommand(cmd: String) {
+        val ws = workspace ?: run { say(cmd, "No folder is open"); return }
+        val i = ws.selected
+        if (ws.rows.getOrNull(i) == null) { say(cmd, "No item is selected in the explorer"); return }
+        when (cmd) {
+            "file.explorerNewFile" -> treeNew(ws, i, false)
+            "file.explorerNewFolder" -> treeNew(ws, i, true)
+            "file.explorerRename" -> treeRename(ws, i)
+            "file.explorerDelete" -> treeDelete(ws, i)
+            else -> say(cmd, "Unknown explorer command")
         }
     }
 
