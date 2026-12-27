@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 703 carry a guard, 293 derived, 410 proximity (58%), and 20 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2167 rows below, 1835 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 332 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 702 carry a guard, 292 derived, 410 proximity (58%), and 20 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2164 rows below, 1830 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 334 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -259,8 +259,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BIG-SCROLL | bigfile_rows.sh | 832 | asserting | - | - | R01a |
 | BIG-SCROLL | bigfile_rows.sh | 837 | asserting | - | - | R01a |
 | BOOT | preview_scale.sh | 201 | asserting | - | - | - |
-| BOOT | r12_rows.sh | 139 | asserting | - | - | - |
-| BOOT | r12_rows.sh | 167 | asserting | - | BOOT_ROWS (proximity) | - |
+| BOOT | r12_rows.sh | 147 | asserting | - | - | - |
+| BOOT | r12_rows.sh | 185 | asserting | - | - | - |
 | BRACKET-AUTOCLOSE | bracket_rows.sh | 324 | asserting | - | - | - |
 | BRACKET-ENCLOSE | bracket_rows.sh | 357 | asserting | - | - | - |
 | BRACKET-ENTER | bracket_rows.sh | 338 | asserting | - | - | - |
@@ -1716,14 +1716,14 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R11A-REMOTE | r11a_hunk_rows.sh | 362 | manual | - | - | R11 |
 | R11A-REMOTE | r11a_hunk_rows.sh | 380 | asserting | - | - | R11 |
 | R11A-SSH | r11a_hunk_rows.sh | 268 | asserting | - | - | R11 |
-| R12-COMP | r12_rows.sh | 446 | asserting | - | F1 (proximity) | R12 |
-| R12-DEF | r12_rows.sh | 401 | asserting | - | - | R12 |
-| R12-DIAG | r12_rows.sh | 381 | asserting | - | R_CALL (proximity) | R12 |
-| R12-FORMAT | r12_rows.sh | 430 | manual | - | - | R12 |
-| R12-FORMAT | r12_rows.sh | 432 | asserting | - | F1 | R12 |
-| R12-GO-DEF | r12_rows.sh | 469 | asserting | - | - | R12 |
-| R12-GO-DIAG | r12_rows.sh | 461 | asserting | - | - | R12 |
-| R12-HOVER | r12_rows.sh | 393 | asserting | - | R_CALL (proximity) | R12 |
+| R12-COMP | r12_rows.sh | 468 | asserting | - | F1 (proximity) | R12 |
+| R12-DEF | r12_rows.sh | 423 | asserting | - | - | R12 |
+| R12-DIAG | r12_rows.sh | 403 | asserting | - | R_CALL (proximity) | R12 |
+| R12-FORMAT | r12_rows.sh | 452 | manual | - | - | R12 |
+| R12-FORMAT | r12_rows.sh | 454 | asserting | - | F1 | R12 |
+| R12-GO-DEF | r12_rows.sh | 491 | asserting | - | - | R12 |
+| R12-GO-DIAG | r12_rows.sh | 483 | asserting | - | - | R12 |
+| R12-HOVER | r12_rows.sh | 415 | asserting | - | R_CALL (proximity) | R12 |
 | R12-KT-CTL | r12_kotlin_rows.sh | 165 | control | - | - | R12 |
 | R12-KT-CTL | r12_kotlin_rows.sh | 167 | control | - | - | R12 |
 | R12-KT-DEF | r12_kotlin_rows.sh | 258 | manual | - | - | R12 |
@@ -1746,11 +1746,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R12-KT-PRE | r12_kotlin_rows.sh | 212 | asserting | - | - | R12 |
 | R12-KT-PRE | r12_kotlin_rows.sh | 230 | manual | - | - | R12 |
 | R12-KT-PRE | r12_kotlin_rows.sh | 233 | asserting | - | - | R12 |
-| R12-OUTLINE | r12_rows.sh | 345 | asserting | - | - | R12 |
-| R12-RENAME | r12_rows.sh | 366 | manual | - | - | R12 |
-| R12-RENAME | r12_rows.sh | 368 | asserting | - | R_CALL | R12 |
-| R12INSTALL | r12_rows.sh | 327 | asserting | - | - | R12 |
-| R12PRE | r12_rows.sh | 326 | asserting | - | - | R12 |
+| R12-OUTLINE | r12_rows.sh | 367 | asserting | - | - | R12 |
+| R12-RENAME | r12_rows.sh | 388 | manual | - | - | R12 |
+| R12-RENAME | r12_rows.sh | 390 | asserting | - | R_CALL | R12 |
+| R12INSTALL | r12_rows.sh | 349 | asserting | - | - | R12 |
+| R12PRE | r12_rows.sh | 348 | asserting | - | - | R12 |
 | R15-FIXTURE | tablet_rows.sh | 131 | asserting | - | - | R15 |
 | R15-LAYOUT-LINE | tablet_rows.sh | 176 | manual | - | - | R15 |
 | R15-LAYOUT-LINE | tablet_rows.sh | 178 | asserting | - | - | R15 |
@@ -1809,7 +1809,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | RCLOSE-DIRTY | reopen_rows.sh | 200 | asserting | - | - | F01 |
 | RCLOSE-EMPTY | reopen_rows.sh | 231 | manual | - | - | F01 |
 | RCLOSE-EMPTY | reopen_rows.sh | 239 | asserting | - | - | F01 |
-| RD-DIRTY | subfolder_restart_dirty.sh | 439 | asserting | - | LAYOUT_N | R18 |
+| RD-DIRTY | subfolder_restart_dirty.sh | 446 | asserting | - | LAYOUT_N | R18 |
 | RD-RESTART | subfolder_restart_dirty.sh | 278 | asserting | - | - | R18 |
 | RD-SWITCH | subfolder_restart_dirty.sh | 256 | asserting | - | - | R18 |
 | RD-SWITCH | subfolder_restart_dirty.sh | 260 | manual | - | - | R18 |
@@ -2122,29 +2122,24 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TXT4 | term_text_selftest.sh | 121 | asserting | - | - | F06 |
 | TXT5 | term_text_rows.sh | 334 | manual | - | - | F06 |
 | TXT5 | term_text_rows.sh | 335 | asserting | - | - | F06 |
-| UX1-BINARY | ux1_rows.sh | 309 | manual | - | U2 (proximity) | UX1 |
-| UX1-LINK | ux1_rows.sh | 312 | manual | - | U2 (proximity) | UX1 |
+| UX1-BINARY | ux1_rows.sh | 284 | manual | - | U2 (proximity) | UX1 |
+| UX1-LINK | ux1_rows.sh | 287 | manual | - | U2 (proximity) | UX1 |
 | UX1-MENU | ux1_rows.sh | 184 | manual | - | - | UX1 |
 | UX1-MENU | ux1_rows.sh | 186 | manual | - | UX1_W | UX1 |
 | UX1-MENU | ux1_rows.sh | 188 | asserting | - | UX1_N | UX1 |
 | UX1-MENU | ux1_rows.sh | 190 | manual | - | UX1_N (proximity) | UX1 |
 | UX1-MENU-BAR | ux1_rows.sh | 146 | asserting | - | MG | UX1 |
 | UX1-SETTINGS | ux1_rows.sh | 195 | manual | - | UX1_N (proximity) | UX1 |
-| UX1-WELCOME | ux1_rows.sh | 285 | manual | - | - | UX1 |
-| UX1-WELCOME | ux1_rows.sh | 287 | asserting | - | T3 | UX1 |
-| UX1-WELCOME-TREE | ux1_rows.sh | 232 | manual | - | - | UX1 |
-| UX1-WELCOME-TREE | ux1_rows.sh | 237 | manual | - | - | UX1 |
-| UX1-WELCOME-TREE | ux1_rows.sh | 242 | manual | - | - | UX1 |
-| UX1-WELCOME-TREE | ux1_rows.sh | 245 | asserting | - | - | UX1 |
-| UX1-WELCOME-TREE-CTL | ux1_rows.sh | 233 | manual | - | - | UX1 |
-| UX1-WELCOME-TREE-CTL | ux1_rows.sh | 238 | manual | - | - | UX1 |
-| UX1-WELCOME-TREE-CTL | ux1_rows.sh | 243 | manual | - | - | UX1 |
-| UX1-WELCOME-TREE-CTL | ux1_rows.sh | 255 | manual | - | - | UX1 |
-| UX1-WELCOME-TREE-CTL | ux1_rows.sh | 257 | manual | - | - | UX1 |
-| UX1-WELCOME-TREE-CTL | ux1_rows.sh | 259 | control | - | - | UX1 |
-| UX1-WELCOME-UNTITLED | ux1_rows.sh | 295 | asserting | - | U2 | UX1 |
-| UX1-WELCOME-UNTITLED | ux1_rows.sh | 297 | manual | - | U2 | UX1 |
-| UX1-WELCOME2 | ux1_rows.sh | 302 | manual | - | U2 (proximity) | UX1 |
+| UX1-WELCOME | ux1_rows.sh | 260 | manual | - | - | UX1 |
+| UX1-WELCOME | ux1_rows.sh | 262 | asserting | - | T3 | UX1 |
+| UX1-WELCOME-TREE | ux1_rows.sh | 220 | asserting | - | - | UX1 |
+| UX1-WELCOME-TREE | ux1_rows.sh | 222 | manual | - | - | UX1 |
+| UX1-WELCOME-TREE-CTL | ux1_rows.sh | 223 | manual | - | - | UX1 |
+| UX1-WELCOME-TREE-CTL | ux1_rows.sh | 232 | control | - | - | UX1 |
+| UX1-WELCOME-TREE-CTL | ux1_rows.sh | 234 | manual | - | - | UX1 |
+| UX1-WELCOME-UNTITLED | ux1_rows.sh | 270 | asserting | - | U2 | UX1 |
+| UX1-WELCOME-UNTITLED | ux1_rows.sh | 272 | manual | - | U2 | UX1 |
+| UX1-WELCOME2 | ux1_rows.sh | 277 | manual | - | U2 (proximity) | UX1 |
 | UX2-CHROME | ux2_rows.sh | 209 | asserting | - | - | UX2 |
 | UX2-CLIPARROW | ux2_rows.sh | 261 | manual | - | - | UX2 |
 | UX2-EXITS | ux2_rows.sh | 158 | asserting | - | - | UX2 |
@@ -2176,14 +2171,16 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | W12 | gate_walk.sh | 266 | asserting | - | - | R15 |
 | W12-ARABIC-SAVED | gate_walk.sh | 275 | asserting | - | ARN | R15 |
 | W12-EDITOR-FOCUS | gate_walk.sh | 262 | asserting | - | - | R15 |
-| W13-GAP-ROWS | gate_walk.sh | 366 | manual | - | - | R20 |
-| W13-GAP-ROWS | gate_walk.sh | 368 | asserting | - | - | R20 |
-| W13-GAP-ROWS | gate_walk.sh | 371 | asserting | - | - | R20 |
-| W14-REGRESSION | gate_walk.sh | 349 | asserting | - | - | R20 |
+| W13-GAP-ROWS | gate_walk.sh | 370 | manual | - | - | R20 |
+| W13-GAP-ROWS | gate_walk.sh | 372 | asserting | - | - | R20 |
+| W13-GAP-ROWS | gate_walk.sh | 375 | asserting | - | - | R20 |
+| W14-REGRESSION | gate_walk.sh | 353 | asserting | - | - | R20 |
 | WEL1 | qa_touch.sh | 564 | asserting | - | VIEWDOC_OK (proximity) | UX1 |
 | WEL2 | qa_touch.sh | 583 | asserting | - | - | UX1 |
-| WELCOME-TAB | r12_rows.sh | 134 | asserting | - | - | - |
-| WELCOME-TAB | r12_rows.sh | 161 | asserting | - | BOOT_ROWS | - |
-| WELCOME-TAB | r12_rows.sh | 163 | asserting | - | BOOT_ROWS | - |
-| WELCOME-TAB | r12_rows.sh | 165 | asserting | - | BOOT_ROWS | - |
+| WELCOME-TAB | r12_rows.sh | 138 | manual | - | - | - |
+| WELCOME-TAB | r12_rows.sh | 142 | asserting | - | - | - |
+| WELCOME-TAB | r12_rows.sh | 177 | manual | - | BOOT_ROWS (proximity) | - |
+| WELCOME-TAB | r12_rows.sh | 179 | asserting | - | BOOT_ROWS | - |
+| WELCOME-TAB | r12_rows.sh | 181 | asserting | - | BOOT_ROWS | - |
+| WELCOME-TAB | r12_rows.sh | 183 | asserting | - | - | - |
 | WELROW1 | qa_touch.sh | 1234 | asserting | - | SB1H (proximity) | UX1 |
