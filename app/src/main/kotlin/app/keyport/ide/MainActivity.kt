@@ -3321,7 +3321,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     KeyEvent.KEYCODE_DPAD_DOWN -> { keyRan(if (shift) "edit.duplicateLine" else "edit.moveLineDown"); if (shift) editOp { EditOps.duplicate(it) } else editOp { EditOps.moveLines(it, 1) }; return true }
                 }
             }
-            if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_T) { cycleTheme(); return true }
+            // THE CHORD IS Ctrl+Alt+T AND NOTHING ELSE. Without the shift test this branch also answered
+            // Ctrl+Shift+Alt+T, which no table advertises: Shift+Alt+T is "Edit: Trim Trailing Whitespace" (line 753) and
+            // the handler above answers it, so the shifted control chord was a third meaning nobody wrote down. The
+            // checker reds a T branch that does not test shift for exactly that reason, and it was right.
+            if (ctrl && alt && !shift && event.keyCode == KeyEvent.KEYCODE_T) { keyRan("view.cycleTheme"); cycleTheme(); return true }
             if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_S) { keyRan("file.saveAll"); saveAll(); return true }
             if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_W) { keyRan("file.closeOthers"); closeTabs(true); return true }
             if (ctrl && alt && !shift && event.repeatCount == 0 && event.keyCode == KeyEvent.KEYCODE_RIGHT_BRACKET && focus == Focus.EDITOR) { keyRan("go.encloseBrackets"); selectEnclosingBrackets(); return true }
