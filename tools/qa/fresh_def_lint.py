@@ -371,7 +371,7 @@ def self_test():
         'res() { :; }\n')
     bad, _ = scan(d)
     cases.append(('CONTROL: the same claim with no disclaimer clause still reds',
-                  any('describes a file that does not exist' in b for b in bad)))
+                  'describes a file that does not exist' in '\n'.join(bad)))
     # 7. a stub is not a cold start: a fixture's `fresh() { :; }` runs nothing, so it cannot return a wrong 0.
     d = fixture({'lib/ready.inc.sh': lib, 'stub_rows.sh': 'fresh()       { :; }\n'})
     bad, stale = scan(d)

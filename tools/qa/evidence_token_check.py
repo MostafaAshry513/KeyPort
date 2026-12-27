@@ -266,7 +266,7 @@ def self_test():
         case('the population counts every row once', counts['rows'], 8)
         case('no baseline means no stale line', stale, [])
         case('a command with no output file is noted, not red',
-             any('reproducible only by running it again' in n for n in notes), True)
+             'reproducible only by running it again' in '\n'.join(notes), True)
 
         d2 = archive('run-2', [('OTHER-RUN', 'the reading; b1.xml')], files=('b1.xml',))
         d3 = archive('run-3', [('CROSS', 'the reading; b1.xml')], files=('c1.xml',))
@@ -301,11 +301,11 @@ def self_test():
              + counts6['TABLE'], 3)
         case('a range reds once for its row', [p.split(': ')[1].split(' ')[0] for p in probs].count('RANGE'), 1)
         case('a range is named as a range in the message',
-             any('names the range 400..404' in p for p in probs), True)
+             'names the range 400..404' in '\n'.join(probs), True)
         case('an extension-less prefix list is named as prefixes',
-             any('names the prefixes 400-tablet-editor' in p for p in probs), True)
+             'names the prefixes 400-tablet-editor' in '\n'.join(probs), True)
         case('a device path the archive does not hold is named',
-             any('names sdcard/x/sp.py, which the archive does not hold' in p for p in probs), True)
+             'names sdcard/x/sp.py, which the archive does not hold' in '\n'.join(probs), True)
 
         base = {key('run-6', 'RANGE'), key('run-6', 'PREFIX')}
         probs, stale, _n, counts6 = check([d6], baseline=base)
