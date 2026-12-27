@@ -617,6 +617,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // THE LOOP THE OTHER TWO OPEN: the contents writer and the heading renamer both write `](#anchor)` fragments, and
         // nothing checked that they resolve. This reads the document the way a tap does and names the dead ones by line.
         Cmd("Markdown: Check Links", "") { checkMarkdownLinks() },
+        Cmd("Markdown: Insert Link...", "") { insertMarkdownLink() },
         Cmd("Markdown: Toggle Task Checkbox at Caret", "") { toggleTaskAtCaret() },
         Cmd("Markdown: Insert Table...", "") { insertMarkdownTable() },
         Cmd("Python: Go to Definition", "F12") { lspDefinition() },
@@ -885,7 +886,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "terminal.paste" to { pasteIntoTerminal() },
         "terminal.find" to { findInTerminal() },
         "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") }, "terminal.eof" to { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") }, "terminal.tab" to { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") }, "terminal.esc" to { if (term?.sendEsc() != true) say("terminal.esc", "No terminal to send Escape to") },
-        "markdown.preview" to { showPreview() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.insertTable" to { insertMarkdownTable() },
+        "markdown.preview" to { showPreview() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.insertTable" to { insertMarkdownTable() },
     ) }
 
     private fun reloadKeymap() {
@@ -6919,6 +6920,32 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.text.replace(p.line, p.column, p.line, p.column + 1, after.substring(k, k + 1))
         doc.dirty = true
         toast(if (after[k] == 'x') "Task checked" else "Task unchecked")
+    }
+
+    /**
+     * Markdown: Insert Link... - the selected text becomes the label (or "link text" with none) and the prompt asks
+     * for the URL; [MdInline.link] shapes the answer. The selection is replaced by the link in one batch edit, the
+     * caret goes just after it, the document is marked dirty, and the status line says what was inserted. A URL the
+     * prompt left blank is refused rather than writing an empty destination.
+     */
+    private fun insertMarkdownLink() {
+        val doc = docs.getOrNull(active) ?: run { say("markdown.insertLink", "No file is open"); return }
+        val ed = editor ?: run { say("markdown.insertLink", "No editor to insert into"); return }
+        val c = ed.cursor
+        val start = c.left
+        val end = if (c.isSelected) c.right else c.left
+        val label = if (c.isSelected) ed.text.subSequence(start, end).toString() else ""
+        promptInput("link URL (selected text becomes the label)") { url ->
+            val link = MdInline.link(label, url) ?: run { say("markdown.insertLink", "Enter a URL for the link"); return@promptInput }
+            val t = ed.text
+            t.beginBatchEdit()
+            t.replace(start, end, link)
+            t.endBatchEdit()
+            val p = t.indexer.getCharPosition(start + link.length)
+            ed.setSelectionRegion(p.line, p.column, p.line, p.column)
+            doc.dirty = true
+            say("markdown.insertLink", "Inserted link (${link.length} chars)")
+        }
     }
 
     /**
