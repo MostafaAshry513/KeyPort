@@ -32,6 +32,11 @@ def one_line_break(text):
         ch = text[i]
         if ch == '\r':
             if i + 1 < n and text[i + 1] == '\n':
+                # A CRLF IS TWO CHARACTERS AND ONE BREAK, so it becomes a space and a break: collapsing it to a single
+                # '\n' would shorten every line by one and move every column after the carriage return, and the editor
+                # measured those columns on the text it has. A trailing space is invisible to python and keeps the
+                # arithmetic.
+                out.append(' ')
                 out.append('\n')
                 i += 2
                 continue

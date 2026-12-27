@@ -72,6 +72,13 @@ CHECKS = [
     # THE SAME QUESTION ONE LANGUAGE OVER. dupdef_check reads bash includes and cannot see inside a .py file, so a
     # Python reader that defines a top-level name twice was outside every check on the tree until this one: ast.Module.body
     # is exactly what runs at import, so the second definition wins and the first is dead code nothing calls.
+    # THE TWO NUMBERINGS. The editor counts lines by '\n' and sends those numbers; str.splitlines() and parso also break on
+    # a stray '\r', '\x0c' and '\u2028', so one stray byte made every line number one higher on the python side and a
+    # request about line N was answered for N-1 - clamped into range, so it did not fail, it answered about the wrong line.
+    # That is ACCEPT-PY-MEMBER-DOT's globals-instead-of-members on a device. This check holds the module, its length
+    # arithmetic and the callers that would otherwise re-split the source themselves.
+    ('completer lines', [PY, 'tools/qa/completer_lines_check.py'], {}),
+    ('completer lines self-test', [PY, 'tools/qa/completer_lines_check.py', '--selftest'], {}),
     ('python duplicate definitions', [PY, 'tools/qa/py_dupdef_check.py'], {}),
     ('python duplicate definitions self-test', [PY, 'tools/qa/py_dupdef_check.py', '--self-test'], {}),
     ('LSP witness lines, parsed from the committed excerpt', bash(
