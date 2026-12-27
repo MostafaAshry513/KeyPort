@@ -26,6 +26,17 @@ object TabClose {
     }
 
     /**
+     * The indices to close for File: Close Tabs to the Right / to the Left - the tabs strictly on that side of the
+     * active one, descending so each index still names its own tab while the strip shifts. The active tab itself is
+     * never a victim, and an out-of-range active is clamped to a real tab.
+     */
+    fun sideVictims(total: Int, active: Int, right: Boolean): List<Int> {
+        if (total <= 0) return emptyList()
+        val a = active.coerceIn(0, total - 1)
+        return (if (right) (a + 1 until total) else (0 until a)).toList().sortedDescending()
+    }
+
+    /**
      * The indices to close for File: Close Saved Tabs - every tab whose buffer has no unsaved changes, descending so
      * each index still names its own tab while the strip shifts under it. A modified tab is never in this list; that
      * is the whole promise of the command, and it needs no warning because nothing in it can discard a buffer.

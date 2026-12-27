@@ -82,4 +82,34 @@ class TabCloseTest {
         assertTrue("reseeds an emptied strip like Close All", handler.contains("if (TabClose.reseed(docs.size)) newDoc()"))
         assertTrue("reports the count", handler.contains("Closed \${victims.size} saved tab"))
     }
+
+    @Test fun closeToTheRightAndLeftPickStrictlyThatSideDescending() {
+        assertEquals(listOf(4, 3), TabClose.sideVictims(total = 5, active = 2, right = true))
+        assertEquals(listOf(1, 0), TabClose.sideVictims(total = 5, active = 2, right = false))
+        assertEquals(listOf(4, 3, 2, 1), TabClose.sideVictims(total = 5, active = 0, right = true))
+        assertEquals(emptyList<Int>(), TabClose.sideVictims(total = 5, active = 0, right = false))
+        assertEquals(emptyList<Int>(), TabClose.sideVictims(total = 5, active = 4, right = true))
+        assertEquals(listOf(3, 2, 1, 0), TabClose.sideVictims(total = 5, active = 4, right = false))
+        // An out-of-range active is clamped to a real tab; an empty strip has nothing on either side.
+        assertEquals(emptyList<Int>(), TabClose.sideVictims(total = 3, active = 99, right = true))
+        assertEquals(listOf(1, 0), TabClose.sideVictims(total = 3, active = 99, right = false))
+        assertEquals(listOf(2, 1), TabClose.sideVictims(total = 3, active = -1, right = true))
+        assertEquals(emptyList<Int>(), TabClose.sideVictims(total = 0, active = 0, right = true))
+    }
+
+    @Test fun theCloseSideRowsAndIdsReachTheSharedBulkCloseDoor() {
+        val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        assertTrue(act.contains("Cmd(\"File: Close Tabs to the Right\", \"\") { closeTabsSide(true) }"))
+        assertTrue(act.contains("Cmd(\"File: Close Tabs to the Left\", \"\") { closeTabsSide(false) }"))
+        assertTrue(act.contains("\"file.closeRight\" to { closeTabsSide(true) }"))
+        assertTrue(act.contains("\"file.closeLeft\" to { closeTabsSide(false) }"))
+        val handler = Regex("private fun closeTabsSide\\(right: Boolean\\) \\{([\\s\\S]{0,1800}?)\\n    }").find(act)?.groupValues?.get(1) ?: ""
+        assertTrue("victims come from the pure side rule", handler.contains("TabClose.sideVictims(docs.size, active, right)"))
+        assertTrue("an empty side is said out loud", handler.contains("No tab to the right") && handler.contains("No tab to the left"))
+        assertTrue("the bulk warning step/arm is shared", handler.contains("TabClose.step(victims.size, dirty, armed)") && handler.contains("TabClose.stillArmed(bulkCloseArmedAt, edits)"))
+        assertTrue("every close goes through closeAt", handler.contains("for (i in victims) closeAt(i)"))
+        assertTrue("the active doc is kept", handler.contains("val keep = docs.getOrNull(active)") && handler.contains("if (at >= 0) active = at else active = 0"))
+        assertTrue("the count is reported", handler.contains("Closed \${victims.size} tab"))
+    }
+
 }

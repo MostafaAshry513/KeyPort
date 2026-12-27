@@ -541,6 +541,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("File: Close Other Tabs", "Ctrl+Alt+W") { closeTabs(true) },
         Cmd("File: Close All Tabs", "") { closeTabs(false) },
         Cmd("File: Close Saved Tabs", "") { closeSavedTabs() },
+        Cmd("File: Close Tabs to the Right", "") { closeTabsSide(true) },
+        Cmd("File: Close Tabs to the Left", "") { closeTabsSide(false) },
         Cmd("File: Reopen Closed File", "Ctrl+Shift+T") { reopenClosed() },
         Cmd("File: Revert File to Saved", "") { revertActive() },
         Cmd("File: Save All", "Ctrl+Alt+S") { saveAll() },
@@ -850,7 +852,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var keyPendingToast = 0L
 
     private val cmdIds: Map<String, () -> Unit> by lazy { mapOf(
-        "file.save" to { save(false) }, "file.saveAs" to { save(true) }, "file.new" to { newDoc() }, "file.reopenClosed" to { reopenClosed() }, "file.closeOthers" to { closeTabs(true) }, "file.closeAll" to { closeTabs(false) }, "file.closeSaved" to { closeSavedTabs() }, "file.explorerNewFile" to { explorerCommand("file.explorerNewFile") }, "file.explorerNewFolder" to { explorerCommand("file.explorerNewFolder") }, "file.explorerRename" to { explorerCommand("file.explorerRename") }, "file.explorerDelete" to { explorerCommand("file.explorerDelete") }, "file.explorerCopyPath" to { explorerCopySelectedPath() }, "file.explorerRefresh" to { refreshExplorer() }, "file.revert" to { revertActive() }, "file.saveAll" to { saveAll() },
+        "file.save" to { save(false) }, "file.saveAs" to { save(true) }, "file.new" to { newDoc() }, "file.reopenClosed" to { reopenClosed() }, "file.closeOthers" to { closeTabs(true) }, "file.closeAll" to { closeTabs(false) }, "file.closeSaved" to { closeSavedTabs() }, "file.closeRight" to { closeTabsSide(true) }, "file.closeLeft" to { closeTabsSide(false) }, "file.explorerNewFile" to { explorerCommand("file.explorerNewFile") }, "file.explorerNewFolder" to { explorerCommand("file.explorerNewFolder") }, "file.explorerRename" to { explorerCommand("file.explorerRename") }, "file.explorerDelete" to { explorerCommand("file.explorerDelete") }, "file.explorerCopyPath" to { explorerCopySelectedPath() }, "file.explorerRefresh" to { refreshExplorer() }, "file.revert" to { revertActive() }, "file.saveAll" to { saveAll() },
         "file.open" to { launchFilePicker() }, "file.openFolder" to { launchFolderPicker(null) },
         "tab.close" to { closeActive() }, "tab.next" to { switchBy(1) }, "tab.prev" to { switchBy(-1) },
         "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
@@ -8964,6 +8966,35 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (TabClose.reseed(docs.size)) newDoc()
         editor?.tag = null
         toast("Closed ${victims.size} saved tab${if (victims.size == 1) "" else "s"}")
+    }
+
+    /**
+     * File: Close Tabs to the Right / Left - every tab strictly on one side of the active one, through the same
+     * closeAt door and the same once-armed bulk warning as Close All/Others (the arm dies on any edit since it was
+     * taken, via TabClose.stillArmed), so unsaved buffers are warned about and recoverable from Ctrl+Shift+T. The
+     * active tab is kept whatever its index, and the count says how many closed.
+     */
+    private fun closeTabsSide(right: Boolean) {
+        val victims = TabClose.sideVictims(docs.size, active, right)
+        if (victims.isEmpty()) { bulkCloseArmedAt = -1; toast(if (right) "No tab to the right" else "No tab to the left"); return }
+        val dirty = victims.count { docs.getOrNull(it)?.dirty == true }
+        val armed = bulkCloseArmedAt >= 0 && TabClose.stillArmed(bulkCloseArmedAt, edits)
+        when (TabClose.step(victims.size, dirty, armed)) {
+            TabClose.Step.NOTHING -> return
+            TabClose.Step.WARN -> {
+                bulkCloseArmedAt = edits
+                toast(TabClose.warning(victims.size, dirty))
+                return
+            }
+            TabClose.Step.CLOSE -> bulkCloseArmedAt = -1
+        }
+        val keep = docs.getOrNull(active)
+        for (i in victims) closeAt(i)
+        val at = keep?.let { docs.indexOf(it) } ?: -1
+        if (at >= 0) active = at else active = 0
+        if (TabClose.reseed(docs.size)) newDoc()
+        editor?.tag = null
+        toast("Closed ${victims.size} tab${if (victims.size == 1) "" else "s"}")
     }
 
     /** Close the tab at [i] - everything closeActive did inline, so the bulk path and the single path are one close. */
