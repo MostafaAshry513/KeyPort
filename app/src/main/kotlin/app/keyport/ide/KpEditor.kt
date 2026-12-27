@@ -420,6 +420,15 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
      */
     fun toggleCaret(offset: Int): Boolean {
         val prim = primary()
+        // A CARET ON A FOLDED LINE IS INVISIBLE AND UNREACHABLE, AND THIS ENTRY POINT HAD NEITHER GUARD THE FILE ALREADY USES
+        // TWICE: fold() drops hidden extras (dropHiddenExtras) and addCaretLine skips hidden lines. A caret placed while a
+        // region was already folded therefore stayed hidden (report 2026-12-27-524622f7 FAIL 8). Refused with its reason,
+        // like every other refusal here, so the caller and the status line see it.
+        val fl = layout as? FoldingLayout
+        if (fl != null && offset in 0..text.length && fl.isHidden(text.indexer.getCharPosition(offset).line)) {
+            onCaretRefused?.invoke("the line is folded")
+            return false
+        }
         return when (val result = MultiOps.toggleCaret(text.toString(), prim, extras, offset)) {
             is CaretToggle.Refused -> {
                 onCaretRefused?.invoke(result.reason)

@@ -38,9 +38,12 @@ class SameLineCaretTest {
         override fun animatedLineBottom() = 0f
     }
 
-    private fun editor(text: String): KpEditor {
+    private fun editor(text: String, folding: Boolean = false): KpEditor {
         val act = Robolectric.buildActivity(Activity::class.java).setup().get()
         val ed = KpEditor(act)
+        // FoldingLayout.install must run before setText: it is what makes the editor build a folding layout, and the folded
+        // caret case needs one (FoldGitScrollTest installs it the same way).
+        if (folding) FoldingLayout.install(ed)
         ed.primaryPane = true
         ed.setCursorAnimator(noCursorAnimation)
         ed.getComponent(EditorAutoCompletion::class.java).setEnabled(false)
@@ -224,5 +227,17 @@ class SameLineCaretTest {
         }
         assertEquals(2, ed.cursor.left)
         assertTrue(ed.extras.isEmpty())
+    }
+
+    @Test fun aCaretCannotBePlacedOnAFoldedLine() {
+        val ed = editor("line0\nline1\nline2\nline3\nline4", folding = true)
+        var msg: String? = null
+        ed.onCaretRefused = { msg = it }
+        ed.setSelection(0, 0)
+        (ed.layout as FoldingLayout).fold(1, 3)
+        val hidden = ed.text.indexer.getCharIndex(2, 0)
+        assertFalse("a caret on a folded line is refused", ed.toggleCaret(hidden))
+        assertEquals("the refusal names the reason", "the line is folded", msg)
+        assertEquals("no extra caret is added", 0, ed.extras.size)
     }
 }
