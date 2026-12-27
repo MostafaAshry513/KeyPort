@@ -184,6 +184,33 @@ object MultiOps {
     }).map { Rep(it.start, it.end, "") }
 
     /**
+     * Delete from each caret to the end of its line, WITHOUT the line break - the rest of the line is what this removes,
+     * not the line itself. A selection deletes itself instead of reaching past what was chosen. At the end of a line the
+     * range is empty, so pressing again does nothing rather than eating the next line's first character; a CRLF's \r is
+     * part of the line break and stays with it.
+     */
+    fun deleteToLineEnd(text: String, sels: List<Sel>): List<Rep> = normalize(sels.map {
+        if (!it.empty) it
+        else {
+            var e = text.indexOf('\n', it.end).let { if (it < 0) text.length else it }
+            if (e > it.end && text[e - 1] == '\r') e--
+            Sel(it.start, e.coerceAtLeast(it.start))
+        }
+    }).map { Rep(it.start, it.end, "") }
+
+    /**
+     * Delete from the start of each caret's line up to the caret, leaving the line break and everything above alone. A
+     * selection deletes itself; at column 0 the range is empty, so the previous line is never touched.
+     */
+    fun deleteToLineStart(text: String, sels: List<Sel>): List<Rep> = normalize(sels.map {
+        if (!it.empty) it
+        else {
+            val a = if (it.start <= 0) 0 else text.lastIndexOf('\n', it.start - 1) + 1
+            Sel(a.coerceAtMost(it.start), it.start)
+        }
+    }).map { Rep(it.start, it.end, "") }
+
+    /**
      * Delete [n] code points before each caret, for the callers that already counted the characters they want gone -
      * the composing-text mirror and the IME's deleteSurroundingText, both of which diff strings rather than press a
      * key. They must NOT go through [backspace]: a cluster step there would delete more than the tail they measured.

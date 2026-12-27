@@ -316,6 +316,12 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
     fun deleteWord(back: Boolean) = applyReps { t, sels ->
         if (back) MultiOps.deleteWordBack(t, sels) else MultiOps.deleteWordForward(t, sels)
     }
+
+    /** Edit: Delete to End of Line - each caret removes the rest of its line (not the line break), one undo step. */
+    fun deleteToLineEnd() = applyReps { t, sels -> MultiOps.deleteToLineEnd(t, sels) }
+
+    /** Edit: Delete to Start of Line - each caret removes its line's text before it (not the line break), one undo step. */
+    fun deleteToLineStart() = applyReps { t, sels -> MultiOps.deleteToLineStart(t, sels) }
     /**
      * ENTER AFTER AN OPENING BRACE INDENTS ONE UNIT, in the languages BraceIndent names.
      *
