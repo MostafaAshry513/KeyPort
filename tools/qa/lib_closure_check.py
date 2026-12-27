@@ -595,6 +595,22 @@ def self_test():
         del os.environ['SABOTAGE']
     case('SABOTAGE=1 reds the quiet case, so the source edges are what make it quiet',
          bool([g for g in got4 if g[0] == 'i.sh']))
+    # THE DEFAULTED-ANSWER SHAPE, WHICH IS WHAT MADE THE TWO NIGHTS DANGEROUS RATHER THAN MERELY BROKEN: a row that reads
+    # `X=$(helper ...)` and then `${X:-0}` cannot tell "the helper never ran" from "the helper counted zero".
+    open(os.path.join(d, 'j.sh'), 'w').write(
+        'RTXT=$(texts sftp-wait)\necho "${RTXT:-0}"\n')
+    open(os.path.join(d, 'k.sh'), 'w').write(
+        'RTXT=$(texts sftp-wait)\necho "$RTXT"\n')
+    was, ROOT = ROOT, d
+    try:
+        got5 = findings()
+        marked = defaulted_reads(got5)
+    finally:
+        ROOT = was
+    case('a call that does not resolve and whose answer is read with a default is marked',
+         marked.get(('j.sh', 'j.sh', 'texts')) == 'RTXT')
+    case('the same call read without a default is not marked',
+         ('k.sh', 'k.sh', 'texts') not in marked)
     print('lib_closure_check self-test: %d case(s) wrong' % fails)
     return 1 if fails else 0
 
@@ -615,6 +631,32 @@ def why(driver, lib, helper):
     if lib == driver:
         return 'the driver calls %s() itself and never sources %s, which defines it' % (helper, definer)
     return 'lib/%s calls %s() and the driver sources that lib but never sources %s, which defines it' % (lib, helper, definer)
+
+
+# THE SAME FAMILY AS `2>/dev/null`, AND THE REASON THIS RULE IS WORTH WIDENING FOR. A row that writes `X=$(helper ...)` and then
+# reads `$X` with a default - `${X:-0}`, `${X:-}`, `${X-}` - has turned "the helper did not run" into "the helper answered
+# zero". dcnt's caller in pty_rows.sh compares `${CS:-0} -ge 1`, and texts' caller in r11a_hunk_rows.sh counted its answer;
+# both were status-127s behind a silent failure, and both would have reached a verdict as a number. The finding is the same
+# finding - the call does not resolve - but the default is what makes it dangerous, so it is said on the line rather than
+# left to be rediscovered.
+def defaulted_reads(got):
+    """{(driver, script, helper): variable} for the unresolved calls whose answer the row reads with a default."""
+    out = {}
+    for driver, script, helper in got:
+        path = driver if script == driver else script
+        path = os.path.join(ROOT, path)
+        if not os.path.exists(path):
+            continue
+        assign = re.compile(r'^[ \t]*(?:local[ \t]+)?([A-Za-z_][A-Za-z0-9_]*)=\$\(\s*' + re.escape(helper) + r'\b')
+        for line in read(path).splitlines():
+            m = assign.match(line)
+            if not m:
+                continue
+            var = m.group(1)
+            if re.search(r'\$\{' + re.escape(var) + r':?[-=]', read(os.path.join(ROOT, driver))):
+                out[(driver, script, helper)] = var
+                break
+    return out
 
 
 def load_baseline():
@@ -671,6 +713,7 @@ def main(argv):
         print('lib closure: RED - ' + problem)
         return 1
     new = [g for g in got if g not in base]
+    marked = defaulted_reads(got)
     # A LINE THE TREE HAS OUTGROWN IS SAID OUT LOUD, NOT LEFT TO ROT. The baseline was two entries ahead of the tree for two
     # days (53 declared, 51 found) and nothing reported it: a ratchet that only ratchets one way keeps accepting debt the
     # tree has already paid, and the count stops meaning anything. A stale line is red until it is removed, so the number in
@@ -682,8 +725,12 @@ def main(argv):
     for driver, lib, helper in stale:
         print('lib closure: STALE - %s / %s / %s is in the baseline and is not a finding any more; remove the line'
               % (driver, lib, helper))
-    print('lib closure: %d finding(s), %d new, %d stale, baseline accepts %d'
-          % (len(got), len(new), len(stale), len(base)))
+    for driver, lib, helper in new:
+        if (driver, lib, helper) in marked:
+            print("lib closure: NEW - %s reads its answer with a default (\${%s:-...}), so a call that never ran reaches the"
+                  " row as a number it can pass on" % (helper, marked[(driver, lib, helper)]))
+    print('lib closure: %d finding(s), %d new, %d stale, baseline accepts %d, %d of them read their answer with a default'
+          % (len(got), len(new), len(stale), len(base), len(marked)))
     return 1 if new or stale else 0
     for driver, lib, helper in got:
         print("lib closure: %s sources lib/%s, which calls %s(), and %s() is defined nowhere in that driver's closure"
