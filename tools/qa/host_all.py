@@ -579,6 +579,10 @@ CHECKS = [
     # ACCEPT-ESC-TAP used to FAIL when its own tab-strip tap missed (run mf-cb6: 'tapped=no' beside a status
     # line the editor answered with). A tap that missed is NO-SIGNAL naming the tap; this holds the three cases.
     ('esctap verdict self-test', ['bash', 'tools/qa/esctap_verdict_selftest.sh'], {}),
+    # ACCEPT-ROTATE-POPUP-RETRIGGER read +0 +0 in run 51932400213 with a file tail of "...=os.": the period of its "A."
+    # trigger landed and the A did not, so the row judged a popup that never got a trigger typed at it. A trigger that
+    # did not land is NO-SIGNAL naming the phase; this drives the four cases and the precedence between them.
+    ('rt verdict self-test', ['bash', 'tools/qa/rt_verdict_selftest.sh'], {}),
     # Run fo-main's five tree-row FAILs read a screen the picker still held (grant refused): the tree rows must abstain
     # when the folder grant did not land, not judge rows ''. This drives the guard block in folder_open_rows.sh.
     ('folder grant guard self-test', ['bash', 'tools/qa/folder_grant_guard_selftest.sh'], {}),

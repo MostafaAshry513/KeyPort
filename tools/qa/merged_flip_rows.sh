@@ -684,6 +684,28 @@ pressre() { # pressre <dump-name> <caret-before> -> how many RE-SENDS it took fo
     [ "$tries" -ge 4 ] && { echo "$((tries-1))"; return; }
   done
 }
+
+rtverdict() { # rtverdict <empty-reads> <t1> <t2> <passflag> -> abstain-read | abstain-trigger | pass | fail
+  # THE ORDER IS THE DECISION. A read that did not happen comes first, because without it there is no delta to judge at
+  # all; then the trigger, because both phases ask whether the popup came BACK after an "A." was typed, and a press that
+  # never reached the buffer was never a question the product could answer (run 51932400213: phase 2 read +0 +0 with a
+  # tail of "...=os." - the period landed, the A did not). Only then is the product's own answer taken.
+  [ -n "$1" ] && { echo abstain-read; return; }
+  { [ "$2" = no ] || [ "$3" = no ]; } && { echo abstain-trigger; return; }
+  [ "$4" = 1 ] && echo pass || echo fail
+}
+
+trigland() { # trigland <dump-name> -> yes | yes-text | no   (did the "A." trigger reach the buffer at all?)
+  local d=$1
+  trig "$d" 'A[.]' && { echo yes; return; }
+  # A TRIGGER THAT NEVER LANDED IS NOT A POPUP THAT DID NOT OPEN. adot() is two adb calls - a Shift+A key combination,
+  # then the period - and the rotation before this press rebuilds the editor's input connection, which is exactly where a
+  # shift can be dropped while the period still lands (the shape a tail of "...=os." leaves: the dot is there, the A is
+  # not). One retry through a different channel, and the answer is read from the buffer, never assumed.
+  adb shell input text 'A.'; sleep 3; shot "${d}b"
+  trig "${d}b" 'A[.]' && { echo yes-text; return; }
+  echo no
+}
 port; sleep 2
 ctrl s; sleep 3                                          # flush what the earlier rows left unsaved
 dev_count FA0 '^A\.$' "$SP" || FA0=""; dev_count FM0 '^A\.mro\(\)$' "$SP" || FM0=""; dev_count AA0 'A\.A\.' "$SP" || AA0=""
@@ -692,6 +714,7 @@ land; sleep 3; shot rot-rt-land
 IME1=$(imewait 10)                                       # the soft IME has to be back before a press can land
 adb shell input keyevent 66; sleep 1.2                   # popup gone: a plain newline, the A. line must stay "A."
 adot; sleep 4; shot rot-rt-retrigger                      # next keystroke must re-trigger the popup
+T1=$(trigland rot-rt-retrigger)                          # ...and the trigger itself has to be in the buffer first
 # SAVE AND READ BEFORE THE COMMIT, because the commit is what destroys the shape worth reading: the question is whether
 # the two A. presses are on one line or on two, and after the next Enter one of them is an A.mro() line either way.
 ctrl s; sleep 2; RT1=$(lastlines); dev_count AA1 'A\.A\.' "$SP" || AA1=""
@@ -710,6 +733,7 @@ port; sleep 3; shot rot-rt-port
 IME2=$(imewait 10)                                       # the same bound on the way back, where the gate lost its presses
 P2PRE=$(caretread rtp0)                                  # caret before the press, read in portrait where the status bar exists
 PR2=$(pressre rot-rt-port-retrigger "$P2PRE")             # Enter + A., caret read back, re-sent only when it did not move
+T2=$(trigland rot-rt-port-retrigger)                     # the same read after the rotation: did the A. land at all?
 adb shell input keyevent 66; sleep 1.2
 ctrl s; sleep 3
 IFS='|' read -r FA2 FM2 TR2 <<< "$(savedcnt "${FA1:-0}" "${FM1:-0}")"
@@ -725,12 +749,16 @@ if [ -z "$EMPTY" ]; then
 else
   D1A='?'; D1M='?'; D2A='?'; D2M='?'; DAA1='?'; DAA2='?'   # '?' is not a delta; it is a read that did not happen
 fi
-RTFEAT="popup open -> land: Enter is a PLAIN NEWLINE and the next keystroke re-triggers it. phase 1 port->land: before A.=$FA0 mro=$FM0, after A.=$FA1 mro=$FM1 (deltas +$D1A +$D1M, expect 1 and 1; ctrl+s retries $TR1 of 15; IME up $IME1 before the press and $IME1P after the way back; the file's tail after the re-trigger reads '$RT1' - both A. presses on one line means the Enter between them was not a newline - and 'A.A.' lines $AA0 -> $AA1, expect 0 -> 0; 'A.mroA.' lines $B1, expect 0; sp.py size/mtime '$ST1') -> popup open -> port: before A.=$FA1 mro=$FM1, after A.=$FA2 mro=$FM2 (deltas +$D2A +$D2M, expect 1 and 1; IME up $IME2; press re-sends $PR2 of 3 (caret before the press '$P2PRE'); ctrl+s retries $TR2 of 15; the file's tail after the commit reads '$RT2' and 'A.A.' lines $AA1 -> $AA2, expect 0 -> 0; 'A.mroA.' lines $B2, expect 0; sp.py size/mtime '$ST2')"
-if [ -z "$EMPTY" ]; then
-  res ACCEPT-ROTATE-POPUP-RETRIGGER "$RTFEAT" $([ "$D1A" = 1 ] && [ "$D1M" = 1 ] && [ "$D2A" = 1 ] && [ "$D2M" = 1 ] && [ "$DAA1" = 0 ] && [ "$DAA2" = 0 ] && [ "${B1:-1}" = 0 ] && [ "${B2:-1}" = 0 ] && [ -n "$ST1" ] && [ -n "$ST2" ] && echo 1 || echo 0) "see rot-rt-before.png rot-rt-land.png rot-rt-retrigger.png rot-rt-land-before.png rot-rt-port.png rot-rt-port-retrigger.png"
-else
-  resn ACCEPT-ROTATE-POPUP-RETRIGGER "$RTFEAT" "" "these reads came back empty:$EMPTY - each is a count or a tail this row has to have before it can say whether the Enter between the two A. presses was a newline, whether the re-trigger happened, or whether the commit landed; the reading is not judged and this is the harness's witness, not a product fact"
-fi
+RTFEAT="popup open -> land: Enter is a PLAIN NEWLINE and the next keystroke re-triggers it. phase 1 port->land: before A.=$FA0 mro=$FM0, after A.=$FA1 mro=$FM1 (deltas +$D1A +$D1M, expect 1 and 1; ctrl+s retries $TR1 of 15; trigger landed '$T1'; IME up $IME1 before the press and $IME1P after the way back; the file's tail after the re-trigger reads '$RT1' - both A. presses on one line means the Enter between them was not a newline - and 'A.A.' lines $AA0 -> $AA1, expect 0 -> 0; 'A.mroA.' lines $B1, expect 0; sp.py size/mtime '$ST1') -> popup open -> port: before A.=$FA1 mro=$FM1, after A.=$FA2 mro=$FM2 (deltas +$D2A +$D2M, expect 1 and 1; IME up $IME2; trigger landed '$T2'; press re-sends $PR2 of 3 (caret before the press '$P2PRE'); ctrl+s retries $TR2 of 15; the file's tail after the commit reads '$RT2' and 'A.A.' lines $AA1 -> $AA2, expect 0 -> 0; 'A.mroA.' lines $B2, expect 0; sp.py size/mtime '$ST2')"
+RTPASS=$([ "$D1A" = 1 ] && [ "$D1M" = 1 ] && [ "$D2A" = 1 ] && [ "$D2M" = 1 ] && [ "$DAA1" = 0 ] && [ "$DAA2" = 0 ] && [ "${B1:-1}" = 0 ] && [ "${B2:-1}" = 0 ] && [ -n "$ST1" ] && [ -n "$ST2" ] && echo 1 || echo 0)
+case "$(rtverdict "$EMPTY" "$T1" "$T2" "$RTPASS")" in
+  abstain-read)
+    resn ACCEPT-ROTATE-POPUP-RETRIGGER "$RTFEAT" "" "these reads came back empty:$EMPTY - each is a count or a tail this row has to have before it can say whether the Enter between the two A. presses was a newline, whether the re-trigger happened, or whether the commit landed; the reading is not judged and this is the harness's witness, not a product fact" ;;
+  abstain-trigger)
+    resn ACCEPT-ROTATE-POPUP-RETRIGGER "$RTFEAT" "" "the A. trigger never reached the buffer (phase 1 '$T1', phase 2 '$T2'; tails '$RT1' / '$RT2') - a key that did not land is not a popup that failed to re-open" ;;
+  *)
+    res ACCEPT-ROTATE-POPUP-RETRIGGER "$RTFEAT" "$RTPASS" "see rot-rt-before.png rot-rt-land.png rot-rt-retrigger.png rot-rt-land-before.png rot-rt-port.png rot-rt-port-retrigger.png" ;;
+esac
 
 # ACCEPT-ESC-TAP: Esc closes the popup and the tab strip is tappable right after (a stuck window over
 # the strip would eat the tap and the status would not come back).

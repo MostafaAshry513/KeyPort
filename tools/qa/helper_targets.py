@@ -474,6 +474,10 @@ TARGETS = {
     # is `[ "$1" = yes ]` - a tap that missed is NO-SIGNAL - so inverting that one comparison turns a landed tap into
     # nosignal and the self-test's second and third cases disagree with their expectations.
     'esctap_verdict_selftest.sh':   ('merged_flip_rows.sh', 'esctap_ok: the missed-tap verdict the fixture extracts and drives, whose `[ "$1" = yes ]` is the decision'),
+    # rtverdict() IS THE VERDICT: the empty read outranks the missing trigger, the missing trigger outranks the deltas.
+    # Invert either `= no` and a trigger that never landed stops abstaining, so the fixture's phase-1 and phase-2 cases
+    # disagree with their expectations.
+    'rt_verdict_selftest.sh':       ('merged_flip_rows.sh', 'rtverdict: the read-then-trigger-then-deltas verdict the fixture extracts and drives, whose `[ "$2" = no ] || [ "$3" = no ]` is the trigger decision'),
     # THE GRANT GUARD IS ONE `if [ "$GRANT_OK" != 1 ]` AND EIGHT ABSTENTIONS BEHIND IT. Inverted, the guard emits every
     # tree-dependent NO-SIGNAL when the grant DID land, so the case asserting an empty `got1` reds.
     'folder_grant_guard_selftest.sh': ('folder_open_rows.sh', 'the GRANT_OK guard block the fixture extracts and drives: no grant means the eight tree rows abstain'),
