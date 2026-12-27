@@ -73,8 +73,7 @@ data class InsertResult(
     val selectionEnd: Int,
     val stops: List<TabStop>,
     val replacedStart: Int,
-    val replacedEnd: Int,
-    val snippet: Snippet? = null
+    val replacedEnd: Int
 )
 
 data class TabRange(val index: Int, val start: Int, val end: Int, val mirrors: List<IntRange>, val choices: List<String>)
@@ -432,7 +431,7 @@ object SnippetEngine {
         if (s == c) return null
         val word = text.substring(s, c)
         val sn = (extra + Snippets.forLanguage(language)).firstOrNull { it.prefix == word } ?: return null
-        return insert(text, s, c, sn.body, ctx).copy(snippet = sn)
+        return insert(text, s, c, sn.body, ctx)
     }
 
     /** One row a completion popup can show for a snippet. */
