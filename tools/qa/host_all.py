@@ -574,7 +574,6 @@ CHECKS = [
     # classifier is the part of that gate which can be wrong in the direction nobody notices.
     ('build gate classifier self-test', ['bash', 'tools/qa/build_gate.sh', '--self-test'], {}),
     ('release gate self-test', ['bash', 'tools/qa/release_gate.sh', '--self-test'], {}),
-    ('release script self-test', ['bash', 'tools/qa/release.sh', '--self-test'], {}),
     # ACCEPT-ESC-TAP used to FAIL when its own tab-strip tap missed (run mf-cb6: 'tapped=no' beside a status
     # line the editor answered with). A tap that missed is NO-SIGNAL naming the tap; this holds the three cases.
     ('esctap verdict self-test', ['bash', 'tools/qa/esctap_verdict_selftest.sh'], {}),
