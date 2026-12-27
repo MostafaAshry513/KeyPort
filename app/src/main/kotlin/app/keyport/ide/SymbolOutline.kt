@@ -99,6 +99,29 @@ object SymbolOutline {
         Rule("namespace", Regex("^\\s*namespace\\s+([A-Za-z_\\\\][A-Za-z0-9_\\\\]*)")),
     )
 
+    /**
+     * WHAT A SCOPE THAT CAME FROM A NAME RULE GETS, FOR EVERY SCOPE THAT RULE CAN PRODUCE.
+     *
+     * This was a `when` with an `else -> null`, and the else is what made the gap invisible: a name rule that produced a
+     * scope the when did not list was coloured, named in the status line, and had an empty breadcrumb - the state this
+     * file was written to end, arriving from the other table. A map is total by construction, and the test walks
+     * ConfigNames.scopes() against its keys, so the next name rule fails a test instead of failing on a device.
+     *
+     * A NULL VALUE IS A DECISION, NOT AN OMISSION: an ignore file is a list of globs and has no name in it to jump to.
+     */
+    private val NAME_SCOPE_OUTLINE: Map<String, String?> = mapOf(
+        "source.dockerfile" to "docker",
+        "source.shell" to "shell",
+        "source.json" to "json",
+        "source.toml" to "ini",
+        "source.makefile" to "make",
+        "source.ruby" to "ruby",
+        "source.ignore" to null,
+    )
+
+    /** The answer a name-derived scope gets, for the test that walks ConfigNames.scopes() against it. */
+    internal fun nameScopeOutline(): Map<String, String?> = NAME_SCOPE_OUTLINE
+
     fun languageFor(fileName: String): String? {
         val raw = fileName.substringAfterLast('/')
         val n = raw.lowercase()
@@ -113,20 +136,7 @@ object SymbolOutline {
         // THE COLOURING AND THE OUTLINE ASK THE SAME NAME RULE. ConfigNames is what Syntax.scopeFor uses, so a file the
         // app colours because of its whole name gets an outline here instead of a breadcrumb with no symbols: measured
         // before this line, cargo.lock and .BASHRC and .ENV.LOCAL were coloured and answered null from languageFor.
-        ConfigNames.scope(raw)?.let { s ->
-            return when (s) {
-                "source.dockerfile" -> "docker"
-                "source.shell" -> "shell"
-                "source.json" -> "json"
-                "source.toml" -> "ini"
-                // A NAME RULE CAN ANSWER A SCOPE THIS WHEN DOES NOT LIST, AND THEN THE OUTLINE IS EMPTY WHILE THE FILE IS
-                // COLOURED - the state the extension switch below was written to end. Every scope ConfigNames can answer
-                // has to be here: a Makefile is navigated by its targets, and a Gemfile or a Rakefile is Ruby.
-                "source.makefile" -> "make"
-                "source.ruby" -> "ruby"
-                else -> null
-            }
-        }
+        ConfigNames.scope(raw)?.let { s -> return NAME_SCOPE_OUTLINE[s] }
         if (n == "dockerfile" || n.startsWith("dockerfile.") || n == "containerfile") return "docker"
         return when (n.substringAfterLast('.', "")) {
             "kt", "kts" -> "kotlin"; "java" -> "java"
@@ -147,6 +157,9 @@ object SymbolOutline {
             "groovy", "gradle", "gvy" -> "groovy"
             "php", "phtml" -> "php"
             "makefile", "gnumakefile", "mk", "make" -> "make"
+            // A .dockerfile IS A DOCKERFILE WITH A SUFFIX, and it was the one extension the colouring knew that this
+            // switch did not: app.dockerfile resolves to source.dockerfile in the extension table and had no outline.
+            "dockerfile" -> "docker"
             "css" -> "css"
             "html", "htm" -> "html"
             "xml", "svg" -> "xml"

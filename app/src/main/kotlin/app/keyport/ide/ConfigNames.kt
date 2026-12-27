@@ -70,6 +70,14 @@ object ConfigNames {
      * A Dockerfile with a suffix is still a Dockerfile (`Dockerfile.dev`, `dockerfile.test`), which is why the prefix
      * test is there; every other name has to match exactly, apart from case.
      */
+    /**
+     * EVERY SCOPE THIS OBJECT CAN RETURN. A second table asks this one for a scope and then decides something from it -
+     * SymbolOutline draws a breadcrumb, or does not - and until this existed nothing compared the two: a name rule that
+     * produced a scope the other table did not list was coloured, named in the status line, and had an empty outline.
+     * The answer is derived from the tables above rather than written out again, so it cannot disagree with them.
+     */
+    fun scopes(): Set<String> = BY_NAME.values.toSet() + "source.dockerfile" + "source.shell"
+
     fun scope(fileName: String): String? {
         val n = fileName.lowercase()
         if (n == "dockerfile" || n == "containerfile" || n.startsWith("dockerfile.")) return "source.dockerfile"
