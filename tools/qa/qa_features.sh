@@ -41,14 +41,22 @@ key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
 line()  { txt "$1"; key enter; }                                  # type and submit
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+# THE SCREEN READ IS THE HELPER'S, NOT THIS SCRIPT'S. The local body ran `uiautomator dump` and `exec-out cat` with their
+# statuses discarded, so a dump that failed left /sdcard/u.xml holding the previous screen and every row below judged an
+# image of the past (lib/dump.inc.sh's header carries the measurement: r16r.xml byte-identical to r16pre.xml). The helper
+# returns non-zero and sets DUMP_REASON instead, and lib/row_cells.inc.sh's res() abstains on it - so the rows here did not
+# change and none of them can now report the product from a screen nobody read.
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 alive() { adb shell pidof $PKG >/dev/null; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  # THE TAP READS THE SCREEN THROUGH THE HELPER TOO. Its own two commands discarded their statuses, so a failed dump left the
+  # previous screen in $OUT/$1.xml and this function tapped a node that was no longer there - the caller then judged where the
+  # tap landed. 2 is "the screen could not be read", which the callers already tell apart from 1 "the node is not in it".
+  dump_to "$1" || return 2
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])

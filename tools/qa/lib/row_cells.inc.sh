@@ -117,6 +117,16 @@ res() { # id feature ok evidence
     row_flatten "$FRESH_FAILED"; local e0=$ROWCELL
     echo "| $i0 | $f0 | NO-SIGNAL | $e0 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL"; mark_written "$1"; row_post_write; return
   fi
+  # A ROW THAT COULD NOT READ THE SCREEN HAS NOT MEASURED ANYTHING. lib/dump.inc.sh's dump() sets dump_reason when it fails,
+  # and the emitter abstains on it, so the row does not have to remember to check - the read that failed is the thing that
+  # speaks, not a cell somebody filled in. A guard that depends on the writer remembering is an agreement; this one is not,
+  # because every script that reads a dump through the helper inherits it.
+  if [ "${SABOTAGE_DUMP_ABSTAIN:-0}" != 1 ] && [ -n "${DUMP_REASON:-}" ]; then
+    row_flatten "$1"; local dr_i=$ROWCELL
+    row_flatten "$2"; local dr_f=$ROWCELL
+    row_flatten "the screen could not be read: $DUMP_REASON"; local dr_e=$ROWCELL
+    echo "| $dr_i | $dr_f | NO-SIGNAL | $dr_e |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL"; mark_written "$1"; row_post_write; return
+  fi
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   # THE GENERAL NET UNDER THE GUARD: a row whose evidence carries the shell's own fault sentence is an instrument fault, not a
   # product verdict. Bash carries on after a missing command, so the fault surfaces as whatever the row happened to conclude -
