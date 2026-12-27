@@ -826,9 +826,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | FO-OPEN | folder_open_rows.sh | 460 | manual | - | - | F03 |
 | FO-OPEN-CTL | folder_open_rows.sh | 474 | control | - | - | F03 |
 | FOCUSCTL | r06_focus_rows.sh | 182 | control | - | FOCUS_OFF | - |
-| FOLD-OPEN-PROBE | fold_open_probe.sh | 85 | manual | - | AFG | - |
-| FOLD-OPEN-PROBE | fold_open_probe.sh | 91 | asserting | - | AFG | - |
+| FOLD-OPEN-PROBE | fold_open_probe.sh | 86 | manual | - | AFG | - |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 92 | asserting | - | AFG | - |
+| FOLD-OPEN-PROBE | fold_open_probe.sh | 93 | asserting | - | AFG | - |
 | FOLD-SCROLL | fold_mc_rows.sh | 285 | manual | - | - | - |
 | FOLD0 | fold_rows.sh | 237 | asserting | - | AFG (proximity) | R13 |
 | FOLD1 | fold_rows.sh | 244 | asserting | - | AFG (proximity) | R13 |
