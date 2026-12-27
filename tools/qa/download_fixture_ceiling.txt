@@ -1,0 +1,12 @@
+# A RATCHET, NOT A BASELINE. Fixtures pushed into /sdcard/Download and never removed by the script that pushed them.
+# It may only fall, and only in the commit that lowers it.
+#
+# WHAT THE NUMBER MEANS: 22 was measured before the first conversion pass; eleven literal-name sites now go through
+# lib/download_fixture.inc.sh, which records what it pushed and removes it on every exit path. The eleven left are all in
+# the five scripts that already install their own EXIT trap (folder_open_rows, qa_touch, run_f01_f22, term_band_rows,
+# restore_enc_rows): the lib chains onto an existing trap, but a trap installed AFTER the first push replaces it, and
+# those five need a device run to prove the chained order. They are the next touch, not a category.
+#
+# Measured with: python3 tools/qa/download_fixture_check.py --ratchet tools/qa/download_fixture_ceiling.txt
+ceiling=11
+measurement=1 (population: every *.sh under tools/qa, 204 scripts; predicate: a literal name pushed to /sdcard/Download that the same script never removes by rm or rmf, globs counted as covering what they match, names built at run time not judged)

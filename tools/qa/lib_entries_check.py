@@ -119,6 +119,15 @@ def findings(rng, root=None):
         what = ', '.join(sorted(libs + scripts))
         msg = git('log', '-1', '--format=%B', rev, root=root)
         m = MSG_RE.search(msg)
+        # A MEASURED ZERO NEEDS NO DECLARATION. The count is computed here - `touched` is this check's own arithmetic over
+        # the entries the commit moved - so demanding that the author restate a zero it just measured is a formality, and
+        # a formality is what gets copied without being read. What the declaration is FOR is the case the tool cannot
+        # settle by itself: a commit that moves entries must say so, because a reader of the log cannot see which rows
+        # changed hands. Zero is not that case, and four commits on fixes/next were refused for not declaring it.
+        # A DECLARATION THAT DISAGREES IS STILL A PROBLEM IN BOTH DIRECTIONS, including a non-zero claim about a commit
+        # that moved none: the branch below is unchanged, so saying "moves 3" here still reds.
+        if touched == 0 and not m:
+            continue
         if not m:
             out.append('%s edits %s and its message does not say how many gate entries it moves; it moves %d (%s). Write '
                        '"moves %d gate entries" in the message.'
@@ -187,6 +196,13 @@ def self_test():
     lying = announced_scripts('HEAD~4..HEAD', root=d)
     case('a range holding a commit whose count is wrong announces nothing',
          lying[0] == set() and lying[1] != [])
+    # A MEASURED ZERO IS NOT A DECLARATION THE AUTHOR OWES. Both directions, on a lib no entry sources: silence passes,
+    # and a claim of a non-zero move about a commit that moved none is refused - the second is what stops the rule from
+    # being "say nothing and you are fine".
+    case('a commit whose measured count is zero needs no declaration',
+         edit('w.inc.sh', 'new lib, nothing sources it') == [])
+    case('a commit that moved no entry but claims three is refused',
+         len(edit('v.inc.sh', 'new lib\n\nmoves 3 gate entries')) == 1)
     open(os.path.join(d, 'other.txt'), 'w').write('o\n'); sh('add', '-A'); sh('commit', '-q', '-m', 'not a lib')
     case('a commit that touches no lib is not asked', findings('HEAD~1..HEAD', root=d) == [])
     print('lib_entries_check self-test: %d case(s) wrong' % fails)

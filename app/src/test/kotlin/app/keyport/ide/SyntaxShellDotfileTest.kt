@@ -20,7 +20,7 @@ class SyntaxShellDotfileTest {
     }
 
     @Test fun aDotfileThatIsNotAShellScriptStaysWithoutALanguage() {
-        assertNull("a dotfile the table does not name must not be given a language", Syntax.scopeFor(".gitignore"))
+        assertNull("a dotfile the table does not name must not be given a language", Syntax.scopeFor(".prettierrc"))
         assertNull(Syntax.scopeFor(".npmrc"))
     }
 

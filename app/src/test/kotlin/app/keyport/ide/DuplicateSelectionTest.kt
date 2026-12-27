@@ -71,18 +71,27 @@ class DuplicateSelectionTest {
         assertEquals("one undo step returns the original text", "alpha beta", ed.text.toString())
     }
 
-    @Test fun noSelectionIsLeftAlone() {
-        val ed = editor("alpha beta")
-        ed.setSelection(0, 2)
-        assertFalse(EditOps.duplicateSelection(ed))
-        assertEquals("alpha beta", ed.text.toString())
-    }
-
-    @Test fun paletteEntryCallsTheSelectionOperation() {
+    @Test fun paletteEntryUsesMainsContractAndCallsTheSelectionOperation() {
+        // RENAMED, NOT MODIFIED IN PLACE (report 2026-12-27-524622f7 FAIL 110, decision from main 27 Dec): after the merge with
+        // main the command is main's - Shift+Alt+D, word at caret when nothing is selected - so the test that described the
+        // empty-chord + refusal wiring describes the wiring that actually exists now.
         val src = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
         assertTrue(
-            "the palette exposes Edit: Duplicate Selection and wires it to EditOps.duplicateSelection",
-            Regex("Cmd\\(\"Edit: Duplicate Selection\", \"\".*EditOps\\.duplicateSelection\\(it\\)").containsMatchIn(src),
+            "the palette exposes Edit: Duplicate Selection with main's id and wires it to EditOps.duplicateSelection",
+            Regex("Cmd\\(\"Edit: Duplicate Selection\", id = \"edit\\.duplicateSelection\"\\) \\{ editOp \\{ EditOps\\.duplicateSelection\\(it\\) \\} \\}").containsMatchIn(src),
         )
+        assertTrue(
+            "Shift+Alt+D reaches the same operation (main's dispatch branch)",
+            Regex("KEYCODE_D -> \\{ keyRan\\(if \\(shift\\) \"edit\\.duplicateSelection\" else \"git\\.diff\"\\)").containsMatchIn(src),
+        )
+    }
+
+    @Test fun noSelectionTakesTheWordAtTheCaret() {
+        // MAIN'S FALLBACK, which this branch did not have: with nothing selected the word under the caret is duplicated, so the
+        // chord is never a silent no-op (the refusal test that asserted the old behaviour was deleted, not modified).
+        val ed = editor("alpha beta")
+        ed.setSelection(0, 2)
+        assertTrue(EditOps.duplicateSelection(ed))
+        assertEquals("alphaalpha beta", ed.text.toString())
     }
 }

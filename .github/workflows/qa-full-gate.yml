@@ -524,8 +524,40 @@ jobs:
           f=split-out/results.md
           if [ ! -f "$f" ]; then echo "GATE_STRICT=1: $f was never written, so nothing was measured"; exit 2; fi
           n=$(grep -c '| FAIL |' "$f" || true); n=${n:-0}
-          total=$(grep -c '^| ' "$f" || true); total=${total:-0}
-          echo "GATE_STRICT=1: FAIL rows $n of $total table lines in $f"
+          # ROWS, NOT TABLE LINES. Every ledger opens with a title row and a separator row, so the old count said
+          # "of 15" for a 13-row table on every run. Two header lines, measured on the writers (term_zoom_rows.sh:16 and
+          # folder_open_rows.sh:63 both printf the same two), so rows = table lines - 2.
+          # `^|` NOT `^| `: the separator row is written both ways in this tree, so a pattern that needs the space counts
+          # the `|---|` spelling as a data row.
+          total=$(grep -c '^|' "$f" || true); total=${total:-0}
+          [ "$total" -ge 2 ] && total=$((total - 2)) || total=0
+          # A FAIL COUNT IS NOT A VERDICT ON ROWS THAT NEVER RAN. This line used to read "FAIL rows 0 of 26" on a leg
+          # where the script had exited before writing its rows - the strictest-looking sentence the suite can print,
+          # while nothing was measured. The ledger already carries both facts: the rows the EXIT trap rewrote say so in
+          # their own cell, and the exit status is in that sentence. So the unrun count is READ here, not guessed, and
+          # it is printed before any word about FAIL.
+          #
+          # THE EXIT ALONE IS NOT THE SIGNAL EITHER. python_lsp exited 2 having written 17 rows, 4 of them PASS, while
+          # folder_open exited 2 having written none of its 13 - so the exit and the unrun count are only meaningful
+          # together, and this prints both.
+          # THE UNRUN COUNT IS A FIELD, NOT A SENTENCE. Matching prose counted zero on the ledger that opened this item:
+          # folder_open writes "exited before this row ran" and lsp_refs writes "ended (exit 2) before this cell ran".
+          # lib/unrun_rows.inc.sh now writes one `UNRUN <id>` line per unwritten id, outside the table.
+          u=$(grep -c '^UNRUN ' "$f" || true); u=${u:-0}
+          # THE EXIT IS PROSE IN THE LEDGERS TOO, IN TWO SPELLINGS: folder_open writes "exit status 2" and lsp_refs
+          # writes "ended (exit 2)". Read from the machine line first when the writer supplied one, then from either
+          # spelling, so the number printed is the number the ledger carries rather than a zero that looks like success.
+          e=$(grep -o 'exit=[0-9]*' "$f" | head -1 | grep -o '[0-9]*' || true)
+          [ -n "$e" ] || e=$(grep -o 'exit status [0-9]*' "$f" | head -1 | grep -o '[0-9]*' || true)
+          [ -n "$e" ] || e=$(grep -o '(exit [0-9]*)' "$f" | head -1 | grep -o '[0-9]*' || true)
+          e=${e:-0}
+          if [ "$u" != 0 ]; then
+            echo "GATE_STRICT=1: $u of $total rows were NOT MEASURED - the script exited $e before they ran, so this leg's red is that exit and not a verdict on the product"
+            echo "GATE_STRICT=1: FAIL rows $n of $total table lines, exit $e, unrun $u of $total, in $f"
+            grep 'exited before this row ran' "$f" | head -20
+            exit 1
+          fi
+          echo "GATE_STRICT=1: FAIL rows $n of $total table lines, exit $e, unrun $u of $total, in $f"
           if [ "$n" != 0 ]; then
             grep '| FAIL |' "$f"
             exit 1

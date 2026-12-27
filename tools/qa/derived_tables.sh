@@ -20,6 +20,7 @@ regen() {
   python3 tools/qa/matrix_counts.py --emit >/dev/null || return 1
   python3 tools/qa/doc_citations.py --scripts tools/qa --emit >/dev/null || return 1
   python3 tools/qa/gen_keymap_defaults.py >/dev/null || return 1
+  python3 tools/qa/gen_palette_reach.py >/dev/null || return 1
 }
 
 check() {
@@ -39,6 +40,10 @@ check() {
   python3 tools/qa/gen_keymap_defaults.py --check >/tmp/dt-keys.log 2>&1 || {
     echo "derived_tables: tools/qa/keymap_defaults.txt is stale - regenerate with: tools/qa/derived_tables.sh --stage"
     tail -6 /tmp/dt-keys.log | sed 's/^/derived_tables:   /'
+    bad=1; }
+  python3 tools/qa/gen_palette_reach.py --check >/tmp/dt-reach.log 2>&1 || {
+    echo "derived_tables: tools/qa/palette_reach.txt is stale - regenerate with: tools/qa/derived_tables.sh --stage"
+    tail -6 /tmp/dt-reach.log | sed 's/^/derived_tables:   /'
     bad=1; }
   python3 tools/qa/pane_scope_check.py >/tmp/dt-pane.log 2>&1 || {
     echo "derived_tables: a count over a preview dump can read the editor under the pane - see the finding below"

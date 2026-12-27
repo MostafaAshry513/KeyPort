@@ -1,0 +1,17 @@
+# A RATCHET, NOT A BASELINE. Logcat reads that write their own tag set instead of reading KP_LOGCAT_TAGS from
+# lib/logcount.inc.sh. It may only fall: a file touched for another reason converts its reads in the same commit.
+#
+# WHY IT MATTERS: the tag set the tree already holds names KeyPort, KpPerf, KeyPortLsp and AndroidRuntime. A read written
+# as `-s KeyPort` cannot see a KpPerf line, so a row asking for the quickopen/gitmarks/drawmarks perf evidence reads a
+# buffer that never carried it and reports no-signal about a thing that happened.
+#
+# A SCRIPT THAT READS THE VARIABLE IS GREEN BY CONSTRUCTION, not by a list: the check asks whether the read uses the
+# source, so the three scripts that do are green without an exception file.
+#
+# 18 ON MAIN, NOT 17: the first count was taken on the branch this check was written on, and main carries one more
+# filtered read than that branch did. The number is measured where it lands - a ceiling carried across trees is a number
+# nobody re-checked.
+#
+# Measured with: python3 tools/qa/logcat_tags_check.py --ratchet tools/qa/logcat_tags_ceiling.txt
+ceiling=18
+measurement=1 (population: every *.sh under tools/qa, 200 scripts; predicate: a logcat invocation carrying -s or --pid that does not read $KP_LOGCAT_TAGS; unfiltered captures and reads of the captured file are not counted)

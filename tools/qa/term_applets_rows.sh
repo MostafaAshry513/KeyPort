@@ -13,6 +13,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # through mkdir/cp/mv/rm/ls, a sort|uniq -c pipeline with awk/sed/cut, and sha256sum against a digest computed on the
 # host. The predicates are in lib/term_applets.inc.sh and tools/qa/term_applets_selftest.sh runs them device-free.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/download_fixture.inc.sh"   # fixture_push(): the /sdcard/Download fixture this script plants is removed on every exit path
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-ta-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -71,7 +72,7 @@ EOF
 cat > "$OUT/kp_hash.sh" <<'EOF'
 printf kp | sha256sum | cut -c1-16
 EOF
-for f in kp_core.sh kp_text.sh kp_hash.sh; do adb push "$OUT/$f" /sdcard/Download/$f >/dev/null 2>&1; done
+for f in kp_core.sh kp_text.sh kp_hash.sh; do fixture_push "$OUT/$f" "$f"; done
 
 line "sh /sdcard/Download/kp_core.sh"; sleep 4
 CORE=$(node_text ta-core)

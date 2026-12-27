@@ -4,6 +4,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/download_fixture.inc.sh"   # fixture_push(): the /sdcard/Download fixture this script plants is removed on every exit path
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
@@ -231,7 +232,7 @@ kill $LCPID 2>/dev/null; cat "$OUT/results.md"
 # typed into a real file must be in that file after the delay the app itself reports.
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_scroll_to(): taps a row in the Document picker by its own bounds
 printf 'autosave fixture\n' > "$OUT/autosave.txt"
-adb push "$OUT/autosave.txt" /sdcard/Download/autosave.txt >/dev/null
+fixture_push "$OUT/autosave.txt" autosave.txt
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/autosave.txt >/dev/null 2>&1; sleep 2
 pal 'File: Toggle Auto Save (after a delay)'; sleep 2
 AMODE=$(grep -o 'autosave.mode mode=[a-zA-Z]* delay=[0-9]*' "$OUT/logcat-full.txt" | tail -1)

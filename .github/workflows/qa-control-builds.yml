@@ -483,6 +483,11 @@ jobs:
         run: |
           f=control-out/results.md
           if [ ! -f "$f" ]; then echo "::warning::no control-out/results.md was produced"; exit 0; fi
+          # THESE COUNT A CELL VALUE, NOT ROWS, AND THEY ARE NOT THE ROW-COUNT SHAPE. `grep -c '| FAIL |'` asks how
+          # many rows carry that verdict - a question about the ledger's content, and the only correct way to ask it.
+          # The row total is a different question and is counted differently (`grep -c '^|'` minus the two header
+          # lines, qa-full-gate.yml:532). Do not "unify" these: a row-count fix applied here would count the header as
+          # a verdict and a verdict fix applied there would stop the total being a total.
           inv=$(grep -c '| INVALID |' "$f" || true)
           fails=$(grep -c '| FAIL |' "$f" || true)
           { echo "### Row verdicts"; echo; cat "$f"; echo; echo "failed rows: $fails; invalid rows (not measured): $inv"; } >> "$GITHUB_STEP_SUMMARY"

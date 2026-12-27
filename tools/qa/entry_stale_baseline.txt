@@ -1,0 +1,22 @@
+# Entries whose script_sha256 names bytes the tree no longer has: the script moved after the entry was
+# written, and no run has certified the bytes now on the tree. STALE is a state with a number, not a pass -
+# each line is printed on every run, the count is compared with the count below, and a line comes off only
+# when a run certifies the current bytes and writes its run_commit into the entry. The count may only shrink;
+# a line whose entry has caught up is a finding, because a ratchet that is not checked is a ratchet that grows.
+# <script>|<recorded 12>|<tree 12>|<run_commit 8>|why
+arabic_ime_rows.sh|e28dcfb84996|175a1aa66116|7f57e20c|moved by a landing after the entry was written; awaiting a run on the current bytes
+bar_clipboard_rows.sh|80ff41034e3d|ef22d69dfe1e|7f57e20c|moved by a landing after the entry was written; awaiting a run on the current bytes
+bracket_rows.sh|27105a415bc1|ab9e346e3b61|7f57e20c|moved by a landing after the entry was written; awaiting a run on the current bytes
+caret_rows.sh|e6a673934697|392d18b78620|7f57e20c|moved by a landing after the entry was written; awaiting a run on the current bytes
+completion_ime_rows.sh|95d698a59dc3|0e00a465658f|7f57e20c|moved by a landing after the entry was written; awaiting a run on the current bytes
+folder_open_rows.sh|0aac0d4fa17a|3988a40a3f60|7f57e20c|moved by a landing after the entry was written; awaiting a run on the current bytes
+gap_rows.sh|3301205bc458|562365d53a45|7f57e20c|moved by a landing after the entry was written; awaiting a run on the current bytes
+gate_walk.sh|5c719d2a4fc3|99544a6c3bb0|7f57e20c|moved by a landing after the entry was written; awaiting a run on the current bytes
+ime_overlay_rows.sh|c80b67f9c08e|86c504841ce4|7f57e20c|moved by a landing after the entry was written; awaiting a run on the current bytes
+land_keyboard_flow.sh|a34e235df4cc|f41aedce13a4|7f57e20c|moved by a landing after the entry was written; awaiting a run on the current bytes
+merged_flip_rows.sh|55dc07d9f5a2|51182d4dc17b|1020445b|moved by a landing after the entry was written; awaiting a run on the current bytes
+pal_rail_rows.sh|44fd41bba5ad|97c625233e74|7f57e20c|moved by a landing after the entry was written; awaiting a run on the current bytes
+pty_rows.sh|a3f17c44460a|60282a121428|7f57e20c|moved by a landing after the entry was written; awaiting a run on the current bytes
+qa_touch.sh|6f26035f4bc2|1e44f9534da1|7f57e20c|moved by a landing after the entry was written; awaiting a run on the current bytes
+tablet_rows.sh|fe82953f1e80|e6c05b533f6e|7f57e20c|moved by a landing after the entry was written; awaiting a run on the current bytes
+# count: 15

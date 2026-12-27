@@ -131,32 +131,6 @@ object EditOps {
         ed.setSelectionRegion(a + n, 0, b + n, ed.len(b + n))
     }
 
-    /**
-     * Copy the selected text immediately after itself, keep the copy selected, and leave the whole edit as one undo
-     * step. With no selection there is no text to copy, so this returns false and changes nothing.
-     */
-    fun duplicateSelection(ed: CodeEditor): Boolean {
-        val c = ed.cursor
-        if (!c.isSelected) return false
-        val t = ed.text
-        val a = c.left
-        val b = c.right
-        val copy = t.substring(a, b)
-        if (copy.isEmpty()) return false
-        val insertAt = t.indexer.getCharPosition(b)
-        t.beginBatchEdit()
-        try {
-            t.insert(insertAt.line, insertAt.column, copy)
-        } finally {
-            t.endBatchEdit()
-        }
-        val start = t.indexer.getCharPosition(b)
-        val end = t.indexer.getCharPosition(b + copy.length)
-        ed.setSelectionRegion(start.line, start.column, end.line, end.column)
-        ed.ensureSelectionVisible()
-        return true
-    }
-
     /** Shift+Alt+Up: copy the line(s) above, caret stays on the upper copy. */
     fun duplicateUp(ed: CodeEditor) {
         val (a, b) = ed.range()
@@ -164,6 +138,39 @@ object EditOps {
         val block = (a..b).joinToString("\n") { t.getLineString(it) }
         t.insert(a, 0, block + "\n")
         ed.setSelectionRegion(a, 0, b, ed.len(b))
+    }
+
+    /**
+     * Shift+Alt+D: duplicate the selected text in place, leaving the selection on the copy.
+     *
+     * THIS IS NOT [duplicate] WITH A DIFFERENT ARGUMENT. That one copies whole LINES, because its chord is a line
+     * command. A selection in the middle of a line - the argument list of a call, a list literal, one clause of a long
+     * condition - is what a person duplicates while editing, and copying the lines it sits in is not the same edit. The
+     * copy goes immediately after the selection and the selection moves onto the copy, so pressing the chord twice
+     * doubles and then quadruples, which is what makes it a repeatable edit rather than a one-shot paste. With nothing
+     * selected it takes the word at the caret first, the same fallback [changeCase] makes, so the chord is never a
+     * silent no-op; when there is no word there either, it returns false and the caller has nothing to claim.
+     */
+    fun duplicateSelection(ed: CodeEditor): Boolean {
+        val c = ed.cursor
+        if (!c.isSelected) ed.selectWord(c.leftLine, c.leftColumn)
+        val cur = ed.cursor
+        if (!cur.isSelected) return false
+        val t = ed.text
+        val sel = t.substring(cur.left, cur.right)
+        if (sel.isEmpty()) return false
+        val nl = sel.count { it == '\n' }
+        // THE INSERT MOVES THE CURSOR, SO THE COPY'S START IS TAKEN BEFORE IT. Main's body read `cur.rightLine/rightColumn`
+        // after the insert, so the selection landed on the text AFTER the copy (" bet" of "alphaalpha beta") and a multi-line
+        // selection asked for a line past the end (`Line 3 out of bounds`). DuplicateSelectionTest caught both; the contract is
+        // main's (word at caret, Shift+Alt+D), only the coordinates are taken before the edit.
+        val startLine = cur.rightLine
+        val startCol = cur.rightColumn
+        t.insert(startLine, startCol, sel)
+        val endLine = startLine + nl
+        val endCol = if (nl == 0) startCol + sel.length else sel.substringAfterLast('\n').length
+        ed.setSelectionRegion(startLine, startCol, endLine, endCol)
+        return true
     }
 
     /** Ctrl+Enter / Ctrl+Shift+Enter: open an empty line below or above, keep indentation. */
@@ -225,14 +232,36 @@ object EditOps {
         val c2 = ed.cursor
         if (!c2.isSelected) return
         val sel = ed.text.substring(c2.left, c2.right)
-        val out = if (upper) sel.uppercase() else sel.lowercase()
-        if (out == sel) return
-        val (l1, c1, l2, cc2) = listOf(c2.leftLine, c2.leftColumn, c2.rightLine, c2.rightColumn)
-        ed.text.replace(l1, c1, l2, cc2, out)
-        val last = out.substringAfterLast('\n')
-        val endCol = if (l1 == l2) c1 + out.length else last.length
-        ed.setSelectionRegion(l1, c1, l2, endCol)
+        val out = recase(sel, upper) ?: return
+        val l1 = c2.leftLine; val c1 = c2.leftColumn; val l2 = c2.rightLine
+        ed.text.replace(l1, c1, l2, c2.rightColumn, out)
+        ed.setSelectionRegion(l1, c1, l2, recaseEndColumn(l1, c1, l2, out))
     }
+
+    /**
+     * THE TEXT A CASE TRANSFORM WOULD PRODUCE, or null when it would change nothing.
+     *
+     * The null is load-bearing: changeCase returns on it, so pressing Ctrl+Shift+U on text that is already uppercase
+     * writes nothing and opens no undo step. A user who presses it twice and then undoes once expects to be back where
+     * they started, not to have to undo twice.
+     *
+     * LOCALE-INVARIANT ON PURPOSE. Kotlin's uppercase()/lowercase() with no argument use Locale.ROOT, so an 'i'
+     * becomes 'I' on a Turkish phone as well. Passing Locale.getDefault() would make the same key produce different
+     * text on different devices, and the dotless-i case would turn a variable name into one that no longer matches
+     * itself. That is why this is a function with a test rather than an expression inside changeCase.
+     */
+    fun recase(sel: String, upper: Boolean): String? {
+        val out = if (upper) sel.uppercase() else sel.lowercase()
+        return if (out == sel) null else out
+    }
+
+    /**
+     * WHERE THE CARET LANDS AFTER A CASE TRANSFORM: past the text on one line, at the end of the last line across
+     * lines. A transform that spans lines cannot use c1 + out.length, because out then contains newlines and the
+     * caret would land past the end of the last line instead of at it.
+     */
+    fun recaseEndColumn(l1: Int, c1: Int, l2: Int, out: String): Int =
+        if (l1 == l2) c1 + out.length else out.substringAfterLast('\n').length
 
     /** Remove spaces and tabs at the end of every line. One undo step. */
     fun trimTrailing(ed: CodeEditor): Int {

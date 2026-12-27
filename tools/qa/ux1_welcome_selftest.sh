@@ -112,6 +112,36 @@ run nopage "welcome_tree_read '$d/before.xml' '$d/after.xml' '$d/log.txt'; echo 
 check 'a start screen with no Welcome page abstains instead of passing a chord that closed nothing' \
   'grep -q "state=abstain" <<< "$PRINTED" && grep -q "was not on screen before the chord" <<< "$PRINTED"'
 
+# THE WELCOME ROW'S OWN SIX COUNTS, WHICH HAD THE SAME DEFECT. welcome_counts() reads the four dumps the row takes and
+# keeps each grep's status, so a dump this run never wrote abstains the row instead of counting as a screen with no
+# Welcome tab.
+d=$tmp/counts; mkdir -p "$d"
+printf '%s\n' "$WEL" > "$d/uw0.xml"; printf '%s\n' '<hierarchy><node text="Editor"/></hierarchy>' > "$d/uw1.xml"
+printf '%s\n' '<hierarchy><node text="Editor"/></hierarchy>' > "$d/uw2.xml"; printf '%s\n' "$WEL" > "$d/uw3.xml"
+run counts "welcome_counts '$d/uw0.xml' '$d/uw1.xml' '$d/uw2.xml' '$d/uw3.xml'; echo \"state=\$WC_STATE w0=\$WC_W0 t1=\$WC_T1 u1=\$WC_U1 t2=\$WC_T2 t3=\$WC_T3\""
+check 'four readable dumps decide a verdict, and the counts are the nodes in them' \
+  '[ "${SABOTAGE:-0}" != 1 ] && grep -q "state=verdict w0=1 t1=0 u1=0 t2=0 t3=1" <<< "$PRINTED"'
+
+# A DUMP THIS RUN NEVER WROTE. grep exits 2, and that is not "the second launch showed no Welcome tab".
+d=$tmp/nodump; mkdir -p "$d"
+printf '%s\n' "$WEL" > "$d/uw0.xml"; printf '%s\n' "$WEL" > "$d/uw1.xml"; printf '%s\n' "$WEL" > "$d/uw3.xml"
+run nodump "welcome_counts '$d/uw0.xml' '$d/uw1.xml' '$d/uw2.xml' '$d/uw3.xml'; echo \"state=\$WC_STATE\"; echo \"why=\$WC_WHY\""
+check 'a dump that was never written abstains naming it, not zero Welcome tabs on the second launch' \
+  'grep -q "state=abstain" <<< "$PRINTED" && grep -q "could not be read from $d/uw2.xml" <<< "$PRINTED"'
+
+# THE CASE THE DEFECT LIVED IN: the dump exists and is not empty, so the empty-dump branch cannot stand in for this, but
+# grep cannot read it. SABOTAGE=1 puts the default back, the read becomes a zero, and this case reds.
+d=$tmp/countdir; mkdir -p "$d/uw2.xml"
+printf '%s\n' "$WEL" > "$d/uw0.xml"; printf '%s\n' "$WEL" > "$d/uw1.xml"; printf '%s\n' "$WEL" > "$d/uw3.xml"
+run countdir "welcome_counts '$d/uw0.xml' '$d/uw1.xml' '$d/uw2.xml' '$d/uw3.xml'; echo \"state=\$WC_STATE\"; echo \"why=\$WC_WHY\""
+check 'a count the row could not read abstains naming the file, never a zero it then judges' \
+  '[ "${SABOTAGE:-0}" != 1 ] && grep -q "state=abstain" <<< "$PRINTED" && grep -q "could not be read from $d/uw2.xml" <<< "$PRINTED"'
+
+# CODE LINES ONLY: the row's own comment quotes the defect (`${W0:-0}`, `${T1:-1}`) to explain it, and a check that read
+# comments would red on the explanation of the bug rather than on the bug.
+check 'the Welcome row takes its six counts from welcome_counts and keeps no defaulted value' \
+  'grep -q "welcome_counts" "$ROW" && ! grep -v "^[[:space:]]*#" "$ROW" | grep -q -e "\${W0:-0}" -e "\${T1:-1}" -e "\${T3:-0}" -e "\${U1:-0}"'
+
 # THE ROW RUNS THIS FILE, NOT A COPY OF IT, and it keeps its own ids: a library the row stops sourcing is a test of code
 # nobody runs, a second rd() in the row is the drift this file exists to prevent, and an id that moves into a library
 # leaves ROW_INDEX - which is derived from the row scripts - without a row.

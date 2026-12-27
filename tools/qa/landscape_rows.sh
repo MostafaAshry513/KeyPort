@@ -77,7 +77,7 @@ adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sle
 { adb shell wm size; adb shell wm density; } > "$OUT/geometry.txt" 2>&1
 grep -q 'Override size: 2400x1080' "$OUT/geometry.txt" || { echo "geometry not applied: $OUT/geometry.txt does not carry Override size: 2400x1080" >&2; exit 3; }
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 '^Wait$|^OK$' || break; done; adb shell input keyevent 3; sleep 2
 
 # helpers (keycodes: [ 71, ] 72, Home 122, End 123, Tab 61, Esc 111)
 foldk()   { adb shell input keycombination $CTRL $SHIFT 71; sleep 1; }       # Ctrl+Shift+[
@@ -337,12 +337,22 @@ landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
   adb shell input keyevent 111; sleep 1
   # L1 editor with gutter, tabs and status bar: chrome must leave most of the height to the editor
   dump L1$T >/dev/null; shot L1$T-editor
-  read W H <<<"$(screenwh L1$T)"; read tl tt tr tb <<<"$(nb L1$T 'fold.py')"; read sl st sr sb <<<"$(nb L1$T 'Ln [0-9]+, Col')"
+  # THE TAB STRIP IS SELECTED BY ITS CLOSE BUTTON, NOT BY THE FILE NAME. `nb L1$T 'fold.py'` matched the first node whose
+  # text OR content-desc says fold.py, and in a dump that node is the FILE TREE ROW at y 439..470, not the tab: tb became a
+  # tree row's bottom edge and chrome came out 77% of the height for a layout whose own editor node spans y 84..630. The
+  # strip's close button carries content-desc="Close tab fold.py" and its bounds are y 0..84, which is the strip's own
+  # height; the tab label inside it spans 23..63 and a dirty file prefixes it with a bullet, so the close button is both
+  # the more reliable edge and the one a rename cannot break.
+  read W H <<<"$(screenwh L1$T)"; read tl tt tr tb <<<"$(nb L1$T 'Close tab fold\.py')"; read sl st sr sb <<<"$(nb L1$T 'Ln [0-9]+, Col')"
   local chrome=$(( (tb) + (H - st) )); local pct=$(( H>0 ? chrome*100/H : 100 ))
   # THE ROW'S OWN CELL SAID EVERY CONDITION WAS MET AND THE ROW SAID FAIL, because the boolean carried a landscape precondition the
   # cell never mentioned: [ "$W" -gt "$H" ]. In 49127970465 arm A read 1080x2400 - portrait - so the rotate had not landed and the row
   # measured a portrait screen under a landscape label. That is a precondition, and it is its own NO-SIGNAL.
-  if [ "${H:-0}" -eq 0 ] || [ "$W" -le "$H" ]; then
+  # AN ABSENT ANCHOR IS NOT A SMALL CHROME. nb() prints 0 0 0 0 when nothing matched, and a zero edge makes chrome read
+  # 12% - a pass on a measurement that was never taken. The three anchors are named in the abstention instead.
+  if [ "${tb:-0}" -le 0 ] || [ "${st:-0}" -le 0 ]; then
+    resn L1$T "landscape ${W}x${H}: the tab strip or the status line was not on screen (tab strip bottom y=${tb:-0}, status top y=${st:-0}), so the chrome between them has no reading - an anchor that is absent is not a chrome of zero" "L1$T-editor.png (the dump is $OUT/L1$T.xml; the strip is matched by content-desc 'Close tab <file>')"
+  elif [ "${H:-0}" -eq 0 ] || [ "$W" -le "$H" ]; then
     resn L1$T "landscape ${W}x${H}: the screen is not in landscape, so this row has no landscape layout to read (tab bar bottom y=$tb, status top y=$st)" "L1$T-editor.png (the dump reads ${W}x${H}; a rotate that did not land is a precondition, not a layout finding)"
   else
   res L1$T "landscape ${W}x${H} (land_rotation=${LAND_ROT:-unrecorded}, the value the dump confirmed): tab bar bottom y=$tb, status bar top y=$st, chrome takes $pct% of the height (target <= 32%; the top menu bar and the 40dp tab close target are deliberate chrome); status bar and tab visible, nothing off-screen (status bottom $sb <= $H)" $([ "$H" -gt 0 ] && [ "$W" -gt "$H" ] && [ "$st" -gt 0 ] && [ "$sb" -le "$H" ] && [ "$pct" -le 32 ] && echo 1 || echo 0) "L1$T-editor.png (judge gutter/line numbers, tab strip, breadcrumb, wasted space)"

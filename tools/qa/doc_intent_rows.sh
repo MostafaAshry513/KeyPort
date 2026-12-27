@@ -19,6 +19,7 @@
 # exception in the log is the only place the answer to "did the grant arrive" is written down, which is why the cell
 # quotes it rather than paraphrasing.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/download_fixture.inc.sh"   # fixture_push(): the /sdcard/Download fixture this script plants is removed on every exit path
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-di-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -39,7 +40,7 @@ adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/nul
 # THE FIXTURE, READ BACK OFF THE DEVICE BEFORE ANYTHING IS FIRED. A push that reports success and a file that exists are
 # two facts, and the first one alone has already hidden a failure in this tree.
 printf 'echo DOC-INTENT\n' > "$OUT/handed.sh"
-if ! adb push "$OUT/handed.sh" /sdcard/Download/handed.sh > "$OUT/di-push.txt" 2>&1; then
+if ! { ${ADB:-adb} push "$OUT/handed.sh" /sdcard/Download/handed.sh > "$OUT/di-push.txt" 2>&1 && printf '%s\n' /sdcard/Download/handed.sh >> "$DF_LIST" && fixture_install_cleanup; }; then
   echo '| DOC-INTENT | a handed document is opened, or the refusal is named | NO-SIGNAL: the fixture could not be pushed to the device (di-push.txt) | di-push.txt |' >> "$OUT/results.md"
   kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 2
 fi

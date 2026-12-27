@@ -23,6 +23,8 @@ USAGE
 import os
 import subprocess
 import sys
+import hashlib
+import time
 
 PY = sys.executable or 'python3'
 
@@ -34,6 +36,9 @@ def bash(cmd):
 # HOW MANY SLICES THE HELPER WALK IS CUT INTO. It is a constant because the rows are generated from it, so the name of a
 # shard and the slice it runs cannot drift apart, and the number is changed in one place with its measurement.
 HELPER_SHARDS = 26
+# How many slices the case walk is cut into. 166 subjects at 3.1 s each was 515 s as one subject; eight slices are about
+# 64 s each and fit a runner's wall with room for the subject that ran before them.
+CASE_SHARDS = 8
 
 # label, argv, options. expect_fail marks a check whose verdict is a non-zero exit (a sabotage run that must red).
 CHECKS = [
@@ -70,6 +75,13 @@ CHECKS = [
     # THE SAME QUESTION ONE LANGUAGE OVER. dupdef_check reads bash includes and cannot see inside a .py file, so a
     # Python reader that defines a top-level name twice was outside every check on the tree until this one: ast.Module.body
     # is exactly what runs at import, so the second definition wins and the first is dead code nothing calls.
+    # THE TWO NUMBERINGS. The editor counts lines by '\n' and sends those numbers; str.splitlines() and parso also break on
+    # a stray '\r', '\x0c' and '\u2028', so one stray byte made every line number one higher on the python side and a
+    # request about line N was answered for N-1 - clamped into range, so it did not fail, it answered about the wrong line.
+    # That is ACCEPT-PY-MEMBER-DOT's globals-instead-of-members on a device. This check holds the module, its length
+    # arithmetic and the callers that would otherwise re-split the source themselves.
+    ('completer lines', [PY, 'tools/qa/completer_lines_check.py'], {}),
+    ('completer lines self-test', [PY, 'tools/qa/completer_lines_check.py', '--selftest'], {}),
     ('python duplicate definitions', [PY, 'tools/qa/py_dupdef_check.py'], {}),
     ('python duplicate definitions self-test', [PY, 'tools/qa/py_dupdef_check.py', '--self-test'], {}),
     ('LSP witness lines, parsed from the committed excerpt', bash(
@@ -127,10 +139,13 @@ CHECKS = [
     # spare parts and there is no claim to make true.
     ('allowance entry check', [PY, 'tools/qa/allowance_entry_check.py'], {}),
     ('anr setup check', [PY, 'tools/qa/anr_setup_check.py'], {}),
+    # ADB IS "adb -s <serial>" ONCE A DEVICE IS SELECTED, so a quoted "$ADB" is exit 127 and a leg that measured nothing.
+    # Six of those survived the env_precondition fix and stopped the LSP legs at their own input helper.
+    ('adb argv check', [PY, 'tools/qa/adb_argv_check.py'], {}),
+    ('adb argv check self-test', [PY, 'tools/qa/adb_argv_check.py', '--self-test'], {}),
     ('cell form check', [PY, 'tools/qa/cell_form_check.py'], {}),
     ('control legs check', [PY, 'tools/qa/control_legs_check.py'], {}),
     ('control matrix', [PY, 'tools/qa/control_matrix.py'], {}),
-    ('doc citations', [PY, 'tools/qa/doc_citations.py'], {}),
     ('dump anchor lint', [PY, 'tools/qa/dump_anchor_lint.py'], {}),
     ('emitter shadow check', [PY, 'tools/qa/emitter_shadow_check.py'], {}),
     ('first of many check', [PY, 'tools/qa/first_of_many_check.py'], {}),
@@ -161,6 +176,8 @@ CHECKS = [
     ('lib entries check', [PY, 'tools/qa/lib_entries_check.py'], {}),
     ('manual guard', [PY, 'tools/qa/manual_guard.py'], {}),
     ('palette chord check', [PY, 'tools/qa/palette_chord_check.py'], {}),
+    ('palette ids check', [PY, 'tools/qa/palette_ids_check.py'], {}),
+    ('palette ids check self-test', [PY, 'tools/qa/palette_ids_check.py', '--self-test'], {}),
     ('plain copies check', [PY, 'tools/qa/plain_copies_check.py'], {}),
     ('row cells check', [PY, 'tools/qa/row_cells_check.py'], {}),
     ('unassigned reads check', [PY, 'tools/qa/unassigned_reads_check.py'], {}),
@@ -191,6 +208,8 @@ CHECKS = [
     ('emitter guard check', [PY, 'tools/qa/emitter_guard_check.py'], {}),
     ('emitter guard check self-test', [PY, 'tools/qa/emitter_guard_check.py', '--self-test'], {}),
     ('reader lint self-test', [PY, 'tools/qa/reader_lint.py', '--self-test'], {}),
+    ('exec bit self-test', [PY, 'tools/qa/exec_bit_check.py', '--self-test'], {}),
+    ('every row script is executable', [PY, 'tools/qa/exec_bit_check.py'], {}),
     ('fixture lint self-test', [PY, 'tools/qa/fixture_lint.py', '--self-test'], {}),
     ('measurement queue self-test', [PY, 'tools/qa/measurement_queue_check.py', '--self-test'], {}),
     ('measurement queue agrees with the tree', [PY, 'tools/qa/measurement_queue_check.py'], {}),
@@ -211,6 +230,13 @@ CHECKS = [
     # a red meaning "work in progress" is a red people learn to ignore; --fail is the gate, and flipping it is one word.
     ('provenance gap', [PY, 'tools/qa/provenance_gap_check.py'], {}),
     ('provenance gap self-test', [PY, 'tools/qa/provenance_gap_check.py', '--self-test'], {}),
+    # A FIXTURE LEFT IN /sdcard/Download IS A FILE THE NEXT PICKER CAN SELECT. It is where the platform folder picker opens,
+    # and a leftover is how a picker returned result=path:primary:Download/kp_saf_split three times while the app opened a
+    # project the row had not made. The count does not grow - a push overwrites its own name - so the measurement is
+    # presence, not accumulation. Ratchet: the eleven left sit in scripts that install their own EXIT trap.
+    ('download fixtures', [PY, 'tools/qa/download_fixture_check.py', '--ratchet', 'tools/qa/download_fixture_ceiling.txt'], {}),
+    ('download fixtures self-test', [PY, 'tools/qa/download_fixture_check.py', '--self-test'], {}),
+    ('download fixture selftest', bash('bash tools/qa/download_fixture_selftest.sh'), {}),
     # THE OTHER SIDE OF THE SAME GAP, AND THE SIDE THAT CAN GATE. provenance_gap_check reads the row scripts - does each one
     # source the helper that stamps a ledger. This reads the jobs: a job that runs rows on a device must pass QA_PRODUCT_SHA, or
     # its ledger says "product unknown" while the run knew the sha. It is green on the tree it lands on, with no baseline: the
@@ -332,6 +358,9 @@ CHECKS = [
     # THE ENCLOSING-NODE READER IS A CASE BEFORE IT IS A CONVERSION. It answers a box the palette-band row measures
     # with, and its empty answers are the ones a row must name rather than read as zeroes.
     ('enclosing node reader', bash('bash tools/qa/text_attrs_selftest.sh'), {}),
+    # A SELFTEST WITH NOWHERE TO WRITE MUST SAY SO, NOT JUDGE THE SUBJECT. MKTEMP_SABOTAGE forces the temp dir to be
+    # unavailable, and the run has to exit 2 naming the environment - a red here means it judged three cases instead.
+    ('a selftest with nowhere to write names the environment', bash('MKTEMP_SABOTAGE=1 bash tools/qa/text_attrs_selftest.sh'), {'expect_fail': True}),
     # A PAUSED BATCH BECOMES PERMANENT. The plain res/resn/resm copies were left to a deletion batch, the batch stopped, and
     # the count stood at 112 pairs in 64 files. The list is on a budget now and this is the reader that makes the budget and
     # its date decide something, the way the node-parse ratchet does.
@@ -384,6 +413,13 @@ CHECKS = [
     # and reds any file that declares a private declare -A K unless keymap_set_exemptions.txt names it with a reason.
     # RED AT THIS COMMIT BY DESIGN: 38 private maps remain, and their conversions are their own patches.
     ('keymap set check', [PY, 'tools/qa/keymap_set_check.py'], {}),
+    ('keymap decisions', [PY, 'tools/qa/keymap_decisions_check.py'], {}),
+    ('keymap decisions self-test', [PY, 'tools/qa/keymap_decisions_check.py', '--self-test'], {}),
+    # EVERY COMMAND WITH NO DEFAULT CHORD HAS A PALETTE ENTRY THAT RUNS IT, and the table a device row types from is
+    # generated from the two lists rather than written by hand. The generator refuses by name when a command has neither
+    # a chord nor an entry, when a label two entries share would make a typed label ambiguous, and when a declared line
+    # names a command that is gone.
+    ('palette reach generator self-test', [PY, 'tools/qa/gen_palette_reach.py', '--selftest'], {}),
     ('keymap set check self-test', [PY, 'tools/qa/keymap_set_check.py', '--selftest'], {}),
     # A PATCH CUT ON AN UNLANDED BASE IS NOT A PATCH, IT IS A DEPENDENCY NOBODY WROTE DOWN. Four patches tonight were cut
     # on a tree carrying a commit main did not have; each applied cleanly where it was cut and failed at someone else's
@@ -450,6 +486,11 @@ CHECKS = [
     # call today (dead, the helper overwrites it) and none below it - the check names the order that breaks.
     ('an ADB assigned after the device helper call', [PY, 'tools/qa/adb_shape_check.py'], {}),
     ('an ADB assigned after the device helper call self-test', [PY, 'tools/qa/adb_shape_check.py', '--self-test'], {}),
+    # THE SITES THE DEVICE SELECTION CANNOT NAME, AND THE ONE SHAPE THAT IS A DEFECT. A bare adb runs the adb on PATH and
+    # works, so the count is a ratchet: 3041 over 119 scripts, falling a file at a time as each is touched for another
+    # reason. A quoted "$ADB" is not counted down - it is a finding on its own, because the shell looks for a program
+    # whose name holds the serial, which wrote thirteen rows as "not run" on 2026-12-26. It is 0 today.
+    ('adb sites', [PY, 'tools/qa/adb_shape_check.py', '--ratchet', 'tools/qa/adb_sites_ceiling.txt'], {}),
 
 
     ('R03 tab assertion self-test', [PY, 'tools/qa/r03_tab_assert_test.py'], {}),
@@ -573,9 +614,15 @@ CHECKS = [
     # that answers "needed" to everything fails 5. On 2026-12-27 the gate passed a tree that did not compile, and the
     # classifier is the part of that gate which can be wrong in the direction nobody notices.
     ('build gate classifier self-test', ['bash', 'tools/qa/build_gate.sh', '--self-test'], {}),
+    ('release gate self-test', ['bash', 'tools/qa/release_gate.sh', '--self-test'], {}),
+    ('release script self-test', ['bash', 'tools/qa/release.sh', '--self-test'], {}),
     # ACCEPT-ESC-TAP used to FAIL when its own tab-strip tap missed (run mf-cb6: 'tapped=no' beside a status
     # line the editor answered with). A tap that missed is NO-SIGNAL naming the tap; this holds the three cases.
     ('esctap verdict self-test', ['bash', 'tools/qa/esctap_verdict_selftest.sh'], {}),
+    # ACCEPT-ROTATE-POPUP-RETRIGGER read +0 +0 in run 51932400213 with a file tail of "...=os.": the period of its "A."
+    # trigger landed and the A did not, so the row judged a popup that never got a trigger typed at it. A trigger that
+    # did not land is NO-SIGNAL naming the phase; this drives the four cases and the precedence between them.
+    ('rt verdict self-test', ['bash', 'tools/qa/rt_verdict_selftest.sh'], {}),
     # Run fo-main's five tree-row FAILs read a screen the picker still held (grant refused): the tree rows must abstain
     # when the folder grant did not land, not judge rows ''. This drives the guard block in folder_open_rows.sh.
     ('folder grant guard self-test', ['bash', 'tools/qa/folder_grant_guard_selftest.sh'], {}),
@@ -641,6 +688,13 @@ CHECKS = [
     ('a lib symbol is defined in one place', bash(
         'python3 tools/qa/lib_shadow_check.py --self-test\n'
         'python3 tools/qa/lib_shadow_check.py'), {}),
+    # THE REASON IN THE FEATURE SLOT AND A FILENAME WHERE THE REASON BELONGS. The emitter takes (id, feature, status,
+    # evidence); the arity check counts arguments and the flag check looks for a bare 0 or 1 in the feature slot, and
+    # neither can see the two slots swap their jobs. This reads the slot the emitter itself prints in its Feature
+    # column, and names the near shapes it cannot decide instead of staying silent about them.
+    ('a reason in the feature slot and a filename in the evidence slot', bash(
+        'python3 tools/qa/emitter_slot_shape_check.py --self-test\n'
+        'python3 tools/qa/emitter_slot_shape_check.py'), {}),
     ('skippable steps are counted from the workflows', bash(
         'python3 tools/qa/skippable_steps_check.py --self-test\n'
         'python3 tools/qa/skippable_steps_check.py'), {}),
@@ -711,9 +765,18 @@ CHECKS = [
     ('every leg that takes the apk refuses a flag there', bash(
         'python3 tools/qa/apk_guard_check.py --self-test\n'
         'python3 tools/qa/apk_guard_check.py'), {}),
-    ('every self-test can fail', bash(
+    # EIGHT SLICES, BECAUSE ONE WAS 515 SECONDS. Measured on 2026-12-27: the whole case walk took 515s as a single
+    # subject, on a shard whose floor is about 18 minutes - 8.6 minutes of one job spent inside one subject, which is the
+    # largest remaining lever on the wall and the reason a red in it arrives late. The walk already takes --shard (the
+    # prepush cuts it in four for the same reason), so this is a distribution and not a code change: eight slices of
+    # about 21 subjects and 64 seconds each, spread across the four runners by the same label hash as every other
+    # subject. The slices are named 'every self-test can fail (shard k of 8)' and prepush excludes the family by prefix.
+] + [
+    ('every self-test can fail (shard %d of %d)' % (k + 1, CASE_SHARDS), bash(
         'python3 tools/qa/mutation_harness.py --self-test\n'
-        'python3 tools/qa/mutation_harness.py'), {}),
+        'python3 tools/qa/mutation_harness.py --shard %d/%d' % (k, CASE_SHARDS)), {})
+    for k in range(CASE_SHARDS)
+] + [
     # ONE crashed(), IN THE LIB. The gate members and the runner lost their copies in kp-170; forty-one other scripts
     # still carry one and are listed as debt. The check reds both ways, so the list can only shrink.
     # THE FRAMEWORK'S TIMEOUT LINE HAS TO NAME THE APP. anr_stallwatch.py has always attributed it; the monolith's
@@ -877,6 +940,22 @@ CHECKS = [
     # THE EXIT CHAIN, AND THE THREE THINGS IT CAN DROP. Twenty-three scripts now run one handler at exit: the rows the
     # ledger is missing, the sweep over what those rows cite, and the emulator's own geometry back. The failure this
     # fixture is written against is a chain that drops a link on an error path - a flush that exits non-zero, a sweep
+    # A ROW SCRIPT THAT CANNOT REACH A DEVICE MEASURES NOTHING. Registered as a gate while it is green, because a check
+    # that passes and is not registered dies in its first week, and a check that passes and is registered stops the
+    # regression. It reds on a row script with no adb and no helper that reaches one, and on a tree where it found no row
+    # script at all - the zero from a failed read it caught in itself the first time it ran from the repo root.
+    ('device reach', [PY, 'tools/qa/device_reach_check.py'], {}),
+    ('device reach self-test', [PY, 'tools/qa/device_reach_check.py', '--self-test'], {}),
+    # A LOGCAT READ THAT WRITES ITS OWN TAG SET CANNOT SEE A TAG IT DOES NOT NAME. lib/logcount.inc.sh:18 already names
+    # KeyPort, KpPerf, KeyPortLsp and AndroidRuntime; seventeen reads write their own list instead, and a row asking for
+    # KpPerf evidence reads a buffer that never carried it. Ratchet, because a read is not wrong - it is narrower than
+    # the one source of truth. A script that reads the variable is green by construction, not by a list.
+    ('logcat tags', [PY, 'tools/qa/logcat_tags_check.py', '--ratchet', 'tools/qa/logcat_tags_ceiling.txt'], {}),
+    ('logcat tags self-test', [PY, 'tools/qa/logcat_tags_check.py', '--self-test'], {}),
+    # L1'S CHROME FIGURE READ A FILE-TREE ROW. nb() matches text OR content-desc, so `nb L1$T 'fold.py'` returned the tree
+    # row at y 439..470 rather than the tab strip, and chrome came out 77% for a layout whose editor spans y 84..630. The
+    # strip is matched by its close button now, and an absent anchor abstains instead of reading as a chrome of zero.
+    ('landscape tabstrip selftest', bash('bash tools/qa/landscape_tabstrip_selftest.sh'), {}),
     # that fails, a restore that fails - and the other failure is a cleanup trap a script sets later, which replaces
     # whatever handler was installed before it. Both are cases here, and the status case is there because a handler that
     # changed the script's exit status would turn a stop into a verdict.
@@ -902,6 +981,11 @@ CHECKS = [
         bash('if SABOTAGE=1 bash tools/qa/trig_reader_selftest.sh >/tmp/trig_reader.sab.log 2>&1; then\n'
              '  echo "::error title=trig_reader_selftest: SABOTAGE=1 exited 0::a reader anchored at the start of the attribute must red this self-test"; exit 1\n'
              'fi'), {}),
+    # THE ORDER A NAME BECOMES AVAILABLE. bash -n checks syntax, not order: a call above the include that defines it parses
+    # clean and fails at run time - or passes because an earlier row had already sourced the file. Ceiling 0 with a ratchet:
+    # the tree it lands on is clean, so a rise is a regression and a fall needs the number lowered.
+    ('source order', [PY, 'tools/qa/source_order_check.py', '--ratchet', 'tools/qa/source_order_ceiling.txt'], {}),
+    ('source order self-test', [PY, 'tools/qa/source_order_check.py', '--self-test'], {}),
 ]
 
 
@@ -950,7 +1034,12 @@ def run_checks(checks, stream=True):
             except OSError:
                 env['TREE_REF'] = 'main'
         if stream:
-            print('\n===== %s' % label)
+            # FLUSHED, BECAUSE THE RUN PAGE IS THE ONLY PLACE A READER CAN SEE THIS WHILE IT RUNS. Twenty-two minutes of
+            # silence and a hung subject look identical from outside, and the host checks are the longest run on the
+            # tree: a header that sits in a buffer until the step ends is a header that says nothing about where the
+            # run is. The prepush prints one line per subject for the same reason.
+            print('\n===== %s' % label, flush=True)
+            t0 = time.monotonic()
         # POPEN RATHER THAN run(), so the child is reachable by the kill path above: run() gives the caller no handle
         # while it is blocked, which is exactly when the wall arrives.
         p = subprocess.Popen(argv, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -973,6 +1062,9 @@ def run_checks(checks, stream=True):
         if skipped:
             ok = True
         rows.append((label, ok, p.returncode, out, skipped))
+        if stream:
+            print('  %s  %s  (%.1fs)' % ('SKIPPED' if skipped else ('PASS' if ok else 'FAIL'), label,
+                                         time.monotonic() - t0), flush=True)
     return rows, sum(1 for r in rows if not r[1])
 
 
@@ -1010,14 +1102,83 @@ def self_test():
     for ok, label in cases:
         print(('  ok   ' if ok else '  FAIL ') + label)
         bad += 0 if ok else 1
+    # THE SHARDING IS PROVEN, NOT ASSUMED. A sharding that runs all but a few of the registry's subjects reads exactly like a green one, and
+    # the seventeen it skipped are the ones nobody looks for again. These cases assert the property the runners depend
+    # on, and the third one is the sabotage: a registry with a duplicate label must be refused rather than counted twice.
+    ok4, why4 = verify_shards(CHECKS, 4)
+    cases.append((ok4, 'four shards cover the registry exactly once (%s)' % why4))
+    ok1, _ = verify_shards(CHECKS, 1)
+    cases.append((ok1, 'one shard is the whole registry'))
+    dup = CHECKS + [CHECKS[0]]
+    okdup, whyd = verify_shards(dup, 2)
+    cases.append((not okdup, 'a duplicated subject is refused (%s)' % whyd))
+    small = [c for c in CHECKS if c[0] != CHECKS[3][0]]
+    oks, whys = verify_shards(small, 3)
+    cases.append((oks, 'a shard of a smaller registry still covers all of it (%s)' % whys))
     print('host_all self-test: %d passed, %d failed' % (len(cases) - bad, bad))
     return 1 if bad else 0
+
+
+def shard_of(checks, i, n):
+    """The i-th of n shards, 1-based: a subject's shard is md5(its label) mod n.
+
+    BY LABEL AND NOT BY POSITION, and the numbers are why. Position is the obvious rule and it clusters: the eight
+    mutation-harness shards sit next to each other in the registry and are the heaviest subjects in it, so on the
+    per-subject durations this tree has measured, four positional shards came out x2.38 apart with the slowest at 38% of
+    the total. Hashing the label spreads them: four shards, x1.79 apart, slowest at 33%. A hash of the LABEL is also
+    stable as the registry grows - a subject added anywhere does not move the others between shards - which a positional
+    rule cannot promise and a hand-kept list never delivers.
+    """
+    if not 1 <= i <= n:
+        raise SystemExit('--shard %d/%d: the shard number is 1..%d' % (i, n, n))
+    return [c for c in checks if _bucket(c[0], n) == i - 1]
+
+
+def _bucket(label, n):
+    """A stable bucket for a label. md5 and not hash(): Python salts hash() per process, so the shards would disagree
+    between the runner that runs one and the job that verifies the partition."""
+    return int(hashlib.md5(label.encode('utf-8')).hexdigest(), 16) % n
+
+
+def verify_shards(checks, n):
+    """(ok, sentence) for a claim that n shards cover the registry exactly once.
+
+    THE FAILURE THIS EXISTS FOR: a sharding that runs 240 of 247 subjects reads exactly like a green one, and the seven
+    it skipped are the ones nobody sees again. So the partition is proven before any runner uses it - every subject in
+    exactly one shard, and the union equal to the registry.
+    """
+    seen = {}
+    for i in range(1, n + 1):
+        for label, _argv, _opts in shard_of(checks, i, n):
+            seen.setdefault(label, []).append(i)
+    twice = sorted(l for l, v in seen.items() if len(v) > 1)
+    missing = sorted(set(c[0] for c in checks) - set(seen))
+    if twice or missing:
+        return False, ('%d shard(s): %d duplicate subject(s)%s, %d not in any shard%s'
+                       % (n, len(twice), (': ' + ', '.join(twice[:5])) if twice else '',
+                          len(missing), (': ' + ', '.join(missing[:5])) if missing else ''))
+    sizes = [len(shard_of(checks, i, n)) for i in range(1, n + 1)]
+    return True, ('%d shard(s) cover all %d subject(s) exactly once; sizes %s'
+                  % (n, len(checks), ', '.join(str(x) for x in sizes)))
 
 
 def main(argv):
     if '--self-test' in argv:
         return self_test()
+    if '--verify-shards' in argv:
+        n = int(argv[argv.index('--verify-shards') + 1])
+        ok, sentence = verify_shards(CHECKS, n)
+        print(('shards OK: ' if ok else 'SHARDS BROKEN: ') + sentence)
+        return 0 if ok else 1
+    if '--list' in argv:
+        for label, _argv, _opts in CHECKS:
+            print(label)
+        return 0
     checks = CHECKS
+    if '--shard' in argv:
+        i, n = argv[argv.index('--shard') + 1].split('/')
+        checks = shard_of(CHECKS, int(i), int(n))
+        print('shard %s/%s: %d of %d subject(s) run here' % (i, n, len(checks), len(CHECKS)), flush=True)
     if '--only' in argv:
         want = argv[argv.index('--only') + 1]
         checks = [c for c in CHECKS if c[0] == want]

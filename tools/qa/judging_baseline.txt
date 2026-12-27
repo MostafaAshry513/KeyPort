@@ -38,6 +38,8 @@ pty_vline_selftest.sh            no push-triggered job names it
 python_lsp_selftest.sh           no push-triggered job names it
 qatouch_nocontrol_selftest.sh    no push-triggered job names it
 r12_hover_selftest.sh            no push-triggered job names it
+release.sh                       the host job runs it only as --self-test or --list: it reads the runs on a sha, and the runs do not exist before the push
+release_gate.sh                  the host job runs it only as --self-test or --list: it reads the runs on a sha, and the runs do not exist before the push
 row_dup_check.py                   its rule needs one run's ledger, which a push does not produce; and its static form - one id declared twice - cannot be told from a legitimate if/else pair without an arm map: 33 sites share an id and an evidence string today and the three opened are all branch pairs, so the static rule reds on correct code until the tree can read arms
 # row_evidence_sweep.py's judgement mode is run-scoped: --check needs --results and --out, it returns exit 2 in 2ms
 # on a host with no run and exit 1 against a fixture, so it judges a run's artifact and cannot produce a verdict

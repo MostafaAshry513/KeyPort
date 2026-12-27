@@ -39,7 +39,7 @@
 # inline arms rather than a loop, so this list is read in three places: the validation below, want(), and the partial-run
 # line at the end. AN UNKNOWN ID IS A RED NAMING IT - a selector is exactly where a cell can vanish quietly, and a run that
 # silently skips what was asked for reads as a complete ledger.
-ALL_ROWS="F14-RENAME-CROSS F14-RENAME-CROSS-CONTROL F14-RENAME-TAB F14-RENAME-TAB-CONTROL"
+ALL_ROWS="F14-RENAME-CROSS F14-RENAME-CROSS-CONTROL F14-RENAME-TAB F14-RENAME-TAB-CONTROL LSP-STALE-REFUSE"
 ROWS=${ROWS:-$ALL_ROWS}
 want() {   # $1 id: 0 when this run measures it
   case " $ROWS " in *" $1 "*) return 0 ;; esac
@@ -506,7 +506,7 @@ $ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL |
 $ADB shell settings put global window_animation_scale 0; $ADB shell settings put global transition_animation_scale 0; $ADB shell settings put global animator_duration_scale 0
 COLD=0
 fresh || COLD=1
-for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
+for i in 1 2 3; do tapt anr0 '^Wait$|^OK$' || break; done
 
 # THE ALL-FILES GRANT, AS SETUP, AND READ BACK BEFORE A KEY IS SENT. `fresh` starts the app on a cleared profile, which
 # revokes MANAGE_EXTERNAL_STORAGE; on a build without it the app opens Settings' "All files access" page instead of the
@@ -856,6 +856,72 @@ fi
 fi
 # A PARTIAL LEDGER SAYS SO, in its own output and in a file beside the results, so nothing downstream can read two cells as
 # a complete run.
+# ===== LSP-STALE-REFUSE =====
+# THE FILE KEEPS ITS BYTES WHEN THE BUFFER MOVED UNDER THE ANSWER. A rename answer describes the text the server was asked
+# about; if the buffer changed while that answer was on its way, folding it in writes the wrong lines - and the product
+# refuses instead, on disk, with a sentence. This row reads the refusal token, the bytes on disk, and the sentence.
+# THE WINDOW IS CREATED, NOT TIMED. mutations/lsp-answer-window.patch sleeps 1.5s on the request's own thread after the
+# answer arrives, so the keystroke below lands in the gap the refusal exists for; on a clean build that gap is milliseconds
+# and this row abstains. THAT MAKES THIS A MUTATED-BUILD ROW and its evidence says so: the harness pairs it as
+# fixture:LSP-STALE-REFUSE=PASS against a clean half that must name the same row NO-SIGNAL.
+# "NO WRITE" IS NOT MEASURED BY ABSENCE: app.py's md5 is read before and after and must be the same string.
+STALECLAIM="a rename whose answer describes text the buffer has left is refused and the file keeps its bytes: the app logs op=rename result=stale, app.py's md5 is unchanged, and the status line says the file changed meanwhile"
+if want LSP-STALE-REFUSE; then
+clear_hot LSP-STALE-REFUSE app.py
+if ! openfile 'app\.py' kpproj; then
+  resn_sel LSP-STALE-REFUSE "$STALECLAIM" "the harness could not open app.py from the app's own tree, so no rename was asked for and the refusal was never reached"
+else
+  sleep 2
+  $ADB shell input keyevent 122; sleep 1                     # Home
+  goto_greet
+  shot stale-caret
+  SELW=$(greet_selected stale-caret)
+  if [ -n "$SELW" ]; then
+    resn_sel LSP-STALE-REFUSE "$STALECLAIM" "the caret is not on the word this row renames: ${SELW} - no rename was asked for and nothing below was measured"
+  else
+    pull app.py stale-app-before.py
+    A0S=$(md5 "stale-app-before.py")
+    R0S=0; R0S=$(grep -c 'op=rename result=' "$OUT/logcat-full.txt" 2>/dev/null) || R0S=0
+    $ADB shell input keyevent 132; sleep 2                   # F2: rename
+    shot stale-prompt
+    if ! grep -q 'Rename to' "$OUT/stale-prompt.xml" 2>/dev/null; then
+      resn_sel LSP-STALE-REFUSE "$STALECLAIM" "F2 opened no rename prompt (stale-prompt.xml carries no 'Rename to'), so no rename was asked for"
+    else
+      txt "welcome"; key enter
+      # THE KEYSTROKE INSIDE THE WINDOW, made by this row rather than left to whatever else ran: the mutation sleeps 1.5s
+      # on the request's own thread after the answer arrives, so this lands between the answer and the write.
+      $ADB shell input text "x"; sleep 3
+      RENS=$(wait_new 'op=rename result=' "${R0S:-0}" 25) || RENS=""
+      shot stale-after
+      pull app.py stale-app-after.py
+      A1S=$(md5 "stale-app-after.py")
+      OKTOK=0; printf '%s' "$RENS" | grep -q 'op=rename result=stale' && OKTOK=1
+      OKBYTES=0; [ -n "$A0S" ] && [ "$A0S" = "$A1S" ] && OKBYTES=1
+      # A FAILED READ IS NOT "THE SENTENCE IS MISSING". `|| true` here turned an unreadable dump into a red against the
+      # product, which is a verdict built from a fact about the harness - the defect class this suite named. The read's
+      # own exit is checked first, and a read that failed says so instead of counting as an absence.
+      SAYRC=0; SAYS=$(texts stale-after 2>/dev/null | grep -m1 -i 'file changed meanwhile') || SAYRC=$?
+      if [ "${SAYRC:-0}" -ge 2 ]; then
+        resn LSP-STALE-REFUSE "$STALECLAIM" "stale-after could not be read (grep exit ${SAYRC}), so this run cannot say whether the status line carried the sentence - an unreadable screen is not an empty one"
+        SAYS=""; OKSAY=-1
+      else
+        OKSAY=0; [ -n "$SAYS" ] && OKSAY=1
+      fi
+      WHYS=$(first_failure \
+        "no op=rename line came back for the rename this row asked for (newest: '${RENS:-none}'), so nothing was refused and nothing below was measured" "$([ -n "$RENS" ] && echo 1 || echo 0)" \
+        "the rename was not refused as stale (line: '${RENS:-none}') - the keystroke did not land inside the window, or the window is not there, which is what mutations/lsp-answer-window.patch creates" "$OKTOK" \
+        "app.py changed on disk (md5 $A0S -> $A1S), so a refusal that said no still wrote the file" "$OKBYTES" \
+        "the status line does not say the file changed meanwhile (screen text: '${SAYS:-nothing}'), so the refusal never reached the reader" "$OKSAY")
+      OKALL=0; [ "$OKTOK" = 1 ] && [ "$OKBYTES" = 1 ] && [ "$OKSAY" = 1 ] && OKALL=1
+      # ONE CELL, ONE ROW: when the screen could not be read the NO-SIGNAL above is this row's answer, and a second row
+      # here would be a verdict about a sentence nobody could see.
+      if [ "${OKSAY:-0}" -lt 0 ]; then OKALL=-1; fi
+      [ "${OKALL:-0}" -lt 0 ] || res_sel LSP-STALE-REFUSE "$STALECLAIM: the app logged '${RENS:-none}', app.py kept md5 $A0S, and the status line reads '${SAYS:-nothing}' - MEASURED ON A MUTATED BUILD (mutations/lsp-answer-window.patch), not on main" "$OKALL" "the op=rename line naming result=stale, app.py's md5 before and after, the status-line sentence read from stale-after.png, and the mutation that created the window${WHYS:+; FIRST FAILURE: $WHYS}; mutations/lsp-answer-window.patch"
+    fi
+  fi
+fi
+fi
+
 # THE SELECTION COUNT IS A READ, AND A FAILED ONE IS NOT A PARTIAL RUN. `|| true` hid grep's exit 2, so a reader that could
 # not count reported the run as partial - a statement about the run taken from an instrument that did not answer.
 SELN=0; SELN_WHY=""
@@ -866,10 +932,10 @@ fi
 if [ -n "$SELN_WHY" ]; then
   echo "rows: UNREAD - $SELN_WHY; this ledger is not a complete one and nothing downstream may read it as one" | tee -a "$OUT/rows-selected.txt"
   exit 2
-elif [ "${SELN:-0}" -lt 4 ]; then
-  echo "rows: PARTIAL RUN - $SELN of 4 cells selected ($ROWS); the others were NOT attempted and this ledger is not a complete one" | tee -a "$OUT/rows-selected.txt"
+elif [ "${SELN:-0}" -lt 5 ]; then
+  echo "rows: PARTIAL RUN - $SELN of 5 cells selected ($ROWS); the others were NOT attempted and this ledger is not a complete one" | tee -a "$OUT/rows-selected.txt"
 else
-  echo "rows: complete run - all 4 cells selected" | tee -a "$OUT/rows-selected.txt"
+  echo "rows: complete run - all 5 cells selected" | tee -a "$OUT/rows-selected.txt"
 fi
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null

@@ -22,11 +22,12 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 # THE COLD START IS THE LIBRARY'S NOW (kp-185), AND TWO THINGS ABOUT THIS FILE CHANGED WITH IT. Its clear pause was 0.3s
 # and is now one second, and its wait was sixty dumps at 0.5s - returning 0 even when the editor never arrived - and is
-# now bounded by the clock, returning 1 when the editor never arrived so the rows after it read NO-SIGNAL. Its ANR
-# dismissal was tap_text '^Wait$' and is now tapt 'Wait|Close app|OK': a dialog offering only Close app or OK is
-# dismissed where this file used to leave it on screen. THAT IS THE ONE WAY A VERDICT COULD MOVE, and if a row below
-# changes across this commit the question is whether the old verdict was the dialog and not the app - which this comment
-# cannot answer and a run can. Runtimes either side of this commit are not comparable: the clear pause and the wait bound
+# now bounded by the clock, returning 1 when the editor never arrived so the rows after it read NO-SIGNAL. THE ANR
+# DISMISSAL IS fresh()'S AND THIS FILE CARRIES NONE OF ITS OWN: an earlier note here said this file's dismissal "is now
+# tapt 'Wait|Close app|OK'", and that was already untrue of the file - it has no tap of its own - and is now untrue of the
+# library too, which dismisses by Wait with OK as the non-killing fallback and never by Close app. THAT IS THE ONE WAY A
+# VERDICT COULD MOVE, and if a row below changes across this commit the question is whether the old verdict was the dialog
+# and not the app - which this comment cannot answer and a run can. Runtimes either side of this commit are not comparable: the clear pause and the wait bound
 # both changed.
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the one cold start (kp-185)
 anr_suppress "$OUT" setup || true

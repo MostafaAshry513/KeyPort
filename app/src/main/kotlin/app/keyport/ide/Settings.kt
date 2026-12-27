@@ -359,7 +359,10 @@ data class Binding(val seq: KeySeq, val command: String, val whenCtx: String? = 
                    val surface: Boolean = false)
 
 data class Conflict(val a: Binding, val b: Binding, val kind: Kind) {
-    /** SAME = identical sequence & context; PREFIX = one sequence is a strict prefix of the other. */
+    /**
+     * SAME = one chord that two commands both claim, where at least one of them applies in the other's context.
+     * PREFIX = one sequence is a strict prefix of the other, which is the same collision one keystroke later.
+     */
     enum class Kind { SAME, PREFIX }
 }
 
@@ -367,7 +370,7 @@ class KeymapIssue(val index: Int, val message: String)
 
 class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyList()) {
 
-    /** Same-context duplicates and prefix clashes between bindings with different commands. */
+    /** Chords two commands both claim, and prefix clashes between bindings with different commands. */
     val conflicts: List<Conflict> by lazy { findConflicts(bindings) }
 
     fun forCommand(cmd: String) = bindings.filter { it.command == cmd }
@@ -431,11 +434,31 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
         val SURFACE_SCOPED: Set<String> = setOf(
             "palette.files", "palette.commands", "git.status", "view.explorerTree", "settings.open",
             "run.start", "debug.start", "debug.toggleBreakpoint", "debug.step", "debug.return",
+            // THE SEVENTEEN CHORDS THE SHELL WAS SWALLOWING. Measured on this tree: of the 69 single-chord defaults,
+            // 42 never reached the app while the terminal had the focus - 19 of them need a caret and belong on that
+            // side of the line, and 23 need none. Six of the 23 are keys a shell reads, and they stay with the shell:
+            // Ctrl+S is XOFF, which freezes terminal output - a user pressing it wants to save, not to freeze, but a
+            // shell that never sees it cannot be stopped from a chord either, and the honest thing is to leave the key
+            // where the shell put it rather than to make Ctrl+S mean two things depending on the pane; Ctrl+O is
+            // operate-and-get-next, Ctrl+N next-history, Ctrl+W kill-word, Ctrl+G abort and Ctrl+B backward-char.
+            // The other seventeen have no meaning to a shell and every one of them was a dead key in the terminal:
+            // their branches exist (each names the command's own action) and sit after the terminal takes the key, so
+            // until this set named them the chord was consumed by the PTY and the command never ran.
+            "file.saveAs", "tab.next", "tab.prev", "view.toggleWrap", "view.zoomIn", "view.zoomOut",
+            "lsp.typeDefinition", "lsp.quickfix", "file.openFolder", "palette.recent", "search.replaceInFiles",
+            "file.closeOthers", "file.saveAll", "lsp.hover", "go.outline", "remote.tree", "remote.browse",
         )
 
         val EDITOR_SCOPED: Set<String> = setOf(
             "edit.selectNext", "edit.selectLine", "edit.toggleComment", "edit.toggleBlockComment", "edit.deleteLine", "edit.duplicateLine",
             "edit.moveLineUp", "edit.moveLineDown", "edit.redo", "edit.indent", "edit.outdent", "find.replace",
+            // THE FIVE EDITS AND THE BRACKET JUMP NEED A CARET, so a pane without one keeps their chords instead of
+            // running them against a document nobody is looking at - the same rule the buffer commands below follow.
+            "edit.insertLineBelow", "edit.insertLineAbove", "edit.joinLines", "edit.duplicateSelection",
+            "edit.trimTrailing", "go.bracket",
+            // COPY LINE UP AND SELECT-ENCLOSING-BRACKETS both act on the caret, and their branches already require the
+            // editor's focus: a pane has no caret to copy a line from or a block to select, so it keeps the chord.
+            "edit.duplicateUp", "go.encloseBrackets",
             // UNDO, CUT, COPY, PASTE AND SELECT-ALL ARE BUFFER COMMANDS. They act on a caret and a selection, and a pane
             // has neither, so running them from the panel or the tree would silently edit or overwrite a document the
             // user is not looking at. The pane keeps the chord; nothing happens, which is the honest outcome.
@@ -481,7 +504,59 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
             "ctrl+shift+y" to "lsp.typeDefinition", "ctrl+." to "lsp.quickfix",
             // The problems step. A single-chord default is documented here and handled in the editor's own key
             // block, the way F2 and F12 are: the keymap layer dispatches user bindings and multi-chord sequences.
-            "alt+f8" to "problems.next", "alt+shift+f8" to "problems.prev", "ctrl+t" to "symbols.project"
+            "alt+f8" to "problems.next", "alt+shift+f8" to "problems.prev", "ctrl+t" to "symbols.project",
+            // THE TWENTY CHORDS A KEYBOARD-FIRST USER REACHES FOR, WHICH THIS TABLE DID NOT CARRY.
+            //
+            // Every one of them was already reachable twice over - a hand branch in dispatchKeyEvent answers the key and
+            // a palette entry advertises the chord - and neither the table nor a keyRan() literal said so. The table is
+            // the population the device row presses and the thing keybindings.json is layered over, so a chord missing
+            // here is a chord a user cannot discover, cannot override and cannot see removed: a shortcut only the branch
+            // knew about. Eleven of the twenty take VS Code's own chord for the same command, so a VS Code user's hands
+            // already know them. Eight are the ones where VS Code's chord was taken or never existed - Ctrl+J is the
+            // panel toggle here, so join-lines moves to Ctrl+Shift+J; Ctrl+Shift+E focuses the tree, F and G open the
+            // search and git palettes and D duplicates the line, so the five panels take Ctrl+Shift+1..5, the order the
+            // sidebar lists them in; duplicate-selection and trim-trailing-whitespace have no VS Code default at all.
+            // The twentieth, terminal.close on Ctrl+Shift+W, is VS Code's close-WINDOW chord: it keeps the key the
+            // palette has advertised for closing the terminal since that branch was written, because moving a chord
+            // users have been told about is a worse change than borrowing one for a command this app does not have.
+            //
+            // THE PHONE CONSTRAINT, because this is a phone-first editor. Each chord is a modifier plus one ordinary
+            // key: none needs a key a phone keyboard does not have, none needs three modifiers, and none is a two-stroke
+            // sequence, because a soft keyboard produces a modifier and a letter rather than a prefix mode. Shift+Alt and
+            // Ctrl+Shift are already this table's shapes (block comment, format, delete line), and the panel digits sit on
+            // the same row as the Ctrl+1/Ctrl+2 focus chords they sit beside.
+            //
+            // THE BACKSLASH IS SPELLED "backslash" AND NOT A LITERAL. KeyChord.parse resolves the alias, while the
+            // generator reads this file as text: a Kotlin "ctrl+\\" would reach tools/qa/keymap_defaults.txt with two
+            // backslashes in it and the device row would refuse a chord it cannot send.
+            "ctrl+enter" to "edit.insertLineBelow", "ctrl+shift+enter" to "edit.insertLineAbove",
+            "ctrl+shift+j" to "edit.joinLines", "shift+alt+d" to "edit.duplicateSelection",
+            "shift+alt+t" to "edit.trimTrailing",
+            "ctrl+shift+t" to "file.reopenClosed", "ctrl+shift+m" to "palette.problems",
+            "ctrl+j" to "view.togglePanel", "ctrl+backslash" to "view.split",
+            "ctrl+1" to "view.focusLeft", "ctrl+2" to "view.focusRight",
+            "ctrl+shift+1" to "view.explorerPanel", "ctrl+shift+2" to "view.searchPanel",
+            "ctrl+shift+3" to "view.gitPanel", "ctrl+shift+4" to "view.runPanel",
+            "ctrl+shift+5" to "view.devicesPanel",
+            "ctrl+shift+`" to "terminal.new", "ctrl+shift+w" to "terminal.close",
+            "shift+alt+f" to "lsp.format", "ctrl+shift+backslash" to "go.bracket",
+            // THIRTEEN CHORDS THE PALETTE ALREADY ADVERTISED AND THIS TABLE DID NOT CARRY.
+            //
+            // Every one of them is printed beside its command in the palette, so a user has been told to press it; the
+            // table is what keybindings.json is layered over and what the device row presses, so a chord missing here
+            // is a chord that cannot be discovered from the keymap, cannot be removed and cannot be overridden. Five of
+            // the thirteen (Shift+Alt+Up, Ctrl+Shift+O, Ctrl+E, Shift+F5, Ctrl+Shift+H) already log which command they
+            // ran, so for them this table row is the whole fix; the other eight (Ctrl+Alt+W, Ctrl+Alt+S, F8, Alt+H,
+            // Alt+O, Ctrl+Alt+], Alt+E, Ctrl+Shift+R) run the right command in silence, and their branches now say so.
+            //
+            // NOT ONE OF THEM IS A NEW KEY. That is the point of the group: binding a second chord to a command that
+            // already answers one would have been the mistake this list exists to avoid.
+            "shift+alt+up" to "edit.duplicateUp", "ctrl+shift+o" to "file.openFolder",
+            "ctrl+e" to "palette.recent", "shift+f5" to "run.rerun",
+            "ctrl+shift+h" to "search.replaceInFiles",
+            "ctrl+alt+w" to "file.closeOthers", "ctrl+alt+s" to "file.saveAll",
+            "f8" to "terminal.errors", "alt+h" to "lsp.hover", "alt+o" to "go.outline",
+            "ctrl+alt+]" to "go.encloseBrackets", "alt+e" to "remote.tree", "ctrl+shift+r" to "remote.browse"
         ).map { (k, c) -> Binding(KeySeq.parse(k)!!, c) }
             // Alt+D is the diff view only where the editor has focus: in the terminal Alt+D is readline kill-word,
             // and it has to reach the shell instead of opening a pane over it.
@@ -532,6 +607,19 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
             return Keymap(list, issues)
         }
 
+        /**
+         * THE ONE CONFLICT THE APPLIED TOAST NAMES, out of whatever findConflicts found.
+         *
+         * This used to be `firstOrNull { it.a.user || it.b.user }` at the call site, which asked for a user binding on
+         * one side before saying anything. That filter hid exactly the collision findConflicts was fixed to report:
+         * two shipped defaults on one chord, neither of them the user's, one of them dead. A user who never opened
+         * keybindings.json would apply their file, read "Keybindings applied", and never hear that a key they press
+         * does nothing. Fixing the function and leaving the filter is fixing a function and not its caller, so the
+         * toast now says whatever the table found.
+         */
+        fun firstConflictMessage(conflicts: List<Conflict>): String? =
+            conflicts.firstOrNull()?.let { "conflict: ${it.a.seq} and ${it.b.seq}" }
+
         fun findConflicts(bs: List<Binding>): List<Conflict> {
             val out = ArrayList<Conflict>()
             for (i in bs.indices) for (j in i + 1 until bs.size) {
@@ -539,8 +627,16 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
                 if (a.command == b.command) continue
                 val ctxClash = a.whenCtx == b.whenCtx || a.whenCtx == null || b.whenCtx == null
                 if (!ctxClash) continue
-                if (a.seq == b.seq && a.whenCtx == b.whenCtx) out.add(Conflict(a, b, Conflict.Kind.SAME))
-                else if (a.seq != b.seq) {
+                // ONE CHORD, TWO COMMANDS, IS A CONFLICT WHATEVER THE CONTEXTS - and this line used to ask for equal
+                // contexts as well, which made the worst pair invisible: a global binding and a scoped one on the same
+                // chord are both live in the scoped one's context, the global one is what every route finds first, and
+                // so the scoped command is dead everywhere while the table reads as if both work. That pair is
+                // ctxClash by the line above and was reported by neither branch below - not SAME (the contexts
+                // differ) and not PREFIX (the sequences are equal) - so nothing in the app ever said it. A scoped
+                // binding against a scoped binding in a DIFFERENT context is not a conflict: editorFocus and
+                // terminalFocus never hold at once, and ctxClash has already excluded it.
+                if (a.seq == b.seq) out.add(Conflict(a, b, Conflict.Kind.SAME))
+                else {
                     val x = a.seq.chords; val y = b.seq.chords
                     val (s, l) = if (x.size <= y.size) x to y else y to x
                     if (s.size < l.size && l.subList(0, s.size) == s) out.add(Conflict(a, b, Conflict.Kind.PREFIX))

@@ -63,24 +63,24 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - E5: NO DECLARATION
 - E6: NO DECLARATION
 - E7: NO DECLARATION
-- EF01: qa_features.sh:77
-- EF02: qa_features.sh:79
-- EF03: qa_features.sh:81
-- EF05: qa_features.sh:85
-- EF06: qa_features.sh:87
-- EF07: qa_features.sh:89
-- EF08u: qa_features.sh:92
-- EF09: qa_features.sh:186, qa_features.sh:188, qa_features.sh:190
-- EF10: qa_features.sh:195
-- EF11: qa_features.sh:197
-- EF12: qa_features.sh:200
-- EF13: qa_features.sh:202
-- EF15: qa_features.sh:206
-- EF16: qa_features.sh:216
-- EF17: qa_features.sh:218
-- EF18: qa_features.sh:220
-- EF19: qa_features.sh:223
-- EF20: qa_features.sh:225
+- EF01: qa_features.sh:78
+- EF02: qa_features.sh:80
+- EF03: qa_features.sh:82
+- EF05: qa_features.sh:86
+- EF06: qa_features.sh:88
+- EF07: qa_features.sh:90
+- EF08u: qa_features.sh:93
+- EF09: qa_features.sh:187, qa_features.sh:189, qa_features.sh:191
+- EF10: qa_features.sh:196
+- EF11: qa_features.sh:198
+- EF12: qa_features.sh:201
+- EF13: qa_features.sh:203
+- EF15: qa_features.sh:207
+- EF16: qa_features.sh:217
+- EF17: qa_features.sh:219
+- EF18: qa_features.sh:221
+- EF19: qa_features.sh:224
+- EF20: qa_features.sh:226
 - F03: run_f01_f22.sh:2429
 - F04-GOTO: caret_rows.sh:818, caret_rows.sh:820, caret_rows.sh:865, caret_rows.sh:867
 - F06-FOCUS: run_f01_f22.sh:1050
@@ -88,26 +88,26 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - F12-REMOTE-TYPE: run_f01_f22.sh:1679
 - F13-GIT-LIST: run_f01_f22.sh:1688
 - F8: NO DECLARATION
-- FOLD0: fold_rows.sh:237
-- FOLD1: fold_rows.sh:244
-- FOLD10: fold_rows.sh:298
-- FOLD11: fold_rows.sh:303
-- FOLD12-CARET: fold_rows.sh:338
-- FOLD12-DOWN: fold_rows.sh:332
-- FOLD12-FOLD: fold_rows.sh:327
-- FOLD12-MARKER: fold_rows.sh:334
-- FOLD12-UNFOLD: fold_rows.sh:329
-- FOLD13: fold_rows.sh:344
-- FOLD14: fold_rows.sh:350
-- FOLD2: fold_rows.sh:249
-- FOLD3-REPLACE: fold_rows.sh:256
-- FOLD3-TYPE: fold_rows.sh:254
-- FOLD4: fold_rows.sh:261
-- FOLD5: fold_rows.sh:268
-- FOLD6: fold_rows.sh:273
-- FOLD7: fold_rows.sh:278
-- FOLD8: fold_rows.sh:284
-- FOLD9: fold_rows.sh:289
+- FOLD0: fold_rows.sh:240
+- FOLD1: fold_rows.sh:247
+- FOLD10: fold_rows.sh:301
+- FOLD11: fold_rows.sh:306
+- FOLD12-CARET: fold_rows.sh:341
+- FOLD12-DOWN: fold_rows.sh:335
+- FOLD12-FOLD: fold_rows.sh:330
+- FOLD12-MARKER: fold_rows.sh:337
+- FOLD12-UNFOLD: fold_rows.sh:332
+- FOLD13: fold_rows.sh:347
+- FOLD14: fold_rows.sh:353
+- FOLD2: fold_rows.sh:252
+- FOLD3-REPLACE: fold_rows.sh:259
+- FOLD3-TYPE: fold_rows.sh:257
+- FOLD4: fold_rows.sh:264
+- FOLD5: fold_rows.sh:271
+- FOLD6: fold_rows.sh:276
+- FOLD7: fold_rows.sh:281
+- FOLD8: fold_rows.sh:287
+- FOLD9: fold_rows.sh:292
 - GT1: qa_touch.sh:805, qa_touch.sh:807, qa_touch.sh:809, qa_touch.sh:811
 - GT3: qa_touch.sh:843
 - GT4: qa_touch.sh:848, qa_touch.sh:850
@@ -120,8 +120,8 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - HF2: qa_touch.sh:896
 - HF3: qa_touch.sh:898
 - IM-OVERLAY: ime_overlay_rows.sh:86, ime_overlay_rows.sh:90, ime_overlay_rows.sh:91, ime_overlay_rows.sh:118, ime_overlay_rows.sh:125, ime_overlay_rows.sh:128, ime_overlay_rows.sh:135
-- L3: landscape_rows.sh:364
-- L4: landscape_rows.sh:404
+- L3: landscape_rows.sh:374
+- L4: landscape_rows.sh:414
 - L6: landscape_rows.sh:248, landscape_rows.sh:253, landscape_rows.sh:258, landscape_rows.sh:276
 - MD-COPY-HTML: md_link_rows.sh:175, md_link_rows.sh:178
 - MD-EXPORT-HTML: md_link_rows.sh:230, md_link_rows.sh:233
@@ -131,10 +131,10 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - MD-RENAME-HEADING: md_link_rows.sh:203, md_link_rows.sh:206
 - MULTI-BACKSPACE-CLUSTER: arabic_ime_rows.sh:520, arabic_ime_rows.sh:522, arabic_ime_rows.sh:526
 - MULTI-RTL-CONTINUATION: arabic_ime_rows.sh:488
-- PY-FORMAT-ON-SAVE: python_lsp_rows.sh:741, python_lsp_rows.sh:745
-- PY-INSERT-DOCSTRING: python_lsp_rows.sh:706, python_lsp_rows.sh:709, python_lsp_rows.sh:712
-- PY-ORGANIZE-IMPORTS: python_lsp_rows.sh:687, python_lsp_rows.sh:690, python_lsp_rows.sh:693
-- PY-RUN-NEAREST-TEST: python_lsp_rows.sh:722, python_lsp_rows.sh:725, python_lsp_rows.sh:728
+- PY-FORMAT-ON-SAVE: python_lsp_rows.sh:742, python_lsp_rows.sh:746
+- PY-INSERT-DOCSTRING: python_lsp_rows.sh:707, python_lsp_rows.sh:710, python_lsp_rows.sh:713
+- PY-ORGANIZE-IMPORTS: python_lsp_rows.sh:688, python_lsp_rows.sh:691, python_lsp_rows.sh:694
+- PY-RUN-NEAREST-TEST: python_lsp_rows.sh:723, python_lsp_rows.sh:726, python_lsp_rows.sh:729
 - R01-SAF-12MB: run_f01_f22.sh:1624
 - R01-SAF-12MB-TEXT: run_f01_f22.sh:1630, run_f01_f22.sh:1632
 - R01-SAF-2MB: run_f01_f22.sh:1602
@@ -149,7 +149,7 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - R04: run_f01_f22.sh:1690
 - R05-CLOSE: run_f01_f22.sh:1248
 - R05-SWITCH: run_f01_f22.sh:1244
-- R06-FOCUS: r06_focus_rows.sh:174, r06_focus_rows.sh:177
+- R06-FOCUS: r06_focus_rows.sh:175, r06_focus_rows.sh:178
 - R06-SPLIT-MIRROR: caret_rows.sh:955, caret_rows.sh:957, caret_rows.sh:959, caret_rows.sh:961, caret_rows.sh:963, caret_rows.sh:965, caret_rows.sh:967, caret_rows.sh:969
 - R06-TERMINAL: caret_rows.sh:1157, caret_rows.sh:1172, caret_rows.sh:1174, caret_rows.sh:1176, caret_rows.sh:1182
 - R06-TYPE-LEFT: caret_rows.sh:1317, caret_rows.sh:1319, caret_rows.sh:1321, caret_rows.sh:1323

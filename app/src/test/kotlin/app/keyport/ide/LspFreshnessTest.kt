@@ -11,6 +11,10 @@ import org.junit.Test
  * The server states the version its diagnostics are about; this app counts its own on every sync. Nothing compared them,
  * so a list about the text before the last edit looked exactly like a list about the text on screen. LspFreshness is the
  * comparison and the sentence the chrome shows, held here without a device and without a server.
+ *
+ * THE SECOND WAY TO BE BEHIND IS A SYNC THAT THREW, and it is the one a comparison of versions cannot see: no push arrives
+ * at all, so the version the server last published still looks level with the one that was sent. barBehind takes both
+ * facts for that reason, and the cases below pin them apart so a later reader cannot fold the label back to one.
  */
 class LspFreshnessTest {
 
@@ -55,5 +59,23 @@ class LspFreshnessTest {
         book.note("file:///a.py", 9)
         book.note("file:///a.py", null)
         assertFalse("a push that states no version is not a push about version 9", book.behind("file:///a.py", 11))
+    }
+
+    @Test fun aSyncThatThrewIsBehindWithTheVersionsLevel() {
+        // THE CASE THE VERSION COMPARISON CANNOT SEE: nothing was published, so published and sent are level, and the copy
+        // the server holds is still older than the buffer. Before barBehind this bar read "3 problems" as if it were
+        // current, which is the whole item this came from.
+        assertTrue("a stale server copy is behind on its own", LspFreshness.barBehind(publishedBehind = false, serverStale = true))
+    }
+
+    @Test fun eitherCauseAloneSaysBehind() {
+        assertTrue("a push that stated an older version", LspFreshness.barBehind(publishedBehind = true, serverStale = false))
+        assertTrue("both at once are still one sentence", LspFreshness.barBehind(publishedBehind = true, serverStale = true))
+    }
+
+    @Test fun neitherCauseIsQuiet() {
+        // A level version and a server that is level are not two warnings: they are no warning, and a rule that reds here
+        // would put "server behind" on every file that is fine.
+        assertFalse("nothing is behind", LspFreshness.barBehind(publishedBehind = false, serverStale = false))
     }
 }

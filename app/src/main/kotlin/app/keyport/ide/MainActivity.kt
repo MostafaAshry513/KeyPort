@@ -434,6 +434,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      *  outlives the document it came from; a key that stepped the caret by it would jump in a file it says
      *  nothing about. */
     private var problemsDoc: Doc? = null
+    /** The problems that may be drawn for [doc]: the list is about the document it came from, or there is nothing to say. */
+    private fun problemsFor(doc: Doc?): List<Diag> = ProblemCount.forDoc(problems, problemsDoc, doc)
     private val git by lazy { GitRemote { remoteFs.exec(it) } }
     private var hoverText by mutableStateOf("")
     private var sigText by mutableStateOf("")
@@ -520,94 +522,133 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var palRows by mutableStateOf<List<PRow>>(emptyList())
     private var palInfo by mutableStateOf("")
     private var searchedQuery = ""
-    private class Cmd(val name: String, val keys: String, val run: () -> Unit)
+    private class Cmd(val name: String, val id: String? = null, val keys: String = "", val run: () -> Unit)
+
+    /**
+     * THE CHORD A PALETTE ROW SHOWS, READ FROM THE LOADED KEYMAP WHEN THE ROW IS DRAWN.
+     *
+     * Two decisions are in this function and both are the point of it:
+     *
+     * A COMMAND WITH NO ID SHOWS NOTHING. Sixty-seven palette entries are labels and lambdas with no command id at
+     * all, so nothing in the table can vouch for the chord they used to print. A blank cell is a gap a reader can see;
+     * the old literal was a chord nothing had verified, which is how the palette came to advertise a chord the table
+     * did not carry. The count of null ids is ratcheted by tools/qa/palette_ids_check.py, so the blank cells can only
+     * get rarer.
+     *
+     * IT READS THE LOADED KEYMAP, NOT Keymap.DEFAULTS. A user who rebinds a command in keybindings.json, or removes a
+     * default with "-id", would still be shown the shipped chord by DEFAULTS - the same lie in a new place. What the
+     * row must promise is the chord that will actually run.
+     */
+    private fun chordSuffix(id: String?): String {
+        val label = chordLabel(id)
+        return if (label.isEmpty()) "" else "    " + label
+    }
+
+    /** Every chord the table holds for [id], as a reader writes it: "Ctrl+K Ctrl+T" for a sequence, "A, B" for two. */
+    private fun chordLabel(id: String?): String {
+        if (id == null) return ""
+        return keymap.bindings.filter { it.command == id }.map { it.seq.toString() }.distinct()
+            .joinToString(", ") { seq -> seq.split(' ').joinToString(" ") { prettyChord(it) } }
+    }
+
+    /** "ctrl+shift+p" -> "Ctrl+Shift+P". A two-chord sequence keeps its space, the way VS Code writes it. */
+    private fun prettyChord(chord: String): String = chord.split('+').joinToString("+") { p ->
+        when (p) {
+            "ctrl" -> "Ctrl"; "shift" -> "Shift"; "alt" -> "Alt"; "meta" -> "Meta"
+            "enter" -> "Enter"; "tab" -> "Tab"; "escape" -> "Esc"; "space" -> "Space"; "backslash" -> "\\"
+            "plus" -> "="; "pageup" -> "PgUp"; "pagedown" -> "PgDn"
+            "up" -> "Up"; "down" -> "Down"; "left" -> "Left"; "right" -> "Right"
+            "home" -> "Home"; "end" -> "End"; "delete" -> "Del"; "insert" -> "Ins"
+            else -> if (p.length == 1) p.uppercase() else p.replaceFirstChar { it.uppercase() }
+        }
+    }
     private val commands: List<Cmd> by lazy { listOf(
-        Cmd("File: Save", "Ctrl+S") { save(false) },
-        Cmd("File: Save As", "Ctrl+Shift+S") { save(true) },
-        Cmd("File: Open File", "Ctrl+O") { launchFilePicker() },
-        Cmd("File: Open Folder", "Ctrl+Shift+O") { launchFolderPicker(null) },
+        Cmd("File: Save", id = "file.save") { save(false) },
+        Cmd("File: Save As", id = "file.saveAs") { save(true) },
+        Cmd("File: Open File", id = "file.open") { launchFilePicker() },
+        Cmd("File: Open Folder", id = "file.openFolder") { launchFolderPicker(null) },
         // KEYBOARD SWITCHING INSIDE THE GRANTED FOLDER. The system picker's folder list cannot be entered by keys
         // (measured), but a subfolder of a tree the user already granted needs no picker at all: every URI is built
         // "using tree", so this only moves the workspace's root docId and takes no new permission.
-        Cmd("File: Open Subfolder", "") { subfolderPicker() },
+        Cmd("File: Open Subfolder", keys = "") { subfolderPicker() },
         // THE SYSTEM PICKER'S FOLDER LIST CANNOT BE ENTERED BY KEYS. Measured on the emulator at 2400x1080/density 420:
         // TAB, DPAD_DOWN and DPAD_RIGHT, 24 presses each from three freshly opened pickers, never put focus on a folder
         // tile, while a control proved the keys do reach that window (Enter on the button the picker itself reported as
         // focused opened its New folder dialog). Opening the picker AT the folder leaves only its own USE THIS FOLDER
         // button to reach, which is the kind of control the keys did reach - so a path typed here gives a keyboard-only
         // open without changing the SAF grant the project already uses.
-        Cmd("File: Open Folder at Path", "") { openFolderAtPathPrompt() },
-        Cmd("File: New File", "Ctrl+N") { newDoc() },
-        Cmd("File: Close File", "Ctrl+W") { closeActive() },
-        Cmd("File: Close Other Tabs", "Ctrl+Alt+W") { closeTabs(true) },
-        Cmd("File: Close All Tabs", "") { closeTabs(false) },
-        Cmd("File: Reopen Closed File", "Ctrl+Shift+T") { reopenClosed() },
-        Cmd("File: Revert File to Saved", "") { revertActive() },
-        Cmd("File: Save All", "Ctrl+Alt+S") { saveAll() },
-        Cmd("View: Toggle Sidebar", "Ctrl+B") { toggleSidebar() },
-        Cmd("View: Explorer Panel", "") { showSidePanel(SidePanel.EXPLORER) },
-        Cmd("View: Explorer Tree", "Ctrl+Shift+E") { focusTree() },
-        Cmd("View: Search Panel", "") { showSidePanel(SidePanel.SEARCH) },
-        Cmd("View: Git Panel", "") { showSidePanel(SidePanel.GIT) },
-        Cmd("View: Run Panel", "") { showSidePanel(SidePanel.RUN) },
-        Cmd("View: Devices Panel", "") { showSidePanel(SidePanel.DEVICES) },
-        Cmd("View: Toggle Terminal", "Ctrl+`") { toggleTerminal() },
-        Cmd("View: Show / Hide Terminal Panel", "Ctrl+J") { togglePanel() },
-        Cmd("View: Cycle Color Theme", "Ctrl+Alt+T") { cycleTheme() },
-        Cmd("Go: Quick Open File", "Ctrl+P") { openPalette(PalMode.FILES) },
-        Cmd("Go: Recent Files", "Ctrl+E") { showRecentFiles() },
-        Cmd("Go: Command Palette", "Ctrl+Shift+P") { openPalette(PalMode.COMMANDS) },
-        Cmd("Go: Next Tab", "Ctrl+Tab") { switchBy(1) },
-        Cmd("Go: Previous Tab", "Ctrl+Shift+Tab") { switchBy(-1) },
-        Cmd("Remote: Join as Guest", "") { startActivity(Intent(this, LinkTerminalActivity::class.java)) },
-        Cmd("Remote: Server Folder in Sidebar (toggle)", "Alt+E") { toggleRemoteTree() },
-        Cmd("Terminal: New Terminal", "Ctrl+Shift+`") { newTerminal() },
-        Cmd("View: Split Editor / Close Split", "Ctrl+\\") { toggleSplit() },
-        Cmd("View: Focus Left Pane", "Ctrl+1") { focusPane(false) },
-        Cmd("View: Focus Right Pane", "Ctrl+2") { focusPane(true) },
-        Cmd("View: Open Menu Bar", "F10") { openMenuBar() },
-        Cmd("View: Focus Next Part", "F6") { focusNextPart(1) },
-        Cmd("View: Focus Previous Part", "Shift+F6") { focusNextPart(-1) },
-        Cmd("Terminal: Close Terminal", "Ctrl+Shift+W") { closeTerminal() },
-        Cmd("Go: Recent Folders", "") { showRecentFolders() },
-        Cmd("Go: Go to Line", "Ctrl+G") { gotoText = ""; focus = Focus.GOTO },
-        Cmd("Remote: Browse Server Files (SFTP)", "Ctrl+Shift+R") { openPalette(PalMode.REMOTE) },
-        Cmd("Remote: Quick Open File", "Alt+P") { openPalette(PalMode.RFILES) },
-        Cmd("Remote: Search in Files (grep)", "Alt+G") { openPalette(PalMode.RGREP) },
-        Cmd("Remote: Disconnect SFTP", "") { remoteFs.close(); toast("SFTP closed") },
-        Cmd("Remote: Pair Devices (room code)", "") { toggleLinkPairing() },
-        Cmd("Remote: Linked Devices (view / access / kick)", "") { showLinkedDevices() },
-        Cmd("Remote: Link Self-Test", "") { linkSelfTest() },
-        Cmd("File: Toggle Auto Save (on focus loss)", "") { setAutoSaveMode(if (autosave) AutosaveMode.OFF else AutosaveMode.ON_FOCUS_CHANGE) },
+        Cmd("File: Open Folder at Path", keys = "") { openFolderAtPathPrompt() },
+        Cmd("File: New File", id = "file.new") { newDoc() },
+        Cmd("File: Close File", id = "tab.close") { closeActive() },
+        Cmd("File: Close Other Tabs", id = "file.closeOthers") { closeTabs(true) },
+        Cmd("File: Close All Tabs", id = "file.closeAll") { closeTabs(false) },
+        Cmd("File: Reopen Closed File", id = "file.reopenClosed") { reopenClosed() },
+        Cmd("File: Revert File to Saved", id = "file.revert") { revertActive() },
+        Cmd("File: Save All", id = "file.saveAll") { saveAll() },
+        Cmd("View: Toggle Sidebar", id = "view.toggleSidebar") { toggleSidebar() },
+        Cmd("View: Explorer Panel", id = "view.explorerPanel") { showSidePanel(SidePanel.EXPLORER) },
+        Cmd("View: Explorer Tree", id = "view.explorerTree") { focusTree() },
+        Cmd("View: Search Panel", id = "view.searchPanel") { showSidePanel(SidePanel.SEARCH) },
+        Cmd("View: Git Panel", id = "view.gitPanel") { showSidePanel(SidePanel.GIT) },
+        Cmd("View: Run Panel", id = "view.runPanel") { showSidePanel(SidePanel.RUN) },
+        Cmd("View: Devices Panel", id = "view.devicesPanel") { showSidePanel(SidePanel.DEVICES) },
+        Cmd("View: Toggle Terminal", id = "view.toggleTerminal") { toggleTerminal() },
+        Cmd("View: Show / Hide Terminal Panel", id = "view.togglePanel") { togglePanel() },
+        Cmd("View: Cycle Color Theme", id = "view.cycleTheme") { cycleTheme() },
+        Cmd("Go: Quick Open File", id = "palette.files") { openPalette(PalMode.FILES) },
+        Cmd("Go: Recent Files", id = "palette.recent") { showRecentFiles() },
+        Cmd("Go: Command Palette", id = "palette.commands") { openPalette(PalMode.COMMANDS) },
+        Cmd("Go: Next Tab", id = "tab.next") { switchBy(1) },
+        Cmd("Go: Previous Tab", id = "tab.prev") { switchBy(-1) },
+        Cmd("Remote: Join as Guest", keys = "") { startActivity(Intent(this, LinkTerminalActivity::class.java)) },
+        Cmd("Remote: Server Folder in Sidebar (toggle)", id = "remote.tree") { toggleRemoteTree() },
+        Cmd("Terminal: New Terminal", keys = "Ctrl+Shift+`") { newTerminal() },
+        Cmd("View: Split Editor / Close Split", id = "view.split") { toggleSplit() },
+        Cmd("View: Focus Left Pane", id = "view.focusLeft") { focusPane(false) },
+        Cmd("View: Focus Right Pane", id = "view.focusRight") { focusPane(true) },
+        Cmd("View: Open Menu Bar", id = "view.menuBar") { openMenuBar() },
+        Cmd("View: Focus Next Part", id = "view.nextPart") { focusNextPart(1) },
+        Cmd("View: Focus Previous Part", id = "view.prevPart") { focusNextPart(-1) },
+        Cmd("Terminal: Close Terminal", id = "terminal.close") { closeTerminal() },
+        Cmd("Go: Recent Folders", keys = "") { showRecentFolders() },
+        Cmd("Go: Go to Line", id = "goto.line") { gotoText = ""; focus = Focus.GOTO },
+        Cmd("Remote: Browse Server Files (SFTP)", id = "remote.browse") { openPalette(PalMode.REMOTE) },
+        Cmd("Remote: Quick Open File", keys = "Alt+P") { openPalette(PalMode.RFILES) },
+        Cmd("Remote: Search in Files (grep)", keys = "Alt+G") { openPalette(PalMode.RGREP) },
+        Cmd("Remote: Disconnect SFTP", keys = "") { remoteFs.close(); toast("SFTP closed") },
+        Cmd("Remote: Pair Devices (room code)", keys = "") { toggleLinkPairing() },
+        Cmd("Remote: Linked Devices (view / access / kick)", keys = "") { showLinkedDevices() },
+        Cmd("Remote: Link Self-Test", keys = "") { linkSelfTest() },
+        Cmd("File: Toggle Auto Save (on focus loss)", keys = "") { setAutoSaveMode(if (autosave) AutosaveMode.OFF else AutosaveMode.ON_FOCUS_CHANGE) },
         // THE SECOND ENTRY POINT IS A SEPARATE COMMAND ON PURPOSE: the one above is the toggle the QA row EF18 drives and
         // reads settings.json's onFocusChange from, so it keeps meaning what it meant. This one turns the delay on and
         // off, and the palette is how a phone reaches it without a keyboard.
-        Cmd("File: Toggle Auto Save (after a delay)", "") { setAutoSaveMode(if (autosaveMode == AutosaveMode.AFTER_DELAY) AutosaveMode.OFF else AutosaveMode.AFTER_DELAY) },
-        Cmd("File: Toggle Auto Save on the Server (SFTP)", "") { toggleAutoSaveRemote() },
+        Cmd("File: Toggle Auto Save (after a delay)", keys = "") { setAutoSaveMode(if (autosaveMode == AutosaveMode.AFTER_DELAY) AutosaveMode.OFF else AutosaveMode.AFTER_DELAY) },
+        Cmd("File: Toggle Auto Save on the Server (SFTP)", keys = "") { toggleAutoSaveRemote() },
         // FORMAT ON SAVE IS THE LAST MANUAL STEP IN THE EDIT-SAVE LOOP once autosave is on. Off by default, and the
         // status line says when a save went out unformatted, so a reader is never left believing black ran.
-        Cmd("File: Toggle Format on Save (Python)", "") { toggleFormatOnSave() },
-        Cmd("Python: Hover Docs at Cursor (pylsp)", "Alt+H") { hoverAtCursor() },
-        Cmd("Markdown: Preview", "Ctrl+Shift+V") { showPreview() },
+        Cmd("File: Toggle Format on Save (Python)", keys = "") { toggleFormatOnSave() },
+        Cmd("Python: Hover Docs at Cursor (pylsp)", id = "lsp.hover") { hoverAtCursor() },
+        Cmd("Markdown: Preview", id = "markdown.preview") { showPreview() },
         // THE PREVIEW DRAWS TO A CANVAS, SO THE DOCUMENT COULD NOT LEAVE THE PHONE except as raw markdown. This is the
         // export: one standalone HTML file from the same parse, with what it could not carry over said out loud.
-        Cmd("Markdown: Copy HTML", "") { copyMarkdownHtml() },
-        Cmd("Markdown: Export HTML...", "") { exportMarkdownHtml() },
+        Cmd("Markdown: Copy HTML", keys = "") { copyMarkdownHtml() },
+        Cmd("Markdown: Export HTML...", keys = "") { exportMarkdownHtml() },
         // A CONTENTS LIST IS THE CHORE EVERY LONG README HAS: every heading copied, every anchor spelled the way the
         // preview spells it. MdToc builds it from the preview's own slug function and updates its own block.
-        Cmd("Markdown: Insert Table of Contents", "") { insertToc() },
+        Cmd("Markdown: Insert Table of Contents", keys = "") { insertToc() },
         // THE OTHER HALF OF A CONTENTS LIST: renaming a heading breaks every link that named it, and this renames and
         // rewrites those fragments in one edit - see MdHeadingRename for what it refuses and why.
-        Cmd("Markdown: Rename Heading...", "") { renameHeading() },
+        Cmd("Markdown: Rename Heading...", keys = "") { renameHeading() },
         // THE LOOP THE OTHER TWO OPEN: the contents writer and the heading renamer both write `](#anchor)` fragments, and
         // nothing checked that they resolve. This reads the document the way a tap does and names the dead ones by line.
-        Cmd("Markdown: Check Links", "") { checkMarkdownLinks() },
-        Cmd("Python: Go to Definition", "F12") { lspDefinition() },
-        Cmd("Python: Go to Type Definition", "Ctrl+Shift+Y") { lspTypeDefinition() },
-        Cmd("Python: Find References", "Shift+F12") { lspReferences() },
-        Cmd("Terminal: Next", "Ctrl+PgDn") { switchTerminal(1) },
-        Cmd("Terminal: Previous", "Ctrl+PgUp") { switchTerminal(-1) },
-        Cmd("View: Terminal Full Screen", "") {
+        Cmd("Markdown: Check Links", keys = "") { checkMarkdownLinks() },
+        Cmd("Python: Go to Definition", id = "lsp.gotoDefinition") { lspDefinition() },
+        Cmd("Python: Go to Type Definition", id = "lsp.typeDefinition") { lspTypeDefinition() },
+        Cmd("Python: Find References", id = "lsp.references") { lspReferences() },
+        Cmd("Terminal: Next", keys = "Ctrl+PgDn") { switchTerminal(1) },
+        Cmd("Terminal: Previous", keys = "Ctrl+PgUp") { switchTerminal(-1) },
+        Cmd("View: Terminal Full Screen", keys = "") {
             termFull = !termFull
             android.util.Log.i("KeyPort", "term.band full=$termFull")
             say("term.band", if (termFull) "Terminal takes the whole column" else "Terminal shares the column again")
@@ -616,139 +657,142 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // and the dispatcher answers it with View: Problems, so the copy-mode entry advertised a chord that could never
         // reach it. Problems keeps the chord it actually runs and copy mode moves to Ctrl+Alt+M, which neither table
         // assigns: giving the lying entry a true chord is the fix, taking a working binding away is not.
-        Cmd("Terminal: Copy mode", "Ctrl+Alt+M") { term?.let { it.startCopyMode(); termOpen = true; goFocus(Focus.TERMINAL) } },
-        Cmd("Terminal: Show SSH Public Key", "") { if (term == null) newTerminal(); term?.let { it.showSshKey(); termOpen = true; goFocus(Focus.TERMINAL) } },
-        Cmd("Terminal: SSH connect", "") { promptInput("ssh user@host[:port]") { t -> if (term == null) newTerminal(); term?.let { it.sshConnect(t.trim().removePrefix("ssh ").trim()); termOpen = true; goFocus(Focus.TERMINAL) } } },
-        Cmd("Terminal: Local shell (new tab)", "") { newTerminal() },
-        Cmd("Python: Rename Symbol", "F2") { lspRename() },
-        Cmd("Python: Quick Fix", "Ctrl+.") { lspQuickFix() },
-        Cmd("Python: Format Document", "Alt+Shift+F") { lspFormat() },
+        Cmd("Terminal: Copy mode", keys = "Ctrl+Alt+M") { term?.let { it.startCopyMode(); termOpen = true; goFocus(Focus.TERMINAL) } },
+        Cmd("Terminal: Show SSH Public Key", keys = "") { if (term == null) newTerminal(); term?.let { it.showSshKey(); termOpen = true; goFocus(Focus.TERMINAL) } },
+        Cmd("Terminal: SSH connect", keys = "") { promptInput("ssh user@host[:port]") { t -> if (term == null) newTerminal(); term?.let { it.sshConnect(t.trim().removePrefix("ssh ").trim()); termOpen = true; goFocus(Focus.TERMINAL) } } },
+        Cmd("Terminal: Local shell (new tab)", keys = "") { newTerminal() },
+        Cmd("Python: Rename Symbol", id = "lsp.rename") { lspRename() },
+        Cmd("Python: Quick Fix", id = "lsp.quickfix") { lspQuickFix() },
+        Cmd("Python: Format Document", id = "lsp.format") { lspFormat() },
         // THE ONE PYTHON REFACTOR THAT NEEDS NO LANGUAGE SERVER: black does not order imports, so the block at the
         // top of the file was reordered by hand or left unsorted. Pure text, refused rather than guessed - see
         // PythonImports.
-        Cmd("Python: Organize Imports", "") { organizeImports() },
+        Cmd("Python: Organize Imports", keys = "") { organizeImports() },
         // RUNNING ONE TEST IS A DAILY LOOP AND THE APP COULD ONLY RUN THE FILE. The id form and its refusals live in
         // PyTestTarget; this command only decides where the file is and hands the terminal the command.
-        Cmd("Python: Run Nearest Test", "") { runNearestTest() },
+        Cmd("Python: Run Nearest Test", keys = "") { runNearestTest() },
         // THE DOCSTRING SKELETON, FROM THE SIGNATURE. Six lines of indentation and parameter names typed by thumb is the
         // expensive part of documenting on a phone; PyDocstring writes them and refuses when it cannot read the def.
-        Cmd("Python: Insert Docstring", "") { insertDocstring() },
-        Cmd("Settings: Open Settings", "") { showSettingsUi = true },
+        Cmd("Python: Insert Docstring", keys = "") { insertDocstring() },
+        Cmd("Settings: Open Settings", id = "settings.ui") { showSettingsUi = true },
         Cmd(AllFilesAccess.PALETTE_LABEL, "") { maybeAskAllFiles(true) },
-        Cmd("Settings: Show Welcome on launch (toggle)", "") { changeSettings { it.copy(showWelcome = !it.showWelcome) }; toast("Welcome on launch: " + (if (showWelcomeOn) "on" else "off")) },
-        Cmd("File: Show Welcome", "") { showWelcomeTab() },
-        Cmd("Preferences: Open Settings (JSON)", "Ctrl+,") { openSettings() },
-        Cmd("Preferences: Open Keyboard Shortcuts (JSON)", "Ctrl+K Ctrl+S") { openKeybindings() },
-        Cmd("Preferences: Keyboard Shortcut Command Ids", "") { showKeyList() },
-        Cmd("Edit: Add Cursor Below", "Ctrl+Alt+Down") { (editor as? KpEditor)?.addCaretLine(true) },
-        Cmd("Edit: Add Cursor Above", "Ctrl+Alt+Up") { (editor as? KpEditor)?.addCaretLine(false) },
-        Cmd("Go: Jump to Matching Bracket", "Ctrl+Shift+\\") { jumpBracket() },
-        Cmd("Edit: Select Enclosing Brackets (repeat to grow)", "Ctrl+Alt+]") { selectEnclosingBrackets() },
-        Cmd("Edit: Toggle Auto-Close Brackets", "") { toggleAutoBrackets() },
-        Cmd("Go: Outline (symbols)", "Alt+O") { outline() },
-        Cmd("Edit: Line Endings -> LF", "") { setEol(LineEnding.LF) },
-        Cmd("Edit: Line Endings -> CRLF", "") { setEol(LineEnding.CRLF) },
-        Cmd("File: Reopen with Encoding UTF-8", "") { reopenAs("UTF-8") },
-        Cmd("File: Reopen with Encoding Windows-1252", "") { reopenAs("windows-1252") },
-        Cmd("View: Problems", "Ctrl+Shift+M") { openPalette(PalMode.PROBLEMS) },
-        Cmd("Go: Next Problem", "Alt+F8") { problemStep(true) },
-        Cmd("Go: Previous Problem", "Alt+Shift+F8") { problemStep(false) },
-        Cmd("Go: Symbol in Project", "Ctrl+T") { openPalette(PalMode.SYMBOLS) },
-        Cmd("Git: Status / Changes", "Ctrl+Shift+G") { openPalette(PalMode.GIT) },
-        Cmd("Git: Commit All Tracked", "") { promptInput("Commit message") { m -> gitRun("Commit") { git.commit(remoteFs.cwd, m) } } },
+        Cmd("Settings: Show Welcome on launch (toggle)", keys = "") { changeSettings { it.copy(showWelcome = !it.showWelcome) }; toast("Welcome on launch: " + (if (showWelcomeOn) "on" else "off")) },
+        Cmd("File: Show Welcome", keys = "") { showWelcomeTab() },
+        Cmd("Preferences: Open Settings (JSON)", id = "settings.open") { openSettings() },
+        Cmd("Preferences: Open Keyboard Shortcuts (JSON)", id = "settings.keybindings") { openKeybindings() },
+        Cmd("Preferences: Keyboard Shortcut Command Ids", id = "settings.defaultKeybindings") { showKeyList() },
+        Cmd("Edit: Add Cursor Below", id = "edit.addCursorBelow") { (editor as? KpEditor)?.addCaretLine(true) },
+        Cmd("Edit: Add Cursor Above", id = "edit.addCursorAbove") { (editor as? KpEditor)?.addCaretLine(false) },
+        Cmd("Go: Jump to Matching Bracket", id = "go.bracket") { jumpBracket() },
+        Cmd("Edit: Select Enclosing Brackets (repeat to grow)", id = "go.encloseBrackets") { selectEnclosingBrackets() },
+        Cmd("Edit: Toggle Auto-Close Brackets", keys = "") { toggleAutoBrackets() },
+        Cmd("Go: Outline (symbols)", id = "go.outline") { outline() },
+        Cmd("Edit: Line Endings -> LF", keys = "") { setEol(LineEnding.LF) },
+        Cmd("Edit: Line Endings -> CRLF", keys = "") { setEol(LineEnding.CRLF) },
+        Cmd("File: Reopen with Encoding UTF-8", keys = "") { reopenAs("UTF-8") },
+        Cmd("File: Reopen with Encoding Windows-1252", keys = "") { reopenAs("windows-1252") },
+        Cmd("View: Problems", id = "palette.problems") { openPalette(PalMode.PROBLEMS) },
+        Cmd("Go: Next Problem", id = "problems.next") { problemStep(true) },
+        Cmd("Go: Previous Problem", id = "problems.prev") { problemStep(false) },
+        Cmd("Go: Symbol in Project", id = "symbols.project") { openPalette(PalMode.SYMBOLS) },
+        Cmd("Git: Status / Changes", id = "git.status") { openPalette(PalMode.GIT) },
+        Cmd("Git: Commit All Tracked", keys = "") { promptInput("Commit message") { m -> gitRun("Commit") { git.commit(remoteFs.cwd, m) } } },
         // Fetch before pull: it is the read that tells you whether a pull is what you want, and it touches neither the
         // working tree nor the branch.
-        Cmd("Git: Fetch", "") { gitRun("Fetch") { git.fetch(remoteFs.cwd) } },
-        Cmd("Git: Pull", "") { gitRun("Pull") { remoteFs.exec("git -C ${shq(remoteFs.cwd)} pull 2>&1") } },
-        Cmd("Git: Push", "") { gitRun("Push") { remoteFs.exec("git -C ${shq(remoteFs.cwd)} push 2>&1") } },
-        Cmd("Git: Log", "") { gitRun("Log") { git.log(remoteFs.cwd, 30).joinToString("\n") { "${it.hash.take(8)} ${it.date} ${it.author}: ${it.subject}" } } },
-        Cmd("Git: Diff Current File", "") { docs.getOrNull(active)?.remote?.let { r -> gitRun("Diff") { git.diffFile(remoteFs.cwd, r) } } },
-        Cmd("Git: Diff View (working tree vs HEAD)", "Alt+D") { openDiffView() },
-        Cmd("Git: Commit Staged", "") { promptInput("Commit message (staged)") { m -> gitRun("Commit staged") { git.commitStaged(remoteFs.cwd, m) } } },
+        Cmd("Git: Fetch", keys = "") { gitRun("Fetch") { git.fetch(remoteFs.cwd) } },
+        Cmd("Git: Pull", keys = "") { gitRun("Pull") { remoteFs.exec("git -C ${shq(remoteFs.cwd)} pull 2>&1") } },
+        Cmd("Git: Push", keys = "") { gitRun("Push") { remoteFs.exec("git -C ${shq(remoteFs.cwd)} push 2>&1") } },
+        Cmd("Git: Log", keys = "") { gitRun("Log") { git.log(remoteFs.cwd, 30).joinToString("\n") { "${it.hash.take(8)} ${it.date} ${it.author}: ${it.subject}" } } },
+        Cmd("Git: Diff Current File", keys = "") { docs.getOrNull(active)?.remote?.let { r -> gitRun("Diff") { git.diffFile(remoteFs.cwd, r) } } },
+        Cmd("Git: Diff View (working tree vs HEAD)", id = "git.diff") { openDiffView() },
+        Cmd("Git: Commit Staged", keys = "") { promptInput("Commit message (staged)") { m -> gitRun("Commit staged") { git.commitStaged(remoteFs.cwd, m) } } },
         // Amend rewrites HEAD. On a branch whose commits are already on the server that rewrite needs a force push, and a
         // plain push is refused afterwards - so the document this opens is titled with that consequence instead of
         // leaving the user to discover it at the next push. The title is the surface because the body is an editor
         // buffer that nothing but a human reads.
-        Cmd("Git: Amend Last Commit...", "") { promptInput("Amend message") { m -> amendLast(m) } },
-        Cmd("Git: Switch Branch...", "") { gitBranches() },
-        Cmd("Git: New Branch...", "") { promptInput("New branch name") { n -> gitRun("New branch") { git.createBranch(remoteFs.cwd, n) } } },
+        Cmd("Git: Amend Last Commit...", keys = "") { promptInput("Amend message") { m -> amendLast(m) } },
+        Cmd("Git: Switch Branch...", keys = "") { gitBranches() },
+        Cmd("Git: New Branch...", keys = "") { promptInput("New branch name") { n -> gitRun("New branch") { git.createBranch(remoteFs.cwd, n) } } },
         // Deleting is the one branch command that was missing, and it is the one a user needs after creating a branch by
         // mistake. `-d` first: git refuses a branch whose commits are not merged, so the refusal is shown with the
         // commits it would have left behind, and a second run of the same command deletes it with `-D`.
-        Cmd("Git: Delete Branch...", "") { gitDeleteBranch() },
+        Cmd("Git: Delete Branch...", keys = "") { gitDeleteBranch() },
         // Undo is the counterpart of amend: amend rewrites the message, this takes the commit back and keeps its content.
         // --soft only, and the document says which of the two happened.
-        Cmd("Git: Undo Last Commit (keep changes)", "") { undoLastCommitRun() },
-        Cmd("Git: Stash Changes", "") { gitRun("Stash") { git.stashPush(remoteFs.cwd) } },
-        Cmd("Git: Stash Pop", "") { gitRun("Stash pop") { git.stashPop(remoteFs.cwd) } },
+        Cmd("Git: Undo Last Commit (keep changes)", keys = "") { undoLastCommitRun() },
+        Cmd("Git: Stash Changes", keys = "") { gitRun("Stash") { git.stashPush(remoteFs.cwd) } },
+        Cmd("Git: Stash Pop", keys = "") { gitRun("Stash pop") { git.stashPop(remoteFs.cwd) } },
         // Pop takes the stash with it. Apply is the same work with the entry kept, which is what a user wants when they
         // are trying a stash on a branch, or keeping it until they are sure - and drop is how a stash they no longer
         // want stops sitting in the list forever.
-        Cmd("Git: Stash Apply (keep the stash)", "") { stashApplyRun() },
-        Cmd("Git: Stash Drop...", "") { gitStashDrop() },
-        Cmd("Go: Current Block Range", "") { val r = foldCurrent(); toast(if (r.isEmpty()) "No enclosing block" else "Block lines $r") },
-        Cmd("Fold: Fold Block At Caret", "Ctrl+Shift+[") { foldHere() },
-        Cmd("Fold: Unfold Block At Caret", "Ctrl+Shift+]") { unfoldHere() },
-        Cmd("Fold: Fold All Blocks", "") { foldAllBlocks() },
-        Cmd("Fold: Unfold All", "") { unfoldAllBlocks() },
-        Cmd("Go: Select Current Block (repeat for the parent block)", "") { selectBlock() },
-        Cmd("Git: Stage All", "") { gitRun("Stage all") { git.stageAll(remoteFs.cwd) } },
-        Cmd("Git: Unstage All", "") { gitRun("Unstage all") { git.unstageAll(remoteFs.cwd) } },
-        Cmd("Git: Discard Changes In Current File...", "") { gitDiscard() },
-        Cmd("Git: Browse Log (Enter shows commit)", "") { gitLogList() },
-        Cmd("Git: Stash List", "") { gitRun("Stash list") { git.stashList(remoteFs.cwd) } },
-        Cmd("Git: Changed Lines In File", "") { gitHunks() },
-        Cmd("Git: Blame Current Line", "") { gitBlame() },
-        Cmd("Git: Toggle Gutter Marks", "") { toggleGitMarks() },
-        Cmd("Search: Find", "Ctrl+F") { openFind(false) },
-        Cmd("Search: Replace", "Ctrl+H") { openFind(true) },
-        Cmd("Search: Find in Files", "Ctrl+Shift+F") { openPalette(PalMode.SEARCH) },
-        Cmd("Tasks: Run Task...", "") { showTasks() },
-        Cmd("Run: Run Current File (server terminal)", "F5") { runCurrentFile() },
-        Cmd("Debug: Toggle Breakpoint", "F9") { toggleBreakpoint() },
-        Cmd("Debug: Run Current File Under pdb", "Ctrl+F5") { debugCurrentFile() },
-        Cmd("Debug: Next (n)", "") { pdbKey("n") },   // F10 is the menu bar outside a session; inside one DebugKeys sends n
-        Cmd("Debug: Step Into (s)", "F11") { pdbKey("s") },
-        Cmd("Debug: Step Out (return)", "Shift+F11") { pdbKey("r") },
-        Cmd("Debug: Continue (c)", "") { pdbKey("c") },   // F6 cycles focus outside a session; inside one DebugKeys sends c
-        Cmd("Debug: Stop (q)", "") { pdbKey("q") },
-        Cmd("Debug: Clear All Breakpoints", "") { docs.getOrNull(active)?.let { d -> d.breakpoints.clear(); saveBreakpoints(d) }; editor?.postInvalidate() },
-        Cmd("Run: Rerun Last Task", "Shift+F5") { rerunLast() },
-        Cmd("Tasks: Edit tasks.json", "") { openTasksFile() },
-        Cmd("Terminal: Go to Error Location in Output", "F8") { showTerminalErrors() },
-        Cmd("Search: Replace in Files (folder)", "Ctrl+Shift+H") { startReplace(false) },
-        Cmd("Search: Replace in Files Again (last find/replace)", "") { repeatReplace() },
-        Cmd("Remote: Replace in Files (server folder)", "") { startReplace(true) },
-        Cmd("Search: Undo Last Replace in Files", "") { undoReplace() },
-        Cmd("Edit: Toggle Line Comment", "Ctrl+/") { toggleCommentHere() },
-        Cmd("Edit: Toggle Block Comment", "Shift+Alt+A") { toggleBlockCommentHere() },
-        Cmd("Edit: Duplicate Line", "Shift+Alt+Down") { editOp { EditOps.duplicate(it) } },
-        Cmd("Edit: Duplicate Selection", "") { editOp { if (!EditOps.duplicateSelection(it)) say("edit.duplicateSelection", "Select text to duplicate") } },
-        Cmd("Edit: Delete Line", "Ctrl+Shift+K") { editOp { EditOps.deleteLines(it) } },
-        Cmd("Edit: Move Line Up", "Alt+Up") { editOp { EditOps.moveLines(it, -1) } },
-        Cmd("Edit: Move Line Down", "Alt+Down") { editOp { EditOps.moveLines(it, 1) } },
-        Cmd("Edit: Select Next Occurrence", "Ctrl+D") { (editor as? KpEditor)?.addNextOccurrence() },
-        Cmd("Edit: Select Line", "Ctrl+L") { editOp { EditOps.selectLine(it) } },
-        Cmd("View: Toggle Word Wrap", "Alt+Z") { toggleWrap() },
-        Cmd("View: Zoom In", "Ctrl+=") { zoom(2f) },
-        Cmd("View: Zoom Out", "Ctrl+-") { zoom(-2f) },
-        Cmd("Edit: Undo", "Ctrl+Z") { editor?.undo() },
-        Cmd("Edit: Redo", "Ctrl+Shift+Z") { editor?.redo() },
-        Cmd("Edit: Cut", "Ctrl+X") { editor?.cutText() },
-        Cmd("Edit: Copy", "Ctrl+C") { editor?.copyText() },
-        Cmd("Edit: Paste", "Ctrl+V") { pasteIntoEditor(clipboardText()) },
-        Cmd("Edit: Select All", "Ctrl+A") { editor?.selectAll() },
-        Cmd("Edit: Copy Line Up", "Shift+Alt+Up") { editOp { EditOps.duplicateUp(it) } },
-        Cmd("Edit: Insert Line Below", "Ctrl+Enter") { editOp { EditOps.insertLine(it, true) } },
-        Cmd("Edit: Insert Line Above", "Ctrl+Shift+Enter") { editOp { EditOps.insertLine(it, false) } },
-        Cmd("Edit: Join Lines", "") { editOp { EditOps.joinLines(it) } },
-        Cmd("Edit: Sort Lines Ascending", "") { editOp { EditOps.sortLines(it, false) } },
-        Cmd("Edit: Sort Lines Descending", "") { editOp { EditOps.sortLines(it, true) } },
-        Cmd("Edit: Transform to Uppercase", "") { editOp { EditOps.changeCase(it, true) } },
-        Cmd("Edit: Transform to Lowercase", "") { editOp { EditOps.changeCase(it, false) } },
-        Cmd("Edit: Trim Trailing Whitespace", "") { editOp { val n = EditOps.trimTrailing(it); toast(if (n == 0) "No trailing whitespace" else "Trimmed $n line(s)") } },
-        Cmd("Edit: Indent", "Ctrl+]") { editOp { EditOps.indent(it, false) } },
-        Cmd("Edit: Outdent", "Ctrl+[") { editOp { EditOps.indent(it, true) } },
+        Cmd("Git: Stash Apply (keep the stash)", keys = "") { stashApplyRun() },
+        Cmd("Git: Stash Drop...", keys = "") { gitStashDrop() },
+        Cmd("Go: Current Block Range", keys = "") { val r = foldCurrent(); toast(if (r.isEmpty()) "No enclosing block" else "Block lines $r") },
+        Cmd("Fold: Fold Block At Caret", keys = "Ctrl+Shift+[") { foldHere() },
+        Cmd("Fold: Unfold Block At Caret", keys = "Ctrl+Shift+]") { unfoldHere() },
+        Cmd("Fold: Fold All Blocks", keys = "") { foldAllBlocks() },
+        Cmd("Fold: Unfold All", keys = "") { unfoldAllBlocks() },
+        Cmd("Go: Select Current Block (repeat for the parent block)", id = "go.selectBlock") { selectBlock() },
+        Cmd("Git: Stage All", keys = "") { gitRun("Stage all") { git.stageAll(remoteFs.cwd) } },
+        Cmd("Git: Unstage All", keys = "") { gitRun("Unstage all") { git.unstageAll(remoteFs.cwd) } },
+        Cmd("Git: Discard Changes In Current File...", keys = "") { gitDiscard() },
+        Cmd("Git: Browse Log (Enter shows commit)", keys = "") { gitLogList() },
+        Cmd("Git: Stash List", keys = "") { gitRun("Stash list") { git.stashList(remoteFs.cwd) } },
+        Cmd("Git: Changed Lines In File", keys = "") { gitHunks() },
+        Cmd("Git: Blame Current Line", keys = "") { gitBlame() },
+        Cmd("Git: Toggle Gutter Marks", keys = "") { toggleGitMarks() },
+        Cmd("Search: Find", id = "find.open") { openFind(false) },
+        Cmd("Search: Replace", id = "find.replace") { openFind(true) },
+        Cmd("Search: Find in Files", id = "search.project") { openPalette(PalMode.SEARCH) },
+        Cmd("Tasks: Run Task...", id = "task.run") { showTasks() },
+        Cmd("Run: Run Current File (server terminal)", id = "run.start") { runCurrentFile() },
+        Cmd("Debug: Toggle Breakpoint", id = "debug.toggleBreakpoint") { toggleBreakpoint() },
+        Cmd("Debug: Run Current File Under pdb", id = "debug.start") { debugCurrentFile() },
+        Cmd("Debug: Next (n)", id = "debug.next") { pdbKey("n") },   // F10 is the menu bar outside a session; inside one DebugKeys sends n
+        Cmd("Debug: Step Into (s)", id = "debug.step") { pdbKey("s") },
+        Cmd("Debug: Step Out (return)", id = "debug.return") { pdbKey("r") },
+        Cmd("Debug: Continue (c)", id = "debug.continue") { pdbKey("c") },   // F6 cycles focus outside a session; inside one DebugKeys sends c
+        Cmd("Debug: Stop (q)", id = "debug.quit") { pdbKey("q") },
+        Cmd("Debug: Clear All Breakpoints", keys = "") { docs.getOrNull(active)?.let { d -> d.breakpoints.clear(); saveBreakpoints(d) }; editor?.postInvalidate() },
+        Cmd("Run: Rerun Last Task", id = "run.rerun") { rerunLast() },
+        Cmd("Tasks: Edit tasks.json", id = "task.edit") { openTasksFile() },
+        Cmd("Terminal: Go to Error Location in Output", id = "terminal.errors") { showTerminalErrors() },
+        Cmd("Search: Replace in Files (folder)", id = "search.replaceInFiles") { startReplace(false) },
+        Cmd("Search: Replace in Files Again (last find/replace)", keys = "") { repeatReplace() },
+        Cmd("Remote: Replace in Files (server folder)", id = "remote.replaceInFiles") { startReplace(true) },
+        Cmd("Search: Undo Last Replace in Files", id = "search.undoReplace") { undoReplace() },
+        Cmd("Edit: Toggle Line Comment", id = "edit.toggleComment") { toggleCommentHere() },
+        Cmd("Edit: Toggle Block Comment", id = "edit.toggleBlockComment") { toggleBlockCommentHere() },
+        Cmd("Edit: Duplicate Line", id = "edit.duplicateLine") { editOp { EditOps.duplicate(it) } },
+        // THE ONE EDIT OF THE GROUP THAT HAD NO COMMAND AT ALL: not a chord, not a cmdId, not a palette entry. A chord
+        // bound to a command nothing implements is the same mistake as a row that measures a log line the app never
+        // writes, so the command exists before its chord does.
+        Cmd("Edit: Duplicate Selection", id = "edit.duplicateSelection") { editOp { EditOps.duplicateSelection(it) } },
+        Cmd("Edit: Delete Line", id = "edit.deleteLine") { editOp { EditOps.deleteLines(it) } },
+        Cmd("Edit: Move Line Up", id = "edit.moveLineUp") { editOp { EditOps.moveLines(it, -1) } },
+        Cmd("Edit: Move Line Down", id = "edit.moveLineDown") { editOp { EditOps.moveLines(it, 1) } },
+        Cmd("Edit: Select Next Occurrence", id = "edit.selectNext") { (editor as? KpEditor)?.addNextOccurrence() },
+        Cmd("Edit: Select Line", id = "edit.selectLine") { editOp { EditOps.selectLine(it) } },
+        Cmd("View: Toggle Word Wrap", id = "view.toggleWrap") { toggleWrap() },
+        Cmd("View: Zoom In", id = "view.zoomIn") { zoom(2f) },
+        Cmd("View: Zoom Out", id = "view.zoomOut") { zoom(-2f) },
+        Cmd("Edit: Undo", id = "edit.undo") { editor?.undo() },
+        Cmd("Edit: Redo", id = "edit.redo") { editor?.redo() },
+        Cmd("Edit: Cut", id = "edit.cut") { editor?.cutText() },
+        Cmd("Edit: Copy", id = "edit.copy") { editor?.copyText() },
+        Cmd("Edit: Paste", id = "edit.paste") { pasteIntoEditor(clipboardText()) },
+        Cmd("Edit: Select All", id = "edit.selectAll") { editor?.selectAll() },
+        Cmd("Edit: Copy Line Up", id = "edit.duplicateUp") { editOp { EditOps.duplicateUp(it) } },
+        Cmd("Edit: Insert Line Below", id = "edit.insertLineBelow") { editOp { EditOps.insertLine(it, true) } },
+        Cmd("Edit: Insert Line Above", id = "edit.insertLineAbove") { editOp { EditOps.insertLine(it, false) } },
+        Cmd("Edit: Join Lines", id = "edit.joinLines") { editOp { EditOps.joinLines(it) } },
+        Cmd("Edit: Sort Lines Ascending", id = "edit.sortAsc") { editOp { EditOps.sortLines(it, false) } },
+        Cmd("Edit: Sort Lines Descending", id = "edit.sortDesc") { editOp { EditOps.sortLines(it, true) } },
+        Cmd("Edit: Transform to Uppercase", id = "edit.upper") { editOp { EditOps.changeCase(it, true) } },
+        Cmd("Edit: Transform to Lowercase", id = "edit.lower") { editOp { EditOps.changeCase(it, false) } },
+        Cmd("Edit: Trim Trailing Whitespace", id = "edit.trimTrailing") { editOp { val n = EditOps.trimTrailing(it); toast(if (n == 0) "No trailing whitespace" else "Trimmed $n line(s)") } },
+        Cmd("Edit: Indent", id = "edit.indent") { editOp { EditOps.indent(it, false) } },
+        Cmd("Edit: Outdent", id = "edit.outdent") { editOp { EditOps.indent(it, true) } },
     ) }
 
     // ---- Keymap (R08): user keybindings.json layered over the built-in shortcuts ----
@@ -779,10 +823,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.toggleBlockComment" to { toggleBlockCommentHere() },
         "edit.deleteLine" to { editOp { EditOps.deleteLines(it) } },
         "edit.duplicateLine" to { editOp { EditOps.duplicate(it) } },
-        "edit.duplicateSelection" to { editOp { if (!EditOps.duplicateSelection(it)) say("edit.duplicateSelection", "Select text to duplicate") } },
         "edit.moveLineUp" to { editOp { EditOps.moveLines(it, -1) } },
         "edit.moveLineDown" to { editOp { EditOps.moveLines(it, 1) } },
         "edit.duplicateUp" to { editOp { EditOps.duplicateUp(it) } },
+        "edit.duplicateSelection" to { editOp { EditOps.duplicateSelection(it) } },
         "edit.insertLineBelow" to { editOp { EditOps.insertLine(it, true) } }, "edit.insertLineAbove" to { editOp { EditOps.insertLine(it, false) } },
         "edit.joinLines" to { editOp { EditOps.joinLines(it) } },
         "edit.sortAsc" to { editOp { EditOps.sortLines(it, false) } }, "edit.sortDesc" to { editOp { EditOps.sortLines(it, true) } },
@@ -829,7 +873,16 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         android.util.Log.i("KeyPort", "keymap defaults=" + km.bindings.size +
             " single=" + km.bindings.count { it.seq.chords.size == 1 } +
             " multi=" + km.bindings.count { it.seq.chords.size > 1 } +
-            " dispatchable=" + dispatchable.size)
+            " dispatchable=" + dispatchable.size +
+            // A COLLISION IN THE TABLE IS SAID OUT LOUD AT LOAD, BESIDE THE OTHER THREE COUNTS. findConflicts used to
+            // report a default against a default only when their contexts were identical, so a global chord and an
+            // editor-scoped one on the same key passed in silence while the global won everywhere and the other was
+            // dead. Nothing in the app ever asked, so the shipped table could carry such a pair for as long as nobody
+            // pressed the loser. The count is on this line because the keymap row already reads it: a build whose own
+            // conflicts= is not zero is a build whose table answers one chord with two commands, and the first pair is
+            // named so a reader does not have to search for it.
+            " conflicts=" + km.conflicts.size +
+            (km.conflicts.firstOrNull()?.let { " conflict-first=" + it.a.seq + ":" + it.a.command + "/" + it.b.command } ?: ""))
     }
 
     /** Returns true when the key was consumed by the keymap layer. [passThrough] is set when a removed default must reach the view unhandled. */
@@ -855,6 +908,20 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * is a log line, not a status message, so nothing a user sees and no record a row counts changes.
      */
     private fun keyRan(id: String) { android.util.Log.i("KeyPort", "keymap run=$id") }
+
+    /**
+     * THE COMMAND RUNNER SAYS WHAT IT RAN, WHICHEVER DOOR ASKED IT.
+     *
+     * [runCmdId] is the door three list-shaped surfaces come through - a chord the keymap dispatches, the terminal's
+     * surface route, the panel and the tree, and now the command palette's own Enter - and until this line none of them
+     * could be told from the others, or from nothing at all. `keyRan` cannot carry it: KeymapDispatchTest reads every
+     * literal inside `keyRan(...)` as a chord's witness, so a second shape in that call would be counted as one.
+     *
+     * THE FIELD IS `cmd-run=` AND NOT `run=`: a reader that greps for the chord witness must not find this one, and a
+     * row that greps for this one must not be satisfied by a chord. The value is whatever the caller named the command -
+     * a command id from the keymap, a palette label from the palette - because that is what the caller has.
+     */
+    private fun cmdRan(id: String) { android.util.Log.i("KeyPort", "keymap cmd-run=$id") }
 
     /**
      * A COMMAND A CHORD RAN SAYS SO, AND IT SAYS IT HERE RATHER THAN IN runCmdId.
@@ -929,6 +996,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * than done: the witness and the test have to be designed together.
      */
     private fun runCmdId(id: String) {
+        cmdRan(id)
         val f = cmdIds[id]
         if (f != null) f() else {
             val c = commands.firstOrNull { it.name.equals(id, ignoreCase = true) }
@@ -969,7 +1037,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val unknown = km.bindings.firstOrNull { it.user && it.command !in cmdIds && commands.none { c -> c.name.equals(it.command, true) } }
         val msg = km.issues.firstOrNull()?.let { "entry ${it.index + 1}: ${it.message}" }
             ?: unknown?.let { "unknown command ${it.command}" }
-            ?: km.conflicts.firstOrNull { it.a.user || it.b.user }?.let { "conflict: ${it.a.seq} and ${it.b.seq}" }
+            ?: Keymap.firstConflictMessage(km.conflicts)
         toast(if (msg == null) "Keybindings applied" else "Applied. $msg")
     }
 
@@ -2069,7 +2137,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 // The status line is drawn only if (!showTerm && !squeezed), so with a terminal open - or the window
                 // squeezed - this is the only thing that can carry a message. termNotice outlives keystrokes; statusMsg
                 // does not, and it is still what everything else writes.
-                val notice = termNotice.ifEmpty { lspStaleNotice }.ifEmpty { statusMsg }
+                val notice = termNotice.ifEmpty { statusMsg }
                 Box(Modifier.fillMaxSize().background(bg).then(if (landscapeTop) Modifier.displayCutoutPadding() else Modifier.statusBarsPadding()).navigationBarsPadding().imePadding()
                     .onGloballyPositioned { contentTop = it.positionInRoot().y.toInt(); contentBottom = it.positionInRoot().y.toInt() + it.size.height }) {
                     Row(Modifier.fillMaxSize()) {
@@ -2098,10 +2166,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                             if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) { if (oneRow) {
                                 // One chrome row in short landscape: menu groups on the left, file tabs fill the rest.
                                 // Menus, tabs, tab close buttons and every on-screen exit stay; only the second row goes.
-                                MenuBar(LspFreshness.label(problems.size, lspBehind).ifEmpty { null }, if (showTerm && !band) null else ({ TabBar() }))
+                                MenuBar(LspFreshness.label(problemsFor(docs.getOrNull(active)).size, lspBarBehind(docs.getOrNull(active))).ifEmpty { null }, if (showTerm && !band) null else ({ TabBar() }))
                                 androidx.compose.runtime.SideEffect { tabBarBottom = 0 }
                             } else {
-                                MenuBar(if (squeezed) docs.getOrNull(active)?.let { d -> (if (d.isWelcome && (d.dirty || d.content.isNotEmpty())) "untitled.txt" else d.name) + (if (d.dirty) " \u25CF" else "") + (if (problems.isNotEmpty() || lspBehind) "  " + LspFreshness.label(problems.size, lspBehind) else "") } else null)
+                                MenuBar(if (squeezed) docs.getOrNull(active)?.let { d -> val probs = problemsFor(d); val behind = lspBarBehind(d); (if (d.isWelcome && (d.dirty || d.content.isNotEmpty())) "untitled.txt" else d.name) + (if (d.dirty) " \u25CF" else "") + (if (probs.isNotEmpty() || behind) "  " + LspFreshness.label(probs.size, behind) else "") } else null)
                                 if (!(showTerm && shortH && !band) && !squeezed) Box(Modifier.onGloballyPositioned { tabBarBottom = it.positionInRoot().y.toInt() + it.size.height }) { TabBar() } else androidx.compose.runtime.SideEffect { tabBarBottom = 0 }
                             } }
                             val doc = docs.getOrNull(active)
@@ -2256,13 +2324,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                             // A BAND KEEPS THE STATUS LINE, because the editor is the primary pane and a debugging
                             // session with no status line is worse than no terminal band.
                             if (!showTerm || band) Text(
-                                text = if (shortH || squeezed) StatusLine.compact(Syntax.languageName(doc?.scope, doc?.name), cursorText, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.enc?.let { EncodingTools.label(it) }, notice, trunc = doc?.statusNote,
+                                text = if (shortH || squeezed) StatusLine.compact(Syntax.languageName(doc?.scope, doc?.name), cursorText, problemsFor(doc).size, doc?.remote != null, doc?.readOnly == true, doc?.enc?.let { EncodingTools.label(it) }, notice, trunc = doc?.statusNote,
                                     // THE SQUEEZED LINE CARRIES THE OUTLINE POSITION, ELIDED BY THE LABEL'S OWN CAP. compact has no
                                     // fit budget of its own (it appends and hopes), so nothing new is invented here: the same
                                     // Breadcrumb.label that fills the full line is asked for a shorter cap, and the deepest
                                     // section survives the cut.
                                     crumbs = Breadcrumb.label(crumbSyms, editor?.cursor?.leftLine ?: doc?.caretLine ?: 0, max = 28))
-                                else StatusLine.text(Syntax.languageName(doc?.scope, doc?.name), cursorText, crumbs, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.light == true, doc?.enc?.let { EncodingTools.label(it) }, themeName, message = notice, trunc = doc?.statusNote),
+                                else StatusLine.text(Syntax.languageName(doc?.scope, doc?.name), cursorText, crumbs, problemsFor(doc).size, doc?.remote != null, doc?.readOnly == true, doc?.light == true, doc?.enc?.let { EncodingTools.label(it) }, themeName, message = notice, trunc = doc?.statusNote),
                                 color = Pal.text2,
                                 fontSize = 11.sp,
                                 modifier = Modifier.fillMaxWidth().background(Pal.panel)
@@ -2406,18 +2474,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.setWordwrap(wrap, true, true)
         ed.typefaceText = Fonts.mono(this@MainActivity)
         ed.colorScheme = Syntax.colorScheme()
-        // THE STATUS LINE FOLLOWS THE PANE THE USER ACTED ON. In a split, an Alt+Click in the unfocused pane places a caret
-        // that edits - both of its carets take the next character - while the status line still describes the other pane
-        // (report 2026-12-27-524622f7 FAIL 6: status 'Ln 1, Col 1' before and after, leftExtras=1). The pane asks for focus
-        // on the touch's own DOWN (KpEditor.onTouchEvent), so by the time its extras change it is the focused pane; adopt it
-        // as the pane the status line describes instead of dropping the change on the `ed === editor` guard.
+        // THE STATUS LINE FOLLOWS THE PANE THE USER ACTED ON (report 2026-12-27-524622f7 FAIL 6, kept through the merge with
+        // main): in a split, an Alt+Click in the unfocused pane places a caret that edits, and the pane asks for focus on the
+        // touch's own DOWN, so by the time its extras change it is the focused pane. Adopt it before reporting.
         ed.onExtrasChanged = {
             if (ed !== editor && ed.hasFocus()) focusRight = ed === ed2
             if (ed === editor) cursorText = statusText(ed)
         }
         // Alt+Click that could not place or remove a caret says why on the status line instead of changing nothing quietly.
-        // The refusal follows the same rule: a refusal in the other pane is the pane the user just touched, so it speaks
-        // for that pane rather than saying nothing at all.
         ed.onCaretRefused = { msg ->
             if (ed !== editor && ed.hasFocus()) focusRight = ed === ed2
             if (ed === editor) say("edit.altClick", msg)
@@ -2968,10 +3032,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     }
 
     // Keyboard-first: shortcuts are handled before any view sees the key.
-    // LINT'S RestrictedApi IS A FALSE POSITIVE ON THE THREE super.dispatchKeyEvent CALLS BELOW (report 2026-12-27-524622f7,
-    // 7 errors, all this rule): ComponentActivity.dispatchKeyEvent is public API and calling it from a subclass is the
-    // normal way to let the window handle a key this activity does not. The rule reads the androidx.core group prefix as a
-    // library-internal reference; no other entry point reaches the window's own dispatch.
+    // LINT'S RestrictedApi IS A FALSE POSITIVE ON THE super.dispatchKeyEvent CALLS BELOW (report 2026-12-27-524622f7, 7
+    // errors, all this rule): ComponentActivity.dispatchKeyEvent is public API and calling it from a subclass is the normal
+    // way to let the window handle a key this activity does not. The annotation was on this override before the merge with
+    // main took main's file; it is back.
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // The status message belongs to the last thing that happened; the next keystroke is the user moving on.
@@ -3080,7 +3144,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             // table binds to debug.start fell into the plain-F5 branch: a user pressing Ctrl+F5 to debug a script ran it
             // un-debugged in the shell, and nothing said so. The three arms are the three Cmds' own lambdas.
             KeyEvent.KEYCODE_F5 -> { keyRan(if (event.isCtrlPressed) "debug.start" else if (event.isShiftPressed) "run.rerun" else "run.start"); if (event.isCtrlPressed) debugCurrentFile() else if (event.isShiftPressed) rerunLast() else runCurrentFile(); return true }
-            KeyEvent.KEYCODE_F8 -> { showTerminalErrors(); return true }
+            KeyEvent.KEYCODE_F8 -> { keyRan("terminal.errors"); showTerminalErrors(); return true }
             KeyEvent.KEYCODE_F2 -> { keyRan("lsp.rename"); lspRename(); return true }
             // F9 IS debug.toggleBreakpoint, AND KEYCODE_F9 APPEARED IN NO FILE AT ALL - not this one, not DebugKeys, not the
             // editor. A bound, documented chord with no handler anywhere: the breakpoint the user set was never set.
@@ -3121,8 +3185,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             return true
         }
         if (sigText.isNotEmpty() && focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_ESCAPE) { sigText = ""; sigSeq++ }
-        if (event.keyCode == KeyEvent.KEYCODE_J && event.isCtrlPressed && focus != Focus.PALETTE) {
-            if (event.action == KeyEvent.ACTION_DOWN) togglePanel()
+        // CTRL+J TOGGLES THE PANEL AND CTRL+SHIFT+J JOINS LINES, AND THIS BRANCH USED TO ANSWER BOTH. It asked only
+        // whether Ctrl was down, so the shifted chord never reached the arm below that runs edit.joinLines: the panel
+        // toggled and the lines stayed apart. Shift is excluded here for the same reason Ctrl+W excludes it above.
+        if (event.keyCode == KeyEvent.KEYCODE_J && event.isCtrlPressed && !event.isShiftPressed && focus != Focus.PALETTE) {
+            if (event.action == KeyEvent.ACTION_DOWN) { keyRan("view.togglePanel"); togglePanel() }
             return true
         }
         // THE SETTINGS PAGE IS MODAL, AND A KEY IT DOES NOT USE IS REFUSED OUT LOUD. Esc closes it (above) and the chords
@@ -3155,7 +3222,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 // down, so the shifted chord toggled the panel and the new-terminal command never ran. Same shape as
                 // the W branch below, and neither was on the list the check was written from - which is the argument
                 // for the check.
-                if (event.isShiftPressed) { keyRan("term.new"); newTerminal() } else { keyRan("view.toggleTerminal"); toggleTerminal() }
+                if (event.isShiftPressed) { keyRan("terminal.new"); newTerminal() } else { keyRan("view.toggleTerminal"); toggleTerminal() }
             }
             return true
         }
@@ -3242,17 +3309,25 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     KeyEvent.KEYCODE_EQUALS, KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_NUMPAD_ADD -> { keyRan("view.zoomIn"); zoom(2f); return true }
                     KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> { keyRan("view.zoomOut"); zoom(-2f); return true }
                     KeyEvent.KEYCODE_V -> if (shift && focus == Focus.EDITOR) { keyRan("markdown.preview"); showPreview(); return true }
-                    KeyEvent.KEYCODE_M -> if (shift) { openPalette(PalMode.PROBLEMS); return true }
+                    KeyEvent.KEYCODE_M -> if (shift) { keyRan("palette.problems"); openPalette(PalMode.PROBLEMS); return true }
                     KeyEvent.KEYCODE_G -> if (shift) { keyRan("git.status"); openPalette(PalMode.GIT); return true } else { keyRan("goto.line"); gotoText = ""; focus = Focus.GOTO; return true }
-                    KeyEvent.KEYCODE_R -> if (shift && focus == Focus.EDITOR) { openPalette(PalMode.REMOTE); return true }
+                    KeyEvent.KEYCODE_R -> if (shift && focus == Focus.EDITOR) { keyRan("remote.browse"); openPalette(PalMode.REMOTE); return true }
                     KeyEvent.KEYCODE_F -> { keyRan(if (shift) "search.project" else "find.open"); if (shift) openPalette(PalMode.SEARCH) else openFind(false); return true }
                     KeyEvent.KEYCODE_COMMA -> if (focus == Focus.EDITOR) { keyRan("settings.open"); openSettings(); return true }
                     KeyEvent.KEYCODE_PERIOD -> if (focus == Focus.EDITOR) { keyRan("lsp.quickfix"); lspQuickFix(); return true }
-                    KeyEvent.KEYCODE_BACKSLASH -> if (shift && focus == Focus.EDITOR) { jumpBracket(); return true } else if (!shift) { toggleSplit(); return true }
-                    KeyEvent.KEYCODE_1 -> if (!alt) { focusPane(false); return true }
-                    KeyEvent.KEYCODE_2 -> if (!alt) { focusPane(true); return true }
+                    KeyEvent.KEYCODE_BACKSLASH -> if (shift && focus == Focus.EDITOR) { keyRan("go.bracket"); jumpBracket(); return true } else if (!shift) { keyRan("view.split"); toggleSplit(); return true }
+                    KeyEvent.KEYCODE_1 -> if (shift) { keyRan("view.explorerPanel"); showSidePanel(SidePanel.EXPLORER); return true } else { keyRan("view.focusLeft"); focusPane(false); return true }
+                    KeyEvent.KEYCODE_2 -> if (shift) { keyRan("view.searchPanel"); showSidePanel(SidePanel.SEARCH); return true } else { keyRan("view.focusRight"); focusPane(true); return true }
+                    // THE PANEL ROW IS THE SIDEBAR'S OWN ORDER, AND IT SITS ON THE DIGITS CTRL+1 AND CTRL+2 ALREADY USE.
+                    // VS Code's Ctrl+Shift+E/F/G/D are taken here - E focuses the tree, F and G open the search and git
+                    // palettes, D duplicates the line - so the five panels take the position of the section in the
+                    // sidebar (Explorer, Search, Git, Run, Devices), which is a mnemonic a user can see on screen. The
+                    // arms are in this when, which has already tested ctrl && !alt, so each one only has to read shift.
+                    KeyEvent.KEYCODE_3 -> if (shift) { keyRan("view.gitPanel"); showSidePanel(SidePanel.GIT); return true }
+                    KeyEvent.KEYCODE_4 -> if (shift) { keyRan("view.runPanel"); showSidePanel(SidePanel.RUN); return true }
+                    KeyEvent.KEYCODE_5 -> if (shift) { keyRan("view.devicesPanel"); showSidePanel(SidePanel.DEVICES); return true }
                     KeyEvent.KEYCODE_SLASH -> if (focus == Focus.EDITOR) { keyRan("edit.toggleComment"); toggleCommentHere(); return true }
-                    KeyEvent.KEYCODE_ENTER -> if (focus == Focus.EDITOR) { editOp { EditOps.insertLine(it, !shift) }; return true }
+                    KeyEvent.KEYCODE_ENTER -> if (focus == Focus.EDITOR) { keyRan(if (shift) "edit.insertLineAbove" else "edit.insertLineBelow"); editOp { EditOps.insertLine(it, !shift) }; return true }
                     KeyEvent.KEYCODE_K -> if (shift && focus == Focus.EDITOR) { keyRan("edit.deleteLine"); editOp { EditOps.deleteLines(it) }; return true }
                     KeyEvent.KEYCODE_RIGHT_BRACKET -> if (focus == Focus.EDITOR) { if (shift) unfoldHere() else editOp { IndentCaret.apply(it, false); syncCaretStatus(it) }; return true }
                     KeyEvent.KEYCODE_LEFT_BRACKET -> if (focus == Focus.EDITOR) { if (shift) foldHere() else editOp { IndentCaret.apply(it, true); syncCaretStatus(it) }; return true }
@@ -3265,8 +3340,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     // and Ctrl+Shift+W is advertised as Terminal: Close Terminal; the branch ran tab.close for both, so
                     // the advertised command could not run from the keyboard at all. Its siblings in this when (S, H, E,
                     // T, TAB) all read `shift`; this was the one that did not.
-                    KeyEvent.KEYCODE_W -> if (shift) { keyRan("term.close"); closeTerminal(); return true } else { keyRan("tab.close"); closeActive(); return true }
-                    KeyEvent.KEYCODE_T -> if (shift) { reopenClosed(); return true }
+                    KeyEvent.KEYCODE_W -> if (shift) { keyRan("terminal.close"); closeTerminal(); return true } else { keyRan("tab.close"); closeActive(); return true }
+                    KeyEvent.KEYCODE_T -> if (shift) { keyRan("file.reopenClosed"); reopenClosed(); return true }
+                    // CTRL+SHIFT+J IS edit.joinLines. Ctrl+J itself is the panel toggle and is answered above the when;
+                    // this arm is what the shifted chord reaches once that branch stops claiming it.
+                    KeyEvent.KEYCODE_J -> if (shift && focus == Focus.EDITOR) { keyRan("edit.joinLines"); editOp { EditOps.joinLines(it) }; return true }
                     KeyEvent.KEYCODE_TAB -> { keyRan(if (shift) "tab.prev" else "tab.next"); switchBy(if (shift) -1 else 1); return true }
                     // CTRL+SHIFT+Z IS edit.redo AND IT RAN undo. The vendored editor's Ctrl handler has
                     // `case KEYCODE_Z -> editor.undo()` with no shift check (sora-editor .../EditorKeyEventHandler.java:473),
@@ -3283,22 +3361,30 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             if (alt && !ctrl && focus == Focus.EDITOR) {
                 when (event.keyCode) {
                     KeyEvent.KEYCODE_Z -> { keyRan("view.toggleWrap"); toggleWrap(); return true }
-                    KeyEvent.KEYCODE_O -> { outline(); return true }
-                    KeyEvent.KEYCODE_F -> if (shift) { lspFormat(); return true }
-                    KeyEvent.KEYCODE_H -> { hoverAtCursor(); return true }
+                    KeyEvent.KEYCODE_O -> { keyRan("go.outline"); outline(); return true }
+                    KeyEvent.KEYCODE_F -> if (shift) { keyRan("lsp.format"); lspFormat(); return true }
+                    KeyEvent.KEYCODE_H -> { keyRan("lsp.hover"); hoverAtCursor(); return true }
                     KeyEvent.KEYCODE_P -> { openPalette(PalMode.RFILES); return true }
-                    KeyEvent.KEYCODE_E -> { toggleRemoteTree(); return true }
-                    KeyEvent.KEYCODE_D -> { keyRan("git.diff"); openDiffView(); return true }
+                    KeyEvent.KEYCODE_E -> { keyRan("remote.tree"); toggleRemoteTree(); return true }
+                    KeyEvent.KEYCODE_D -> { keyRan(if (shift) "edit.duplicateSelection" else "git.diff"); if (shift) editOp { EditOps.duplicateSelection(it) } else openDiffView(); return true }
+                    // TRIM TRAILING WHITESPACE IS A WHOLE-FILE EDIT AND IT IS NOT ON THE SORT/CASE ROW. Those three
+                    // change the meaning of the text a user is reading; this one removes characters that are invisible
+                    // and cannot be seen to have gone, which is why it takes a chord while sort and case do not.
+                    KeyEvent.KEYCODE_T -> if (shift) { keyRan("edit.trimTrailing"); editOp { val n = EditOps.trimTrailing(it); toast(if (n == 0) "No trailing whitespace" else "Trimmed $n line(s)") }; return true }
                     KeyEvent.KEYCODE_G -> { openPalette(PalMode.RGREP); return true }
                     KeyEvent.KEYCODE_A -> if (shift) { keyRan("edit.toggleBlockComment"); toggleBlockCommentHere(); return true }
                     KeyEvent.KEYCODE_DPAD_UP -> { keyRan(if (shift) "edit.duplicateUp" else "edit.moveLineUp"); if (shift) editOp { EditOps.duplicateUp(it) } else editOp { EditOps.moveLines(it, -1) }; return true }
                     KeyEvent.KEYCODE_DPAD_DOWN -> { keyRan(if (shift) "edit.duplicateLine" else "edit.moveLineDown"); if (shift) editOp { EditOps.duplicate(it) } else editOp { EditOps.moveLines(it, 1) }; return true }
                 }
             }
-            if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_T) { cycleTheme(); return true }
-            if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_S) { saveAll(); return true }
-            if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_W) { closeTabs(true); return true }
-            if (ctrl && alt && !shift && event.repeatCount == 0 && event.keyCode == KeyEvent.KEYCODE_RIGHT_BRACKET && focus == Focus.EDITOR) { selectEnclosingBrackets(); return true }
+            // THE CHORD IS Ctrl+Alt+T AND NOTHING ELSE. Without the shift test this branch also answered
+            // Ctrl+Shift+Alt+T, which no table advertises: Shift+Alt+T is "Edit: Trim Trailing Whitespace" (line 753) and
+            // the handler above answers it, so the shifted control chord was a third meaning nobody wrote down. The
+            // checker reds a T branch that does not test shift for exactly that reason, and it was right.
+            if (ctrl && alt && !shift && event.keyCode == KeyEvent.KEYCODE_T) { keyRan("view.cycleTheme"); cycleTheme(); return true }
+            if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_S) { keyRan("file.saveAll"); saveAll(); return true }
+            if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_W) { keyRan("file.closeOthers"); closeTabs(true); return true }
+            if (ctrl && alt && !shift && event.repeatCount == 0 && event.keyCode == KeyEvent.KEYCODE_RIGHT_BRACKET && focus == Focus.EDITOR) { keyRan("go.encloseBrackets"); selectEnclosingBrackets(); return true }
             if (alt && !ctrl && event.keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9) {
                 val idx = event.keyCode - KeyEvent.KEYCODE_1
                 if (idx < docs.size) { active = idx }
@@ -3314,7 +3400,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 when (event.keyCode) {
                     KeyEvent.KEYCODE_G -> { openPalette(PalMode.RGREP); return true }
                     KeyEvent.KEYCODE_P -> { openPalette(PalMode.RFILES); return true }
-                    KeyEvent.KEYCODE_E -> { toggleRemoteTree(); return true }
+                    KeyEvent.KEYCODE_E -> { keyRan("remote.tree"); toggleRemoteTree(); return true }
                 }
             }
             // A GLOBAL CHORD IS ANSWERED WHEREVER THE FOCUS IS, AND AN EDITOR CHORD IS NOT.
@@ -3862,10 +3948,6 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     }
 
     private fun openAllFilesSettings() {
-        // THE ALL-FILES SWITCH IS API 30 AND THIS APP RUNS ON 26. Both Settings constants below are API 30 fields, so on an
-        // older device the reference is a NoSuchFieldError caught by runCatching and the user is sent nowhere. Lint's
-        // NewApi warning named the same fact; the version check makes it explicit and says so instead of failing silently.
-        if (android.os.Build.VERSION.SDK_INT < 30) { toast("This Android version has no all-files switch; use a folder instead"); return }
         runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))) }
             .onFailure { runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) } }
     }
@@ -4005,11 +4087,6 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * The tree URI for a path on the shared volume, or null when the path is not on it. The external storage provider
      * names that volume "primary", so /storage/emulated/0/Documents/KpFlow is primary:Documents/KpFlow.
      */
-    // THESE ARE PATHS BEING RECOGNISED, NOT BUILT: the strings below are compared against what a document provider handed
-    // the app, so "/sdcard/" is one of the spellings a device uses for the same tree. Lint's SdCardPath asks for
-    // Environment.getExternalStorageDirectory(), which would be a different string on a device that reports the other
-    // spelling - the comparison is the point (report 2026-12-27-524622f7, the last SdCardPath family in app code).
-    @android.annotation.SuppressLint("SdCardPath")
     private fun treeUriForPath(path: String): Uri? {
         val p = path.trim().trimEnd('/')
         val rel = when {
@@ -4705,7 +4782,16 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                         Triple(tier, -score, i)
                     }.sortedWith(compareBy({ it.first }, { it.second }, { it.third }))
                         .take(10).map { commands[it.third] }
-                palRows = ranked.map { c -> PRow(c.name + "    " + c.keys) { c.run() } }
+                // THE PALETTE'S ENTER IS A DOOR TOO, AND IT WAS THE ONE DOOR NOTHING COULD SEE. It called the entry's
+                // own lambda, so a command reachable only from the palette ran without passing through runCmdId - the
+                // one place that says which command ran. Naming the entry by its label is exactly what runCmdId's own
+                // fallback already resolves (the Welcome page's shortcut rows come through the same fallback), so this
+                // is the same command down the same path, with a line in the log that a row can read.
+                // THE CHORD ON THIS ROW COMES FROM THE TABLE, AT DRAW TIME. It used to be `c.keys`, a literal
+                // written beside the label - a second copy of a fact the table owns, and the two drifted: the palette
+                // advertised Ctrl+Alt+T for "View: Cycle Color Theme" while the table bound ctrl+k ctrl+t, so the row
+                // promised a chord keybindings.json could not reach and the table had never heard of.
+                palRows = ranked.map { c -> PRow(c.name + chordSuffix(c.id)) { runCmdId(c.name) } }
             }
             PalMode.SEARCH -> {}
             PalMode.PROBLEMS -> palRows = problems.map { d ->
@@ -4715,11 +4801,26 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             }
             PalMode.SYMBOLS -> palRows = symbolRows(query)
             PalMode.GIT -> {}
-            PalMode.LIST -> palRows = listAll.filter { query.isEmpty() || it.label.contains(query, ignoreCase = true) }.take(40)
+            // A SHORT LIST IS SEARCHED BY CONTAINS, A LONG ONE BY THE SCORER: see FuzzySearch.usesFuzzyForList. The same
+            // palette shows a folder's children (a handful) and a file's symbols (hundreds), so the decision is per list
+            // and not per mode.
+            PalMode.LIST -> palRows = when {
+                query.isEmpty() -> listAll.take(40)
+                FuzzySearch.usesFuzzyForList(listAll.size) ->
+                    FuzzySearch.filter(query, listAll.map { it.label }, 40).map { listAll[it.index] }
+                else -> listAll.filter { it.label.contains(query, ignoreCase = true) }.take(40)
+            }
             PalMode.INPUT -> palRows = emptyList()
             PalMode.RGREP -> {}
             PalMode.RFILES -> {
-                palRows = FuzzySearch.filter(query, remoteAll, 10).map { m -> val pth = m.text; PRow(pth.removePrefix(remoteFs.cwd).trimStart('/')) { openRemote(pth) } }
+                // AN EMPTY QUERY IS NOT A SEARCH, AND A REMOTE TREE HAS NO RECENT LIST TO STAND IN FOR ONE. The local
+                // list answers a blank query with the session's recent files (FuzzySearch.recentFirst), read from the
+                // stored recent URIs and matched against this workspace's files; there is no such record for a remote
+                // tree, and feeding the local one in would show files from another machine under a remote heading -
+                // worse than saying nothing. So it says what it has: how many files, and that typing is how to search.
+                palRows = if (query.isBlank())
+                    listOf(PRow("type to search ${remoteAll.size} file(s) under ${remoteFs.cwd}") {})
+                else FuzzySearch.filter(query, remoteAll, 10).map { m -> val pth = m.text; PRow(pth.removePrefix(remoteFs.cwd).trimStart('/')) { openRemote(pth) } }
             }
             PalMode.REMOTE -> {
                 val q = query.lowercase()
@@ -4879,10 +4980,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 val c = clientFor(doc)
                 if (c == null) { lspSay("hover", "nostart", line, col, uri, text); runOnUiThread { hoverText = "Language server failed to start" }; return@Thread }
                 lspSync(c, uri, text, lspLangId(doc))
+                val reqV = lspSentVersion(uri)
                 val h = kotlinx.coroutines.runBlocking { c.hover(uri, line, col) }
                 val t = h?.text?.trim()
                 lspSay("hover", if (t.isNullOrEmpty()) "empty" else "ok", line, col, uri, text)
-                runOnUiThread { hoverText = t?.take(600) ?: "No info" }
+                runOnUiThread { hoverText = (t?.take(600) ?: "No info") + LspApply.note(lspSentVersion(uri) != reqV) }
             } catch (e: Throwable) {
                 lspSay("hover", "error", line, col, uri, text, e.message ?: e.javaClass.simpleName)
                 runOnUiThread { hoverText = "Hover failed: ${e.message}" }
@@ -4943,14 +5045,27 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             Thread {
                 try {
                     val c = clientFor(doc, false) ?: return@Thread
+                    // THE HIGHLIGHT ASKS ABOUT TEXT THE SERVER HAS. This path never synced: clientFor returns a client and
+                    // nothing else, so the server answered about whatever the last command handed it - during typing, text
+                    // from many keystrokes ago - and the marks were painted as if they described this buffer. The sync is
+                    // free when the text has not changed (lspSync compares first), which is the common case on a caret move.
+                    lspSync(c, lspUri(doc), text, lspLangId(doc))
                     val ranges = kotlinx.coroutines.runBlocking { LspFeatures(c.asRpc(), 8_000).documentHighlights(lspUri(doc), line, col) }
                     logSaid("highlight.ranges", "ranges=" + ranges.size + " word=" + word)
-                    runOnUiThread { if (seq == hlSeq) { ed.highlightRanges = ranges; ed.postInvalidate() } }
+                    // Highlights.after says what the editor holds: this answer when it is still the newest request, nothing
+                    // when the answer carried no ranges, and null - leave it alone - when a newer request owns the marks.
+                    Highlights.after(ranges, seq == hlSeq, false)?.let { paint ->
+                        runOnUiThread { ed.highlightRanges = paint; ed.postInvalidate() }
+                    }
                 } catch (t: Throwable) {
-                    // THE OLD RANGES STAY PAINTED WHEN THIS FAILS. The marks then sit on a word the buffer has moved past,
-                    // which reads as "this name is still here" - a wrong mark is worse than no mark. One line per uri, so
-                    // a server that is down costs one line rather than one per caret move.
+                    // A FAILED REQUEST IS NOT A MISSING ONE, AND THE MARKS GO. One line per uri, so a server that is down
+                    // costs one line rather than one per caret move.
                     if (hlFailLogged.add(lspUri(doc))) android.util.Log.e("KeyPort", "lsp.highlight failed uri=" + lspUri(doc) + " word=" + word + " msg=" + t.message, t)
+                    // A FAILED REQUEST CLEARS THE MARKS. They used to stay painted, which leaves a mark on a word the buffer
+                    // has moved past - this comment said a wrong mark is worse than no mark, and then kept them anyway.
+                    Highlights.after<LspRange>(null, seq == hlSeq, true)?.let { paint ->
+                        runOnUiThread { if (seq == hlSeq) { ed.highlightRanges = paint; ed.postInvalidate() } }
+                    }
                 }
             }.start()
         }, 350)
@@ -5093,9 +5208,6 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * so both spellings reduce to that. Anything else (a remote uri, a provider that does not answer to this rule) is
      * returned unchanged: a wrong merge would hide a real second file, which is worse than a duplicate row.
      */
-    // SAME REASON AS treeUriForPath: these are the spellings a provider's document id can arrive in, compared rather than
-    // built, so the Environment call lint asks for would answer a different string.
-    @android.annotation.SuppressLint("SdCardPath")
     private fun fileKey(u: String): String {
         if (u.startsWith("file://")) {
             val p = Uri.decode(u.removePrefix("file://"))
@@ -5207,10 +5319,49 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private val lspLock = Any()
     private val lspOpen = HashSet<String>()
     private val lspVersions = HashMap<String, Int>()
+    /**
+     * THE TEXT THE SERVER WAS LAST GIVEN, per uri, so a sync of unchanged text costs a comparison instead of a staged-file
+     * rewrite and a whole-document didChange. Highlight asks on every caret move and now syncs first; without this, moving
+     * the caret would rewrite the staged file and resend the document every 350 ms. Cleared wherever the versions are,
+     * because a restarted server holds nothing.
+     */
+    private val lspSyncedText = HashMap<String, String>()
 
     /** The version this app last sent for a uri, read under lspLock: lspSync writes the map under that lock, and the
      *  diagnostics path runs on the reader thread while the chrome runs on the UI thread. Narrow read, not a wider lock. */
     private fun lspSentVersion(uri: String): Int? = synchronized(lspLock) { lspVersions[uri] }
+
+    /**
+     * Whether an answer computed for [requestedVersion] may still be written to this buffer.
+     *
+     * ONE PLACE FOR THE THREE QUESTIONS THE APPLY PATHS ASK, because they are asked in three commands (rename, format, a
+     * quick fix) and a rule copied three times is three rules. [LspApply] holds the decision and the sentence; this only
+     * reads the state it needs: the version recorded for the uri now, and whether the last sync for it failed - which is
+     * the state a text comparison cannot see, because the buffer did not move while the server fell behind.
+     */
+    /**
+     * SAYS, ON THE STATUS LINE, THAT THE SERVER WAS HANDED NEWER TEXT WHILE THIS ANSWER WAS ON ITS WAY.
+     *
+     * WHY NOT "THE SERVER IS BEHIND", WHICH IS WHAT THIS FIRST SAID. Every command that shows an answer syncs the buffer to
+     * the server immediately before it asks, and a sync that throws aborts the command - so at the moment an answer is
+     * displayed the server has just been handed this exact text. A note keyed on "the last sync failed" therefore could not
+     * fire on any display path: it was dead code, and dead code in a warning is worse than none because it reads as
+     * coverage. What IS observable is the version moving between the request and the display: a background sync (the
+     * debounced typing path) can hand the server newer text while the answer is in flight, and then the answer really does
+     * describe older text.
+     *
+     * Appended rather than replacing, so the answer keeps its own sentence ("Defined outside this file: ...") and gains the
+     * warning instead of losing it.
+     */
+    private fun sayIfMoved(uri: String, requestedVersion: Int?) {
+        val now = lspSentVersion(uri)
+        if (requestedVersion == null || now == null || now == requestedVersion) return
+        say("lsp.moved", statusMsg.ifEmpty { "Language server has newer text" } + LspApply.note(true))
+    }
+
+    private fun applyRefusal(uri: String, requestedVersion: Int?, snapshot: String, current: String, what: String): ApplyRefusal? =
+        LspApply.refusal(requestedVersion, lspSentVersion(uri), synchronized(lspLock) { uri in lspStale },
+            snapshot == current, what)
 
     /**
      * What pylsp is told once, at initialize. Both choices were measured against the real server (python-lsp-server
@@ -5247,9 +5398,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             lsp = null
             lspOpen.clear()
             lspVersions.clear()
+            lspSyncedText.clear()
         }
         lspRootUri = root
         lspOpen.clear()
+        lspSyncedText.clear()
+
         // NOT HERE. The staging root used to be cleared at this line, on the reasoning that a crash leaves copies behind
         // and they are only ever read by the server for an open document. But this is the FIRST-REQUEST path: a document
         // is staged when its tab opens, the first LSP request started the client and deleted files/lsp wholesale, and
@@ -5278,6 +5432,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     }
 
     private fun lspSync(c: LspClient, uri: String, text: String, languageId: String = "python") = synchronized(lspLock) {
+        // UNCHANGED TEXT IS NOT A SYNC. The server already holds this exact text at the version recorded for it, so there is
+        // nothing to stage and nothing to send - and the callers that sync before every request (highlight, hover,
+        // signature) then cost a string comparison rather than a file write and a document send.
+        if (lspSyncedText[uri] == text && uri in lspOpen) { noteLspSyncOk(uri); return@synchronized }
         // THE STAGED COPY IS REWRITTEN ON EVERY SYNC, NOT ONLY ON OPEN. A feature that reads the module from disk would
         // otherwise answer about the text the file had when the tab opened, which is the quietest kind of wrong.
         //
@@ -5306,6 +5464,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val v = (lspVersions[uri] ?: 0) + 1
         lspVersions[uri] = v
         if (lspOpen.add(uri)) c.didOpen(uri, languageId, v, text) else c.didChangeFull(uri, v, text)
+        lspSyncedText[uri] = text
         noteLspSyncOk(uri)   // it threw or it did not; this is the line that says the server is level with the buffer again
     }
 
@@ -5318,16 +5477,18 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     // down costs one line rather than one per keystroke.
     private val lspSyncFailLogged = HashSet<String>()
 
-    // THE USER IS TOLD, NOT ONLY THE LOG. A sync that failed leaves the server answering about older text, and nothing
-    // on screen distinguishes that from an editor with nothing to report. The note is per uri and outlives keystrokes
-    // (statusMsg does not), and it comes off at the first sync that succeeds or the first diagnostics the server sends
-    // for that uri, whichever is first - a warning that outlives its own cause teaches people to ignore warnings.
+    // THE USER IS TOLD, NOT ONLY THE LOG - BUT PER ANSWER, NOT BY A BANNER. A sync that failed leaves the server answering
+    // about older text. This set is the state of that, and two readers use it: the apply paths refuse to write an answer
+    // while the uri is in here, and the display paths append LspApply.note to the answer they are showing. The banner it
+    // replaced was one string for the whole app, cleared by the next successful sync of ANY document, so it could not say
+    // which answer it was about and an answer that was current carried a warning about one that was not.
     private val lspStale = HashSet<String>()
-    private var lspStaleNotice by mutableStateOf("")
     private fun noteLspSyncFailure(uri: String, t: Throwable) {
         val (opened, v) = synchronized(lspLock) { (uri in lspOpen) to lspVersions[uri] }
         val state = if (opened) "server-holds-older-copy" else "never-sent"
-        if (synchronized(lspLock) { lspStale.add(uri) }) runOnUiThread { lspStaleNotice = "language server is behind: results may be stale" }
+        // Published before the log line is deduped: the state moved on the first failure and stays moved on the rest.
+        val staleSnap = synchronized(lspLock) { lspStale.add(uri); lspStale.toSet() }
+        publishLspStale(staleSnap)
         if (!lspSyncFailLogged.add(uri + "|" + state)) return
         android.util.Log.e("KeyPort", "lsp.sync failed uri=" + uri + " state=" + state + " version=" + (v?.toString() ?: "unknown") + " msg=" + t.message, t)
     }
@@ -5335,14 +5496,16 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     /** The server went away on its own: every uri it held is now answered from a copy that will never move again. */
     private fun noteLspServerGone(uris: Collection<String>) {
         if (uris.isEmpty()) return
-        val first = synchronized(lspLock) { uris.count { lspStale.add(it) } > 0 }
-        if (first) runOnUiThread { lspStaleNotice = "language server is behind: results may be stale" }
+        val staleSnap = synchronized(lspLock) { uris.forEach { lspStale.add(it) }; lspStale.toSet() }
+        publishLspStale(staleSnap)
     }
 
     /** The server is level with this uri again: drop the note, unless another uri is still behind. */
     private fun noteLspSyncOk(uri: String) {
-        val last = synchronized(lspLock) { if (lspStale.remove(uri)) lspStale.isEmpty() else false }
-        if (last) runOnUiThread { lspStaleNotice = "" }
+        // The common case is a uri that was never stale: one membership test and no copy, once per keystroke.
+        if (!synchronized(lspLock) { uri in lspStale }) return
+        val staleSnap = synchronized(lspLock) { lspStale.remove(uri); lspStale.toSet() }
+        publishLspStale(staleSnap)
     }
 
     // ---- Language servers on the SSH server (TypeScript/JavaScript, Go, Kotlin) ----
@@ -5352,8 +5515,30 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     /** The document version each push said it was about - forgotten when the document closes, so a reopened tab cannot
      * inherit a staleness it has nothing to do with. */
     private val lspDiagBook = DiagBook()
-    /** True when the problems on screen describe an older buffer than the one in the editor. */
-    private var lspBehind by mutableStateOf(false)
+    /**
+     * THE BAR IS ABOUT THE DOCUMENT ON SCREEN, AND THERE ARE TWO WAYS FOR IT TO BE BEHIND.
+     *
+     * A push that states an older version than the one this app sent is the server saying its list is behind. A sync that
+     * threw is this app knowing the server's copy never moved - and then no push arrives at all, so the version it last
+     * published still looks level and the bar went on reading "3 problems" about text the user had already changed.
+     *
+     * Both facts are kept per uri and mirrored into the chrome as an immutable snapshot, because the label has to name the
+     * document it is about: one Boolean for the whole app was the banner defect, and it said "behind" about whichever file
+     * happened to be in front. The snapshot is built where the change is made, while lspLock is already held, so the UI
+     * thread never takes that lock to draw a label.
+     */
+    private val lspBehindUris = HashSet<String>()
+    private var lspBehindView by mutableStateOf<Set<String>>(emptySet())
+    private var lspStaleView by mutableStateOf<Set<String>>(emptySet())
+    private fun publishLspBehind(snapshot: Set<String>) { runOnUiThread { lspBehindView = snapshot } }
+    private fun publishLspStale(snapshot: Set<String>) { runOnUiThread { lspStaleView = snapshot } }
+
+    /** The bar's answer for the document on screen: a push that said it was behind, or a sync that never got there. */
+    private fun lspBarBehind(doc: Doc?): Boolean {
+        if (doc == null) return false
+        val uri = lspUri(doc)
+        return LspFreshness.barBehind(uri in lspBehindView, uri in lspStaleView)
+    }
 
     /** True when features for this tab have a language server at all - the same decision clientFor acts on. */
     private fun hasLspFor(doc: Doc) = lspTargetOf(doc) != null
@@ -5469,9 +5654,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             "op=diags result=" + (if (behind) "behind" else "current") +
                 " published=" + (version ?: -1) + " sent=" + (sent ?: -1) + " n=" + ds.size + " uri=" + uri)
         noteLspSyncOk(uri)   // a push for this uri means the server has read text that reached it
+        val behindSnap = synchronized(lspLock) {
+            val changed = if (behind) lspBehindUris.add(uri) else lspBehindUris.remove(uri)
+            if (changed) lspBehindUris.toSet() else null
+        }
+        if (behindSnap != null) publishLspBehind(behindSnap)
         runOnUiThread {
-            val activeUri = docs.getOrNull(active)?.let { lspUri(it) }
-            lspBehind = activeUri != null && lspDiagBook.behind(activeUri, lspSentVersion(activeUri))
             for (doc in listOfNotNull(docs.getOrNull(active), otherDoc).distinct()) {
             if (doc.remote != null && RemoteLangs.forScope(doc.scope) != null && lspUri(doc) == uri) applyProblems(doc, ds.map { Diag(it.range.start.line, it.range.start.character, if (it.severity == 1) 1 else 2, it.message, it.source, it.code, if (it.code == "E999") "parse" else null) })
             }
@@ -5494,13 +5682,19 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val key = lang?.let { it.id + "|" + doc.lspRoot }
         lspDiags.remove(uri)
         lspDiagBook.forget(uri)   // a closed document has no diagnostics, and must not keep the version it last had
-        runOnUiThread {
-            val a = docs.getOrNull(active)?.let { lspUri(it) }
-            lspBehind = a != null && lspDiagBook.behind(a, lspSentVersion(a))
-        }
         Thread {   // the lock can be held while a server starts, so never take it on the UI thread
+            // A CLOSED DOCUMENT IS BEHIND ON NOTHING. Both facts are per uri, so both are dropped with it, and inside this
+            // thread rather than above it: lspClose runs on the UI thread from the tab close, and lspLock can be held for
+            // as long as a server takes to start.
+            val closed = synchronized(lspLock) {
+                lspBehindUris.remove(uri); lspStale.remove(uri)
+                lspBehindUris.toSet() to lspStale.toSet()
+            }
+            publishLspBehind(closed.first)
+            publishLspStale(closed.second)
             val c = (if (key != null) synchronized(remoteStartLock) { remoteLsp[key] } else lsp) ?: return@Thread
             synchronized(lspLock) {
+                lspSyncedText.remove(uri)
                 if (lspOpen.remove(uri)) runCatching { c.didClose(uri) }
                 // The staged copy exists only while the document is open: one directory per tab, removed with it, so
                 // filesDir does not accumulate a directory per document ever opened.
@@ -5714,6 +5908,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     /** Outline for any language: pylsp for Python, regex outline for the rest. */
     private fun outline() {
         val doc = docs.getOrNull(active) ?: return
+        // THE PANE IS WHAT IS ON SCREEN, SO THE OUTLINE MOVES THE PANE. With the preview open the editor sits behind it, so
+        // every row here used to call editor.jumpToLine and move something the reader could not see - the one thing an
+        // outline exists not to do. The pane already holds the heading list it is drawing, so the row scrolls that list.
+        // LARGE-FILE MODE IS NOT A REASON TO REFUSE ON THIS PATH: the rows only scroll a pane, they edit nothing, and the
+        // guard below is about the editor's own outline.
+        val shown = preview
+        if (shown != null && doc.scope == "text.html.markdown") { outlineOfPreview(shown); return }
         if (doc.light || doc.readOnly) { toast("Outline is off in large-file mode"); return }
         if (hasLspFor(doc)) { lspOutline(); return }
         val syms = SymbolOutline.extract(doc.content.toString(), doc.name)
@@ -5721,6 +5922,18 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         showList(syms.map { s -> PRow("  ".repeat(s.level) + s.kind + " " + s.name + "  :" + (s.line + 1)) {
             editor?.let { it.jumpToLine(s.line.coerceIn(0, it.text.lineCount - 1)) }
         } }, "${syms.size} symbols")
+    }
+
+    /**
+     * The headings of the pane the reader is looking at. Each row scrolls the pane's lazy list to that item; the index is
+     * the pane's own, not the source line, because one item can be several lines and several items can come from one.
+     */
+    private fun outlineOfPreview(display: MdDisplay) {
+        val rows = MdOutline.entries(display.items)
+        if (rows.isEmpty()) { say("outline.nosyms", "No symbols found"); return }
+        showList(rows.map { e ->
+            PRow("  ".repeat(MdOutline.indent(e.level)) + e.text) { previewCtl.jumpTo(e.index) }
+        }, "${rows.size} headings")
     }
 
     private fun showList(rows: List<PRow>, info: String) {
@@ -5783,6 +5996,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     }
 
     private fun lspDefinition() = lspPython("def") { cl, f, uri, l, c, text, doc ->
+        val reqV = lspSentVersion(uri)
         val locs = kotlinx.coroutines.runBlocking { f.definition(uri, l, c) }
         runOnUiThread {
             val here = locs.filter { it.uri == uri }
@@ -5795,6 +6009,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 locs.isNotEmpty() -> { val name = refLabel(locs[0].uri, locs.map { it.uri }); lspSay("def", "elsewhere", l, c, uri, text, "file=" + name + ":" + (locs[0].range.start.line + 1)); toast("Defined outside this file: " + name + ":" + (locs[0].range.start.line + 1)) }
                 else -> { lspSay("def", "empty", l, c, uri, text); sayNoAnswer(cl, doc, uri, "lsp.nodef", "No definition found") }
             }
+            sayIfMoved(uri, reqV)
         }
     }
 
@@ -5806,6 +6021,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * instance's class was reachable only by Find References and reading the file.
      */
     private fun lspTypeDefinition() = lspPython("typedef") { cl, f, uri, l, c, text, doc ->
+        val reqV = lspSentVersion(uri)
         val locs = kotlinx.coroutines.runBlocking { f.typeDefinition(uri, l, c) }
         runOnUiThread {
             val here = locs.filter { it.uri == uri }
@@ -5857,15 +6073,21 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 }
                 else -> { lspSay("typedef", "empty", l, c, uri, text); sayNoAnswer(cl, doc, uri, "lsp.notypedef", "No type definition found") }
             }
+            sayIfMoved(uri, reqV)
         }
     }
 
     private fun lspReferences() = lspPython("refs") { _, f, uri, l, c, text, _ ->
+        val reqV = lspSentVersion(uri)
         val locs = kotlinx.coroutines.runBlocking { f.references(uri, l, c) }
         // THE DECLARATION IS ASKED FOR SEPARATELY. A references answer carries the declaration among its sites and does
         // not say which one it is, so "the definition comes first" cannot be read off the answer alone. This is the same
         // request F12 makes on the same position, so a server that answers one answers the other.
-        val declLocs = kotlinx.coroutines.runBlocking { f.definition(uri, l, c) }
+        // UNDER ITS OWN SHORT DEADLINE, AND ONLY WHEN THERE IS SOMETHING TO ORDER. It decides one row's position, so it is
+        // not worth the command's five seconds: a stalled server costs a reorder and the title says the order is by file,
+        // line and column. An empty references answer has no sites to order, so it does not ask at all.
+        val declLocs = if (locs.isEmpty()) emptyList()
+            else kotlinx.coroutines.runBlocking { f.definitionWithin(uri, l, c, RefOrder.DECL_TIMEOUT_MS) }
         val lines = text.split("\n")
         runOnUiThread {
             // A REFERENCE IN ANOTHER FILE IS STILL A REFERENCE. This list dropped every location whose uri was not the open
@@ -5952,7 +6174,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             lspSay("refs", if (rows.isEmpty()) "empty" else "ok", l, c, uri, text,
                 "n=" + rows.size + " files=" + files + (if (copies > 0) " copies=" + copies else ""))
             if (rows.isEmpty()) say("lsp.norefs", "No references")
-            else showList(rows, "${rows.size} references" + (if (there.isEmpty()) "" else " in $files files"))
+            else showList(rows, "${rows.size} references" + (if (there.isEmpty()) "" else " in $files files") +
+                RefOrder.orderNote(declLocs.isNotEmpty()) + LspApply.note(lspSentVersion(uri) != reqV))
         }
     }
 
@@ -5964,6 +6187,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * reading is the list the fix is about.
      */
     private fun lspQuickFix() = lspPython("fix") { _, f, uri, l, c, text, doc ->
+        // THE VERSION THE SERVER WAS HANDED FOR THESE FIXES. A quick fix is applied after the user picks a row, so the gap
+        // between the answer and the write is as long as the user takes to read the list.
+        val reqV = lspSentVersion(uri)
         val spans = lspDiags[uri]?.map { it.range.start.line to it.range.end.line } ?: emptyList()
         val mine = QuickFix.atLine(spans, l)
         val diags = (lspDiags[uri] ?: emptyList()).filterIndexed { i, _ -> i in mine }
@@ -5976,13 +6202,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 say("lsp.nofix", "No quick fixes here")
                 return@runOnUiThread
             }
-            showList(actions.map { a -> PRow(a.title) { applyQuickFix(a, doc, uri, l, c) } },
-                actions.size.toString() + " quick fix" + (if (actions.size == 1) "" else "es"))
+            showList(actions.map { a -> PRow(a.title) { applyQuickFix(a, doc, uri, l, c, reqV) } },
+                actions.size.toString() + " quick fix" + (if (actions.size == 1) "" else "es") +
+                    LspApply.note(lspSentVersion(uri) != reqV))
         }
     }
 
     /** The chosen fix, applied the way the rename command applies an edit: to this buffer, under the unchanged guard. */
-    private fun applyQuickFix(a: KpAction, doc: Doc, uri: String, l: Int, c: Int) {
+    private fun applyQuickFix(a: KpAction, doc: Doc, uri: String, l: Int, c: Int, requestedVersion: Int?) {
         val plan = LspFeatures.renamePlan(a.edit, uri)
         val why = QuickFix.refusal(plan.otherFiles)
         if (why != null) {
@@ -5998,6 +6225,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             return
         }
         val before = doc.content.toString()
+        // THE FIX IS CHECKED BEFORE IT IS WRITTEN. A code action computed on text the server no longer holds would rewrite
+        // the wrong lines, and the buffer being unchanged is exactly what makes that silent.
+        val refuse = applyRefusal(uri, requestedVersion, before, doc.content.toString(), "applied")
+        if (refuse != null) {
+            lspSay("fix", refuse.token, l, c, uri, before, "title=" + a.title + " reqV=" + (requestedVersion ?: -1) + " nowV=" + (lspSentVersion(uri) ?: -1))
+            say("lsp.fixstale", refuse.sentence)
+            return
+        }
         val after = LspFeatures.applyEdits(before, edits)
         val applied = Fresh.ifUnchanged(before, doc.content.toString()) {
             doc.content.replace(0, doc.content.length, after)
@@ -6013,13 +6248,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     }
 
     private fun lspOutline() = lspPython("symbols") { _, f, uri, l, c, text, _ ->
+        val reqV = lspSentVersion(uri)
         val syms = kotlinx.coroutines.runBlocking { f.documentSymbols(uri) }
         val rows = ArrayList<PRow>()
         fun walk(l: List<DocSymbol>, d: Int) { for (s in l) { rows.add(PRow("  ".repeat(d) + symbolKindName(s.kind) + " " + s.name + "  :" + (s.selection.start.line + 1)) { jumpTo(s.selection) }); walk(s.children, d + 1) } }
         walk(syms, 0)
         runOnUiThread {
             lspSay("symbols", if (rows.isEmpty()) "empty" else "ok", l, c, uri, text, "n=" + rows.size)
-            if (rows.isEmpty()) say("lsp.nosyms", "No symbols") else showList(rows, "${rows.size} symbols")
+            if (rows.isEmpty()) say("lsp.nosyms", "No symbols")
+            else showList(rows, "${rows.size} symbols" + LspApply.note(lspSentVersion(uri) != reqV))
         }
     }
 
@@ -6109,6 +6346,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             try {
                 val c = clientFor(doc) ?: throw IllegalStateException("the language server did not start")
                 lspSync(c, uri, snap, langId)
+                // THE VERSION THE SERVER WAS HANDED, kept for the moment the answer is folded into the save: this path
+                // writes to DISK, so an answer about text the server no longer holds is a stale reformat of the file.
+                val reqV = lspSentVersion(uri)
                 val res = kotlinx.coroutines.runBlocking {
                     LspFeatures(c.asRpc(), 15_000).formatChecked(uri, tabSize.coerceIn(Settings.TAB_MIN, Settings.TAB_MAX), IndentStyle.insertSpaces)
                 }
@@ -6121,6 +6361,17 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                         return@runOnUiThread
                     }
                     val now = doc.content.toString()
+                    // THE SAVE IS NEVER LOST, THE STALE REFORMAT IS. applyFormat already returns null when the edits no
+                    // longer fit the text, which covers the buffer moving under the request; it cannot cover a server that
+                    // fell behind, because edits computed on older text can still fit the current one. So the version is
+                    // checked here too, and a refusal saves the file as the user has it and says why.
+                    val refuse = applyRefusal(uri, reqV, snap, now, "saved with formatting")
+                    if (refuse != null) {
+                        lspSay("format", refuse.token, 0, 0, uri, now, "path=save reqV=" + (reqV ?: -1) + " nowV=" + (lspSentVersion(uri) ?: -1))
+                        say("format.unformatted", "Saved without formatting: " + refuse.sentence)
+                        write(doc)
+                        return@runOnUiThread
+                    }
                     val out = LspFeatures.applyFormat(now, edits ?: emptyList())
                     if (out == null || out == now) { write(doc); return@runOnUiThread }
                     doc.content.replace(0, doc.content.length, out)
@@ -6369,6 +6620,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     }
 
     private fun lspFormat() = lspPython("format") { _, f, uri, l, c, text, doc ->
+        // THE VERSION THE SERVER WAS HANDED, kept until the answer is applied: the apply is what has to be refused, and by
+        // then a second sync may have moved the uri past the text this answer describes.
+        val reqV = lspSentVersion(uri)
         val res = kotlinx.coroutines.runBlocking { f.formatChecked(uri, tabSize.coerceIn(Settings.TAB_MIN, Settings.TAB_MAX), IndentStyle.insertSpaces) }
         val edits = res.getOrNull() ?: emptyList()
         res.exceptionOrNull()?.let { android.util.Log.w("KeyPort", "format failed for $uri", it) }
@@ -6376,6 +6630,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             res.exceptionOrNull()?.let { lspSay("format", "error", l, c, uri, text, it.message ?: it.javaClass.simpleName); toast("Format failed: ${it.message ?: it.javaClass.simpleName}"); return@runOnUiThread }
             val out = LspFeatures.applyFormat(text, edits)
             if (out == null) { lspSay("format", "empty", l, c, uri, text); say("lsp.noformat", "Nothing to format (or no formatter)"); return@runOnUiThread }
+            // THE ANSWER IS CHECKED BEFORE IT IS WRITTEN, not only the buffer. A format answer computed on text the server
+            // no longer holds, applied to a buffer that never moved, is a silent edit to the wrong text - Fresh.ifUnchanged
+            // compares the buffer with itself and cannot see it.
+            val refuse = applyRefusal(uri, reqV, text, doc.content.toString(), "formatted")
+            if (refuse != null) {
+                lspSay("format", refuse.token, l, c, uri, text, "edits=" + edits.size + " reqV=" + (reqV ?: -1) + " nowV=" + (lspSentVersion(uri) ?: -1))
+                toast(refuse.sentence)
+                return@runOnUiThread
+            }
             var changed = false
             val applied = Fresh.ifUnchanged(text, doc.content.toString()) {
                 if (out != text) { doc.content.replace(0, doc.content.length, out); changed = true; toast("Formatted") }
@@ -6391,6 +6654,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun lspRename() {
         promptInput("Rename to") { n ->
             lspPython("rename") { _, f, uri, l, c, snap, doc ->
+                // THE VERSION THE SERVER WAS HANDED FOR THIS ANSWER. The apply can happen after a preview, so it is kept
+                // here rather than read again where the write happens: by then a later sync may have moved the uri on.
+                val reqV = lspSentVersion(uri)
                 val we = kotlinx.coroutines.runBlocking { f.rename(uri, l, c, n) }
                 val plan = LspFeatures.renamePlan(we, uri)
                 val ed = plan.current
@@ -6407,15 +6673,27 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 // THE BUFFER WRITE IS A FUNCTION, because the preview must not do it until the second Enter. It is the same
                 // Fresh.ifUnchanged guard either way, and that is the point: a preview shown for a buffer that changed under
                 // the request would be a promise the apply then breaks, so the guard runs where the write happens.
+                // THE ANSWER IS CHECKED BEFORE THE BUFFER IS WRITTEN, and the reason is kept so the sentence names the right
+                // one: a buffer that moved under the request and a server that fell behind it are different facts, and the
+                // second is invisible to a text comparison because the buffer never moved.
+                var refused: ApplyRefusal? = null
                 fun applyBuffer(): Boolean = runOnUiThreadResult {
+                    val r = applyRefusal(uri, reqV, snap, doc.content.toString(), "renamed")
+                    if (r != null) { refused = r; return@runOnUiThreadResult false }
                     Fresh.ifUnchanged(snap, doc.content.toString()) {
                         doc.content.replace(0, doc.content.length, renamed)
                         true
                     } ?: false
                 }
                 fun bufferRefused() {
-                    lspSay("rename", "stale", l, c, uri, snap, "edits=" + ed.size)
-                    runOnUiThread { toast("Rename not applied: the file changed meanwhile. Run it again") }
+                    val r = refused
+                    if (r != null) {
+                        lspSay("rename", r.token, l, c, uri, snap, "edits=" + ed.size + " reqV=" + (reqV ?: -1) + " nowV=" + (lspSentVersion(uri) ?: -1))
+                        runOnUiThread { toast(r.sentence) }
+                    } else {
+                        lspSay("rename", "stale", l, c, uri, snap, "edits=" + ed.size)
+                        runOnUiThread { toast("Rename not applied: the file changed meanwhile. Run it again") }
+                    }
                 }
                 // WITH THE PREVIEW OFF THIS RUNS HERE AND NOW, exactly where it always did.
                 if (!renamePreviewOn && !applyBuffer()) { bufferRefused(); return@lspPython }
@@ -6634,6 +6912,48 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val doc = docs.getOrNull(active) ?: return false
         val sess = snippetSession
         if (sess != null) {
+            // A CHOICE PLACEHOLDER CYCLES BEFORE THE SESSION ADVANCES. `${1|a,b,c|}` inserts its first choice and stops
+            // there, so until now the only way to reach `b` was to select the placeholder and retype it. Tab on a choice
+            // shows the next one and Shift+Tab the previous; on any other placeholder Tab still advances, which is what
+            // the rest of this function does below.
+            val cur = sess.current()
+            if (cur != null && cur.choices.isNotEmpty()) {
+                val doc0 = doc.content
+                if (cur.end <= doc0.length) {
+                    val swap = sess.cycleChoice(doc0.subSequence(cur.start, cur.end).toString(), if (back) -1 else 1)
+                    if (swap != null) {
+                        val t0 = ed.text
+                        val a0 = t0.indexer.getCharPosition(swap.start)
+                        val b0 = t0.indexer.getCharPosition(swap.end)
+                        applyingSnippet = true   // the session already moved its stops for this edit
+                        try { t0.replace(a0.line, a0.column, b0.line, b0.column, swap.text) } finally { applyingSnippet = false }
+                        selectRange(swap.start, swap.end)
+                        return true
+                    }
+                }
+            }
+            // A REPEATED PLACEHOLDER FOLLOWS THE FIRST ONE. `${1:name} = ${1:name}` inserted both copies as the default
+            // and the session's mirror ranges were read by nobody, so whatever was typed over the first copy left the
+            // second stale. The mirrors are rewritten from the stop being left, highest offset first so the edits below
+            // do not move each other.
+            val mcur = sess.current()
+            if (mcur != null && mcur.mirrors.isNotEmpty()) {
+                val dc = doc.content
+                if (mcur.end <= dc.length) {
+                    val swaps = sess.mirrorSwaps(dc.subSequence(mcur.start, mcur.end).toString())
+                    if (swaps.isNotEmpty()) {
+                        val tm = ed.text
+                        applyingSnippet = true
+                        try {
+                            for (sw in swaps) {
+                                val am = tm.indexer.getCharPosition(sw.start)
+                                val bm = tm.indexer.getCharPosition(sw.end)
+                                tm.replace(am.line, am.column, bm.line, bm.column, sw.text)
+                            }
+                        } finally { applyingSnippet = false }
+                    }
+                }
+            }
             val r = if (back) sess.prev() else sess.next()
             if (r == null) { snippetSession = null; return false }
             selectRange(r.start, r.end)
@@ -7692,8 +8012,6 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         paletteSel = sel.coerceIn(0, rows.size - 1)
     }
 
-    // THE STREAM IS CLOSED BY KOTLIN'S use BELOW; LINT CANNOT SEE THROUGH IT (the same reader as undoReplace's note).
-    @android.annotation.SuppressLint("Recycle")
     private fun applyPlan(changes: List<FileChange>) {
         val todo = changes.filter { it.included }
         if (todo.isEmpty()) { say("plan.nosel", "Nothing selected"); return }
@@ -7757,10 +8075,6 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         return r as T
     }
 
-    // THE STREAM IS CLOSED BY KOTLIN'S use BELOW; LINT CANNOT SEE THROUGH IT. The OutputStream this function opens is
-    // written inside `os.use { }`, which closes it on every path including a throw - the Recycle warning is the reader that
-    // stops at the call (report 2026-12-27-524622f7, the last Recycle family).
-    @android.annotation.SuppressLint("Recycle")
     private fun undoReplace() {
         if (!undoStore.exists()) { say("undo.nothing", "Nothing to undo"); return }
         toast("Undoing last replace...")

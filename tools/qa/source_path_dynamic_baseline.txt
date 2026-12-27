@@ -1,4 +1,17 @@
-# count: 134
+# count: 139
+#
+# RAISED ON 2026-12-27, AND THE ARITHMETIC IS THE REASON. Measured against the tree at 388b378c, where the count was
+# last set: 28 dynamic paths added and 23 removed, so 139 is a net five and not five new lines. The additions are the
+# `$HERE/lib/*.inc.sh` includes of three scripts that are new or rewritten since - term_newroot_explicit.sh (11),
+# lsp_refs_rows.sh (10, added by 447eec3c on 2026-12-25) and palette_reach_rows.sh (5) - each of which adopts its
+# libraries through a variable this check cannot resolve. The 23 that went are renames and removals, which is why a
+# count that moved by five hid a change of fifty-one lines.
+#
+# IT IS STILL DEBT AND STILL SHOULD COME DOWN. The same lines written as $(cd "$(dirname "$0")" && pwd)/lib/... resolve,
+# and every one converted takes a line off this number; a rough pass over those three files alone would put the tree
+# near 106, which is below this baseline and would make the check red for being better. That is the direction to move in
+# the next time this file is touched, and this note is here so the next reader does not read 139 as a measurement of how
+# much dynamic sourcing is acceptable.
 # 141 minus the ten `$HERE/lib/...` lines terminal_exec_probe.sh carried: a path built from a variable cannot be
 # resolved, and the form every other leg uses - $(cd "$(dirname "$0")" && pwd)/lib/... - is the one this check can read.
 # Source lines that build their path from a variable, so source_path_check.py cannot resolve them.

@@ -135,8 +135,15 @@ check 'the failure line names the row and the reason it failed' \
 # row reads a screen with `TXT=$(texts name)`: the variable the failure set is gone by the time the caller decides what to
 # say. On 2026-12-27 a row lost thirty consecutive failures that way and reported "the screen could not be read" thirty
 # times while the helper had written the reason thirty times. The file is what a caller can still read.
+# THE CLOCK IN THE SENTENCE IS NOT PART OF THE REASON. The stale reason carries "mtime X is before Y", where Y is the
+# clock read at that attempt - so a retry that lands a second later writes a different sentence for the same failure, and
+# an exact string compare against the LAST reason reds whenever a second boundary falls between two attempts. That is how
+# this case failed on the host on 2026-12-27 while passing 24 of 25 times here: it compared the FIRST reason the library
+# keeps with the LAST one the run ended on. The numbers are normalised; the sentence is not, so a genuinely different
+# reason still reds.
+norm_why() { printf '%s' "$1" | sed -E 's/mtime [0-9]+ is before [0-9]+/mtime T is before T/'; }
 check 'the first reason a failed dump gave is kept where the caller can read it, not only in a variable the subshell swallowed' \
-  '[ "${SABOTAGE:-0}" != 1 ] && [ -s "$OUTDIR/dumpfail-probe.txt" ] && [ "$(cat "$OUTDIR/dumpfail-probe.txt")" = "$REASON" ] && [ "$(OUT=$OUTDIR bash -c ". $INC; dump_why probe")" = "$REASON" ]'
+  '[ "${SABOTAGE:-0}" != 1 ] && [ -s "$OUTDIR/dumpfail-probe.txt" ] && [ "$(norm_why "$(cat "$OUTDIR/dumpfail-probe.txt")")" = "$(norm_why "$REASON")" ] && [ "$(OUT=$OUTDIR bash -c ". $INC; dump_why probe")" = "$(cat "$OUTDIR/dumpfail-probe.txt")" ]'
 
 prep path; run path path "" "" /sdcard/fg.xml
 check 'a per-call device path is used for that call and written to its own artifact' \

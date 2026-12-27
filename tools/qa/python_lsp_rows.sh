@@ -324,6 +324,7 @@ PYF
 fixpos() { # pattern -> "line col" of the first occurrence in the fixture on disk, col 1-based
   awk -v pat="$1" '{ i=index($0,pat); if (i) { print NR, i; exit } }' "$FIX"; }
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
+. "$(dirname "$0")/lib/download_fixture.inc.sh"   # fixture_push(): the /sdcard/Download fixture this script plants is removed on every exit path
 if [ "${LSP_PREDICATES_ONLY:-0}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK this leg was invoked with, refusing a flag there
@@ -411,7 +412,7 @@ tabtitle() { dump subjtab >/dev/null; grep -oE 'text="(● )?pylsp\.py"' "$OUT/s
 
 # The fixture is rewritten and re-pushed before every row: rename and format change the saved file.
 openfix() { # [$1 = fmt]  (the fixture variant, passed through)
-  fixture "${1:-raw}"; $ADB push "$FIX" /sdcard/Download/pylsp.py >/dev/null
+  fixture "${1:-raw}"; fixture_push "$FIX" pylsp.py
   $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/pylsp.py >/dev/null 2>&1; sleep 2
   $ADB shell am force-stop com.google.android.documentsui
   # THE TAB IS CLOSED BEFORE THE RESTART, and this is the general fix for a defect that was invisible while every
@@ -465,7 +466,7 @@ $ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL |
 $ADB shell settings put global window_animation_scale 0
 $ADB shell settings put global transition_animation_scale 0
 $ADB shell settings put global animator_duration_scale 0
-$ADB shell am start -n $PKG/.MainActivity >/dev/null; sleep 15; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
+$ADB shell am start -n $PKG/.MainActivity >/dev/null; sleep 15; for i in 1 2 3; do tapt anr0 '^Wait$|^OK$' || break; done
 
 # ===== PY0: precondition. The fixture is on the device and opens as a Python tab with a live caret. =====
 openfix; P0=$?
@@ -662,7 +663,7 @@ palrun(){ # id  command  -> 0 when the palette opened and the command was submit
   key escape; return 1
 }
 openfile(){ # host-file  name-on-device  -> opens it from the Document picker as a fresh tab
-  $ADB push "$1" "/sdcard/Download/$2" >/dev/null
+  fixture_push "$1" "$2"
   $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/$2" >/dev/null 2>&1; sleep 2
   ctrl w; sleep 2; fresh
   ctrl o; sleep 4

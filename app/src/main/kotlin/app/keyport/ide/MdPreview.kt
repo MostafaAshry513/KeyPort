@@ -37,9 +37,30 @@ sealed class MdItem {
 
     data class Heading(val level: Int, val pieces: List<MdPiece>, override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
     data class Para(val pieces: List<MdPiece>, override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
-    /** A slice of a code block; long blocks are split so one item never holds thousands of lines. */
-    data class Code(val code: String, val opensBlock: Boolean, val closesBlock: Boolean, override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
-    data class Bullet(val marker: String, val pieces: List<MdPiece>, override val depth: Int, override val quote: Boolean = false) : MdItem()
+    /**
+     * A slice of a code block; long blocks are split so one item never holds thousands of lines.
+     *
+     * [language] is what the author wrote after the fence - the parser has kept it in MdBlock.CodeBlock.language all
+     * along and the preview never saw it, so a ```kotlin block drew exactly like a block that named nothing.
+     */
+    data class Code(
+        val code: String,
+        val opensBlock: Boolean,
+        val closesBlock: Boolean,
+        override val depth: Int = 0,
+        override val quote: Boolean = false,
+        val language: String? = null
+    ) : MdItem()
+    /* [tight] is the list's own spacing rule: `- a\n- b` is one compact block and `- a\n\n- b` is a loose list whose
+     * items get room between them. The parser records it in ListBlock.tight and the preview drew both the same way, so
+     * the blank lines an author wrote to separate items disappeared. */
+    data class Bullet(
+        val marker: String,
+        val pieces: List<MdPiece>,
+        override val depth: Int,
+        override val quote: Boolean = false,
+        val tight: Boolean = true
+    ) : MdItem()
 
     /**
      * A task-list item: `- [ ] thing` / `- [x] thing`. The parser has recorded the state since it was written
@@ -47,7 +68,16 @@ sealed class MdItem {
      * "[x] " - so a README's checklist previewed as punctuation instead of boxes. The pane draws a box now.
      */
     data class Checkbox(val checked: Boolean, val pieces: List<MdPiece>, override val depth: Int, override val quote: Boolean = false, val line: Int = -1) : MdItem()
-    data class TableRow(val cells: List<List<MdPiece>>, val header: Boolean, override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
+    /* [align] is the table's own column spec, one entry per cell: the parser reads `:---:`, `---:` and `:---` and the
+     * preview used to drop them, so every table drew left-aligned whatever the author wrote. It travels with the row
+     * rather than being looked up again, because the pane has one row at a time and no table to ask. */
+    data class TableRow(
+        val cells: List<List<MdPiece>>,
+        val header: Boolean,
+        override val depth: Int = 0,
+        override val quote: Boolean = false,
+        val align: List<MdAlign> = emptyList()
+    ) : MdItem()
     data class Rule(override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
     /** The first lines of the document, drawn dimmed while the real model is being built. */
     /**
@@ -137,11 +167,12 @@ object MdFlatten {
                             closesBlock = end == lines.size,
                             depth = depth,
                             quote = quote,
+                            language = b.language,
                         )
                     )
                     at = end
                 }
-                if (lines.isEmpty()) out.add(MdItem.Code("", true, true, depth, quote))
+                if (lines.isEmpty()) out.add(MdItem.Code("", true, true, depth, quote, b.language))
             }
             is MdBlock.BlockQuote -> walk(b.blocks, depth + 1, true, out, docPath)
             is MdBlock.ListBlock -> b.items.forEachIndexed { i, item ->
@@ -171,19 +202,19 @@ object MdFlatten {
                     return@forEachIndexed
                 }
                 if (first is MdBlock.Paragraph) {
-                    out.add(MdItem.Bullet(marker, pieces(first.spans), depth, quote))
+                    out.add(MdItem.Bullet(marker, pieces(first.spans), depth, quote, b.tight))
                     // A PICTURE INSIDE A LIST ITEM WAS NEVER DRAWN AT ALL: the bullet row takes the text pieces and the
                     // item's own images() call was missing, so "- see ![alt](p.png)" showed the words and nothing else.
                     images(first.spans, depth + 1, quote, out, docPath)
                     walk(item.blocks.drop(1), depth + 1, quote, out, docPath)
                 } else {
-                    out.add(MdItem.Bullet(marker, emptyList(), depth, quote))
+                    out.add(MdItem.Bullet(marker, emptyList(), depth, quote, b.tight))
                     walk(item.blocks, depth + 1, quote, out, docPath)
                 }
             }
             is MdBlock.Table -> {
-                out.add(MdItem.TableRow(b.header.map { pieces(it) }, header = true, depth = depth, quote = quote))
-                for (r in b.rows) out.add(MdItem.TableRow(r.map { pieces(it) }, header = false, depth = depth, quote = quote))
+                out.add(MdItem.TableRow(b.header.map { pieces(it) }, header = true, depth = depth, quote = quote, align = b.align))
+                for (r in b.rows) out.add(MdItem.TableRow(r.map { pieces(it) }, header = false, depth = depth, quote = quote, align = b.align))
             }
             is MdBlock.ThematicBreak -> out.add(MdItem.Rule(depth, quote))
         }
@@ -196,6 +227,14 @@ object MdFlatten {
      * a screenshot previewed as a line of text where the picture should be. Resolution happens here rather
      * than in the pane so that the answer - local, remote, unsupported, outside the document - is testable
      * without a device.
+     *
+     * A LINK OR IMAGE TITLE IS PARSED AND THEN DROPPED IN THE PANE, ON PURPOSE, and this is where it happens:
+     * `[x](url "title")` keeps its title in MdSpan.Link, and MdItem.Image and MdPiece carry no field for it. A
+     * title is a tooltip, and a phone has no hover: the only gesture that could show one is long-press, which is
+     * already the context menu everywhere in this app, so a title would either never appear or take an gesture
+     * the reader needs for something else. The alt text is what serves a reader who cannot see the picture, and
+     * that is carried. MdHtml keeps the title, and that is not a contradiction: the same document is shown two
+     * ways, and a browser has the hover the pane does not.
      */
     private fun images(spans: List<MdSpan>, depth: Int, quote: Boolean, out: MutableList<MdItem>, docPath: String?) {
         for (s in spans) when (s) {
@@ -229,6 +268,7 @@ object MdFlatten {
             is MdSpan.Bold -> walkSpans(s.children, true, italic, strike, link, out)
             is MdSpan.Italic -> walkSpans(s.children, bold, true, strike, link, out)
             is MdSpan.Strike -> walkSpans(s.children, bold, italic, true, link, out)
+            // s.title is dropped here; see the note on titles in images() above.
             is MdSpan.Link -> walkSpans(s.children, bold, italic, strike, s.url, out)
             is MdSpan.Image -> {}   // drawn as its own MdItem.Image; see images()
             is MdSpan.LineBreak -> out.add(MdPiece(if (s.hard) "\n" else " ", bold, italic, strike, false, link))

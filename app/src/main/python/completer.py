@@ -1,6 +1,20 @@
 """Python completion for KeyPort, powered by jedi (runs inside the app via Chaquopy)."""
 import jedi
 
+# THE EDITOR'S LINE NUMBERING IS THE REFERENCE. str.splitlines() and parso also break on a stray '\r', on '\x0c' and on
+# '\u2028', which the editor does not: one stray '\r' made every line number one higher here than the position the editor
+# sent, so a request about line N was answered for N-1 and clamped into range - a plausible list of globals where the
+# members after a dot were asked for. keyport_lines holds the normalisation and its own reasons; the import is guarded so
+# a build whose python assets are older than this file still completes instead of failing to import at all.
+try:
+    from keyport_lines import one_line_break, lines_of
+except Exception:                                                # pragma: no cover - only an older asset set
+    def one_line_break(text):
+        return text
+
+    def lines_of(text):
+        return text.splitlines() or [""]
+
 
 SIG_MAX = 90
 
@@ -37,7 +51,7 @@ def _clamp(source, line, column):
     Measured on jedi 0.19.2: complete('import os\\nos.p', 2, 9) raises ValueError; clamped, it answers the 32 items
     column 4 answers.
     """
-    lines = source.splitlines() or [""]
+    lines = lines_of(source) or [""]
     ln = line if line >= 1 else 1
     if ln > len(lines):
         ln = len(lines)
@@ -84,6 +98,7 @@ def complete(source, line, column, path, fuzzy=False, root=None):
     call with project=<the folder> answers "mymodule". A module in a subfolder importing one at the project root needs the
     root rather than its own directory, which is why this is a project and not a path.
     """
+    source = one_line_break(source)          # jedi must count the same lines the editor counted
     line, column = _clamp(source, line, column)
     script = _script(source, path, root)
     out = []
@@ -105,6 +120,7 @@ def signature(source, line, column, path, root=None):
     the popup already worked.
     """
     try:
+        source = one_line_break(source)      # the same numbering fix as complete(): parso breaks where the editor does not
         sigs = _script(source, path, root).get_signatures(line, column)
     except Exception:
         return ""

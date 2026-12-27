@@ -73,11 +73,13 @@ data class InsertResult(
     val selectionEnd: Int,
     val stops: List<TabStop>,
     val replacedStart: Int,
-    val replacedEnd: Int,
-    val snippet: Snippet? = null
+    val replacedEnd: Int
 )
 
 data class TabRange(val index: Int, val start: Int, val end: Int, val mirrors: List<IntRange>, val choices: List<String>)
+
+/** A choice being replaced: put [text] where [start]..[end] is. The caller owns the buffer, so it does the edit. */
+data class ChoiceSwap(val start: Int, val end: Int, val text: String)
 
 object SnippetEngine {
 
@@ -429,7 +431,7 @@ object SnippetEngine {
         if (s == c) return null
         val word = text.substring(s, c)
         val sn = (extra + Snippets.forLanguage(language)).firstOrNull { it.prefix == word } ?: return null
-        return insert(text, s, c, sn.body, ctx).copy(snippet = sn)
+        return insert(text, s, c, sn.body, ctx)
     }
 
     /** One row a completion popup can show for a snippet. */
@@ -526,6 +528,45 @@ class SnippetSession(stops: List<TabStop>) {
     }
 
     fun current(): TabRange? = if (pos in order.indices) range(order[pos]) else null
+
+    /**
+     * The next (or previous) choice of the stop the caret is on, or null when this stop has none.
+     *
+     * [shown] is the text the buffer holds for the stop, because the session tracks ranges and not text: the placeholder
+     * inserts its first choice, so "which one is showing" is a question only the buffer can answer. The stops after this
+     * one are shifted by the length change here, so the Tab that follows still selects the right text - a swap that left
+     * them where they were would make every later placeholder select its neighbour.
+     */
+    /**
+     * The mirrors of the stop the caret is on, filled with [shown] - the text the buffer holds for that stop.
+     *
+     * `TabRange.mirrors` has been computed on every range() call and read by nobody, so a snippet that repeats a
+     * placeholder (\`${1:name} = ${1:name}\`) left the second copy as the default however the first was edited. The
+     * swaps come back HIGHEST OFFSET FIRST so a caller can apply them in order without moving the ones it has not
+     * reached, and each one is applied to this session's own ranges as it is handed out.
+     */
+    fun mirrorSwaps(shown: String): List<ChoiceSwap> {
+        val r = current() ?: return emptyList()
+        val out = ArrayList<ChoiceSwap>()
+        for (m in r.mirrors.sortedByDescending { it.first }) {
+            val len = m.last - m.first + 1
+            if (shown.length == len) continue          // already what the buffer holds
+            onEdit(m.first, len, shown.length)
+            out.add(ChoiceSwap(m.first, m.first + shown.length, shown))
+        }
+        return out
+    }
+
+    fun cycleChoice(shown: String, dir: Int = 1): ChoiceSwap? {
+        val r = current() ?: return null
+        if (r.choices.isEmpty()) return null
+        val n = r.choices.size
+        val at = r.choices.indexOfFirst { it == shown }
+        val next = if (at < 0) r.choices[0] else r.choices[((at + dir) % n + n) % n]
+        if (next == shown) return null
+        onEdit(r.start, shown.length, next.length)
+        return ChoiceSwap(r.start, r.start + next.length, next)
+    }
 
     fun next(): TabRange? {
         val o = order
@@ -708,6 +749,39 @@ object Snippets {
         s("req", "require", "require '\${1:lib}'\$0")
     )
 
+    /**
+     * GROOVY, WHICH IS WHAT A build.gradle FILE IS, and the pack is five lines because that is what repeats in a build
+     * file: a dependency coordinate and a plugin id are written ten times each, and the blocks that hold them are
+     * written once.
+     *
+     * WHAT IS NOT HERE, ON PURPOSE. `plugins { }`, `dependencies { }` and `android { }` are templates, not snippets: a
+     * popup that offers a block the user writes once per file is noise in front of the names they are typing, and the
+     * test below fails if one of them is ever added.
+     */
+    val groovy: List<Snippet> = listOf(
+        s("impl", "implementation dependency", "implementation '\${1:group}:\${2:artifact}:\${3:version}'\$0"),
+        s("testImpl", "test implementation", "testImplementation '\${1:group}:\${2:artifact}:\${3:version}'\$0"),
+        s("androidTestImpl", "android test implementation", "androidTestImplementation '\${1:group}:\${2:artifact}:\${3:version}'\$0"),
+        s("kapt", "kapt dependency", "kapt '\${1:group}:\${2:artifact}:\${3:version}'\$0"),
+        s("id", "plugin id", "id '\${1:com.android.application}'\$0"),
+        // A PROJECT DEPENDENCY IS THE SAME COORDINATE LINE IN A DIFFERENT SHAPE, and a multi-module build repeats it as
+        // often as any other: `implementation project(':core')` is what a reader types when the dependency is a module.
+        s("proj", "project dependency", "implementation project('\${1::core}')"),
+    )
+
+    /**
+     * PHP: the definitions and the loops that are written over and over. `<?php` is first because every .php file starts
+     * with it, and `?->` is the nullsafe call a reader reaches for on a nullable object.
+     */
+    val php: List<Snippet> = listOf(
+        s("php", "php open tag", "<?php", "\$0"),
+        s("fn", "function", "function \${1:name}(\${2:\$arg}) {", "	\$0", "}"),
+        s("pubfn", "public typed function", "public function \${1:name}(\${2}): \${3:string} {", "	\$0", "}"),
+        s("foreach", "foreach", "foreach (\${1:\$items} as \${2:\$key} => \${3:\$value}) {", "	\$0", "}"),
+        s("try", "try/catch", "try {", "	\$0", "} catch (\${1:Exception} \${2:\$e}) {", "	throw \${2:\$e};", "}"),
+        s("nullsafe", "nullsafe call", "\${1:\$object}?->\${2:method}(\${3})\$0"),
+    )
+
     val html: List<Snippet> = listOf(
         s("html5", "HTML5 skeleton", "<!DOCTYPE html>", "<html lang=\"\${1:en}\">", "<head>", "\t<meta charset=\"utf-8\">", "\t<title>\${2:Title}</title>", "</head>", "<body>", "\t\$0", "</body>", "</html>"),
         s("a", "link", "<a href=\"\${1:url}\">\${2:text}</a>\$0"),
@@ -766,11 +840,18 @@ object Snippets {
             "toml", "ini", "cfg", "conf", "service" -> "toml"
             "json", "jsonc" -> "json"
             "rb", "ruby" -> "ruby"
+            // A .gradle AND A .groovy FILE ARE ONE LANGUAGE, as .tsx and .jsx are one pack above: two ids that each
+            // quietly had nothing is the state this line ends. .phtml is a PHP template and takes the PHP pack.
+            "groovy", "gradle", "gvy" -> "groovy"
+            "php", "phtml" -> "php"
             // markdown has no pack (see the test that names why), but its two extensions must still name ONE language,
             // so the absence is a decision about "markdown" rather than two ids that quietly have nothing
             "md", "markdown" -> "markdown"
             "html", "htm" -> "html"
-            "css" -> "css"
+            // THE PREPROCESSORS TAKE THE CSS PACK: every row in it is valid in both - a @media block, a flexbox rule,
+            // an import - and the two languages are CSS with nesting on top. Without this line a .scss file answered
+            // "scss" and forLanguage answered an empty list, so the popup in the file most projects keep had no snippets.
+            "css", "scss", "less" -> "css"
             "xml", "svg" -> "xml"
             else -> l
         }
@@ -791,6 +872,8 @@ object Snippets {
         "toml" -> toml
         "json" -> json
         "ruby" -> ruby
+        "groovy" -> groovy
+        "php" -> php
         "html" -> html
         "css" -> css
         "xml" -> xml

@@ -70,7 +70,7 @@ D=/sdcard/Documents/kptree
 
 adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 1
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 18
-for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
+for i in 1 2 3; do tapt anr0 '^Wait$|^OK$' || break; done
 
 # resn IS NOT DEFINED HERE. lib/rows.inc.sh provides it, and it does what this body did and one thing more: it
 # writes the app's state at the row's end and any crash in the row's window into the evidence, which is the reading

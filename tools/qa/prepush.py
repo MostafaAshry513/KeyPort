@@ -235,6 +235,48 @@ def _git(root, *args):
 # dropped: it is excluded by name with the reason, it is counted in the summary as NOT MEASURED HERE, and the gate's
 # self-tests-can-fail job runs it. A stale entry - a name the registry no longer holds - is a red, so this list cannot
 # outlive its subjects.
+# THE SWEEP'S DECISION IS A FUNCTION SO IT CAN BE A CASE. It removes directories, so a wrong answer deletes a live
+# pass's temp dir and the next mktemp in that pass fails - which is how this defect reached a real prepush. A decision
+# that deletes files and cannot be tested is a decision nobody can be wrong about in public.
+STALE_AFTER_SECONDS = 1800
+
+
+def tmp_dir_is_live(d, live_pids=None):
+    """True when the pass that owns this prepush-* directory is still running.
+
+    A directory names its owner in a `pid` file. No pid file, an unreadable one, or a pid that is gone all mean the pass
+    is not alive. `live_pids` is injectable so the self-test can drive the answer without a second process.
+    """
+    try:
+        with open(os.path.join(d, 'pid'), encoding='utf-8') as fh:
+            pid = int(fh.read().strip())
+    except (OSError, ValueError):
+        return False
+    if live_pids is not None:
+        return pid in live_pids
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def should_remove_tmp_dir(d, now, live_pids=None, age_floor=STALE_AFTER_SECONDS):
+    """True only when the directory is old enough AND its owning pass is not alive.
+
+    Two conditions because they answer different questions: the age floor says no pass can still be using it, the
+    liveness check says its pass is not running right now. Removing on age alone deletes a concurrent pass's directory;
+    removing on liveness alone deletes a directory whose pid file was never written.
+    """
+    try:
+        age = now - os.path.getmtime(d)
+    except OSError:
+        return False
+    return age > age_floor and not tmp_dir_is_live(d, live_pids)
+
+
 UNMEASURABLE_HERE = {
     # MEASURED ON 2026-12-20, AND IT IS THE SAME FIXED POINT AS THE ONE BELOW: host_all's "row self-tests that need no
     # device" took 92.6s in the pass that pushed 11609436, which is the whole wall this pass runs in. With it in the set,
@@ -242,8 +284,10 @@ UNMEASURABLE_HERE = {
     # never be RECORDED, so it is re-run and re-killed forever. The gate's host job runs it, in full, with no wall.
     'row self-tests that need no device': 'measured at 92.6s in the pass that pushed 11609436 - longer than the command wall '
                                           'that runs this pass; the gate host job runs it',
+    # ONE ENTRY FOR THE WHOLE FAMILY: host_all cuts this walk into CASE_SHARDS subjects and the skip below matches the
+    # '(shard k of n)' suffix, so the count can change without this line going stale.
     'every self-test can fail': 'the sabotage walk takes about five minutes, longer than the command wall that runs this '
-                                'pass; the gate self-tests-can-fail job runs it',
+                                'pass; the gate host job runs it in slices',
     # THE SUBJECT THAT USED TO SIT HERE IS GONE, and its absence is the improvement: 'every gate member has passed once
     # on its own' needed GITHUB_REPOSITORY and a token because it read each entry's cited run over the network, so it was
     # named here as unmeasurable on a push box. The entry check now reads a committed cache bound to run ids and fetch
@@ -931,6 +975,29 @@ def self_test():
                   'the next pass skips the green that shared the record and re-runs only the red (%r)' % (seen2,)))
     cases.append((tree_moved_policy() == 'keep',
                   'a pass whose tree moved under it keeps the record, keyed to the tree it started on'))
+    # THE SWEEP DELETES DIRECTORIES, SO ITS DECISION IS A CASE AND NOT A READING. Three shapes, and the middle one is the
+    # defect this replaced: a directory old enough to look stale whose pass is still running must be left alone.
+    import tempfile as _tf
+    with _tf.TemporaryDirectory() as _sweep:
+        def _mk(name, age, pid=None):
+            d = os.path.join(_sweep, name)
+            os.makedirs(d)
+            if pid is not None:
+                with open(os.path.join(d, 'pid'), 'w', encoding='utf-8') as fh:
+                    fh.write(str(pid))
+            _t = time.time() - age
+            os.utime(d, (_t, _t))
+            return d
+        _now = time.time()
+        _dead = _mk('old-dead', STALE_AFTER_SECONDS + 600, pid=999999)
+        _live = _mk('old-live', STALE_AFTER_SECONDS + 600, pid=4242)
+        _young = _mk('young', 60, pid=999999)
+        cases.append((should_remove_tmp_dir(_dead, _now, live_pids=set()) is True,
+                      'an old directory whose pass is gone is removed'))
+        cases.append((should_remove_tmp_dir(_live, _now, live_pids={4242}) is False,
+                      'an old directory whose pass is still running is left alone'))
+        cases.append((should_remove_tmp_dir(_young, _now, live_pids=set()) is False,
+                      'a young directory is left alone even when its pass is gone'))
     # THE SWITCH, IN THE DIRECTION THAT MATTERS: with the old answer restored, the two cases above are the ones that
     # refuse it - no red in the record, and a tree move that takes the greens with it.
     globals()['SABOTAGE'] = True
@@ -1232,7 +1299,12 @@ def summary(names=None, runner=None, path=None, wall=None):
     tree, pid = (tree_id(), pass_id()) if runner is None else ('self-test', 'self-test')
     STATE.update(tree=tree, total=len(names), done=0, red=[])
     if runner is None:
-        stale = sorted(set(UNMEASURABLE_HERE) - set(registry()))
+        # A FAMILY, NOT A NAME. The case walk is eight subjects now ('every self-test can fail (shard k of 8)'), and the
+        # exclusion is one entry with a prefix: listing eight names would be eight places to forget when the count
+        # changes, and the staleness check below would red on each of them the moment it did.
+        reg = set(registry())
+        stale = sorted(k for k in UNMEASURABLE_HERE
+                       if k not in reg and not any(r.startswith(k + ' (shard ') for r in reg))
         if stale:
             print('prepush: RED - %s is excluded from this pass by name and the registry no longer holds it, so the '
                   'exclusion excludes nothing' % ', '.join(stale))
@@ -1312,8 +1384,20 @@ def summary(names=None, runner=None, path=None, wall=None):
         # DIRECTORIES ONLY. The glob used to take files too - a person's /tmp/prepush-*.log was counted as debris,
         # named in the line and then not removed, because rmtree on a file does nothing. A count that includes what
         # it did not clear is the same shape as a check that passes on something it never ran.
-        stale_dirs = sorted(d for d in glob.glob(os.path.join(tempfile.gettempdir(), 'prepush-*'))
+        # AN AGE FLOOR AND A LIVENESS CHECK, BECAUSE THIS SWEEP WAS ITSELF THE DEFECT. Removing every prepush-* dir it
+        # could see deleted a CONCURRENT pass's directory, and the next mktemp in that pass then failed against a TMPDIR
+        # that no longer existed - so scripts with no guard judged their cases instead of reporting the environment. The
+        # same family was already recorded once here: on 2026-12-19 five thousand directories made mktemp answer "Too many
+        # links" and ten subjects redded for reasons unrelated to the tree.
+        #
+        # Two conditions, and they answer different questions: the age floor says "this dir is old enough that no pass
+        # can still be using it", and the pid check says "and its pass is not alive right now". A dir is removed only
+        # when BOTH hold.
+        now = time.time()
+        candidates = sorted(d for d in glob.glob(os.path.join(tempfile.gettempdir(), 'prepush-*'))
                             if os.path.isdir(d))
+        stale_dirs = [d for d in candidates if should_remove_tmp_dir(d, now)]
+        skipped_live = [d for d in candidates if tmp_dir_is_live(d)]
         for old_dir in stale_dirs:
             shutil.rmtree(old_dir, ignore_errors=True)
         if stale_dirs:
@@ -1325,9 +1409,33 @@ def summary(names=None, runner=None, path=None, wall=None):
                   % (len(stale_dirs), tempfile.gettempdir(), shown), flush=True)
         tmpdir = tempfile.mkdtemp(prefix='prepush-')
         os.environ['TMPDIR'] = tmpdir
+        # THE OWNER IS NAMED IN THE DIRECTORY so the next pass can tell a live dir from a dead one instead of guessing
+        # from its age alone.
+        try:
+            with open(os.path.join(tmpdir, 'pid'), 'w', encoding='utf-8') as fh:
+                fh.write(str(os.getpid()))
+        except OSError:
+            pass
+        if skipped_live:
+            print('prepush: %d temp dir(s) belong to a pass that is still running and were left alone: %s'
+                  % (len(skipped_live), ', '.join(skipped_live[:5])), flush=True)
         atexit.register(shutil.rmtree, tmpdir, ignore_errors=True)
     for n in names:
-        if runner is None and n in UNMEASURABLE_HERE:
+        # THE LAST GUARD: IF TMPDIR VANISHED, MAKE IT AGAIN BEFORE ANY SUBJECT RUNS. The two conditions above stop this
+        # pass from being the one that deletes a live directory; this one stops any cause at all - a sweep from a future
+        # version, a person, a cleanup daemon - from reaching a subject as "mktemp failed" and becoming a verdict.
+        if runner is None and tmpdir and not os.path.isdir(tmpdir):
+            try:
+                os.makedirs(tmpdir, exist_ok=True)
+                print('prepush: the pass temp dir %s had vanished and was recreated before %s ran' % (tmpdir, n),
+                      flush=True)
+            except OSError as exc:
+                print('prepush: REFUSED - the pass temp dir %s had vanished and could not be recreated (%s), so a '
+                      'subject run now would judge cases against an environment that is not there' % (tmpdir, exc),
+                      flush=True)
+                return 2
+        if runner is None and (n in UNMEASURABLE_HERE
+                               or any(n.startswith(k + ' (shard ') for k in UNMEASURABLE_HERE)):
             continue
         if n in done:
             print('SKIP  ' + n + '  (recorded green here at %s)' % done[n], flush=True)
@@ -1523,10 +1631,12 @@ EMITTERS = [
     ('matrix counts', [PY, 'tools/qa/matrix_counts.py', '--emit']),
     ('doc citations and coverage', [PY, 'tools/qa/doc_citations.py', '--emit']),
     ('row index', [PY, 'tools/qa/doc_rows_check.py', '--scripts', 'tools/qa', '--emit-index', 'tools/qa/ROW_INDEX.md']),
-    # A SOURCE PATH THAT DOES NOT RESOLVE IS SILENT EVERYWHERE ELSE: bash -n accepts it, helper_defs_check accepts
-    # it (the inline definition really was deleted), and the script dies on a device with every check green. This is
-    # the one subject that resolves the path the way bash will.
-    ('source paths', [PY, 'tools/qa/source_path_check.py', '--scripts', 'tools/qa']),
+    # NOT `source paths`, AND IT WAS HERE. source_path_check.py is a CHECKER with no --emit, so it does not regenerate
+    # anything; on 2026-12-27 it redded for its own reason (139 dynamic source paths against a baseline of 134) and
+    # regeneration_drift() returned 'could not regenerate: source paths' before it ever measured the drift. The refusal
+    # then said the wrong thing on every push of that tree - a pusher reads "could not regenerate" once, twice, and then
+    # pushes by hand - which is how b6d04346 landed with QA_MATRIX.md and ROW_INDEX.md stale while the emitters had
+    # already proved they were stale. It is a host subject (host_all.py:850) and runs in qa-gate.yml, so nothing is lost.
 ]
 
 
@@ -1557,10 +1667,14 @@ def regeneration_drift():
     import subprocess
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     bad = regenerate()
-    if bad:
-        return ['could not regenerate: ' + ', '.join(bad)]
+    # THE DRIFT IS MEASURED WHETHER OR NOT AN EMITTER FAILED. Returning early on a failed emitter made the drift
+    # unmeasured and the message wrong at the same time: the caller printed "could not regenerate" for a tree whose
+    # documents had in fact been regenerated and did disagree with it. Two different faults, two sentences.
     r = subprocess.run(['git', '-C', root, 'status', '--porcelain'], stdout=subprocess.PIPE)
-    return [ln[3:] for ln in r.stdout.decode().splitlines() if ln.strip()]
+    drift = [ln[3:] for ln in r.stdout.decode().splitlines() if ln.strip()]
+    if bad:
+        return ['could not regenerate: ' + ', '.join(bad)] + drift
+    return drift
 
 
 def build_verdict():

@@ -2,6 +2,7 @@ package app.keyport.ide
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -124,5 +125,30 @@ class FuzzySearchTest {
     @Test fun theSameInputGivesTheSameOrder() {
         val candidates = listOf("main.kt", "Makefile", "map.kt", "src/map.kt", "m.kt")
         assertEquals(FuzzySearch.filter("ma", candidates, 10), FuzzySearch.filter("ma", candidates, 10))
+    }
+
+    @Test fun aScatteredQueryRanksTheFileItNamesAndNotTheOneBesideIt() {
+        // THE ORDERING IS THE CLAIM, NOT THE NUMBER. `mactv` is the shape people type: the initials and the humps of
+        // MainActivity. The measured scores when this was written were 179 against 119 for activity_main.xml, and they
+        // are recorded here as evidence for the ordering rather than asserted, so tuning a weight does not red the test
+        // while reversing the order does.
+        val files = listOf(
+            "app/src/main/kotlin/app/keyport/ide/MainActivity.kt",
+            "app/src/main/res/layout/activity_main.xml",
+        )
+        assertEquals("the file the query names comes first", files[0], FuzzySearch.filter("mactv", files, 2).first().text)
+        // and the whole word beats the scattered one on the same candidate
+        val whole = FuzzySearch.score("mainactivity", "MainActivity.kt")
+        val scattered = FuzzySearch.score("mactv", "MainActivity.kt")
+        assertNotNull(whole); assertNotNull(scattered)
+        assertTrue("typing the whole name must outrank typing its letters", whole!! > scattered!!)
+    }
+
+    @Test fun aListIsSearchedByContainsUntilItIsLongEnoughToNeedSearching() {
+        // the palette shows a folder's children and a file's symbols in the same mode, so the matcher is chosen by the
+        // size of the list: a short list is all on screen and fuzzy matching there invents near-misses.
+        assertFalse(FuzzySearch.usesFuzzyForList(0))
+        assertFalse(FuzzySearch.usesFuzzyForList(FuzzySearch.LIST_FUZZY_FLOOR))
+        assertTrue(FuzzySearch.usesFuzzyForList(FuzzySearch.LIST_FUZZY_FLOOR + 1))
     }
 }

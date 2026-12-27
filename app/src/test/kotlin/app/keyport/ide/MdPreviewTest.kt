@@ -22,9 +22,26 @@ import java.util.concurrent.TimeUnit
 object MdPreviewTest {
     private var pass = 0
     private var fail = 0
+
+    /**
+     * HOW MANY CASES THIS FILE ACTUALLY RAN.
+     *
+     * The JUnit class above asserts that the failures are zero, and that alone cannot tell a suite that passed from a
+     * suite whose cases stopped being called: a `run()` that returns 0 after three cases is a green build. This counts
+     * the calls, so a case deleted, commented out or skipped by an early `return` moves a number that is asserted
+     * against a literal - which is the only way a count can notice its own population shrinking.
+     */
+    var ran = 0
+        private set
     private fun check(name: String, cond: Boolean, info: () -> String = { "" }) {
+        ran++
         if (cond) pass++ else { fail++; println("FAIL: $name ${info()}") }
     }
+
+    // A TABLE'S COLUMN ALIGNMENT REACHES THE PANE. The parser read `:---:`, `---:` and `:---` into MdBlock.Table.align
+    // and the flatten dropped them, so `| a | b |` with a right-aligned second column drew both columns left. The row the
+    // pane draws carries the spec now; this is the assertion that it is still on the row, not the parser's.
+    private fun tableRows(s: String) = MdFlatten.display(Markdown.parse(s)).filterIsInstance<MdItem.TableRow>()
 
     /** showPreview as it was: `preview = Markdown.parse(text)` on the thread that asked. */
     private class SyncPreviewLoader : MdPreviewLoader {
@@ -94,6 +111,7 @@ object MdPreviewTest {
     fun run(): Int {
         pass = 0
         fail = 0
+        ran = 0
         val caller = Thread.currentThread()
 
         // ------------------------------------------------ red: the shape this replaces must fail both
@@ -314,6 +332,68 @@ object MdPreviewTest {
             println("  model of 330 KB: ${items.size} items, ${mb} MB")
         }
 
+        // CodeBlock.fenced IS THE ONE FIELD WITH NOTHING TO DRAW. A fenced block and an indented one are the same thing
+        // to a reader - the flag says how the author wrote it, not what it looks like - so the two flatten to the same
+        // item, and this case records that so the next person does not go looking for a difference to implement.
+        check("a fenced block and an indented one flatten to the same item",
+            MdFlatten.display(Markdown.parse("```\nx\n```")) == MdFlatten.display(Markdown.parse("    x"))) {
+            "fenced=${MdFlatten.display(Markdown.parse("```\nx\n```"))} indented=${MdFlatten.display(Markdown.parse("    x"))}" }
+        check("and neither carries a language, because neither named one",
+            MdFlatten.display(Markdown.parse("```\nx\n```")).filterIsInstance<MdItem.Code>().firstOrNull()?.language == null &&
+                MdFlatten.display(Markdown.parse("    x")).filterIsInstance<MdItem.Code>().firstOrNull()?.language == null)
+
+        // a loose list keeps the room its author put between the items, a tight one stays compact
+        fun bullets(s: String) = MdFlatten.display(Markdown.parse(s)).filterIsInstance<MdItem.Bullet>()
+        check("a tight list marks its items tight",
+            bullets("- a\n- b").all { it.tight } && bullets("- a\n- b").size == 2) {
+            "got ${bullets("- a\n- b").map { it.tight }}" }
+        check("a loose list marks them loose, so the blank line between items survives to the pane",
+            bullets("- a\n\n- b").all { !it.tight } && bullets("- a\n\n- b").size == 2) {
+            "got ${bullets("- a\n\n- b").map { it.tight }}" }
+        if (System.getenv("SABOTAGE") == "1") {
+            check("SABOTAGE: the pre-fix bullet carried no spacing rule",
+                bullets("- a\n\n- b").all { it.tight }) { "got ${bullets("- a\n\n- b").map { it.tight }}" }
+        }
+
+        // a fenced block keeps the language its author named, which the parser had and the preview never saw
+        fun codes(s: String) = MdFlatten.display(Markdown.parse(s)).filterIsInstance<MdItem.Code>()
+        check("a fenced block carries the language it was tagged with",
+            codes("```kotlin\nval x = 1\n```").firstOrNull()?.language == "kotlin") {
+            "got ${codes("```kotlin\nval x = 1\n```").firstOrNull()?.language}" }
+        check("a fence with no tag carries no language",
+            codes("```\nplain\n```").firstOrNull()?.language == null) {
+            "got ${codes("```\nplain\n```").firstOrNull()?.language}" }
+        check("an indented block carries no language either",
+            codes("    val x = 1").firstOrNull()?.language == null) {
+            "got ${codes("    val x = 1").firstOrNull()?.language}" }
+        check("every slice of a long fenced block carries it, so a split block does not lose its name",
+            codes("```python\n" + (1..80).joinToString("\n") { "line$it" } + "\n```").all { it.language == "python" }) {
+            "got ${codes("```python\n" + (1..80).joinToString("\n") { "line$it" } + "\n```").map { it.language }}" }
+        if (System.getenv("SABOTAGE") == "1") {
+            check("SABOTAGE: the pre-fix code item carried no language",
+                codes("```kotlin\nval x = 1\n```").firstOrNull()?.language == null) {
+                "got ${codes("```kotlin\nval x = 1\n```").firstOrNull()?.language}" }
+        }
+
+        // table alignment, end to end from the parser's own spec to the row the pane is handed
+        val aligned = tableRows("| l | c | r |\n|:---|:---:|---:|\n| 1 | 2 | 3 |")
+        check("a table flattens to a header row and its body rows", aligned.size == 2) { "got ${aligned.size}" }
+        check("the header carries the column spec",
+            aligned.getOrNull(0)?.align == listOf(MdAlign.LEFT, MdAlign.CENTER, MdAlign.RIGHT)) { "got ${aligned.getOrNull(0)?.align}" }
+        check("and every body row carries the same spec, not an empty list",
+            aligned.getOrNull(1)?.align == listOf(MdAlign.LEFT, MdAlign.CENTER, MdAlign.RIGHT)) { "got ${aligned.getOrNull(1)?.align}" }
+        check("a table with no colons carries NONE for each column, not an empty list",
+            tableRows("| a | b |\n|---|---|\n| 1 | 2 |").firstOrNull()?.align == listOf(MdAlign.NONE, MdAlign.NONE)) {
+            "got ${tableRows("| a | b |\n|---|---|\n| 1 | 2 |").firstOrNull()?.align}" }
+        check("the cells still line up with the spec, one entry per column",
+            aligned.getOrNull(0)?.cells?.size == 3) { "got ${aligned.getOrNull(0)?.cells?.size}" }
+        // SABOTAGE=1 ASSERTS THE PRE-FIX ROW, and must fail: before this the flatten dropped the spec, so the pane was
+        // handed an empty list and drew every column left.
+        if (System.getenv("SABOTAGE") == "1") {
+            check("SABOTAGE: the pre-fix row carried no column spec",
+                aligned.getOrNull(0)?.align?.isEmpty() == true) { "got ${aligned.getOrNull(0)?.align}" }
+        }
+
         println("MdPreviewTest: $pass passed, $fail failed")
         return fail
     }
@@ -383,5 +463,17 @@ object MdPreviewTest {
 class MdPreviewJUnitTest {
     @Test fun everyCasePasses() {
         assertEquals("MdPreviewTest failures", 0, MdPreviewTest.run())
+    }
+
+    /**
+     * THE OTHER HALF: the cases this file is supposed to have are the cases it ran.
+     *
+     * A zero from run() means nothing failed, and it is also what a file returns when its cases stop being called -
+     * a deleted line, a `return` above them, a list of checks that is no longer walked. The number below is the count
+     * measured on the tree this landed on, so a case that goes missing moves it.
+     */
+    @Test fun everyCaseIsStillCalled() {
+        MdPreviewTest.run()
+        assertEquals("MdPreviewTest ran a different number of cases", 52, MdPreviewTest.ran)
     }
 }

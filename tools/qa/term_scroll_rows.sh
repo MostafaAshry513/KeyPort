@@ -20,6 +20,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # EXPECT=noscroll: the same steps against a build with the gesture removed (tools/qa/mutations/touch-scroll-off.patch).
 # Both rows must come back RED, which is what makes them able to say anything about the feature.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/download_fixture.inc.sh"   # fixture_push(): the /sdcard/Download fixture this script plants is removed on every exit path
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-ts-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -69,7 +70,7 @@ cat > "$OUT/kp_scroll.sh" <<'EOF'
 i=1
 while [ $i -le 40 ]; do printf 'L%03d\n' "$i"; i=$((i+1)); done
 EOF
-adb push "$OUT/kp_scroll.sh" /sdcard/Download/kp_scroll.sh >/dev/null 2>&1
+fixture_push "$OUT/kp_scroll.sh" kp_scroll.sh
 adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 12
 for i in 1 2 3; do adb shell input tap 400 600; sleep 1; done
 ctrl j; sleep 3

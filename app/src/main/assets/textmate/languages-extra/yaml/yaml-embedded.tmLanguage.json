@@ -93,6 +93,7 @@
 					"comment": "https://yaml.org/spec/1.2.2/#682-tag-directives",
 					"begin": "(?>^|\\G)(%)(TAG)(?>([\t ]++)((!)(?>[0-9A-Za-z-]*+(!))?+))?+",
 					"end": "$",
+					"comment": "https://yaml.org/spec/1.2.2/#rule-c-tag-handle",
 					"beginCaptures": {
 						"1": {
 							"name": "punctuation.definition.directive.begin.yaml"
@@ -111,8 +112,7 @@
 						},
 						"6": {
 							"name": "punctuation.definition.tag.end.yaml"
-						},
-						"comment": "https://yaml.org/spec/1.2.2/#rule-c-tag-handle"
+						}
 					},
 					"patterns": [
 						{
@@ -131,7 +131,7 @@
 									"name": "constant.character.escape.unicode.8-bit.yaml"
 								},
 								{
-									"match": "%[^\r\n\t ]{2,0}",
+									"match": "%[^\r\n\t ]{2,}",
 									"name": "invalid.illegal.constant.character.escape.unicode.8-bit.yaml"
 								},
 								{
@@ -218,7 +218,7 @@
 		},
 		"block-mapping": {
 			"//": "The check for plain keys is expensive",
-			"begin": "(?<=^|\\G|\t| )(?<![^\t ][\t ]*+:[\t ]*+|^---[\t ]*+)(?!:[\r\n\t ])(?=(?>(?#Double Quote)\"(?>[^\\\\\"]++|\\\\.)*+\"|(?#Single Quote)'(?>[^']++|'')*+'|(?#Flow-Map){(?>[^}]++|}[ \t]*+(?!:[\r\n\t ]))++}|(?#Flow-Seq)\\[(?>[^]]++|][ \t]*+(?!:[\r\n\t ]))++]|(?#Plain)(?>[\\x{85}[^-?:,\\[\\]{}#&*!|>'\"%@` \\p{Cntrl}\\p{Surrogate}\\x{FEFF FFFE FFFF}]]|[?:-](?![\r\n\t ]))(?>[^:#]++|:(?![\r\n\t ])|(?<! |\t)#++)*+)?+(?#Map Value)[\t ]*+:[\r\n\t ])",
+			"begin": "(?:(?<=^)|(?<=\\G)|(?<=\t)|(?<= ))(?!:[\r\n\t ])(?=(?>(?#Double Quote)\"(?>[^\\\\\"]++|\\\\.)*+\"|(?#Single Quote)'(?>[^']++|'')*+'|(?#Flow-Map){(?>[^}]++|}[ \t]*+(?!:[\r\n\t ]))++}|(?#Flow-Seq)\\[(?>[^]]++|][ \t]*+(?!:[\r\n\t ]))++]|(?#Plain)(?>[\\x{85}[^-?:,\\[\\]{}#&*!|>'\"%@` \\p{Cntrl}\\p{Surrogate}\\x{FEFF FFFE FFFF}]]|[?:-](?![\r\n\t ]))(?>[^:#]++|:(?![\r\n\t ])|(?<! |\t)#++)*+)?+(?#Map Value)[\t ]*+:[\r\n\t ])",
 			"end": "(?=:[\r\n\t ])",
 			"endCaptures": {
 				"0": {
@@ -246,7 +246,7 @@
 		},
 		"block-sequence": {
 			"comment": "https://yaml.org/spec/1.2.2/#rule-l+block-sequence",
-			"match": "(?<![^\t ][\t ]*+: *+|^--- *+)-(?=[\r\n\t ])",
+			"match": "-(?=[\r\n\t ])",
 			"name": "punctuation.definition.block.sequence.item.yaml"
 		},
 		"block-map-key-explicit": {

@@ -311,6 +311,25 @@ ENTRIES = [
     ('term_zoom_rows.sh', '', '', '', '', 'green:1'),
     ('term_zoom_rows.sh', 'tools/qa/mutations/term-zoom-off.patch', 'EXPECT=nozoom', '',
      '', 'rows:TERM-ZOOM=FAIL'),
+    # THE PALETTE'S ROUTE TO A COMMAND THAT HAS NO KEY. A command with no default chord is reachable only from the
+    # palette, and until the door reported, that route left no line at all: the entry's own lambda ran, so a rewired
+    # entry and a door that stopped reporting looked exactly like a working palette. palette-run-off.patch puts the
+    # palette back on `c.run()`, which is the state the row was written for - the command still runs and the screen
+    # still changes, and the only thing missing is the line that says which command ran.
+    # MEANT TO RED: PALETTE-REACH, which reads `keymap cmd-run=<label>` for every entry in the generated table.
+    ('palette_reach_rows.sh', '', '', '', '', 'green:1'),
+    ('palette_reach_rows.sh', 'tools/qa/mutations/palette-run-off.patch', 'EXPECT=norun', '',
+     '', 'rows:PALETTE-REACH=FAIL'),
+    # ONE PRESS IS HANDLED ONCE. Ctrl+P from the terminal runs its DOWN in the app-chord route, which flips the focus
+    # to the palette mid-press, and the matching UP then arrives with focus=PALETTE. TERMCHORD-UP counts
+    # `palette key ... action=1` lines because that is paletteKey's first effect: palette-up-off.patch lets the palette
+    # answer non-DOWN events, so the UP reaches the handler and logs one. The screen would look the same - a plain P
+    # only types a character into the query - which is why the row reads a log line and not the list.
+    # MEANT TO RED: TERMCHORD-UP. The green half of this pair is deliberately absent: green:N is a required pass count,
+    # and this script has eight rows of which two (CTRLC's capture, E's manual judge) can legitimately come back
+    # NO-SIGNAL, so any N written here today would be a number nobody measured.
+    ('term_chords_rows.sh', 'tools/qa/mutations/palette-up-off.patch', '', '',
+     '', 'rows:TERMCHORD-UP=FAIL'),
     # The corrected F19 pair as it ships, on a branch cut from the tree under test. A control branch is never
     # cut from a historical branch that happens to carry the right script: the thing being mutated has to be
     # the thing that is correct. kp-f19-roundtrip was 80 commits behind main and still held the pre-fix encode
@@ -504,6 +523,12 @@ ENTRIES = [
      'the mutation removes the f9 binding from the keymap, so no breakpoint is set and pdb runs to the end: DBG1 reds '
      'through the same control mode. The expected rows are the same as the pdb-route-off leg and the mechanisms are not: '
      'one is a keybinding missing from Settings.kt, the other is the pdb route returning null, and a leg that named one '
+    # THE SYNC-FAILURE PAIR. LSP-BEHIND-SYNC reads the bar's sentence when a sync threw and no push followed, and that
+    # state is produced by lsp-sync-throws.patch - so on a clean build the row can only abstain, and the clean half must
+    # say exactly that. Both halves because the harness refuses either alone.
+    ('problems_rows.sh', 'tools/qa/mutations/lsp-sync-throws.patch', '', '', '', 'fixture:LSP-BEHIND-SYNC=PASS'),
+    ('problems_rows.sh', '', '', '', '', 'rows:LSP-BEHIND-SYNC=NO-SIGNAL'),
+
      'mechanism for both would leave the other unproven', '', 'rows:DBG1=FAIL,DBG1-CONTROL=PASS'),
     ('debug_rows.sh', '', '', '', '', 'rows:DBG1=PASS'),
 
@@ -514,6 +539,16 @@ ENTRIES = [
     # than being skipped. MEANT TO: RD-DIRTY NO-SIGNAL, with the sentence naming dirty-parent-rows.txt and the helper's
     # own stderr; a PASS here would mean the guard did not fire and a FAIL would mean the harness's failure was charged
     # to the app.
+    # THE ANSWER-WINDOW PAIR, AND THE ONLY ROW IN THE TREE THAT CANNOT ANSWER WITHOUT A MUTATION. LSP-STALE-REFUSE reads
+    # the refusal that stops a rename from being written when the buffer moved while the answer was on its way. That gap is
+    # milliseconds, so no adb input reaches it: lsp-answer-window.patch sleeps 1.5s on the request's own thread after the
+    # answer arrives, which creates the state instead of timing it. The pair is the whole claim - the mutant half must PASS
+    # because the state now exists, and the clean half must name the same row NO-SIGNAL, because a row that answers on a
+    # clean build would be measuring something else.
+    ('lsp_rename_cross_rows.sh', 'tools/qa/mutations/lsp-answer-window.patch', '', '', '',
+     'fixture:LSP-STALE-REFUSE=PASS'),
+    ('lsp_rename_cross_rows.sh', '', '', '', '', 'rows:LSP-STALE-REFUSE=NO-SIGNAL'),
+
     ('subfolder_restart_dirty.sh', '', 'SABOTAGE_ROW_INDEX=1',
      'no app patch can reach a harness helper; the fault is an env var the row honours at its own call site', '',
      'rows:RD-DIRTY=NO-SIGNAL', 'harness-fault'),

@@ -47,6 +47,11 @@ object Syntax {
         "xml" to "text.xml", "svg" to "text.xml",
         "html" to "text.html.basic", "htm" to "text.html.basic",
         "css" to "source.css",
+        // THE TWO PREPROCESSORS OF THE LANGUAGE THE TREE ALREADY COLOURS. Most projects keep their styles in a .scss or
+        // .less file and compile it, so the file a reader opens was grey while the output beside it was coloured. Both
+        // grammars are vscode's, vendored unmodified; scss embeds the css grammar's own repository rules, less stands
+        // alone.
+        "scss" to "source.css.scss", "less" to "source.css.less",
         "md" to "text.html.markdown", "markdown" to "text.html.markdown",
         "c" to "source.c", "h" to "source.c",
         "cpp" to "source.cpp", "cc" to "source.cpp", "cxx" to "source.cpp", "c++" to "source.cpp",
@@ -67,6 +72,21 @@ object Syntax {
         // it reachable. Lua stays out: CommentSyntax answers "-- " for source.lua, but no Lua grammar ships, and mapping
         // the extension to a scope with no grammar would only change which line the app logs.
         "rb" to "source.ruby",
+        // BUILD.GRADLE IS A GROOVY SCRIPT, AND IT OPENED AS PLAIN TEXT. The extension table named neither .gradle nor
+        // .groovy, so the file an Android developer opens most often came up with no colours and no comment chord -
+        // CommentSyntax had no entry for source.groovy either, because nothing could reach it. The grammar is vscode's
+        // extensions/groovy, vendored unmodified; its own fileTypes are groovy and gvy, and .gradle is the extension
+        // Gradle gives a build script, which vscode maps to the same scope for the same reason. build.gradle.kts is not
+        // affected: kts resolves to source.kotlin before this line is reached.
+        "groovy" to "source.groovy", "gradle" to "source.groovy", "gvy" to "source.groovy",
+        // A .PHP FILE IS HTML WITH PHP ISLANDS IN IT, and it opened as plain text like Groovy did. The grammar is
+        // vscode's extensions/php, vendored unmodified; .phtml is the same language under the extension PHP templates
+        // use. It embeds the scopes this tree already ships (text.html.basic, source.css, source.js, source.json,
+        // source.sql, text.xml), so nothing here is an unresolved include.
+        "php" to "source.php", "phtml" to "source.php",
+        // A MAKEFILE HAS NO EXTENSION, so its names live in ConfigNames; .mk and .make are the extensions a project gives
+        // an included fragment of one, and they resolve to the same grammar the names do.
+        "mk" to "source.makefile", "make" to "source.makefile",
         "sh" to "source.shell", "bash" to "source.shell", "zsh" to "source.shell",
     )
 
@@ -104,10 +124,11 @@ object Syntax {
         appCtx = app
         FileProviderRegistry.getInstance().addFileProvider(AssetsFileResolver(app.assets))
         // THE THEME STAYS ON THIS THREAD: it is one small JSON file and the editor's colorScheme() needs it before the
-        // first frame. THE TWO GRAMMAR INDEXES DO NOT: they are 2.4 MB of assets and 24 grammars, measured at 1.82 s of
-        // a 4.1 s cold start on the main thread (logcat: languages.json at +0.99 s, languages-extra.json at +1.82 s,
-        // "Skipped 121 frames"). They now load on a thread of their own and the first frame does not wait for them: the
-        // document is on screen as plain text and the highlighting appears when the grammars arrive.
+        // first frame. THE TWO GRAMMAR INDEXES DO NOT: they are 2.4 MB of assets and every grammar the two indexes list,
+        // measured at 1.82 s of a 4.1 s cold start on the main thread (logcat: languages.json at +0.99 s,
+        // languages-extra.json at +1.82 s, "Skipped 121 frames"). They now load on a thread of their own and the first
+        // frame does not wait for them: the document is on screen as plain text and the highlighting appears when the
+        // grammars arrive.
         loadTheme(if (initialTheme in themes) initialTheme else themes[0])
         ThemeRegistry.getInstance().setTheme(if (initialTheme in themes) initialTheme else themes[0])
         Thread({
@@ -163,8 +184,13 @@ object Syntax {
      * comments, so it takes the shell grammar.
      *
      * WHAT THIS DELIBERATELY DOES NOT DO. A format whose grammar the app does not ship and which is not close to one it
-     * does - a Makefile, a .npmrc, a .babelrc - stays without a language. Colouring a Makefile with the shell grammar
-     * would be worse than grey: it would paint targets as commands and mislead the reader.
+     * does - a .npmrc, a .babelrc - stays without a language.
+     *
+     * A MAKEFILE IS NOT ONE OF THOSE ANY MORE, and this paragraph used to say it was. It has its own grammar now, and
+     * ConfigNames answers source.makefile for it by name; what was wrong before was that nothing shipped a grammar for
+     * it, not that grey was the right answer. Colouring it with the SHELL grammar would still be wrong for the reason
+     * above - it would paint targets as commands - and that is a different claim from "a Makefile stays grey", which is
+     * the one that stopped being true.
      */
     private val CONFIG_BY_EXT = mapOf(
         "ini" to "source.toml", "cfg" to "source.toml", "conf" to "source.toml", "service" to "source.toml",
@@ -215,6 +241,14 @@ object Syntax {
         // with the Ruby grammar loaded and the file coloured read "Plain text, no grammar for .rb" in the status
         // line - a statement about the file that the same tree contradicts.
         "source.ruby" -> "Ruby"
+        // GROOVY IS NAMED FOR THE SAME REASON, and it is the language a build.gradle file resolves to: a scope the table
+        // can answer with no name here read "Plain text, no grammar for .gradle" under a file that was coloured.
+        "source.groovy" -> "Groovy"
+        "source.php" -> "PHP"
+        "source.ignore" -> "Ignore file"
+        "source.makefile" -> "Makefile"
+        "source.css.scss" -> "SCSS"
+        "source.css.less" -> "Less"
         else -> extOf(fileName).let { if (it.isEmpty()) "Plain text" else "Plain text, no grammar for .$it" }
     }
 

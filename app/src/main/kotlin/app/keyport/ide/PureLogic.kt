@@ -264,7 +264,108 @@ object RefFiles {
  * INDICES, NOT LOCATIONS, so the rule is testable without a server, a document or an Android type: the four lists describe
  * one answer in the order it arrived, and what comes back is the order to draw.
  */
+/**
+ * WHY A LANGUAGE-SERVER ANSWER MAY NOT BE WRITTEN TO THE BUFFER, AND WHAT TO SAY INSTEAD.
+ *
+ * THE THREE WAYS AN ANSWER GOES OUT OF DATE ARE DIFFERENT FACTS, so they get different words rather than one "stale":
+ *
+ *  - the buffer moved under the request. The answer is about text the user has already changed, and the guard the
+ *    commands already had (Fresh.ifUnchanged, a text comparison) catches exactly this.
+ *  - the server holds an older copy. The sync that carries the buffer to the server can fail, and then every answer
+ *    describes text the server last received - while the buffer itself never moved, so a text comparison passes. This is
+ *    the case a buffer guard cannot see and the one that would have written a confidently wrong edit.
+ *  - the server was handed newer text while the answer was on its way. Another command synced the same uri between the
+ *    request and the apply, so the version recorded for that uri has moved past the one the answer was computed on.
+ *
+ * THE VERSIONS COME FROM THE CLIENT, because LSP has no acknowledgement for didChange: the only version this app can
+ * compare is the one it last sent, which is what lspVersions holds. When either side is unknown this refuses nothing -
+ * an unknown version is not evidence of staleness, and inventing one would refuse correct work.
+ */
+class ApplyRefusal(val token: String, val sentence: String)
+
+/**
+ * WHAT THE EDITOR SHOULD HOLD AFTER A documentHighlight REQUEST SETTLES.
+ *
+ * THREE OUTCOMES, THREE DIFFERENT THINGS TO DO, and the old code did one of them. The success path painted only if the
+ * answer was still the newest request, which is right: a newer request owns the marks and blanking them would blink. The
+ * failure path logged once and left the marks painted - on a word the buffer has moved past, which reads as "this name is
+ * still here". The code said that itself, in the comment above the catch, and then kept them anyway.
+ *
+ * null means "leave the editor alone", not "no ranges": the difference between a request that lost the race and a request
+ * that answered nothing is the whole point of keeping them apart.
+ */
+object Highlights {
+    fun <T> after(answer: List<T>?, stillCurrent: Boolean, failed: Boolean): List<T>? = when {
+        failed -> emptyList()
+        !stillCurrent -> null
+        else -> answer ?: emptyList()
+    }
+}
+
+object LspApply {
+    /**
+     * WHAT A DISPLAYED ANSWER CARRIES WHEN THE SERVER THAT PRODUCED IT IS BEHIND THIS BUFFER.
+     *
+     * Per answer, not a banner: a warning that belongs to every answer teaches people to ignore warnings, and one that is
+     * cleared by the next successful sync of ANY document cannot even say which answer it was about. An answer from a
+     * server that is level with the buffer carries nothing at all.
+     */
+    fun note(behind: Boolean): String =
+        if (behind) "  (language server behind: this answer describes older text)" else ""
+
+    /**
+     * WHY THIS IS A GUARD AND NOT A PATH, IN THE ORDER IT MATTERS.
+     *
+     * FIRST: the behind operand is a RACE GUARD, not a route a test can walk. It is true only when the server went stale
+     * between the request and the write - a background sync that threw, or a server that went away - and nothing on adb
+     * can time that window.
+     *
+     * SECOND: the reason is one line above every caller. lspPython calls lspSync immediately before f(...): if the text
+     * changed since the last successful sync, the sync throws and the whole command is cancelled before this function is
+     * reached, so there is no answer to refuse. If the text did not change, lspSync takes its unchanged-text early return
+     * and calls noteLspSyncOk, which empties lspStale for this uri. Either way the state is level at the moment of asking,
+     * which is what makes the three branches below rare rather than routine - the stale and moved ones included, since a
+     * change during the round trip is what they describe and that round trip is milliseconds.
+     *
+     * THIRD: so this rule is held by LspApplyTest (nine cases) and deliberately NOT by a device row. A row here would
+     * abstain forever, and a row that cannot reach its subject reports the same green as one that measured it. If a later
+     * change widens the window on purpose - a delayed apply, a preview the user reads before confirming - the row becomes
+     * possible then, and that is the moment to write it.
+     */
+    fun refusal(
+        requestedVersion: Int?,
+        currentVersion: Int?,
+        serverBehind: Boolean,
+        bufferUnchanged: Boolean,
+        what: String,
+    ): ApplyRefusal? = when {
+        !bufferUnchanged -> ApplyRefusal("stale", "Not " + what + ": the file changed meanwhile. Run it again")
+        serverBehind -> ApplyRefusal("behind",
+            "Not " + what + ": the language server is on an older copy of this file, so this answer describes text that is " +
+                "no longer here. Run it again")
+        requestedVersion != null && currentVersion != null && currentVersion != requestedVersion ->
+            ApplyRefusal("moved",
+                "Not " + what + ": the language server re-read this file while the answer was on its way. Run it again")
+        else -> null
+    }
+}
+
 object RefOrder {
+    /**
+     * HOW LONG FIND REFERENCES WAITS FOR THE DECLARATION BEFORE IT DRAWS WITHOUT IT.
+     *
+     * Measured on the server the APK installs (python-lsp-server 1.15.0, jedi 0.19.2), on the references fixture and on a
+     * 601-line file: the definition answers in 0.9-1.4 ms once jedi is warm, and the references call it sits beside costs
+     * 1.3-1.8 ms. So this deadline is three orders of magnitude above the answer it waits for, and still short enough that
+     * a stalled server costs a reorder rather than a list. LspClient waits the deadline plus 500 ms before it gives up, so
+     * the worst case this can add to the chord is 1.3 s, against 5 s when it shared the command's own timeout.
+     */
+    const val DECL_TIMEOUT_MS = 800L
+
+    /** What the list's title says when the declaration did not answer in time: the order is by file, line and column. */
+    fun orderNote(confirmed: Boolean): String =
+        if (confirmed) "" else " (order by file, line, column: the definition did not answer)"
+
     fun order(isDeclaration: List<Boolean>, files: List<String>, lines: List<Int>, cols: List<Int>): List<Int> {
         require(files.size == lines.size && lines.size == cols.size && cols.size == isDeclaration.size) {
             "four lists describe one answer: flags=" + isDeclaration.size + " files=" + files.size +
@@ -276,9 +377,41 @@ object RefOrder {
     }
 }
 
+/**
+ * WHICH PROBLEMS LIST THE CHROME MAY DRAW, AND FOR WHICH DOCUMENT.
+ *
+ * A tab switch does not re-check the file you switched to, so the problems list outlives the document that produced it.
+ * The palette and the step key already ask whether the list is about the document in front of you (problemsDoc); the bar
+ * and the status line drew problems.size raw, so after a switch they went on counting the previous file's problems beside
+ * a different file's name until the next edit replaced the list. A number next to the wrong file is the same defect as a
+ * count with no source, one screen over.
+ *
+ * Identity, not equality: two tabs can hold the same path, and the question is which document produced this list.
+ * Generic over the item type so the rule is testable without the diagnostic model and its Android imports.
+ */
+object ProblemCount {
+    fun <T> forDoc(list: List<T>, producedFor: Any?, shown: Any?): List<T> =
+        if (shown != null && producedFor === shown) list else emptyList()
+}
+
 object LspFreshness {
     fun behind(published: Int?, sent: Int?): Boolean =
         published != null && sent != null && published < sent
+
+    /**
+     * THE BAR'S ONE QUESTION, AND IT HAS TWO ANSWERS THAT READ THE SAME ON SCREEN.
+     *
+     * A push that states an older version than the one this app sent is the server saying its list is behind. A sync that
+     * threw is this app knowing the server's copy never moved - and then no push arrives at all, so the version it last
+     * published still looks level with the one that was sent, and the bar went on reading "3 problems" about text the user
+     * had already changed. The two are one sentence to whoever is reading the problems list, because they are one fact:
+     * what is shown describes text that is no longer in the editor.
+     *
+     * Both operands are passed in rather than derived here, so this stays the rule and the activity stays the source of
+     * the two facts it holds per uri.
+     */
+    fun barBehind(publishedBehind: Boolean, serverStale: Boolean): Boolean =
+        publishedBehind || serverStale
 
     /** The problems label the chrome shows: the count, and one sentence when the list is behind the buffer. */
     fun label(count: Int, behind: Boolean): String =

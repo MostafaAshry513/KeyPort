@@ -40,13 +40,26 @@ class KpAction(val title: String, val edit: WorkspaceEdit)
 
 class LspFeatures(private val rpc: LspRpc, private val timeoutMs: Long = 5_000) {
 
-    private suspend fun call(method: String, params: Any?): Any? = suspendCoroutine { c ->
-        Thread({ c.resume(try { rpc.request(method, params, timeoutMs) } catch (_: Throwable) { null }) }, "lsp-feature").also { it.isDaemon = true }.start()
+    // THE DEADLINE IS PER REQUEST, NOT PER CONNECTION: rpc.request hands the timeout to this request's own pending entry
+    // and LspClient waits latch.await(timeoutMs + 500) before it gives up, so a slow server cannot hold a caller past the
+    // deadline it named. A caller that can draw without the answer says so by passing a shorter one.
+    private suspend fun call(method: String, params: Any?, ms: Long = timeoutMs): Any? = suspendCoroutine { c ->
+        Thread({ c.resume(try { rpc.request(method, params, ms) } catch (_: Throwable) { null }) }, "lsp-feature").also { it.isDaemon = true }.start()
     }
 
     private fun pos(uri: String, l: Int, c: Int) = mapOf("textDocument" to mapOf("uri" to uri), "position" to mapOf("line" to l, "character" to c))
 
     suspend fun definition(uri: String, line: Int, col: Int) = locations(call("textDocument/definition", pos(uri, line, col)))
+
+    /**
+     * textDocument/definition under a deadline the caller chooses, for a command that can draw its answer without it.
+     *
+     * Find References draws the sites the server returned; the definition only decides which of them is drawn first. So it
+     * asks with a deadline short enough that a stalled server costs a reorder and not a list: a timeout comes back as no
+     * locations (call() turns the throw into null), and the caller degrades to file, line and column and says so.
+     */
+    suspend fun definitionWithin(uri: String, line: Int, col: Int, ms: Long) =
+        locations(call("textDocument/definition", pos(uri, line, col), ms))
 
     /**
      * textDocument/typeDefinition: the type of the expression at the position, as a location. Measured on the server the

@@ -60,6 +60,9 @@ class DiagnosticsDispatchTest {
         val checkerless = setOf(
             "text.xml", "text.html.basic", "text.html.markdown", "source.css",
             "source.yaml", "source.toml", "source.sql", "source.dockerfile", "source.shell",
+            // A MAKEFILE'S RECIPE LINES ARE SHELL AND ITS $(...) IS EXPANSION, so a bracket diagnostic would be about a
+            // language the checker does not parse. This list is where a scope says so out loud instead of going quiet.
+            "source.makefile",
         )
         val unresolved = Syntax.scopes().filter { Diagnostics.checkerFor(it) == null && it !in checkerless }
         assertEquals(emptyList<String>(), unresolved)

@@ -14,6 +14,7 @@
 # FOCUS_OFF=1 runs the same steps against a build whose Ctrl+1/Ctrl+2 do not move the focus
 # (tools/qa/mutations/split-focus-off.patch). The row must FAIL there and FOCUSCTL passes only when it does.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/download_fixture.inc.sh"   # fixture_push(): the /sdcard/Download fixture this script plants is removed on every exit path
 . "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-r06-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 mkdir -p "$OUT"; : > "$OUT/results.md"
@@ -133,8 +134,8 @@ $ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL |
 $ADB shell settings put global window_animation_scale 0
 $ADB shell settings put global transition_animation_scale 0
 $ADB shell settings put global animator_duration_scale 0
-$ADB push /tmp/f06a.txt /sdcard/Download/f06a.txt >/dev/null
-$ADB push /tmp/f06b.txt /sdcard/Download/f06b.txt >/dev/null
+fixture_push /tmp/f06a.txt f06a.txt
+fixture_push /tmp/f06b.txt f06b.txt
 SIZE=$($ADB shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SIZE%x*}; H=${SIZE#*x}; W=${W:-1080}; H=${H:-1920}; HALF=$((W/2)); HALFH=$((H/2))
 $ADB shell am start -n $PKG/.MainActivity >/dev/null; sleep 15
 

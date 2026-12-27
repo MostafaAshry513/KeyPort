@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -24,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.TextLinkStyles
@@ -177,10 +179,18 @@ object MdPreviewView {
                 modifier = Modifier.placed(it).padding(top = 12.dp, bottom = 6.dp))
             is MdItem.Para -> Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp,
                 modifier = Modifier.placed(it).padding(vertical = 4.dp))
-            is MdItem.Code -> Text(it.code, color = Pal.text2, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
-                modifier = Modifier.fillMaxWidth().background(Pal.panel)
-                    .padding(horizontal = 8.dp)
-                    .padding(top = if (it.opensBlock) 8.dp else 0.dp, bottom = if (it.closesBlock) 8.dp else 0.dp))
+            is MdItem.Code -> Column(Modifier.fillMaxWidth().background(Pal.panel)) {
+                // THE LANGUAGE THE AUTHOR NAMED, on the block's first slice. A fenced block that said ```kotlin used to
+                // draw exactly like one that said nothing; the name was parsed and dropped on the way to the pane.
+                val lang = it.language
+                if (it.opensBlock && !lang.isNullOrBlank()) Text(lang, color = Pal.text2, fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace, modifier = Modifier.padding(start = 8.dp, top = 6.dp))
+                Text(it.code, color = Pal.text2, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(horizontal = 8.dp)
+                        .padding(top = if (it.opensBlock && lang.isNullOrBlank()) 8.dp else if (it.opensBlock) 2.dp else 0.dp,
+                            bottom = if (it.closesBlock) 8.dp else 0.dp))
+            }
             is MdItem.Checkbox -> Row(Modifier.placed(it).then(
                 // the box is the control, not the whole line: a tap on the text must still select it
                 if (onToggle != null && it.line >= 0) Modifier.clickable { onToggle(it.line, it.checked) } else Modifier
@@ -190,7 +200,9 @@ object MdPreviewView {
                 Text(if (it.checked) "\u2611 " else "\u2610 ", color = if (it.checked) Pal.hi else fg, fontSize = 14.sp)
                 Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp)
             }
-            is MdItem.Bullet -> Row(Modifier.placed(it)) {
+            // A LOOSE LIST GETS ROOM BETWEEN ITS ITEMS. The parser records tight/loose in ListBlock.tight and the pane
+            // drew every list compact, so the blank line an author wrote between two items never reached the screen.
+            is MdItem.Bullet -> Row(Modifier.placed(it).padding(vertical = if (it.tight) 0.dp else 4.dp)) {
                 Text(it.marker, color = fg, fontSize = 14.sp)
                 Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp)
             }
@@ -201,10 +213,18 @@ object MdPreviewView {
                 // leave the pane, and the columns still line up across rows without a shared scroll state because the
                 // parser pads every row to the header's cell count (a short row arrives as ["1", "", ""]).
                 // What this does not do: a very wide table gets taller rather than sideways-scrollable.
-                for (c in it.cells) Text(styled(c, onOpenLink),
+                // THE AUTHOR'S OWN COLUMN ALIGNMENT. `:---:` and `---:` were parsed and then dropped here, so every
+                // table drew left-aligned; the spec now travels on the row and is applied per cell.
+                for ((ci, c) in it.cells.withIndex()) Text(styled(c, onOpenLink),
                     color = if (it.header) Pal.hi else fg,
                     fontWeight = if (it.header) FontWeight.Bold else null,
-                    fontSize = 13.sp, modifier = Modifier.weight(1f).padding(2.dp))
+                    fontSize = 13.sp,
+                    textAlign = when (it.align.getOrNull(ci)) {
+                        MdAlign.CENTER -> TextAlign.Center
+                        MdAlign.RIGHT -> TextAlign.End
+                        else -> TextAlign.Start
+                    },
+                    modifier = Modifier.weight(1f).padding(2.dp))
             }
             is MdItem.Rule -> Text("\u2500".repeat(30), color = Color(0xFF5A5D63),
                 modifier = Modifier.placed(it).padding(vertical = 6.dp))
@@ -216,12 +236,21 @@ object MdPreviewView {
     }
 
     /**
-     * A markdown image. A local file is decoded at a bounded size and drawn; everything else is a labelled
-     * line rather than a broken picture, because the reason matters: a remote url is not fetched (a preview
-     * does not make network requests the user did not ask for), a data: uri is not decoded, a target outside
-     * the document's folder is named, and a file that will not decode says which path it looked at.
+     * A markdown image. A local file is decoded at a bounded size and drawn, and so is a remote one: a README with
+     * screenshots is the most common markdown file there is, and a pane that printed "not loaded" for every one of
+     * them did not show the document. The remote fetch is bounded rather than free - a byte cap that refuses a
+     * picture instead of allocating it, an 8 second timeout, a decode sampled to the same bound the local path uses,
+     * and a cache keyed by url and sample so scrolling back does not fetch again (see MdRemoteImages).
+     *
+     * The rest stay labelled lines rather than broken pictures, because the reason matters: a data: uri is not
+     * decoded, a target outside the document's folder is named, and a file that will not decode says which path it
+     * looked at.
      */
     @Composable
+    // THE PRODUCER BELOW ASSIGNS value TWICE (Loading, then the loaded state) AND LINT'S ProduceStateDoesNotAssignValue
+    // STILL FLAGS IT - once with the fully-qualified call and again unqualified, so it is the detector, not the code (report
+    // 2026-12-27-524622f7, the one lint error main's MdPreviewView carried into this merge).
+    @android.annotation.SuppressLint("ProduceStateDoesNotAssignValue")
     private fun MdImageItem(it: MdItem.Image) {
         val label = it.alt.ifEmpty { "image" }
         when (val t = it.target) {
@@ -254,8 +283,30 @@ object MdPreviewView {
                         modifier = Modifier.placed(it).padding(vertical = 4.dp))
                 }
             }
-            is MdImageTarget.Remote -> Text("[$label: ${t.url} — not loaded in the preview]", color = Pal.text2, fontSize = 12.sp,
-                modifier = Modifier.placed(it).padding(vertical = 4.dp))
+            is MdImageTarget.Remote -> {
+                // THE FULLY-QUALIFIED CALL CONFUSED LINT'S ProduceStateDoesNotAssignValue DETECTOR (report 2026-12-27-524622f7, the
+                // one error in main's MdPreviewView): the producer below does assign value, twice, but the detector read the
+                // qualified name as a different function. Imported and called unqualified, the same code reads as what it is.
+                val state = produceState<RemoteImageState>(
+                    initialValue = RemoteImageState.Loading,
+                    key1 = t.url,
+                ) {
+                    value = RemoteImageState.Loading
+                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { loadRemoteImage(t.url) }
+                }
+                when (val s = state.value) {
+                    is RemoteImageState.Ready -> Image(
+                        bitmap = s.bitmap.asImageBitmap(),
+                        contentDescription = label,
+                        contentScale = ContentScale.FillWidth,
+                        modifier = Modifier.placed(it).fillMaxWidth().padding(vertical = 6.dp),
+                    )
+                    is RemoteImageState.Loading -> Text("[$label: ${t.url} — loading]", color = Pal.text2, fontSize = 12.sp,
+                        modifier = Modifier.placed(it).padding(vertical = 4.dp))
+                    is RemoteImageState.Failed -> Text("[$label: ${t.url} — ${s.why}]", color = Pal.text2, fontSize = 12.sp,
+                        modifier = Modifier.placed(it).padding(vertical = 4.dp))
+                }
+            }
             is MdImageTarget.Unsupported -> Text("[$label: ${t.why}]", color = Pal.text2, fontSize = 12.sp,
                 modifier = Modifier.placed(it).padding(vertical = 4.dp))
             is MdImageTarget.OutsideDocument -> Text("[$label: outside this document — ${t.path}]", color = Pal.text2, fontSize = 12.sp,
@@ -315,4 +366,77 @@ object MdPreviewView {
 
     private const val MAX_IMAGE_BYTES = 8 * 1024 * 1024
     private const val MAX_IMAGE_PX = 1024
+}
+
+/**
+ * What the pane knows about a remote picture at a moment: it is being fetched, it is a bitmap, or it is a reason.
+ * A reason is a row the reader can act on, which is what the placeholder was before the fetch existed.
+ */
+private sealed class RemoteImageState {
+    object Loading : RemoteImageState()
+    class Ready(val bitmap: android.graphics.Bitmap) : RemoteImageState()
+    class Failed(val why: String) : RemoteImageState()
+}
+
+/**
+ * ONE CACHE FOR THE PANE, WEIGHED IN BYTES. A README with ten screenshots is ten decodes on every scroll if nothing
+ * is kept, and the thing that runs out on a phone is the heap rather than the entry count.
+ */
+private val remoteImageCache = RemoteImageCache<android.graphics.Bitmap>(MdRemoteImages.MAX_BYTES) { it.byteCount }
+
+/**
+ * The sample each url was last decoded at, so the cache can be asked for the entry that exists.
+ *
+ * THE KEY IS THE URL AND THE SAMPLE, NEVER THE URL ALONE: a picture decoded at one sample and served to a caller
+ * that wanted another is a picture drawn at the wrong size. The lookup needs the sample before the decode, and the
+ * sample is a function of bounds only the downloaded bytes know, so the last sample used for this url is what the
+ * lookup asks for - and a picture whose bounds changed simply decodes again under its new key.
+ */
+private val remoteImageSamples = object : LinkedHashMap<String, Int>(16, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>): Boolean = size > 64
+}
+
+private fun cachedRemoteImage(url: String): android.graphics.Bitmap? {
+    val sample = remoteImageSamples[url] ?: return null
+    return remoteImageCache.get(MdRemoteImages.cacheKey(url, sample))
+}
+
+/**
+ * Fetches and decodes one remote picture. Never throws: every failure comes back as the sentence the pane prints.
+ */
+private fun loadRemoteImage(url: String): RemoteImageState {
+    cachedRemoteImage(url)?.let { return RemoteImageState.Ready(it) }
+    val got = MdRemoteImages.read({
+        val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        connection.connectTimeout = 8_000
+        connection.readTimeout = 8_000
+        connection.instanceFollowRedirects = true
+        connection.requestMethod = "GET"
+        connection.inputStream
+    })
+    return when (got) {
+        is RemoteImageBytes.Refused -> RemoteImageState.Failed(got.why)
+        is RemoteImageBytes.Loaded -> {
+            val bytes = got.bytes
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                RemoteImageState.Failed("the bytes are not a picture")
+            } else {
+                val sample = MdRemoteImages.sampleFor(bounds.outWidth, bounds.outHeight)
+                val bmp = try {
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+                } catch (_: Throwable) {
+                    null
+                }
+                if (bmp == null) {
+                    RemoteImageState.Failed("the picture would not decode")
+                } else {
+                    remoteImageSamples[url] = sample
+                    remoteImageCache.put(MdRemoteImages.cacheKey(url, sample), bmp)
+                    RemoteImageState.Ready(bmp)
+                }
+            }
+        }
+    }
 }

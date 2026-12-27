@@ -92,7 +92,51 @@ check_state "showing with no selection" 1 \
 check_state "no state line in the window" 1 \
 'popup-pos x=10 y=20 items=7'
 
+# 9. THE ROW ASKS THIS LIBRARY, IT DOES NOT KEEP ITS OWN COPY OF THE QUESTION. completion_ime_rows.sh waited on
+# `grep -q 'popup-pos .*items=[1-9]'` before asking popup_commit_state - one third of the predicate, written at the call
+# site. Four mutations of that line (delete the guard, loosen the regex, break the text, invert the commit condition) left
+# every test in the suite green on 2026-12-27, because no test read the block at all. A private grep here is the row going
+# blind in its own copy: it says "no popup" and the row abstains on something this library would have seen.
+ROW_SRC=${ROW_SRC:-$HERE/completion_ime_rows.sh}
+if [ ! -s "$ROW_SRC" ]; then
+  echo "  FAIL the row script is not readable, so whether it keeps a private popup grep was never asked"
+  fail=1
+else
+  if ! grep -q 'popup_items_probe "$OUT/logcat-full.txt" "$PYT0"' "$ROW_SRC"; then
+    echo "  FAIL completion_ime_rows does not ask popup_items_probe for the popup wait"; fail=1
+  fi
+  # THE ASSERTION IS SCOPED TO THE BLOCK THIS FILE IS ABOUT. Two more private copies of the same grep live further down
+  # the row (MDT_POP at :664 and MDT_POP1 at :674, in the dot and member rows) and they are their own item: a case that
+  # reds on them here would report this patch as broken for a defect it did not touch. Scoped, the case says exactly what
+  # changed - the popup wait this file proves.
+  pyt_block=$(sed -n '/^PYT0=\$(wc -l/,/^PYT_POP=""/p' "$ROW_SRC")
+  # A COMMENT IS NOT A CALL. The block explains the old grep in its own comment, and a matcher that reads comments would
+  # red the very fix it documents - the same shape that named 64 scripts as quoting $ADB when the quotes only met in prose.
+  if printf '%s\n' "$pyt_block" | grep -v '^[[:space:]]*#' | grep -qE 'popup-pos .*items='; then
+    echo "  FAIL the PYT block keeps a private popup-pos items= grep beside the library it already sources"; fail=1
+  fi
+fi
+
+# 10. THE COUNT AND THE BOOLEAN COME FROM ONE READER. Two rows publish the count in their cell; they wrote the grep
+# themselves, which is the same expression as this library's and drifts the first time the predicate changes. Three cases:
+# a window with two such lines, one with none (a reading, not a failure), and a file that could not be read (not a zero).
+printf 'popup-pos x=1 y=2 items=3\npopup-pos x=1 y=2 items=0\npopup-pos x=3 y=4 items=7\n' > "$TMP/count.txt"
+got=$(popup_items_lines "$TMP/count.txt"); rc=$?
+if [ "$got" = 2 ] && [ "$rc" = 0 ]; then :; else echo "  FAIL popup_items_lines counted '$got' (want 2) rc $rc on a window with two items>=1 lines"; fail=1; fi
+printf 'popup-pos x=1 y=2 items=0\n' > "$TMP/none.txt"
+got=$(popup_items_lines "$TMP/none.txt"); rc=$?
+if [ "$got" = 0 ] && [ "$rc" = 0 ]; then :; else echo "  FAIL popup_items_lines said '$got' (want 0) rc $rc on a window whose only line is items=0"; fail=1; fi
+got=$(popup_items_lines "$TMP/never-written.txt"); rc=$?
+if [ -z "$got" ] && [ "$rc" = 2 ]; then :; else echo "  FAIL a file that could not be read came back as '$got' rc $rc (want nothing, rc 2)"; fail=1; fi
+# and the rows take their counts from it, not from a grep of their own
+ROW_SRC=${ROW_SRC:-$HERE/completion_ime_rows.sh}
+if [ ! -s "$ROW_SRC" ]; then
+  echo "  FAIL the row script is not readable, so whether it keeps its own count was never asked"; fail=1
+elif ! grep -q 'popup_items_lines "$OUT/accept-py-dot-window.txt"' "$ROW_SRC"; then
+  echo "  FAIL completion_ime_rows does not take the dot window's count from popup_items_lines"; fail=1
+fi
+
 if [ "$fail" = 0 ]; then
-  echo "popup items: a snippet pack refuses, a member window is accepted, neither carrier alone is enough, and the commit key is pressed only into a popup that reports showing with a row selected"
+  echo "popup items: a snippet pack refuses, a member window is accepted, neither carrier alone is enough, the commit key is pressed only into a popup that reports showing with a row selected, and the row asks this library rather than a copy of it"
 fi
 exit $fail

@@ -20,8 +20,13 @@ if [ "${SABOTAGE:-0}" = 1 ]; then
     done < <(python3 "$(dirname "${BASH_SOURCE[0]}")/../unrun_rows.py" --script "${UNRUN_SCRIPT:-$0}" --results "$OUT/results.md" 2>/dev/null)
   }'
 fi
-cd "$(dirname "$0")/../.." || exit 1
-cd "$(dirname "$0")/../.." || exit 1
+# THE SCRIPT'S OWN DIRECTORY, NOT $0's. Invoked as `bash unrun_rows_selftest.sh` from tools/qa, $0 carries no path, so
+# dirname is '.' and `cd ./../..` lands ABOVE the repository: the test then reads files that are not there and reports
+# nine failures that belong to the caller's shell rather than to the library. Measured 2026-12-27: 13 passed from the
+# repo root, 4 passed / 9 failed from tools/qa, identically on main and on a patched tree - so it was never the patch.
+# BASH_SOURCE names the file this test lives in, and the python call twenty lines above already relies on it.
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || exit 1
+cd "$HERE/../.." || exit 1
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 pass=0; fail=0
 check() { if eval "$2"; then echo "  ok   $1"; pass=$((pass+1)); else echo "  FAIL $1"; fail=$((fail+1)); fi; }
@@ -60,8 +65,19 @@ run_flush() { # $1 = results path, $2 = script path -> writes to $1, stdout/stde
 ledger_rows() { # $1 = a results.md : prints its row count, or fails saying which file could not be read
   local f=$1 n
   [ -s "$f" ] || { echo "results.md was never written: $f is missing or empty, so a row count taken from it would be the silence of a file that was not there"; return 1; }
-  n=$(wc -l < "$f") || { echo "results.md could not be read: wc failed on $f"; return 1; }
-  [ "$n" -ge 2 ] || { echo "results.md holds $n line(s), fewer than the header every ledger carries, so it was not written by the flush"; return 1; }
+  # TABLE ROWS, NOT LINES. The flush now writes a `UNRUN <id>` machine line per unwritten id outside the table, so a
+  # line count would report the machine lines as rows - the same "table lines are not rows" mistake the arm summary made.
+  # `^|` NOT `^| `: the separator row is written both ways in this tree (`| --- | --- |` and `|---|`), and a pattern that
+  # needs the space counts the second spelling as a data row. Header + separator are the two lines subtracted.
+    # GREP 1 IS A LEGITIMATE ZERO AND GREP 2 IS A REFUSAL, and this is the selftest's own reader: an unreadable
+  # file has to red here, not read as a ledger with no rows.
+  n=$(grep -c '^|' "$f" 2>/dev/null); rc=$?
+  case $rc in
+    0) ;;
+    1) n=0 ;;
+    *) printf 'results.md could not be read (%s, grep exit %s)\n' "$f" "$rc" >&2; return 1 ;;
+  esac
+  [ "$n" -ge 2 ] || { echo "results.md holds $n table line(s), fewer than the header every ledger carries, so it was not written by the flush"; return 1; }
   printf '%d' $((n - 2))
 }
 

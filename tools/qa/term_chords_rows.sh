@@ -119,6 +119,35 @@ txt "gamma"; key enter; sleep 1; endcat
 F=$(rd tc4.txt); SZ=$(adb shell wc -c /sdcard/Download/tc4.txt 2>/dev/null | awk '{print $1}' | tr -d '\r')
 res TERMCHORD-CTRLP "Ctrl+P with the terminal focused runs palette.files and opens the palette, and the chord does not reach the shell ('${RANP:-no keymap line}', palette close-button nodes ${PALP:-0}; after Esc the shell receives '${F:-nothing}' / ${SZ:-0} bytes, expect gamma / 6)" $([ "$RANP" = "keymap run=palette.files" ] && [ "${PALP:-0}" -ge 1 ] && [ "$F" = gamma ] && [ "${SZ:-0}" = 6 ] && echo 1 || echo 0) "tc-ctrlp.xml tc-ctrlp-palette.png /sdcard/Download/tc4.txt"
 
+# TERMCHORD-UP: ONE PRESS HAPPENS ONCE. Ctrl+P from the terminal sends its DOWN to the app-chord route, which runs
+# palette.files and flips focus to the palette in the middle of the press (MainActivity:4659), so the matching UP
+# arrives with focus=PALETTE and dies there. Measured on b6d04346, and the two receivers are not the terminal and the
+# palette: the terminal gets neither half - the forward at MainActivity:3193 is DOWN-only, and the DOWN was consumed
+# by the app route before it - and TerminalPane.onKey (TerminalPane.kt:704) reads its modifiers from the event rather
+# than tracking them, so no state is left open. What makes that safe is the property this row closes: the UP runs
+# NOTHING. If the palette ever answers a non-DOWN event, the UP reaches paletteKey, which logs a `palette key
+# ... action=1` line before it does anything else - one press would be handled twice, and the second handling is
+# invisible unless a row counts it. paletteKey's own line is the signal rather than the palette's screen, because a
+# mutation that only types a character into the query would leave the screen looking the same.
+rmf tc6.txt
+$ADB logcat -c; sleep 1
+catfile tc6.txt
+ctrl p; sleep 2; dump tc-up >/dev/null; shot tc-up-palette
+RANUP=$(grep -c 'keymap run=palette.files' "$OUT/logcat-full.txt" 2>/dev/null)
+ANYRUN=$(grep -c 'keymap run=' "$OUT/logcat-full.txt" 2>/dev/null)
+UPKEY=$(grep -c 'palette key code=[0-9]* action=1 ' "$OUT/logcat-full.txt" 2>/dev/null)
+PALUP=$(grep -o 'content-desc="Close palette"' "$OUT/tc-up.xml" 2>/dev/null | wc -l)
+key esc; sleep 1
+txt "delta"; key enter; sleep 1; endcat
+F=$(rd tc6.txt); SZ=$(adb shell wc -c /sdcard/Download/tc6.txt 2>/dev/null | awk '{print $1}' | tr -d '\r')
+# A DEAD CAPTURE IS NOT A QUIET UP. Every count above tolerates a missing logcat-full.txt, so a capture that never
+# ran gives ANYRUN=0 and UPKEY=0 - and "the UP reached no handler" would then be measured from a log that never ran.
+if [ ! -s "$OUT/logcat-full.txt" ]; then
+  resn TERMCHORD-UP "Ctrl+P with the terminal focused: the DOWN runs palette.files once and the UP reaches no handler" "the logcat capture wrote nothing to logcat-full.txt, so neither the one-run half nor the no-UP half of this row was measured: the shell file still shows '${F:-nothing}' (${SZ:-0} bytes) after Esc, and that is the chord not leaking, not the UP being swallowed"
+else
+res TERMCHORD-UP "Ctrl+P with the terminal focused: one press is handled once - the DOWN runs palette.files and the UP reaches no palette handler ('${ANYRUN:-0}' keymap run line(s), ${RANUP:-0} of them palette.files; '${UPKEY:-0}' palette key action=1 line(s); palette still open: ${PALUP:-0} close-button nodes; after Esc the shell receives '${F:-nothing}' / ${SZ:-0} bytes, expect delta / 5)" $([ "${ANYRUN:-0}" = 1 ] && [ "${RANUP:-0}" = 1 ] && [ "${UPKEY:-0}" = 0 ] && [ "${PALUP:-0}" -ge 1 ] && [ "$F" = delta ] && [ "${SZ:-0}" = 5 ] && echo 1 || echo 0) "tc-up.xml tc-up-palette.png /sdcard/Download/tc6.txt"
+fi
+
 # TERMCHORD-CTRLC: Ctrl+C with the terminal focused is the SHELL's key - the interrupt is delivered and no command runs.
 # A trap in the shell writes its own marker when the signal lands, which is a fact a quiet-looking prompt cannot fake: the
 # alternative - inferring delivery from "no output appeared" - asserts the absence of something the row never saw. The

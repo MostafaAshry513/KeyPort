@@ -4,6 +4,7 @@
 # viewer_fit.py was UNPROVEN (its selectors came from BigViewer.kt, not from a dump); this script is what proves or
 # breaks it. Usage: viewer_fit.sh app-debug.apk outdir
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/download_fixture.inc.sh"   # fixture_push(): the /sdcard/Download fixture this script plants is removed on every exit path
 . "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-viewer-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"; : > "$OUT/bdfit.txt"
@@ -68,7 +69,7 @@ export KP_DENSITY=280   # viewer_fit.py: the footer's 8 dp padding is 8 x densit
 for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime"; done; sleep 2
 # big12.txt: 400000 lines, the same fixture R01 uses for the read-only viewer.
 python3 -c "open('/tmp/big12.txt','w').write(''.join('line of text %d abcdefghijklmnop\n'%i for i in range(400000)))"
-adb push /tmp/big12.txt /sdcard/Download/big12.txt >/dev/null || { echo '| FIXTURE | big12.txt pushed | FAIL | adb push failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+fixture_push /tmp/big12.txt big12.txt || { echo '| FIXTURE | big12.txt pushed | FAIL | adb push failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 echo '| FIXTURE | big12.txt is on the device | PASS | 12 MB, 400000 lines |' >> "$OUT/results.md"
 
 for fs in 1.0 1.3 1.5; do

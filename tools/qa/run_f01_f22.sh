@@ -864,7 +864,7 @@ adb shell settings put global animator_duration_scale 0
 
 # F01/F21: clean start, editor status bar visible, KeyPort tag appears
 # v4.6 warm-up: first emulator boot often shows a launcher ANR over the app
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 '^Wait$|^OK$' || break; done; adb shell input keyevent 3; sleep 2
 fresh clear; FRESH_RC=$?; shot 01-launch
 S=$(status s01); ok=0; [ -n "$S" ] && ok=1
 if [ "${FRESH_RC:-0}" != 0 ]; then
