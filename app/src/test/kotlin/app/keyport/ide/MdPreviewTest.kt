@@ -22,7 +22,19 @@ import java.util.concurrent.TimeUnit
 object MdPreviewTest {
     private var pass = 0
     private var fail = 0
+
+    /**
+     * HOW MANY CASES THIS FILE ACTUALLY RAN.
+     *
+     * The JUnit class above asserts that the failures are zero, and that alone cannot tell a suite that passed from a
+     * suite whose cases stopped being called: a `run()` that returns 0 after three cases is a green build. This counts
+     * the calls, so a case deleted, commented out or skipped by an early `return` moves a number that is asserted
+     * against a literal - which is the only way a count can notice its own population shrinking.
+     */
+    var ran = 0
+        private set
     private fun check(name: String, cond: Boolean, info: () -> String = { "" }) {
+        ran++
         if (cond) pass++ else { fail++; println("FAIL: $name ${info()}") }
     }
 
@@ -99,6 +111,7 @@ object MdPreviewTest {
     fun run(): Int {
         pass = 0
         fail = 0
+        ran = 0
         val caller = Thread.currentThread()
 
         // ------------------------------------------------ red: the shape this replaces must fail both
@@ -450,5 +463,17 @@ object MdPreviewTest {
 class MdPreviewJUnitTest {
     @Test fun everyCasePasses() {
         assertEquals("MdPreviewTest failures", 0, MdPreviewTest.run())
+    }
+
+    /**
+     * THE OTHER HALF: the cases this file is supposed to have are the cases it ran.
+     *
+     * A zero from run() means nothing failed, and it is also what a file returns when its cases stop being called -
+     * a deleted line, a `return` above them, a list of checks that is no longer walked. The number below is the count
+     * measured on the tree this landed on, so a case that goes missing moves it.
+     */
+    @Test fun everyCaseIsStillCalled() {
+        MdPreviewTest.run()
+        assertEquals("MdPreviewTest ran a different number of cases", 52, MdPreviewTest.ran)
     }
 }
