@@ -79,7 +79,11 @@ class MarkdownParser {
     private val refs = HashMap<String, Pair<String, String?>>()
 
     fun parse(src: String): List<MdBlock> {
-        val lines = src.replace("\r\n", "\n").replace('\r', '\n').split('\n').map { expandTabs(it) }
+        val all = src.replace("\r\n", "\n").replace('\r', '\n').split('\n').map { expandTabs(it) }
+        // FRONT MATTER IS NOT THE DOCUMENT, so it does not reach the blocks, the reference table, the footnote table, the
+        // contents writer or the anchor table. See MdFrontMatter for what counts and what is refused.
+        val skip = MdFrontMatter.count(all)
+        val lines = if (skip == 0) all else all.drop(skip)
         refs.clear()
         footnotes.clear()
         footnoteNumbers.clear()
@@ -98,7 +102,11 @@ class MarkdownParser {
             val key = d.groupValues[1].lowercase()
             if (!refs.containsKey(key)) refs[key] = d.groupValues[2] to title
         }
-        val blocks = parseBlocks(lines)
+        // [skip] IS THE LINE NUMBERING, NOT A TRIM. Items carry the line they sit on so a task toggle edits the file where
+        // it was drawn; dropping the block without passing the offset would move every checkbox in a note with front
+        // matter up by the size of the block, and the toggle would write to the wrong line of a document nobody is
+        // looking at.
+        val blocks = parseBlocks(lines, skip)
         val notes = footnoteBlocks()
         return if (notes == null) blocks else blocks + notes
     }
