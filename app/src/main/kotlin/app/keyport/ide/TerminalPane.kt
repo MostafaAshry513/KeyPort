@@ -835,6 +835,18 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
         return true
     }
 
+    /**
+     * Terminal: Clear Screen - the Ctrl+L key a phone keyboard does not have. 0x0c is the form feed a readline shell
+     * treats as clear-and-redraw (and many REPLs honour); it goes through sendRaw with no Return. False with neither a
+     * shell nor a connected session.
+     */
+    fun sendClear(): Boolean {
+        if (!connected && shell == null) return false
+        sendRaw("\u000c")
+        invalidate()
+        return true
+    }
+
     fun sendCommand(cmd: String): Boolean {
         if (!connected && shell == null) return false
         top = 0
