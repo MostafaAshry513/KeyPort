@@ -85,6 +85,32 @@ class WordDeleteTest {
         assertEquals("one undo puts both words back", "alpha beta gamma", ed.text.toString())
     }
 
+    @Test fun oneCaretDeletesThroughTheSameEntryPointThePaletteCalls() {
+        val back = editor("alpha beta gamma")
+        back.setSelection(0, 11)
+        back.deleteWord(true)
+        assertEquals("deleting left takes the word before the caret", "alpha gamma", back.text.toString())
+
+        val fwd = editor("alpha beta gamma")
+        fwd.setSelection(0, 6)
+        fwd.deleteWord(false)
+        // wordRight stops at the word's end, so the spaces either side of it stay (the move boundary is shared).
+        assertEquals("deleting right takes the word after the caret", "alpha  gamma", fwd.text.toString())
+    }
+
+    @Test fun thePaletteRowsAndBindableIdsExistForAPhoneWithNoCtrlKey() {
+        // The chord path above needs Ctrl; a phone reaches the same operation through these palette rows.
+        val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        assertTrue(
+            Regex("Cmd\\(\"Edit: Delete Word Left\", \"\"\\) \\{ editOp \\{ \\(it as\\? KpEditor\\)\\?\\.deleteWord\\(true\\) } }").containsMatchIn(act),
+        )
+        assertTrue(
+            Regex("Cmd\\(\"Edit: Delete Word Right\", \"\"\\) \\{ editOp \\{ \\(it as\\? KpEditor\\)\\?\\.deleteWord\\(false\\) } }").containsMatchIn(act),
+        )
+        assertTrue(Regex("\"edit\\.deleteWordLeft\" to \\{").containsMatchIn(act))
+        assertTrue(Regex("\"edit\\.deleteWordRight\" to \\{").containsMatchIn(act))
+    }
+
     @Test fun theHardKeyPathReachesItOnlyWithSeveralCarets() {
         // Read from the source: with one caret the branch must stay unreachable, or Sora's own word delete would be replaced
         // by a second implementation of the same rule.
