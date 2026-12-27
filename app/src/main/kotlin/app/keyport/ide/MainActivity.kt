@@ -745,6 +745,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Sort Lines Descending", "") { editOp { EditOps.sortLines(it, true) } },
         Cmd("Edit: Transform to Uppercase", "") { editOp { EditOps.changeCase(it, true) } },
         Cmd("Edit: Transform to Lowercase", "") { editOp { EditOps.changeCase(it, false) } },
+        Cmd("Edit: Detect Indentation From This File", "") { detectIndentation() },
         Cmd("Edit: Trim Trailing Whitespace", "") { editOp { val n = EditOps.trimTrailing(it); toast(if (n == 0) "No trailing whitespace" else "Trimmed $n line(s)") } },
         Cmd("Edit: Indent", "Ctrl+]") { editOp { EditOps.indent(it, false) } },
         Cmd("Edit: Outdent", "Ctrl+[") { editOp { EditOps.indent(it, true) } },
@@ -786,6 +787,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.joinLines" to { editOp { EditOps.joinLines(it) } },
         "edit.sortAsc" to { editOp { EditOps.sortLines(it, false) } }, "edit.sortDesc" to { editOp { EditOps.sortLines(it, true) } },
         "edit.upper" to { editOp { EditOps.changeCase(it, true) } }, "edit.lower" to { editOp { EditOps.changeCase(it, false) } },
+        "edit.detectIndent" to { detectIndentation() },
         "edit.trimTrailing" to { editOp { val n = EditOps.trimTrailing(it); toast(if (n == 0) "No trailing whitespace" else "Trimmed $n line(s)") } },
         "edit.indent" to { editOp { EditOps.indent(it, false) } }, "edit.outdent" to { editOp { EditOps.indent(it, true) } },
         "view.toggleSidebar" to { toggleSidebar() }, "view.toggleTerminal" to { toggleTerminal() },
@@ -4593,6 +4595,32 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun toggleBlockCommentHere() {
         val doc = docs.getOrNull(active)
         editOp { if (!EditOps.toggleBlockComment(it, doc?.scope)) say("edit.blockComment", CommentSyntax.noBlockComment(doc?.scope)) }
+    }
+
+    /**
+     * Edit: Detect Indentation From This File - read the shape the document already has and adopt it as the editor's.
+     *
+     * THE ADOPTION GOES THROUGH changeSettings, not around it, so the three places that answer "what does Tab insert" -
+     * [IndentStyle], the settings panel's toggle and settings.json - cannot end up disagreeing. It is one app-wide
+     * setting and the message says so: the reader is told what was read and what Tab now does, rather than finding out
+     * on the next keystroke. A file the detector cannot read changes nothing and says that too, because a default
+     * applied silently is worse than no answer.
+     */
+    private fun detectIndentation() {
+        val text = editor?.text?.toString()
+        if (text == null) { say("edit.detectIndent", "No editor to read"); return }
+        val g = IndentDetect.detect(text)
+        if (g == null) {
+            say("edit.detectIndent", "This file's indentation is not clear, so the setting was left alone")
+            return
+        }
+        if (g.tabs) {
+            changeSettings { it.copy(insertSpaces = false) }
+            say("edit.detectIndent", "This file indents with tabs; Tab now inserts a tab")
+        } else {
+            changeSettings { it.copy(tabSize = g.width, insertSpaces = true) }
+            say("edit.detectIndent", "This file indents with ${g.width} spaces; Tab now inserts ${g.width} spaces")
+        }
     }
 
     private fun editOp(f: (CodeEditor) -> Unit) {
