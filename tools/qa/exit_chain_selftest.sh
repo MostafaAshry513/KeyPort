@@ -86,5 +86,23 @@ check 'the sabotage switch is a real fault: with it on, a failed flush skips the
 check 'sourcing the file installs an EXIT trap that calls the chain' \
   'case "$TRAPPED" in *exit_chain_run*) : ;; *) false ;; esac'
 
+# ---- A DEATH BY SIGNAL IS AN EXIT TOO, AND IT USED TO WRITE NOTHING ----
+# run 51932400213's land_keyboard_flow.sh died with SIGSEGV and results.md held its header and no rows: bash does not run
+# the EXIT trap when a signal kills it, so five declared ids were never written and the gate read them as five rows that
+# failed. This case kills a child with SIGSEGV and requires the flush to have run and the status to be 128+11.
+SIGMARK=$M/sig.txt
+( SIGMARK="$SIGMARK" bash -c '
+set -u
+. tools/qa/lib/exit_chain.inc.sh
+unrun_rows_on_exit() { printf "flushed:%s\n" "$1" >> "$SIGMARK"; }
+row_evidence_sweep() { :; }
+exit_chain_restore() { :; }
+trap - EXIT
+kill -SEGV $$
+' ) >/dev/null 2>&1
+SIGRC=$?
+check 'a death by signal still flushes the rows, and the status is 128+11' \
+  '[ "$SIGRC" = 139 ] && grep -q "flushed:139" "$SIGMARK"'
+
 echo "exit_chain selftest: $pass passed, $fail failed"
 [ "$fail" = 0 ]
