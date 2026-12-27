@@ -321,6 +321,8 @@ class LinkTerminalActivity : Activity() {
 }
 
 /** The terminal phone's screen: draws the host's screen frames and turns keys into byte frames. */
+// BUILT IN CODE, NEVER INFLATED: the sink this view writes into has no XML form (see TerminalPane's note).
+@android.annotation.SuppressLint("ViewConstructor")
 class LinkTermView(ctx: Context, private val sink: (ByteArray) -> Unit) : View(ctx) {
     private var screen: LinkProtocol.Screen? = null
     private val paint = Paint().apply {
@@ -412,6 +414,8 @@ class LinkTermView(ctx: Context, private val sink: (ByteArray) -> Unit) : View(c
 }
 
 /** Project mode screen: draws the host's window image fit to the view and sends touches (normalized) and keys back to the host. */
+// BUILT IN CODE, NEVER INFLATED: the mirror is fed by the host session (see TerminalPane's note).
+@android.annotation.SuppressLint("ViewConstructor")
 class LinkMirrorView(
     ctx: Context,
     private val sendTouch: (Int, Float, Float) -> Unit,

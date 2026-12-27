@@ -37,6 +37,9 @@ private const val FOCUS_CLAIM_TRIES = 200
  *   help
  * After connect every key goes to the remote shell.
  */
+// BUILT IN CODE, NEVER INFLATED: the vault this pane needs has no XML form, so the (Context, AttributeSet) constructor lint's
+// ViewConstructor asks for cannot exist. The suppression says that instead of leaving the warning to be re-read every build.
+@android.annotation.SuppressLint("ViewConstructor")
 class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) : View(ctx) {
     private val ui = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
