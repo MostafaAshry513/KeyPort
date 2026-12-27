@@ -141,6 +141,13 @@ dismiss_welcome() { # $1 = dump name; prints nothing on stdout (the exit code is
 # calls lands in the next step's bucket, the split then misses the total, and cold_start_split.py reds it instead of
 # hiding it. The parts are checked against the number the cell prints beside them, within a stated tolerance.
 fresh_steps_begin() { FRESH_T0=$(ms); FRESH_STEPS=""; FRESH_LAST=$FRESH_T0; FRESH_SPLIT=""; FRESH_SPLIT_WHY=""; FRESH_MS=""; }
+# SAID BEFORE THE STEP, NOT AFTER IT, BECAUSE A STEP THAT KILLS THE SHELL NEVER PRINTS AFTER.
+# run 51932400213's land_keyboard_flow.sh job died with SIGSEGV between the fixture push and the first boot.xml: the
+# artifact carries fixture-on-device.txt and no boot.xml, results.md holds only its header, and the log says nothing
+# between "1 file pushed" and "Segmentation fault (core dumped)". fresh_step records a timing for each step but prints
+# none, so four silent adb calls and one dump are indistinguishable from outside - a crash and a hang and a slow step
+# all read the same. This prints the name first, so the last line of a dead run names the step it died in.
+fresh_begin() { printf 'fresh: %s ...\n' "${1:-?}" >&2; }
 fresh_step() { # $1 = the name of the step that just ended
   local now; now=$(ms)
   FRESH_STEPS="${FRESH_STEPS}${FRESH_STEPS:+ }$1=$(( now - FRESH_LAST ))"
@@ -184,16 +191,21 @@ fresh() { # [clear] : force-stop (and optionally clear data), start, wait for th
   FRESH_SECONDS=0; FRESH_ITERATIONS=0; FRESH_FAILED=""
   local t0=$(date +%s)
   fresh_steps_begin
+  fresh_begin force-stop
   adb shell am force-stop "$PKG"; fresh_step force-stop
-  [ "${1:-}" = clear ] && { adb shell pm clear "$PKG" >/dev/null; sleep 1; }   # the pause some members had between clear and start
+  [ "${1:-}" = clear ] && { fresh_begin clear; adb shell pm clear "$PKG" >/dev/null; sleep 1; }   # the pause some members had between clear and start
   fresh_step clear
-  command -v storage_grant >/dev/null 2>&1 && storage_grant >/dev/null   # a clear revokes it, the picker needs it
+  command -v storage_grant >/dev/null 2>&1 && { fresh_begin storage_grant; storage_grant >/dev/null; }   # a clear revokes it, the picker needs it
   fresh_step storage_grant
+  fresh_begin am_start
   adb shell am start -n "$PKG/.MainActivity" >/dev/null; fresh_step am_start
   local anr=0
   while [ "$(date +%s)" -lt "$deadline" ]; do
     i=$((i+1))
     sleep 1
+    # THE LOOP PRINTS ONCE, not once per second: the first dump is the step a crash here would be inside, and ninety
+    # identical lines would bury it.
+    [ "$i" -eq 1 ] && fresh_begin "boot dump (iteration 1 of up to ${FRESH_TIMEOUT:-90})"
     if _fresh_dump boot && grep -qE "$pat" "${OUT:-}/boot.xml" 2>/dev/null \
        && { [ -z "${READY_FG:-}" ] || _fresh_fg "$READY_FG" >/dev/null; }; then
       FRESH_ITERATIONS=$i; FRESH_SECONDS=$(( $(date +%s) - t0 ))
