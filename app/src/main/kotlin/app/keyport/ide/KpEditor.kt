@@ -322,6 +322,25 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
 
     /** Edit: Delete to Start of Line - each caret removes its line's text before it (not the line break), one undo step. */
     fun deleteToLineStart() = applyReps { t, sels -> MultiOps.deleteToLineStart(t, sels) }
+
+    /**
+     * Go: Go to Start of File / Go to End of File - the two ends of the document, reached from the palette on a phone
+     * with no Home/End key. Start puts the caret at 0:0; End puts it after the last character of the last line (0:0 of
+     * the empty line a trailing newline leaves, which is where typing would continue), and both scroll it into view.
+     */
+    fun gotoFileStart() {
+        jumpToLine(0)
+        setSelectionRegion(0, 0, 0, 0)
+        ensureSelectionVisible()
+    }
+
+    fun gotoFileEnd() {
+        val last = text.lineCount - 1
+        val col = text.getColumnCount(last)
+        jumpToLine(last)
+        setSelectionRegion(last, col, last, col)
+        ensureSelectionVisible()
+    }
     /**
      * ENTER AFTER AN OPENING BRACE INDENTS ONE UNIT, in the languages BraceIndent names.
      *
