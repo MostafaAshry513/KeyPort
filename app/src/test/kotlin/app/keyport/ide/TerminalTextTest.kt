@@ -33,4 +33,20 @@ class TerminalTextTest {
         org.junit.Assert.assertTrue(act.contains("\"terminal.copyOutput\" to { copyTerminalOutput() }"))
         org.junit.Assert.assertTrue(act.contains("val text = TerminalText.copy(t.recentLines(200))"))
     }
+
+    @Test fun theOutputSearchIsCaseInsensitiveAndStartsWhereItIsTold() {
+        val rows = listOf("$ make", "Error: not a thing", "ok", "another error")
+        assertEquals(1 to 0, TerminalText.find(rows, "error"))
+        assertEquals(3 to 8, TerminalText.find(rows, "error", from = 2))
+        assertEquals(null, TerminalText.find(rows, "error", from = 4))
+        assertEquals(null, TerminalText.find(rows, ""))
+        assertEquals(null, TerminalText.find(emptyList(), "x"))
+    }
+
+    @Test fun theFindCommandIsWired() {
+        val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        org.junit.Assert.assertTrue(act.contains("Cmd(\"Terminal: Find in Output\", \"\") { findInTerminal() }"))
+        org.junit.Assert.assertTrue(act.contains("\"terminal.find\" to { findInTerminal() }"))
+        org.junit.Assert.assertTrue(act.contains("val hit = TerminalText.find(rows, q.trim())"))
+    }
 }

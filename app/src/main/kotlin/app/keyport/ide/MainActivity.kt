@@ -620,6 +620,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // reach it. Problems keeps the chord it actually runs and copy mode moves to Ctrl+Alt+M, which neither table
         // assigns: giving the lying entry a true chord is the fix, taking a working binding away is not.
         Cmd("Terminal: Copy Output", "") { copyTerminalOutput() },
+        Cmd("Terminal: Find in Output", "") { findInTerminal() },
         Cmd("Terminal: Interrupt (Ctrl+C)", "") { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") },
         Cmd("Terminal: Copy mode", "Ctrl+Alt+M") { term?.let { it.startCopyMode(); termOpen = true; goFocus(Focus.TERMINAL) } },
         Cmd("Terminal: Show SSH Public Key", "") { if (term == null) newTerminal(); term?.let { it.showSshKey(); termOpen = true; goFocus(Focus.TERMINAL) } },
@@ -833,6 +834,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "remote.tree" to { toggleRemoteTree() }, "remote.browse" to { openPalette(PalMode.REMOTE) },
         "terminal.new" to { newTerminal() }, "terminal.close" to { closeTerminal() },
         "terminal.copyOutput" to { copyTerminalOutput() },
+        "terminal.find" to { findInTerminal() },
         "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") },
         "markdown.preview" to { showPreview() },
     ) }
@@ -4728,6 +4730,26 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * Terminal: Copy Output - the last rows the pane can show, on the clipboard, so a build error or a stack trace leaves the app
      * without twenty rows of finger-selection. [TerminalText] trims only the empty tail the screen keeps below the prompt.
      */
+    /**
+     * Terminal: Find in Output - search the rows the pane can show and name the one that matched.
+     *
+     * THE ANSWER IS THE LINE, not a jump: the pane's scrolling belongs to its own view, so this says "line N: <text>" on the status
+     * line and leaves the reader where they are. That is honest and it is still the thing a phone reader needs - which line of a long
+     * build said the thing - and a jump can be added when a device row can judge it (BLOCKED.md).
+     */
+    private fun findInTerminal() {
+        val t = term ?: run { say("terminal.find", "No terminal is open"); return }
+        promptInput("find in the terminal output") { q ->
+            val rows = t.recentLines(200)
+            val hit = TerminalText.find(rows, q.trim())
+            if (hit == null) {
+                say("terminal.find", "No match for \"${q.trim()}\"")
+                return@promptInput
+            }
+            say("terminal.find", "Line ${hit.first + 1}: " + rows[hit.first].trim().take(120))
+        }
+    }
+
     private fun copyTerminalOutput() {
         val t = term ?: run { say("terminal.copyOutput", "No terminal is open"); return }
         val text = TerminalText.copy(t.recentLines(200))
