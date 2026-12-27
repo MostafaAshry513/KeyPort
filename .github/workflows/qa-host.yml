@@ -40,8 +40,39 @@ concurrency:
   cancel-in-progress: ${{ !(github.ref == 'refs/heads/main' || github.ref == 'refs/heads/qa/land-keyboard-flow') }}
 
 jobs:
-  host:
+  # THE SUITE IS ONE JOB PER SHARD, AND THE PARTITION IS PROVEN BEFORE ANY OF THEM RUNS. the whole registry on one runner is
+  # 22 to 35 minutes, and with the queue serialized behind it every landing waits on arithmetic rather than on a
+  # verdict. The shards are positions in the registry (subject k runs in shard k % n), so a subject added to CHECKS
+  # lands in exactly one shard with no bookkeeping, and `--verify-shards` asserts the union is the registry with no
+  # duplicates - the failure this shape can have is a subject that runs nowhere, and that reads exactly like green.
+  shards:
     runs-on: ubuntu-latest
+    outputs:
+      count: ${{ steps.n.outputs.count }}
+      shards: ${{ steps.n.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || '' }}
+      - id: n
+        # THE NUMBER LIVES IN ONE PLACE. Raising it is a one-line change here, and the coverage job below reads the
+        # same output, so the shards and the proof of the shards cannot disagree.
+        # ONE NUMBER, AND THE MATRIX IS BUILT FROM IT. Writing [1,2,3,4] in the matrix as well would be the same
+        # number in two places, and the day they disagree the run is short a shard and says nothing.
+        run: |
+          echo "count=4" >> "$GITHUB_OUTPUT"
+          echo "shards=[1,2,3,4]" >> "$GITHUB_OUTPUT"
+      - name: The shards are a partition of the registry
+        run: python3 tools/qa/host_all.py --verify-shards 4
+
+  host:
+    needs: shards
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.shards.outputs.shards) }}
     steps:
       # Full history: the gate-entry check resolves each entry's run_commit with `git show <commit>:<script>`, and at
       # the default depth of 1 the cited commit is absent, so the comparison degrades instead of failing.
@@ -80,4 +111,28 @@ jobs:
         env:
           TREE_REF: ${{ github.head_ref || github.ref_name }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 tools/qa/host_all.py
+        # THE SAME SUITE, ONE QUARTER OF IT. --shard is a position in the registry, not a list: the partition is
+        # recomputed here and in the coverage job from the same CHECKS, so a subject cannot be dropped by editing a
+        # list in one place. Every line is flushed as it finishes, so a runner that hangs is visible in the run page
+        # instead of looking like twenty minutes of work.
+        run: python3 tools/qa/host_all.py --shard ${{ matrix.shard }}/${{ needs.shards.outputs.count }}
+
+  coverage:
+    # THE SHARDS ARE ONLY AS GOOD AS THIS JOB. Four green shards that each ran a share of the registry is a green run with
+    # 17 subjects nobody measured; this job re-derives the partition from the registry and refuses unless the union is
+    # the registry, exactly once, at the same count the runners used.
+    needs: [shards, host]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || '' }}
+      - name: Every subject ran in exactly one shard
+        run: python3 tools/qa/host_all.py --verify-shards ${{ needs.shards.outputs.count }}
+      - name: A failed shard fails this run
+        # The coverage job runs even when a shard failed, so that the partition is still stated - but the run must not
+        # go green on it: a shard's red is the verdict, and this job only says the population was whole.
+        run: |
+          [ "${{ needs.host.result }}" = success ] || { echo "a host shard failed: ${{ needs.host.result }}"; exit 1; }

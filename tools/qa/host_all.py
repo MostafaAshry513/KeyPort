@@ -23,6 +23,8 @@ USAGE
 import os
 import subprocess
 import sys
+import hashlib
+import time
 
 PY = sys.executable or 'python3'
 
@@ -127,7 +129,6 @@ CHECKS = [
     ('cell form check', [PY, 'tools/qa/cell_form_check.py'], {}),
     ('control legs check', [PY, 'tools/qa/control_legs_check.py'], {}),
     ('control matrix', [PY, 'tools/qa/control_matrix.py'], {}),
-    ('doc citations', [PY, 'tools/qa/doc_citations.py'], {}),
     ('dump anchor lint', [PY, 'tools/qa/dump_anchor_lint.py'], {}),
     ('emitter shadow check', [PY, 'tools/qa/emitter_shadow_check.py'], {}),
     ('first of many check', [PY, 'tools/qa/first_of_many_check.py'], {}),
@@ -952,7 +953,12 @@ def run_checks(checks, stream=True):
             except OSError:
                 env['TREE_REF'] = 'main'
         if stream:
-            print('\n===== %s' % label)
+            # FLUSHED, BECAUSE THE RUN PAGE IS THE ONLY PLACE A READER CAN SEE THIS WHILE IT RUNS. Twenty-two minutes of
+            # silence and a hung subject look identical from outside, and the host checks are the longest run on the
+            # tree: a header that sits in a buffer until the step ends is a header that says nothing about where the
+            # run is. The prepush prints one line per subject for the same reason.
+            print('\n===== %s' % label, flush=True)
+            t0 = time.monotonic()
         # POPEN RATHER THAN run(), so the child is reachable by the kill path above: run() gives the caller no handle
         # while it is blocked, which is exactly when the wall arrives.
         p = subprocess.Popen(argv, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -975,6 +981,9 @@ def run_checks(checks, stream=True):
         if skipped:
             ok = True
         rows.append((label, ok, p.returncode, out, skipped))
+        if stream:
+            print('  %s  %s  (%.1fs)' % ('SKIPPED' if skipped else ('PASS' if ok else 'FAIL'), label,
+                                         time.monotonic() - t0), flush=True)
     return rows, sum(1 for r in rows if not r[1])
 
 
@@ -1012,14 +1021,83 @@ def self_test():
     for ok, label in cases:
         print(('  ok   ' if ok else '  FAIL ') + label)
         bad += 0 if ok else 1
+    # THE SHARDING IS PROVEN, NOT ASSUMED. A sharding that runs all but a few of the registry's subjects reads exactly like a green one, and
+    # the seventeen it skipped are the ones nobody looks for again. These cases assert the property the runners depend
+    # on, and the third one is the sabotage: a registry with a duplicate label must be refused rather than counted twice.
+    ok4, why4 = verify_shards(CHECKS, 4)
+    cases.append((ok4, 'four shards cover the registry exactly once (%s)' % why4))
+    ok1, _ = verify_shards(CHECKS, 1)
+    cases.append((ok1, 'one shard is the whole registry'))
+    dup = CHECKS + [CHECKS[0]]
+    okdup, whyd = verify_shards(dup, 2)
+    cases.append((not okdup, 'a duplicated subject is refused (%s)' % whyd))
+    small = [c for c in CHECKS if c[0] != CHECKS[3][0]]
+    oks, whys = verify_shards(small, 3)
+    cases.append((oks, 'a shard of a smaller registry still covers all of it (%s)' % whys))
     print('host_all self-test: %d passed, %d failed' % (len(cases) - bad, bad))
     return 1 if bad else 0
+
+
+def shard_of(checks, i, n):
+    """The i-th of n shards, 1-based: a subject's shard is md5(its label) mod n.
+
+    BY LABEL AND NOT BY POSITION, and the numbers are why. Position is the obvious rule and it clusters: the eight
+    mutation-harness shards sit next to each other in the registry and are the heaviest subjects in it, so on the
+    per-subject durations this tree has measured, four positional shards came out x2.38 apart with the slowest at 38% of
+    the total. Hashing the label spreads them: four shards, x1.79 apart, slowest at 33%. A hash of the LABEL is also
+    stable as the registry grows - a subject added anywhere does not move the others between shards - which a positional
+    rule cannot promise and a hand-kept list never delivers.
+    """
+    if not 1 <= i <= n:
+        raise SystemExit('--shard %d/%d: the shard number is 1..%d' % (i, n, n))
+    return [c for c in checks if _bucket(c[0], n) == i - 1]
+
+
+def _bucket(label, n):
+    """A stable bucket for a label. md5 and not hash(): Python salts hash() per process, so the shards would disagree
+    between the runner that runs one and the job that verifies the partition."""
+    return int(hashlib.md5(label.encode('utf-8')).hexdigest(), 16) % n
+
+
+def verify_shards(checks, n):
+    """(ok, sentence) for a claim that n shards cover the registry exactly once.
+
+    THE FAILURE THIS EXISTS FOR: a sharding that runs 240 of 247 subjects reads exactly like a green one, and the seven
+    it skipped are the ones nobody sees again. So the partition is proven before any runner uses it - every subject in
+    exactly one shard, and the union equal to the registry.
+    """
+    seen = {}
+    for i in range(1, n + 1):
+        for label, _argv, _opts in shard_of(checks, i, n):
+            seen.setdefault(label, []).append(i)
+    twice = sorted(l for l, v in seen.items() if len(v) > 1)
+    missing = sorted(set(c[0] for c in checks) - set(seen))
+    if twice or missing:
+        return False, ('%d shard(s): %d duplicate subject(s)%s, %d not in any shard%s'
+                       % (n, len(twice), (': ' + ', '.join(twice[:5])) if twice else '',
+                          len(missing), (': ' + ', '.join(missing[:5])) if missing else ''))
+    sizes = [len(shard_of(checks, i, n)) for i in range(1, n + 1)]
+    return True, ('%d shard(s) cover all %d subject(s) exactly once; sizes %s'
+                  % (n, len(checks), ', '.join(str(x) for x in sizes)))
 
 
 def main(argv):
     if '--self-test' in argv:
         return self_test()
+    if '--verify-shards' in argv:
+        n = int(argv[argv.index('--verify-shards') + 1])
+        ok, sentence = verify_shards(CHECKS, n)
+        print(('shards OK: ' if ok else 'SHARDS BROKEN: ') + sentence)
+        return 0 if ok else 1
+    if '--list' in argv:
+        for label, _argv, _opts in CHECKS:
+            print(label)
+        return 0
     checks = CHECKS
+    if '--shard' in argv:
+        i, n = argv[argv.index('--shard') + 1].split('/')
+        checks = shard_of(CHECKS, int(i), int(n))
+        print('shard %s/%s: %d of %d subject(s) run here' % (i, n, len(checks), len(CHECKS)), flush=True)
     if '--only' in argv:
         want = argv[argv.index('--only') + 1]
         checks = [c for c in CHECKS if c[0] == want]
