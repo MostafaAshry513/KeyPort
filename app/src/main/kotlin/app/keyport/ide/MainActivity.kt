@@ -4892,7 +4892,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 palRows = ranked.map { c -> PRow(c.name + "    " + c.keys) { c.run() } }
             }
             PalMode.SEARCH -> {}
-            PalMode.PROBLEMS -> palRows = problems.map { d ->
+            PalMode.PROBLEMS -> palRows = ProblemsList.order(problems).map { d ->
                 PRow(ProblemsList.row(d)) {
                     editor?.let { it.jumpToLine(d.line.coerceIn(0, it.text.lineCount - 1)) }
                 }

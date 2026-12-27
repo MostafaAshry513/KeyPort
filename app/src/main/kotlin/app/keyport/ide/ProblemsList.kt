@@ -13,6 +13,16 @@ package app.keyport.ide
 object ProblemsList {
     const val MESSAGE_MAX = 80
 
+    /**
+     * The order the list is shown in: errors before warnings, then document order.
+     *
+     * A PHONE SHOWS ABOUT SIX ROWS, so an ordering that follows whatever the checker happened to emit means an error can sit below the
+     * fold while a warning is on the first screen - which reads as "no errors" to the person scrolling it. Severity is the first key for
+     * that reason, and line/column after it so two errors of the same file read top to bottom.
+     */
+    fun order(diags: List<Diag>): List<Diag> =
+        diags.sortedWith(compareBy<Diag> { it.severity }.thenBy { it.line }.thenBy { it.col })
+
     fun row(d: Diag): String {
         val sev = if (d.severity == 1) "E " else "W "
         val msg = if (d.message.length > MESSAGE_MAX) d.message.take(MESSAGE_MAX - 1) + "\u2026" else d.message
