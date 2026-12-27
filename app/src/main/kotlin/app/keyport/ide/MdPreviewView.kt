@@ -92,6 +92,41 @@ object MdPreviewView {
          */
         fun topLine(): Int = if (items.isEmpty()) -1 else MdScrollSync.lineForItem(items, top())
 
+        /**
+         * The matches of the current search and which one the reader is on.
+         *
+         * THEY ARE COMPOSE STATE, not plain fields: the pane recomposes to paint them, and a search that only updated a
+         * field would find the text and show nothing until the next unrelated redraw.
+         */
+        val findHits = androidx.compose.runtime.mutableStateOf<List<MdFind.Hit>>(emptyList())
+        val findCurrent = androidx.compose.runtime.mutableStateOf<MdFind.Hit?>(null)
+
+        /** Search [query] from the top, move the pane to the first match, and return what to tell the reader. */
+        fun find(query: String): String {
+            findHits.value = MdFind.findAll(items, query)
+            findCurrent.value = findHits.value.firstOrNull()
+            findCurrent.value?.let { jumpTo(it.item) }
+            return MdFind.status(findHits.value, findCurrent.value)
+        }
+
+        fun nextMatch(): String {
+            findCurrent.value = MdFind.next(findHits.value, findCurrent.value)
+            findCurrent.value?.let { jumpTo(it.item) }
+            return MdFind.status(findHits.value, findCurrent.value)
+        }
+
+        fun previousMatch(): String {
+            findCurrent.value = MdFind.previous(findHits.value, findCurrent.value)
+            findCurrent.value?.let { jumpTo(it.item) }
+            return MdFind.status(findHits.value, findCurrent.value)
+        }
+
+        /** Clearing the search also clears the bands: a highlight nobody asked for any more is a lie about the text. */
+        fun clearFind() {
+            findHits.value = emptyList()
+            findCurrent.value = null
+        }
+
         fun scrollBy(px: Float) {
             val s = state ?: return
             val sc = scope
@@ -124,6 +159,25 @@ object MdPreviewView {
      * the tap calls back and the activity says why, which is the difference between a dead link that explains
      * itself and a dead link that looks like a broken image.
      */
+    /**
+     * The matches, painted onto text that is already styled.
+     *
+     * A BAND RATHER THAN A REWRITE: the runs the text was built from stay exactly as they are, and the matches are added
+     * as background ranges on top. The current match is the darker band, which is the only thing that tells the reader
+     * which of five hits the pane is looking at.
+     */
+    private fun highlight(base: AnnotatedString, hits: List<MdFind.Hit>, current: MdFind.Hit?): AnnotatedString {
+        if (hits.isEmpty()) return base
+        val extra = hits.map {
+            AnnotatedString.Range(
+                SpanStyle(background = if (it == current) Color(0xFF7A5D00) else Color(0x55FFC107)),
+                it.start.coerceIn(0, base.length),
+                it.end.coerceIn(0, base.length),
+            )
+        }
+        return AnnotatedString(base.text, base.spanStyles + extra, base.paragraphStyles)
+    }
+
     private fun styled(pieces: List<MdPiece>, onOpenLink: (String) -> Unit): AnnotatedString = buildAnnotatedString {
         for (p in pieces) {
             val url = p.link
@@ -190,7 +244,11 @@ object MdPreviewView {
                 // the list recycles.
                 items(display.items.size, key = { it }) { i ->
                     androidx.compose.foundation.text.selection.SelectionContainer {
-                        Item(display.items[i], onOpenLink, onToggle, display.items)
+                        Item(
+                            display.items[i], onOpenLink, onToggle, display.items,
+                            mine = controller.findHits.value.filter { it.item == i },
+                            currentHit = controller.findCurrent.value?.takeIf { it.item == i },
+                        )
                     }
                 }
                 if (display.placeholder) {
@@ -213,14 +271,20 @@ object MdPreviewView {
         else this.padding(start = (it.depth * 10).dp)
 
     @Composable
-    private fun Item(it: MdItem, onOpenLink: (String) -> Unit, onToggle: ((line: Int, checked: Boolean) -> Unit)? = null,
-                     siblings: List<MdItem> = emptyList()) {
+    private fun Item(
+        it: MdItem,
+        onOpenLink: (String) -> Unit,
+        onToggle: ((line: Int, checked: Boolean) -> Unit)? = null,
+        siblings: List<MdItem> = emptyList(),
+        mine: List<MdFind.Hit> = emptyList(),
+        currentHit: MdFind.Hit? = null,
+    ) {
         val fg = Pal.text
         when (it) {
-            is MdItem.Heading -> Text(styled(it.pieces, onOpenLink), color = Pal.hi,
+            is MdItem.Heading -> Text(highlight(styled(it.pieces, onOpenLink), mine, currentHit), color = Pal.hi,
                 fontSize = (28 - it.level * 3).coerceAtLeast(14).sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.placed(it).padding(top = 12.dp, bottom = 6.dp))
-            is MdItem.Para -> Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp,
+            is MdItem.Para -> Text(highlight(styled(it.pieces, onOpenLink), mine, currentHit), color = fg, fontSize = 14.sp,
                 modifier = Modifier.placed(it).padding(vertical = 4.dp))
             is MdItem.Code -> Column(Modifier.fillMaxWidth().background(Pal.panel)) {
                 // THE LANGUAGE THE AUTHOR NAMED, on the block's first slice. A fenced block that said ```kotlin used to
@@ -253,7 +317,7 @@ object MdPreviewView {
                 // slice) and this slice is drawn with the runs that fall inside it. When this build has no grammar for
                 // the language, or the block is not in the list, the text is the text - one colour, as before.
                 val body = androidx.compose.runtime.remember(it) { codeText(it) }
-                Text(body, color = Pal.text2, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                Text(highlight(body, mine, currentHit), color = Pal.text2, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
                     modifier = Modifier.fillMaxWidth()
                         .padding(horizontal = 8.dp)
                         .padding(top = if (it.opensBlock && lang.isNullOrBlank()) 8.dp else if (it.opensBlock) 2.dp else 0.dp,
@@ -266,13 +330,13 @@ object MdPreviewView {
                 // a glyph rather than a drawn Box, so the state is in the accessibility tree as text and a row
                 // can read it: \u2611 checked, \u2610 unchecked
                 Text(if (it.checked) "\u2611 " else "\u2610 ", color = if (it.checked) Pal.hi else fg, fontSize = 14.sp)
-                Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp)
+                Text(highlight(styled(it.pieces, onOpenLink), mine, currentHit), color = fg, fontSize = 14.sp)
             }
             // A LOOSE LIST GETS ROOM BETWEEN ITS ITEMS. The parser records tight/loose in ListBlock.tight and the pane
             // drew every list compact, so the blank line an author wrote between two items never reached the screen.
             is MdItem.Bullet -> Row(Modifier.placed(it).padding(vertical = if (it.tight) 0.dp else 4.dp)) {
                 Text(it.marker, color = fg, fontSize = 14.sp)
-                Text(styled(it.pieces, onOpenLink), color = fg, fontSize = 14.sp)
+                Text(highlight(styled(it.pieces, onOpenLink), mine, currentHit), color = fg, fontSize = 14.sp)
             }
             is MdItem.TableRow -> Row(Modifier.placed(it).padding(vertical = 2.dp)) {
                 // AN EQUAL SHARE OF THE PANE, NOT A FIXED 110dp. Every cell was 110dp wide, so a four-column table was

@@ -4526,6 +4526,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private val findSearchSoon = Runnable { runSearch(true) }
 
     private fun runSearch(jump: Boolean) {
+        // THE PANE IS WHAT IS ON SCREEN. With the preview open the editor sits behind it, so a search that ran in the
+        // editor reported matches the reader could not see and jumped a caret nobody was looking at. The pane's model
+        // carries every item's text, including what has never been composed.
+        val shown = preview
+        if (shown != null) {
+            if (findText.isEmpty()) { previewCtl.clearFind(); findInfo = "" }
+            else findInfo = previewCtl.find(findText)
+            return
+        }
         val ed = editor ?: return
         if (findText.isEmpty()) {
             runCatching { ed.searcher.stopSearch() }
@@ -4664,6 +4673,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> closeBar()
             KeyEvent.KEYCODE_TAB -> if (replMode) { inReplField = !inReplField; replSel = false }
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                // the same rule as the search itself: with the pane open, Enter walks the pane's matches
+                if (preview != null) {
+                    findInfo = if (shift) previewCtl.previousMatch() else previewCtl.nextMatch()
+                    return true
+                }
                 val s = editor?.searcher ?: return true
                 runCatching {
                     if (inReplField) { s.replaceCurrentMatch(replText); s.gotoNext() }
