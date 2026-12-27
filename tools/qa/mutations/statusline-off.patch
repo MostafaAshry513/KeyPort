@@ -1,7 +1,13 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/Syntax.kt b/app/src/main/kotlin/app/keyport/ide/Syntax.kt
+index 2d749cea..652dd714 100644
 --- a/app/src/main/kotlin/app/keyport/ide/Syntax.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/Syntax.kt
-@@ -224,3 +224,3 @@ object Syntax {
-         "source.ruby" -> "Ruby"
+@@ -237,7 +237,7 @@ object Syntax {
+         "source.makefile" -> "Makefile"
+         "source.css.scss" -> "SCSS"
+         "source.css.less" -> "Less"
 -        else -> extOf(fileName).let { if (it.isEmpty()) "Plain text" else "Plain text, no grammar for .$it" }
 +        else -> "Plain text" // QA mutation statusline-off: a grammarless file says nothing about why
      }
+ 
+     fun language(scope: String?, filePath: String? = null, remoteClient: (() -> LspClient?)? = null, remoteUri: String? = null, remoteSync: ((String) -> Unit)? = null, pythonRoot: String? = null, jediPath: String? = null): Language {
