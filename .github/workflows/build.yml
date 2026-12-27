@@ -980,7 +980,12 @@ jobs:
           else
             gh release create "$tag" --prerelease=false --title 'main debug (rolling)' --notes "$body"
           fi
-          gh release upload "$tag" apk-stage/app-debug.apk --clobber
+          # BOTH APKS, BECAUSE THE STAGING ALREADY CARRIES BOTH AND THE ROWS INSTALL THE SECOND ONE. apk-stage holds
+          # app-debug.apk and app-debug-androidTest.apk (the two cp lines above), and this upload used to carry only the
+          # first. The instrumented rows install app-debug-androidTest.apk, so a release without it is unmeasurable - the
+          # same defect v0.29.1-main-79861c01-debug had, which is why the test APK is staged at all. A rolling tag that
+          # ships one binary is a release every instrumented row has to refuse.
+          gh release upload "$tag" apk-stage/app-debug.apk apk-stage/app-debug-androidTest.apk --clobber
           # THE ASSET IS WHAT THE RELEASE SAYS IT IS, OR THE RELEASE IS WRONG. Print what GitHub now serves, so the log
           # carries the size and the digest a reader compares a download against, instead of trusting this step.
           gh release view "$tag" --json tagName,isPrerelease,assets \
