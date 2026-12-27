@@ -122,7 +122,25 @@ jobs:
         # recomputed here and in the coverage job from the same CHECKS, so a subject cannot be dropped by editing a
         # list in one place. Every line is flushed as it finishes, so a runner that hangs is visible in the run page
         # instead of looking like twenty minutes of work.
-        run: python3 tools/qa/host_all.py --shard ${{ matrix.shard }}/${{ needs.shards.outputs.count }}
+        run: |
+          set +e
+          python3 tools/qa/host_all.py --shard ${{ matrix.shard }}/${{ needs.shards.outputs.count }} 2>&1 | tee /tmp/host-shard.log
+          rc=${PIPESTATUS[0]}
+          # THE FAILING SUBJECTS LEAVE THE RUNNER, because a shard's red is only half a verdict. On 2026-12-27 run
+          # 52159652436 had failures in all four shards - five in one, three in another, one and five in the others -
+          # and every reader, including the one deciding what to fix first, saw only the shard they happened to open.
+          # A person then planned against five when the tree had fourteen.
+          grep -E '^  FAIL  ' /tmp/host-shard.log | sed -E 's/^  FAIL  //; s/  \([0-9.]+s\)$//' | sort -u > /tmp/host-failures-${{ matrix.shard }}.txt || true
+          echo "shard ${{ matrix.shard }}: $(wc -l < /tmp/host-failures-${{ matrix.shard }}.txt) failing subject(s)"
+          exit $rc
+      - name: The failing subjects leave the runner
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: host-failures-${{ matrix.shard }}
+          path: /tmp/host-failures-${{ matrix.shard }}.txt
+          if-no-files-found: warn
+          retention-days: 7
 
   coverage:
     # THE SHARDS ARE ONLY AS GOOD AS THIS JOB. Four green shards that each ran a share of the registry is a green run with
@@ -142,8 +160,24 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 tools/qa/host_all.py --verify-shards ${{ needs.shards.outputs.count }}
-      - name: A failed shard fails this run
+      - name: Every failing subject, in one list
+        # THE UNION IS THE VERDICT, NOT THE SHARD A READER OPENED. Each shard writes its own failing subjects out; this
+        # collects them so the run page states fourteen rather than five, and names them beside the count.
+        if: always()
+        uses: actions/download-artifact@v4
+        with:
+          pattern: host-failures-*
+          merge-multiple: true
+          path: /tmp/host-failures
+      - name: A failed shard fails this run, and says what failed in all of them
         # The coverage job runs even when a shard failed, so that the partition is still stated - but the run must not
         # go green on it: a shard's red is the verdict, and this job only says the population was whole.
         run: |
-          [ "${{ needs.host.result }}" = success ] || { echo "a host shard failed: ${{ needs.host.result }}"; exit 1; }
+          set +e
+          n=$(cat /tmp/host-failures/*.txt 2>/dev/null | grep -c . || true)
+          { echo "### host failures across every shard: ${n:-0}"; echo; sort -u /tmp/host-failures/*.txt 2>/dev/null | sed 's/^/- /'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ needs.host.result }}" != success ]; then
+            echo "a host shard failed: ${{ needs.host.result }}; the failing subjects across all shards are:"
+            sort -u /tmp/host-failures/*.txt 2>/dev/null || true
+            exit 1
+          fi
