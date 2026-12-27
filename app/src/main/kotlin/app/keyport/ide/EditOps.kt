@@ -574,6 +574,21 @@ object EditOps {
         ed.setSelectionRegion(c.leftLine, c.leftColumn, c.leftLine, 0)
     }
 
+    /** Go: Go to Start of Line - collapse the caret at column 0 of its line (the Home key a phone lacks). */
+    fun moveToLineStart(ed: CodeEditor) {
+        val c = ed.cursor
+        ed.setSelectionRegion(c.leftLine, 0, c.leftLine, 0)
+        ed.ensureSelectionVisible()
+    }
+
+    /** Go: Go to End of Line - collapse the caret after the last character of its line (the End key a phone lacks). */
+    fun moveToLineEnd(ed: CodeEditor) {
+        val c = ed.cursor
+        val end = ed.text.getColumnCount(c.leftLine)
+        ed.setSelectionRegion(c.leftLine, end, c.leftLine, end)
+        ed.ensureSelectionVisible()
+    }
+
     /** Ctrl+D: select the word, then each next occurrence (wraps). Single selection, not multi-cursor. */
     fun selectNext(ed: CodeEditor) {
         val c = ed.cursor
