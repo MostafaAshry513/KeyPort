@@ -689,6 +689,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Expand Selection (word, brackets, line, all)", "") { (editor as? KpEditor)?.expandSelection() },
         Cmd("Edit: Shrink Selection", "") { (editor as? KpEditor)?.shrinkSelection() },
         Cmd("Edit: Toggle Auto-Close Brackets", "") { toggleAutoBrackets() },
+        Cmd("Edit: Insert Snippet...", "") { insertSnippetPalette() },
+        Cmd("Edit: Next Snippet Field", "") { snippetFieldStep(false) },
+        Cmd("Edit: Previous Snippet Field", "") { snippetFieldStep(true) },
         Cmd("Go: Outline (symbols)", "Alt+O") { outline() },
         Cmd("Edit: Line Endings -> LF", "") { setEol(LineEnding.LF) },
         Cmd("Edit: Line Endings -> CRLF", "") { setEol(LineEnding.CRLF) },
@@ -871,6 +874,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.clearCursors" to { (editor as? KpEditor)?.clearExtras() },
         "edit.selectLine" to { editOp { EditOps.selectLine(it) } }, "edit.selectToLineEnd" to { editOp { EditOps.selectToLineEnd(it) } }, "edit.selectToLineStart" to { editOp { EditOps.selectToLineStart(it) } }, "go.lineStart" to { editOp { EditOps.moveToLineStart(it) } }, "go.lineEnd" to { editOp { EditOps.moveToLineEnd(it) } }, "edit.complete" to { requestCompletions() },
         "edit.toggleComment" to { toggleCommentHere() },
+        "edit.insertSnippet" to { insertSnippetPalette() }, "edit.nextSnippetField" to { snippetFieldStep(false) }, "edit.prevSnippetField" to { snippetFieldStep(true) },
         "edit.toggleBlockComment" to { toggleBlockCommentHere() },
         "edit.deleteLine" to { deleteLine() },
         "edit.duplicateLine" to { duplicateLine() },
@@ -7214,6 +7218,56 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val p = t.indexer.getCharPosition(a)
         val q = t.indexer.getCharPosition(b)
         ed.setSelectionRegion(p.line, p.column, q.line, q.column)
+    }
+
+    /**
+     * Edit: Insert Snippet... - the language's snippet pack as a list, chosen by a tap on a phone that has no Tab key
+     * to trigger a prefix. Each row inserts the body through [insertSnippetAt] with a live [SnippetSession]; an empty
+     * pack for the file type is said out loud rather than opening an empty list.
+     */
+    private fun insertSnippetPalette() {
+        val ed = editor as? KpEditor ?: run { say("edit.insertSnippet", "No editor to insert into"); return }
+        val doc = docs.getOrNull(active) ?: run { say("edit.insertSnippet", "No file is open"); return }
+        val list = Snippets.forLanguage(Snippets.languageForFile(doc.name))
+        if (list.isEmpty()) { say("edit.insertSnippet", "No snippets for this file type"); return }
+        showList(list.map { s ->
+            PRow(s.prefix + "  " + s.name) { insertSnippetAt(ed, doc, s.body) }
+        }, "Snippets (${list.size}) - Enter inserts at the caret")
+    }
+
+    /**
+     * Insert [body] at the caret (or replace the selection), expand its variables/defaults with
+     * [SnippetEngine.insert], apply only the inserted body to the editor in one edit, then start a [SnippetSession]
+     * on the first stop. [applyingSnippet] keeps the content listener from feeding this insertion into the session
+     * while it is being placed; the next/previous palette commands move through the rest.
+     */
+    private fun insertSnippetAt(ed: KpEditor, doc: Doc, body: String) {
+        val text = ed.text.toString()
+        val c = ed.cursor
+        val start = minOf(c.left, c.right)
+        val end = maxOf(c.left, c.right)
+        val ctx = SnippetEngine.contextFor(doc.uri?.path ?: doc.name, text, start,
+            if (end > start) start..(end - 1) else null, indentUnit = IndentStyle.unit)
+        val res = runCatching { SnippetEngine.insert(text, start, end, body, ctx) }.getOrNull() ?: return
+        val inserted = res.text.substring(res.replacedStart, res.replacedEnd)
+        applyingSnippet = true
+        try {
+            val t = ed.text
+            val p = t.indexer.getCharPosition(res.replacedStart)
+            val q = t.indexer.getCharPosition(end)
+            t.replace(p.line, p.column, q.line, q.column, inserted)
+        } finally { applyingSnippet = false }
+        val ns = SnippetSession(res.stops)
+        ns.next()
+        snippetSession = ns
+        selectRange(res.cursor, res.selectionEnd)
+        if (res.stops.size <= 1 || ns.finished) snippetSession = null
+    }
+
+    /** Edit: Next/Previous Snippet Field - move through the active snippet's tab stops without a Tab key. */
+    private fun snippetFieldStep(back: Boolean) {
+        if (snippetSession == null) { say("edit.snippetField", "No snippet fields are active"); return }
+        if (!snippetTab(back)) say("edit.snippetField", if (back) "No previous snippet field" else "No next snippet field")
     }
 
     /** Tab: expand a snippet prefix before the cursor, or jump to the next tab stop. Returns false to let Tab act normally. */
