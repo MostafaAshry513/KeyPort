@@ -26,7 +26,8 @@ declare -A K=([o]=43 [g]=35)
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 alive() { adb shell pidof $PKG >/dev/null; }
 
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
+dump() { dump_to "$1"; }   # this script read the file and never the stream
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED, AND A ROW THAT RECORDS A DEATH SAYS SO. The app-death checks below
 # run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate

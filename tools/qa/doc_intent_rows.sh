@@ -26,7 +26,8 @@ printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\
 . "$(dirname "$0")/lib/row_cells.inc.sh"
 alive() { adb shell pidof $PKG >/dev/null; }
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0); }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
+dump() { dump_to "$1"; }   # this script read the file and never the stream
 adb wait-for-device
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &

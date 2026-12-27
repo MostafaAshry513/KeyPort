@@ -47,7 +47,7 @@ adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | 
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
-dump()  { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
 layout() { grep -o 'layout [^"]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1; }
 alive() { $ADB shell pidof $PKG >/dev/null; }
 # THE EMITTERS ARE THE SHARED ONES, NOT A COPY. res and resn are lib/row_cells.inc.sh's and lib/rows.inc.sh's: a private
