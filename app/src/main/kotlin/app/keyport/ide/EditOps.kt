@@ -628,6 +628,23 @@ object EditOps {
     }
 
     /**
+     * Edit: Select to Matching Bracket - with the caret on or just beside a bracket, select the whole bracket pair
+     * including both brackets (using BracketTools.matchAt's adjacent-bracket rule and the same comment mask Jump to
+     * Matching Bracket uses). Returns false and leaves the selection alone when no matching bracket is there.
+     */
+    fun selectToMatchingBracket(ed: CodeEditor): Boolean {
+        val t = ed.text
+        val m = BracketTools.matchAt(t.toString(), ed.cursor.left) ?: return false
+        val a = minOf(m.first, m.second)
+        val b = maxOf(m.first, m.second) + 1
+        val p = t.indexer.getCharPosition(a)
+        val q = t.indexer.getCharPosition(b)
+        ed.setSelectionRegion(p.line, p.column, q.line, q.column)
+        ed.ensureSelectionVisible()
+        return true
+    }
+
+    /**
      * Edit: Select Word at Caret - select the word the caret is in or touches on its left ([MultiOps.wordAt]'s rule,
      * the same one Copy Word and Select All Occurrences use), without the awkward long-press selection gesture.
      * Returns false and leaves the selection alone when the caret is over whitespace/punctuation.
