@@ -944,6 +944,17 @@ CHECKS = [
     # reproduced here; what this proves is what the stop writes, what it exits, whether adb's words survive into the cell,
     # and whether a two-word ADB still reaches the device.
     ('the install stop writes a precondition and exits 2', bash('bash tools/qa/install_stop_selftest.sh'), {}),
+    # THE PICKER'S SCREEN IS THREE FACTS, AND ONE OF THEM COST TWENTY MINUTES OF DIAGNOSIS ON 2026-12-28: Android 11+
+    # refuses Download as a tree and draws the refusal where the folder's contents would be, and a reader with one word for
+    # "not there" sent its author looking for a folder the OS had refused to list. The three literal screens are the ones
+    # that run drew, and SABOTAGE=1 makes every screen a listing, which is the shape this lib replaced.
+    ('the picker screen is a refusal, a listing, or unreadable', bash('bash tools/qa/saf_picker_state_selftest.sh'), {}),
+    ('sabotage reds the picker state self-test', bash(
+        'if SABOTAGE=1 bash tools/qa/saf_picker_state_selftest.sh >/tmp/saf_picker_state.sab.log 2>&1; then\n'
+        '  cat /tmp/saf_picker_state.sab.log\n'
+        '  echo "::error title=saf_picker_state_selftest: SABOTAGE=1 exited 0::a refusal screen read as a listing must red this self-test"\n'
+        '  exit 1\n'
+        'fi'), {}),
     ('sabotage reds the install stop self-test', bash(
         'if SABOTAGE=1 bash tools/qa/install_stop_selftest.sh >/tmp/install_stop.sab.log 2>&1; then\n'
         '  cat /tmp/install_stop.sab.log\n'
