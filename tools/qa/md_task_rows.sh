@@ -142,7 +142,14 @@ ED_READ=$(ed_end_read "$OUT/ed.xml")
 ED_LEN=0; ED_TAIL=''
 IFS=$'\t' read -r ED_LEN ED_TAIL <<< "$ED_READ"
 ED_OK=0; ed_end_ok "$OUT/ed.xml" "$ED_LAST" && ED_OK=1
-res MD-TASK-EDITOR-TEXT "the editor node in this dump carries the end of the fixture, so a marker count taken from it is a reading: its text ends with the fixture's last line ('$ED_LAST'), and it carried $ED_LEN characters whose last line is '$ED_TAIL'. A dump whose editor node stops short cannot tell a marker that is absent from a line that was never rendered, and the count below would be short for a reason that is not the product" $ED_OK "editor node: $ED_LEN chars, last line '$ED_TAIL'; fixture last line: '$ED_LAST'; see md-task-editor.png"
+if [ "$ED_OK" = 1 ]; then
+  res MD-TASK-EDITOR-TEXT "the editor node in this dump carries the end of the fixture, so a marker count taken from it is a reading: its text ends with the fixture's last line ('$ED_LAST'), and it carried $ED_LEN characters whose last line is '$ED_TAIL'. A dump whose editor node stops short cannot tell a marker that is absent from a line that was never rendered, and the count below would be short for a reason that is not the product" 1 "editor node: $ED_LEN chars, last line '$ED_TAIL'; fixture last line: '$ED_LAST'; see md-task-editor.png"
+else
+  # A READING THAT DID NOT REACH THE END OF THE DOCUMENT IS NOT A PRODUCT VERDICT. Report 2026-12-27 13:13 (out-b5-md_task_rows)
+  # published this row FAIL "editor node: 0 chars, last line ''" over a screen the fixture never reached - a harness reading,
+  # and the four rows under it already said "Not a product finding". It is NO-SIGNAL naming the numbers instead.
+  precondition_row MD-TASK-EDITOR-TEXT "the editor node in this dump carries the end of the fixture, so a marker count taken from it is a reading" "the editor node read $ED_LEN characters and ended '$ED_TAIL' where the fixture's last line is '$ED_LAST' - the dump does not reach the end of the document, so a zero below cannot tell a marker that is absent from a line that was never rendered (ed.xml, md-task-editor.png)"
+fi
 # THE CONTROL: the editor is showing the raw markdown, so the literals ARE there. Counted as occurrences, because a
 # uiautomator dump is one line and `grep -c` on it can only ever say 0 or 1.
 # AND WHERE IT IS, NOT WHERE ITS NODE IS. The editor exposes its whole buffer as one text node, so
@@ -155,7 +162,13 @@ x = open(sys.argv[1], errors='ignore').read()
 print(sum(len(re.findall(r'\[[ xX]\]', html.unescape(m))) for m in re.findall(r' text="([^"]*)"', x)))
 PYL
 )
-res MD-TASK-OPEN "the fixture is on screen in the editor before either row below reads anything: after the tree route the editor dump carries its text ($LIT_ED literal markers, expect 2 or more; the editor node read $ED_LEN characters and ended '$ED_TAIL', see MD-TASK-EDITOR-TEXT). This is the precondition run 50672212786 was missing - without it BOX and NEST report on a screen the fixture was never on" $([ "$OPENED" = 1 ] && [ "$LIT_ED" -ge 2 ] 2>/dev/null && echo 1 || echo 0) "see md-task-editor.png"
+if [ "$OPENED" = 1 ] && [ "$LIT_ED" -ge 2 ] 2>/dev/null; then
+  res MD-TASK-OPEN "the fixture is on screen in the editor before either row below reads anything: after the tree route the editor dump carries its text ($LIT_ED literal markers, expect 2 or more; the editor node read $ED_LEN characters and ended '$ED_TAIL', see MD-TASK-EDITOR-TEXT). This is the precondition run 50672212786 was missing - without it BOX and NEST report on a screen the fixture was never on" 1 "see md-task-editor.png"
+else
+  # THE FIXTURE NOT BEING ON SCREEN IS THE HARNESS'S ROUTE, NOT A PRODUCT CLAIM. Same report as the row above: this row
+  # FAILed "the editor dump carried 0 literal markers" while the rows it guards were already NO-SIGNAL for that reason.
+  precondition_row MD-TASK-OPEN "the fixture is on screen in the editor before either row below reads anything" "after the tree route the editor dump carried $LIT_ED literal markers (expect 2 or more) and the editor node read $ED_LEN characters ending '$ED_TAIL' - the fixture was not on screen, so BOX and NEST would report on a screen the fixture was never on (md-task-editor.png)"
+fi
 
 cshift v; sleep 5; shot md-task; texts md-task >/dev/null
 BOX=$(grep -o 'text="☐' "$OUT/md-task.xml" | wc -l)

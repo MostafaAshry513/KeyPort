@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 708 carry a guard, 293 derived, 415 proximity (59%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2185 rows below, 1851 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 334 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2187 rows below, 1853 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 334 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1248,19 +1248,21 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 336 | asserting | - | PY_ITEMS | F15 |
 | MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 338 | asserting | - | PY_ITEMS (proximity) | F15 |
 | MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 342 | manual | - | PY_ITEMS (proximity) | F15 |
-| MD-TASK-BOX | md_task_rows.sh | 185 | manual | - | - | F16 |
-| MD-TASK-BOX | md_task_rows.sh | 187 | asserting | - | - | F16 |
-| MD-TASK-EDITOR-TEXT | md_task_rows.sh | 145 | asserting | - | - | F16 |
+| MD-TASK-BOX | md_task_rows.sh | 198 | manual | - | - | F16 |
+| MD-TASK-BOX | md_task_rows.sh | 200 | asserting | - | - | F16 |
+| MD-TASK-EDITOR-TEXT | md_task_rows.sh | 146 | asserting | - | - | F16 |
+| MD-TASK-EDITOR-TEXT | md_task_rows.sh | 151 | asserting | - | - | F16 |
 | MD-TASK-FIXTURE | md_task_rows.sh | 100 | asserting | - | DEV_MD | F16 |
-| MD-TASK-NEST | md_task_rows.sh | 195 | manual | - | - | F16 |
-| MD-TASK-NEST | md_task_rows.sh | 199 | asserting | - | - | F16 |
-| MD-TASK-NEST | md_task_rows.sh | 202 | asserting | - | - | F16 |
-| MD-TASK-OPEN | md_task_rows.sh | 158 | asserting | - | - | F16 |
-| MD-TASK-TICK | md_task_rows.sh | 230 | manual | - | - | F16 |
-| MD-TASK-TICK | md_task_rows.sh | 232 | manual | - | - | F16 |
-| MD-TASK-TICK | md_task_rows.sh | 234 | asserting | - | - | F16 |
-| MD-TASK-TICK-PANE | md_task_rows.sh | 222 | manual | - | - | F16 |
-| MD-TASK-TICK-PANE | md_task_rows.sh | 224 | asserting | - | - | F16 |
+| MD-TASK-NEST | md_task_rows.sh | 208 | manual | - | - | F16 |
+| MD-TASK-NEST | md_task_rows.sh | 212 | asserting | - | - | F16 |
+| MD-TASK-NEST | md_task_rows.sh | 215 | asserting | - | - | F16 |
+| MD-TASK-OPEN | md_task_rows.sh | 166 | asserting | - | - | F16 |
+| MD-TASK-OPEN | md_task_rows.sh | 170 | asserting | - | - | F16 |
+| MD-TASK-TICK | md_task_rows.sh | 243 | manual | - | - | F16 |
+| MD-TASK-TICK | md_task_rows.sh | 245 | manual | - | - | F16 |
+| MD-TASK-TICK | md_task_rows.sh | 247 | asserting | - | - | F16 |
+| MD-TASK-TICK-PANE | md_task_rows.sh | 235 | manual | - | - | F16 |
+| MD-TASK-TICK-PANE | md_task_rows.sh | 237 | asserting | - | - | F16 |
 | MD-TOC | md_toc_rows.sh | 155 | manual | - | - | F16 |
 | MD-TOC | md_toc_rows.sh | 161 | manual | - | - | F16 |
 | MD-TOC | md_toc_rows.sh | 178 | manual | - | - | F16 |
