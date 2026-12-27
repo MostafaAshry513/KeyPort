@@ -1,0 +1,19 @@
+# A RATCHET, NOT A BASELINE. The number of bare adb call sites - adb in command position, unquoted, in a script under
+# tools/qa - recorded so the gate reds when it rises. It may only shrink: a file that is touched for another reason has
+# its sites converted in the same commit and lowers this number with it. A whole-tree conversion of 119 files is not the
+# plan and would open every patch in flight; the count falls a file at a time.
+#
+# WHY THE SITES ARE COUNTED AND NOT CONVERTED. A bare adb is not a defect - it runs the adb on PATH and works. It is the
+# call site that cannot name the device the leg measured, which is what device_select.inc.sh exists for. Converting them
+# all at once buys nothing the ratchet does not buy, and risks 119 files in one night.
+#
+# THE MEASUREMENT LINE IS PART OF THE NUMBER. measurement= is bumped for any change to what is counted - the position
+# rule, the population, or the definition of a call site - and carries the reason on the same line.
+#
+# 3054 ON MAIN, NOT 3041: the first count was taken on the branch this check was written on, and main carries thirteen more
+# bare sites than that branch did. The number is measured where it lands - a ceiling carried across trees is a number
+# nobody re-checked, and this one would have redded the moment it was applied.
+#
+# Measured with: python3 tools/qa/adb_shape_check.py --ratchet tools/qa/adb_sites_ceiling.txt
+ceiling=3054
+measurement=1 (population: every *.sh under tools/qa, 200 scripts, 119 holding a site; predicate: adb in command position - start of line, ; & | ( { backtick, after time/then/do - with a space after it; $ADB and ${ADB} are not sites; quoted $ADB is a separate finding and is 0)

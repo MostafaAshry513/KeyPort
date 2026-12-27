@@ -86,6 +86,86 @@ def shapes(files, sabotage=False):
     return breaking, span_reads, dead, deferred
 
 
+# A QUOTED ADB IS THE DEFECT ITSELF, NOT A SHAPE THAT NEEDS TWO OF THEM. `"$ADB" shell getprop` asks the shell for a
+# program named "adb -s emulator-5554": folder_open_rows.sh wrote thirteen rows as "not run" and caret_rows.sh exited 2
+# over a device that was up, both on 2026-12-26. The word boundary keeps $ADB_LOG, $ADB_BIN, $ADB_ERR and $ADB_SAYS out,
+# and a comment is documentation, not a call.
+# THE QUOTES ARE COUNTED, NOT SPANNED. A pattern that opens on one `"` and closes on the next matches from the closing
+# quote of one argument to the opening of another - `echo "a" $ADB "b"` read as a quoted ADB - and the first cut of this
+# rule named 64 scripts over a tree where the expansion sits inside no quotes at all. An odd number of double quotes
+# before the expansion is what makes it quoted.
+QUOTED = re.compile(r'\$(?:\{ADB\}|ADB(?![_A-Za-z0-9]))')
+# A BARE adb IS NOT A DEFECT AND IS NOT SILENCED EITHER. It is the call site the device selection cannot name, and the
+# count is recorded so it may only fall: 3193 sites over 141 scripts on 2026-12-27, converted a file at a time by whoever
+# touches that file for another reason. A whole-tree conversion would open 141 files across every patch in flight.
+BARE = re.compile(r'(?:^|[;&|({]\s*|`\s*|\btime\s+|\bthen\s+|\bdo\s+)adb\s')
+
+
+def _quoted_word(line, at):
+    """True when the expansion at `at` is a word inside double quotes, not inside a command substitution.
+
+    COUNTING THE QUOTES IS NOT ENOUGH, which is how the first cut named keymap_defaults_rows.sh:147 - `$(lsp_term
+    "$($ADB shell "logcat ...")")` has an odd number of quotes before the expansion, and `$ADB` there is unquoted
+    INSIDE the substitution, where it splits on the space and works. A `"$( ... )"` quotes the substitution's output,
+    not the words the substitution runs. So the scan tracks both states: in double quotes, and inside a `$(` whose
+    parens have not closed."""
+    in_dq = False
+    depth = 0
+    i = 0
+    while i < at:
+        c = line[i]
+        if c == '\\':
+            i += 2
+            continue
+        if c == '$' and i + 1 < at and line[i + 1] == '(':
+            depth += 1
+            i += 2
+            continue
+        if c == ')' and depth:
+            depth -= 1
+        elif c == '"':
+            in_dq = not in_dq
+        i += 1
+    return in_dq and depth == 0
+
+
+def adb_sites(files):
+    """(files with a quoted $ADB, the bare adb call sites, files holding them)."""
+    quoted, bare, bare_files = [], 0, set()
+    for f in files:
+        try:
+            lines = open(f, encoding='utf-8', errors='ignore').read().split('\n')
+        except OSError:
+            continue
+        hit = False
+        for ln in lines:
+            if ln.lstrip().startswith('#'):
+                continue
+            for m in QUOTED.finditer(ln):
+                if _quoted_word(ln, m.start()):
+                    hit = True
+                    break
+            bare += len(BARE.findall(ln))
+            if BARE.search(ln):
+                bare_files.add(f)
+        if hit:
+            quoted.append(f)
+    return quoted, bare, bare_files
+
+
+def _ceiling(path):
+    ceiling = measurement = None
+    for line in open(path):
+        line = line.strip()
+        if line.startswith('ceiling='):
+            ceiling = int(line.split('=', 1)[1].split()[0])
+        elif line.startswith('measurement='):
+            measurement = line.split('=', 1)[1].strip()
+    if ceiling is None or not measurement:
+        raise SystemExit('adb shape: %s needs a ceiling= line and a measurement= line' % path)
+    return ceiling, measurement
+
+
 def scripts():
     return sorted(os.path.join(HERE, n) for n in os.listdir(HERE)
                   if n.endswith('.sh') and os.path.isfile(os.path.join(HERE, n)))
@@ -107,9 +187,11 @@ def self_test():
         sabotage = os.environ.get('SABOTAGE') == '1'
         breaking, span_reads, dead, deferred = shapes(files, sabotage=sabotage)
         fails = 0
+        cases_seen = []
 
         def check(name, ok):
             nonlocal fails
+            cases_seen.append(name)
             print(('  ok   ' if ok else '  FAIL ') + name)
             if not ok:
                 fails += 1
@@ -120,11 +202,24 @@ def self_test():
         check('a read inside a function the span only defines is deferred, not live', fn in deferred)
         check('and that file is not counted as dead either', fn not in dead)
         check('a span with no ADB read at all is dead, and the line can go', clean in dead)
+        q = w('quoted.sh', 'ADB="adb -s x"\n"$ADB" shell getprop x\n')
+        u = w('unquoted.sh', 'ADB="adb -s x"\n$ADB shell getprop x\n')
+        log = w('logpath.sh', 'printf "%s\\n" "$ADB_LOG"\n')
+        com = w('comment.sh', '# a quoted "$ADB" is the defect this check exists for\n')
+        qq, _, _ = adb_sites([q, u, log, com])
+        check('a quoted $ADB is named', q in qq)
+        check('an unquoted $ADB is not - it splits on the space and works', u not in qq)
+        check('$ADB_LOG is another variable, not a quoted ADB', log not in qq)
+        check('a comment that quotes it is documentation', com not in qq)
+        cpath = os.path.join(tmp, 'ceiling.txt')
+        open(cpath, 'w').write('ceiling=1\nmeasurement=1 (self-test)\n')
+        ce, me = _ceiling(cpath)
+        check('the ratchet reads its ceiling and what it measured', (ce, me) == (1, '1 (self-test)'))
         check('the tree it ships with has no script in either breaking shape',
               shapes(scripts(), sabotage=sabotage)[0] == [] and shapes(scripts(), sabotage=sabotage)[1] == [])
         if sabotage:
             print('  (SABOTAGE=1: the reader is off, so the naming cases must fail)')
-        print('adb shape: 6 case(s), %d failed' % fails)
+        print('adb shape: %d case(s), %d failed' % (len(cases_seen), fails))
         return 1 if fails else 0
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -133,6 +228,7 @@ def self_test():
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument('--self-test', action='store_true')
+    ap.add_argument('--ratchet', metavar='FILE')
     a = ap.parse_args(argv)
     if a.self_test:
         return self_test()
@@ -150,9 +246,25 @@ def main(argv):
     for f in deferred:
         print('  note: %s assigns ADB above the call and a function defined in that span reads it, but nothing calls that '
               'function before the helper - deferred, and a call added there would make it live' % os.path.basename(f))
-    print('adb shape: %d script(s) read, %d in a breaking order, %d dead, %d deferred'
-          % (len(files), len(breaking) + len(span_reads), len(dead), len(deferred)))
-    return 1 if breaking or span_reads else 0
+    quoted, bare, bare_files = adb_sites(files)
+    for f in quoted:
+        print('ADB SHAPE: %s quotes $ADB, so the shell looks for a program whose name holds the serial. Use adb_argv and '
+              '"${NAME[@]}".' % os.path.basename(f))
+    print('adb shape: %d script(s) read, %d in a breaking order, %d dead, %d deferred, %d quoting $ADB, '
+          '%d bare adb call site(s) over %d script(s)'
+          % (len(files), len(breaking) + len(span_reads), len(dead), len(deferred), len(quoted), bare, len(bare_files)))
+    rc = 1 if breaking or span_reads or quoted else 0
+    if a.ratchet:
+        ceiling, measurement = _ceiling(a.ratchet)
+        print('adb sites: %d bare call site(s) against ceiling %d (measurement: %s)' % (bare, ceiling, measurement))
+        if bare > ceiling:
+            print('  RED the count rose: %d > %d - a new bare adb site is a call the device selection cannot name'
+                  % (bare, ceiling))
+            rc = 1
+        elif bare < ceiling:
+            print('  RED the count fell: %d < %d - lower ceiling= in the same commit' % (bare, ceiling))
+            rc = 1
+    return rc
 
 
 if __name__ == '__main__':

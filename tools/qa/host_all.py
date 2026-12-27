@@ -471,6 +471,11 @@ CHECKS = [
     # call today (dead, the helper overwrites it) and none below it - the check names the order that breaks.
     ('an ADB assigned after the device helper call', [PY, 'tools/qa/adb_shape_check.py'], {}),
     ('an ADB assigned after the device helper call self-test', [PY, 'tools/qa/adb_shape_check.py', '--self-test'], {}),
+    # THE SITES THE DEVICE SELECTION CANNOT NAME, AND THE ONE SHAPE THAT IS A DEFECT. A bare adb runs the adb on PATH and
+    # works, so the count is a ratchet: 3041 over 119 scripts, falling a file at a time as each is touched for another
+    # reason. A quoted "$ADB" is not counted down - it is a finding on its own, because the shell looks for a program
+    # whose name holds the serial, which wrote thirteen rows as "not run" on 2026-12-26. It is 0 today.
+    ('adb sites', [PY, 'tools/qa/adb_shape_check.py', '--ratchet', 'tools/qa/adb_sites_ceiling.txt'], {}),
 
 
     ('R03 tab assertion self-test', [PY, 'tools/qa/r03_tab_assert_test.py'], {}),
