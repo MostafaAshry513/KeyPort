@@ -803,6 +803,26 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
         return true
     }
 
+    /**
+     * Terminal: Cursor Up/Down/Left/Right - the four arrow keys a phone keyboard does not have. A terminal application
+     * reads them as the standard CSI sequences (ESC [ A/B/C/D): Up/Down recall the shell's history and move between
+     * rows, Left/Right move the cursor for editing a command. Exactly one sequence goes through sendRaw with no Return.
+     * False with neither a shell nor a connected session (or an unknown direction), so the palette can say so.
+     */
+    fun sendCursor(direction: Char): Boolean {
+        if (!connected && shell == null) return false
+        val seq = when (direction) {
+            'U' -> "\u001b[A"
+            'D' -> "\u001b[B"
+            'R' -> "\u001b[C"
+            'L' -> "\u001b[D"
+            else -> return false
+        }
+        sendRaw(seq)
+        invalidate()
+        return true
+    }
+
     fun sendCommand(cmd: String): Boolean {
         if (!connected && shell == null) return false
         top = 0
