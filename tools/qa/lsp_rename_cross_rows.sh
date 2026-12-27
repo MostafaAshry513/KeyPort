@@ -897,15 +897,26 @@ else
       A1S=$(md5 "stale-app-after.py")
       OKTOK=0; printf '%s' "$RENS" | grep -q 'op=rename result=stale' && OKTOK=1
       OKBYTES=0; [ -n "$A0S" ] && [ "$A0S" = "$A1S" ] && OKBYTES=1
-      SAYS=$(texts stale-after 2>/dev/null | grep -m1 -i 'file changed meanwhile' || true)
-      OKSAY=0; [ -n "$SAYS" ] && OKSAY=1
+      # A FAILED READ IS NOT "THE SENTENCE IS MISSING". `|| true` here turned an unreadable dump into a red against the
+      # product, which is a verdict built from a fact about the harness - the defect class this suite named. The read's
+      # own exit is checked first, and a read that failed says so instead of counting as an absence.
+      SAYRC=0; SAYS=$(texts stale-after 2>/dev/null | grep -m1 -i 'file changed meanwhile') || SAYRC=$?
+      if [ "${SAYRC:-0}" -ge 2 ]; then
+        resn LSP-STALE-REFUSE "$STALECLAIM" "stale-after could not be read (grep exit ${SAYRC}), so this run cannot say whether the status line carried the sentence - an unreadable screen is not an empty one"
+        SAYS=""; OKSAY=-1
+      else
+        OKSAY=0; [ -n "$SAYS" ] && OKSAY=1
+      fi
       WHYS=$(first_failure \
         "no op=rename line came back for the rename this row asked for (newest: '${RENS:-none}'), so nothing was refused and nothing below was measured" "$([ -n "$RENS" ] && echo 1 || echo 0)" \
         "the rename was not refused as stale (line: '${RENS:-none}') - the keystroke did not land inside the window, or the window is not there, which is what mutations/lsp-answer-window.patch creates" "$OKTOK" \
         "app.py changed on disk (md5 $A0S -> $A1S), so a refusal that said no still wrote the file" "$OKBYTES" \
         "the status line does not say the file changed meanwhile (screen text: '${SAYS:-nothing}'), so the refusal never reached the reader" "$OKSAY")
       OKALL=0; [ "$OKTOK" = 1 ] && [ "$OKBYTES" = 1 ] && [ "$OKSAY" = 1 ] && OKALL=1
-      res_sel LSP-STALE-REFUSE "$STALECLAIM: the app logged '${RENS:-none}', app.py kept md5 $A0S, and the status line reads '${SAYS:-nothing}' - MEASURED ON A MUTATED BUILD (mutations/lsp-answer-window.patch), not on main" "$OKALL" "the op=rename line naming result=stale, app.py's md5 before and after, the status-line sentence read from stale-after.png, and the mutation that created the window${WHYS:+; FIRST FAILURE: $WHYS}; mutations/lsp-answer-window.patch"
+      # ONE CELL, ONE ROW: when the screen could not be read the NO-SIGNAL above is this row's answer, and a second row
+      # here would be a verdict about a sentence nobody could see.
+      if [ "${OKSAY:-0}" -lt 0 ]; then OKALL=-1; fi
+      [ "${OKALL:-0}" -lt 0 ] || res_sel LSP-STALE-REFUSE "$STALECLAIM: the app logged '${RENS:-none}', app.py kept md5 $A0S, and the status line reads '${SAYS:-nothing}' - MEASURED ON A MUTATED BUILD (mutations/lsp-answer-window.patch), not on main" "$OKALL" "the op=rename line naming result=stale, app.py's md5 before and after, the status-line sentence read from stale-after.png, and the mutation that created the window${WHYS:+; FIRST FAILURE: $WHYS}; mutations/lsp-answer-window.patch"
     fi
   fi
 fi
