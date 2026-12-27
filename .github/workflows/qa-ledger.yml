@@ -44,6 +44,10 @@ jobs:
     outputs:
       records: ${{ steps.append.outputs.records }}
     steps:
+      # prepares: tools/qa
+      # The checkout above puts the tree these checks read on disk, and each of them names a path
+      # under it in its own run block - that is the tie, not this comment.
+      # prepares: tools/qa
       - uses: actions/checkout@v4
 
       - name: Check out the ledger branch, creating it the first time
@@ -156,6 +160,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # prepares: tools/qa
       - uses: actions/checkout@v4
 
       - uses: actions/download-artifact@v4
@@ -217,6 +222,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # prepares: tools/qa
       - uses: actions/checkout@v4
 
       - name: Write the run's conclusion on the branch

@@ -68,6 +68,10 @@ jobs:
       # The job needs the tree: the dump helper's self-test runs bash against tools/qa/dump_selftest.sh, and without a
       # checkout that step exits 127 on an empty workspace. Runs 47729280423 and 47729217602 failed exactly that way - a
       # red step that said nothing about the helper, which was fine in both.
+      # prepares: tools/qa
+      # The checkout above puts the tree these checks read on disk, and each of them names a path
+      # under it in its own run block - that is the tie, not this comment.
+      # prepares: tools/qa
       - uses: actions/checkout@v4
       - id: m
         env:
@@ -130,6 +134,7 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
       - name: The named test, without the mutation and then under it
+        if: always()   # its verdict is the product: a red above it must not hide it
         env:
           RULE: ${{ matrix.patches }}
           SCRIPT: ${{ matrix.script }}
@@ -225,6 +230,7 @@ jobs:
           git diff --stat
 
       - name: Record the provenance of this build
+        if: always()   # its verdict is the product: a red above it must not hide it
         env:
           PATCHES: ${{ matrix.patches }}
           GUARDS: ${{ matrix.guards }}

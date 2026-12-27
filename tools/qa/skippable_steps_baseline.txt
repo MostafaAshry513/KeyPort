@@ -1,3 +1,8 @@
-# Steps that carry a checker, have no if: always(), and sit behind another check in the same job.
+# Steps that carry a checker, have no if: always(), and are not PROVEN prepared.
 # Written by tools/qa/skippable_steps_check.py --write-baseline. The list may only SHRINK: a step that
-# gains if: always() makes its line stale and reds the check, which is the point. <workflow>|<job>|<step>|<why>
+# gains if: always(), or gains a declared producer whose input it reads, makes its line stale and reds.
+# The key is a SELECTOR - <workflow>|<job>|<step name> - and not a line number: a line recorded against
+# a step name goes stale the first time somebody adds a comment above the if:.
+# EMPTY, and this is the commit that emptied it: 27 steps were carried as "behind a step that prepares what
+# they measure" on the strength of the step above them not being a checker. Every one of them is now either
+# guarded with if: always() or tied to a producer that declares the input it reads, so there is no debt left.

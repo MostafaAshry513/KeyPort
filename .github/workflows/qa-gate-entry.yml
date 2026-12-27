@@ -37,7 +37,10 @@ jobs:
       # a refresh dispatched from a newer commit would otherwise write an entry for a tree the run never saw. The run's
       # own record says which commit it checked out, so that is where the value comes from - never typed.
       - name: The commit that run checked out
-        if: inputs.mode == 'post'
+        # A RED ABOVE IT MUST NOT HIDE IT: the mode check stays, and always() joins it so an earlier failure in this
+        # job does not turn the entry's verdict into a skip. Two `if:` keys on one step is a duplicate the YAML reader
+        # takes the last of, which is how the first version of this line silently did nothing.
+        if: always() && inputs.mode == 'post'
         id: run
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -52,6 +55,10 @@ jobs:
             exit 4
           }
           echo "commit=$sha" >> "$GITHUB_OUTPUT"
+      # prepares: tools/qa
+      # The checkout above puts the tree these checks read on disk, and each of them names a path
+      # under it in its own run block - that is the tie, not this comment.
+      # prepares: tools/qa
       - uses: actions/checkout@v4
         with:
           # FULL HISTORY, because the check resolves a script's closure and the entry's run_commit with `git show`.

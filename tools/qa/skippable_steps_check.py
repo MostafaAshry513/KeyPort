@@ -80,6 +80,64 @@ def names_in(run, checkers):
     return sorted(out)
 
 
+PREPARES = re.compile(r'^\s*#\s*prepares:\s*(.+?)\s*$')
+
+
+def declarations(path):
+    """{step identity: [inputs it declares it prepares]} read from the workflow TEXT.
+
+    YAML drops comments, so the declaration is read from the file and attached to the next step below it - by name, or
+    by `uses:` when the producer has no name, which is what a checkout is. A declaration is not evidence on its own:
+    the tie in tie() is what makes it one, and a declaration naming an input nothing produces is the defect this rule
+    exists to catch, not an exemption from it.
+    """
+    out = {}
+    pending = []
+    job = ''
+    for line in open(path, encoding='utf-8', errors='replace'):
+        # THE JOB IS PART OF THE KEY. Every job in a workflow has a `- uses: actions/checkout@v4` with no name, so a
+        # declaration keyed by the `uses:` string alone made one job's checkout the producer for all of them - which is
+        # exactly the "comment that declares itself" this rule exists to refuse.
+        jm = re.match(r'^  ([A-Za-z0-9_.-]+):\s*$', line)
+        if jm:
+            job = jm.group(1)
+            pending = []
+            continue
+        m = PREPARES.match(line)
+        if m:
+            pending.extend(x.strip() for x in m.group(1).split(',') if x.strip())
+            continue
+        m2 = re.match(r'\s*-\s+name:\s*(.+?)\s*$', line)
+        if m2 and pending:
+            out.setdefault((job, m2.group(1).strip().strip('"\'')), []).extend(pending)
+            pending = []
+            continue
+        m3 = re.match(r'\s*-\s+uses:\s*(.+?)\s*$', line)
+        if m3 and pending:
+            out.setdefault((job, 'uses:' + m3.group(1).strip()), []).extend(pending)
+            pending = []
+    return out
+
+
+def tie(checker_run, checker_with, earlier):
+    """(producer name, input) when an earlier step declares an input this step actually reads, else None.
+
+    THE TIE IS THE EVIDENCE. A path a producer declares has to appear in the consumer's own run block; a step id has to
+    be referenced through `steps.<id>`. Without this, "prepares" is a comment a step writes about itself, which is the
+    shape of every defect this check is here for.
+    """
+    text = '%s\n%s' % (checker_run or '', checker_with or '')
+    for name, sid, declared, _is_check, _soft in earlier:
+        for d in declared:
+            if d.startswith('id:'):
+                ref = d[3:].strip()
+                if sid == ref and re.search(r'steps\.%s\b' % re.escape(ref), text):
+                    return (name, d)
+            elif d and d in text:
+                return (name, d)
+    return None
+
+
 def walk(root):
     """[(workflow, job, step name, behind_a_check, why)] for every step that carries a checker and no if: always()."""
     checkers = checker_names(root)
@@ -91,12 +149,13 @@ def walk(root):
         except yaml.YAMLError as e:
             out.append((wf, '?', '?', True, 'the workflow does not parse (%s)' % e))
             continue
+        decl = declarations(path)
         for job, spec in (doc.get('jobs') or {}).items():
             steps = (spec or {}).get('steps') or []
-            prev_was_check = False
+            earlier = []
             for step in steps:
                 if not isinstance(step, dict):
-                    prev_was_check = False
+                    earlier = []
                     continue
                 run = step.get('run') or ''
                 named = names_in(run, checkers)
@@ -104,15 +163,23 @@ def walk(root):
                 name = str(step.get('name') or (named[0] if named else 'unnamed step'))
                 always = bool(ALWAYS.search(str(step.get('if') or '')))
                 if is_check and not always:
-                    out.append((wf, str(job), name, prev_was_check,
-                                'it sits behind another check in the same job' if prev_was_check
-                                else 'it sits behind a step that prepares what it measures'))
-                # A STEP THAT CANNOT FAIL THE JOB CANNOT HIDE THE NEXT ONE. `continue-on-error: true` is the workflow
-                # saying this step's failure does not stop the job, so the step below it runs whatever happened - which
-                # is the property being asked for, reached by another route. Counting it as a hider made qa-ledger's
-                # collector a false finding: the heartbeat step above it is a WRITER that carries a self-test, and it
-                # is continue-on-error, so nothing it does can skip the collection.
-                prev_was_check = is_check and not bool(step.get('continue-on-error'))
+                    soft = bool(earlier) and earlier[-1][4]
+                    t = tie(run, str(step.get('with') or ''), earlier)
+                    if t:
+                        why = 'it sits behind "%s", which declares %s and this step reads it' % (t[0], t[1])
+                    elif soft:
+                        why = ('the step above it cannot fail the job, but nothing above declares an input this check '
+                               'reads, so an earlier red still skips it')
+                    else:
+                        why = 'nothing above it declares an input this check reads'
+                    # behind_a_check is about HIDING; tie is about PREPARING. They are different questions and the old
+                    # code answered the second with the first, which is why 27 unproven steps read as prepared.
+                    out.append((wf, str(job), name, bool(earlier) and earlier[-1][3] and not soft, why, t))
+                ident = name if step.get('name') else 'uses:' + str(step.get('uses') or '')
+                # A STEP THAT CANNOT FAIL THE JOB CANNOT HIDE THE NEXT ONE: continue-on-error means this step's failure
+                # does not stop the job, so the step below runs whatever happened. That is about hiding, not preparing.
+                earlier.append((name, str(step.get('id') or ''), decl.get((str(job), ident), []), is_check,
+                                is_check and bool(step.get('continue-on-error'))))
     return out
 
 
@@ -137,37 +204,46 @@ def key(t):
 
 
 def judge(root=ROOT, baseline=None):
-    """(behind, preparer, findings, count line) - the two populations, what is wrong, and the number a run prints."""
+    """(behind, prepared, unprepared, findings, count line) - the populations, what is wrong, the number printed."""
     rows = walk(root)
     behind = [r for r in rows if r[3]]
-    preparer = [r for r in rows if not r[3]]
+    prepared = [r for r in rows if not r[3] and r[5]]
+    unprepared = [r for r in rows if not r[3] and not r[5]]
     base = read_baseline() if baseline is None else baseline
     findings = []
-    for wf, job, name, _b, why in behind:
+    for wf, job, name, _b, why, _t in behind:
         if (wf, job, name) not in base:
             findings.append('%s job %s: step "%s" carries a check and no if: always(), and %s - a red above it hides '
                             'it, and a skipped check reads like a passing one' % (wf, job, name, why))
-    present = {key(r) for r in behind}
+    for wf, job, name, _b, why, _t in unprepared:
+        if (wf, job, name) not in base:
+            findings.append('%s job %s: step "%s" carries a check and no if: always(), and %s - declare what it reads '
+                            'with `# prepares:` on the step that produces it and read it in this step, or give this '
+                            'step if: always()' % (wf, job, name, why))
+    present = {key(r) for r in behind + unprepared}
     for k in sorted(base):
         if k not in present:
-            findings.append('%s job %s: %s is named in %s and no longer sits behind another check without '
-                            'if: always() - it was fixed or it moved; delete the entry'
+            findings.append('%s job %s: %s is named in %s and is no longer unproven - it gained if: always(), or a '
+                            'producer that declares what it reads; delete the entry'
                             % (k[0], k[1], k[2], os.path.basename(BASELINE)))
-    line = ('skippable steps: %d step(s) carry a checker and no if: always(): %d behind another check (%d carried in %s '
-            'as debt), %d behind a step that prepares what they measure'
-            % (len(rows), len(behind), len([r for r in behind if key(r) in base]), os.path.basename(BASELINE),
-               len(preparer)))
-    return behind, preparer, findings, line
+    line = ('skippable steps: %d step(s) carry a checker and no if: always(): %d behind another check (%d carried as '
+            'debt), %d prepared by a declared input this step reads, %d with no declared producer (%d carried as debt)'
+            % (len(rows), len(behind), len([r for r in behind if key(r) in base]), len(prepared),
+               len(unprepared), len([r for r in unprepared if key(r) in base])))
+    return behind, prepared, unprepared, findings, line
 
 
 def write_baseline(root=ROOT, path=BASELINE):
-    rows = [r for r in walk(root) if r[3]]
+    """The debt: steps behind another check, and steps with no declared producer. Keyed by selector, never by line."""
+    rows = [r for r in walk(root) if r[3] or not r[5]]
     with open(path, 'w', encoding='utf-8') as f:
-        f.write('# Steps that carry a checker, have no if: always(), and sit behind another check in the same job.\n')
+        f.write('# Steps that carry a checker, have no if: always(), and are not PROVEN prepared.\n')
         f.write('# Written by tools/qa/skippable_steps_check.py --write-baseline. The list may only SHRINK: a step that\n')
-        f.write('# gains if: always() makes its line stale and reds the check, which is the point. <workflow>|<job>|<step>|<why>\n')
-        for wf, job, name, _b, why in sorted(rows):
-            f.write('%s|%s|%s|%s\n' % (wf, job, name, why))
+        f.write('# gains if: always(), or gains a declared producer whose input it reads, makes its line stale and reds.\n')
+        f.write('# The key is a SELECTOR - <workflow>|<job>|<step name> - and not a line number: a line recorded against\n')
+        f.write('# a step name goes stale the first time somebody adds a comment above the if:.\n')
+        for wf, job, name, b, why, _t in sorted(rows):
+            f.write('%s|%s|%s|%s|%s\n' % (wf, job, name, 'behind-a-check' if b else 'no-declared-producer', why))
     return len(rows)
 
 
@@ -192,6 +268,7 @@ def self_test():
         'jobs:\n'
         '  chained:\n'
         '    steps:\n'
+        '      # prepares: tools/qa\n'
         '      - uses: actions/checkout@v4\n'
         '      - name: first check\n'
         '        run: python3 tools/qa/check_a.py\n'
@@ -203,11 +280,18 @@ def self_test():
         '        run: python3 tools/qa/helper.py\n'
         '  prepared:\n'
         '    steps:\n'
+        '      # prepares: tools/qa\n'
         '      - uses: actions/checkout@v4\n'
         '      - name: alone\n'
         '        run: python3 tools/qa/check_a.py\n'
+        '  undeclared:\n'
+        '    steps:\n'
+        '      - uses: actions/checkout@v4\n'
+        '      - name: no producer declared\n'
+        '        run: python3 tools/qa/check_b.py\n'
         '  soft:\n'
         '    steps:\n'
+        '      # prepares: tools/qa\n'
         '      - uses: actions/checkout@v4\n'
         '      - name: a check that cannot fail the job\n'
         '        continue-on-error: true\n'
@@ -216,6 +300,7 @@ def self_test():
         '        run: python3 tools/qa/check_b.py\n'
         '  data:\n'
         '    steps:\n'
+        '      # prepares: tools/qa\n'
         '      - uses: actions/checkout@v4\n'
         '      - name: a check\n'
         '        run: python3 tools/qa/check_a.py\n'
@@ -226,6 +311,7 @@ def self_test():
         '          PYM\n'
         '  always:\n'
         '    steps:\n'
+        '      # prepares: tools/qa\n'
         '      - uses: actions/checkout@v4\n'
         '      - name: one\n'
         '        if: always()\n'
@@ -236,16 +322,29 @@ def self_test():
         '      # a comment naming tools/qa/check_b.py is not an invocation\n')
     rows = walk(root)
     behind = [r for r in rows if r[3]]
-    preparer = [r for r in rows if not r[3]]
+    prepared = [r for r in rows if not r[3] and r[5]]
+    unprepared = [r for r in rows if not r[3] and not r[5]]
     ok([r[2] for r in behind] == ['second check', 'third check'],
        'a check behind a check is the finding, and a check behind a checkout is not (%r)' % ([r[2] for r in behind],))
-    ok([r[2] for r in preparer] == ['first check', 'alone', 'a check that cannot fail the job', 'behind a soft check', 'a check'],
-       'the preparer population is the checks with a preparer above them (%r)' % ([r[2] for r in preparer],))
-    ok(len(rows) == 7, 'if: always() takes a step out of the population entirely (%d)' % len(rows))
+    # THE TWO DIRECTIONS THE CEILING WORK IS ABOUT, on the same fixture: a producer that declares the path the check
+    # reads makes it prepared, and the identical job without that declaration is unprepared. A declaration with nothing
+    # behind it is the defect, not an exemption from it.
+    ok('alone' in [r[2] for r in prepared],
+       'a check whose producer declares the path it reads is prepared (%r)' % ([r[2] for r in prepared],))
+    ok('no producer declared' in [r[2] for r in unprepared],
+       'the same check with nothing declared above it is unprepared (%r)' % ([r[2] for r in unprepared],))
+    ok('alone' not in [r[2] for r in unprepared],
+       'and the declared one is not also counted unprepared (%r)' % ([r[2] for r in unprepared],))
+    ok(len(rows) == 8, 'if: always() takes a step out of the population entirely (%d)' % len(rows))
     # A STEP THAT CANNOT FAIL THE JOB CANNOT HIDE THE NEXT ONE, so the check behind a continue-on-error step is prepared,
     # not hidden. This was a false finding on qa-ledger's collector before the rule existed.
-    ok('behind a soft check' in [r[2] for r in preparer],
-       'a check behind a continue-on-error step is prepared, not hidden (%r)' % ([r[2] for r in preparer],))
+    # continue-on-error is about HIDING, not about PREPARING: the step below cannot be hidden by it, and it is prepared
+    # only because the checkout above declares the tree. Both facts are asserted, because the old code answered the
+    # second question with the first.
+    ok('behind a soft check' not in [r[2] for r in behind],
+       'a check behind a continue-on-error step is not hidden by it (%r)' % ([r[2] for r in behind],))
+    ok('behind a soft check' in [r[2] for r in prepared],
+       'and it is prepared by the declared checkout, not by the soft step (%r)' % ([r[2] for r in prepared],))
     ok('behind a soft check' not in [r[2] for r in behind],
        'continue-on-error takes the step above out of the hiders')
     # A NAME IN A MATRIX IS NOT A CALL: qa-multi's prep job lists every row script it dispatches inside a python dict,
@@ -261,25 +360,28 @@ def self_test():
     # THE RATCHET, BOTH DIRECTIONS: an undeclared finding reds, and a declared one that is no longer behind a check is
     # stale and reds. The second is what makes a fix visible instead of leaving the debt line to rot.
     empty = {}
-    _b, _p, f_new, line = judge(root, baseline=empty)
-    ok(len(f_new) == 2 and 'carries a check and no if: always()' in f_new[0],
-       'with an empty baseline both chained checks are findings (%d)' % len(f_new))
-    ok('2 behind another check (0 carried' in line, 'the count line states the population and the debt (%r)' % line)
-    declared = {('w.yml', 'chained', 'second check'): 'why', ('w.yml', 'chained', 'third check'): 'why'}
-    _b, _p, f_base, _line = judge(root, baseline=declared)
+    _b, _pr, _un, f_new, line = judge(root, baseline=empty)
+    ok(len(f_new) == 3 and 'carries a check and no if: always()' in f_new[0],
+       'with an empty baseline the two chained checks and the undeclared one are findings (%d)' % len(f_new))
+    ok('2 behind another check (0 carried' in line and '1 with no declared producer' in line,
+       'the count line states every population and the debt (%r)' % line)
+    declared = {('w.yml', 'chained', 'second check'): 'why', ('w.yml', 'chained', 'third check'): 'why',
+                ('w.yml', 'undeclared', 'no producer declared'): 'why'}
+    _b, _pr, _un, f_base, _line = judge(root, baseline=declared)
     ok(f_base == [], 'declaring both is green (%r)' % (f_base,))
     # THE FIX DIRECTION: a step that gains if: always() leaves the population, so its line is stale.
     open(os.path.join(wfd, 'w.yml'), 'a').write('')
     text = open(os.path.join(wfd, 'w.yml')).read().replace(
         '      - name: second check\n        run:', '      - name: second check\n        if: always()\n        run:')
     open(os.path.join(wfd, 'w.yml'), 'w').write(text)
-    _b, _p, f_fixed, _line = judge(root, baseline=declared)
+    _b, _pr, _un, f_fixed, _line = judge(root, baseline=declared)
     ok(len(f_fixed) == 1 and 'delete the entry' in f_fixed[0],
        'a step that gains if: always() makes its baseline line stale and reds (%r)' % (f_fixed,))
     # AND THE BREAK DIRECTION: the same step losing it again is a finding, not a silent return to debt.
     open(os.path.join(wfd, 'w.yml'), 'w').write(text.replace(
         '      - name: second check\n        if: always()\n        run:', '      - name: second check\n        run:'))
-    _b, _p, f_back, _line = judge(root, baseline={('w.yml', 'chained', 'third check'): 'why'})
+    _b, _pr, _un, f_back, _line = judge(root, baseline={('w.yml', 'chained', 'third check'): 'why',
+                                                       ('w.yml', 'undeclared', 'no producer declared'): 'why'})
     ok(len(f_back) == 1 and 'second check' in f_back[0],
        'a step that loses if: always() is a new finding (%r)' % (f_back,))
     # --sabotage makes one expectation false, so a person can watch the file fail. It is a FLAG and not an environment
@@ -301,12 +403,12 @@ def main(argv):
         return self_test()
     if '--write-baseline' in argv:
         n = write_baseline()
-        print('skippable steps: wrote %d step(s) behind another check to %s' % (n, os.path.basename(BASELINE)))
+        print('skippable steps: wrote %d unproven step(s) to %s' % (n, os.path.basename(BASELINE)))
         return 0
-    behind, preparer, findings, line = judge()
+    behind, prepared, unprepared, findings, line = judge()
     if '--report' in argv:
-        for wf, job, name, b, why in behind + preparer:
-            print('%-8s %s / %s: %s' % ('behind' if b else 'prepared', wf, job, name))
+        for wf, job, name, b, why, t in behind + prepared + unprepared:
+            print('%-10s %s / %s: %s' % ('behind' if b else ('prepared' if t else 'undeclared'), wf, job, name))
     for f in findings:
         print('  ' + f)
     print(line)
