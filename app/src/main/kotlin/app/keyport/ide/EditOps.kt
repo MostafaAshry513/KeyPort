@@ -291,6 +291,30 @@ object EditOps {
         return n
     }
 
+    /**
+     * Convert the indentation of ONLY the lines the selection touches, one undo step - the caret's line when nothing is
+     * selected. Same line boundary as every other line command here: a selection ending at column 0 of a later line does
+     * not take that line with it. Everything the whole-document converter leaves alone (alignment inside a line, trailing
+     * whitespace, tabs in literals) is left alone here too, and a so-far-unselected part of the file keeps its bytes.
+     */
+    fun convertIndentSelection(ed: CodeEditor, toSpaces: Boolean, width: Int): Int {
+        val t = ed.text
+        val (a, b) = ed.range()
+        var n = 0
+        t.beginBatchEdit()
+        try {
+            for (l in a..b) {
+                val s = t.getLineString(l)
+                val to = IndentConvert.rewrite(s, toSpaces, width) ?: continue
+                t.replace(l, 0, l, IndentConvert.leading(s).length, to)
+                n++
+            }
+        } finally {
+            t.endBatchEdit()
+        }
+        return n
+    }
+
     fun deleteLines(ed: CodeEditor) {
         val (a, b) = ed.range()
         val t = ed.text

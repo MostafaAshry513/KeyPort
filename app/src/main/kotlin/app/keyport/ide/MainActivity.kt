@@ -762,6 +762,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Detect Indentation From This File", "") { detectIndentation() },
         Cmd("Edit: Convert Indentation to Spaces", "") { editOp { convertIndent(it, true) } },
         Cmd("Edit: Convert Indentation to Tabs", "") { editOp { convertIndent(it, false) } },
+        Cmd("Edit: Convert Selection Indentation to Spaces", "") { editOp { convertIndent(it, true, true) } },
+        Cmd("Edit: Convert Selection Indentation to Tabs", "") { editOp { convertIndent(it, false, true) } },
         Cmd("Edit: Trim Trailing Whitespace", "") { editOp { val n = EditOps.trimTrailing(it); toast(if (n == 0) "No trailing whitespace" else "Trimmed $n line(s)") } },
         Cmd("Edit: Indent", "Ctrl+]") { editOp { EditOps.indent(it, false) } },
         Cmd("Edit: Outdent", "Ctrl+[") { editOp { EditOps.indent(it, true) } },
@@ -815,6 +817,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.detectIndent" to { detectIndentation() },
         "edit.indentToSpaces" to { editOp { convertIndent(it, true) } },
         "edit.indentToTabs" to { editOp { convertIndent(it, false) } },
+        "edit.indentSelectionToSpaces" to { editOp { convertIndent(it, true, true) } },
+        "edit.indentSelectionToTabs" to { editOp { convertIndent(it, false, true) } },
         "edit.trimTrailing" to { editOp { val n = EditOps.trimTrailing(it); toast(if (n == 0) "No trailing whitespace" else "Trimmed $n line(s)") } },
         "edit.indent" to { editOp { EditOps.indent(it, false) } }, "edit.outdent" to { editOp { EditOps.indent(it, true) } },
         "view.toggleSidebar" to { toggleSidebar() }, "view.toggleTerminal" to { toggleTerminal() },
@@ -4797,10 +4801,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         say("file.copyRelativePath", "Copied $rel")
     }
 
-    private fun convertIndent(ed: CodeEditor, toSpaces: Boolean) {
-        val n = EditOps.convertIndent(ed, toSpaces, IndentStyle.tabSize)
+    private fun convertIndent(ed: CodeEditor, toSpaces: Boolean, selectionOnly: Boolean = false) {
+        val hadSelection = ed.cursor.isSelected
+        val n = if (selectionOnly) EditOps.convertIndentSelection(ed, toSpaces, IndentStyle.tabSize)
+                else EditOps.convertIndent(ed, toSpaces, IndentStyle.tabSize)
         val what = if (toSpaces) "spaces" else "tabs"
-        toast(if (n == 0) "Already indented with $what" else "Converted $n line(s) to $what")
+        val scope = if (selectionOnly && hadSelection) "selected " else ""
+        toast(if (n == 0) "Already indented with $what" else "Converted $n ${scope}line(s) to $what")
     }
 
     private fun detectIndentation() {
