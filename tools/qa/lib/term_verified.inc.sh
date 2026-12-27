@@ -1,5 +1,8 @@
 # term_verified.inc.sh: read the terminal input before submitting it.
-# The caller supplies OUT, dump(), key(), and sources text_attrs and type_verified.
+# The caller supplies OUT, dump(), key(), and sources text_attrs. This file sources type_verified itself, because that is
+# this file's dependency and not the caller's errand: every caller that forgot it got "tv_type: command not found" from a
+# row that then judged the terminal instead of the typing, and a dependency a caller has to remember is one a caller will
+# forget. type_verified.inc.sh sources nothing, so there is no cycle to worry about.
 
 # THE TYPING IS ITS OWN MEASURED STEP. `adb shell input text` loses characters under load - measured, not suspected: run
 # 48776342904 lost the leading "e" of "echo first" here, the shell ran "cho first", and PTY0b reported a FAIL about the
@@ -11,6 +14,8 @@
 # SETS ITS TWO ANSWERS IN THE CALLER'S SHELL, and that is not a style choice: written as `cls=$(pane_state ...)` both the
 # class and the line are assigned inside a subshell and vanish, which is how the first version of this fix produced an
 # unbound PANE_LAST and read every pane as unreadable. A helper that reports two facts sets two variables.
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/type_verified.inc.sh"   # tv_type(): type it, read back what arrived, and only then measure
+
 pane_state() { # dump name : sets PANE_CLASS to the attribute that answered, PANE_LAST to the pane's last line
   rm -f "$OUT/$1.termattr"
   local node
