@@ -59,7 +59,7 @@ class DiagnosticsDispatchTest {
     @Test fun everyScopeResolvesToACheckerOrIsOnTheCheckerlessList() {
         val checkerless = setOf(
             "text.xml", "text.html.basic", "text.html.markdown", "source.css",
-            "source.toml", "source.sql", "source.dockerfile", "source.shell",
+            "source.sql", "source.dockerfile", "source.shell",
         )
         val unresolved = Syntax.scopes().filter { Diagnostics.checkerFor(it) == null && it !in checkerless }
         assertEquals(emptyList<String>(), unresolved)

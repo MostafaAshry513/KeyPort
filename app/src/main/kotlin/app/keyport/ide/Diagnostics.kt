@@ -68,6 +68,7 @@ object Diagnostics {
         "python" -> checkPython(text)
         "json" -> checkJson(text)
         "jsonc" -> checkJsonc(text)
+        "toml" -> checkToml(text)
         "yaml" -> checkYaml(text)
         "brackets" -> checkBrackets(text)
         else -> emptyList()
@@ -84,6 +85,7 @@ object Diagnostics {
             "json" -> "json"
             "jsonc" -> "jsonc"
             "yaml", "yml" -> "yaml"
+            "toml" -> "toml"
             "kt", "kts", "kotlin", "java", "js", "jsx", "ts", "tsx",
             "c", "h", "cpp", "cc", "hpp", "cs", "go", "rs", "swift",
             "php", "rb", "scala", "groovy", "dart" -> "brackets"
@@ -205,6 +207,152 @@ object Diagnostics {
     private fun colForAbsoluteOffset(text: String, offset: Int, expectedLine0: Int): Int {
         val (line, col) = lineColForOffset(text, offset)
         return if (line == expectedLine0) col else 0
+    }
+
+    // ------------------------------------------------------------------ TOML
+
+    /**
+     * A TOML FILE THAT NAMES THE SAME KEY OR THE SAME TABLE TWICE IS INVALID, and the app shipped no checker for it: the
+     * editor coloured pyproject.toml, Cargo.toml and every .ini that borrows the grammar, and the first sign of trouble
+     * was the tool that read the file refusing it - usually after a merge, where the duplicate arrived by hand.
+     *
+     * WHAT IT CANNOT SEE IS NAMED RATHER THAN GUESSED. Two dotted keys that collide only after resolution (`a.b` here and
+     * `[a]` plus `b` there) are two different texts, and saying they collide needs a real parser; a key inside an inline
+     * table in an array belongs to that table, not the one around it, so nothing is recorded while a bracket is open. The
+     * checks here are the ones that are exact on the text: the same key in the same table, and the same `[table]` header
+     * declared twice. `[[array]]` may repeat by definition and is never reported.
+     *
+     * COMMENTS AND STRINGS ARE STRIPPED FIRST, INCLUDING MULTI-LINE STRINGS. A `#` inside a quoted value is content, a
+     * `b = 1` line inside a triple-quoted block is content, and a key such as `"a=b"` contains the separator it is named
+     * after - a checker that read any of those as syntax would red a correct file, which is worse than no checker.
+     */
+    internal fun checkToml(text: String): List<Diag> {
+        if (text.isBlank()) return emptyList()
+        val out = ArrayList<Diag>()
+        val tables = HashSet<String>()
+        val keys = HashMap<String, MutableSet<String>>()
+        var table = ""
+        var arrayTables = 0
+        var multi: String? = null      // an open triple-quoted string: 3 quotes of one kind
+        var depth = 0                  // open [ ] { } inside a value
+        var line = 0
+        var start = 0
+        while (start <= text.length) {
+            val nl = text.indexOf('\n', start)
+            val end = if (nl < 0) text.length else nl
+            var raw = text.substring(start, end)
+            if (raw.endsWith("\r")) raw = raw.dropLast(1)
+            start = if (nl < 0) text.length + 1 else nl + 1
+            if (multi != null) {
+                val close = raw.indexOf(multi)
+                if (close >= 0) {
+                    val (d, m) = scanTomlValue(raw, close + 3, depth, null)
+                    depth = d; multi = m
+                }
+                line++
+                continue
+            }
+            val code = stripTomlComment(raw)
+            val trimmed = code.trim()
+            if (trimmed.isEmpty()) { line++; continue }
+            if (depth == 0 && trimmed.startsWith("[")) {
+                val isArray = trimmed.startsWith("[[")
+                val close = if (isArray) trimmed.indexOf("]]") else trimmed.indexOf(']')
+                if (close < 0) { line++; continue }
+                val name = trimmed.substring(if (isArray) 2 else 1, close).trim()
+                if (name.isEmpty()) { line++; continue }
+                if (isArray) {
+                    // [[x]] may appear any number of times, and each one starts a new table for the keys that follow.
+                    table = name + "\u0000" + (arrayTables++)
+                } else {
+                    if (!tables.add(name)) out.add(Diag(line, 1, 1, "Duplicate table [$name]", "toml", "TOML-DUP"))
+                    table = name
+                }
+                line++
+                continue
+            }
+            if (depth == 0) {
+                val eq = tomlKeyEnd(code)
+                if (eq >= 0) {
+                    val key = code.substring(0, eq).trim()
+                    if (key.isNotEmpty() && !keys.getOrPut(table) { HashSet() }.add(key)) {
+                        out.add(Diag(line, 0, 1, "Duplicate key \"$key\" in this table", "toml", "TOML-DUP"))
+                    }
+                    val (d, m) = scanTomlValue(code, eq + 1, depth, null)
+                    depth = d; multi = m
+                }
+            } else {
+                val (d, m) = scanTomlValue(code, 0, depth, null)
+                depth = d; multi = m
+            }
+            line++
+        }
+        return out
+    }
+
+    /** The text up to a `#` that starts a comment, leaving quotes alone: `a = "x # y"` keeps its hash. */
+    private fun stripTomlComment(s: String): String {
+        var q = ' '
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            if (q != ' ') { if (c == q) q = ' '; i++; continue }
+            if (c == '"' || c == '\'') { q = c; i++; continue }
+            if (c == '#') return s.substring(0, i)
+            i++
+        }
+        return s
+    }
+
+    /** Index of the `=` that separates key from value, outside quotes, or -1 when the line is not an assignment. */
+    private fun tomlKeyEnd(s: String): Int {
+        var q = ' '
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            if (q != ' ') { if (c == q) q = ' '; i++; continue }
+            if (c == '"' || c == '\'') { q = c; i++; continue }
+            if (c == '=') return i
+            i++
+        }
+        return -1
+    }
+
+    /** Track brackets and a triple-quoted string across the value part of a line. */
+    private fun scanTomlValue(s: String, from: Int, depth0: Int, multi0: String?): Pair<Int, String?> {
+        var depth = depth0
+        var multi = multi0
+        var i = from
+        while (i < s.length) {
+            if (multi != null) {
+                val close = s.indexOf(multi, i)
+                if (close < 0) return depth to multi
+                i = close + 3
+                multi = null
+                continue
+            }
+            if (s.startsWith("\"\"\"", i)) { multi = "\"\"\""; i += 3; continue }
+            if (s.startsWith("'''", i)) { multi = "'''"; i += 3; continue }
+            when (s[i]) {
+                '"' -> { val close = skipTomlString(s, i, '"'); if (close < 0) return depth to multi; i = close; continue }
+                '\'' -> { val close = skipTomlString(s, i, '\''); if (close < 0) return depth to multi; i = close; continue }
+                '[', '{' -> depth++
+                ']', '}' -> if (depth > 0) depth--
+            }
+            i++
+        }
+        return depth to multi
+    }
+
+    /** Index just past the closing quote of the single-line string opening at [from], or -1 when it does not close. */
+    private fun skipTomlString(s: String, from: Int, quote: Char): Int {
+        var i = from + 1
+        while (i < s.length) {
+            if (quote == '"' && s[i] == '\\') { i += 2; continue }
+            if (s[i] == quote) return i + 1
+            i++
+        }
+        return -1
     }
 
     // ------------------------------------------------------------------ YAML
