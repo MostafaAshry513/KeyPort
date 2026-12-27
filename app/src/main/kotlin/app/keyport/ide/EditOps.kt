@@ -627,6 +627,22 @@ object EditOps {
         ed.setSelectionRegion(c.leftLine, c.leftColumn, c.leftLine, 0)
     }
 
+    /** Edit: Select to Start of File - select from the caret back to the first character of the document. */
+    fun selectToFileStart(ed: CodeEditor) {
+        val c = ed.cursor
+        ed.setSelectionRegion(c.leftLine, c.leftColumn, 0, 0)
+        ed.ensureSelectionVisible()
+    }
+
+    /** Edit: Select to End of File - select from the caret to the end of the last line (no trailing empty line added). */
+    fun selectToFileEnd(ed: CodeEditor) {
+        val c = ed.cursor
+        val t = ed.text
+        val last = t.lineCount - 1
+        ed.setSelectionRegion(c.leftLine, c.leftColumn, last, t.getColumnCount(last))
+        ed.ensureSelectionVisible()
+    }
+
     /**
      * Edit: Select to Matching Bracket - with the caret on or just beside a bracket, select the whole bracket pair
      * including both brackets (using BracketTools.matchAt's adjacent-bracket rule and the same comment mask Jump to
