@@ -65,33 +65,38 @@ resolve_base() {
   return 1
 }
 
+# THE CASE HELPER IS AT FILE SCOPE, NOT NESTED IN self_test. helper_defs_check reads a nested definition as an undefined
+# call and reds the gate on this script itself, which is how this file was caught the first time it ran in a push.
+GATE_FAILS=0
+gate_case() { # name, expected verdict, paths...
+  local name=$1 want=$2; shift 2
+  local got; got=$(printf '%s\n' "$@" | classify_paths | sed -n 's/^VERDICT //p')
+  if [ "$got" = "$want" ]; then printf 'ok   %s -> %s\n' "$name" "$got"
+  else printf 'FAIL %s -> %s (wanted %s)\n' "$name" "$got" "$want"; GATE_FAILS=$((GATE_FAILS + 1)); fi
+}
+
+
 self_test() {
-  local fails=0
-  check() { # name, expected verdict, paths...
-    local name=$1 want=$2; shift 2
-    local got; got=$(printf '%s\n' "$@" | classify_paths | sed -n 's/^VERDICT //p')
-    if [ "$got" = "$want" ]; then printf 'ok   %s -> %s\n' "$name" "$got"
-    else printf 'FAIL %s -> %s (wanted %s)\n' "$name" "$got" "$want"; fails=$((fails + 1)); fi
-  }
+  GATE_FAILS=0
   # The control is the whole point: a classifier that answers "not needed" to everything would pass every tools-only
   # fixture below and fail exactly these. If the "needed" cases ever go quiet, the gate has stopped gating.
-  check 'kotlin source'          needed     app/src/main/kotlin/app/keyport/ide/MainActivity.kt
-  check 'kotlin test source'     needed     app/src/test/kotlin/app/keyport/ide/QuickFixTest.kt
-  check 'python payload'         needed     app/src/main/python/completer.py
-  check 'androidTest source'     needed     app/src/androidTest/kotlin/SmokeTest.kt
-  check 'app gradle'             needed     app/build.gradle.kts
-  check 'root gradle'            needed     build.gradle.kts
-  check 'settings gradle'        needed     settings.gradle.kts
-  check 'gradle properties'      needed     gradle.properties
-  check 'wrapper properties'     needed     gradle/wrapper/gradle-wrapper.properties
-  check 'qa row script'          'not needed' tools/qa/r12_rows.sh
-  check 'qa python checker'      'not needed' tools/qa/prepush.py
-  check 'workflow file'          'not needed' .github/workflows/build.yml
-  check 'docs'                   'not needed' README.md
-  check 'mixed: one source'      needed     tools/qa/r12_rows.sh app/src/main/kotlin/A.kt README.md
-  check 'mixed: no source'       'not needed' tools/qa/r12_rows.sh README.md .github/workflows/build.yml
-  if [ "$fails" -eq 0 ]; then printf 'build_gate self-test: 15/15\n'; return 0; fi
-  printf 'build_gate self-test: %d FAILED\n' "$fails"; return 1
+  gate_case 'kotlin source'          needed     app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+  gate_case 'kotlin test source'     needed     app/src/test/kotlin/app/keyport/ide/QuickFixTest.kt
+  gate_case 'python payload'         needed     app/src/main/python/completer.py
+  gate_case 'androidTest source'     needed     app/src/androidTest/kotlin/SmokeTest.kt
+  gate_case 'app gradle'             needed     app/build.gradle.kts
+  gate_case 'root gradle'            needed     build.gradle.kts
+  gate_case 'settings gradle'        needed     settings.gradle.kts
+  gate_case 'gradle properties'      needed     gradle.properties
+  gate_case 'wrapper properties'     needed     gradle/wrapper/gradle-wrapper.properties
+  gate_case 'qa row script'          'not needed' tools/qa/r12_rows.sh
+  gate_case 'qa python checker'      'not needed' tools/qa/prepush.py
+  gate_case 'workflow file'          'not needed' .github/workflows/build.yml
+  gate_case 'docs'                   'not needed' README.md
+  gate_case 'mixed: one source'      needed     tools/qa/r12_rows.sh app/src/main/kotlin/A.kt README.md
+  gate_case 'mixed: no source'       'not needed' tools/qa/r12_rows.sh README.md .github/workflows/build.yml
+  if [ "$GATE_FAILS" -eq 0 ]; then printf 'build_gate self-test: 15/15\n'; return 0; fi
+  printf 'build_gate self-test: %d FAILED\n' "$GATE_FAILS"; return 1
 }
 
 judge() { # $1 = mode: judge|needed
