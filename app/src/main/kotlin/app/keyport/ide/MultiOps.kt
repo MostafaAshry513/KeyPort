@@ -117,6 +117,31 @@ object MultiOps {
     }).map { Rep(it.start, it.end, "") }
 
     /**
+     * Delete the whole line each caret is on, at every caret.
+     *
+     * ONE REP PER LINE, not per caret: two carets on the same line mean one line to delete, and deleting it twice would take the
+     * line below it as well - the mistake a per-caret loop makes and nobody notices until it eats a second line. Lines are
+     * deleted with their newline, except the last line of the file, which takes the newline before it so no empty line is left
+     * behind; a file of one line is emptied.
+     *
+     * The reps come back sorted by start, which is what [apply] and the editor's batch write expect.
+     */
+    fun deleteLineReps(text: String, carets: List<Int>): List<Rep> {
+        if (carets.isEmpty()) return emptyList()
+        val starts = carets.map { lineStart(text, it.coerceIn(0, text.length)) }.distinct().sorted()
+        val reps = ArrayList<Rep>(starts.size)
+        for (a in starts) {
+            val e = text.indexOf('\n', a).let { if (it < 0) text.length else it }
+            when {
+                e < text.length -> reps.add(Rep(a, e + 1, ""))
+                a > 0 -> reps.add(Rep(a - 1, e, ""))
+                else -> reps.add(Rep(0, e, ""))
+            }
+        }
+        return reps
+    }
+
+    /**
      * Ctrl+Backspace / Ctrl+Delete: delete by a WORD at every caret, in one pass.
      *
      * THE BOUNDARIES ARE THE ONES CTRL+LEFT/RIGHT MOVE BY, because they are the same two functions ([wordLeft] and

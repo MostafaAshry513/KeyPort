@@ -240,6 +240,15 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
     fun backspace() = applyReps { t, sels -> MultiOps.backspace(t, sels) }
     fun deleteForward() = applyReps { t, sels -> MultiOps.deleteForward(t, sels) }
 
+    /**
+     * Edit: Delete Line - delete the line each caret is on, at every caret, in one undo step.
+     *
+     * With one caret this is the same deletion the editor always made; with several, [MultiOps.deleteLineReps] answers one rep per
+     * DISTINCT line, so two carets on one line cannot remove two lines. The carets are placed after the edit by [applyReps], which
+     * keeps the primary where the reader left it.
+     */
+    fun deleteLinesAll() = applyReps { t, sels -> MultiOps.deleteLineReps(t, sels.map { it.start }) }
+
     /** Ctrl+Backspace / Ctrl+Delete: the word step Ctrl+Left/Right move by, deleting at every caret in one undo step. */
     fun deleteWord(back: Boolean) = applyReps { t, sels ->
         if (back) MultiOps.deleteWordBack(t, sels) else MultiOps.deleteWordForward(t, sels)

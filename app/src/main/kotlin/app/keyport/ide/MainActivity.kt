@@ -727,7 +727,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Toggle Block Comment", "Shift+Alt+A") { toggleBlockCommentHere() },
         Cmd("Edit: Duplicate Line", "Shift+Alt+Down") { editOp { EditOps.duplicate(it) } },
         Cmd("Edit: Duplicate Selection", "") { editOp { if (!EditOps.duplicateSelection(it)) say("edit.duplicateSelection", "Select text to duplicate") } },
-        Cmd("Edit: Delete Line", "Ctrl+Shift+K") { editOp { EditOps.deleteLines(it) } },
+        Cmd("Edit: Delete Line", "Ctrl+Shift+K") { deleteLine() },
         Cmd("Edit: Move Line Up", "Alt+Up") { editOp { EditOps.moveLines(it, -1) } },
         Cmd("Edit: Move Line Down", "Alt+Down") { editOp { EditOps.moveLines(it, 1) } },
         Cmd("Edit: Select Next Occurrence", "Ctrl+D") { (editor as? KpEditor)?.addNextOccurrence() },
@@ -795,7 +795,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.selectLine" to { editOp { EditOps.selectLine(it) } },
         "edit.toggleComment" to { toggleCommentHere() },
         "edit.toggleBlockComment" to { toggleBlockCommentHere() },
-        "edit.deleteLine" to { editOp { EditOps.deleteLines(it) } },
+        "edit.deleteLine" to { deleteLine() },
         "edit.duplicateLine" to { editOp { EditOps.duplicate(it) } },
         "edit.duplicateSelection" to { editOp { if (!EditOps.duplicateSelection(it)) say("edit.duplicateSelection", "Select text to duplicate") } },
         "edit.moveLineUp" to { editOp { EditOps.moveLines(it, -1) } },
@@ -8095,6 +8095,16 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * The editor does the selection ([KpEditor.selectAllOccurrences]); this says how many carets the reader should now see, which
      * is the only feedback there is: the extra carets draw as carets, not as a list.
      */
+    /**
+     * Edit: Delete Line at every caret. A KpEditor goes through the multi-caret path so two carets delete two lines rather than
+     * the primary's alone; any other editor keeps the deletion it always had.
+     */
+    private fun deleteLine() {
+        val ed = editor
+        if (ed is KpEditor) { ed.deleteLinesAll(); return }
+        ed?.let { EditOps.deleteLines(it) }
+    }
+
     private fun selectAllOccurrences() {
         val ed = editor as? KpEditor ?: return
         val n = ed.selectAllOccurrences()
