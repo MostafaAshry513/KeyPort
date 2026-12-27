@@ -311,6 +311,15 @@ ENTRIES = [
     ('term_zoom_rows.sh', '', '', '', '', 'green:1'),
     ('term_zoom_rows.sh', 'tools/qa/mutations/term-zoom-off.patch', 'EXPECT=nozoom', '',
      '', 'rows:TERM-ZOOM=FAIL'),
+    # THE PALETTE'S ROUTE TO A COMMAND THAT HAS NO KEY. A command with no default chord is reachable only from the
+    # palette, and until the door reported, that route left no line at all: the entry's own lambda ran, so a rewired
+    # entry and a door that stopped reporting looked exactly like a working palette. palette-run-off.patch puts the
+    # palette back on `c.run()`, which is the state the row was written for - the command still runs and the screen
+    # still changes, and the only thing missing is the line that says which command ran.
+    # MEANT TO RED: PALETTE-REACH, which reads `keymap cmd-run=<label>` for every entry in the generated table.
+    ('palette_reach_rows.sh', '', '', '', '', 'green:1'),
+    ('palette_reach_rows.sh', 'tools/qa/mutations/palette-run-off.patch', 'EXPECT=norun', '',
+     '', 'rows:PALETTE-REACH=FAIL'),
     # The corrected F19 pair as it ships, on a branch cut from the tree under test. A control branch is never
     # cut from a historical branch that happens to carry the right script: the thing being mutated has to be
     # the thing that is correct. kp-f19-roundtrip was 80 commits behind main and still held the pre-fix encode
