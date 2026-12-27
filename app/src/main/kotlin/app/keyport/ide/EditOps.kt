@@ -453,6 +453,36 @@ object EditOps {
         }
     }
 
+    /**
+     * Capitalize each whitespace-separated word: the first letter of every word upper case, the other letters lower
+     * case, whitespace kept as typed (`HELLO wORLD` -> `Hello World`, `don't STOP` -> `Don't Stop`). Punctuation other
+     * than whitespace does not start a new word, so `foo-bar` -> `Foo-bar` and `a1b` -> `A1b`.
+     */
+    fun capitalizeWordsText(text: String): String = buildString(text.length) {
+        var atStart = true
+        for (c in text) {
+            if (c.isWhitespace()) { append(c); atStart = true; continue }
+            if (atStart && c.isLetter()) { append(c.uppercaseChar()) } else { append(c.lowercaseChar()) }
+            atStart = false
+        }
+    }
+
+    /** Capitalize each word in the selection, or the word at the caret when nothing is selected. One undo step. */
+    fun capitalizeWords(ed: CodeEditor) {
+        val c = ed.cursor
+        if (!c.isSelected) ed.selectWord(c.leftLine, c.leftColumn)
+        val c2 = ed.cursor
+        if (!c2.isSelected) return
+        val sel = ed.text.substring(c2.left, c2.right)
+        val out = capitalizeWordsText(sel)
+        if (out == sel) return
+        val (l1, c1, l2, cc2) = listOf(c2.leftLine, c2.leftColumn, c2.rightLine, c2.rightColumn)
+        ed.text.replace(l1, c1, l2, cc2, out)
+        val last = out.substringAfterLast('\n')
+        val endCol = if (l1 == l2) c1 + out.length else last.length
+        ed.setSelectionRegion(l1, c1, l2, endCol)
+    }
+
     /** Toggle the case of the selection, or the word at the caret when nothing is selected. One undo step. */
     fun toggleCase(ed: CodeEditor) {
         val c = ed.cursor
