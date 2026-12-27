@@ -6599,6 +6599,26 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val doc = docs.getOrNull(active) ?: return false
         val sess = snippetSession
         if (sess != null) {
+            // A CHOICE PLACEHOLDER CYCLES BEFORE THE SESSION ADVANCES. `${1|a,b,c|}` inserts its first choice and stops
+            // there, so until now the only way to reach `b` was to select the placeholder and retype it. Tab on a choice
+            // shows the next one and Shift+Tab the previous; on any other placeholder Tab still advances, which is what
+            // the rest of this function does below.
+            val cur = sess.current()
+            if (cur != null && cur.choices.isNotEmpty()) {
+                val doc0 = doc.content
+                if (cur.end <= doc0.length) {
+                    val swap = sess.cycleChoice(doc0.subSequence(cur.start, cur.end).toString(), if (back) -1 else 1)
+                    if (swap != null) {
+                        val t0 = ed.text
+                        val a0 = t0.indexer.getCharPosition(swap.start)
+                        val b0 = t0.indexer.getCharPosition(swap.end)
+                        applyingSnippet = true   // the session already moved its stops for this edit
+                        try { t0.replace(a0.line, a0.column, b0.line, b0.column, swap.text) } finally { applyingSnippet = false }
+                        selectRange(swap.start, swap.end)
+                        return true
+                    }
+                }
+            }
             val r = if (back) sess.prev() else sess.next()
             if (r == null) { snippetSession = null; return false }
             selectRange(r.start, r.end)

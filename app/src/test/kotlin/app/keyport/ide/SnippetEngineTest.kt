@@ -35,6 +35,53 @@ class SnippetEngineTest {
         assertNull("def is not a kotlin prefix", SnippetEngine.expandAll("def", 3, "kotlin"))
     }
 
+    // ---- a choice placeholder cycles on Tab instead of forcing a retype ----
+    // `${1|a,b,c|}` inserted "a" and stopped there: the choices were parsed and carried on the stop, and nothing ever
+    // moved off the first one, so the only way to reach "b" was to select the placeholder and type it.
+    @Test fun aChoicePlaceholderCyclesOnTab() {
+        val e = SnippetEngine.expand("x = \${1|alpha,beta,gamma|}")!!
+        val sess = SnippetSession(e.tabStops)
+        sess.next()   // the insert has already selected the first stop; the session starts before it
+        val first = sess.current()!!
+        assertEquals("the placeholder starts on the first choice", "alpha", e.text.substring(first.start, first.end))
+        assertEquals("and it carries all three", listOf("alpha", "beta", "gamma"), first.choices)
+        val swap = sess.cycleChoice("alpha", 1)!!
+        assertEquals("Tab shows the next choice", "beta", swap.text)
+        assertEquals("over the range the placeholder occupies", first.start, swap.start)
+        // SHIFT+TAB GOES BACK, and from the first it wraps to the last rather than sticking.
+        val back = sess.cycleChoice("beta", -1)!!
+        assertEquals("Shift+Tab shows the previous one", "alpha", back.text)
+        val wrap = sess.cycleChoice("alpha", -1)!!
+        assertEquals("and from the first it wraps to the last", "gamma", wrap.text)
+        // A STOP WITH NO CHOICES DOES NOT CYCLE: Tab has to advance there, or every placeholder would swallow it.
+        val plain = SnippetEngine.expand("f(\${1:arg})")!!
+        val plainSess = SnippetSession(plain.tabStops)
+        plainSess.next()
+        assertNull("a plain placeholder has nothing to cycle", plainSess.cycleChoice("arg", 1))
+        // SABOTAGE=1 ASSERTS THE PRE-FIX READING, and must fail: before this, a choice stop had no way off its first
+        // value, so cycling returned nothing at all.
+        if (System.getenv("SABOTAGE") == "1") {
+            // A FRESH SESSION, because the one above has already been cycled and its ranges moved - the sabotage case
+            // has to sit on the state the fix changes, not on whatever state the earlier assertions left behind.
+            val sab = SnippetSession(SnippetEngine.expand("x = \${1|alpha,beta,gamma|}")!!.tabStops)
+            sab.next()
+            assertNull("SABOTAGE: no way off the first choice", sab.cycleChoice("alpha", 1))
+        }
+    }
+
+    // A SWAP THAT MOVES THE LATER STOPS WITH IT. "alpha" -> "gamma" is two characters longer, and the stop after it has
+    // to move by two or the next Tab selects the wrong text.
+    @Test fun aChoiceSwapShiftsTheStopsAfterIt() {
+        val e = SnippetEngine.expand("\${1|a,longer|} = \${2:value}")!!
+        val sess = SnippetSession(e.tabStops)
+        sess.next()
+        val secondBefore = e.tabStops.first { it.index == 2 }
+        sess.cycleChoice("a", 1)!!
+        val after = sess.next()!!
+        assertEquals("the second stop moved by the length change", secondBefore.start + 5, after.start)
+        assertEquals("and still covers exactly its own text", secondBefore.end - secondBefore.start, after.end - after.start)
+    }
+
     // ---- ${TM_CURRENT_WORD} is the word the caret is in ----
     // A snippet written `log.info("${TM_CURRENT_WORD}")` printed an empty string, because the context carried the line
     // but never the word: the variable was missing, and a missing variable renders as nothing rather than as an error.

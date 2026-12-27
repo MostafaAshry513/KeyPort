@@ -79,6 +79,9 @@ data class InsertResult(
 
 data class TabRange(val index: Int, val start: Int, val end: Int, val mirrors: List<IntRange>, val choices: List<String>)
 
+/** A choice being replaced: put [text] where [start]..[end] is. The caller owns the buffer, so it does the edit. */
+data class ChoiceSwap(val start: Int, val end: Int, val text: String)
+
 object SnippetEngine {
 
     /**
@@ -526,6 +529,25 @@ class SnippetSession(stops: List<TabStop>) {
     }
 
     fun current(): TabRange? = if (pos in order.indices) range(order[pos]) else null
+
+    /**
+     * The next (or previous) choice of the stop the caret is on, or null when this stop has none.
+     *
+     * [shown] is the text the buffer holds for the stop, because the session tracks ranges and not text: the placeholder
+     * inserts its first choice, so "which one is showing" is a question only the buffer can answer. The stops after this
+     * one are shifted by the length change here, so the Tab that follows still selects the right text - a swap that left
+     * them where they were would make every later placeholder select its neighbour.
+     */
+    fun cycleChoice(shown: String, dir: Int = 1): ChoiceSwap? {
+        val r = current() ?: return null
+        if (r.choices.isEmpty()) return null
+        val n = r.choices.size
+        val at = r.choices.indexOfFirst { it == shown }
+        val next = if (at < 0) r.choices[0] else r.choices[((at + dir) % n + n) % n]
+        if (next == shown) return null
+        onEdit(r.start, shown.length, next.length)
+        return ChoiceSwap(r.start, r.start + next.length, next)
+    }
 
     fun next(): TabRange? {
         val o = order
