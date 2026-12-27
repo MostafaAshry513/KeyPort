@@ -565,6 +565,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Go: Previous Tab", "Ctrl+Shift+Tab") { switchBy(-1) },
         Cmd("Remote: Join as Guest", "") { startActivity(Intent(this, LinkTerminalActivity::class.java)) },
         Cmd("Remote: Server Folder in Sidebar (toggle)", "Alt+E") { toggleRemoteTree() },
+        Cmd("Remote: New File in Server Tree", "") { remoteExplorerCommand("remote.treeNewFile") },
+        Cmd("Remote: New Folder in Server Tree", "") { remoteExplorerCommand("remote.treeNewFolder") },
+        Cmd("Remote: Rename Selected in Server Tree", "") { remoteExplorerCommand("remote.treeRename") },
+        Cmd("Remote: Delete Selected in Server Tree", "") { remoteExplorerCommand("remote.treeDelete") },
         Cmd("Terminal: New Terminal", "Ctrl+Shift+`") { newTerminal() },
         Cmd("View: Split Editor / Close Split", "Ctrl+\\") { toggleSplit() },
         Cmd("View: Focus Left Pane", "Ctrl+1") { focusPane(false) },
@@ -869,7 +873,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "lsp.gotoDefinition" to { lspDefinition() }, "lsp.typeDefinition" to { lspTypeDefinition() }, "lsp.references" to { lspReferences() }, "lsp.rename" to { lspRename() }, "lsp.quickfix" to { lspQuickFix() },
         "lsp.format" to { lspFormat() }, "lsp.hover" to { hoverAtCursor() },
         "git.status" to { openPalette(PalMode.GIT) }, "git.diff" to { openDiffView() }, "go.outline" to { outline() }, "go.selectBlock" to { selectBlock() }, "go.bracket" to { jumpBracket() }, "go.encloseBrackets" to { selectEnclosingBrackets() },
-        "remote.tree" to { toggleRemoteTree() }, "remote.browse" to { openPalette(PalMode.REMOTE) },
+        "remote.tree" to { toggleRemoteTree() }, "remote.browse" to { openPalette(PalMode.REMOTE) }, "remote.treeNewFile" to { remoteExplorerCommand("remote.treeNewFile") }, "remote.treeNewFolder" to { remoteExplorerCommand("remote.treeNewFolder") }, "remote.treeRename" to { remoteExplorerCommand("remote.treeRename") }, "remote.treeDelete" to { remoteExplorerCommand("remote.treeDelete") },
         "terminal.new" to { newTerminal() }, "terminal.close" to { closeTerminal() },
         "terminal.copyOutput" to { copyTerminalOutput() },
         "terminal.paste" to { pasteIntoTerminal() },
@@ -4323,34 +4327,64 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE -> {
                 activateRemoteTree(i)
             }
-            KeyEvent.KEYCODE_N -> {
-                val dir = rt.targetDir(i); val isDir = event.isShiftPressed
-                treePrompt(if (isDir) "New folder" else "New file", "") { n ->
-                    if (!validName(n)) { toast("Invalid name"); return@treePrompt }
-                    remoteTreeOp(rt, "Created $n") { if (isDir) remoteFs.mkdir("$dir/$n") else remoteFs.create("$dir/$n") }
-                }
-            }
-            KeyEvent.KEYCODE_F2 -> row?.let { r ->
-                treePrompt("Rename to", r.name) { n ->
-                    if (!validName(n)) { toast("Invalid name"); return@treePrompt }
-                    val to = r.path.substringBeforeLast('/') + "/" + n
-                    remoteTreeOp(rt, "Renamed") {
-                        remoteFs.rename(r.path, to)
-                        runOnUiThread { docs.forEach { d -> val rp = d.remote; if (rp == r.path) { d.remote = to; d.name = n } else if (rp != null && rp.startsWith(r.path + "/")) d.remote = to + rp.removePrefix(r.path) } }
-                    }
-                }
-            }
-            KeyEvent.KEYCODE_FORWARD_DEL, KeyEvent.KEYCODE_DEL -> row?.let { r ->
-                treePrompt("Delete ${r.name}${if (r.isDir) " (folder must be empty)" else ""}? type y", "") { a ->
-                    if (a == "y") remoteTreeOp(rt, "Deleted ${r.name}") { remoteFs.remove(r.path, r.isDir) } else toast("Cancelled")
-                }
-            }
+            KeyEvent.KEYCODE_N -> remoteTreeNew(rt, i, event.isShiftPressed)
+            KeyEvent.KEYCODE_F2 -> remoteTreeRename(rt, i)
+            KeyEvent.KEYCODE_FORWARD_DEL, KeyEvent.KEYCODE_DEL -> remoteTreeDelete(rt, i)
             KeyEvent.KEYCODE_C -> row?.let {
                 (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("path", it.path))
                 toast("Copied ${it.path}")
             }
             KeyEvent.KEYCODE_R -> { rt.refresh(); toast("Refreshing") }
             KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> goFocus(Focus.EDITOR)
+        }
+    }
+
+    /** New file/folder in the server tree: the keyboard route's n/Shift+N body, shared with the palette. */
+    private fun remoteTreeNew(rt: RemoteTree, i: Int, isDir: Boolean) {
+        val dir = rt.targetDir(i)
+        treePrompt(if (isDir) "New folder" else "New file", "") { n ->
+            if (!validName(n)) { toast("Invalid name"); return@treePrompt }
+            remoteTreeOp(rt, "Created $n") { if (isDir) remoteFs.mkdir("$dir/$n") else remoteFs.create("$dir/$n") }
+        }
+    }
+
+    /** Rename the selected server tree row, re-pointing open remote tabs as the keyboard route does. */
+    private fun remoteTreeRename(rt: RemoteTree, i: Int) {
+        val r = rt.rows.getOrNull(i) ?: return
+        treePrompt("Rename to", r.name) { n ->
+            if (!validName(n)) { toast("Invalid name"); return@treePrompt }
+            val to = r.path.substringBeforeLast('/') + "/" + n
+            remoteTreeOp(rt, "Renamed") {
+                remoteFs.rename(r.path, to)
+                runOnUiThread { docs.forEach { d -> val rp = d.remote; if (rp == r.path) { d.remote = to; d.name = n } else if (rp != null && rp.startsWith(r.path + "/")) d.remote = to + rp.removePrefix(r.path) } }
+            }
+        }
+    }
+
+    /** Delete the selected server tree row after typing y, the same confirmation the keyboard route asks for. */
+    private fun remoteTreeDelete(rt: RemoteTree, i: Int) {
+        val r = rt.rows.getOrNull(i) ?: return
+        treePrompt("Delete ${r.name}${if (r.isDir) " (folder must be empty)" else ""}? type y", "") { a ->
+            if (a == "y") remoteTreeOp(rt, "Deleted ${r.name}") { remoteFs.remove(r.path, r.isDir) } else toast("Cancelled")
+        }
+    }
+
+    /**
+     * Remote: New File / New Folder / Rename / Delete in the Server Tree - the remote tree's n, Shift+N, F2 and Del
+     * from the palette, for the same reason the local Explorer commands exist: a phone tree row tap only opens or
+     * selects. The selected row is `RemoteTree.selected`; each command delegates to remoteTreeNew/Rename/Delete so the
+     * SFTP work and prompt rules stay the keyboard route's own. No server tree or empty strip is refused out loud.
+     */
+    private fun remoteExplorerCommand(cmd: String) {
+        val rt = remoteTree ?: run { say(cmd, "No server folder is shown in the sidebar"); return }
+        val i = rt.selected
+        if (rt.rows.getOrNull(i) == null) { say(cmd, "No item is selected in the server tree"); return }
+        when (cmd) {
+            "remote.treeNewFile" -> remoteTreeNew(rt, i, false)
+            "remote.treeNewFolder" -> remoteTreeNew(rt, i, true)
+            "remote.treeRename" -> remoteTreeRename(rt, i)
+            "remote.treeDelete" -> remoteTreeDelete(rt, i)
+            else -> say(cmd, "Unknown server tree command")
         }
     }
 
