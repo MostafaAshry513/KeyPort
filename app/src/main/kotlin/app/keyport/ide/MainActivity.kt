@@ -722,6 +722,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Toggle Line Comment", "Ctrl+/") { toggleCommentHere() },
         Cmd("Edit: Toggle Block Comment", "Shift+Alt+A") { toggleBlockCommentHere() },
         Cmd("Edit: Duplicate Line", "Shift+Alt+Down") { editOp { EditOps.duplicate(it) } },
+        Cmd("Edit: Duplicate Selection", "") { editOp { if (!EditOps.duplicateSelection(it)) say("edit.duplicateSelection", "Select text to duplicate") } },
         Cmd("Edit: Delete Line", "Ctrl+Shift+K") { editOp { EditOps.deleteLines(it) } },
         Cmd("Edit: Move Line Up", "Alt+Up") { editOp { EditOps.moveLines(it, -1) } },
         Cmd("Edit: Move Line Down", "Alt+Down") { editOp { EditOps.moveLines(it, 1) } },
@@ -777,6 +778,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.toggleBlockComment" to { toggleBlockCommentHere() },
         "edit.deleteLine" to { editOp { EditOps.deleteLines(it) } },
         "edit.duplicateLine" to { editOp { EditOps.duplicate(it) } },
+        "edit.duplicateSelection" to { editOp { if (!EditOps.duplicateSelection(it)) say("edit.duplicateSelection", "Select text to duplicate") } },
         "edit.moveLineUp" to { editOp { EditOps.moveLines(it, -1) } },
         "edit.moveLineDown" to { editOp { EditOps.moveLines(it, 1) } },
         "edit.duplicateUp" to { editOp { EditOps.duplicateUp(it) } },
@@ -2404,6 +2406,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.typefaceText = Fonts.mono(this@MainActivity)
         ed.colorScheme = Syntax.colorScheme()
         ed.onExtrasChanged = { if (ed === editor) cursorText = statusText(ed) }
+        // Alt+Click that could not place or remove a caret says why on the status line instead of changing nothing quietly.
+        ed.onCaretRefused = { msg -> if (ed === editor) say("edit.altClick", msg) }
         // THE POPUP'S SNIPPETS JOIN THE SAME SESSION AS THE TAB TRIGGER. The item selected the first stop already, so the
         // session is advanced past it - exactly what snippetTab does after its own insert - and the next Tab reaches the
         // second placeholder. One mechanism, two ways in: a snippet typed and Tabbed, and a snippet picked from Ctrl+Space.
