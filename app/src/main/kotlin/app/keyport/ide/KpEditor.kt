@@ -241,6 +241,14 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
     fun deleteForward() = applyReps { t, sels -> MultiOps.deleteForward(t, sels) }
 
     /**
+     * Edit: Duplicate Line - a copy of each caret's line, right below it, at every caret, in one undo step.
+     *
+     * [MultiOps.duplicateLineReps] decides where each copy goes (after its own line, once per distinct line); the carets stay where
+     * they were, which is the honest outcome of an insertion - the copy is below, and the reader can move down to it.
+     */
+    fun duplicateLinesAll() = applyReps { t, sels -> MultiOps.duplicateLineReps(t, sels.map { it.start }) }
+
+    /**
      * Edit: Delete Line - delete the line each caret is on, at every caret, in one undo step.
      *
      * With one caret this is the same deletion the editor always made; with several, [MultiOps.deleteLineReps] answers one rep per

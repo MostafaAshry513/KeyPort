@@ -725,7 +725,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Search: Undo Last Replace in Files", "") { undoReplace() },
         Cmd("Edit: Toggle Line Comment", "Ctrl+/") { toggleCommentHere() },
         Cmd("Edit: Toggle Block Comment", "Shift+Alt+A") { toggleBlockCommentHere() },
-        Cmd("Edit: Duplicate Line", "Shift+Alt+Down") { editOp { EditOps.duplicate(it) } },
+        Cmd("Edit: Duplicate Line", "Shift+Alt+Down") { duplicateLine() },
         Cmd("Edit: Duplicate Selection", "") { editOp { if (!EditOps.duplicateSelection(it)) say("edit.duplicateSelection", "Select text to duplicate") } },
         Cmd("Edit: Delete Line", "Ctrl+Shift+K") { deleteLine() },
         Cmd("Edit: Move Line Up", "Alt+Up") { editOp { EditOps.moveLines(it, -1) } },
@@ -796,7 +796,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.toggleComment" to { toggleCommentHere() },
         "edit.toggleBlockComment" to { toggleBlockCommentHere() },
         "edit.deleteLine" to { deleteLine() },
-        "edit.duplicateLine" to { editOp { EditOps.duplicate(it) } },
+        "edit.duplicateLine" to { duplicateLine() },
         "edit.duplicateSelection" to { editOp { if (!EditOps.duplicateSelection(it)) say("edit.duplicateSelection", "Select text to duplicate") } },
         "edit.moveLineUp" to { editOp { EditOps.moveLines(it, -1) } },
         "edit.moveLineDown" to { editOp { EditOps.moveLines(it, 1) } },
@@ -8099,6 +8099,17 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * Edit: Delete Line at every caret. A KpEditor goes through the multi-caret path so two carets delete two lines rather than
      * the primary's alone; any other editor keeps the deletion it always had.
      */
+    /**
+     * Edit: Duplicate Line at every caret. One caret keeps the old behaviour (the copy is selected, as it always was); several go
+     * through [KpEditor.duplicateLinesAll], so each line gets its own copy below it instead of the primary's line being copied once.
+     */
+    private fun duplicateLine() {
+        val ed = editor
+        val kp = ed as? KpEditor
+        if (kp != null && kp.extras.isNotEmpty()) { kp.duplicateLinesAll(); return }
+        ed?.let { EditOps.duplicate(it) }
+    }
+
     private fun deleteLine() {
         val ed = editor
         if (ed is KpEditor) { ed.deleteLinesAll(); return }

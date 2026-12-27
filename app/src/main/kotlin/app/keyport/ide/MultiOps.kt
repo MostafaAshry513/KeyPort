@@ -117,6 +117,30 @@ object MultiOps {
     }).map { Rep(it.start, it.end, "") }
 
     /**
+     * Duplicate the whole line each caret is on, at every caret: one inserted copy per DISTINCT line.
+     *
+     * THE COPY GOES AFTER ITS OWN LINE, not at the end of the block: with carets on two lines the answer is the two lines each
+     * followed by its copy, which is what "duplicate this line" means at each of them. Two carets on one line duplicate it once -
+     * the same rule [deleteLineReps] follows, for the same reason.
+     *
+     * The insertion for a line that ends with a newline lands just after that newline, so the copy is a whole line of its own; the
+     * last line of a file has no newline after it, so its copy is inserted with one before it. The reps are pure insertions, which
+     * is why an undo takes every copy back in one step.
+     */
+    fun duplicateLineReps(text: String, carets: List<Int>): List<Rep> {
+        if (carets.isEmpty()) return emptyList()
+        val starts = carets.map { lineStart(text, it.coerceIn(0, text.length)) }.distinct().sorted()
+        val reps = ArrayList<Rep>(starts.size)
+        for (a in starts) {
+            val e = text.indexOf('\n', a).let { if (it < 0) text.length else it }
+            val line = text.substring(a, e)
+            if (e < text.length) reps.add(Rep(e + 1, e + 1, line + "\n"))
+            else reps.add(Rep(e, e, "\n" + line))
+        }
+        return reps
+    }
+
+    /**
      * Delete the whole line each caret is on, at every caret.
      *
      * ONE REP PER LINE, not per caret: two carets on the same line mean one line to delete, and deleting it twice would take the
