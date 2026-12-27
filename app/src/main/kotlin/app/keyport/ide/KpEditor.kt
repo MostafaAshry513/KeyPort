@@ -30,8 +30,8 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
 
     init {
         replaceComponent(io.github.rosemoe.sora.widget.component.EditorAutoCompletion::class.java, KpCompletionWindow(this))
-        subscribeAlways(SelectionChangeEvent::class.java) { if (!busy) { clearExtras(); mcComposeReset?.invoke() } }
-        subscribeAlways(ContentChangeEvent::class.java) { foldableCache = null; if (!busy) clearExtras() }
+        subscribeAlways(SelectionChangeEvent::class.java) { if (!busy) { clearExtras(); dropGoalX(); mcComposeReset?.invoke() } }
+        subscribeAlways(ContentChangeEvent::class.java) { foldableCache = null; if (!busy) { clearExtras(); dropGoalX() } }
     }
 
     val active get() = extras.isNotEmpty()
@@ -168,6 +168,25 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
     /** Direction of the primary selection after a keyboard move (Sora's cursor only knows left/right). */
     private var lastPrim: Sel? = null
 
+    /**
+     * The X a vertical move asked for, in the editor's own coordinates (what getCharOffsetX answers), kept in a field of
+     * its own instead of being read back off the caret.
+     *
+     * THE CARET CANNOT CARRY IT. A caret that lands on a row shorter than the X it asked for is displayed at the row's
+     * end - that is the only place it can be displayed - so the caret's own X on that row is the row's end, not the X
+     * the reader asked for. Asking the next row "same X as the caret" then asks for the CLAMPED X, and every later row
+     * inherits the short row's end: the reader walks down a column of ragged lines and never gets the column back.
+     * Keeping the request here separates the two facts - where the caret is drawn, and where it was asked to be - so a
+     * later row that is long enough puts the caret back on the exact X it started from.
+     *
+     * Null means no vertical move is in progress: the next Ctrl+Alt+Up/Down asks for the caret's own X. Every move that
+     * is not a vertical one, and every edit, drops it ([dropGoalX]) - a goal column belongs to a run of vertical moves.
+     */
+    private var goalX: Float? = null
+
+    /** The next vertical move starts a new goal column: whatever moved the caret, it was not Ctrl+Alt+Up/Down. */
+    private fun dropGoalX() { goalX = null }
+
     private fun primary(): Sel {
         val c = cursor
         val lp = lastPrim
@@ -258,6 +277,8 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
      * three again and would answer them differently within a week. All this does is hand move() a different step.
      */
     fun moveWord(key: Char, extend: Boolean) {
+        // A horizontal move ends the vertical run: the next Ctrl+Alt+Up/Down asks for the caret's own X.
+        dropGoalX()
         val str = text.toString()
         val step: (Int) -> Int = if (key == 'L') { off -> MultiOps.wordLeft(str, off) } else { off -> MultiOps.wordRight(str, off) }
         val sels = MultiOps.move(str, all(), key, extend, step = step)
@@ -273,6 +294,8 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
     }
 
     fun move(key: Char, extend: Boolean) {
+        // A horizontal move ends the vertical run: the next Ctrl+Alt+Up/Down asks for the caret's own X.
+        dropGoalX()
         val str = text.toString()
         // ARROWS MOVE VISUALLY ON A LINE THAT CARRIES RIGHT-TO-LEFT TEXT, and logically everywhere else. Sora's cursor
         // already knows how to do the visual step (Cursor.getLeftOf/getRightOf go through android.text.Selection over a
@@ -349,8 +372,17 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
         // right-to-left text those are two different places - column 3 of an Arabic line can be the fifth character
         // from the left - so the line is asked for the position at the same X, the way the arrow keys already ask for
         // a visual step. MultiOps clamps whatever this answers into the target line.
-        val sameX: (Int, Int) -> Int = { ref, ns -> offsetAtSameX(ref, ns) }
         var cur = all()
+        // THE X IS THE ONE THE RUN OF VERTICAL MOVES ASKED FOR, NOT THE ONE THE CARET HAPPENS TO SIT AT. A caret that
+        // landed on a short row sits at that row's end, so reading its X back would turn one short row into the column
+        // for every row below it. [goalX] holds the request across those rows; the caret's own X is only the start of a
+        // new run. See the field's comment.
+        val ref = (if (down) cur.maxByOrNull { it.head } else cur.minByOrNull { it.head }) ?: return
+        val wantX = goalX ?: run {
+            val rp = text.indexer.getCharPosition(ref.head)
+            getCharOffsetX(rp.line, rp.column)
+        }
+        val sameX: (Int, Int) -> Int = { r, ns -> offsetAtSameX(r, ns, wantX) }
         var n = MultiOps.addLine(str, cur, down, sameX)
         // Skip folded lines: the new caret lands on the next visible line, the fold stays collapsed.
         var guard = 0
@@ -359,13 +391,20 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
             n = MultiOps.addLine(str, cur, down, sameX)
         }
         n ?: return
+        // Only a move that happened starts a run: a Ctrl+Alt+Down at the last line leaves the next one free to ask for
+        // the caret's own X again.
+        goalX = wantX
         guarded { extras = extras + primary(); setPrimary(n) }
         postInvalidate()
     }
 
     /**
-     * The offset on the line starting at [targetStart] that sits at the same X as [refOff]: what "one line down"
-     * means to a reader when the line does not run left to right.
+     * The offset on the line starting at [targetStart] that sits at [wantX]: what "one line down" means to a reader
+     * when the line does not run left to right.
+     *
+     * [wantX] IS HANDED IN, NOT READ OFF [refOff]. The X a vertical move asked for is not the X the reference caret is
+     * drawn at once a short row has clamped it - the caret sits at that row's end - so the caller keeps the request in
+     * [goalX] and passes it here. [refOff] still answers the fallback COLUMN (caretOnLine's) and the line check.
      *
      * IT IS THE LAYOUT'S OWN HIT TEST, NOT A SCAN. The first cut walked every column of the target line and compared
      * X positions, which cost the whole line per keystroke and so needed a cap: over 400 columns it fell back to the
@@ -382,19 +421,19 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
      * abcdef came back at column 6 - offset 13 where 12 is correct. There is no x=115 on that row; what the row said was
      * that it had ended. See CaretGeometry.xInsideRow.
      */
-    private fun offsetAtSameX(refOff: Int, targetStart: Int): Int {
+    private fun offsetAtSameX(refOff: Int, targetStart: Int, wantX: Float): Int {
         val r = text.indexer.getCharPosition(refOff)
         val t = text.indexer.getCharPosition(targetStart)
         if (r.line == t.line) return targetStart
         val lay = layout
         val len = text.getColumnCount(t.line)
         return CaretGeometry.caretOnLine(r.column, targetStart, len) {
-            // null is a real state here: the layout is asked for the column at the reference caret's X on the target
+            // null is a real state here: the layout is asked for the column at the requested X on the target
             // line, and there is no layout to ask before the first measure or while one is being replaced. The caller
             // then keeps the column rather than jumping to the start of the line - see CaretGeometry.caretOnLine.
             if (lay == null) null else {
                 val region = measureTextRegionOffset()
-                val x = getCharOffsetX(r.line, r.column) - region + offsetX
+                val x = wantX - region + offsetX
                 // THE TARGET ROW'S OWN END, in the coordinates the hit test is asked in: the same lookup the reference
                 // x came from, at the position after the row's last character. No scan, no second metric source.
                 val rowEnd = getCharOffsetX(t.line, len) - region + offsetX
@@ -915,7 +954,7 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         // Any touch (including the fold gutter, which returns early below) makes this pane the focus owner.
-        if (e.actionMasked == MotionEvent.ACTION_DOWN) { if (!hasFocus()) requestFocus(); onTouched?.invoke(); downX = e.x; downY = e.y; downT = e.eventTime }
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) { if (!hasFocus()) requestFocus(); onTouched?.invoke(); downX = e.x; downY = e.y; downT = e.eventTime; dropGoalX() }
         if (e.actionMasked == MotionEvent.ACTION_UP) {
             val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
             if (Math.abs(e.x - downX) <= slop && Math.abs(e.y - downY) <= slop && e.eventTime - downT < 500) onTapped?.invoke()
