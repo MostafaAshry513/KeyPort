@@ -4893,7 +4893,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             }
             PalMode.SEARCH -> {}
             PalMode.PROBLEMS -> palRows = problems.map { d ->
-                PRow((if (d.severity == 1) "E " else "W ") + "${d.line + 1}:${d.col + 1}  ${d.message.take(80)}") {
+                PRow(ProblemsList.row(d)) {
                     editor?.let { it.jumpToLine(d.line.coerceIn(0, it.text.lineCount - 1)) }
                 }
             }
