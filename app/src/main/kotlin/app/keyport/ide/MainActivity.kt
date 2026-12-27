@@ -788,6 +788,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Cut", "Ctrl+X") { cutLineOrSelection() },
         Cmd("Edit: Copy", "Ctrl+C") { copyLineOrSelection() },
         Cmd("Edit: Copy Line", "") { copyLineOrSelection() },
+        Cmd("Edit: Copy Word at Caret", "") { copyWordAtCaret() },
         Cmd("Edit: Paste from Clipboard History", "") { pasteHistory() },
         Cmd("Find: Replace All (preview)", "") { replaceAllPreview() },
         Cmd("Edit: Cut Line", "") { cutLineOrSelection() },
@@ -841,7 +842,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "file.copyFolderName" to { copyFolderName() },
         "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
         "edit.cut" to { cutLineOrSelection() }, "edit.copy" to { copyLineOrSelection() },
-        "edit.copyLine" to { copyLineOrSelection() }, "edit.cutLine" to { cutLineOrSelection() },
+        "edit.copyLine" to { copyLineOrSelection() }, "edit.copyWord" to { copyWordAtCaret() }, "edit.cutLine" to { cutLineOrSelection() },
         "edit.pasteHistory" to { pasteHistory() },
         "find.replacePreview" to { replaceAllPreview() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
         "edit.selectAll" to { editor?.selectAll() },
@@ -4846,6 +4847,21 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val line = ed.cursor.leftLine
         setClipboard(LineClip.lineText(ed.text.getLineString(line), line == ed.text.lineCount - 1))
         say("edit.copy", "Copied line ${line + 1}")
+    }
+
+    /**
+     * Edit: Copy Word at Caret - the word the caret is in or touches on its left ([MultiOps.wordAt]'s rule) on the
+     * clipboard, without selecting it first: on a phone selecting one word by hand is the awkward gesture this avoids.
+     * A caret over whitespace/punctuation is refused with a message rather than copying an empty string.
+     */
+    private fun copyWordAtCaret() {
+        val ed = editor ?: run { say("edit.copyWord", "No editor to copy from"); return }
+        val text = ed.text.toString()
+        val at = MultiOps.wordAt(text, ed.cursor.left)
+        if (at == null) { say("edit.copyWord", "No word at the caret"); return }
+        val word = text.substring(at.first, at.second)
+        setClipboard(word)
+        say("edit.copyWord", "Copied $word")
     }
 
     /** Edit: Cut / Cut Line - the selection when there is one, the whole line otherwise, in one undo step. */
