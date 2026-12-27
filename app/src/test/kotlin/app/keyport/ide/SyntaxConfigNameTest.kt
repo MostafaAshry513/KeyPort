@@ -15,6 +15,14 @@ import org.junit.Test
  * shell grammar would mark targets as commands and be worse than grey.
  */
 class SyntaxConfigNameTest {
+    @Test fun iniFilesStillTakeTheTomlGrammarDirectly() {
+        // THE ALIAS IS FOR FENCES, NOT FOR FILES. markdown asks for source.ini and nothing declared it, so a ```ini block
+        // was uncoloured; the alias grammar includes source.toml and declares no rules of its own. A .ini file keeps
+        // resolving straight to source.toml, so its colouring, its status line and its checker do not move.
+        assertEquals("source.toml", Syntax.scopeFor("setup.ini"))
+        assertEquals("source.toml", Syntax.scopeFor("app.cfg"))
+    }
+
     @Test fun iniFamilyTakesTheTomlGrammar() {
         for (name in listOf("setup.ini", "app.cfg", "nginx.conf", "unit.service", ".gitconfig", ".gitmodules", ".editorconfig")) {
             assertEquals("$name is INI-shaped", "source.toml", Syntax.scopeFor(name))

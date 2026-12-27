@@ -89,6 +89,17 @@ class GrammarAssetsTest {
         assertEquals("/*" to "*/", CommentSyntax.block("source.css.less"))
     }
 
+    @Test fun theIniAliasIsIndexedAndPointsAtTheGrammarTheAppUsesForIniFiles() {
+        // markdown's fenced-code rules ask for source.ini and nothing declared it, so a ```ini block was uncoloured while
+        // a .ini file was coloured by the TOML grammar. The alias is the one asset in the tree that is written here
+        // rather than vendored, and it carries no rules of its own: it includes source.toml, so INI's syntax stays in
+        // the one grammar that already parses it.
+        val scopes = entries().map { it[3] }.toSet()
+        assertTrue("the ini alias must be indexed as source.ini", "source.ini" in scopes)
+        val file = File(assets, "textmate/languages-extra/ini/ini.tmLanguage.json").readText()
+        assertTrue("the alias must include the toml grammar rather than carry rules", "source.toml" in file)
+    }
+
     @Test fun rubyIsIndexedUnderTheScopeTheRestOfTheAppUses() {
         // the scope is the key CommentSyntax answers " # " for and the name Syntax.extToScope maps the extension to; a
         // grammar registered under any other scope would colour the file and leave Ctrl+/ dead

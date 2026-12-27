@@ -119,6 +119,11 @@
    "grammar": "textmate/languages-extra/less/less.tmLanguage.json",
    "name": "less",
    "scopeName": "source.css.less"
+  },
+  {
+   "grammar": "textmate/languages-extra/ini/ini.tmLanguage.json",
+   "name": "ini",
+   "scopeName": "source.ini"
   }
  ]
 }
