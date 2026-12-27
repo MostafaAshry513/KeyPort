@@ -284,6 +284,16 @@ object RefFiles {
 class ApplyRefusal(val token: String, val sentence: String)
 
 object LspApply {
+    /**
+     * WHAT A DISPLAYED ANSWER CARRIES WHEN THE SERVER THAT PRODUCED IT IS BEHIND THIS BUFFER.
+     *
+     * Per answer, not a banner: a warning that belongs to every answer teaches people to ignore warnings, and one that is
+     * cleared by the next successful sync of ANY document cannot even say which answer it was about. An answer from a
+     * server that is level with the buffer carries nothing at all.
+     */
+    fun note(behind: Boolean): String =
+        if (behind) "  (language server behind: this answer describes older text)" else ""
+
     fun refusal(
         requestedVersion: Int?,
         currentVersion: Int?,

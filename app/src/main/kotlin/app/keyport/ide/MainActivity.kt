@@ -2066,7 +2066,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 // The status line is drawn only if (!showTerm && !squeezed), so with a terminal open - or the window
                 // squeezed - this is the only thing that can carry a message. termNotice outlives keystrokes; statusMsg
                 // does not, and it is still what everything else writes.
-                val notice = termNotice.ifEmpty { lspStaleNotice }.ifEmpty { statusMsg }
+                val notice = termNotice.ifEmpty { statusMsg }
                 Box(Modifier.fillMaxSize().background(bg).then(if (landscapeTop) Modifier.displayCutoutPadding() else Modifier.statusBarsPadding()).navigationBarsPadding().imePadding()
                     .onGloballyPositioned { contentTop = it.positionInRoot().y.toInt(); contentBottom = it.positionInRoot().y.toInt() + it.size.height }) {
                     Row(Modifier.fillMaxSize()) {
@@ -4865,7 +4865,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 val h = kotlinx.coroutines.runBlocking { c.hover(uri, line, col) }
                 val t = h?.text?.trim()
                 lspSay("hover", if (t.isNullOrEmpty()) "empty" else "ok", line, col, uri, text)
-                runOnUiThread { hoverText = t?.take(600) ?: "No info" }
+                runOnUiThread { hoverText = (t?.take(600) ?: "No info") + LspApply.note(synchronized(lspLock) { uri in lspStale }) }
             } catch (e: Throwable) {
                 lspSay("hover", "error", line, col, uri, text, e.message ?: e.javaClass.simpleName)
                 runOnUiThread { hoverText = "Hover failed: ${e.message}" }
@@ -4926,6 +4926,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             Thread {
                 try {
                     val c = clientFor(doc, false) ?: return@Thread
+                    // THE HIGHLIGHT ASKS ABOUT TEXT THE SERVER HAS. This path never synced: clientFor returns a client and
+                    // nothing else, so the server answered about whatever the last command handed it - during typing, text
+                    // from many keystrokes ago - and the marks were painted as if they described this buffer. The sync is
+                    // free when the text has not changed (lspSync compares first), which is the common case on a caret move.
+                    lspSync(c, lspUri(doc), text, lspLangId(doc))
                     val ranges = kotlinx.coroutines.runBlocking { LspFeatures(c.asRpc(), 8_000).documentHighlights(lspUri(doc), line, col) }
                     logSaid("highlight.ranges", "ranges=" + ranges.size + " word=" + word)
                     runOnUiThread { if (seq == hlSeq) { ed.highlightRanges = ranges; ed.postInvalidate() } }
@@ -5187,6 +5192,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private val lspLock = Any()
     private val lspOpen = HashSet<String>()
     private val lspVersions = HashMap<String, Int>()
+    /**
+     * THE TEXT THE SERVER WAS LAST GIVEN, per uri, so a sync of unchanged text costs a comparison instead of a staged-file
+     * rewrite and a whole-document didChange. Highlight asks on every caret move and now syncs first; without this, moving
+     * the caret would rewrite the staged file and resend the document every 350 ms. Cleared wherever the versions are,
+     * because a restarted server holds nothing.
+     */
+    private val lspSyncedText = HashMap<String, String>()
 
     /** The version this app last sent for a uri, read under lspLock: lspSync writes the map under that lock, and the
      *  diagnostics path runs on the reader thread while the chrome runs on the UI thread. Narrow read, not a wider lock. */
@@ -5200,6 +5212,19 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * reads the state it needs: the version recorded for the uri now, and whether the last sync for it failed - which is
      * the state a text comparison cannot see, because the buffer did not move while the server fell behind.
      */
+    /**
+     * SAYS, ON THE STATUS LINE, THAT THE ANSWER JUST SHOWN CAME FROM A SERVER BEHIND THIS BUFFER.
+     *
+     * PER ANSWER, AND APPENDED RATHER THAN REPLACING. The banner this replaces was one string for the whole app, cleared by
+     * the next successful sync of any document, so it could not say which answer it was about - and an answer from a server
+     * that is level with the buffer must carry no warning at all, or the warning stops meaning anything. Appending keeps the
+     * answer's own sentence ("Defined outside this file: ...") instead of overwriting it with a warning.
+     */
+    private fun sayIfBehind(uri: String) {
+        if (!synchronized(lspLock) { uri in lspStale }) return
+        say("lsp.behind", statusMsg.ifEmpty { "Language server behind" } + LspApply.note(true))
+    }
+
     private fun applyRefusal(uri: String, requestedVersion: Int?, snapshot: String, current: String, what: String): ApplyRefusal? =
         LspApply.refusal(requestedVersion, lspSentVersion(uri), synchronized(lspLock) { uri in lspStale },
             snapshot == current, what)
@@ -5239,9 +5264,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             lsp = null
             lspOpen.clear()
             lspVersions.clear()
+            lspSyncedText.clear()
         }
         lspRootUri = root
         lspOpen.clear()
+        lspSyncedText.clear()
+
         // NOT HERE. The staging root used to be cleared at this line, on the reasoning that a crash leaves copies behind
         // and they are only ever read by the server for an open document. But this is the FIRST-REQUEST path: a document
         // is staged when its tab opens, the first LSP request started the client and deleted files/lsp wholesale, and
@@ -5270,6 +5298,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     }
 
     private fun lspSync(c: LspClient, uri: String, text: String, languageId: String = "python") = synchronized(lspLock) {
+        // UNCHANGED TEXT IS NOT A SYNC. The server already holds this exact text at the version recorded for it, so there is
+        // nothing to stage and nothing to send - and the callers that sync before every request (highlight, hover,
+        // signature) then cost a string comparison rather than a file write and a document send.
+        if (lspSyncedText[uri] == text && uri in lspOpen) { noteLspSyncOk(uri); return@synchronized }
         // THE STAGED COPY IS REWRITTEN ON EVERY SYNC, NOT ONLY ON OPEN. A feature that reads the module from disk would
         // otherwise answer about the text the file had when the tab opened, which is the quietest kind of wrong.
         //
@@ -5298,6 +5330,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val v = (lspVersions[uri] ?: 0) + 1
         lspVersions[uri] = v
         if (lspOpen.add(uri)) c.didOpen(uri, languageId, v, text) else c.didChangeFull(uri, v, text)
+        lspSyncedText[uri] = text
         noteLspSyncOk(uri)   // it threw or it did not; this is the line that says the server is level with the buffer again
     }
 
@@ -5310,16 +5343,16 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     // down costs one line rather than one per keystroke.
     private val lspSyncFailLogged = HashSet<String>()
 
-    // THE USER IS TOLD, NOT ONLY THE LOG. A sync that failed leaves the server answering about older text, and nothing
-    // on screen distinguishes that from an editor with nothing to report. The note is per uri and outlives keystrokes
-    // (statusMsg does not), and it comes off at the first sync that succeeds or the first diagnostics the server sends
-    // for that uri, whichever is first - a warning that outlives its own cause teaches people to ignore warnings.
+    // THE USER IS TOLD, NOT ONLY THE LOG - BUT PER ANSWER, NOT BY A BANNER. A sync that failed leaves the server answering
+    // about older text. This set is the state of that, and two readers use it: the apply paths refuse to write an answer
+    // while the uri is in here, and the display paths append LspApply.note to the answer they are showing. The banner it
+    // replaced was one string for the whole app, cleared by the next successful sync of ANY document, so it could not say
+    // which answer it was about and an answer that was current carried a warning about one that was not.
     private val lspStale = HashSet<String>()
-    private var lspStaleNotice by mutableStateOf("")
     private fun noteLspSyncFailure(uri: String, t: Throwable) {
         val (opened, v) = synchronized(lspLock) { (uri in lspOpen) to lspVersions[uri] }
         val state = if (opened) "server-holds-older-copy" else "never-sent"
-        if (synchronized(lspLock) { lspStale.add(uri) }) runOnUiThread { lspStaleNotice = "language server is behind: results may be stale" }
+        synchronized(lspLock) { lspStale.add(uri) }
         if (!lspSyncFailLogged.add(uri + "|" + state)) return
         android.util.Log.e("KeyPort", "lsp.sync failed uri=" + uri + " state=" + state + " version=" + (v?.toString() ?: "unknown") + " msg=" + t.message, t)
     }
@@ -5327,14 +5360,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     /** The server went away on its own: every uri it held is now answered from a copy that will never move again. */
     private fun noteLspServerGone(uris: Collection<String>) {
         if (uris.isEmpty()) return
-        val first = synchronized(lspLock) { uris.count { lspStale.add(it) } > 0 }
-        if (first) runOnUiThread { lspStaleNotice = "language server is behind: results may be stale" }
+        synchronized(lspLock) { uris.forEach { lspStale.add(it) } }
     }
 
     /** The server is level with this uri again: drop the note, unless another uri is still behind. */
     private fun noteLspSyncOk(uri: String) {
-        val last = synchronized(lspLock) { if (lspStale.remove(uri)) lspStale.isEmpty() else false }
-        if (last) runOnUiThread { lspStaleNotice = "" }
+        synchronized(lspLock) { lspStale.remove(uri) }
     }
 
     // ---- Language servers on the SSH server (TypeScript/JavaScript, Go, Kotlin) ----
@@ -5493,6 +5524,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Thread {   // the lock can be held while a server starts, so never take it on the UI thread
             val c = (if (key != null) synchronized(remoteStartLock) { remoteLsp[key] } else lsp) ?: return@Thread
             synchronized(lspLock) {
+                lspSyncedText.remove(uri)
                 if (lspOpen.remove(uri)) runCatching { c.didClose(uri) }
                 // The staged copy exists only while the document is open: one directory per tab, removed with it, so
                 // filesDir does not accumulate a directory per document ever opened.
@@ -5787,6 +5819,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 locs.isNotEmpty() -> { val name = refLabel(locs[0].uri, locs.map { it.uri }); lspSay("def", "elsewhere", l, c, uri, text, "file=" + name + ":" + (locs[0].range.start.line + 1)); toast("Defined outside this file: " + name + ":" + (locs[0].range.start.line + 1)) }
                 else -> { lspSay("def", "empty", l, c, uri, text); sayNoAnswer(cl, doc, uri, "lsp.nodef", "No definition found") }
             }
+            sayIfBehind(uri)
         }
     }
 
@@ -5949,7 +5982,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 "n=" + rows.size + " files=" + files + (if (copies > 0) " copies=" + copies else ""))
             if (rows.isEmpty()) say("lsp.norefs", "No references")
             else showList(rows, "${rows.size} references" + (if (there.isEmpty()) "" else " in $files files") +
-                RefOrder.orderNote(declLocs.isNotEmpty()))
+                RefOrder.orderNote(declLocs.isNotEmpty()) + LspApply.note(synchronized(lspLock) { uri in lspStale }))
         }
     }
 
@@ -5977,7 +6010,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 return@runOnUiThread
             }
             showList(actions.map { a -> PRow(a.title) { applyQuickFix(a, doc, uri, l, c, reqV) } },
-                actions.size.toString() + " quick fix" + (if (actions.size == 1) "" else "es"))
+                actions.size.toString() + " quick fix" + (if (actions.size == 1) "" else "es") +
+                    LspApply.note(synchronized(lspLock) { uri in lspStale }))
         }
     }
 
@@ -6027,7 +6061,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         walk(syms, 0)
         runOnUiThread {
             lspSay("symbols", if (rows.isEmpty()) "empty" else "ok", l, c, uri, text, "n=" + rows.size)
-            if (rows.isEmpty()) say("lsp.nosyms", "No symbols") else showList(rows, "${rows.size} symbols")
+            if (rows.isEmpty()) say("lsp.nosyms", "No symbols")
+            else showList(rows, "${rows.size} symbols" + LspApply.note(synchronized(lspLock) { uri in lspStale }))
         }
     }
 

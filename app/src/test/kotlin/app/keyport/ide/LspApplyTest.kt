@@ -56,4 +56,16 @@ class LspApplyTest {
         assertTrue(refusal(serverBehind = true, what = "formatted")!!.sentence.contains("Not formatted"))
         assertTrue(refusal(serverBehind = true, what = "applied")!!.sentence.contains("Not applied"))
     }
+
+    @Test fun `a current answer carries no warning at all`() {
+        // THE OTHER HALF OF THE RULE, and the reason the banner had to go: a warning on an answer that is not stale teaches
+        // people to ignore the warning on the one that is.
+        assertEquals("", LspApply.note(false))
+    }
+
+    @Test fun `an answer from a server that is behind says so in its own words`() {
+        val note = LspApply.note(true)
+        assertTrue(note.contains("behind"))
+        assertTrue(note.contains("older text"))
+    }
 }
