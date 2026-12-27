@@ -320,7 +320,7 @@ if [ "$P2" = 1 ]; then
   key enter; txt "al"; sleep 2; shot md-py-before; texts md-py-before >/dev/null
   LANG_PY=$(editor_lang md-py-before); TYPED_PY=$(grep -o 'text="[^"]*al[^"]*"' "$OUT/md-py-before.xml" | head -1)
   if [ "$LANG_PY" != "$PYTHON_EXPECT" ]; then
-    res MD-SNIPPET-WORD-PY "the reader can see a DRAWN popup at all, measured in a python file" 0 "WRONG FILE: the status line reads '$LANG_PY' where this arm means '$PYTHON_EXPECT', so this is not the python editor and nothing here is a control for anything"
+    res MD-SNIPPET-WORD-PY "the python arm runs in a python file: the status line reads the python language before a keystroke goes in" 0 "WRONG FILE: the status line reads '$LANG_PY' where this arm means '$PYTHON_EXPECT', so this is not the python editor and nothing here is a control for anything"
   else
     MKP=$(log_mark); ctrl space; sleep 1
     PY_DRAWN=$(popup_drawn_since "$MKP" 8) || true
@@ -333,13 +333,13 @@ if [ "$P2" = 1 ]; then
     if [ "$PY_OK" = 1 ]; then
       res MD-SNIPPET-WORD-PY "the reader can see a DRAWN popup at all: in probe.py (status line '$LANG_PY', prefix '$TYPED_PY' in the dump), where completion has had a caller all along, Ctrl+Space produces a window on screen - ${PY_DRAWN:-no placement line with a height}${PY_HIDE:+ / '$PY_HIDE'}. The second carrier is what run 50899229527 needed: its placement line said h=0 while its own screenshot showed a drawn popup" 1 "see md-py-before.png md-py-popup.png md-py-after.png; $ART_PY; file: $LANG_PY; drawn: ${PY_DRAWN:-none}; hide: ${PY_HIDE:-none}"
     elif [ -n "${PY_ITEMS:-}" ] && [ "${PY_ITEMS:-0}" -gt 0 ] 2>/dev/null; then
-      res MD-SNIPPET-WORD-PY "the reader can see a DRAWN popup at all, measured in a python file" 0 "the list was counted and neither carrier saw a window: items=$PY_ITEMS with '${PY_LINE:-no line}', and no popup-hide line either. This arm is not a usable control in this state. $ART_PY"
+      res MD-SNIPPET-WORD-PY "a completion list that was counted is also a window on screen (the item count and a placement line agree)" 0 "the list was counted and neither carrier saw a window: items=$PY_ITEMS with '${PY_LINE:-no line}', and no popup-hide line either. This arm is not a usable control in this state. $ART_PY"
     else
-      res MD-SNIPPET-WORD-PY "the reader can see a DRAWN popup at all, measured in a python file" 0 "no placement line at all after the prefix was confirmed in the dump ('${PY_LINE:-none}') and no popup-hide line, so this arm cannot show the reader a popup and is not a usable control. $ART_PY"
+      res MD-SNIPPET-WORD-PY "a prefix confirmed in the dump is followed by a placement line for the window" 0 "no placement line at all after the prefix was confirmed in the dump ('${PY_LINE:-none}') and no popup-hide line, so this arm cannot show the reader a popup and is not a usable control. $ART_PY"
     fi
   fi
 else
-  resn MD-SNIPPET-WORD-PY "the reader can see a DRAWN popup at all, measured in a python file" "probe.py could not be opened (the tree route did not reach it), so the positive control was not run. Not a product finding"
+  resn MD-SNIPPET-WORD-PY "the python control runs through the tree route, so probe.py must be open in it first" "probe.py could not be opened (the tree route did not reach it), so the positive control was not run. Not a product finding"
 fi
 
 # WHICH OF THE TWO IT WAS, IN THE FILE IT MEANS. MD-SNIPPET-KT's empty list cannot say whether identifier completion works

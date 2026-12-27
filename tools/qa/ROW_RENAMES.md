@@ -89,3 +89,25 @@ once in `r11a_hunk_rows.sh` (146, 151) against the test server. Both pairs carry
 ledger could count one id where two rows were claimed, and a PASS from the demo-server row could be read as the
 test-server row's. They are now `DF-KEY`/`DF-SSH` and `R11A-KEY`/`R11A-SSH`, each sentence keeping its own server,
 and `r11a_hunk_rows.sh:303` greps for its own two ids when it counts FAIL rows in a shard.
+
+## The sentence, not only the id
+
+Splitting an id fixes the case where two assertions hide under one name. The same problem reaches the sentence a row
+writes, and a report names the id and nothing else, so the sentence is what a reader has to tell arms apart by.
+
+`MD-SNIPPET-WORD-PY` carried one sentence, "the reader can see a DRAWN popup at all, measured in a python file", on all
+five of its emissions: a WRONG FILE refusal, a pass, two fails with different causes, and a `resn`. A reader who saw
+that id red could not tell a file-routing defect from a counted list with no window from a prefix with no placement
+line. Fixed 2026-12-27: each arm now states its own assertion, and the id did not change.
+
+The rule: where two emissions under one id can disagree, their sentences must differ, unless the shared sentence IS the
+assertion and the evidence carries the finding (a pass and a fail of one assertion legitimately share their text). A
+sentence generic enough to describe any arm is not that case.
+
+## A name that resembles a clause is not coverage
+
+A matrix clause is covered by an id only when that id's sentence names the clause's subject. `MD-SNIPPET-WORD`,
+`-CTRL` and `-PY` read like `${TM_CURRENT_WORD}` coverage and are not: they type a prefix and judge whether a completion
+popup was drawn, which is completion, not snippet-variable expansion. `grep TM_CURRENT_WORD tools/qa` is empty. So a
+clause about that expansion stays undeclared until a row measures it, and an author who reads the ids as coverage has
+been told the opposite of the truth. Recorded here rather than in `QA_MATRIX.md`, whose cells are parsed.
