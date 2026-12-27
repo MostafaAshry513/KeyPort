@@ -848,7 +848,10 @@ object Snippets {
             // so the absence is a decision about "markdown" rather than two ids that quietly have nothing
             "md", "markdown" -> "markdown"
             "html", "htm" -> "html"
-            "css" -> "css"
+            // THE PREPROCESSORS TAKE THE CSS PACK: every row in it is valid in both - a @media block, a flexbox rule,
+            // an import - and the two languages are CSS with nesting on top. Without this line a .scss file answered
+            // "scss" and forLanguage answered an empty list, so the popup in the file most projects keep had no snippets.
+            "css", "scss", "less" -> "css"
             "xml", "svg" -> "xml"
             else -> l
         }
