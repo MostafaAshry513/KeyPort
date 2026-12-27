@@ -369,6 +369,7 @@ TARGETS = {
     # decision, not the print beside it. The second defect was live in this library while ready.inc.sh's copy of the same
     # probe had it right, so the declaration is also the record of what the unification fixed.
     'fgsnap_selftest.sh':           ('lib/fgsnap.inc.sh', 'the foreground probe and its retry: fgsnap and fg_wait'),
+    'ux1_welcome_selftest.sh':      ('lib/welcome_tree.inc.sh', 'the reads the Welcome row judges with: rd() keeping the grep exit status, and the branch that turns a failed read into an abstention naming the file'),
     'tsw_selftest.sh':              ('lib/tsw.inc.sh', "the wait a root switch's next keystroke goes through: wait_shell_ready, which TSW-AFTER now waits on"),
     'lsp_witness_selftest.sh':      ('lib/lsp_lines.inc.sh', 'the LSP line readers the keymap row judges with: lsp_term and lsp_typedefs'),
     'gitcmd_selftest.sh':           ('gitcmd_rows.sh', 'the four log predicates the git rows judge with'),
