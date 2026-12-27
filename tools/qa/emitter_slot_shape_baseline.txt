@@ -1,0 +1,3 @@
+# Emitter calls whose feature slot is a bare variable and whose evidence slot is a bare filename.
+# Written by emitter_slot_shape_check.py --write-baseline. The list may only SHRINK: a site that is
+# fixed makes its line stale and reds. <file>|<row id>|<why>

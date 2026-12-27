@@ -357,6 +357,9 @@ TARGETS = {
     # body_of() is the parser both rules rest on: with its `depth == 0` inverted it never returns a body, every copy
     # becomes invisible, and the self-test's copy case reds.
     'lib_shadow_check.py':          ('body_of', 1),
+    # classify() is where the rule lives: with its `len(args) < slot + 1` inverted, every well-formed call reads as
+    # short, every finding becomes unjudged, and the self-test's both-directions case reds.
+    'emitter_slot_shape_check.py':  ('classify', 1),
     # It declares lib/consume.inc.sh, which is not on the tree: the pair the fixture actually drives is f19_pair.inc.sh,
     # extracted from it by the test. A declaration naming a file that does not exist is a leg that cannot fire, which is
     # what the harness now reds on.
