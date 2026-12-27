@@ -53,6 +53,8 @@ next person has to read the code to find, and one that will be duplicated by acc
 | file.capped | MainActivity open path | **REQUIRED, NOT YET EMITTED.** `loaded=<n> cap=<n> size=<n>`, all three required: `size=` is what makes "loaded == cap" a claim that can fail. Read by BIG-CAP. |
 | file.window | MainActivity window/viewer path | **REQUIRED, NOT YET EMITTED.** `from=<first line> to=<last line> total=<file's line count>`. Without `total=` a go-to-line target cannot be checked against a file that has that many lines. Read by BIG-SCROLL. |
 | file.readonly | MainActivity edit path | **REQUIRED, NOT YET EMITTED.** `path=<the file refused>`. Read by BIG-NO-EDIT, after the keystroke is proven to have landed by the `dpad-key` line. |
+| edit.duplicateSelection | MainActivity palette and router (two sites) | Select text to duplicate |
+| edit.altClick | MainActivity (KpEditor.onCaretRefused) | the Alt+Click refusal reason (`the last caret stays`, `the click is inside a selection`, `the click is outside the document`) |
 
 A row that needs to know the line is being written at all checks `channel=ready`, which the app logs once at
 startup on the same tag. Without it, "no id appeared" cannot be told apart from "this APK has no instrumentation".
