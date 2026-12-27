@@ -28,6 +28,22 @@ object TerminalText {
         return null
     }
 
+    /**
+     * The last row before [before] (exclusive) that contains [needle], and the column it starts at, or null - the
+     * backward sibling of [find], case-insensitive and blank-needle-refusing in the same way. [before] is clamped to
+     * the list; a caller wrapping past the top asks again with rows.size.
+     */
+    fun findBack(lines: List<String>, needle: String, before: Int = lines.size): Pair<Int, Int>? {
+        if (needle.isEmpty() || lines.isEmpty()) return null
+        var r = (before - 1).coerceAtMost(lines.size - 1)
+        while (r >= 0) {
+            val c = lines[r].indexOf(needle, ignoreCase = true)
+            if (c >= 0) return r to c
+            r--
+        }
+        return null
+    }
+
     /** The last [max] rows of [lines] as one string, with the empty rows at the end removed and nothing else touched. */
     fun copy(lines: List<String>, max: Int = 200): String {
         if (lines.isEmpty() || max <= 0) return ""

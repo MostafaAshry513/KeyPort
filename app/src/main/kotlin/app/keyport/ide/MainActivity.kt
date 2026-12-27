@@ -650,6 +650,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Terminal: Copy Output", "") { copyTerminalOutput() },
         Cmd("Terminal: Paste from Clipboard", "") { pasteIntoTerminal() },
         Cmd("Terminal: Find in Output", "") { findInTerminal() },
+        Cmd("Terminal: Find Previous in Output", "") { findInTerminalPrev() },
         Cmd("Terminal: Interrupt (Ctrl+C)", "") { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") },
         Cmd("Terminal: Send EOF (Ctrl+D)", "") { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") },
         Cmd("Terminal: Send Tab", "") { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") },
@@ -928,7 +929,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "terminal.new" to { newTerminal() }, "terminal.close" to { closeTerminal() },
         "terminal.copyOutput" to { copyTerminalOutput() },
         "terminal.paste" to { pasteIntoTerminal() },
-        "terminal.find" to { findInTerminal() },
+        "terminal.find" to { findInTerminal() }, "terminal.findPrev" to { findInTerminalPrev() },
         "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") }, "terminal.eof" to { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") }, "terminal.tab" to { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") }, "terminal.esc" to { if (term?.sendEsc() != true) say("terminal.esc", "No terminal to send Escape to") }, "terminal.up" to { terminalCursor('U') }, "terminal.down" to { terminalCursor('D') }, "terminal.left" to { terminalCursor('L') }, "terminal.right" to { terminalCursor('R') }, "terminal.home" to { terminalEdge(false) }, "terminal.end" to { terminalEdge(true) }, "terminal.clear" to { if (term?.sendClear() != true) say("terminal.clear", "No terminal to clear") }, "terminal.killWord" to { if (term?.sendKillWord() != true) say("terminal.killWord", "No terminal to delete a word in") }, "terminal.killLine" to { if (term?.sendKillLine() != true) say("terminal.killLine", "No terminal to clear the input line in") },
         "markdown.preview" to { showPreview() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.insertTable" to { insertMarkdownTable() },
     ) }
@@ -5000,6 +5001,30 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             }
             termFindRow = hit.first
             say("terminal.find", "Line ${hit.first + 1}: " + rows[hit.first].trim().take(120))
+        }
+    }
+
+    /**
+     * Terminal: Find Previous in Output - the backward walk over the same 200 rows and the same remembered query as
+     * [findInTerminal]. Enter alone steps to the row before the last match and wraps to the bottom when there is none
+     * above; a fresh query starts from the last row. Reports "Line N: <text>" (or 'No match') on the status line.
+     */
+    private fun findInTerminalPrev() {
+        val t = term ?: run { say("terminal.findPrev", "No terminal is open"); return }
+        promptInput("find previous in the terminal output (Enter alone = previous match)") { q ->
+            val rows = t.recentLines(200)
+            val needle = if (q.isBlank()) termFindQ else q.trim()
+            if (needle.isEmpty()) { say("terminal.findPrev", "Nothing searched yet"); return@promptInput }
+            val before = if (q.isBlank() && termFindRow >= 0) termFindRow else rows.size
+            val hit = TerminalText.findBack(rows, needle, before) ?: TerminalText.findBack(rows, needle, rows.size)
+            if (hit == null) {
+                termFindRow = -1
+                say("terminal.findPrev", "No match for \"$needle\"")
+                return@promptInput
+            }
+            termFindQ = needle
+            termFindRow = hit.first
+            say("terminal.findPrev", "Line ${hit.first + 1}: " + rows[hit.first].trim().take(120))
         }
     }
 
