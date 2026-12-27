@@ -351,7 +351,17 @@ tapt() { local xy; xy=$(tap_text "$1" "$2") || return $?; adb shell input tap $x
 # says a palette is on screen; pal_field is what that prompt currently holds; pal_rows lists the command rows in SCREEN
 # order, because a dump's node order is not the screen's and head -1 over it can hand back a row that is not on top -
 # a verdict about whichever command happened to be serialised first.
-pal_up() { local c; c=$(grep -c 'text="&gt;' "$OUT/$1.xml" 2>/dev/null); echo "${c:-0}"; }
+pal_up() { # dump name -> the '> ' prompt node count, or non-zero when the dump could not be read
+  # ZERO PROMPTS AND NO DUMP ARE NOT THE SAME ANSWER. `grep -c` prints 0 and exits 1 when nothing matches, and prints
+  # nothing and exits 2 when the file cannot be read; the old body echoed ${c:-0}, so the second case arrived at every
+  # caller as "no palette is up". A caller that cannot tell them apart reports the product for a dump it never read, so this
+  # returns non-zero and says nothing in that case, and each caller decides what to say.
+  local f="$OUT/$1.xml" c rc
+  [ -s "$f" ] || return 1
+  c=$(grep -c 'text="&gt;' "$f" 2>/dev/null); rc=$?
+  [ "$rc" -le 1 ] || return 1
+  printf '%s\n' "$c"
+}
 
 pal_field() { grep -o 'text="&gt;[^"]*"' "$OUT/$1.xml" 2>/dev/null | head -1 | sed 's/^text="&gt;//;s/"$//'; }
 
@@ -555,7 +565,17 @@ fi
 # says a palette is on screen; pal_field is what that prompt currently holds; pal_rows lists the command rows in SCREEN
 # order, because a dump's node order is not the screen's and head -1 over it can hand back a row that is not on top -
 # a verdict about whichever command happened to be serialised first.
-pal_up() { local c; c=$(grep -c 'text="&gt;' "$OUT/$1.xml" 2>/dev/null); echo "${c:-0}"; }
+pal_up() { # dump name -> the '> ' prompt node count, or non-zero when the dump could not be read
+  # ZERO PROMPTS AND NO DUMP ARE NOT THE SAME ANSWER. `grep -c` prints 0 and exits 1 when nothing matches, and prints
+  # nothing and exits 2 when the file cannot be read; the old body echoed ${c:-0}, so the second case arrived at every
+  # caller as "no palette is up". A caller that cannot tell them apart reports the product for a dump it never read, so this
+  # returns non-zero and says nothing in that case, and each caller decides what to say.
+  local f="$OUT/$1.xml" c rc
+  [ -s "$f" ] || return 1
+  c=$(grep -c 'text="&gt;' "$f" 2>/dev/null); rc=$?
+  [ "$rc" -le 1 ] || return 1
+  printf '%s\n' "$c"
+}
 pal_field() { grep -o 'text="&gt;[^"]*"' "$OUT/$1.xml" 2>/dev/null | head -1 | sed 's/^text="&gt;//;s/"$//'; }
 pal_rows() { python3 - "$OUT/$1.xml" <<'PYR'
 import html,re,sys
@@ -683,7 +703,11 @@ else
   PCLOSE=""
   for pc in 1 2 3 4; do
     dump 05pc >/dev/null
-    if [ "$(pal_up 05pc)" = 0 ]; then
+    if ! PU=$(pal_up 05pc); then
+      # THE DUMP WAS NOT WRITTEN, SO "NO PALETTE IS UP" IS NOT THIS ROW'S READING. It used to arrive as 0 and the loop went
+      # on to type into a palette it had never seen and then judge the typing.
+      PCLOSE="05pc.xml could not be read, so whether a palette was up before this row typed is not measured"; break
+    elif [ "$PU" = 0 ]; then
       if [ "$pc" = 1 ]; then PCLOSE="no palette was up when this row raised one"; else PCLOSE="closed by $(( pc - 1 )) Esc(s) after the row before it left it open"; fi
       break
     fi
@@ -1323,7 +1347,9 @@ adb shell "echo '# two' > $RECF/two.md"
 adb shell "echo '# never' > $RECF/never.md"
 cshift p; sleep 1; dump 08rpal >/dev/null
 RECWHY=""
-if [ "$(pal_up 08rpal)" -lt 1 ]; then
+if ! PU=$(pal_up 08rpal); then
+  RECWHY="08rpal.xml, the dump taken after Ctrl+Shift+P, could not be read, so whether a palette opened is not measured and the folder this row needs was never reached"
+elif [ "${PU:-0}" -lt 1 ]; then
   RECWHY="Ctrl+Shift+P raised no palette (08rpal.xml carries no '> ' prompt node), so the folder this row needs was never opened and the recent list is empty for that reason"
 else
   line "Open Folder at Path"; sleep 2; dump 08rpath >/dev/null
