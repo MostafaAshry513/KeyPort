@@ -104,14 +104,18 @@ openfile() { # $1 = file name pattern, $2 = the folder the project must be (defa
     return 1
   fi
   xy=$(_openfile_xy "oopen1a$RANDOM" '^Documents$') && [ -n "$xy" ] && { adb shell input tap $xy; sleep 2; }
-  hit=0
+  hit=0; last=""
   for tries in 1 2 3; do
-    xy=$(_openfile_xy "oopen1b$RANDOM" "^ *$folder\$") || xy=""
+    last="oopen1b$RANDOM"
+    xy=$(_openfile_xy "$last" "^ *$folder\$") || xy=""
     [ -n "$xy" ] && { hit=1; break; }
     sleep 1
   done
   if [ "$hit" != 1 ]; then
-    OPENFILE_WHY="the picker is on screen but carries no '$folder' row after tapping Documents (oopen1b dump), so the folder this open needs was never reached and USE THIS FOLDER would have granted whatever was already selected"
+    # THE CELL NAMES THE FILE THE RUN WROTE. The message said "(oopen1b dump)" while the dump on disk is oopen1b<random>.xml,
+    # so a reader who went looking for it found nothing - the same shape as a row citing a name it never wrote. The last
+    # attempt's name is carried into the sentence instead, so the citation resolves.
+    OPENFILE_WHY="the picker is on screen but carries no '$folder' row after tapping Documents (dump: $last.xml), so the folder this open needs was never reached and USE THIS FOLDER would have granted whatever was already selected"
     return 1
   fi
   adb shell input tap $xy; sleep 2

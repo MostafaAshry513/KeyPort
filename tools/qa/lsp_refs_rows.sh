@@ -248,6 +248,12 @@ trap 'exit 130' INT
 trap 'abstain_the_rest $?' EXIT
 # ORDER MATTERS: the trap is installed BEFORE anything that can exit, because a check that exits first would leave the
 # header-only ledger the trap exists to prevent.
+# THE LEDGER EXISTS BEFORE THE BUILD LINE IS STAMPED. provenance_or_abstain writes the Tested build line into
+# $OUT/results.md and refuses when there is no ledger to append to - so a script that stamps first and creates the ledger
+# later exits 2 before its first row, which is what this script did on the device box. lsp_rename_cross_rows.sh has always
+# created it with its header first; this is the same two lines.
+: > "$OUT/results.md"
+printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 provenance_or_abstain || exit 2
 
 # THE DEVICE HAS TO BE THERE BEFORE ANY OF THIS IS JUDGED. A device that drops between two calls answers the next one with

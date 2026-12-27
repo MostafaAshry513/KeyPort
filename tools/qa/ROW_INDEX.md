@@ -291,8 +291,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | COLD-TYPE-WAIT | caret_rows.sh | 1232 | asserting | - | - | R06 |
 | COLD-TYPE-WAIT | caret_rows.sh | 1234 | manual | - | - | R06 |
 | COLD-TYPE-WAIT | caret_rows.sh | 1236 | asserting | - | - | R06 |
-| COPYCTL | r05_copy_rows.sh | 145 | control | - | COPY_OFF (proximity) | - |
-| COPYCTL | r05_copy_rows.sh | 148 | manual | - | COPY_OFF (proximity) | - |
+| COPYCTL | r05_copy_rows.sh | 125 | control | - | COPY_OFF (proximity) | - |
+| COPYCTL | r05_copy_rows.sh | 128 | manual | - | COPY_OFF (proximity) | - |
 | CT-ALL | close_tabs_rows.sh | 144 | asserting | - | - | F01 |
 | CT-ARM | close_tabs_rows.sh | 119 | asserting | - | - | F01 |
 | CT-CLOSED | close_tabs_rows.sh | 132 | asserting | - | - | F01 |
@@ -392,7 +392,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | DOC-INTENT | doc_intent_rows.sh | 61 | asserting | - | - | F03 |
 | DOC-INTENT | doc_intent_rows.sh | 66 | manual | - | - | F03 |
 | DOC-INTENT | doc_intent_rows.sh | 69 | manual | - | - | F03 |
-| DOPEN | lib/openfile.inc.sh | 159 | asserting | - | DOPEN_WRITTEN (proximity) | R13 |
+| DOPEN | lib/openfile.inc.sh | 163 | asserting | - | DOPEN_WRITTEN (proximity) | R13 |
 | DPAGE | diff_frames.sh | 452 | asserting | - | - | F12 |
 | DSTATE1 | diff_frames.sh | 467 | asserting | - | - | F12 |
 | DSTATE2 | diff_frames.sh | 469 | asserting | - | - | F12 |
@@ -621,22 +621,22 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F14-HIGHLIGHT-DRAWN | lsp_highlight_rows.sh | 379 | manual | - | - | F14 |
 | F14-HOVER | run_f01_f22.sh | 1827 | manual | - | SAF_NAMED (proximity) | F14 |
 | F14-HOVER | run_f01_f22.sh | 1829 | asserting | - | SAF_NAMED (proximity) | F14 |
-| F14-REFS-CROSS | lsp_refs_rows.sh | 330 | manual | - | - | F14 |
-| F14-REFS-CROSS | lsp_refs_rows.sh | 385 | asserting | - | - | F14 |
-| F14-REFS-NONE | lsp_refs_rows.sh | 331 | manual | - | - | F14 |
-| F14-REFS-NONE | lsp_refs_rows.sh | 443 | asserting | - | - | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 332 | manual | - | - | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 395 | manual | - | - | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 411 | manual | - | - | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 413 | manual | - | DRAWN_N | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 418 | asserting | - | DRAWN_N | F14 |
-| F14-REFS-ORDER | lsp_refs_rows.sh | 420 | asserting | - | DRAWN_N (proximity) | F14 |
-| F14-REFS-SAME | lsp_refs_rows.sh | 333 | manual | - | - | F14 |
-| F14-REFS-SAME | lsp_refs_rows.sh | 470 | manual | - | - | F14 |
-| F14-REFS-SAME | lsp_refs_rows.sh | 479 | asserting | - | SKIP_SAME | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 334 | manual | - | - | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 497 | asserting | - | COPIES | F14 |
-| F14-REFS-STAGED | lsp_refs_rows.sh | 499 | manual | - | COPIES (proximity) | F14 |
+| F14-REFS-CROSS | lsp_refs_rows.sh | 336 | manual | - | - | F14 |
+| F14-REFS-CROSS | lsp_refs_rows.sh | 391 | asserting | - | - | F14 |
+| F14-REFS-NONE | lsp_refs_rows.sh | 337 | manual | - | - | F14 |
+| F14-REFS-NONE | lsp_refs_rows.sh | 449 | asserting | - | - | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 338 | manual | - | - | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 401 | manual | - | - | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 417 | manual | - | - | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 419 | manual | - | DRAWN_N | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 424 | asserting | - | DRAWN_N | F14 |
+| F14-REFS-ORDER | lsp_refs_rows.sh | 426 | asserting | - | DRAWN_N (proximity) | F14 |
+| F14-REFS-SAME | lsp_refs_rows.sh | 339 | manual | - | - | F14 |
+| F14-REFS-SAME | lsp_refs_rows.sh | 476 | manual | - | - | F14 |
+| F14-REFS-SAME | lsp_refs_rows.sh | 485 | asserting | - | SKIP_SAME | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 340 | manual | - | - | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 503 | asserting | - | COPIES | F14 |
+| F14-REFS-STAGED | lsp_refs_rows.sh | 505 | manual | - | COPIES (proximity) | F14 |
 | F14-RENAME | run_f01_f22.sh | 1841 | manual | - | SAF_NAMED (proximity) | F14 |
 | F14-RENAME | run_f01_f22.sh | 1845 | manual | - | RDLG | F14 |
 | F14-RENAME | run_f01_f22.sh | 1848 | asserting | - | RDLG | F14 |
@@ -1547,8 +1547,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R05-CTRLC | run_f01_f22.sh | 1290 | manual | - | - | R05 |
 | R05-CTRLC | run_f01_f22.sh | 1292 | control | - | - | R05 |
 | R05-SECOND | run_f01_f22.sh | 1242 | asserting | - | - | R05 |
-| R05-SEL | r05_copy_rows.sh | 126 | manual | - | - | - |
-| R05-SEL | r05_copy_rows.sh | 136 | asserting | - | - | - |
+| R05-SEL | r05_copy_rows.sh | 106 | manual | - | - | - |
+| R05-SEL | r05_copy_rows.sh | 116 | asserting | - | - | - |
 | R05-SWITCH | run_f01_f22.sh | 1244 | asserting | - | - | R05 |
 | R06-CARET | caret_rows.sh | 1271 | manual | - | EP (proximity) | R06 |
 | R06-CARET | caret_rows.sh | 1274 | manual | - | EP (proximity) | R06 |
