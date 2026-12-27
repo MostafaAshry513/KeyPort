@@ -44,6 +44,14 @@ sealed class MdItem {
      */
     open val line: Int = -1
 
+    /**
+     * The note's number when this item is a footnote body, or -1.
+     *
+     * A footnote body has no line - it is printed where it is read, not where it was written - so a reference cannot
+     * navigate to it by line. This is what it navigates by instead.
+     */
+    open val footnote: Int = -1
+
     data class Heading(val level: Int, val pieces: List<MdPiece>, override val depth: Int = 0, override val quote: Boolean = false, override val line: Int = -1) : MdItem()
     data class Para(val pieces: List<MdPiece>, override val depth: Int = 0, override val quote: Boolean = false, override val line: Int = -1) : MdItem()
     /**
@@ -79,7 +87,8 @@ sealed class MdItem {
         override val depth: Int,
         override val quote: Boolean = false,
         val tight: Boolean = true,
-        override val line: Int = -1
+        override val line: Int = -1,
+        override val footnote: Int = -1
     ) : MdItem()
 
     /**
@@ -87,7 +96,7 @@ sealed class MdItem {
      * (MdListItem.checked), and the flattener used to turn it into a bullet whose MARKER was the literal string
      * "[x] " - so a README's checklist previewed as punctuation instead of boxes. The pane draws a box now.
      */
-    data class Checkbox(val checked: Boolean, val pieces: List<MdPiece>, override val depth: Int, override val quote: Boolean = false, override val line: Int = -1) : MdItem()
+    data class Checkbox(val checked: Boolean, val pieces: List<MdPiece>, override val depth: Int, override val quote: Boolean = false, override val line: Int = -1, override val footnote: Int = -1) : MdItem()
     /* [align] is the table's own column spec, one entry per cell: the parser reads `:---:`, `---:` and `:---` and the
      * preview used to drop them, so every table drew left-aligned whatever the author wrote. It travels with the row
      * rather than being looked up again, because the pane has one row at a time and no table to ask. */
@@ -230,7 +239,7 @@ object MdFlatten {
                         walk(item.blocks.drop(1), depth + 1, quote, out, docPath, tokenize)
                         return@forEachIndexed
                     }
-                    out.add(MdItem.Checkbox(item.checked == true, spans, depth, quote, item.line))
+                    out.add(MdItem.Checkbox(item.checked == true, spans, depth, quote, item.line, if (b.footnotes) i + 1 else -1))
                     // the same missing call as the bullet: a picture in a task item's own text was dropped
                     if (head is MdBlock.Paragraph) images(head.spans, depth + 1, quote, out, docPath)
                     walk(if (head is MdBlock.Paragraph) item.blocks.drop(1) else item.blocks, depth + 1, quote, out, docPath, tokenize)
@@ -246,13 +255,13 @@ object MdFlatten {
                     return@forEachIndexed
                 }
                 if (first is MdBlock.Paragraph) {
-                    out.add(MdItem.Bullet(marker, pieces(first.spans), depth, quote, b.tight, item.line))
+                    out.add(MdItem.Bullet(marker, pieces(first.spans), depth, quote, b.tight, item.line, if (b.footnotes) i + 1 else -1))
                     // A PICTURE INSIDE A LIST ITEM WAS NEVER DRAWN AT ALL: the bullet row takes the text pieces and the
                     // item's own images() call was missing, so "- see ![alt](p.png)" showed the words and nothing else.
                     images(first.spans, depth + 1, quote, out, docPath)
                     walk(item.blocks.drop(1), depth + 1, quote, out, docPath, tokenize)
                 } else {
-                    out.add(MdItem.Bullet(marker, emptyList(), depth, quote, b.tight, item.line))
+                    out.add(MdItem.Bullet(marker, emptyList(), depth, quote, b.tight, item.line, if (b.footnotes) i + 1 else -1))
                     walk(item.blocks, depth + 1, quote, out, docPath, tokenize)
                 }
             }
@@ -365,7 +374,18 @@ object MdAnchors {
      * and matching only the plain slug would send the reader to the first Notes or to nothing.
      */
     fun find(items: List<MdItem>, fragment: String): Int {
-        val want = slug(fragment.removePrefix("#"))
+        // A FOOTNOTE REFERENCE IS AN ANCHOR TOO, and it is the one anchor whose target is not a heading: `#fn-1` is the
+        // first note, printed at the end of the document. The heading search below would answer "no heading matches",
+        // which is true and useless - the reader tapped a reference the document itself put there.
+        val fn = fragment.removePrefix("#")
+        if (fn.startsWith("fn-")) {
+            val n = fn.removePrefix("fn-").toIntOrNull()
+            if (n != null) {
+                val at = items.indexOfFirst { it.footnote == n }
+                if (at >= 0) return at
+            }
+        }
+        val want = slug(fn)
         if (want.isEmpty()) return -1
         // the headings' own text, not MdFind.plain: this file must not depend on the find work to compile
         val texts = items.mapNotNull { (it as? MdItem.Heading)?.pieces?.joinToString("") { p -> p.text } }

@@ -41,7 +41,15 @@ sealed class MdBlock {
         val start: Int,
         val tight: Boolean,
         val items: List<MdListItem>,
-        val line: Int = -1
+        val line: Int = -1,
+        /**
+         * True for the list of footnote notes the parser appends to the end of the document.
+         *
+         * IT IS NOT A LIST THE AUTHOR WROTE: it is printed where the notes are read, not where they were written, and a
+         * `[^1]` reference has to be able to find it. Without this flag the pane sees an ordinary ordered list and the
+         * reference is a link to nothing.
+         */
+        val footnotes: Boolean = false
     ) : MdBlock()
     data class Table(
         val header: List<List<MdSpan>>,
@@ -127,7 +135,7 @@ class MarkdownParser {
             items.add(MdListItem(listOf(MdBlock.Paragraph(parseInline(body)))))
         }
         if (items.isEmpty()) return null
-        return MdBlock.ListBlock(ordered = true, start = 1, tight = true, items = items)
+        return MdBlock.ListBlock(ordered = true, start = 1, tight = true, items = items, footnotes = true)
     }
 
     // ---------------------------------------------------------------- blocks
