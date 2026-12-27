@@ -313,6 +313,25 @@ object LspApply {
     fun note(behind: Boolean): String =
         if (behind) "  (language server behind: this answer describes older text)" else ""
 
+    /**
+     * WHY THIS IS A GUARD AND NOT A PATH, IN THE ORDER IT MATTERS.
+     *
+     * FIRST: the behind operand is a RACE GUARD, not a route a test can walk. It is true only when the server went stale
+     * between the request and the write - a background sync that threw, or a server that went away - and nothing on adb
+     * can time that window.
+     *
+     * SECOND: the reason is one line above every caller. lspPython calls lspSync immediately before f(...): if the text
+     * changed since the last successful sync, the sync throws and the whole command is cancelled before this function is
+     * reached, so there is no answer to refuse. If the text did not change, lspSync takes its unchanged-text early return
+     * and calls noteLspSyncOk, which empties lspStale for this uri. Either way the state is level at the moment of asking,
+     * which is what makes the three branches below rare rather than routine - the stale and moved ones included, since a
+     * change during the round trip is what they describe and that round trip is milliseconds.
+     *
+     * THIRD: so this rule is held by LspApplyTest (nine cases) and deliberately NOT by a device row. A row here would
+     * abstain forever, and a row that cannot reach its subject reports the same green as one that measured it. If a later
+     * change widens the window on purpose - a delayed apply, a preview the user reads before confirming - the row becomes
+     * possible then, and that is the moment to write it.
+     */
     fun refusal(
         requestedVersion: Int?,
         currentVersion: Int?,
