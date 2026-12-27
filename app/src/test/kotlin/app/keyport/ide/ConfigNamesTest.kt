@@ -45,7 +45,8 @@ class ConfigNamesTest {
     }
 
     @Test fun whatWasRefusedIsStillRefused() {
-        assertNull(".gitignore is not a shell script", ConfigNames.scope(".gitignore"))
+        // AN IGNORE FILE IS NOT A SHELL SCRIPT AND IS NOT UNNAMED EITHER: it is its own language now, with one rule.
+        assertEquals("an ignore file is its own language", "source.ignore", ConfigNames.scope(".gitignore"))
         assertNull(ConfigNames.scope(".npmrc"))
         assertNull("a template dotenv file is committed with placeholders and no runtime reads it", ConfigNames.scope(".env.example"))
         assertNull("a name that is not one of the app's is not coloured by this rule", ConfigNames.scope("notes.zzz"))

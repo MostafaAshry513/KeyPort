@@ -21,6 +21,16 @@ class SyntaxConfigNameTest {
         }
     }
 
+    @Test fun ignoreFilesAreNamedNotExtended() {
+        // A .gitignore has no extension, so this is the only table that can recognise it. It was null here before the
+        // ignore grammar was vendored, and the file was grey with a dead Ctrl+/ while the same window listed the very
+        // files it was ignoring.
+        for (name in listOf(".gitignore", ".dockerignore", ".npmignore", ".eslintignore")) {
+            assertEquals("$name is an ignore file", "source.ignore", Syntax.scopeFor(name))
+        }
+        assertEquals("case does not matter here either", "source.ignore", Syntax.scopeFor(".GITIGNORE"))
+    }
+
     @Test fun thePythonLockfilesTakeTheirOwnFormat() {
         // both are read by hand when a resolution has to be explained, and both were grey: the name carries no extension
         assertEquals("Pipfile.lock is JSON", "source.json", Syntax.scopeFor("Pipfile.lock"))

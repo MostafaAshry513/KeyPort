@@ -33,6 +33,17 @@ class SyntaxScopeForTest {
         assertEquals("source.toml", Syntax.scopeFor("Cargo.lock"))
     }
 
+    @Test fun ignoreFilesTakeTheIgnoreGrammarByName() {
+        // NO EXTENSION TO MATCH: .gitignore is a name, so the extension table cannot answer it and ConfigNames must.
+        // Before this it came back null, which is why a .gitignore was grey and its Ctrl+/ did nothing.
+        assertEquals("source.ignore", Syntax.scopeFor(".gitignore"))
+        assertEquals("source.ignore", Syntax.scopeFor(".dockerignore"))
+        assertEquals("source.ignore", Syntax.scopeFor(".npmignore"))
+        assertEquals("source.ignore", Syntax.scopeFor(".eslintignore"))
+        // a file that merely starts the same way is not one
+        assertNull(Syntax.scopeFor(".gitignore.bak"))
+    }
+
     @Test fun gradleBuildScriptsAndGroovyScriptsTakeTheGroovyGrammar() {
         assertEquals("source.groovy", Syntax.scopeFor("build.gradle"))
         assertEquals("source.groovy", Syntax.scopeFor("settings.gradle"))
@@ -50,6 +61,6 @@ class SyntaxScopeForTest {
 
     @Test fun aFileWithNoLanguageStaysWithoutOne() {
         assertNull("a file the table does not name must not be given a language", Syntax.scopeFor("notes.zzz"))
-        assertNull("a dotfile is a name, not an extension", Syntax.scopeFor(".gitignore"))
+        assertNull("a dotfile is a name, not an extension", Syntax.scopeFor(".prettierrc"))
     }
 }

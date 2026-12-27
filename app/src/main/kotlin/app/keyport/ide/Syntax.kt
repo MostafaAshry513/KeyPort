@@ -225,6 +225,7 @@ object Syntax {
         // can answer with no name here read "Plain text, no grammar for .gradle" under a file that was coloured.
         "source.groovy" -> "Groovy"
         "source.php" -> "PHP"
+        "source.ignore" -> "Ignore file"
         else -> extOf(fileName).let { if (it.isEmpty()) "Plain text" else "Plain text, no grammar for .$it" }
     }
 

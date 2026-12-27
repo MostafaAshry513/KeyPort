@@ -58,6 +58,16 @@ class GrammarAssetsTest {
         assertEquals("/*" to "*/", CommentSyntax.block("source.php"))
     }
 
+    @Test fun theIgnoreGrammarIsIndexedUnderTheScopeConfigNamesAnswers() {
+        // A .gitignore is recognised by its whole name, so the scope has to match the one ConfigNames answers and the
+        // comment table has to answer for it: a grammar registered under another scope colours the file and leaves
+        // Ctrl+/ dead, which is the state the Ruby grammar was in before it was reachable.
+        val scopes = entries().map { it[3] }.toSet()
+        assertTrue("the ignore grammar must be indexed as source.ignore", "source.ignore" in scopes)
+        assertEquals("# ", CommentSyntax.linePrefix("source.ignore"))
+        assertEquals("an ignore file has no block comment", null, CommentSyntax.block("source.ignore"))
+    }
+
     @Test fun rubyIsIndexedUnderTheScopeTheRestOfTheAppUses() {
         // the scope is the key CommentSyntax answers " # " for and the name Syntax.extToScope maps the extension to; a
         // grammar registered under any other scope would colour the file and leave Ctrl+/ dead
