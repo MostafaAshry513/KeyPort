@@ -385,6 +385,11 @@ CHECKS = [
     # and reds any file that declares a private declare -A K unless keymap_set_exemptions.txt names it with a reason.
     # RED AT THIS COMMIT BY DESIGN: 38 private maps remain, and their conversions are their own patches.
     ('keymap set check', [PY, 'tools/qa/keymap_set_check.py'], {}),
+    # EVERY COMMAND WITH NO DEFAULT CHORD HAS A PALETTE ENTRY THAT RUNS IT, and the table a device row types from is
+    # generated from the two lists rather than written by hand. The generator refuses by name when a command has neither
+    # a chord nor an entry, when a label two entries share would make a typed label ambiguous, and when a declared line
+    # names a command that is gone.
+    ('palette reach generator self-test', [PY, 'tools/qa/gen_palette_reach.py', '--selftest'], {}),
     ('keymap set check self-test', [PY, 'tools/qa/keymap_set_check.py', '--selftest'], {}),
     # A PATCH CUT ON AN UNLANDED BASE IS NOT A PATCH, IT IS A DEPENDENCY NOBODY WROTE DOWN. Four patches tonight were cut
     # on a tree carrying a commit main did not have; each applied cleanly where it was cut and failed at someone else's

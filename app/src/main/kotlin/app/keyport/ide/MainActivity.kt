@@ -859,6 +859,20 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun keyRan(id: String) { android.util.Log.i("KeyPort", "keymap run=$id") }
 
     /**
+     * THE COMMAND RUNNER SAYS WHAT IT RAN, WHICHEVER DOOR ASKED IT.
+     *
+     * [runCmdId] is the door three list-shaped surfaces come through - a chord the keymap dispatches, the terminal's
+     * surface route, the panel and the tree, and now the command palette's own Enter - and until this line none of them
+     * could be told from the others, or from nothing at all. `keyRan` cannot carry it: KeymapDispatchTest reads every
+     * literal inside `keyRan(...)` as a chord's witness, so a second shape in that call would be counted as one.
+     *
+     * THE FIELD IS `cmd-run=` AND NOT `run=`: a reader that greps for the chord witness must not find this one, and a
+     * row that greps for this one must not be satisfied by a chord. The value is whatever the caller named the command -
+     * a command id from the keymap, a palette label from the palette - because that is what the caller has.
+     */
+    private fun cmdRan(id: String) { android.util.Log.i("KeyPort", "keymap cmd-run=$id") }
+
+    /**
      * A COMMAND A CHORD RAN SAYS SO, AND IT SAYS IT HERE RATHER THAN IN runCmdId.
      *
      * runCmdId is the door for three arrivals - the keymap's own dispatch, the Welcome page's shortcut rows, and
@@ -931,6 +945,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * than done: the witness and the test have to be designed together.
      */
     private fun runCmdId(id: String) {
+        cmdRan(id)
         val f = cmdIds[id]
         if (f != null) f() else {
             val c = commands.firstOrNull { it.name.equals(id, ignoreCase = true) }
@@ -4696,7 +4711,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                         Triple(tier, -score, i)
                     }.sortedWith(compareBy({ it.first }, { it.second }, { it.third }))
                         .take(10).map { commands[it.third] }
-                palRows = ranked.map { c -> PRow(c.name + "    " + c.keys) { c.run() } }
+                // THE PALETTE'S ENTER IS A DOOR TOO, AND IT WAS THE ONE DOOR NOTHING COULD SEE. It called the entry's
+                // own lambda, so a command reachable only from the palette ran without passing through runCmdId - the
+                // one place that says which command ran. Naming the entry by its label is exactly what runCmdId's own
+                // fallback already resolves (the Welcome page's shortcut rows come through the same fallback), so this
+                // is the same command down the same path, with a line in the log that a row can read.
+                palRows = ranked.map { c -> PRow(c.name + "    " + c.keys) { runCmdId(c.name) } }
             }
             PalMode.SEARCH -> {}
             PalMode.PROBLEMS -> palRows = problems.map { d ->
