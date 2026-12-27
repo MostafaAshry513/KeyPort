@@ -574,6 +574,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Go: Go to End of File", "") { editOp { (it as? KpEditor)?.gotoFileEnd() } },
         Cmd("File: Copy Path", "") { copyDocPath(false) },
         Cmd("File: Copy Relative Path", "") { copyDocPath(true) },
+        Cmd("File: Copy File Name", "") { copyFileName() },
         Cmd("File: Copy Line Reference", "") { copyLineRef() },
         Cmd("File: Copy Folder Path", "") { copyFolderPath() },
         Cmd("Remote: Browse Server Files (SFTP)", "Ctrl+Shift+R") { openPalette(PalMode.REMOTE) },
@@ -793,6 +794,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "find.open" to { openFind(false) }, "find.replace" to { openFind(true) },
         "search.project" to { openPalette(PalMode.SEARCH) }, "run.start" to { runCurrentFile() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "problems.next" to { problemStep(true) }, "problems.prev" to { problemStep(false) }, "symbols.project" to { openPalette(PalMode.SYMBOLS) }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO }, "goto.fileStart" to { editOp { (it as? KpEditor)?.gotoFileStart() } }, "goto.fileEnd" to { editOp { (it as? KpEditor)?.gotoFileEnd() } },
         "file.copyPath" to { copyDocPath(false) }, "file.copyRelativePath" to { copyDocPath(true) },
+        "file.copyFileName" to { copyFileName() },
         "file.copyLineRef" to { copyLineRef() },
         "file.copyFolderPath" to { copyFolderPath() },
         "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
@@ -4808,6 +4810,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val ref = DocPath.lineRef(doc.uri?.toString(), doc.name, ed.cursor.leftLine, ed.cursor.leftColumn)
         setClipboard(ref)
         say("file.copyLineRef", "Copied $ref")
+    }
+
+    /** File: Copy File Name - just the basename, on the clipboard and said out loud. */
+    private fun copyFileName() {
+        val doc = docs.getOrNull(active) ?: run { say("file.copyFileName", "No file is open"); return }
+        val name = DocPath.fileName(doc.name)
+        if (name.isEmpty()) { say("file.copyFileName", "This tab has no file name"); return }
+        setClipboard(name)
+        say("file.copyFileName", "Copied $name")
     }
 
     private fun copyDocPath(relative: Boolean) {

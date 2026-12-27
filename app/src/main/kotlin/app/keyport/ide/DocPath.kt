@@ -17,6 +17,13 @@ object DocPath {
     fun full(uri: String?, name: String): String = SharedStorage.pathOf(uri) ?: name
 
     /**
+     * The file's own name: what a message, a commit line or a terminal argument usually wants, instead of the whole
+     * path. A tab's name is normally the basename already; a path-shaped name (a remote tab or a restored title) has
+     * its directory parts removed here, and the filename's dots are left alone.
+     */
+    fun fileName(name: String): String = name.substringAfterLast('/').substringAfterLast('\\')
+
+    /**
      * The folder the file sits in, or null when the app cannot name it.
      *
      * IT IS A DIFFERENT QUESTION FROM [relative]: that one answers "where inside the project", this one answers "where on the device" -

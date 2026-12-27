@@ -100,4 +100,23 @@ class DocPathTest {
         assertTrue(src.contains("\"file.copyFolderPath\" to { copyFolderPath() }"))
         assertTrue(src.contains("DocPath.folder(doc.uri?.toString())"))
     }
+
+    @Test fun theFileNameIsTheBasenameWithItsDotsIntact() {
+        assertEquals("MainActivity.kt", DocPath.fileName("MainActivity.kt"))
+        assertEquals("a.py", DocPath.fileName("/storage/emulated/0/sub/a.py"))
+        assertEquals("b.tar.gz", DocPath.fileName("work\\pkg\\b.tar.gz"))
+        // A remote tab's path-shaped name answers the same basename, not the server directory.
+        assertEquals("main.py", DocPath.fileName("/home/me/project/main.py"))
+        assertEquals("", DocPath.fileName(""))
+    }
+
+    @Test fun theFileCommandCopiesTheBasenameAndSaysSo() {
+        val src = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        assertTrue(Regex("Cmd\\(\"File: Copy File Name\", \"\"\\) \\{ copyFileName\\(\\) }").containsMatchIn(src))
+        assertTrue(src.contains("\"file.copyFileName\" to { copyFileName() }"))
+        assertTrue(
+            "the basename is copied and named on the status line",
+            Regex("private fun copyFileName\\(\\) \\{[\\s\\S]{0,500}?DocPath\\.fileName\\(doc\\.name\\)[\\s\\S]{0,200}?setClipboard\\(name\\)[\\s\\S]{0,200}?say\\(\"file\\.copyFileName\", \"Copied \\\$name\"\\)").containsMatchIn(src),
+        )
+    }
 }
