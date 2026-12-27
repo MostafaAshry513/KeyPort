@@ -39,15 +39,42 @@ dump probe >/dev/null 2>&1; ok 'a failed dump returns non-zero' "$?" 1
 ok 'a failed dump names its reason' "$([ -n "${DUMP_REASON:-}" ] && echo yes || echo no)" 'yes'
 ok 'a failed dump leaves an empty file, not yesterday'"'"'s screen' "$([ -s "$OUT/probe.xml" ] && echo nonempty || echo empty)" 'empty'
 
-# THE EVIDENCE NAMES NO FILE, so the only guard that can answer here is the one under test: a cell naming probe.xml
-# would trip the evidence check first, and both arms would abstain for a reason that is not the dump.
-res ROW-A 'the feature' 0 'the screen this row read' >/dev/null
+# THE ROWS BELOW ARE GENERATED INTO A HARNESS THIS TEST RUNS, not called from this file's own body. A row id in a
+# self-test's body is a row of that self-test as far as doc_rows_check is concerned - it has no feature row, so the tool
+# reds on it (measured: ROW-A..ROW-D at 0bd744ff, exit 1). Generated ids are text this file writes for another program,
+# which is the shape row_cells_selftest.sh already uses. The stub and the libs go in with them, because the harness runs
+# in its own process.
+LIB=$PWD
+cat > "$OUT/harness.sh" <<'EOS'
+#!/usr/bin/env bash
+set -u
+LIB=$1; id=$2; ok=$3; mode=${4:-clean}
+cd "$LIB"
+. ./dump.inc.sh
+. ./row_cells.inc.sh
+# THE DEVICE IS THERE AND THE DUMP IS WHAT FAILS. get-state and pidof answer normally, so the device-lost guards stay
+# quiet and the only thing that failed is the read this row is about.
+adb() { case "$*" in
+  *uiautomator*) echo "ERROR: could not get idle state." >&2; return 1 ;;
+  *exec-out*) return 1 ;;
+  *get-state*) echo device; return 0 ;;
+  *pidof*) echo 12345; return 0 ;;
+  *) return 0 ;; esac; }
+alive() { return 0; }
+crashed() { return 1; }
+device_ok() { return 0; }
+: > "$OUT/results.md"
+# mode=fail: the dump really fails here, so DUMP_REASON is whatever the helper set - the row does not get told why.
+[ "$mode" = fail ] && { dump probe >/dev/null 2>&1; true; }
+res "$id" 'the feature' "$ok" 'the screen this row read' >/dev/null
+EOS
+
+bash "$OUT/harness.sh" "$LIB" ROW-A 0 fail
 line=$(grep 'ROW-A' "$OUT/results.md" | tail -1)
 ok 'the row abstains' "$(printf '%s' "$line" | cut -d'|' -f4 | tr -d ' ')" 'NO-SIGNAL'
 ok 'the abstention names the read that failed' "$(printf '%s' "$line" | grep -c 'the screen could not be read')" 1
 
-: > "$OUT/results.md"
-SABOTAGE_DUMP_ABSTAIN=1 res ROW-B 'the feature' 0 'the screen this row read' >/dev/null
+SABOTAGE_DUMP_ABSTAIN=1 bash "$OUT/harness.sh" "$LIB" ROW-B 0 fail
 ok 'SABOTAGE: with the branch off the same row writes FAIL (this is the red)' \
    "$(grep 'ROW-B' "$OUT/results.md" | cut -d'|' -f4 | tr -d ' ')" 'FAIL'
 
@@ -56,12 +83,9 @@ ok 'SABOTAGE: with the branch off the same row writes FAIL (this is the red)' \
 # freshness proof the helper asks the device for, so this asserts the condition the branch actually reads: with no reason,
 # both verdicts come out as the row measured them. Without this case the guard could be abstaining every row in the suite
 # and the failure cases would still all pass.
-DUMP_REASON=
-: > "$OUT/results.md"
-res ROW-C 'the feature' 1 'the screen this row read' >/dev/null
+bash "$OUT/harness.sh" "$LIB" ROW-C 1 clean
 ok 'a row with no failed read keeps its PASS' "$(grep 'ROW-C' "$OUT/results.md" | cut -d'|' -f4 | tr -d ' ')" 'PASS'
-: > "$OUT/results.md"
-res ROW-D 'the feature' 0 'the screen this row read' >/dev/null
+bash "$OUT/harness.sh" "$LIB" ROW-D 0 clean
 ok 'a row with no failed read keeps its FAIL' "$(grep 'ROW-D' "$OUT/results.md" | cut -d'|' -f4 | tr -d ' ')" 'FAIL'
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
