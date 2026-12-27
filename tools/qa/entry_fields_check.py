@@ -199,6 +199,37 @@ def split_problems(probs, refusal):
     return [p for p in probs if p not in derived], derived
 
 
+def load_stale_baseline(path=None):
+    """({script: reason}, declared count) from entry_stale_baseline.txt.
+
+    THE STALE SET IS A RECORD, NOT A PUSH'S MEMORY. announced_stale() answers "what did THIS push move", which is the
+    right question at push time and the wrong one on a tree whose scripts moved in landings nobody is pushing now: those
+    entries went back to reading "the entry names bytes the tree does not have" on every run, so the state that matters -
+    fourteen legs have not been re-certified since the landing that moved them - was printed as fifteen problems with no
+    number attached to it. This is that number: named, counted, and ratcheted. A line is not an exemption; the entry is
+    still not certified, and the count going up is a problem.
+    """
+    path = path or os.path.join(HERE, 'entry_stale_baseline.txt')
+    base, declared = {}, None
+    if not os.path.exists(path):
+        return base, declared
+    for line in open(path, encoding='utf-8'):
+        line = line.rstrip('\n')
+        if not line.strip():
+            continue
+        if line.startswith('# count:'):
+            try:
+                declared = int(line.split(':', 1)[1].strip())
+            except ValueError:
+                declared = None
+            continue
+        if line.startswith('#'):
+            continue
+        script, _, rest = line.partition('|')
+        base[script.strip()] = rest.strip()
+    return base, declared
+
+
 def run(entries_path, repo, stale_ok=None):
     """[(problem)] for the file. The names this clone cannot check are NOT problems: see run_unverifiable()."""
     doc = json.load(open(entries_path, encoding='utf-8'))
@@ -450,8 +481,21 @@ def main(argv):
         stale_ok, refusal = announced_stale(a.pushed_range, a.repo, doc.get('entries', []))
     for r in refusal:
         print('ENTRY: ' + r)
-    probs = [p for p in run(a.entries, a.repo, stale_ok) if not p.startswith('STALE ')]
-    stales = [p for p in run(a.entries, a.repo, stale_ok) if p.startswith('STALE ')]
+    # THE STALE BASELINE IS PART OF THE ANNOUNCED SET, and it is read here rather than inside the per-entry check so the
+    # count is in one place: what the push announced, plus what the record already knew.
+    base, declared = load_stale_baseline()
+    probs = [p for p in run(a.entries, a.repo, stale_ok | set(base)) if not p.startswith('STALE ')]
+    stales = [p for p in run(a.entries, a.repo, stale_ok | set(base)) if p.startswith('STALE ')]
+    stale_scripts = {sc for sc in base if any(p.startswith('STALE %s ' % sc) for p in stales)}
+    # A RATCHET MAY ONLY SHRINK, and a line comes off when the finding is gone - so a baselined entry that now matches
+    # the tree is a finding, not a leftover to ignore. Without this the file would grow and nobody would ever take a line
+    # off, which is the shape a baseline takes when it stops being a measurement.
+    for sc in sorted(set(base) - stale_scripts):
+        probs.append('the stale baseline lists %s and its entry now matches the tree: the line is paid, so remove it '
+                     '(the count may only shrink)' % sc)
+    if declared is not None and len(base) != declared:
+        probs.append('the stale baseline says "# count: %d" and lists %d line(s): the number a reader trusts is not the '
+                     'number the file holds' % (declared, len(base)))
     probs, derived = split_problems(probs, refusal)
     for p in probs:
         print('ENTRY: ' + p)
@@ -462,8 +506,9 @@ def main(argv):
     unver = run_unverifiable(a.entries, a.repo)
     for u in unver:
         print('UNVERIFIABLE: ' + u)
-    print('entry fields check: %d problem(s), %d entry(ies) stale, %d unverifiable%s%s'
-          % (len(probs), len(stales), len(unver), (' and announced in ' + a.pushed_range) if a.pushed_range else '',
+    print('entry fields check: %d problem(s), %d entry(ies) stale (baseline %s), %d unverifiable%s%s'
+          % (len(probs), len(stales), ('%d' % len(base)) if base else 'none', len(unver),
+             (' and announced in ' + a.pushed_range) if a.pushed_range else '',
              ('; %d derived byte problem(s) suppressed because a refusal explains the range' % len(derived))
              if derived else ''))
     return 0 if not probs and not refusal else 1

@@ -64,6 +64,13 @@ jobs:
           echo "count=4" >> "$GITHUB_OUTPUT"
           echo "shards=[1,2,3,4]" >> "$GITHUB_OUTPUT"
       - name: The shards are a partition of the registry
+        # THE TOKEN IS MAPPED WHERE THE SUITE COULD RUN, not only where it does. host_all.py's subjects include
+        # gate_entry_check, which refuses every entry with "no GITHUB_TOKEN or GH_TOKEN here" when neither is mapped -
+        # and a refusal in a step whose job is to prove the partition is a red about the workflow reading as a red about
+        # the tree. This step only counts the partition and runs no subject, so the mapping is defence in depth rather
+        # than a live repair; env_reads_check asked for it because the step names a script that can reach the check.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 tools/qa/host_all.py --verify-shards 4
 
   host:
@@ -130,6 +137,10 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || '' }}
       - name: Every subject ran in exactly one shard
+        # Same reason as the shards job above: the script this step names can reach gate_entry_check, and an unmapped
+        # token there is a refusal that reads like a verdict about the tree.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 tools/qa/host_all.py --verify-shards ${{ needs.shards.outputs.count }}
       - name: A failed shard fails this run
         # The coverage job runs even when a shard failed, so that the partition is still stated - but the run must not
