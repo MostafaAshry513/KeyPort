@@ -765,7 +765,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Toggle Line Comment", "Ctrl+/") { toggleCommentHere() },
         Cmd("Edit: Toggle Block Comment", "Shift+Alt+A") { toggleBlockCommentHere() },
         Cmd("Edit: Duplicate Line", "Shift+Alt+Down") { duplicateLine() },
-        Cmd("Edit: Duplicate Selection", "") { editOp { if (!EditOps.duplicateSelection(it)) say("edit.duplicateSelection", "Select text to duplicate") } },
+        Cmd("Edit: Duplicate Selection", "Shift+Alt+D") { editOp { EditOps.duplicateSelection(it) } },
         Cmd("Edit: Delete Line", "Ctrl+Shift+K") { deleteLine() },
         Cmd("Edit: Move Line Up", "Alt+Up") { moveLine(false) },
         Cmd("Edit: Move Line Down", "Alt+Down") { moveLine(true) },
@@ -858,7 +858,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.toggleBlockComment" to { toggleBlockCommentHere() },
         "edit.deleteLine" to { deleteLine() },
         "edit.duplicateLine" to { duplicateLine() },
-        "edit.duplicateSelection" to { editOp { if (!EditOps.duplicateSelection(it)) say("edit.duplicateSelection", "Select text to duplicate") } },
+        "edit.duplicateSelection" to { editOp { EditOps.duplicateSelection(it) } },
         "edit.moveLineUp" to { moveLine(false) },
         "edit.moveLineDown" to { moveLine(true) },
         "edit.deleteWordLeft" to { editOp { (it as? KpEditor)?.deleteWord(true) } },
@@ -3371,7 +3371,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     KeyEvent.KEYCODE_H -> { hoverAtCursor(); return true }
                     KeyEvent.KEYCODE_P -> { openPalette(PalMode.RFILES); return true }
                     KeyEvent.KEYCODE_E -> { toggleRemoteTree(); return true }
-                    KeyEvent.KEYCODE_D -> { keyRan("git.diff"); openDiffView(); return true }
+                    KeyEvent.KEYCODE_D -> { keyRan(if (shift) "edit.duplicateSelection" else "git.diff"); if (shift) editOp { EditOps.duplicateSelection(it) } else openDiffView(); return true }
                     KeyEvent.KEYCODE_G -> { openPalette(PalMode.RGREP); return true }
                     KeyEvent.KEYCODE_A -> if (shift) { keyRan("edit.toggleBlockComment"); toggleBlockCommentHere(); return true }
                     KeyEvent.KEYCODE_DPAD_UP -> { keyRan(if (shift) "edit.duplicateUp" else "edit.moveLineUp"); if (shift) editOp { EditOps.duplicateUp(it) } else editOp { EditOps.moveLines(it, -1) }; return true }

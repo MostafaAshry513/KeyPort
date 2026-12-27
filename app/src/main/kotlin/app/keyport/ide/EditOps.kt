@@ -134,26 +134,26 @@ object EditOps {
 
     /**
      * Copy the selected text immediately after itself, keep the copy selected, and leave the whole edit as one undo
-     * step. With no selection there is no text to copy, so this returns false and changes nothing.
+     * step. With no selection, select the word under the caret first (main's ed.selectWord path) and duplicate that;
+     * only when the caret is not on a word is there nothing to copy, and then this returns false and changes nothing.
      */
     fun duplicateSelection(ed: CodeEditor): Boolean {
         val c = ed.cursor
-        if (!c.isSelected) return false
+        if (!c.isSelected) ed.selectWord(c.leftLine, c.leftColumn)
+        val cur = ed.cursor
+        if (!cur.isSelected) return false
         val t = ed.text
-        val a = c.left
-        val b = c.right
-        val copy = t.substring(a, b)
-        if (copy.isEmpty()) return false
-        val insertAt = t.indexer.getCharPosition(b)
-        t.beginBatchEdit()
-        try {
-            t.insert(insertAt.line, insertAt.column, copy)
-        } finally {
-            t.endBatchEdit()
-        }
-        val start = t.indexer.getCharPosition(b)
-        val end = t.indexer.getCharPosition(b + copy.length)
-        ed.setSelectionRegion(start.line, start.column, end.line, end.column)
+        val sel = t.substring(cur.left, cur.right)
+        if (sel.isEmpty()) return false
+        val nl = sel.count { it == '\n' }
+        // Snapshot the copy's end before the insert: the live cursor moves as text is inserted, so reading it back
+        // would aim the selection at the text AFTER the copy instead of at the copy itself.
+        val atLine = cur.rightLine
+        val atCol = cur.rightColumn
+        t.insert(atLine, atCol, sel)
+        val endLine = atLine + nl
+        val endCol = if (nl == 0) atCol + sel.length else sel.substringAfterLast('\n').length
+        ed.setSelectionRegion(atLine, atCol, endLine, endCol)
         ed.ensureSelectionVisible()
         return true
     }

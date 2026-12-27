@@ -7,7 +7,6 @@ import io.github.rosemoe.sora.widget.component.EditorAutoCompletion
 import io.github.rosemoe.sora.widget.style.CursorAnimator
 import java.io.File
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -90,18 +89,33 @@ class DuplicateSelectionTest {
         assertEquals("one undo step returns the original text", "alpha beta", ed.text.toString())
     }
 
-    @Test fun noSelectionIsLeftAlone() {
+    /**
+     * PRODUCT DECISION, not a conflict resolution, taken by the project owner on 27 Dec 2026: with no selection,
+     * Edit: Duplicate Selection selects the word under the caret and duplicates it (main's ed.selectWord path)
+     * instead of refusing with "Select text to duplicate".
+     */
+    @Test fun duplicateSelectionWithNoSelectionTakesTheWordUnderTheCaret() {
         val ed = editor("alpha beta")
         ed.setSelection(0, 2)
-        assertFalse(EditOps.duplicateSelection(ed))
-        assertEquals("alpha beta", ed.text.toString())
+        assertTrue(EditOps.duplicateSelection(ed))
+        assertEquals("alphaalpha beta", ed.text.toString())
+        assertTrue("the copy of the word is selected", ed.cursor.isSelected)
+        assertEquals("alpha", ed.text.substring(ed.cursor.left, ed.cursor.right))
     }
 
     @Test fun paletteEntryCallsTheSelectionOperation() {
         val src = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
         assertTrue(
-            "the palette exposes Edit: Duplicate Selection and wires it to EditOps.duplicateSelection",
-            Regex("Cmd\\(\"Edit: Duplicate Selection\", \"\".*EditOps\\.duplicateSelection\\(it\\)").containsMatchIn(src),
+            "the palette exposes Edit: Duplicate Selection with Shift+Alt+D and wires it to EditOps.duplicateSelection",
+            Regex("Cmd\\(\"Edit: Duplicate Selection\", \"Shift\\+Alt\\+D\".*EditOps\\.duplicateSelection\\(it\\)").containsMatchIn(src),
         )
+    }
+
+    @Test fun theChordIsInTheDefaultsTableScopedToTheEditorAndGenerated() {
+        val settings = File("src/main/kotlin/app/keyport/ide/Settings.kt").readText()
+        assertTrue(settings.contains("\"shift+alt+d\" to \"edit.duplicateSelection\""))
+        assertTrue(Regex("EDITOR_SCOPED: Set<String> = setOf\\(([\\s\\S]{0,900}?)\"edit\\.duplicateSelection\"").containsMatchIn(settings))
+        val table = File("../tools/qa/keymap_defaults.txt").readText()
+        assertTrue("the generated table carries the row", table.contains("shift+alt+d\tedit.duplicateSelection\trouter\teditor-scope"))
     }
 }
