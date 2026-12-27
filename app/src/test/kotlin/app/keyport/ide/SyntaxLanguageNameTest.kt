@@ -23,6 +23,7 @@ class SyntaxLanguageNameTest {
         val names = listOf(
             "a.py", "a.kt", "a.java", "a.js", "a.json", "a.xml", "a.html", "a.css", "a.md", "a.sh",
             "a.c", "a.cpp", "a.go", "a.rs", "a.ts", "a.yaml", "a.toml", "a.sql", "Dockerfile", "a.rb",
+            "build.gradle", "a.groovy",
             ".bashrc", ".env", "setup.ini",
         )
         for (n in names) {

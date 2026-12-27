@@ -64,6 +64,13 @@ object Syntax {
         // it reachable. Lua stays out: CommentSyntax answers "-- " for source.lua, but no Lua grammar ships, and mapping
         // the extension to a scope with no grammar would only change which line the app logs.
         "rb" to "source.ruby",
+        // BUILD.GRADLE IS A GROOVY SCRIPT, AND IT OPENED AS PLAIN TEXT. The extension table named neither .gradle nor
+        // .groovy, so the file an Android developer opens most often came up with no colours and no comment chord -
+        // CommentSyntax had no entry for source.groovy either, because nothing could reach it. The grammar is vscode's
+        // extensions/groovy, vendored unmodified; its own fileTypes are groovy and gvy, and .gradle is the extension
+        // Gradle gives a build script, which vscode maps to the same scope for the same reason. build.gradle.kts is not
+        // affected: kts resolves to source.kotlin before this line is reached.
+        "groovy" to "source.groovy", "gradle" to "source.groovy", "gvy" to "source.groovy",
         "sh" to "source.shell", "bash" to "source.shell", "zsh" to "source.shell",
     )
 
@@ -208,6 +215,9 @@ object Syntax {
         // with the Ruby grammar loaded and the file coloured read "Plain text, no grammar for .rb" in the status
         // line - a statement about the file that the same tree contradicts.
         "source.ruby" -> "Ruby"
+        // GROOVY IS NAMED FOR THE SAME REASON, and it is the language a build.gradle file resolves to: a scope the table
+        // can answer with no name here read "Plain text, no grammar for .gradle" under a file that was coloured.
+        "source.groovy" -> "Groovy"
         else -> extOf(fileName).let { if (it.isEmpty()) "Plain text" else "Plain text, no grammar for .$it" }
     }
 

@@ -36,6 +36,17 @@ class GrammarAssetsTest {
         }
     }
 
+    @Test fun groovyIsIndexedUnderTheScopeThatMakesGradleAColouredFile() {
+        // build.gradle is a Groovy build script and the app had no grammar for it: the extension table named neither
+        // .gradle nor .groovy, so the file came up plain and Ctrl+/ did nothing in it. Three things have to agree for it
+        // to stop being plain - the index entry, the grammar file's own scopeName (checked above for every entry), and
+        // the scope CommentSyntax answers for - so this pins the third and names the scope by the one the table uses.
+        val scopes = entries().map { it[3] }.toSet()
+        assertTrue("groovy must be indexed as source.groovy", "source.groovy" in scopes)
+        assertEquals("// ", CommentSyntax.linePrefix("source.groovy"))
+        assertEquals("/*" to "*/", CommentSyntax.block("source.groovy"))
+    }
+
     @Test fun rubyIsIndexedUnderTheScopeTheRestOfTheAppUses() {
         // the scope is the key CommentSyntax answers " # " for and the name Syntax.extToScope maps the extension to; a
         // grammar registered under any other scope would colour the file and leave Ctrl+/ dead

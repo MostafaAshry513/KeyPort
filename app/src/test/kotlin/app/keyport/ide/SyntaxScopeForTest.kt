@@ -33,6 +33,15 @@ class SyntaxScopeForTest {
         assertEquals("source.toml", Syntax.scopeFor("Cargo.lock"))
     }
 
+    @Test fun gradleBuildScriptsAndGroovyScriptsTakeTheGroovyGrammar() {
+        assertEquals("source.groovy", Syntax.scopeFor("build.gradle"))
+        assertEquals("source.groovy", Syntax.scopeFor("settings.gradle"))
+        assertEquals("source.groovy", Syntax.scopeFor("deploy.groovy"))
+        assertEquals("source.groovy", Syntax.scopeFor("x.gvy"))
+        // the Kotlin DSL is not Groovy: build.gradle.kts keeps the Kotlin grammar it already had
+        assertEquals("source.kotlin", Syntax.scopeFor("build.gradle.kts"))
+    }
+
     @Test fun aFileWithNoLanguageStaysWithoutOne() {
         assertNull("a file the table does not name must not be given a language", Syntax.scopeFor("notes.zzz"))
         assertNull("a dotfile is a name, not an extension", Syntax.scopeFor(".gitignore"))

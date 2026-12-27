@@ -89,6 +89,11 @@
    "grammar": "textmate/languages-extra/javascriptreact/JavaScriptReact.tmLanguage.json",
    "name": "javascriptreact",
    "scopeName": "source.js.jsx"
+  },
+  {
+   "grammar": "textmate/languages-extra/groovy/groovy.tmLanguage.json",
+   "name": "groovy",
+   "scopeName": "source.groovy"
   }
  ]
 }
