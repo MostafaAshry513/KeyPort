@@ -264,13 +264,17 @@ resm NOTAVERDICT "m" "$ANYTHING" "e"
     # The two rules, and nothing else: $? in a verdict position, and a variable that holds an exit status
     # somewhere in the script. The four clean shapes and the three not-statically-readable ones are not defects.
     want = [12, 13, 14, 16]
+    # THE LINE SET SAYS WHERE; THESE SAY WHAT. A bare `any(v == '$?' for ...)` is insensitive by form: inverting it
+    # leaves `any(v != '$?' ...)` true as soon as one defect carries a different verdict, which every fixture here has.
+    # Keyed by line, each of the three asks one question and the inversion moves it.
+    byline = {n: v for n, _, v, _ in defects}
     cases = [
         (got == want, 'the four exit-status verdicts are named by line and nothing else is (got %r)' % (got,)),
         (all(why for _, _, _, why in defects), 'each defect says why, not just where'),
-        (any(v == '$?' for _, _, v, _ in defects), '$? in the verdict position is a defect'),
-        (any(v == '$OK' for _, _, v, _ in defects),
+        (byline.get(12) == '$?', '$? in the verdict position is a defect'),
+        (byline.get(13) == '$OK',
          'a variable assigned from an exit status elsewhere in the script is a defect here'),
-        (any(n == 16 for n, _, _, _ in defects),
+        (16 in byline,
          'a verdict on a continuation line is still read, at the line the command starts'),
         (any(v.startswith('$(okflag') for _, _, v in notes),
          'a command substitution this cannot read is a note, not a defect'),
