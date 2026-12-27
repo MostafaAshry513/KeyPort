@@ -608,6 +608,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // THE LOOP THE OTHER TWO OPEN: the contents writer and the heading renamer both write `](#anchor)` fragments, and
         // nothing checked that they resolve. This reads the document the way a tap does and names the dead ones by line.
         Cmd("Markdown: Check Links", "") { checkMarkdownLinks() },
+        Cmd("Markdown: Toggle Task Checkbox at Caret", "") { toggleTaskAtCaret() },
         Cmd("Python: Go to Definition", "F12") { lspDefinition() },
         Cmd("Python: Go to Type Definition", "Ctrl+Shift+Y") { lspTypeDefinition() },
         Cmd("Python: Find References", "Shift+F12") { lspReferences() },
@@ -862,7 +863,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "terminal.paste" to { pasteIntoTerminal() },
         "terminal.find" to { findInTerminal() },
         "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") },
-        "markdown.preview" to { showPreview() },
+        "markdown.preview" to { showPreview() }, "markdown.toggleTask" to { toggleTaskAtCaret() },
     ) }
 
     private fun reloadKeymap() {
@@ -6805,6 +6806,27 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             }
             is MdLinkTarget.Unsupported -> toast("Cannot open this link: ${r.why}")
         }
+    }
+
+    /**
+     * Markdown: Toggle Task Checkbox at Caret - the editor-side route to the same single-character edit the preview
+     * tap makes, so a task list can be ticked without leaving the buffer. [MdTaskToggle.toggleAt] picks the current
+     * state off the line and applies the same refusals (not a box, inside a fence, past the document); the refusal is
+     * said on the status line, and a ticked box is a real buffer edit, marked dirty and undoable like typing.
+     */
+    private fun toggleTaskAtCaret() {
+        val doc = docs.getOrNull(active) ?: run { say("markdown.toggleTask", "No file is open"); return }
+        val ed = editor ?: return
+        val before = ed.text.toString()
+        val after = MdTaskToggle.toggleAt(before, ed.cursor.leftLine)
+        if (after == null) { say("markdown.toggleTask", "This line is not a Markdown task checkbox"); return }
+        var k = 0
+        while (k < before.length && k < after.length && before[k] == after[k]) k++
+        if (k >= after.length) return
+        val p = ed.text.indexer.getCharPosition(k)
+        ed.text.replace(p.line, p.column, p.line, p.column + 1, after.substring(k, k + 1))
+        doc.dirty = true
+        toast(if (after[k] == 'x') "Task checked" else "Task unchecked")
     }
 
     /**

@@ -24,6 +24,22 @@ object MdTaskToggle {
      * included.
      */
     fun toggle(content: String, line: Int, checked: Boolean): String? {
+        val box = locate(content, line) ?: return null
+        if (box.checked != checked) return null   // not the line the pane is drawing
+        return flip(content, box)
+    }
+
+    /**
+     * Flip the box on [line] without the caller having to say which state the pane drew it in - the command that
+     * ticks the task at the caret in the EDITOR, where there is no preview tap to report the state. The same refusals
+     * as [toggle] apply (not a box, inside a fence, past the document, negative line), and exactly one character changes.
+     */
+    fun toggleAt(content: String, line: Int): String? =
+        locate(content, line)?.let { flip(content, it) }
+
+    private data class Box(val col: Int, val checked: Boolean)
+
+    private fun locate(content: String, line: Int): Box? {
         if (line < 0) return null
         var start = 0
         var n = 0
@@ -51,9 +67,11 @@ object MdTaskToggle {
         if (fenced) return null
 
         val m = TASK.find(text) ?: return null
-        if ((m.groupValues[2] != " ") != checked) return null   // not the line the pane is drawing
-        val col = start + m.groups[2]!!.range.first
-        val now = if (checked) " " else "x"
-        return content.substring(0, col) + now + content.substring(col + 1)
+        return Box(start + m.groups[2]!!.range.first, m.groupValues[2] != " ")
+    }
+
+    private fun flip(content: String, box: Box): String {
+        val now = if (box.checked) " " else "x"
+        return content.substring(0, box.col) + now + content.substring(box.col + 1)
     }
 }

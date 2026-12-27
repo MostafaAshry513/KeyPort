@@ -80,4 +80,33 @@ class MdTaskToggleTest {
         val c = "- [X] done  "
         assertEquals("- [ ] done  ", MdTaskToggle.toggle(c, 0, true))
     }
+
+    @Test fun toggleAtReadsTheCurrentStateOffTheLineAndFlipsIt() {
+        // The editor command has no preview tap to report the state; the line itself says unchecked here.
+        val checked = MdTaskToggle.toggleAt(doc, 1)!!
+        assertEquals(doc.lines().size, checked.lines().size)
+        assertEquals("- [x] first", checked.lines()[1])
+        assertEquals(1, doc.indices.count { doc[it] != checked[it] })
+        // ... and checked here, so it goes back to unchecked without the caller saying so.
+        assertEquals("1. [ ] ordered done", MdTaskToggle.toggleAt(doc, 5)!!.lines()[5])
+        assertEquals("an uppercase X is checked too", "- [ ] done", MdTaskToggle.toggleAt("- [X] done", 0)!!)
+    }
+
+    @Test fun toggleAtKeepsEveryRefusalOfThePreviewToggle() {
+        assertNull(MdTaskToggle.toggleAt(doc, 3))       // fenced code
+        assertNull(MdTaskToggle.toggleAt(doc, 6))       // a bracket that is not a box
+        assertNull(MdTaskToggle.toggleAt(doc, 99))      // past the document
+        assertNull(MdTaskToggle.toggleAt(doc, -1))
+    }
+
+    @Test fun theEditorCommandAndBindableIdReachToggleAt() {
+        val src = java.io.File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        assertTrue(src.contains("Cmd(\"Markdown: Toggle Task Checkbox at Caret\", \"\") { toggleTaskAtCaret() }"))
+        assertTrue(src.contains("\"markdown.toggleTask\" to { toggleTaskAtCaret() }"))
+        val handler = Regex("private fun toggleTaskAtCaret\\(\\) \\{([\\s\\S]{0,1400}?)\\n    }").find(src)?.groupValues?.get(1) ?: ""
+        assertTrue("reads the caret's line", handler.contains("MdTaskToggle.toggleAt(before, ed.cursor.leftLine)"))
+        assertTrue("refuses out loud", handler.contains("say(\"markdown.toggleTask\", \"This line is not a Markdown task checkbox\")"))
+        assertTrue("writes only the flipped character", handler.contains("ed.text.replace(p.line, p.column, p.line, p.column + 1, after.substring(k, k + 1))"))
+        assertTrue("the buffer is marked dirty", handler.contains("doc.dirty = true"))
+    }
 }
