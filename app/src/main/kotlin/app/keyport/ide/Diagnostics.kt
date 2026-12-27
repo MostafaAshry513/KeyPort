@@ -71,6 +71,7 @@ object Diagnostics {
         "toml" -> checkToml(text)
         "markdown" -> checkMarkdown(text)
         "dockerfile" -> checkDockerfile(text)
+        "xml" -> checkXml(text)
         "yaml" -> checkYaml(text)
         "brackets" -> checkBrackets(text)
         else -> emptyList()
@@ -90,6 +91,7 @@ object Diagnostics {
             "toml" -> "toml"
             "md", "markdown" -> "markdown"
             "dockerfile" -> "dockerfile"
+            "xml", "svg" -> "xml"
             "kt", "kts", "kotlin", "java", "js", "jsx", "ts", "tsx",
             "c", "h", "cpp", "cc", "hpp", "cs", "go", "rs", "swift",
             "php", "rb", "scala", "groovy", "dart" -> "brackets"
@@ -211,6 +213,97 @@ object Diagnostics {
     private fun colForAbsoluteOffset(text: String, offset: Int, expectedLine0: Int): Int {
         val (line, col) = lineColForOffset(text, offset)
         return if (line == expectedLine0) col else 0
+    }
+
+    // ------------------------------------------------------------------- XML
+
+    /**
+     * A MISMATCHED OR NEVER-CLOSED TAG IN XML, which the app shipped no checker for: text.xml covers .xml and .svg, so a
+     * hand-edited config or an icon someone fixed by hand opened with the wrong nesting and said nothing. The bracket
+     * checker cannot see it - tags are not brackets - and SVG files are the case where it bites, because a broken icon
+     * renders as nothing at all and the file looks fine in the editor.
+     *
+     * XML IS STRICT, WHICH IS WHY THIS CHECK IS SOUND WHERE AN HTML ONE WOULD NOT BE: every element must be closed, names
+     * are case-sensitive, and a closing tag must match the innermost open one. That is a rule about the text, not a guess
+     * about intent, and it is why this is wired to text.xml only - text.html.basic is left alone, where void elements,
+     * optional end tags and case-insensitive names make the same rule wrong.
+     *
+     * THE SHAPES THAT WOULD FOOL A SCANNER ARE READ FIRST: a comment, a CDATA section, a processing instruction and a
+     * DOCTYPE (with an internal subset) are skipped whole, and a tag's own attribute values are skipped as quoted text, so
+     * a `>` inside an attribute or a `<` inside CDATA is not a tag delimiter. A `<` that does not begin a name is left as
+     * text: `a < b` is malformed XML too, but saying so is the parser's job, not this scan's.
+     */
+    internal fun checkXml(text: String): List<Diag> {
+        if (text.isBlank()) return emptyList()
+        val out = ArrayList<Diag>()
+        val stack = ArrayList<Pair<String, Int>>()
+        var line = 0
+        var i = 0
+        fun advance(to: Int) {
+            var k = i
+            while (k < to && k < text.length) { if (text[k] == '\n') line++; k++ }
+            i = to
+        }
+        while (i < text.length) {
+            if (text[i] != '<') { if (text[i] == '\n') line++; i++; continue }
+            if (text.startsWith("<!--", i)) { val e = text.indexOf("-->", i + 4); if (e < 0) break; advance(e + 3); continue }
+            if (text.startsWith("<![CDATA[", i)) { val e = text.indexOf("]]>", i + 9); if (e < 0) break; advance(e + 3); continue }
+            if (text.startsWith("<?", i)) { val e = text.indexOf("?>", i + 2); if (e < 0) break; advance(e + 2); continue }
+            if (text.startsWith("<!", i)) {
+                // DOCTYPE, possibly with an internal subset: skip to the '>' that closes it, ignoring the brackets inside.
+                var j = i + 2
+                var depth = 0
+                while (j < text.length) {
+                    val c = text[j]
+                    if (c == '[') depth++ else if (c == ']') depth-- else if (c == '>' && depth <= 0) break
+                    j++
+                }
+                if (j >= text.length) break
+                advance(j + 1)
+                continue
+            }
+            val tagLine = line
+            var j = i + 1
+            val closing = j < text.length && text[j] == '/'
+            if (closing) j++
+            val nameFrom = j
+            while (j < text.length && (text[j].isLetterOrDigit() || text[j] == '_' || text[j] == ':' || text[j] == '-' || text[j] == '.')) j++
+            if (j == nameFrom) { line += 0; i++; continue }
+            val name = text.substring(nameFrom, j)
+            var q = ' '
+            var selfClosing = false
+            while (j < text.length) {
+                val c = text[j]
+                if (q != ' ') { if (c == q) q = ' '; j++; continue }
+                if (c == '"' || c == '\'') { q = c; j++; continue }
+                if (c == '>') { selfClosing = j > i + 1 && text[j - 1] == '/'; break }
+                j++
+            }
+            if (j >= text.length) {
+                // ONE FINDING, AT THE MISTAKE. Every tag above this one is unclosed too, but only because the file ends
+                // inside this tag; naming them as well would bury the line that has to be fixed.
+                out.add(Diag(tagLine, 0, 1, "<$name> is never finished: the file ends inside the tag", "xml", "XML-TAG"))
+                return out
+            }
+            advance(j + 1)
+            if (closing) {
+                val top = stack.lastOrNull()
+                if (top == null) {
+                    out.add(Diag(tagLine, 0, 1, "</$name> closes nothing: no tag is open here", "xml", "XML-TAG"))
+                } else if (top.first != name) {
+                    out.add(Diag(tagLine, 0, 1, "</$name> does not match <${top.first}> opened at line ${top.second + 1}", "xml", "XML-TAG"))
+                    stack.removeAt(stack.size - 1)
+                } else {
+                    stack.removeAt(stack.size - 1)
+                }
+            } else if (!selfClosing) {
+                stack.add(name to tagLine)
+            }
+        }
+        // WHAT IS LEFT OPEN IS REPORTED IN THE ORDER IT WAS OPENED, so the first finding is the outermost mistake rather
+        // than the last line of the file.
+        for ((name, at) in stack) out.add(Diag(at, 0, 1, "<$name> is never closed", "xml", "XML-TAG"))
+        return out
     }
 
     // ------------------------------------------------------------- Dockerfile
