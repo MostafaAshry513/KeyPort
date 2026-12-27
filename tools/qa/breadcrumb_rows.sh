@@ -45,7 +45,7 @@ cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; }
 key()   { adb shell input keyevent "${K[$1]}"; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)
 # THE STATUS LINE IS READ THROUGH lib/text_attrs.inc.sh, NOT WITH A GREP OVER text="...". uiautomator writes the dump as
 # XML, so a crumb the screen shows as "Alpha > Beta" arrives as "Alpha &gt; Beta" - and the grep this file carried printed
 # the escaped form, so BC1/BC2/BC3/BC5 compared 'Alpha > Beta' against 'Alpha &gt; Beta' and redded on a build whose

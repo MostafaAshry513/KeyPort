@@ -85,7 +85,7 @@ palrun() { # dumpname : open the palette, type the command, and press Enter only
   key enter; sleep 2
 }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)
 . "$(dirname "$0")/lib/anr.inc.sh"
 
 anr_suppress "$OUT" setup || true   # SOURCING THE LIB IS NOT SETUP: without this the ANR dialog can sit over the app and every row reads NO-SIGNAL.

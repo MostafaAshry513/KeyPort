@@ -51,6 +51,19 @@ SABOTAGE_DUMP_ABSTAIN=1 res ROW-B 'the feature' 0 'the screen this row read' >/d
 ok 'SABOTAGE: with the branch off the same row writes FAIL (this is the red)' \
    "$(grep 'ROW-B' "$OUT/results.md" | cut -d'|' -f4 | tr -d ' ')" 'FAIL'
 
+# THE SUCCESS PATH IS UNCHANGED, AND THAT IS THE OTHER HALF. A dump that works leaves DUMP_REASON empty, so the branch above
+# cannot fire and the row writes exactly the verdict it always wrote. Stubbing a WORKING dump here would mean faking the
+# freshness proof the helper asks the device for, so this asserts the condition the branch actually reads: with no reason,
+# both verdicts come out as the row measured them. Without this case the guard could be abstaining every row in the suite
+# and the failure cases would still all pass.
+DUMP_REASON=
+: > "$OUT/results.md"
+res ROW-C 'the feature' 1 'the screen this row read' >/dev/null
+ok 'a row with no failed read keeps its PASS' "$(grep 'ROW-C' "$OUT/results.md" | cut -d'|' -f4 | tr -d ' ')" 'PASS'
+: > "$OUT/results.md"
+res ROW-D 'the feature' 0 'the screen this row read' >/dev/null
+ok 'a row with no failed read keeps its FAIL' "$(grep 'ROW-D' "$OUT/results.md" | cut -d'|' -f4 | tr -d ' ')" 'FAIL'
+
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 rm -rf "$OUT"
 [ "$fail" = 0 ]
