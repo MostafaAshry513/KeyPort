@@ -1623,10 +1623,12 @@ EMITTERS = [
     ('matrix counts', [PY, 'tools/qa/matrix_counts.py', '--emit']),
     ('doc citations and coverage', [PY, 'tools/qa/doc_citations.py', '--emit']),
     ('row index', [PY, 'tools/qa/doc_rows_check.py', '--scripts', 'tools/qa', '--emit-index', 'tools/qa/ROW_INDEX.md']),
-    # A SOURCE PATH THAT DOES NOT RESOLVE IS SILENT EVERYWHERE ELSE: bash -n accepts it, helper_defs_check accepts
-    # it (the inline definition really was deleted), and the script dies on a device with every check green. This is
-    # the one subject that resolves the path the way bash will.
-    ('source paths', [PY, 'tools/qa/source_path_check.py', '--scripts', 'tools/qa']),
+    # NOT `source paths`, AND IT WAS HERE. source_path_check.py is a CHECKER with no --emit, so it does not regenerate
+    # anything; on 2026-12-27 it redded for its own reason (139 dynamic source paths against a baseline of 134) and
+    # regeneration_drift() returned 'could not regenerate: source paths' before it ever measured the drift. The refusal
+    # then said the wrong thing on every push of that tree - a pusher reads "could not regenerate" once, twice, and then
+    # pushes by hand - which is how b6d04346 landed with QA_MATRIX.md and ROW_INDEX.md stale while the emitters had
+    # already proved they were stale. It is a host subject (host_all.py:850) and runs in qa-gate.yml, so nothing is lost.
 ]
 
 
@@ -1657,10 +1659,14 @@ def regeneration_drift():
     import subprocess
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     bad = regenerate()
-    if bad:
-        return ['could not regenerate: ' + ', '.join(bad)]
+    # THE DRIFT IS MEASURED WHETHER OR NOT AN EMITTER FAILED. Returning early on a failed emitter made the drift
+    # unmeasured and the message wrong at the same time: the caller printed "could not regenerate" for a tree whose
+    # documents had in fact been regenerated and did disagree with it. Two different faults, two sentences.
     r = subprocess.run(['git', '-C', root, 'status', '--porcelain'], stdout=subprocess.PIPE)
-    return [ln[3:] for ln in r.stdout.decode().splitlines() if ln.strip()]
+    drift = [ln[3:] for ln in r.stdout.decode().splitlines() if ln.strip()]
+    if bad:
+        return ['could not regenerate: ' + ', '.join(bad)] + drift
+    return drift
 
 
 def build_verdict():
