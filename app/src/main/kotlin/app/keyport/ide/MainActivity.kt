@@ -609,6 +609,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // nothing checked that they resolve. This reads the document the way a tap does and names the dead ones by line.
         Cmd("Markdown: Check Links", "") { checkMarkdownLinks() },
         Cmd("Markdown: Toggle Task Checkbox at Caret", "") { toggleTaskAtCaret() },
+        Cmd("Markdown: Insert Table...", "") { insertMarkdownTable() },
         Cmd("Python: Go to Definition", "F12") { lspDefinition() },
         Cmd("Python: Go to Type Definition", "Ctrl+Shift+Y") { lspTypeDefinition() },
         Cmd("Python: Find References", "Shift+F12") { lspReferences() },
@@ -863,7 +864,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "terminal.paste" to { pasteIntoTerminal() },
         "terminal.find" to { findInTerminal() },
         "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") },
-        "markdown.preview" to { showPreview() }, "markdown.toggleTask" to { toggleTaskAtCaret() },
+        "markdown.preview" to { showPreview() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.insertTable" to { insertMarkdownTable() },
     ) }
 
     private fun reloadKeymap() {
@@ -6827,6 +6828,27 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.text.replace(p.line, p.column, p.line, p.column + 1, after.substring(k, k + 1))
         doc.dirty = true
         toast(if (after[k] == 'x') "Task checked" else "Task unchecked")
+    }
+
+    /**
+     * Markdown: Insert Table... - ask for "rows x columns" (header included) and insert the skeleton at the caret.
+     * The shapes are [MdTable]'s; this only captures the caret before the prompt (focus moves to the input bar while
+     * it is open), edits the open buffer in one insert, puts the caret on the line after the table, and marks the
+     * document dirty like typing. A size it cannot read or one over the limits is refused with the accepted shape.
+     */
+    private fun insertMarkdownTable() {
+        val ed = editor ?: run { say("markdown.insertTable", "No editor to insert into"); return }
+        promptInput("table size: rows x columns, e.g. 3x4 (header included)") { spec ->
+            val size = MdTable.parse(spec)
+            if (size == null) { say("markdown.insertTable", "Use rows x columns, e.g. 3x4 (1-${MdTable.MAX_ROWS} rows, 1-${MdTable.MAX_COLS} columns)"); return@promptInput }
+            val table = MdTable.build(size.first, size.second)
+            val atLine = ed.cursor.leftLine
+            val atCol = ed.cursor.leftColumn
+            ed.text.insert(atLine, atCol, table + "\n")
+            ed.setSelection(atLine + table.count { it == '\n' } + 1, 0)
+            docs.getOrNull(active)?.dirty = true
+            say("markdown.insertTable", "Inserted a ${size.first}x${size.second} Markdown table")
+        }
     }
 
     /**
