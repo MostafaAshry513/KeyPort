@@ -539,6 +539,16 @@ ENTRIES = [
     # than being skipped. MEANT TO: RD-DIRTY NO-SIGNAL, with the sentence naming dirty-parent-rows.txt and the helper's
     # own stderr; a PASS here would mean the guard did not fire and a FAIL would mean the harness's failure was charged
     # to the app.
+    # THE ANSWER-WINDOW PAIR, AND THE ONLY ROW IN THE TREE THAT CANNOT ANSWER WITHOUT A MUTATION. LSP-STALE-REFUSE reads
+    # the refusal that stops a rename from being written when the buffer moved while the answer was on its way. That gap is
+    # milliseconds, so no adb input reaches it: lsp-answer-window.patch sleeps 1.5s on the request's own thread after the
+    # answer arrives, which creates the state instead of timing it. The pair is the whole claim - the mutant half must PASS
+    # because the state now exists, and the clean half must name the same row NO-SIGNAL, because a row that answers on a
+    # clean build would be measuring something else.
+    ('lsp_rename_cross_rows.sh', 'tools/qa/mutations/lsp-answer-window.patch', '', '', '',
+     'fixture:LSP-STALE-REFUSE=PASS'),
+    ('lsp_rename_cross_rows.sh', '', '', '', '', 'rows:LSP-STALE-REFUSE=NO-SIGNAL'),
+
     ('subfolder_restart_dirty.sh', '', 'SABOTAGE_ROW_INDEX=1',
      'no app patch can reach a harness helper; the fault is an env var the row honours at its own call site', '',
      'rows:RD-DIRTY=NO-SIGNAL', 'harness-fault'),
