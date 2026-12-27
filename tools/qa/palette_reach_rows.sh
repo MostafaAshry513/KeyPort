@@ -27,6 +27,10 @@ printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\
 . "$HERE/lib/keycodes.inc.sh"     # K[] and keycode_of(): the one keycode map
 . "$HERE/lib/rows.inc.sh"         # resn(): the NO-SIGNAL emitter
 . "$HERE/lib/row_cells.inc.sh"    # res(): the shared writer
+. "$HERE/lib/dump.inc.sh"         # DUMP_REASON: res() abstains on a screen read that failed, and this is the lib that
+                                  # sets it. This script measures the command table and takes no dump, so the branch is
+                                  # never taken today - but a name a writer reads has to come from a lib the script
+                                  # adopts, or the abstain it inherits is an agreement with a lib that is not there.
 . "$HERE/lib/anr.inc.sh"          # anr_suppress(): the dialog that would otherwise cover every step
 . "$HERE/lib/provenance.inc.sh"   # stamp_provenance(): the ledger names its build
 CTRL=113; SHIFT=59
