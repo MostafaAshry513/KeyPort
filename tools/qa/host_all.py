@@ -630,6 +630,14 @@ CHECKS = [
     ('skippable steps are counted from the workflows', bash(
         'python3 tools/qa/skippable_steps_check.py --self-test\n'
         'python3 tools/qa/skippable_steps_check.py'), {}),
+    # A DUMP THAT FAILED IS NOT THE PREVIOUS SCREEN. `uiautomator dump` leaves /sdcard/u.xml in place when it fails, so a
+    # row script that runs the dump itself and reads the file back judges a screen that is not in front of it. This
+    # counts the four families that do it, gates the three that are defects - a shadow, a bare call where the lib is
+    # already sourced, and a bare call with no lib - and carries the fourth, the 57 files that define their own dump()
+    # with the old one-liner, as declared debt with a reason per file. The census count is printed and decides nothing.
+    ('a row that writes its own dump', bash(
+        'python3 tools/qa/dump_family_check.py --self-test\n'
+        'python3 tools/qa/dump_family_check.py'), {}),
     ('row population matches what the script declares', bash(
         'python3 tools/qa/row_population_check.py --self-test\n'
         'python3 tools/qa/row_population_check.py --list'), {}),
