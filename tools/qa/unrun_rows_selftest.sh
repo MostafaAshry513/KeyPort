@@ -60,8 +60,12 @@ run_flush() { # $1 = results path, $2 = script path -> writes to $1, stdout/stde
 ledger_rows() { # $1 = a results.md : prints its row count, or fails saying which file could not be read
   local f=$1 n
   [ -s "$f" ] || { echo "results.md was never written: $f is missing or empty, so a row count taken from it would be the silence of a file that was not there"; return 1; }
-  n=$(wc -l < "$f") || { echo "results.md could not be read: wc failed on $f"; return 1; }
-  [ "$n" -ge 2 ] || { echo "results.md holds $n line(s), fewer than the header every ledger carries, so it was not written by the flush"; return 1; }
+  # TABLE ROWS, NOT LINES. The flush now writes a `UNRUN <id>` machine line per unwritten id outside the table, so a
+  # line count would report the machine lines as rows - the same "table lines are not rows" mistake the arm summary made.
+  # `^|` NOT `^| `: the separator row is written both ways in this tree (`| --- | --- |` and `|---|`), and a pattern that
+  # needs the space counts the second spelling as a data row. Header + separator are the two lines subtracted.
+  n=$(grep -c '^|' "$f" 2>/dev/null || true); n=${n:-0}
+  [ "$n" -ge 2 ] || { echo "results.md holds $n table line(s), fewer than the header every ledger carries, so it was not written by the flush"; return 1; }
   printf '%d' $((n - 2))
 }
 

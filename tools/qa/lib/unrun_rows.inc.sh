@@ -42,6 +42,12 @@ unrun_rows_flush() {
   while IFS=$'\t' read -r id feat; do
     [ -n "$id" ] || continue
     precondition_row "$id" "${feat:-${fallback:-$id}}" "not run: $why"
+    # A MACHINE LINE PER UNRUN ID, BECAUSE A READER THAT MATCHES A SENTENCE IS READING PROSE. The arm summary used to
+    # look for "exited before this row ran" and the ledger that opened this item says "ended (exit 2) before this cell
+    # ran" - two sentences for one fact, so the summary counted zero on the very run that motivated it. The sentence
+    # stays for the person reading the cell; this line is the field they read. Outside the table on purpose, so a
+    # markdown renderer ignores it and a concatenated aggregate keeps it.
+    printf 'UNRUN %s\n' "$id" >> "$OUT/results.md"
     n=$((n + 1))
   done < <(python3 "$reader" --script "${UNRUN_SCRIPT:-$0}" --results "$OUT/results.md" 2>"$OUT/unrun-rows.err")
   rc=$?
