@@ -59,6 +59,48 @@ class CommentSyntaxTest {
         assertEquals("JSON has no comments", CommentSyntax.noComment("source.json"))
     }
 
+    /**
+     * THE EDGE THIS WALK FINDS IS THE PRODUCT TS OWN: CommentSyntaxTest pinned the scopes named here, and nothing asked
+     * the extension table what it can produce. Mapping a new extension to a grammar with neither a line prefix nor block
+     * delimiters made Ctrl+/ answer silence in it - the complaint this object was written for (HTML and CSS), in the one
+     * place no test looked. The list is explicit and checked from both sides, the way the diagnostics coverage test
+     * checks its checker-less scopes, so it cannot be used to hide a language that lost its comment.
+     */
+    @Test fun everyScopeTheExtensionTableCanProduceIsCommentableOrSaysWhyNot() {
+        val noComment = setOf("source.json")
+        val silent = Syntax.scopes().filter { CommentSyntax.linePrefix(it) == null && CommentSyntax.block(it) == null }
+        assertEquals(
+            "a scope with neither a line prefix nor block delimiters reaches Ctrl+/ as silence: add it to " +
+                "CommentSyntax, or name it below with the reason it has no comment",
+            emptyList<String>(),
+            silent - noComment,
+        )
+        // The other direction: an entry on the list that in fact HAS a comment is a stale excuse, not a language fact.
+        assertEquals(emptyList<String>(), noComment.filter { CommentSyntax.linePrefix(it) != null || CommentSyntax.block(it) != null })
+        // And the list must name scopes the editor can actually produce, or it is a place bugs go to hide.
+        assertEquals(emptySet<String>(), noComment - Syntax.scopes())
+        // The one scope left says why in its own words; the generic refusal would mean the table never knew the language.
+        for (scope in noComment) assertEquals("JSON has no comments", CommentSyntax.noComment(scope))
+        // The walk has to be over a populated table, or it passes by asking nothing.
+        assertTrue("the extension table produced ${Syntax.scopes().size} scopes", Syntax.scopes().size > 10)
+    }
+
+    /**
+     * A BLANK PREFIX OR DELIMITER COMMENTS NOTHING, and it would do it silently: "//" with the space lost still works,
+     * but "" or a pair whose two halves are equal produce text the language reads as code while the status line says the
+     * line was commented. Nothing else in the suite asks the table for a usable answer rather than merely a present one.
+     */
+    @Test fun everyPrefixAndDelimiterTheTableAnswersIsUsable() {
+        for (scope in Syntax.scopes()) {
+            CommentSyntax.linePrefix(scope)?.let { assertTrue("$scope has a blank line prefix", it.isNotBlank()) }
+            CommentSyntax.block(scope)?.let { (open, close) ->
+                assertTrue("$scope's block opener is blank", open.isNotBlank())
+                assertTrue("$scope's block closer is blank", close.isNotBlank())
+                assertTrue("$scope's block opener and closer are the same text: $open", open != close)
+            }
+        }
+    }
+
     @Test fun aLanguageWithNoCommentSaysSoInsteadOfDoingNothing() {
         // the chord returning false in silence is indistinguishable from a key that never reached the editor
         assertEquals("JSON has no comments", CommentSyntax.noComment("source.json"))
