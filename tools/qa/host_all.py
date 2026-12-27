@@ -929,6 +929,10 @@ CHECKS = [
     ('logcat tags', [PY, 'tools/qa/logcat_tags_check.py', '--ratchet', 'tools/qa/logcat_tags_ceiling.txt'], {}),
     ('logcat tags self-test', [PY, 'tools/qa/logcat_tags_check.py', '--self-test'], {}),
     ('download fixture selftest', bash('bash tools/qa/download_fixture_selftest.sh'), {}),
+    # L1'S CHROME FIGURE READ A FILE-TREE ROW. nb() matches text OR content-desc, so `nb L1$T 'fold.py'` returned the tree
+    # row at y 439..470 rather than the tab strip, and chrome came out 77% for a layout whose editor spans y 84..630. The
+    # strip is matched by its close button now, and an absent anchor abstains instead of reading as a chrome of zero.
+    ('landscape tabstrip selftest', bash('bash tools/qa/landscape_tabstrip_selftest.sh'), {}),
     # that fails, a restore that fails - and the other failure is a cleanup trap a script sets later, which replaces
     # whatever handler was installed before it. Both are cases here, and the status case is there because a handler that
     # changed the script's exit status would turn a stop into a verdict.
