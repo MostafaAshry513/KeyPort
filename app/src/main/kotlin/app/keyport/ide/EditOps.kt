@@ -289,6 +289,41 @@ object EditOps {
         ed.setSelectionRegion(a, 0, b, sorted.last().length)
     }
 
+    /**
+     * Edit: Strip ANSI Escape Codes - remove terminal colour/control sequences from the selection when one exists, or
+     * from the whole document otherwise. One batch edit and one undo; the selection is kept (shrunk by what was
+     * removed), and with no selection the caret stays at the same text position after the stripped prefix. Returns
+     * the number of sequences removed so the caller can say "nothing to strip" rather than change quietly.
+     */
+    fun stripAnsi(ed: CodeEditor): Int {
+        val t = ed.text
+        val c = ed.cursor
+        if (c.isSelected) {
+            val start = c.left
+            val raw = t.subSequence(start, c.right).toString()
+            val (out, n) = AnsiText.strip(raw)
+            if (n == 0) return 0
+            t.beginBatchEdit()
+            t.replace(start, c.right, out)
+            t.endBatchEdit()
+            // The cursor itself may have been moved by the replace; the selection's start is the offset captured before it.
+            val a = t.indexer.getCharPosition(start)
+            val b = t.indexer.getCharPosition(start + out.length)
+            ed.setSelectionRegion(a.line, a.column, b.line, b.column)
+            return n
+        }
+        val raw = t.toString()
+        val (out, n) = AnsiText.strip(raw)
+        if (n == 0) return 0
+        val (prefix, _) = AnsiText.strip(raw.substring(0, c.left))
+        t.beginBatchEdit()
+        t.replace(0, t.length, out)
+        t.endBatchEdit()
+        val p = t.indexer.getCharPosition(prefix.length)
+        ed.setSelectionRegion(p.line, p.column, p.line, p.column)
+        return n
+    }
+
     /** Reversed line order, nothing else changed: what "reverse these lines" means. */
     fun reverseBlock(lines: List<String>): List<String> = lines.reversed()
 
