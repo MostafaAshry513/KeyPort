@@ -136,4 +136,20 @@ class KeymapTest {
         for (k in listOf("ctrl+shift+p", "ctrl+tab", "ctrl+shift+tab", "ctrl+s", "ctrl+p", "ctrl+w", "ctrl+f", "ctrl+g", "ctrl+b"))
             assertTrue("no menu entry shows $k", k in shown)
     }
+
+    /**
+     * THE TOAST SAYS WHAT THE TABLE FOUND, NOT ONLY WHAT THE USER WROTE.
+     *
+     * findConflicts was fixed to report a global binding colliding with a scoped one, and the applied toast still
+     * asked `it.a.user || it.b.user` before naming anything - so the collision the fix was for stayed invisible in
+     * the one place a user reads it. Fixing a function and leaving its caller is fixing half. This pair is two
+     * shipped defaults, neither of them the user's, and the toast has to name it.
+     */
+    @Test fun theAppliedToastNamesADefaultCollision() {
+        val a = Binding(KeySeq.parse("ctrl+k")!!, "file.save")
+        val b = Binding(KeySeq.parse("ctrl+k")!!, "file.close")
+        assertEquals("conflict: ctrl+k and ctrl+k",
+            Keymap.firstConflictMessage(Keymap.findConflicts(listOf(a, b))))
+        assertNull("nothing to say when the table is clean", Keymap.firstConflictMessage(emptyList()))
+    }
 }

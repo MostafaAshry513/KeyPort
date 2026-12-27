@@ -226,14 +226,36 @@ object EditOps {
         val c2 = ed.cursor
         if (!c2.isSelected) return
         val sel = ed.text.substring(c2.left, c2.right)
-        val out = if (upper) sel.uppercase() else sel.lowercase()
-        if (out == sel) return
-        val (l1, c1, l2, cc2) = listOf(c2.leftLine, c2.leftColumn, c2.rightLine, c2.rightColumn)
-        ed.text.replace(l1, c1, l2, cc2, out)
-        val last = out.substringAfterLast('\n')
-        val endCol = if (l1 == l2) c1 + out.length else last.length
-        ed.setSelectionRegion(l1, c1, l2, endCol)
+        val out = recase(sel, upper) ?: return
+        val l1 = c2.leftLine; val c1 = c2.leftColumn; val l2 = c2.rightLine
+        ed.text.replace(l1, c1, l2, c2.rightColumn, out)
+        ed.setSelectionRegion(l1, c1, l2, recaseEndColumn(l1, c1, l2, out))
     }
+
+    /**
+     * THE TEXT A CASE TRANSFORM WOULD PRODUCE, or null when it would change nothing.
+     *
+     * The null is load-bearing: changeCase returns on it, so pressing Ctrl+Shift+U on text that is already uppercase
+     * writes nothing and opens no undo step. A user who presses it twice and then undoes once expects to be back where
+     * they started, not to have to undo twice.
+     *
+     * LOCALE-INVARIANT ON PURPOSE. Kotlin's uppercase()/lowercase() with no argument use Locale.ROOT, so an 'i'
+     * becomes 'I' on a Turkish phone as well. Passing Locale.getDefault() would make the same key produce different
+     * text on different devices, and the dotless-i case would turn a variable name into one that no longer matches
+     * itself. That is why this is a function with a test rather than an expression inside changeCase.
+     */
+    fun recase(sel: String, upper: Boolean): String? {
+        val out = if (upper) sel.uppercase() else sel.lowercase()
+        return if (out == sel) null else out
+    }
+
+    /**
+     * WHERE THE CARET LANDS AFTER A CASE TRANSFORM: past the text on one line, at the end of the last line across
+     * lines. A transform that spans lines cannot use c1 + out.length, because out then contains newlines and the
+     * caret would land past the end of the last line instead of at it.
+     */
+    fun recaseEndColumn(l1: Int, c1: Int, l2: Int, out: String): Int =
+        if (l1 == l2) c1 + out.length else out.substringAfterLast('\n').length
 
     /** Remove spaces and tabs at the end of every line. One undo step. */
     fun trimTrailing(ed: CodeEditor): Int {

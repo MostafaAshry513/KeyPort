@@ -607,6 +607,19 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
             return Keymap(list, issues)
         }
 
+        /**
+         * THE ONE CONFLICT THE APPLIED TOAST NAMES, out of whatever findConflicts found.
+         *
+         * This used to be `firstOrNull { it.a.user || it.b.user }` at the call site, which asked for a user binding on
+         * one side before saying anything. That filter hid exactly the collision findConflicts was fixed to report:
+         * two shipped defaults on one chord, neither of them the user's, one of them dead. A user who never opened
+         * keybindings.json would apply their file, read "Keybindings applied", and never hear that a key they press
+         * does nothing. Fixing the function and leaving the filter is fixing a function and not its caller, so the
+         * toast now says whatever the table found.
+         */
+        fun firstConflictMessage(conflicts: List<Conflict>): String? =
+            conflicts.firstOrNull()?.let { "conflict: ${it.a.seq} and ${it.b.seq}" }
+
         fun findConflicts(bs: List<Binding>): List<Conflict> {
             val out = ArrayList<Conflict>()
             for (i in bs.indices) for (j in i + 1 until bs.size) {

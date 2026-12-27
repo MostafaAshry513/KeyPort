@@ -995,7 +995,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val unknown = km.bindings.firstOrNull { it.user && it.command !in cmdIds && commands.none { c -> c.name.equals(it.command, true) } }
         val msg = km.issues.firstOrNull()?.let { "entry ${it.index + 1}: ${it.message}" }
             ?: unknown?.let { "unknown command ${it.command}" }
-            ?: km.conflicts.firstOrNull { it.a.user || it.b.user }?.let { "conflict: ${it.a.seq} and ${it.b.seq}" }
+            ?: Keymap.firstConflictMessage(km.conflicts)
         toast(if (msg == null) "Keybindings applied" else "Applied. $msg")
     }
 
