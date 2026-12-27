@@ -52,6 +52,10 @@ class KeymapDispatchTest {
         "/" -> listOf("KEYCODE_SLASH")
         "`" -> listOf("KEYCODE_GRAVE")
         "\\" -> listOf("KEYCODE_BACKSLASH")
+        // THE BRACKETS, because a chord can end in one: ctrl+alt+] is the select-enclosing-brackets chord, and this map
+        // had no entry for it, so the row read "no keycode known for ']'" and redded a binding that works.
+        "[" -> listOf("KEYCODE_LEFT_BRACKET")
+        "]" -> listOf("KEYCODE_RIGHT_BRACKET")
         "tab" -> listOf("KEYCODE_TAB")
         "up" -> listOf("KEYCODE_DPAD_UP")
         "down" -> listOf("KEYCODE_DPAD_DOWN")

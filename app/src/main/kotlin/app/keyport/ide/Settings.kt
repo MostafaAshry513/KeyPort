@@ -440,6 +440,9 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
             // running them against a document nobody is looking at - the same rule the buffer commands below follow.
             "edit.insertLineBelow", "edit.insertLineAbove", "edit.joinLines", "edit.duplicateSelection",
             "edit.trimTrailing", "go.bracket",
+            // COPY LINE UP AND SELECT-ENCLOSING-BRACKETS both act on the caret, and their branches already require the
+            // editor's focus: a pane has no caret to copy a line from or a block to select, so it keeps the chord.
+            "edit.duplicateUp", "go.encloseBrackets",
             // UNDO, CUT, COPY, PASTE AND SELECT-ALL ARE BUFFER COMMANDS. They act on a caret and a selection, and a pane
             // has neither, so running them from the panel or the tree would silently edit or overwrite a document the
             // user is not looking at. The pane keeps the chord; nothing happens, which is the honest outcome.
@@ -520,7 +523,24 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
             "ctrl+shift+3" to "view.gitPanel", "ctrl+shift+4" to "view.runPanel",
             "ctrl+shift+5" to "view.devicesPanel",
             "ctrl+shift+`" to "terminal.new", "ctrl+shift+w" to "terminal.close",
-            "shift+alt+f" to "lsp.format", "ctrl+shift+backslash" to "go.bracket"
+            "shift+alt+f" to "lsp.format", "ctrl+shift+backslash" to "go.bracket",
+            // THIRTEEN CHORDS THE PALETTE ALREADY ADVERTISED AND THIS TABLE DID NOT CARRY.
+            //
+            // Every one of them is printed beside its command in the palette, so a user has been told to press it; the
+            // table is what keybindings.json is layered over and what the device row presses, so a chord missing here
+            // is a chord that cannot be discovered from the keymap, cannot be removed and cannot be overridden. Five of
+            // the thirteen (Shift+Alt+Up, Ctrl+Shift+O, Ctrl+E, Shift+F5, Ctrl+Shift+H) already log which command they
+            // ran, so for them this table row is the whole fix; the other eight (Ctrl+Alt+W, Ctrl+Alt+S, F8, Alt+H,
+            // Alt+O, Ctrl+Alt+], Alt+E, Ctrl+Shift+R) run the right command in silence, and their branches now say so.
+            //
+            // NOT ONE OF THEM IS A NEW KEY. That is the point of the group: binding a second chord to a command that
+            // already answers one would have been the mistake this list exists to avoid.
+            "shift+alt+up" to "edit.duplicateUp", "ctrl+shift+o" to "file.openFolder",
+            "ctrl+e" to "palette.recent", "shift+f5" to "run.rerun",
+            "ctrl+shift+h" to "search.replaceInFiles",
+            "ctrl+alt+w" to "file.closeOthers", "ctrl+alt+s" to "file.saveAll",
+            "f8" to "terminal.errors", "alt+h" to "lsp.hover", "alt+o" to "go.outline",
+            "ctrl+alt+]" to "go.encloseBrackets", "alt+e" to "remote.tree", "ctrl+shift+r" to "remote.browse"
         ).map { (k, c) -> Binding(KeySeq.parse(k)!!, c) }
             // Alt+D is the diff view only where the editor has focus: in the terminal Alt+D is readline kill-word,
             // and it has to reach the shell instead of opening a pane over it.

@@ -14,3 +14,4 @@ plus         # call sites pass the literal '+' and keycode_of answers it as its 
 q            # not pressed by any row today
 u            # not pressed by any row today
 \            # the app's own chord string for KEYCODE_BACKSLASH is one backslash; the row reads it from the generated table, so no call site spells it as a word
+]            # the app's own chord string for KEYCODE_RIGHT_BRACKET is one bracket; the row reads it from the generated table, so no call site spells it as a word

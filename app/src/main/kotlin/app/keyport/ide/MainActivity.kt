@@ -3062,7 +3062,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             // table binds to debug.start fell into the plain-F5 branch: a user pressing Ctrl+F5 to debug a script ran it
             // un-debugged in the shell, and nothing said so. The three arms are the three Cmds' own lambdas.
             KeyEvent.KEYCODE_F5 -> { keyRan(if (event.isCtrlPressed) "debug.start" else if (event.isShiftPressed) "run.rerun" else "run.start"); if (event.isCtrlPressed) debugCurrentFile() else if (event.isShiftPressed) rerunLast() else runCurrentFile(); return true }
-            KeyEvent.KEYCODE_F8 -> { showTerminalErrors(); return true }
+            KeyEvent.KEYCODE_F8 -> { keyRan("terminal.errors"); showTerminalErrors(); return true }
             KeyEvent.KEYCODE_F2 -> { keyRan("lsp.rename"); lspRename(); return true }
             // F9 IS debug.toggleBreakpoint, AND KEYCODE_F9 APPEARED IN NO FILE AT ALL - not this one, not DebugKeys, not the
             // editor. A bound, documented chord with no handler anywhere: the breakpoint the user set was never set.
@@ -3229,7 +3229,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     KeyEvent.KEYCODE_V -> if (shift && focus == Focus.EDITOR) { keyRan("markdown.preview"); showPreview(); return true }
                     KeyEvent.KEYCODE_M -> if (shift) { keyRan("palette.problems"); openPalette(PalMode.PROBLEMS); return true }
                     KeyEvent.KEYCODE_G -> if (shift) { keyRan("git.status"); openPalette(PalMode.GIT); return true } else { keyRan("goto.line"); gotoText = ""; focus = Focus.GOTO; return true }
-                    KeyEvent.KEYCODE_R -> if (shift && focus == Focus.EDITOR) { openPalette(PalMode.REMOTE); return true }
+                    KeyEvent.KEYCODE_R -> if (shift && focus == Focus.EDITOR) { keyRan("remote.browse"); openPalette(PalMode.REMOTE); return true }
                     KeyEvent.KEYCODE_F -> { keyRan(if (shift) "search.project" else "find.open"); if (shift) openPalette(PalMode.SEARCH) else openFind(false); return true }
                     KeyEvent.KEYCODE_COMMA -> if (focus == Focus.EDITOR) { keyRan("settings.open"); openSettings(); return true }
                     KeyEvent.KEYCODE_PERIOD -> if (focus == Focus.EDITOR) { keyRan("lsp.quickfix"); lspQuickFix(); return true }
@@ -3279,11 +3279,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             if (alt && !ctrl && focus == Focus.EDITOR) {
                 when (event.keyCode) {
                     KeyEvent.KEYCODE_Z -> { keyRan("view.toggleWrap"); toggleWrap(); return true }
-                    KeyEvent.KEYCODE_O -> { outline(); return true }
+                    KeyEvent.KEYCODE_O -> { keyRan("go.outline"); outline(); return true }
                     KeyEvent.KEYCODE_F -> if (shift) { keyRan("lsp.format"); lspFormat(); return true }
-                    KeyEvent.KEYCODE_H -> { hoverAtCursor(); return true }
+                    KeyEvent.KEYCODE_H -> { keyRan("lsp.hover"); hoverAtCursor(); return true }
                     KeyEvent.KEYCODE_P -> { openPalette(PalMode.RFILES); return true }
-                    KeyEvent.KEYCODE_E -> { toggleRemoteTree(); return true }
+                    KeyEvent.KEYCODE_E -> { keyRan("remote.tree"); toggleRemoteTree(); return true }
                     KeyEvent.KEYCODE_D -> { keyRan(if (shift) "edit.duplicateSelection" else "git.diff"); if (shift) editOp { EditOps.duplicateSelection(it) } else openDiffView(); return true }
                     // TRIM TRAILING WHITESPACE IS A WHOLE-FILE EDIT AND IT IS NOT ON THE SORT/CASE ROW. Those three
                     // change the meaning of the text a user is reading; this one removes characters that are invisible
@@ -3296,9 +3296,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 }
             }
             if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_T) { cycleTheme(); return true }
-            if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_S) { saveAll(); return true }
-            if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_W) { closeTabs(true); return true }
-            if (ctrl && alt && !shift && event.repeatCount == 0 && event.keyCode == KeyEvent.KEYCODE_RIGHT_BRACKET && focus == Focus.EDITOR) { selectEnclosingBrackets(); return true }
+            if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_S) { keyRan("file.saveAll"); saveAll(); return true }
+            if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_W) { keyRan("file.closeOthers"); closeTabs(true); return true }
+            if (ctrl && alt && !shift && event.repeatCount == 0 && event.keyCode == KeyEvent.KEYCODE_RIGHT_BRACKET && focus == Focus.EDITOR) { keyRan("go.encloseBrackets"); selectEnclosingBrackets(); return true }
             if (alt && !ctrl && event.keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9) {
                 val idx = event.keyCode - KeyEvent.KEYCODE_1
                 if (idx < docs.size) { active = idx }
@@ -3314,7 +3314,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 when (event.keyCode) {
                     KeyEvent.KEYCODE_G -> { openPalette(PalMode.RGREP); return true }
                     KeyEvent.KEYCODE_P -> { openPalette(PalMode.RFILES); return true }
-                    KeyEvent.KEYCODE_E -> { toggleRemoteTree(); return true }
+                    KeyEvent.KEYCODE_E -> { keyRan("remote.tree"); toggleRemoteTree(); return true }
                 }
             }
             // A GLOBAL CHORD IS ANSWERED WHEREVER THE FOCUS IS, AND AN EDITOR CHORD IS NOT.

@@ -63,6 +63,11 @@ keycode_of() { # final key of a chord -> the keyevent code, or nothing
     # name for that key except the one the app prints: [bsl] is in K, `backslash` is in K, and `\` was in neither. A
     # chord this map cannot send is a refusal, and it would have refused the whole leg for two bindings that work.
     '\') printf '73' ;;   # KEYCODE_BACKSLASH
+    # THE KEY A CHORD ENDS WITH WHEN IT IS SPELLED THE WAY THE APP SPELLS IT. KeyChord.toString() prints the right
+    # bracket as `]`, so the select-enclosing-brackets chord reaches the table - and this row - as `ctrl+alt+]`. The map
+    # answered `rb` and `rbracket` and not the character the table prints, and a chord this map cannot send is a
+    # refusal: it would have refused the whole leg for a binding that works.
+    ']') printf '72' ;;   # KEYCODE_RIGHT_BRACKET
     '+') printf '81' ;;
     '-') printf '69' ;;
     ',') printf '55' ;;
