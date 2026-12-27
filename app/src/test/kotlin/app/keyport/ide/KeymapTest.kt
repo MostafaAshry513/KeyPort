@@ -6,12 +6,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class KeymapTest {
-    private fun handledIds(): Set<String> {
-        val src = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
-        val start = src.indexOf("private val cmdIds")
-        val end = src.indexOf("private fun reloadKeymap")
-        assertTrue("cmdIds block found", start > 0 && end > start)
-        return Regex("\"([a-z]+\\.[A-Za-z]+)\" to ").findAll(src.substring(start, end)).map { it.groupValues[1] }.toSet()
+    companion object {
+        /**
+         * THE COMMAND IDS THE APP ACTUALLY DISPATCHES, read from the one place they are mapped to lambdas.
+         *
+         * In the companion because two tests need the same list: this one asks whether every default binding has a
+         * handler, and KeymapDispatchTest asks whether a keyRan() witness names a command that exists. A second copy of
+         * this reader would be a second answer to "what is a command id", which is the drift the test below was
+         * written for in the first place.
+         */
+        fun handledIds(): Set<String> {
+            val src = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+            val start = src.indexOf("private val cmdIds")
+            val end = src.indexOf("private fun reloadKeymap")
+            assertTrue("cmdIds block found", start > 0 && end > start)
+            return Regex("\"([a-z]+\\.[A-Za-z]+)\" to ").findAll(src.substring(start, end)).map { it.groupValues[1] }.toSet()
+        }
     }
 
     @Test fun everyDefaultBindingHasAHandler() {
