@@ -538,6 +538,26 @@ class SnippetSession(stops: List<TabStop>) {
      * one are shifted by the length change here, so the Tab that follows still selects the right text - a swap that left
      * them where they were would make every later placeholder select its neighbour.
      */
+    /**
+     * The mirrors of the stop the caret is on, filled with [shown] - the text the buffer holds for that stop.
+     *
+     * `TabRange.mirrors` has been computed on every range() call and read by nobody, so a snippet that repeats a
+     * placeholder (\`${1:name} = ${1:name}\`) left the second copy as the default however the first was edited. The
+     * swaps come back HIGHEST OFFSET FIRST so a caller can apply them in order without moving the ones it has not
+     * reached, and each one is applied to this session's own ranges as it is handed out.
+     */
+    fun mirrorSwaps(shown: String): List<ChoiceSwap> {
+        val r = current() ?: return emptyList()
+        val out = ArrayList<ChoiceSwap>()
+        for (m in r.mirrors.sortedByDescending { it.first }) {
+            val len = m.last - m.first + 1
+            if (shown.length == len) continue          // already what the buffer holds
+            onEdit(m.first, len, shown.length)
+            out.add(ChoiceSwap(m.first, m.first + shown.length, shown))
+        }
+        return out
+    }
+
     fun cycleChoice(shown: String, dir: Int = 1): ChoiceSwap? {
         val r = current() ?: return null
         if (r.choices.isEmpty()) return null

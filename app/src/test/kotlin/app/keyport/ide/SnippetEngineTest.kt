@@ -35,6 +35,29 @@ class SnippetEngineTest {
         assertNull("def is not a kotlin prefix", SnippetEngine.expandAll("def", 3, "kotlin"))
     }
 
+    // ---- a repeated placeholder follows the first one ----
+    // `${1:name} = ${1:name}` inserted both copies as "name", and TabRange.mirrors - which the session has computed all
+    // along - was read by nothing, so typing over the first copy left the second one stale.
+    @Test fun aRepeatedPlaceholderFollowsTheFirst() {
+        val e = SnippetEngine.expand("\${1:name} = \${1:name}")!!
+        val sess = SnippetSession(e.tabStops)
+        val first = sess.next()!!
+        assertEquals("the second copy is the mirror of the first", listOf(7..11), first.mirrors)
+        val swaps = sess.mirrorSwaps("x")
+        assertEquals("one mirror to rewrite", 1, swaps.size)
+        assertEquals("over the second copy", 7, swaps[0].start)
+        assertEquals("with what the first one holds", "x", swaps[0].text)
+        assertTrue("the mirror is handed back before anything is applied, highest offset first",
+            sess.mirrorSwaps("x").isEmpty())
+        // SABOTAGE=1 ASSERTS THE PRE-FIX READING, and must fail: mirrors were computed and never used, so nothing was
+        // ever handed back to rewrite.
+        if (System.getenv("SABOTAGE") == "1") {
+            val sab = SnippetSession(SnippetEngine.expand("\${1:name} = \${1:name}")!!.tabStops)
+            sab.next()
+            assertTrue("SABOTAGE: no mirror was ever rewritten", sab.mirrorSwaps("x").isEmpty())
+        }
+    }
+
     // ---- a choice placeholder cycles on Tab instead of forcing a retype ----
     // `${1|a,b,c|}` inserted "a" and stopped there: the choices were parsed and carried on the stop, and nothing ever
     // moved off the first one, so the only way to reach "b" was to select the placeholder and type it.

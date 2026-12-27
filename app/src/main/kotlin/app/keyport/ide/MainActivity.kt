@@ -6619,6 +6619,28 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     }
                 }
             }
+            // A REPEATED PLACEHOLDER FOLLOWS THE FIRST ONE. `${1:name} = ${1:name}` inserted both copies as the default
+            // and the session's mirror ranges were read by nobody, so whatever was typed over the first copy left the
+            // second stale. The mirrors are rewritten from the stop being left, highest offset first so the edits below
+            // do not move each other.
+            val mcur = sess.current()
+            if (mcur != null && mcur.mirrors.isNotEmpty()) {
+                val dc = doc.content
+                if (mcur.end <= dc.length) {
+                    val swaps = sess.mirrorSwaps(dc.subSequence(mcur.start, mcur.end).toString())
+                    if (swaps.isNotEmpty()) {
+                        val tm = ed.text
+                        applyingSnippet = true
+                        try {
+                            for (sw in swaps) {
+                                val am = tm.indexer.getCharPosition(sw.start)
+                                val bm = tm.indexer.getCharPosition(sw.end)
+                                tm.replace(am.line, am.column, bm.line, bm.column, sw.text)
+                            }
+                        } finally { applyingSnippet = false }
+                    }
+                }
+            }
             val r = if (back) sess.prev() else sess.next()
             if (r == null) { snippetSession = null; return false }
             selectRange(r.start, r.end)
