@@ -922,6 +922,12 @@ CHECKS = [
     # script at all - the zero from a failed read it caught in itself the first time it ran from the repo root.
     ('device reach', [PY, 'tools/qa/device_reach_check.py'], {}),
     ('device reach self-test', [PY, 'tools/qa/device_reach_check.py', '--self-test'], {}),
+    # A LOGCAT READ THAT WRITES ITS OWN TAG SET CANNOT SEE A TAG IT DOES NOT NAME. lib/logcount.inc.sh:18 already names
+    # KeyPort, KpPerf, KeyPortLsp and AndroidRuntime; seventeen reads write their own list instead, and a row asking for
+    # KpPerf evidence reads a buffer that never carried it. Ratchet, because a read is not wrong - it is narrower than
+    # the one source of truth. A script that reads the variable is green by construction, not by a list.
+    ('logcat tags', [PY, 'tools/qa/logcat_tags_check.py', '--ratchet', 'tools/qa/logcat_tags_ceiling.txt'], {}),
+    ('logcat tags self-test', [PY, 'tools/qa/logcat_tags_check.py', '--self-test'], {}),
     # that fails, a restore that fails - and the other failure is a cleanup trap a script sets later, which replaces
     # whatever handler was installed before it. Both are cases here, and the status case is there because a handler that
     # changed the script's exit status would turn a stop into a verdict.
