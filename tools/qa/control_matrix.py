@@ -523,14 +523,13 @@ ENTRIES = [
      'the mutation removes the f9 binding from the keymap, so no breakpoint is set and pdb runs to the end: DBG1 reds '
      'through the same control mode. The expected rows are the same as the pdb-route-off leg and the mechanisms are not: '
      'one is a keybinding missing from Settings.kt, the other is the pdb route returning null, and a leg that named one '
+     'mechanism for both would leave the other unproven', '', 'rows:DBG1=FAIL,DBG1-CONTROL=PASS'),
+    ('debug_rows.sh', '', '', '', '', 'rows:DBG1=PASS'),
     # THE SYNC-FAILURE PAIR. LSP-BEHIND-SYNC reads the bar's sentence when a sync threw and no push followed, and that
     # state is produced by lsp-sync-throws.patch - so on a clean build the row can only abstain, and the clean half must
     # say exactly that. Both halves because the harness refuses either alone.
     ('problems_rows.sh', 'tools/qa/mutations/lsp-sync-throws.patch', '', '', '', 'fixture:LSP-BEHIND-SYNC=PASS'),
     ('problems_rows.sh', '', '', '', '', 'rows:LSP-BEHIND-SYNC=NO-SIGNAL'),
-
-     'mechanism for both would leave the other unproven', '', 'rows:DBG1=FAIL,DBG1-CONTROL=PASS'),
-    ('debug_rows.sh', '', '', '', '', 'rows:DBG1=PASS'),
 
     # A HARNESS FAULT, WHICH NO APP PATCH CAN REACH. The row it guards is subfolder_restart_dirty.sh's read of
     # lib/list_row_index.py: a helper that could not read the dump wrote an empty file, the four counts below it read 0,
