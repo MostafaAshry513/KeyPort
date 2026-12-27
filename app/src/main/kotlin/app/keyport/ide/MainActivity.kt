@@ -572,6 +572,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Go: Go to Line", "Ctrl+G") { gotoText = ""; focus = Focus.GOTO },
         Cmd("File: Copy Path", "") { copyDocPath(false) },
         Cmd("File: Copy Relative Path", "") { copyDocPath(true) },
+        Cmd("File: Copy Line Reference", "") { copyLineRef() },
         Cmd("Remote: Browse Server Files (SFTP)", "Ctrl+Shift+R") { openPalette(PalMode.REMOTE) },
         Cmd("Remote: Quick Open File", "Alt+P") { openPalette(PalMode.RFILES) },
         Cmd("Remote: Search in Files (grep)", "Alt+G") { openPalette(PalMode.RGREP) },
@@ -778,6 +779,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "find.open" to { openFind(false) }, "find.replace" to { openFind(true) },
         "search.project" to { openPalette(PalMode.SEARCH) }, "run.start" to { runCurrentFile() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "problems.next" to { problemStep(true) }, "problems.prev" to { problemStep(false) }, "symbols.project" to { openPalette(PalMode.SYMBOLS) }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO },
         "file.copyPath" to { copyDocPath(false) }, "file.copyRelativePath" to { copyDocPath(true) },
+        "file.copyLineRef" to { copyLineRef() },
         "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
         "edit.cut" to { cutLineOrSelection() }, "edit.copy" to { copyLineOrSelection() },
         "edit.copyLine" to { copyLineOrSelection() }, "edit.cutLine" to { cutLineOrSelection() },
@@ -4696,6 +4698,20 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             t.endBatchEdit()
         }
         say("edit.cut", "Cut line ${line + 1}")
+    }
+
+    /**
+     * File: Copy Line Reference - `path:line:col` for the caret, the shape a message, a compiler and a `file:line` link all use.
+     *
+     * The column is the caret's, not the selection's start, so a reader who selected a word and then asked for the reference gets the
+     * place they are looking at. It says what it copied, because a clipboard write is otherwise invisible.
+     */
+    private fun copyLineRef() {
+        val doc = docs.getOrNull(active) ?: run { say("file.copyLineRef", "No file is open"); return }
+        val ed = editor ?: run { say("file.copyLineRef", "No editor to read a position from"); return }
+        val ref = DocPath.lineRef(doc.uri?.toString(), doc.name, ed.cursor.leftLine, ed.cursor.leftColumn)
+        setClipboard(ref)
+        say("file.copyLineRef", "Copied $ref")
     }
 
     private fun copyDocPath(relative: Boolean) {

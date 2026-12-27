@@ -17,6 +17,16 @@ object DocPath {
     fun full(uri: String?, name: String): String = SharedStorage.pathOf(uri) ?: name
 
     /**
+     * The position a reader pastes into a message: `path:line:col`, the shape every compiler, grep and `file:line` link uses.
+     *
+     * THE NUMBERS ARE 1-BASED HERE because every tool that prints them is: the editor counts lines and columns from zero, and a
+     * reference that mixed the two would point one line up and one column left - the kind of near miss a reader only notices after
+     * sending it. The path is [full], so a file with no device path still produces the name it was given rather than nothing.
+     */
+    fun lineRef(uri: String?, name: String, line: Int, column: Int): String =
+        full(uri, name) + ":" + (line + 1) + ":" + (column + 1)
+
+    /**
      * The file's path relative to [root], the open folder, or null when it is not inside it.
      *
      * NULL IS THE ANSWER FOR THREE DIFFERENT REASONS and the caller says which: no folder is open, the file has no device

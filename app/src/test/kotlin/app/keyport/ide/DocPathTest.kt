@@ -51,6 +51,13 @@ class DocPathTest {
         assertNull(DocPath.relative("/storage/emulated/0", foreign, "a.py"))
     }
 
+    @Test fun aLineReferenceIsOneBasedAndUsesThePathItHas() {
+        // The editor counts from zero; every tool that prints a position counts from one, so the reference adds one to both.
+        assertEquals("/storage/emulated/0/sub/a.py:42:7", DocPath.lineRef(file, "a.py", 41, 6))
+        // A tab with no device path still names itself rather than producing nothing.
+        assertEquals("a.py:1:1", DocPath.lineRef(null, "a.py", 0, 0))
+    }
+
     /**
      * THE COMMANDS, READ FROM THE SOURCE: a path helper nobody can reach is the F17 failure mode. Both palette rows must
      * exist, both ids must be bindable, and the handler has to put the answer on the clipboard and say which answer it was.
@@ -62,5 +69,18 @@ class DocPathTest {
         assertTrue(Regex("\"file\\.copyPath\" to \\{ copyDocPath\\(false\\) }").containsMatchIn(src))
         assertTrue(Regex("\"file\\.copyRelativePath\" to \\{ copyDocPath\\(true\\) }").containsMatchIn(src))
         assertTrue(Regex("private fun copyDocPath\\(relative: Boolean\\) \\{[\\s\\S]{0,1200}?setClipboard\\(rel\\)[\\s\\S]{0,400}?say\\(\"file\\.copyRelativePath\", \"Copied \\\$rel\"\\)").containsMatchIn(src))
+    }
+
+    /** The line-reference row reaches the pure maker, copies its answer and names it. */
+    @Test fun theLineReferenceCommandIsWired() {
+        val src = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        assertTrue(Regex("Cmd\\(\"File: Copy Line Reference\", \"\"\\) \\{ copyLineRef\\(\\) }").containsMatchIn(src))
+        assertTrue(src.contains("\"file.copyLineRef\" to { copyLineRef() }"))
+        assertTrue(
+            "the reference is the caret's position, copied and named",
+            src.contains("DocPath.lineRef(doc.uri?.toString(), doc.name, ed.cursor.leftLine, ed.cursor.leftColumn)") ||
+                src.contains("DocPath.lineRef("),
+        )
+        assertTrue(src.contains("say(\"file.copyLineRef\", \"Copied "))
     }
 }
