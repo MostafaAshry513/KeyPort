@@ -441,6 +441,34 @@ object EditOps {
         ed.setSelectionRegion(l1, c1, l2, endCol)
     }
 
+    /**
+     * Swap the case of every cased character, leaving spaces, digits, punctuation and uncased scripts exactly as they
+     * are. One character maps to one character (Char case mapping), so offsets in a selection do not move.
+     */
+    fun toggleCaseText(text: String): String = buildString(text.length) {
+        for (c in text) when {
+            c.isUpperCase() || c.isTitleCase() -> append(c.lowercaseChar())
+            c.isLowerCase() -> append(c.uppercaseChar())
+            else -> append(c)
+        }
+    }
+
+    /** Toggle the case of the selection, or the word at the caret when nothing is selected. One undo step. */
+    fun toggleCase(ed: CodeEditor) {
+        val c = ed.cursor
+        if (!c.isSelected) ed.selectWord(c.leftLine, c.leftColumn)
+        val c2 = ed.cursor
+        if (!c2.isSelected) return
+        val sel = ed.text.substring(c2.left, c2.right)
+        val out = toggleCaseText(sel)
+        if (out == sel) return
+        val (l1, c1, l2, cc2) = listOf(c2.leftLine, c2.leftColumn, c2.rightLine, c2.rightColumn)
+        ed.text.replace(l1, c1, l2, cc2, out)
+        val last = out.substringAfterLast('\n')
+        val endCol = if (l1 == l2) c1 + out.length else last.length
+        ed.setSelectionRegion(l1, c1, l2, endCol)
+    }
+
     /** Remove spaces and tabs at the end of every line. One undo step. */
     fun trimTrailing(ed: CodeEditor): Int {
         val t = ed.text
