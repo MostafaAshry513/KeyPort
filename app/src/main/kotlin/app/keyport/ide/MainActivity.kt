@@ -2406,9 +2406,22 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.setWordwrap(wrap, true, true)
         ed.typefaceText = Fonts.mono(this@MainActivity)
         ed.colorScheme = Syntax.colorScheme()
-        ed.onExtrasChanged = { if (ed === editor) cursorText = statusText(ed) }
+        // THE STATUS LINE FOLLOWS THE PANE THE USER ACTED ON. In a split, an Alt+Click in the unfocused pane places a caret
+        // that edits - both of its carets take the next character - while the status line still describes the other pane
+        // (report 2026-12-27-524622f7 FAIL 6: status 'Ln 1, Col 1' before and after, leftExtras=1). The pane asks for focus
+        // on the touch's own DOWN (KpEditor.onTouchEvent), so by the time its extras change it is the focused pane; adopt it
+        // as the pane the status line describes instead of dropping the change on the `ed === editor` guard.
+        ed.onExtrasChanged = {
+            if (ed !== editor && ed.hasFocus()) focusRight = ed === ed2
+            if (ed === editor) cursorText = statusText(ed)
+        }
         // Alt+Click that could not place or remove a caret says why on the status line instead of changing nothing quietly.
-        ed.onCaretRefused = { msg -> if (ed === editor) say("edit.altClick", msg) }
+        // The refusal follows the same rule: a refusal in the other pane is the pane the user just touched, so it speaks
+        // for that pane rather than saying nothing at all.
+        ed.onCaretRefused = { msg ->
+            if (ed !== editor && ed.hasFocus()) focusRight = ed === ed2
+            if (ed === editor) say("edit.altClick", msg)
+        }
         // THE POPUP'S SNIPPETS JOIN THE SAME SESSION AS THE TAB TRIGGER. The item selected the first stop already, so the
         // session is advanced past it - exactly what snippetTab does after its own insert - and the next Tab reaches the
         // second placeholder. One mechanism, two ways in: a snippet typed and Tabbed, and a snippet picked from Ctrl+Space.
