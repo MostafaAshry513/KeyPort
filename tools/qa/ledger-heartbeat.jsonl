@@ -18,3 +18,4 @@
 {"days": "2", "event": "start", "run": "52084864440", "sha": "9eb4631d31d6077685bb4148d39949dac9d6ac6c", "ts": "2026-12-27T08:59:59Z"}
 {"event": "phase", "outcome": "success", "phase": "collect", "run": "52084864440", "ts": "2026-12-27T09:09:40Z"}
 {"event": "phase", "outcome": "failure", "phase": "guard", "run": "52084864440", "ts": "2026-12-27T09:10:19Z"}
+{"event": "end", "outcome": "failure", "phases": "collect,guard", "records": "1161", "run": "52084864440", "ts": "2026-12-27T09:10:48Z"}
