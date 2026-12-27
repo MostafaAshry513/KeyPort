@@ -1,6 +1,7 @@
 package app.keyport.ide
 
 import io.github.rosemoe.sora.widget.CodeEditor
+import java.math.BigDecimal
 
 /** VS Code style line commands, all keyboard driven. Each edit is one undo step. */
 object EditOps {
@@ -237,6 +238,55 @@ object EditOps {
             compareBy<Pair<String, String>> { it.second }.thenBy { it.first }
         }
         return keyed.sortedWith(order).map { it.first }
+    }
+
+    private val NUMERIC_LINE = Regex("^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)$")
+
+    /** The decimal value of a line that is ONLY a number (surrounding spaces allowed), or null for anything else. */
+    private fun numericValue(line: String): BigDecimal? {
+        val t = line.trim()
+        if (!NUMERIC_LINE.matches(t)) return null
+        return runCatching { BigDecimal(t) }.getOrNull()
+    }
+
+    /**
+     * Numeric-aware line sort: lines that are only a decimal number are ordered by VALUE (BigDecimal, so 10 after 2
+     * and long integers compare exactly), and they come before the lines that are not numbers; those keep the Sort
+     * Lines case-insensitive text order (exact text breaks a tie), reversed when [desc]. Every key is computed once.
+     */
+    fun sortBlockNumeric(lines: List<String>, desc: Boolean): List<String> {
+        val keyed = lines.map { Triple(it, numericValue(it), it.lowercase()) }
+        val numbers = keyed.filter { it.second != null }.sortedWith(
+            (if (desc) compareByDescending<Triple<String, BigDecimal?, String>> { it.second!! }.thenByDescending { it.first }
+             else compareBy<Triple<String, BigDecimal?, String>> { it.second!! }.thenBy { it.first }),
+        )
+        val words = keyed.filter { it.second == null }.sortedWith(
+            (if (desc) compareByDescending<Triple<String, BigDecimal?, String>> { it.third }.thenByDescending { it.first }
+             else compareBy<Triple<String, BigDecimal?, String>> { it.third }.thenBy { it.first }),
+        )
+        return (numbers + words).map { it.first }
+    }
+
+    /**
+     * Sort the selected lines numerically, or the whole document when nothing is selected (the Sort Lines scope rule;
+     * a final newline's empty last line is not a line to sort). One batch edit, the block is selected afterwards, and
+     * an order already correct is left alone.
+     */
+    fun sortLinesNumeric(ed: CodeEditor, desc: Boolean) {
+        val t = ed.text
+        var (a, b) = ed.range()
+        if (!ed.cursor.isSelected) {
+            a = 0; b = t.lineCount - 1
+            if (b > a && t.getLineString(b).isEmpty()) b--
+        }
+        if (b <= a) return
+        val lines = (a..b).map { t.getLineString(it) }
+        val sorted = sortBlockNumeric(lines, desc)
+        if (sorted == lines) return
+        t.beginBatchEdit()
+        t.replace(a, 0, b, ed.len(b), sorted.joinToString("\n"))
+        t.endBatchEdit()
+        ed.setSelectionRegion(a, 0, b, sorted.last().length)
     }
 
     /** Reversed line order, nothing else changed: what "reverse these lines" means. */
