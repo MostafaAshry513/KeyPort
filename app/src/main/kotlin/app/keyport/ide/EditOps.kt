@@ -239,6 +239,31 @@ object EditOps {
         return keyed.sortedWith(order).map { it.first }
     }
 
+    /** Reversed line order, nothing else changed: what "reverse these lines" means. */
+    fun reverseBlock(lines: List<String>): List<String> = lines.reversed()
+
+    /**
+     * Reverse the selected lines, or the whole document when nothing is selected (the Sort Lines scope rule; a final
+     * newline's empty last line is not a line to move). One batch edit and the block stays selected afterwards, so a
+     * second run returns the original order. A single line (or a block that reads the same reversed) is left alone.
+     */
+    fun reverseLines(ed: CodeEditor) {
+        val t = ed.text
+        var (a, b) = ed.range()
+        if (!ed.cursor.isSelected) {
+            a = 0; b = t.lineCount - 1
+            if (b > a && t.getLineString(b).isEmpty()) b--
+        }
+        if (b <= a) return
+        val lines = (a..b).map { t.getLineString(it) }
+        val reversed = reverseBlock(lines)
+        if (reversed == lines) return
+        t.beginBatchEdit()
+        t.replace(a, 0, b, ed.len(b), reversed.joinToString("\n"))
+        t.endBatchEdit()
+        ed.setSelectionRegion(a, 0, b, reversed.last().length)
+    }
+
     /**
      * Remove duplicate lines, keeping the first occurrence of each and the order the lines came in.
      *
