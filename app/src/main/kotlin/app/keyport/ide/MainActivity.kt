@@ -433,6 +433,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      *  outlives the document it came from; a key that stepped the caret by it would jump in a file it says
      *  nothing about. */
     private var problemsDoc: Doc? = null
+    /** The problems that may be drawn for [doc]: the list is about the document it came from, or there is nothing to say. */
+    private fun problemsFor(doc: Doc?): List<Diag> = ProblemCount.forDoc(problems, problemsDoc, doc)
     private val git by lazy { GitRemote { remoteFs.exec(it) } }
     private var hoverText by mutableStateOf("")
     private var sigText by mutableStateOf("")
@@ -2124,10 +2126,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                             if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) { if (oneRow) {
                                 // One chrome row in short landscape: menu groups on the left, file tabs fill the rest.
                                 // Menus, tabs, tab close buttons and every on-screen exit stay; only the second row goes.
-                                MenuBar(LspFreshness.label(problems.size, lspBehind).ifEmpty { null }, if (showTerm && !band) null else ({ TabBar() }))
+                                MenuBar(LspFreshness.label(problemsFor(docs.getOrNull(active)).size, lspBehind).ifEmpty { null }, if (showTerm && !band) null else ({ TabBar() }))
                                 androidx.compose.runtime.SideEffect { tabBarBottom = 0 }
                             } else {
-                                MenuBar(if (squeezed) docs.getOrNull(active)?.let { d -> (if (d.isWelcome && (d.dirty || d.content.isNotEmpty())) "untitled.txt" else d.name) + (if (d.dirty) " \u25CF" else "") + (if (problems.isNotEmpty() || lspBehind) "  " + LspFreshness.label(problems.size, lspBehind) else "") } else null)
+                                MenuBar(if (squeezed) docs.getOrNull(active)?.let { d -> val probs = problemsFor(d); (if (d.isWelcome && (d.dirty || d.content.isNotEmpty())) "untitled.txt" else d.name) + (if (d.dirty) " \u25CF" else "") + (if (probs.isNotEmpty() || lspBehind) "  " + LspFreshness.label(probs.size, lspBehind) else "") } else null)
                                 if (!(showTerm && shortH && !band) && !squeezed) Box(Modifier.onGloballyPositioned { tabBarBottom = it.positionInRoot().y.toInt() + it.size.height }) { TabBar() } else androidx.compose.runtime.SideEffect { tabBarBottom = 0 }
                             } }
                             val doc = docs.getOrNull(active)
@@ -2282,13 +2284,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                             // A BAND KEEPS THE STATUS LINE, because the editor is the primary pane and a debugging
                             // session with no status line is worse than no terminal band.
                             if (!showTerm || band) Text(
-                                text = if (shortH || squeezed) StatusLine.compact(Syntax.languageName(doc?.scope, doc?.name), cursorText, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.enc?.let { EncodingTools.label(it) }, notice, trunc = doc?.statusNote,
+                                text = if (shortH || squeezed) StatusLine.compact(Syntax.languageName(doc?.scope, doc?.name), cursorText, problemsFor(doc).size, doc?.remote != null, doc?.readOnly == true, doc?.enc?.let { EncodingTools.label(it) }, notice, trunc = doc?.statusNote,
                                     // THE SQUEEZED LINE CARRIES THE OUTLINE POSITION, ELIDED BY THE LABEL'S OWN CAP. compact has no
                                     // fit budget of its own (it appends and hopes), so nothing new is invented here: the same
                                     // Breadcrumb.label that fills the full line is asked for a shorter cap, and the deepest
                                     // section survives the cut.
                                     crumbs = Breadcrumb.label(crumbSyms, editor?.cursor?.leftLine ?: doc?.caretLine ?: 0, max = 28))
-                                else StatusLine.text(Syntax.languageName(doc?.scope, doc?.name), cursorText, crumbs, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.light == true, doc?.enc?.let { EncodingTools.label(it) }, themeName, message = notice, trunc = doc?.statusNote),
+                                else StatusLine.text(Syntax.languageName(doc?.scope, doc?.name), cursorText, crumbs, problemsFor(doc).size, doc?.remote != null, doc?.readOnly == true, doc?.light == true, doc?.enc?.let { EncodingTools.label(it) }, themeName, message = notice, trunc = doc?.statusNote),
                                 color = Pal.text2,
                                 fontSize = 11.sp,
                                 modifier = Modifier.fillMaxWidth().background(Pal.panel)

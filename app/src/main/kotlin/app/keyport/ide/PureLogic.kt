@@ -358,6 +358,23 @@ object RefOrder {
     }
 }
 
+/**
+ * WHICH PROBLEMS LIST THE CHROME MAY DRAW, AND FOR WHICH DOCUMENT.
+ *
+ * A tab switch does not re-check the file you switched to, so the problems list outlives the document that produced it.
+ * The palette and the step key already ask whether the list is about the document in front of you (problemsDoc); the bar
+ * and the status line drew problems.size raw, so after a switch they went on counting the previous file's problems beside
+ * a different file's name until the next edit replaced the list. A number next to the wrong file is the same defect as a
+ * count with no source, one screen over.
+ *
+ * Identity, not equality: two tabs can hold the same path, and the question is which document produced this list.
+ * Generic over the item type so the rule is testable without the diagnostic model and its Android imports.
+ */
+object ProblemCount {
+    fun <T> forDoc(list: List<T>, producedFor: Any?, shown: Any?): List<T> =
+        if (shown != null && producedFor === shown) list else emptyList()
+}
+
 object LspFreshness {
     fun behind(published: Int?, sent: Int?): Boolean =
         published != null && sent != null && published < sent
