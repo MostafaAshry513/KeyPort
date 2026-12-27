@@ -928,6 +928,7 @@ CHECKS = [
     # the one source of truth. A script that reads the variable is green by construction, not by a list.
     ('logcat tags', [PY, 'tools/qa/logcat_tags_check.py', '--ratchet', 'tools/qa/logcat_tags_ceiling.txt'], {}),
     ('logcat tags self-test', [PY, 'tools/qa/logcat_tags_check.py', '--self-test'], {}),
+    ('download fixture selftest', bash('bash tools/qa/download_fixture_selftest.sh'), {}),
     # that fails, a restore that fails - and the other failure is a cleanup trap a script sets later, which replaces
     # whatever handler was installed before it. Both are cases here, and the status case is there because a handler that
     # changed the script's exit status would turn a stop into a verdict.
