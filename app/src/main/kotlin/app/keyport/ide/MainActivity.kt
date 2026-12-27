@@ -2126,10 +2126,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                             if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) { if (oneRow) {
                                 // One chrome row in short landscape: menu groups on the left, file tabs fill the rest.
                                 // Menus, tabs, tab close buttons and every on-screen exit stay; only the second row goes.
-                                MenuBar(LspFreshness.label(problemsFor(docs.getOrNull(active)).size, lspBehind).ifEmpty { null }, if (showTerm && !band) null else ({ TabBar() }))
+                                MenuBar(LspFreshness.label(problemsFor(docs.getOrNull(active)).size, lspBarBehind(docs.getOrNull(active))).ifEmpty { null }, if (showTerm && !band) null else ({ TabBar() }))
                                 androidx.compose.runtime.SideEffect { tabBarBottom = 0 }
                             } else {
-                                MenuBar(if (squeezed) docs.getOrNull(active)?.let { d -> val probs = problemsFor(d); (if (d.isWelcome && (d.dirty || d.content.isNotEmpty())) "untitled.txt" else d.name) + (if (d.dirty) " \u25CF" else "") + (if (probs.isNotEmpty() || lspBehind) "  " + LspFreshness.label(probs.size, lspBehind) else "") } else null)
+                                MenuBar(if (squeezed) docs.getOrNull(active)?.let { d -> val probs = problemsFor(d); val behind = lspBarBehind(d); (if (d.isWelcome && (d.dirty || d.content.isNotEmpty())) "untitled.txt" else d.name) + (if (d.dirty) " \u25CF" else "") + (if (probs.isNotEmpty() || behind) "  " + LspFreshness.label(probs.size, behind) else "") } else null)
                                 if (!(showTerm && shortH && !band) && !squeezed) Box(Modifier.onGloballyPositioned { tabBarBottom = it.positionInRoot().y.toInt() + it.size.height }) { TabBar() } else androidx.compose.runtime.SideEffect { tabBarBottom = 0 }
                             } }
                             val doc = docs.getOrNull(active)
@@ -5422,7 +5422,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun noteLspSyncFailure(uri: String, t: Throwable) {
         val (opened, v) = synchronized(lspLock) { (uri in lspOpen) to lspVersions[uri] }
         val state = if (opened) "server-holds-older-copy" else "never-sent"
-        synchronized(lspLock) { lspStale.add(uri) }
+        // Published before the log line is deduped: the state moved on the first failure and stays moved on the rest.
+        val staleSnap = synchronized(lspLock) { lspStale.add(uri); lspStale.toSet() }
+        publishLspStale(staleSnap)
         if (!lspSyncFailLogged.add(uri + "|" + state)) return
         android.util.Log.e("KeyPort", "lsp.sync failed uri=" + uri + " state=" + state + " version=" + (v?.toString() ?: "unknown") + " msg=" + t.message, t)
     }
@@ -5430,12 +5432,16 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     /** The server went away on its own: every uri it held is now answered from a copy that will never move again. */
     private fun noteLspServerGone(uris: Collection<String>) {
         if (uris.isEmpty()) return
-        synchronized(lspLock) { uris.forEach { lspStale.add(it) } }
+        val staleSnap = synchronized(lspLock) { uris.forEach { lspStale.add(it) }; lspStale.toSet() }
+        publishLspStale(staleSnap)
     }
 
     /** The server is level with this uri again: drop the note, unless another uri is still behind. */
     private fun noteLspSyncOk(uri: String) {
-        synchronized(lspLock) { lspStale.remove(uri) }
+        // The common case is a uri that was never stale: one membership test and no copy, once per keystroke.
+        if (!synchronized(lspLock) { uri in lspStale }) return
+        val staleSnap = synchronized(lspLock) { lspStale.remove(uri); lspStale.toSet() }
+        publishLspStale(staleSnap)
     }
 
     // ---- Language servers on the SSH server (TypeScript/JavaScript, Go, Kotlin) ----
@@ -5445,8 +5451,30 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     /** The document version each push said it was about - forgotten when the document closes, so a reopened tab cannot
      * inherit a staleness it has nothing to do with. */
     private val lspDiagBook = DiagBook()
-    /** True when the problems on screen describe an older buffer than the one in the editor. */
-    private var lspBehind by mutableStateOf(false)
+    /**
+     * THE BAR IS ABOUT THE DOCUMENT ON SCREEN, AND THERE ARE TWO WAYS FOR IT TO BE BEHIND.
+     *
+     * A push that states an older version than the one this app sent is the server saying its list is behind. A sync that
+     * threw is this app knowing the server's copy never moved - and then no push arrives at all, so the version it last
+     * published still looks level and the bar went on reading "3 problems" about text the user had already changed.
+     *
+     * Both facts are kept per uri and mirrored into the chrome as an immutable snapshot, because the label has to name the
+     * document it is about: one Boolean for the whole app was the banner defect, and it said "behind" about whichever file
+     * happened to be in front. The snapshot is built where the change is made, while lspLock is already held, so the UI
+     * thread never takes that lock to draw a label.
+     */
+    private val lspBehindUris = HashSet<String>()
+    private var lspBehindView by mutableStateOf<Set<String>>(emptySet())
+    private var lspStaleView by mutableStateOf<Set<String>>(emptySet())
+    private fun publishLspBehind(snapshot: Set<String>) { runOnUiThread { lspBehindView = snapshot } }
+    private fun publishLspStale(snapshot: Set<String>) { runOnUiThread { lspStaleView = snapshot } }
+
+    /** The bar's answer for the document on screen: a push that said it was behind, or a sync that never got there. */
+    private fun lspBarBehind(doc: Doc?): Boolean {
+        if (doc == null) return false
+        val uri = lspUri(doc)
+        return LspFreshness.barBehind(uri in lspBehindView, uri in lspStaleView)
+    }
 
     /** True when features for this tab have a language server at all - the same decision clientFor acts on. */
     private fun hasLspFor(doc: Doc) = lspTargetOf(doc) != null
@@ -5562,9 +5590,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             "op=diags result=" + (if (behind) "behind" else "current") +
                 " published=" + (version ?: -1) + " sent=" + (sent ?: -1) + " n=" + ds.size + " uri=" + uri)
         noteLspSyncOk(uri)   // a push for this uri means the server has read text that reached it
+        val behindSnap = synchronized(lspLock) {
+            val changed = if (behind) lspBehindUris.add(uri) else lspBehindUris.remove(uri)
+            if (changed) lspBehindUris.toSet() else null
+        }
+        if (behindSnap != null) publishLspBehind(behindSnap)
         runOnUiThread {
-            val activeUri = docs.getOrNull(active)?.let { lspUri(it) }
-            lspBehind = activeUri != null && lspDiagBook.behind(activeUri, lspSentVersion(activeUri))
             for (doc in listOfNotNull(docs.getOrNull(active), otherDoc).distinct()) {
             if (doc.remote != null && RemoteLangs.forScope(doc.scope) != null && lspUri(doc) == uri) applyProblems(doc, ds.map { Diag(it.range.start.line, it.range.start.character, if (it.severity == 1) 1 else 2, it.message, it.source, it.code, if (it.code == "E999") "parse" else null) })
             }
@@ -5587,11 +5618,16 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val key = lang?.let { it.id + "|" + doc.lspRoot }
         lspDiags.remove(uri)
         lspDiagBook.forget(uri)   // a closed document has no diagnostics, and must not keep the version it last had
-        runOnUiThread {
-            val a = docs.getOrNull(active)?.let { lspUri(it) }
-            lspBehind = a != null && lspDiagBook.behind(a, lspSentVersion(a))
-        }
         Thread {   // the lock can be held while a server starts, so never take it on the UI thread
+            // A CLOSED DOCUMENT IS BEHIND ON NOTHING. Both facts are per uri, so both are dropped with it, and inside this
+            // thread rather than above it: lspClose runs on the UI thread from the tab close, and lspLock can be held for
+            // as long as a server takes to start.
+            val closed = synchronized(lspLock) {
+                lspBehindUris.remove(uri); lspStale.remove(uri)
+                lspBehindUris.toSet() to lspStale.toSet()
+            }
+            publishLspBehind(closed.first)
+            publishLspStale(closed.second)
             val c = (if (key != null) synchronized(remoteStartLock) { remoteLsp[key] } else lsp) ?: return@Thread
             synchronized(lspLock) {
                 lspSyncedText.remove(uri)

@@ -398,6 +398,21 @@ object LspFreshness {
     fun behind(published: Int?, sent: Int?): Boolean =
         published != null && sent != null && published < sent
 
+    /**
+     * THE BAR'S ONE QUESTION, AND IT HAS TWO ANSWERS THAT READ THE SAME ON SCREEN.
+     *
+     * A push that states an older version than the one this app sent is the server saying its list is behind. A sync that
+     * threw is this app knowing the server's copy never moved - and then no push arrives at all, so the version it last
+     * published still looks level with the one that was sent, and the bar went on reading "3 problems" about text the user
+     * had already changed. The two are one sentence to whoever is reading the problems list, because they are one fact:
+     * what is shown describes text that is no longer in the editor.
+     *
+     * Both operands are passed in rather than derived here, so this stays the rule and the activity stays the source of
+     * the two facts it holds per uri.
+     */
+    fun barBehind(publishedBehind: Boolean, serverStale: Boolean): Boolean =
+        publishedBehind || serverStale
+
     /** The problems label the chrome shows: the count, and one sentence when the list is behind the buffer. */
     fun label(count: Int, behind: Boolean): String =
         (if (count > 0) count.toString() + " problems" else "") +
