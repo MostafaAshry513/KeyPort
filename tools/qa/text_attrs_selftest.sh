@@ -22,7 +22,22 @@ case_() { # name expected actual
   else printf '  FAIL  %s   expected %s, got %s\n' "$1" "$2" "$3"; fails=$((fails + 1)); fi
 }
 
-d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
+# NOWHERE TO WRITE IS NOT THREE WRONG CASES. In a real prepush the temp dir was gone, mktemp failed, `d` was empty, and
+# every fixture below became an absolute path at the filesystem root - /one.xml, /two.xml, /redirect.xml - which the
+# sandbox refused, so the reader read nothing and this script reported "3 case(s) wrong" with exit 1. A verdict on the
+# subject produced by a failure of the apparatus, in the same family as the zero-from-a-failed-read all day.
+#
+# exit 2 is "not measured" and exit 1 is "measured and wrong". This now says the first when the first is true.
+if [ "${MKTEMP_SABOTAGE:-0}" = 1 ]; then
+  d=""
+else
+  d=$(mktemp -d 2>/dev/null) || d=""
+fi
+if [ -z "$d" ] || [ ! -d "$d" ]; then
+  echo "text_attrs_selftest: no temporary directory could be created (mktemp -d failed or returned nothing), so this run had nowhere to write its fixtures and measured nothing - the environment was not ready; the cases were not judged" >&2
+  exit 2
+fi
+trap 'rm -rf "$d"' EXIT
 # PAYLOAD kind=synthetic assumption="a uiautomator dump where a Button labelled Close palette sits inside a LinearLayout that is the palette's header; the box the reader must answer is the header's, not the button's"
 cat > "$d/one.xml" <<'XML'
 <?xml version='1.0' encoding='UTF-8' standalone='yes' ?>

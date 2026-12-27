@@ -329,6 +329,9 @@ CHECKS = [
     # THE ENCLOSING-NODE READER IS A CASE BEFORE IT IS A CONVERSION. It answers a box the palette-band row measures
     # with, and its empty answers are the ones a row must name rather than read as zeroes.
     ('enclosing node reader', bash('bash tools/qa/text_attrs_selftest.sh'), {}),
+    # A SELFTEST WITH NOWHERE TO WRITE MUST SAY SO, NOT JUDGE THE SUBJECT. MKTEMP_SABOTAGE forces the temp dir to be
+    # unavailable, and the run has to exit 2 naming the environment - a red here means it judged three cases instead.
+    ('a selftest with nowhere to write names the environment', bash('MKTEMP_SABOTAGE=1 bash tools/qa/text_attrs_selftest.sh'), {'expect_fail': True}),
     # A PAUSED BATCH BECOMES PERMANENT. The plain res/resn/resm copies were left to a deletion batch, the batch stopped, and
     # the count stood at 112 pairs in 64 files. The list is on a budget now and this is the reader that makes the budget and
     # its date decide something, the way the node-parse ratchet does.
