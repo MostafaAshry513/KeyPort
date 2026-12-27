@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 703 carry a guard, 293 derived, 410 proximity (58%), and 20 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2147 rows below, 1815 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 332 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2152 rows below, 1820 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 332 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -383,8 +383,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | DFS13B | diff_frames.sh | 376 | asserting | - | - | F12 |
 | DIMS | diff_frames.sh | 202 | asserting | - | - | F12 |
 | DIRTY1 | qa_touch.sh | 1148 | asserting | - | - | - |
-| DISCARD-ROUTE | r11a_hunk_rows.sh | 445 | manual | - | - | R11 |
-| DISCARD-ROUTE | r11a_hunk_rows.sh | 456 | asserting | - | - | R11 |
+| DISCARD-ROUTE | r11a_hunk_rows.sh | 462 | manual | - | - | R11 |
+| DISCARD-ROUTE | r11a_hunk_rows.sh | 473 | asserting | - | - | R11 |
 | DJSTEP | diff_frames.sh | 442 | asserting | - | DJFULL | F12 |
 | DLAND | diff_frames.sh | 368 | asserting | - | - | F12 |
 | DMENU | diff_frames.sh | 220 | asserting | - | - | F12 |
@@ -798,12 +798,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F20-SETTINGS-RESTORE | run_f01_f22.sh | 1016 | asserting | - | TQB1 (proximity) | F20 |
 | F21-ABI | run_f01_f22.sh | 890 | asserting | - | FRESH_RC (proximity) | F21 |
 | F21-LOGTAG | run_f01_f22.sh | 888 | asserting | - | FRESH_RC (proximity) | F21 |
-| FIXTURE | r11a_hunk_rows.sh | 231 | asserting | - | - | - |
-| FIXTURE | r11a_hunk_rows.sh | 233 | asserting | - | - | - |
+| FIXTURE | r11a_hunk_rows.sh | 232 | asserting | - | - | - |
+| FIXTURE | r11a_hunk_rows.sh | 234 | asserting | - | - | - |
 | FIXTURE | r11a_newfile_rows.sh | 131 | asserting | - | - | - |
 | FIXTURE | r11a_partial_rows.sh | 161 | asserting | - | - | - |
-| FIXTURE2 | r11a_hunk_rows.sh | 480 | asserting | - | - | - |
-| FIXTURE3 | r11a_hunk_rows.sh | 428 | asserting | - | - | - |
+| FIXTURE2 | r11a_hunk_rows.sh | 497 | asserting | - | - | - |
+| FIXTURE3 | r11a_hunk_rows.sh | 445 | asserting | - | - | - |
 | FO-FILE | folder_open_rows.sh | 372 | manual | - | FO_LOG0 (proximity) | F03 |
 | FO-FILE | folder_open_rows.sh | 376 | manual | - | FO_LOG0 (proximity) | F03 |
 | FO-FILE | folder_open_rows.sh | 390 | manual | - | - | F03 |
@@ -1261,18 +1261,22 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | NAV3 | qa_touch.sh | 1021 | asserting | - | NAV2NODES (proximity) | - |
 | OPEN | preview_scale.sh | 206 | asserting | - | - | - |
 | OPEN | preview_scale.sh | 208 | asserting | - | - | - |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 502 | manual | - | - | R11 |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 520 | manual | - | - | R11 |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 523 | asserting | - | - | R11 |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 526 | manual | - | - | R11 |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 530 | asserting | - | - | R11 |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 533 | asserting | - | - | R11 |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 537 | asserting | - | - | R11 |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 553 | manual | - | - | R11 |
-| PALETTE-ENTRY | r11a_hunk_rows.sh | 482 | asserting | - | - | R11 |
-| PALETTE-ROUTE | r11a_hunk_rows.sh | 485 | asserting | - | - | R11 |
-| PALETTE-STAGE | r11a_hunk_rows.sh | 493 | asserting | - | - | R11 |
-| PALETTE-STAGE | r11a_hunk_rows.sh | 551 | manual | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 544 | manual | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 562 | manual | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 565 | asserting | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 568 | manual | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 572 | asserting | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 575 | asserting | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 579 | asserting | - | - | R11 |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 595 | manual | - | - | R11 |
+| PALETTE-ENTRY | r11a_hunk_rows.sh | 511 | asserting | - | - | R11 |
+| PALETTE-ENTRY | r11a_hunk_rows.sh | 512 | asserting | - | - | R11 |
+| PALETTE-ENTRY | r11a_hunk_rows.sh | 513 | manual | - | - | R11 |
+| PALETTE-ROUTE | r11a_hunk_rows.sh | 524 | asserting | - | - | R11 |
+| PALETTE-ROUTE | r11a_hunk_rows.sh | 525 | asserting | - | - | R11 |
+| PALETTE-ROUTE | r11a_hunk_rows.sh | 526 | manual | - | - | R11 |
+| PALETTE-STAGE | r11a_hunk_rows.sh | 535 | asserting | - | - | R11 |
+| PALETTE-STAGE | r11a_hunk_rows.sh | 593 | manual | - | - | R11 |
 | PALRAIL-CTRL | pal_rail_rows.sh | 184 | control | - | S1 | - |
 | PALRAIL-ESC | pal_rail_rows.sh | 215 | manual | - | - | - |
 | PALRAIL-ESC | pal_rail_rows.sh | 226 | asserting | - | S1 | - |
@@ -1280,24 +1284,24 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PALRAIL-IME411 | pal_rail_rows.sh | 258 | asserting | - | N0 | - |
 | PALRAIL-IME411 | pal_rail_rows.sh | 262 | asserting | - | N0 | - |
 | PALRAIL-IME411 | pal_rail_rows.sh | 265 | asserting | - | N0 | - |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 361 | manual | - | - | R11 |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 384 | manual | - | - | R11 |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 387 | asserting | - | - | R11 |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 390 | manual | - | - | R11 |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 394 | asserting | - | - | R11 |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 397 | asserting | - | - | R11 |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 401 | asserting | - | - | R11 |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 416 | manual | - | - | R11 |
-| PANEL-ENTRY | r11a_hunk_rows.sh | 302 | asserting | - | - | R11 |
-| PANEL-ENTRY | r11a_hunk_rows.sh | 311 | manual | - | - | R11 |
-| PANEL-ENTRY | r11a_hunk_rows.sh | 315 | manual | - | - | R11 |
-| PANEL-ROUTE | r11a_hunk_rows.sh | 304 | asserting | - | - | R11 |
-| PANEL-ROUTE | r11a_hunk_rows.sh | 306 | manual | - | - | R11 |
-| PANEL-ROUTE | r11a_hunk_rows.sh | 308 | asserting | - | - | R11 |
-| PANEL-ROUTE | r11a_hunk_rows.sh | 312 | manual | - | - | R11 |
-| PANEL-ROUTE | r11a_hunk_rows.sh | 316 | manual | - | - | R11 |
-| PANEL-STAGE | r11a_hunk_rows.sh | 331 | asserting | - | - | R11 |
-| PANEL-STAGE | r11a_hunk_rows.sh | 335 | manual | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 378 | manual | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 401 | manual | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 404 | asserting | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 407 | manual | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 411 | asserting | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 414 | asserting | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 418 | asserting | - | - | R11 |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 433 | manual | - | - | R11 |
+| PANEL-ENTRY | r11a_hunk_rows.sh | 319 | asserting | - | - | R11 |
+| PANEL-ENTRY | r11a_hunk_rows.sh | 328 | manual | - | - | R11 |
+| PANEL-ENTRY | r11a_hunk_rows.sh | 332 | manual | - | - | R11 |
+| PANEL-ROUTE | r11a_hunk_rows.sh | 321 | asserting | - | - | R11 |
+| PANEL-ROUTE | r11a_hunk_rows.sh | 323 | manual | - | - | R11 |
+| PANEL-ROUTE | r11a_hunk_rows.sh | 325 | asserting | - | - | R11 |
+| PANEL-ROUTE | r11a_hunk_rows.sh | 329 | manual | - | - | R11 |
+| PANEL-ROUTE | r11a_hunk_rows.sh | 333 | manual | - | - | R11 |
+| PANEL-STAGE | r11a_hunk_rows.sh | 348 | asserting | - | - | R11 |
+| PANEL-STAGE | r11a_hunk_rows.sh | 352 | manual | - | - | R11 |
 | PARSE-NOTICE | parse_notice_rows.sh | 230 | manual | - | - | F14 |
 | PARSE-NOTICE | parse_notice_rows.sh | 241 | manual | - | TABFO (proximity) | F14 |
 | PARSE-NOTICE | parse_notice_rows.sh | 253 | manual | - | TABFO (proximity) | F14 |
@@ -1667,15 +1671,15 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 129 | manual | - | - | R09 |
 | R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 300 | manual | - | - | R09 |
 | R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 324 | asserting | - | - | R09 |
-| R11A-CTL-PALETTE | r11a_hunk_rows.sh | 548 | control | - | - | R11 |
-| R11A-CTL-PALETTE | r11a_hunk_rows.sh | 557 | manual | - | - | R11 |
-| R11A-CTL-PANEL | r11a_hunk_rows.sh | 365 | manual | - | - | R11 |
-| R11A-CTL-PANEL | r11a_hunk_rows.sh | 411 | control | - | - | R11 |
-| R11A-CTL-PANEL | r11a_hunk_rows.sh | 420 | manual | - | - | R11 |
-| R11A-DISCARD | r11a_hunk_rows.sh | 447 | manual | - | - | R11 |
-| R11A-DISCARD | r11a_hunk_rows.sh | 463 | manual | - | - | R11 |
-| R11A-DISCARD | r11a_hunk_rows.sh | 470 | asserting | - | - | R11 |
-| R11A-KEY | r11a_hunk_rows.sh | 252 | asserting | - | - | R11 |
+| R11A-CTL-PALETTE | r11a_hunk_rows.sh | 590 | control | - | - | R11 |
+| R11A-CTL-PALETTE | r11a_hunk_rows.sh | 599 | manual | - | - | R11 |
+| R11A-CTL-PANEL | r11a_hunk_rows.sh | 382 | manual | - | - | R11 |
+| R11A-CTL-PANEL | r11a_hunk_rows.sh | 428 | control | - | - | R11 |
+| R11A-CTL-PANEL | r11a_hunk_rows.sh | 437 | manual | - | - | R11 |
+| R11A-DISCARD | r11a_hunk_rows.sh | 464 | manual | - | - | R11 |
+| R11A-DISCARD | r11a_hunk_rows.sh | 480 | manual | - | - | R11 |
+| R11A-DISCARD | r11a_hunk_rows.sh | 487 | asserting | - | - | R11 |
+| R11A-KEY | r11a_hunk_rows.sh | 253 | asserting | - | - | R11 |
 | R11A-NEW-CTL | r11a_newfile_rows.sh | 315 | control | - | - | R11 |
 | R11A-NEW-CTL | r11a_newfile_rows.sh | 319 | manual | - | - | R11 |
 | R11A-NEW-DISCARD | r11a_newfile_rows.sh | 294 | asserting | - | - | R11 |
@@ -1688,12 +1692,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R11A-NEW-STAGE | r11a_newfile_rows.sh | 251 | asserting | - | - | R11 |
 | R11A-NEW-STAGE | r11a_newfile_rows.sh | 255 | manual | - | - | R11 |
 | R11A-NEW-START | r11a_newfile_rows.sh | 159 | asserting | - | - | R11 |
-| R11A-PALETTE | r11a_hunk_rows.sh | 504 | manual | - | - | R11 |
-| R11A-PALETTE | r11a_hunk_rows.sh | 545 | asserting | - | - | R11 |
-| R11A-PALETTE | r11a_hunk_rows.sh | 555 | manual | - | - | R11 |
-| R11A-PANEL | r11a_hunk_rows.sh | 363 | manual | - | - | R11 |
-| R11A-PANEL | r11a_hunk_rows.sh | 409 | asserting | - | - | R11 |
-| R11A-PANEL | r11a_hunk_rows.sh | 418 | manual | - | - | R11 |
+| R11A-PALETTE | r11a_hunk_rows.sh | 546 | manual | - | - | R11 |
+| R11A-PALETTE | r11a_hunk_rows.sh | 587 | asserting | - | - | R11 |
+| R11A-PALETTE | r11a_hunk_rows.sh | 597 | manual | - | - | R11 |
+| R11A-PANEL | r11a_hunk_rows.sh | 380 | manual | - | - | R11 |
+| R11A-PANEL | r11a_hunk_rows.sh | 426 | asserting | - | - | R11 |
+| R11A-PANEL | r11a_hunk_rows.sh | 435 | manual | - | - | R11 |
 | R11A-PART-CTL | r11a_partial_rows.sh | 288 | control | - | - | R11 |
 | R11A-PART-CTL | r11a_partial_rows.sh | 292 | manual | - | - | R11 |
 | R11A-PART-KEY | r11a_partial_rows.sh | 194 | asserting | - | - | R11 |
@@ -1705,7 +1709,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R11A-PART-STAGE | r11a_partial_rows.sh | 231 | asserting | - | - | R11 |
 | R11A-PART-STAGE | r11a_partial_rows.sh | 235 | manual | - | - | R11 |
 | R11A-PART-START | r11a_partial_rows.sh | 189 | asserting | - | - | R11 |
-| R11A-SSH | r11a_hunk_rows.sh | 257 | asserting | - | - | R11 |
+| R11A-REMOTE | r11a_hunk_rows.sh | 276 | asserting | - | - | R11 |
+| R11A-SSH | r11a_hunk_rows.sh | 258 | asserting | - | - | R11 |
 | R12-COMP | r12_rows.sh | 446 | asserting | - | F1 (proximity) | R12 |
 | R12-DEF | r12_rows.sh | 401 | asserting | - | - | R12 |
 | R12-DIAG | r12_rows.sh | 381 | asserting | - | R_CALL (proximity) | R12 |
