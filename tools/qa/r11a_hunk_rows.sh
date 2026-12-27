@@ -305,7 +305,7 @@ REMOTE_OK=0
 # both as the row's own evidence and as the reason the panel rows abstain with, and never a leftover sentence describing a
 # state this run did not reach.
 REMOTE_WHY=""
-REMOTE_FEAT="the fixture is open as a server folder and the browser's own header moved onto it, which is the only way the Git panel gets a directory to read: the palette header names $RFIX after the $RLEAF/ row was pressed, not $RBASE"
+REMOTE_FEAT="the fixture is open as a server folder and the browser's own header moved onto it, which is the only way the Git panel gets a directory to read: the palette header names $RFIX after the $RLEAF/ row was selected and opened with Enter, not $RBASE"
 hdr_of() { # SCREEN TEXT -> the palette's own header line, or nothing when the screen carries none
   printf '%s\n' "$1" | grep -m1 -E "@[^ ]+ +/|^sftp" || true
 }
@@ -360,10 +360,14 @@ else
     elif [ "$RFOUND" = 0 ]; then
       REMOTE_WHY="the palette opened at $RBASE (header '${RHDR0:-unreadable}') but $RLEAF/ was not among its rows after $RSCROLL DPAD_DOWN scroll(s) (the rows it showed were ${RSEEN:-none}), so the fixture was never reachable from here, no press was made and remoteFs.cwd stayed at $RBASE"
       resn R11A-REMOTE "$REMOTE_FEAT" 0 "$REMOTE_WHY - sftp-scroll.xml, frame r11a-sftp.png"
-    elif ! tapt sftp-scroll "^$RLEAF/$"; then
-      REMOTE_WHY="the row $RLEAF/ is in the dump after $RSCROLL scroll(s) but no addressable node was found for it, so no press was made and remoteFs.cwd stayed at $RBASE"
-      resn R11A-REMOTE "$REMOTE_FEAT" 0 "$REMOTE_WHY - sftp-scroll.xml"
     else
+      # THE ROW IS OPENED WITH ENTER, NOT BY TAPPING ITS OWN TEXT. Measured on 2026-12-27 on build c0004ed9, same palette and
+      # same seven DPAD_DOWN presses: with Enter the header went from "/home/qa" to "qa@10.0.2.2:22  /home/qa/r11a" at t0,
+      # t3 and t8 - the update is immediate and no waiting is needed. The row used to tap the row's own text, the header
+      # never moved, and that was reported as a product defect for three rounds while the product was doing the right thing
+      # on the keystroke a person actually uses. The palette's selection follows DPAD_DOWN, so the press that opens the row
+      # is the one made after scrolling to it, and tapping the text is not that press.
+      key enter; sleep 2
       RHDR1=""; RCD=0; RCDBUD=${R11A_CD_BUDGET:-15}
       for j in $(seq 1 "$RCDBUD"); do
         RTXT=$(texts sftp-after 2>/dev/null || true)
@@ -372,8 +376,8 @@ else
         sleep 1
       done
       shot r11a-sftp-fixture
-      if [ "$RCD" = 1 ]; then REMOTE_OK=1; else REMOTE_WHY="the $RLEAF/ row was pressed by its own text after $RSCROLL scroll(s) and the palette's header still read '${RHDR1:-unreadable}' ${RCDBUD}s later, so the press did not set remoteFs.cwd to $RFIX"; fi
-      res R11A-REMOTE "$REMOTE_FEAT" "$REMOTE_OK" "the palette opened at $RBASE (header '${RHDR0:-unreadable}'), $RLEAF/ was reached after $RSCROLL DPAD_DOWN scroll(s) and pressed by its own text, and the header after the press read '${RHDR1:-unreadable}': $RFIX in it: $([ "$RCD" = 1 ] && echo yes || echo no) - sftp-scroll.xml, sftp-after.xml, frames r11a-sftp.png r11a-sftp-fixture.png"
+      if [ "$RCD" = 1 ]; then REMOTE_OK=1; else REMOTE_WHY="the $RLEAF/ row was selected after $RSCROLL DPAD_DOWN scroll(s) and opened with Enter, and the palette's header still read '${RHDR1:-unreadable}' ${RCDBUD}s later, so the press did not set remoteFs.cwd to $RFIX"; fi
+      res R11A-REMOTE "$REMOTE_FEAT" "$REMOTE_OK" "the palette opened at $RBASE (header '${RHDR0:-unreadable}'), $RLEAF/ was reached after $RSCROLL DPAD_DOWN scroll(s) and opened with Enter, and the header after the press read '${RHDR1:-unreadable}': $RFIX in it: $([ "$RCD" = 1 ] && echo yes || echo no) - sftp-scroll.xml, sftp-after.xml, frames r11a-sftp.png r11a-sftp-fixture.png"
     fi
   fi
 fi
