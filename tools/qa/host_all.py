@@ -916,6 +916,12 @@ CHECKS = [
     # THE EXIT CHAIN, AND THE THREE THINGS IT CAN DROP. Twenty-three scripts now run one handler at exit: the rows the
     # ledger is missing, the sweep over what those rows cite, and the emulator's own geometry back. The failure this
     # fixture is written against is a chain that drops a link on an error path - a flush that exits non-zero, a sweep
+    # A ROW SCRIPT THAT CANNOT REACH A DEVICE MEASURES NOTHING. Registered as a gate while it is green, because a check
+    # that passes and is not registered dies in its first week, and a check that passes and is registered stops the
+    # regression. It reds on a row script with no adb and no helper that reaches one, and on a tree where it found no row
+    # script at all - the zero from a failed read it caught in itself the first time it ran from the repo root.
+    ('device reach', [PY, 'tools/qa/device_reach_check.py'], {}),
+    ('device reach self-test', [PY, 'tools/qa/device_reach_check.py', '--self-test'], {}),
     # that fails, a restore that fails - and the other failure is a cleanup trap a script sets later, which replaces
     # whatever handler was installed before it. Both are cases here, and the status case is there because a handler that
     # changed the script's exit status would turn a stop into a verdict.
