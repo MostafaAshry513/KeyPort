@@ -1,6 +1,19 @@
 package app.keyport.ide
 
 /**
+ * The path of a server file relative to the server folder git runs in, or null when it is not inside it.
+ *
+ * The same prefix rule as DocPath.relative, applied to the remote path the tab carries: only a path under [root]
+ * with a separator boundary counts, a sibling whose name merely starts with the root does not, and the root itself
+ * is not a file. A trailing slash on [root] is the same root.
+ */
+fun repoRelativePath(root: String, file: String): String? {
+    val base = root.trimEnd('/')
+    if (base.isEmpty() || file == base || !file.startsWith("$base/")) return null
+    return file.removePrefix("$base/").takeIf { it.isNotEmpty() }
+}
+
+/**
  * The command that asks git for the repository root, and the reader for its answer.
  *
  * These two are one unit and are tested together: git prints its warnings on stderr ("unable to access

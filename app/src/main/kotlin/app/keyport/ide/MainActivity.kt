@@ -725,6 +725,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Go: Select Current Block (repeat for the parent block)", "") { selectBlock() },
         Cmd("Git: Stage All", "") { gitRun("Stage all") { git.stageAll(remoteFs.cwd) } },
         Cmd("Git: Unstage All", "") { gitRun("Unstage all") { git.unstageAll(remoteFs.cwd) } },
+        Cmd("Git: Stage Current File", "") { gitStageCurrent(false) },
+        Cmd("Git: Unstage Current File", "") { gitStageCurrent(true) },
         Cmd("Git: Discard Changes In Current File...", "") { gitDiscard() },
         Cmd("Git: Browse Log (Enter shows commit)", "") { gitLogList() },
         Cmd("Git: Stash List", "") { gitRun("Stash list") { git.stashList(remoteFs.cwd) } },
@@ -874,7 +876,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "settings.defaultKeybindings" to { showKeyList() },
         "lsp.gotoDefinition" to { lspDefinition() }, "lsp.typeDefinition" to { lspTypeDefinition() }, "lsp.references" to { lspReferences() }, "lsp.rename" to { lspRename() }, "lsp.quickfix" to { lspQuickFix() },
         "lsp.format" to { lspFormat() }, "lsp.hover" to { hoverAtCursor() },
-        "git.status" to { openPalette(PalMode.GIT) }, "git.diff" to { openDiffView() }, "go.outline" to { outline() }, "go.selectBlock" to { selectBlock() }, "go.bracket" to { jumpBracket() }, "go.encloseBrackets" to { selectEnclosingBrackets() },
+        "git.status" to { openPalette(PalMode.GIT) }, "git.diff" to { openDiffView() }, "git.stageCurrent" to { gitStageCurrent(false) }, "git.unstageCurrent" to { gitStageCurrent(true) }, "go.outline" to { outline() }, "go.selectBlock" to { selectBlock() }, "go.bracket" to { jumpBracket() }, "go.encloseBrackets" to { selectEnclosingBrackets() },
         "remote.tree" to { toggleRemoteTree() }, "remote.browse" to { openPalette(PalMode.REMOTE) }, "remote.treeNewFile" to { remoteExplorerCommand("remote.treeNewFile") }, "remote.treeNewFolder" to { remoteExplorerCommand("remote.treeNewFolder") }, "remote.treeRename" to { remoteExplorerCommand("remote.treeRename") }, "remote.treeDelete" to { remoteExplorerCommand("remote.treeDelete") },
         "terminal.new" to { newTerminal() }, "terminal.close" to { closeTerminal() },
         "terminal.copyOutput" to { copyTerminalOutput() },
@@ -7261,6 +7263,22 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun showText(title: String, text: String) {
         docs.add(Doc(null, title, text))
         active = docs.size - 1
+    }
+
+    /**
+     * Git: Stage / Unstage Current File - the file in the active tab, not the whole tree, by the path relative to the
+     * server folder git runs in ([repoRelativePath]). A local tab or a remote tab outside that folder is refused with a
+     * message, never guessed at; the actual git command goes through [gitRun], the same door Stage All uses, so its
+     * output (or failure words) opens as a document instead of a two-second toast.
+     */
+    private fun gitStageCurrent(unstage: Boolean) {
+        val doc = docs.getOrNull(active) ?: run { say("git.stageCurrent", "No file is open"); return }
+        val file = doc.remote ?: run { say("git.stageCurrent", "This tab is not a server file"); return }
+        val root = remoteFs.cwd
+        val rel = repoRelativePath(root, file) ?: run { say("git.stageCurrent", "This file is outside the server folder"); return }
+        gitRun(if (unstage) "Unstage current file" else "Stage current file") {
+            if (unstage) git.unstage(root, rel) else git.stage(root, rel)
+        }
     }
 
     private fun gitRun(title: String, f: () -> String) {
