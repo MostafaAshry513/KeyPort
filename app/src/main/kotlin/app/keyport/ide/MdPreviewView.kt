@@ -179,7 +179,7 @@ object MdPreviewView {
         }
         Box(Modifier.fillMaxSize().background(Pal.bg)) {
             LazyColumn(state = state, modifier = Modifier.fillMaxSize().padding(16.dp)) {
-                items(display.items.size, key = { it }) { i -> Item(display.items[i], onOpenLink, onToggle) }
+                items(display.items.size, key = { it }) { i -> Item(display.items[i], onOpenLink, onToggle, display.items) }
                 if (display.placeholder) {
                     // Deliberate, not a blank pane: the top of the document is already readable and the
                     // line below says the rest is on its way.
@@ -200,7 +200,8 @@ object MdPreviewView {
         else this.padding(start = (it.depth * 10).dp)
 
     @Composable
-    private fun Item(it: MdItem, onOpenLink: (String) -> Unit, onToggle: ((line: Int, checked: Boolean) -> Unit)? = null) {
+    private fun Item(it: MdItem, onOpenLink: (String) -> Unit, onToggle: ((line: Int, checked: Boolean) -> Unit)? = null,
+                     siblings: List<MdItem> = emptyList()) {
         val fg = Pal.text
         when (it) {
             is MdItem.Heading -> Text(styled(it.pieces, onOpenLink), color = Pal.hi,
@@ -214,6 +215,26 @@ object MdPreviewView {
                 val lang = it.language
                 if (it.opensBlock && !lang.isNullOrBlank()) Text(lang, color = Pal.text2, fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace, modifier = Modifier.padding(start = 8.dp, top = 6.dp))
+                // A COPY ON THE BLOCK, not on the slice under the finger: a long block is several items, so the text is
+                // reassembled by MdCodeCopy before anything reaches the clipboard. It is drawn on the block's first slice
+                // only, because one block with four copy buttons is four ways to press the wrong one. The clipboard is the
+                // one Android call here; which characters belong to the block is decided in MdCodeCopy, where it is tested.
+                if (it.opensBlock && siblings.isNotEmpty()) {
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    Text(
+                        MdCodeCopy.labelContaining(siblings, it),
+                        color = Pal.text2,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.padding(start = 8.dp, top = 2.dp).clickable {
+                            val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                                as android.content.ClipboardManager
+                            cm.setPrimaryClip(
+                                android.content.ClipData.newPlainText("code", MdCodeCopy.textContaining(siblings, it)),
+                            )
+                        },
+                    )
+                }
                 Text(it.code, color = Pal.text2, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
                     modifier = Modifier.fillMaxWidth()
                         .padding(horizontal = 8.dp)
