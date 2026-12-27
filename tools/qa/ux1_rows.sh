@@ -211,13 +211,17 @@ if [ "$WT_RAN_CONTROL" = 1 ]; then
 fi
 
 # UX-WELCOME: Welcome on every start with nothing to restore unless "Don't show this again" (startDoc), and closing it leaves no Welcome tab that respawns.
-fresh clear; sleep 3; shot ux1-welcome-first; texts uw0 >/dev/null; W0=$(grep -c 'text="Welcome"' "$OUT/uw0.xml")
+fresh clear; sleep 3; shot ux1-welcome-first; texts uw0 >/dev/null
 ctrl w; sleep 1.5; shot ux1-welcome-closed; texts uw1 >/dev/null
-T1=$(grep -ci 'text="welcome"' "$OUT/uw1.xml"); U1=$(grep -ci 'untitled' "$OUT/uw1.xml")
-sleep 4; texts uw2 >/dev/null
-T2=$(grep -ci 'text="welcome"' "$OUT/uw2.xml"); U2=$(grep -ci 'untitled' "$OUT/uw2.xml"); shot ux1-welcome-closed-4s
+sleep 4; texts uw2 >/dev/null; shot ux1-welcome-closed-4s
 adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; shot ux1-welcome-second-launch
-texts uw3 >/dev/null; T3=$(grep -ci 'text="welcome"' "$OUT/uw3.xml")
+texts uw3 >/dev/null
+# THE SIX COUNTS COME FROM welcome_counts(), WHICH KEEPS EACH grep's EXIT STATUS. They were six bare `grep -c` reads and
+# every comparison below defaulted a missing value to 0 (`${W0:-0}`, `${T1:-1}`), so a dump that was never read arrived
+# as a screen with no Welcome tab and the row reported a verdict about the app from a file it had not opened. A read that
+# fails now abstains the whole row and names the read - see tools/qa/lib/welcome_tree.inc.sh.
+welcome_counts "$OUT/uw0.xml" "$OUT/uw1.xml" "$OUT/uw2.xml" "$OUT/uw3.xml"
+W0=$WC_W0; T1=$WC_T1; U1=$WC_U1; T2=$WC_T2; U2=$WC_U2; T3=$WC_T3
 # THE RESTART EXPECTATION WAS THE OPPOSITE OF THE PRODUCT'S RULE. startDoc() (MainActivity.kt:4483-4486) opens the
 # Welcome tab on every start with nothing to restore unless "Don't show this again" turned showWelcome off, and this row
 # never tapped that link - so run 48368408618's "1" after the restart was the documented behaviour reported as a failure.
@@ -229,20 +233,21 @@ texts uw3 >/dev/null; T3=$(grep -ci 'text="welcome"' "$OUT/uw3.xml")
 # and T3 from uw3.xml. So a written uw1 certified three dumps that may never have been taken, and the absence half would
 # pass on their silence. That is the GAP-WELCOME-CLOSE shape: not a read that tolerates failing, but two reads of different
 # objects treated as one. All four are tested here, and a missing one is NO-SIGNAL naming it.
-UWMISS=""
-for _u in uw0 uw1 uw2 uw3; do [ -s "$OUT/$_u.xml" ] || UWMISS="${UWMISS}${UWMISS:+, }$_u.xml"; done
-if [ -n "$UWMISS" ]; then
-  resn UX1-WELCOME "first launch shows a Welcome tab; closing it (Ctrl+W) creates no Welcome tab that respawns, right after and 4 s later; the second launch shows it again" "not measured: ${UWMISS} was not written by this run, so the counts this row asserts (W0 $W0, T1 $T1, T2 $T2, T3 $T3) would be the silence of a dump that was never taken rather than the app's behaviour; the screenshots are named in the cell"
+if [ "$WC_STATE" != verdict ]; then
+  resn UX1-WELCOME "first launch shows a Welcome tab; closing it (Ctrl+W) creates no Welcome tab that respawns, right after and 4 s later; the second launch shows it again" "$WC_WHY; the screenshots are named in the cell"
 else
-res UX1-WELCOME "first launch shows a Welcome tab ($W0 node, expect >=1); closing it (Ctrl+W) creates no Welcome tab that respawns: none right after ($T1, expect 0) and none 4 s later ($T2, expect 0); a restart with 'Don't show this again' still untapped shows Welcome again (MainActivity.kt:4483-4486; $T3 node, expect >=1). Untitled tabs after the close are recorded, not asserted: none on this build ($U1, $U2)" $([ "${W0:-0}" -ge 1 ] && [ "${T1:-1}" = 0 ] && [ "${T2:-1}" = 0 ] && [ "${T3:-0}" -ge 1 ] && [ -s "$OUT/uw1.xml" ] && [ -s "$OUT/uw2.xml" ] && echo 1 || echo 0) "uiautomator dumps uw0..uw3.xml; ux1-welcome-*.png"
+res UX1-WELCOME "first launch shows a Welcome tab ($W0 node, expect >=1); closing it (Ctrl+W) creates no Welcome tab that respawns: none right after ($T1, expect 0) and none 4 s later ($T2, expect 0); a restart with 'Don't show this again' still untapped shows Welcome again (MainActivity.kt:4483-4486; $T3 node, expect >=1). Untitled tabs after the close are recorded, not asserted: none on this build ($U1, $U2)" $([ "$W0" -ge 1 ] && [ "$T1" = 0 ] && [ "$T2" = 0 ] && [ "$T3" -ge 1 ] && echo 1 || echo 0) "uiautomator dumps uw0..uw3.xml; ux1-welcome-*.png"
 fi
 # UX1-WELCOME-UNTITLED: the product branch opens an untitled tab when the Welcome tab closes, so a user is never left in
 # a tab-less editor (the rule for kp-f20-fix). wire2 and the builds before it leave an empty editor, so there this row is
 # NO-SIGNAL rather than a red for a contract the branch does not carry: the behaviour is judged where it exists, and the
 # row says which build it saw. It reads the dumps UX1-WELCOME already took - uw1 right after Ctrl+W, uw2 4 s later - so
 # it costs no extra run time. Run 48368408618 on wire2 read 0 untitled nodes in both, which is this row's NO-SIGNAL case.
-if [ "${U1:-0}" -ge 1 ] || [ "${U2:-0}" -ge 1 ]; then
-  res UX1-WELCOME-UNTITLED "closing the Welcome tab leaves an untitled tab that stays (product branch: a user is never left in a tab-less editor)" $([ "${U1:-0}" -ge 1 ] && [ "${U2:-0}" -ge 1 ] && [ -s "$OUT/uw1.xml" ] && [ -s "$OUT/uw2.xml" ] && echo 1 || echo 0) "untitled nodes right after Ctrl+W: $U1 (expect 1+), 4 s later: $U2 (expect 1+, so it is a tab and not a transient)"
+if [ "$WC_STATE" != verdict ]; then
+  # A COUNT THIS ROW DID NOT READ CANNOT SAY THE BUILD LEAVES AN EMPTY EDITOR: abstain with the same reason.
+  resn UX1-WELCOME-UNTITLED "closing the Welcome tab leaves an untitled tab that stays (product branch: a user is never left in a tab-less editor)" "$WC_WHY"
+elif [ "$U1" -ge 1 ] || [ "$U2" -ge 1 ]; then
+  res UX1-WELCOME-UNTITLED "closing the Welcome tab leaves an untitled tab that stays (product branch: a user is never left in a tab-less editor)" $([ "$U1" -ge 1 ] && [ "$U2" -ge 1 ] && echo 1 || echo 0) "untitled nodes right after Ctrl+W: $U1 (expect 1+), 4 s later: $U2 (expect 1+, so it is a tab and not a transient)"
 else
   resn UX1-WELCOME-UNTITLED "closing the Welcome tab leaves an untitled tab that stays (product branch: a user is never left in a tab-less editor)" "this build leaves an empty editor when the Welcome tab closes (untitled nodes: $U1 right after, $U2 4 s later), so the untitled-tab contract is not carried here; it is judged on the product branch"
 fi
