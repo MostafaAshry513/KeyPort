@@ -1433,6 +1433,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var inReplField by mutableStateOf(false)
     private var caseSens by mutableStateOf(false)
     private var useRegex by mutableStateOf(false)
+    /** Whole word: the query is matched only where it stands as a word. Ignored in regex mode, which says so in [FindPattern]. */
+    private var wholeWord by mutableStateOf(false)
     private var findInfo by mutableStateOf("")
     /**
      * A search over a document this large costs the whole buffer per keystroke: the searcher copies it, enumerates
@@ -2842,7 +2844,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
 
     @androidx.compose.runtime.Composable
     private fun FindBar() {
-        FindBarView(findText, !inReplField, findInfo, caseSens, useRegex, if (replMode) replText else null,
+        FindBarView(findText, !inReplField, findInfo, caseSens, useRegex, wholeWord, if (replMode) replText else null,
             androidx.compose.ui.platform.LocalConfiguration.current.let { Squeeze.compactFind(imeShown, it.screenHeightDp, it.screenWidthDp) }, findSel = findFresh, replSel = inReplField && replSel, onClose = { goFocus(Focus.EDITOR) })
     }
 
@@ -4412,11 +4414,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             return
         }
         try {
-            val type = if (useRegex) EditorSearcher.SearchOptions.TYPE_REGULAR_EXPRESSION
+            val p = FindPattern.build(findText, useRegex, wholeWord)
+            val type = if (p.regex) EditorSearcher.SearchOptions.TYPE_REGULAR_EXPRESSION
             else EditorSearcher.SearchOptions.TYPE_NORMAL
             val opts = EditorSearcher.SearchOptions(type, !caseSens)
             opts.maxResults = findLimit(ed)
-            ed.searcher.search(findText, opts)
+            ed.searcher.search(p.pattern, opts)
         } catch (e: Exception) {
             findInfo = "bad pattern"
             return
@@ -4435,7 +4438,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // on every keystroke. The searcher has already found the matches off the main thread, so gotoNext places the
         // caret from those instead and the copy never happens.
         if (ed.text.length > largeFindChars || ed.searcher.isResultTruncated) return false
-        val r = FindIndex.firstAtOrAfter(ed.text.toString(), findText, useRegex, !caseSens, ed.cursor.left) ?: return false
+        val p = FindPattern.build(findText, useRegex, wholeWord)
+        val r = FindIndex.firstAtOrAfter(ed.text.toString(), p.pattern, p.regex, !caseSens, ed.cursor.left) ?: return false
         if (ed.searcher.matchedPositionCount != r.count) return false
         val p1 = ed.text.indexer.getCharPosition(r.start); val p2 = ed.text.indexer.getCharPosition(r.end)
         ed.setSelectionRegion(p1.line, p1.column, p2.line, p2.column, true)
@@ -4517,6 +4521,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         }
         if (alt && k == KeyEvent.KEYCODE_C) { caseSens = !caseSens; runSearch(false); return true }
         if (alt && k == KeyEvent.KEYCODE_R) { useRegex = !useRegex; runSearch(false); return true }
+        if (alt && k == KeyEvent.KEYCODE_W) { wholeWord = !wholeWord; runSearch(false); return true }
         if (ctrl) return when (k) {
             KeyEvent.KEYCODE_A -> { if (inReplField) replSel = replText.isNotEmpty() else findApply(findField().also { it.selectAll() }); true }
             KeyEvent.KEYCODE_C -> { setClipboard(if (inReplField) replText else findText); true }
@@ -7488,7 +7493,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 val pcre = useRegex && remoteFs.exec("sh -c " + shq("echo x | grep -P x >/dev/null 2>&1; echo \$?")).trim().lineSequence().lastOrNull() == "0"
                 val mode = if (!useRegex) "-F" else if (pcre) "-P" else "-E"
                 val note = if (useRegex && !pcre) " (grep -P is not available on this server, using -E)" else ""
-                val out = remoteFs.exec("grep -rIn $mode ${if (caseSens) "" else "-i"} --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=__pycache__ -m 5 -- '$esc' ${shq(remoteFs.cwd)} 2>/dev/null | head -80")
+                val out = remoteFs.exec("grep -rIn $mode${if (wholeWord && !useRegex) " -w" else ""} ${if (caseSens) "" else "-i"} --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=__pycache__ -m 5 -- '$esc' ${shq(remoteFs.cwd)} 2>/dev/null | head -80")
                 val rows = out.lines().mapNotNull { l ->
                     val m = Regex("^(.*?):(\\d+):(.*)$").find(l) ?: return@mapNotNull null
                     val f = m.groupValues[1]; val ln = m.groupValues[2].toIntOrNull() ?: return@mapNotNull null
@@ -7564,8 +7569,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         return true
     }
 
-    private fun searchOpts() = SearchOpts(useRegex, caseSens)
-    private fun flagsLabel() = (if (caseSens) " [Aa]" else " [aa]") + (if (useRegex) " [.*]" else "") + "  Alt+C case, Alt+R regex"
+    private fun searchOpts() = SearchOpts(useRegex, caseSens, wholeWord)
+    private fun flagsLabel() = (if (caseSens) " [Aa]" else " [aa]") + (if (useRegex) " [.*]" else "") +
+        (if (wholeWord) " [ab]" else "") + "  Alt+C case, Alt+R regex, Alt+W word"
 
     private fun runSearch() {
         val ws = workspace ?: run { palInfo = "No folder open"; return }
@@ -7894,6 +7900,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             KeyEvent.KEYCODE_P -> if (event.isCtrlPressed) goFocus(Focus.EDITOR) else typeChar(event)
             KeyEvent.KEYCODE_C -> if (event.isAltPressed && searchFlagsApply()) { caseSens = !caseSens; searchedQuery = ""; palInfo = flagsLabel() } else typeChar(event)
             KeyEvent.KEYCODE_R -> if (event.isAltPressed && searchFlagsApply()) { useRegex = !useRegex; searchedQuery = ""; palInfo = flagsLabel() } else typeChar(event)
+            KeyEvent.KEYCODE_W -> if (event.isAltPressed && searchFlagsApply()) { wholeWord = !wholeWord; searchedQuery = ""; palInfo = flagsLabel() } else typeChar(event)
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
                 // Ctrl+Enter is the row's second action: in the git palette it opens the file's hunks instead of
                 // staging the whole file, so file-level staging keeps Enter and hunk staging gets its own chord.

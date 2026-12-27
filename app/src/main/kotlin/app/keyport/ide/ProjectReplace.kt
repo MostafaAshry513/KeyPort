@@ -4,7 +4,7 @@ import java.io.File
 import java.util.regex.PatternSyntaxException
 
 /** Search options shared by find in files and replace in files. */
-data class SearchOpts(val regex: Boolean = false, val caseSensitive: Boolean = false)
+data class SearchOpts(val regex: Boolean = false, val caseSensitive: Boolean = false, val wholeWord: Boolean = false)
 
 /** One file that would change. [src] is whatever the caller needs to write it back (a Uri string or a remote path). */
 class FileChange(
@@ -83,7 +83,13 @@ object ProjectReplace {
         flags.add(RegexOption.MULTILINE)
         if (!o.caseSensitive) flags.add(RegexOption.IGNORE_CASE)
         val re = try {
-            if (o.regex) Regex(q, flags) else Regex(Regex.escape(q), flags)
+            // WHOLE WORD IS THE SAME RULE THE EDITOR USES, through the same boundary wrapper: FindPattern says what the
+            // engine is handed, and this is the in-files half of that answer, so the two searches cannot disagree.
+            when {
+                o.regex -> Regex(q, flags)
+                o.wholeWord -> Regex("\\b" + Regex.escape(q) + "\\b", flags)
+                else -> Regex(Regex.escape(q), flags)
+            }
         } catch (e: PatternSyntaxException) {
             throw BadPattern(e.description ?: "bad pattern")
         }

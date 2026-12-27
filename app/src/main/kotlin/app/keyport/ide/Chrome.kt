@@ -235,7 +235,7 @@ fun TabStrip(names: List<String>, dirty: List<Boolean>, active: Int, compact: Bo
 
 /** Find / replace bar. [compact] (short windows) uses one tight row per field and no hint line. */
 @Composable
-fun FindBarView(find: String, cursorInFind: Boolean, info: String, caseSens: Boolean, regex: Boolean, repl: String?, compact: Boolean, findSel: Boolean = false, replSel: Boolean = false, onClose: (() -> Unit)? = null) {
+fun FindBarView(find: String, cursorInFind: Boolean, info: String, caseSens: Boolean, regex: Boolean, wholeWord: Boolean, repl: String?, compact: Boolean, findSel: Boolean = false, replSel: Boolean = false, onClose: (() -> Unit)? = null) {
     val hi = Pal.hi
     val lo = Pal.dim
     val pad = if (compact) 3.dp else 8.dp
@@ -254,7 +254,7 @@ fun FindBarView(find: String, cursorInFind: Boolean, info: String, caseSens: Boo
                 modifier = Modifier.background(if (findSel) BarSel else Color.Transparent),
             )
             Text(
-                text = (if (cursorInFind) "\u2588" else "") + "   $info   " + (if (caseSens) "[Aa]" else "[aa]") + (if (regex) " [.*]" else " [  ]"),
+                text = (if (cursorInFind) "\u2588" else "") + "   $info   " + (if (caseSens) "[Aa]" else "[aa]") + (if (regex) " [.*]" else " [  ]") + (if (wholeWord) " [ab]" else ""),
                 color = if (cursorInFind) hi else lo, fontSize = if (compact) 12.sp else 13.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
             )
         }
@@ -271,7 +271,7 @@ fun FindBarView(find: String, cursorInFind: Boolean, info: String, caseSens: Boo
             )
         }
         if (!compact) Text(
-            text = "Enter next  Shift+Enter prev  Alt+C case  Alt+R regex" + (if (repl != null) "  Tab field  Enter(repl) replace  Ctrl+Enter all" else "  Ctrl+H replace"),
+            text = "Enter next  Shift+Enter prev  Alt+C case  Alt+R regex  Alt+W word" + (if (repl != null) "  Tab field  Enter(repl) replace  Ctrl+Enter all" else "  Ctrl+H replace"),
             color = lo, fontSize = 10.sp, maxLines = 1,
         )
     }

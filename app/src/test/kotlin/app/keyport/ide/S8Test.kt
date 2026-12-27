@@ -30,14 +30,14 @@ class S8Test {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun compactFindBarIsOneTightRow() {
-        rule.setContent { Box(Modifier.width(800.dp)) { FindBarView("foo", true, "1/2", false, false, null, true) } }
+        rule.setContent { Box(Modifier.width(800.dp)) { FindBarView("foo", true, "1/2", false, false, false, null, true) } }
         rule.waitForIdle()
         assertTrue("h=${rule.onRoot().getBoundsInRoot().height}", rule.onRoot().getBoundsInRoot().height <= 30.dp)
     }
 
     @Test fun findBarCloseButtonCallsOnCloseAndKeepsCompactHeight() {
         var closed = 0
-        rule.setContent { Box(Modifier.width(800.dp)) { FindBarView("foo", true, "1/2", false, false, null, true, onClose = { closed++ }) } }
+        rule.setContent { Box(Modifier.width(800.dp)) { FindBarView("foo", true, "1/2", false, false, false, null, true, onClose = { closed++ }) } }
         rule.waitForIdle()
         assertTrue("h=${rule.onRoot().getBoundsInRoot().height}", rule.onRoot().getBoundsInRoot().height <= 30.dp)
         rule.onNodeWithContentDescription("Close find").performClick()
@@ -60,7 +60,7 @@ class S8Test {
     }
 
     @Test fun compactFindReplaceBarIsTwoTightRows() {
-        rule.setContent { Box(Modifier.width(800.dp)) { FindBarView("foo", true, "1/2", false, false, "bar", true) } }
+        rule.setContent { Box(Modifier.width(800.dp)) { FindBarView("foo", true, "1/2", false, false, false, "bar", true) } }
         rule.waitForIdle()
         assertTrue("h=${rule.onRoot().getBoundsInRoot().height}", rule.onRoot().getBoundsInRoot().height <= 52.dp)
     }
