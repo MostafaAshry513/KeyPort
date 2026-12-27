@@ -25,6 +25,7 @@
 
 set -u
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/adb_argv.inc.sh"   # adb_argv(): ADB is a command AND its arguments, never one quoted word
 OUT=${2:-lsp-refs-out}
 PKG=app.keyport.ide
 ADB=${ADB:-adb}
@@ -288,7 +289,8 @@ adb_input() { # adb_input <label> <input words...>
     printf "harness: the input call for '%s' has an empty argument - argv was: adb shell %s - a key name the map cannot resolve becomes an empty word, and adb refuses the whole call rather than pressing nothing; this leg stops instead of judging a screen it never drove\n" "$label" "$*" >&2
     exit 2
   fi
-  out=$("$ADB" shell "$@" 2>&1); st=$?
+  local -a adbv; adb_argv adbv   # the serial is an argument of the command, not part of its name
+  out=$("${adbv[@]}" shell "$@" 2>&1); st=$?
   if [ "$st" -ne 0 ]; then
     printf "harness: the input call for '%s' failed - argv was: adb shell %s - adb exited %s and said: %s\n" "$label" "$*" "$st" "$(printf '%s' "$out" | tr '\n' '|')" >&2
     exit 2
@@ -369,7 +371,7 @@ for i in 1 2 3 4; do key right; done
 # THE FRAME WRITER, ABOVE THE FIRST CAPTURE RATHER THAN BESIDE THE SECOND. It was defined after the chord, so the frame
 # the chord is sent from could not have been taken by it - the call would have been command-not-found and the row's own
 # evidence file would have been missing.
-shot() { "$ADB" exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; }
+shot() { local -a adbv; adb_argv adbv; "${adbv[@]}" exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; }
 key escape; sleep 1
 dump f14-refs-pre >/dev/null 2>&1
 PRE_ROWS=$(texts f14-refs-pre 2>/dev/null | grep -cE '^[0-9]+:[0-9]+[[:space:]]')

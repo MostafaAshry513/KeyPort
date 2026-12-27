@@ -52,6 +52,7 @@ if [ "${1:-}" = --selftest ]; then
   selftest; exit $?
 fi
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/adb_argv.inc.sh"   # adb_argv(): ADB is a command AND its arguments, never one quoted word
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-lsp-highlight-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -128,7 +129,8 @@ adb_input() { # adb_input <label> <input words...>
     printf "harness: the input call for '%s' has an empty argument - argv was: adb shell %s - a key name the map cannot resolve becomes an empty word, and adb refuses the whole call rather than pressing nothing; this leg stops instead of judging a screen it never drove\n" "$label" "$*" >&2
     exit 2
   fi
-  out=$("$ADB" shell "$@" 2>&1); st=$?
+  local -a adbv; adb_argv adbv   # the serial is an argument of the command, not part of its name
+  out=$("${adbv[@]}" shell "$@" 2>&1); st=$?
   if [ "$st" -ne 0 ]; then
     printf "harness: the input call for '%s' failed - argv was: adb shell %s - adb exited %s and said: %s\n" "$label" "$*" "$st" "$(printf '%s' "$out" | tr '\n' '|')" >&2
     exit 2
