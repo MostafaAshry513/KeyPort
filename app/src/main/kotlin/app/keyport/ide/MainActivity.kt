@@ -4739,16 +4739,28 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      */
     private fun findInTerminal() {
         val t = term ?: run { say("terminal.find", "No terminal is open"); return }
-        promptInput("find in the terminal output") { q ->
+        promptInput("find in the terminal output (Enter alone = next match)") { q ->
+            // ENTER ALONE ASKS FOR THE NEXT MATCH. A string that appears five times in a build log was unreachable past its first
+            // occurrence: the command always started at row 0, so the answer never changed however often it was run.
+            val needle = if (q.isBlank()) termFindQ else q.trim()
+            if (needle.isEmpty()) { say("terminal.find", "Nothing searched yet"); return@promptInput }
+            val from = if (q.isBlank()) termFindRow + 1 else 0
+            termFindQ = needle
             val rows = t.recentLines(200)
-            val hit = TerminalText.find(rows, q.trim())
+            val hit = TerminalText.find(rows, needle, from) ?: TerminalText.find(rows, needle, 0)
             if (hit == null) {
-                say("terminal.find", "No match for \"${q.trim()}\"")
+                termFindRow = -1
+                say("terminal.find", "No match for \"$needle\"")
                 return@promptInput
             }
+            termFindRow = hit.first
             say("terminal.find", "Line ${hit.first + 1}: " + rows[hit.first].trim().take(120))
         }
     }
+
+    /** The last search the terminal find ran, so Enter alone can walk to the next match (see findInTerminal). */
+    private var termFindQ = ""
+    private var termFindRow = -1
 
     private fun copyTerminalOutput() {
         val t = term ?: run { say("terminal.copyOutput", "No terminal is open"); return }

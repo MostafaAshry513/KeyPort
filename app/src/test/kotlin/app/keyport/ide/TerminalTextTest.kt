@@ -2,6 +2,7 @@ package app.keyport.ide
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -47,6 +48,22 @@ class TerminalTextTest {
         val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
         org.junit.Assert.assertTrue(act.contains("Cmd(\"Terminal: Find in Output\", \"\") { findInTerminal() }"))
         org.junit.Assert.assertTrue(act.contains("\"terminal.find\" to { findInTerminal() }"))
-        org.junit.Assert.assertTrue(act.contains("val hit = TerminalText.find(rows, q.trim())"))
+        org.junit.Assert.assertTrue(act.contains("val hit = TerminalText.find(rows, needle, from)"))
+    }
+
+    @Test fun searchingAgainStartsWhereTheLastMatchWas() {
+        // The command's loop: find from the last row + 1, and wrap when there is nothing below - which is what Enter alone does.
+        val rows = listOf("error one", "ok", "error two", "error three")
+        val first = TerminalText.find(rows, "error", 0)!!
+        assertEquals(0, first.first)
+        val second = TerminalText.find(rows, "error", first.first + 1)!!
+        assertEquals(2, second.first)
+        val third = TerminalText.find(rows, "error", second.first + 1)!!
+        assertEquals(3, third.first)
+        // Nothing below the last match: the search itself answers null, and the COMMAND is what wraps to row 0 (asserted below).
+        assertEquals(null, TerminalText.find(rows, "error", third.first + 1))
+        val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        assertTrue(act.contains("val from = if (q.isBlank()) termFindRow + 1 else 0"))
+        assertTrue(act.contains("?: TerminalText.find(rows, needle, 0)"))
     }
 }
