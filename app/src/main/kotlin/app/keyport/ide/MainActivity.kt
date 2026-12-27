@@ -738,6 +738,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Cut", "Ctrl+X") { cutLineOrSelection() },
         Cmd("Edit: Copy", "Ctrl+C") { copyLineOrSelection() },
         Cmd("Edit: Copy Line", "") { copyLineOrSelection() },
+        Cmd("Edit: Paste from Clipboard History", "") { pasteHistory() },
         Cmd("Edit: Cut Line", "") { cutLineOrSelection() },
         Cmd("Edit: Paste", "Ctrl+V") { pasteIntoEditor(clipboardText()) },
         Cmd("Edit: Select All", "Ctrl+A") { editor?.selectAll() },
@@ -775,7 +776,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "file.copyPath" to { copyDocPath(false) }, "file.copyRelativePath" to { copyDocPath(true) },
         "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
         "edit.cut" to { cutLineOrSelection() }, "edit.copy" to { copyLineOrSelection() },
-        "edit.copyLine" to { copyLineOrSelection() }, "edit.cutLine" to { cutLineOrSelection() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
+        "edit.copyLine" to { copyLineOrSelection() }, "edit.cutLine" to { cutLineOrSelection() },
+        "edit.pasteHistory" to { pasteHistory() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
         "edit.selectAll" to { editor?.selectAll() },
         "edit.selectNext" to { (editor as? KpEditor)?.addNextOccurrence() },
         "edit.addNextOccurrence" to { (editor as? KpEditor)?.addNextOccurrence() },
@@ -8039,9 +8041,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     }
 
     /** Ctrl+C / Ctrl+X source for the hand-drawn bars: the whole field, since the caret sits at its end. */
+    /** The last few things the clipboard held, remembered in memory only (see [ClipRing]). */
+    private val clipRing = ClipRing(8)
+
     private fun setClipboard(t: String) {
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
         cm.setPrimaryClip(android.content.ClipData.newPlainText("KeyPort", t))
+        clipRing.add(t)
     }
 
     private fun clipboardText(): String {
@@ -8055,8 +8061,27 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * tab holding that text instead, the same way typed characters are adopted (see the ContentChangeEvent
      * handler), with the caret at the end of what was pasted. Nothing pasted is lost, so no refusal note is due.
      */
+    /**
+     * Edit: Paste from Clipboard History - what the clipboard held, most recent first, as rows that paste it.
+     *
+     * THE SYSTEM CLIPBOARD IS READ FIRST, so text copied in another app is in the list without the user knowing this feature
+     * exists: opening the history is the one moment the app is sure to look. Past items that are no longer on the clipboard are
+     * the whole point - the phone can only hold one.
+     *
+     * Nothing is persisted. [ClipRing] keeps them in memory for this process only, so a restart forgets them; a clipboard is
+     * where passwords pass through and a history written to disk is one more place to leak from.
+     */
+    private fun pasteHistory() {
+        clipRing.add(clipboardText())
+        if (clipRing.isEmpty()) { say("edit.pasteHistory", "The clipboard is empty"); return }
+        val rows = clipRing.items().map { t -> PRow(ClipRing.label(t)) { pasteIntoEditor(t) } }
+        showList(rows, "${rows.size} clipboard item" + (if (rows.size == 1) "" else "s"))
+    }
+
     private fun pasteIntoEditor(text: String) {
         if (text.isEmpty()) return
+        // A paste is remembered too: on a phone the same text is often pasted twice, and it should still be in the list.
+        clipRing.add(text)
         if (docs.isEmpty() && focus == Focus.EDITOR) {
             val lines = text.count { it == '\n' }
             val col = text.length - (text.lastIndexOf('\n') + 1)
