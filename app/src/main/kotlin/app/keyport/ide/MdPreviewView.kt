@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.TextLinkStyles
@@ -201,10 +202,18 @@ object MdPreviewView {
                 // leave the pane, and the columns still line up across rows without a shared scroll state because the
                 // parser pads every row to the header's cell count (a short row arrives as ["1", "", ""]).
                 // What this does not do: a very wide table gets taller rather than sideways-scrollable.
-                for (c in it.cells) Text(styled(c, onOpenLink),
+                // THE AUTHOR'S OWN COLUMN ALIGNMENT. `:---:` and `---:` were parsed and then dropped here, so every
+                // table drew left-aligned; the spec now travels on the row and is applied per cell.
+                for ((ci, c) in it.cells.withIndex()) Text(styled(c, onOpenLink),
                     color = if (it.header) Pal.hi else fg,
                     fontWeight = if (it.header) FontWeight.Bold else null,
-                    fontSize = 13.sp, modifier = Modifier.weight(1f).padding(2.dp))
+                    fontSize = 13.sp,
+                    textAlign = when (it.align.getOrNull(ci)) {
+                        MdAlign.CENTER -> TextAlign.Center
+                        MdAlign.RIGHT -> TextAlign.End
+                        else -> TextAlign.Start
+                    },
+                    modifier = Modifier.weight(1f).padding(2.dp))
             }
             is MdItem.Rule -> Text("\u2500".repeat(30), color = Color(0xFF5A5D63),
                 modifier = Modifier.placed(it).padding(vertical = 6.dp))

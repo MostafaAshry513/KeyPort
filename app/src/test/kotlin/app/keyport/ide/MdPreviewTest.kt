@@ -26,6 +26,11 @@ object MdPreviewTest {
         if (cond) pass++ else { fail++; println("FAIL: $name ${info()}") }
     }
 
+    // A TABLE'S COLUMN ALIGNMENT REACHES THE PANE. The parser read `:---:`, `---:` and `:---` into MdBlock.Table.align
+    // and the flatten dropped them, so `| a | b |` with a right-aligned second column drew both columns left. The row the
+    // pane draws carries the spec now; this is the assertion that it is still on the row, not the parser's.
+    private fun tableRows(s: String) = MdFlatten.display(Markdown.parse(s)).filterIsInstance<MdItem.TableRow>()
+
     /** showPreview as it was: `preview = Markdown.parse(text)` on the thread that asked. */
     private class SyncPreviewLoader : MdPreviewLoader {
         var parseThread: Thread? = null
@@ -312,6 +317,25 @@ object MdPreviewTest {
             check("bigModelIsSmall: 330 KB document is a few thousand items", items.size in 1..40_000, { "items=${items.size}" })
             check("bigModelIsSmall: the model is tens of MB at most, not hundreds", mb < 40, { "${mb} MB" })
             println("  model of 330 KB: ${items.size} items, ${mb} MB")
+        }
+
+        // table alignment, end to end from the parser's own spec to the row the pane is handed
+        val aligned = tableRows("| l | c | r |\n|:---|:---:|---:|\n| 1 | 2 | 3 |")
+        check("a table flattens to a header row and its body rows", aligned.size == 2) { "got ${aligned.size}" }
+        check("the header carries the column spec",
+            aligned.getOrNull(0)?.align == listOf(MdAlign.LEFT, MdAlign.CENTER, MdAlign.RIGHT)) { "got ${aligned.getOrNull(0)?.align}" }
+        check("and every body row carries the same spec, not an empty list",
+            aligned.getOrNull(1)?.align == listOf(MdAlign.LEFT, MdAlign.CENTER, MdAlign.RIGHT)) { "got ${aligned.getOrNull(1)?.align}" }
+        check("a table with no colons carries NONE for each column, not an empty list",
+            tableRows("| a | b |\n|---|---|\n| 1 | 2 |").firstOrNull()?.align == listOf(MdAlign.NONE, MdAlign.NONE)) {
+            "got ${tableRows("| a | b |\n|---|---|\n| 1 | 2 |").firstOrNull()?.align}" }
+        check("the cells still line up with the spec, one entry per column",
+            aligned.getOrNull(0)?.cells?.size == 3) { "got ${aligned.getOrNull(0)?.cells?.size}" }
+        // SABOTAGE=1 ASSERTS THE PRE-FIX ROW, and must fail: before this the flatten dropped the spec, so the pane was
+        // handed an empty list and drew every column left.
+        if (System.getenv("SABOTAGE") == "1") {
+            check("SABOTAGE: the pre-fix row carried no column spec",
+                aligned.getOrNull(0)?.align?.isEmpty() == true) { "got ${aligned.getOrNull(0)?.align}" }
         }
 
         println("MdPreviewTest: $pass passed, $fail failed")

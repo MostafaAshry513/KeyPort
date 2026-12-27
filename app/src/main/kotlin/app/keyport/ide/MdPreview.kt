@@ -47,7 +47,16 @@ sealed class MdItem {
      * "[x] " - so a README's checklist previewed as punctuation instead of boxes. The pane draws a box now.
      */
     data class Checkbox(val checked: Boolean, val pieces: List<MdPiece>, override val depth: Int, override val quote: Boolean = false, val line: Int = -1) : MdItem()
-    data class TableRow(val cells: List<List<MdPiece>>, val header: Boolean, override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
+    /* [align] is the table's own column spec, one entry per cell: the parser reads `:---:`, `---:` and `:---` and the
+     * preview used to drop them, so every table drew left-aligned whatever the author wrote. It travels with the row
+     * rather than being looked up again, because the pane has one row at a time and no table to ask. */
+    data class TableRow(
+        val cells: List<List<MdPiece>>,
+        val header: Boolean,
+        override val depth: Int = 0,
+        override val quote: Boolean = false,
+        val align: List<MdAlign> = emptyList()
+    ) : MdItem()
     data class Rule(override val depth: Int = 0, override val quote: Boolean = false) : MdItem()
     /** The first lines of the document, drawn dimmed while the real model is being built. */
     /**
@@ -182,8 +191,8 @@ object MdFlatten {
                 }
             }
             is MdBlock.Table -> {
-                out.add(MdItem.TableRow(b.header.map { pieces(it) }, header = true, depth = depth, quote = quote))
-                for (r in b.rows) out.add(MdItem.TableRow(r.map { pieces(it) }, header = false, depth = depth, quote = quote))
+                out.add(MdItem.TableRow(b.header.map { pieces(it) }, header = true, depth = depth, quote = quote, align = b.align))
+                for (r in b.rows) out.add(MdItem.TableRow(r.map { pieces(it) }, header = false, depth = depth, quote = quote, align = b.align))
             }
             is MdBlock.ThematicBreak -> out.add(MdItem.Rule(depth, quote))
         }
