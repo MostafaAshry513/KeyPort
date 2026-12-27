@@ -631,6 +631,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Terminal: Interrupt (Ctrl+C)", "") { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") },
         Cmd("Terminal: Send EOF (Ctrl+D)", "") { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") },
         Cmd("Terminal: Send Tab", "") { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") },
+        Cmd("Terminal: Send Escape", "") { if (term?.sendEsc() != true) say("terminal.esc", "No terminal to send Escape to") },
         Cmd("Terminal: Copy mode", "Ctrl+Alt+M") { term?.let { it.startCopyMode(); termOpen = true; goFocus(Focus.TERMINAL) } },
         Cmd("Terminal: Show SSH Public Key", "") { if (term == null) newTerminal(); term?.let { it.showSshKey(); termOpen = true; goFocus(Focus.TERMINAL) } },
         Cmd("Terminal: SSH connect", "") { promptInput("ssh user@host[:port]") { t -> if (term == null) newTerminal(); term?.let { it.sshConnect(t.trim().removePrefix("ssh ").trim()); termOpen = true; goFocus(Focus.TERMINAL) } } },
@@ -867,7 +868,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "terminal.copyOutput" to { copyTerminalOutput() },
         "terminal.paste" to { pasteIntoTerminal() },
         "terminal.find" to { findInTerminal() },
-        "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") }, "terminal.eof" to { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") }, "terminal.tab" to { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") },
+        "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") }, "terminal.eof" to { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") }, "terminal.tab" to { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") }, "terminal.esc" to { if (term?.sendEsc() != true) say("terminal.esc", "No terminal to send Escape to") },
         "markdown.preview" to { showPreview() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.insertTable" to { insertMarkdownTable() },
     ) }
 

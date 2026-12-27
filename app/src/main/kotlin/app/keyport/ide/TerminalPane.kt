@@ -791,6 +791,18 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
         return true
     }
 
+    /**
+     * Terminal: Send Escape - the Esc a phone keyboard does not have. 0x1b is what a program in the terminal reads as
+     * Escape (leave insert mode in vim, back out of a menu, dismiss a prompt), so the control byte goes through
+     * sendRaw with no Return after it. False with neither a shell nor a connected session.
+     */
+    fun sendEsc(): Boolean {
+        if (!connected && shell == null) return false
+        sendRaw("\u001b")
+        invalidate()
+        return true
+    }
+
     fun sendCommand(cmd: String): Boolean {
         if (!connected && shell == null) return false
         top = 0
