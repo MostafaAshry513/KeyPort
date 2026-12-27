@@ -684,6 +684,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Preferences: Keyboard Shortcut Command Ids", "") { showKeyList() },
         Cmd("Edit: Add Cursor Below", "Ctrl+Alt+Down") { (editor as? KpEditor)?.addCaretLine(true) },
         Cmd("Edit: Add Cursor Above", "Ctrl+Alt+Up") { (editor as? KpEditor)?.addCaretLine(false) },
+        Cmd("Edit: Clear Extra Cursors", "") { (editor as? KpEditor)?.clearExtras() },
         Cmd("Go: Jump to Matching Bracket", "Ctrl+Shift+\\") { jumpBracket() },
         Cmd("Edit: Select Enclosing Brackets (repeat to grow)", "Ctrl+Alt+]") { selectEnclosingBrackets() },
         Cmd("Edit: Expand Selection (word, brackets, line, all)", "") { (editor as? KpEditor)?.expandSelection() },
