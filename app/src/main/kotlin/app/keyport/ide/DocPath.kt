@@ -1,0 +1,33 @@
+package app.keyport.ide
+
+/**
+ * What "copy this file's path" means, as text.
+ *
+ * THE PHONE HAS NO FILE MANAGER IN REACH, so a path is the one thing a reader has to retype into a terminal, an issue or a
+ * message, and the app could not produce one: the tab shows a name, and a name is not a path. Two answers are useful and
+ * they are different questions - where the file is on the device, and where it is inside the folder that is open - so both
+ * are here, and both are decided without an editor so a JVM test can hold them.
+ *
+ * A REMOTE TAB HAS NEITHER. Its `uri` is null (the server path lives elsewhere) and the honest answer is the name it was
+ * given, not a device path it does not have; the same rule keeps a document from a provider the app does not model - where
+ * [SharedStorage] refuses to guess - from producing a plausible-looking wrong path.
+ */
+object DocPath {
+    /** The file's path on the device, or the name it was given when it has no path the app can name. */
+    fun full(uri: String?, name: String): String = SharedStorage.pathOf(uri) ?: name
+
+    /**
+     * The file's path relative to [root], the open folder, or null when it is not inside it.
+     *
+     * NULL IS THE ANSWER FOR THREE DIFFERENT REASONS and the caller says which: no folder is open, the file has no device
+     * path to compare, or it is outside the folder. A relative path is only ever produced by removing a prefix that is
+     * really there - guessing at one would hand the reader a path that resolves somewhere else.
+     */
+    fun relative(root: String?, uri: String?, name: String): String? {
+        val base = root?.trimEnd('/') ?: return null
+        if (base.isEmpty()) return null
+        val path = SharedStorage.pathOf(uri) ?: return null
+        if (path == base || !path.startsWith("$base/")) return null
+        return path.removePrefix("$base/")
+    }
+}

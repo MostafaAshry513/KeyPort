@@ -570,6 +570,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Terminal: Close Terminal", "Ctrl+Shift+W") { closeTerminal() },
         Cmd("Go: Recent Folders", "") { showRecentFolders() },
         Cmd("Go: Go to Line", "Ctrl+G") { gotoText = ""; focus = Focus.GOTO },
+        Cmd("File: Copy Path", "") { copyDocPath(false) },
+        Cmd("File: Copy Relative Path", "") { copyDocPath(true) },
         Cmd("Remote: Browse Server Files (SFTP)", "Ctrl+Shift+R") { openPalette(PalMode.REMOTE) },
         Cmd("Remote: Quick Open File", "Alt+P") { openPalette(PalMode.RFILES) },
         Cmd("Remote: Search in Files (grep)", "Alt+G") { openPalette(PalMode.RGREP) },
@@ -768,6 +770,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "palette.recent" to { showRecentFiles() }, "palette.problems" to { openPalette(PalMode.PROBLEMS) },
         "find.open" to { openFind(false) }, "find.replace" to { openFind(true) },
         "search.project" to { openPalette(PalMode.SEARCH) }, "run.start" to { runCurrentFile() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "problems.next" to { problemStep(true) }, "problems.prev" to { problemStep(false) }, "symbols.project" to { openPalette(PalMode.SYMBOLS) }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO },
+        "file.copyPath" to { copyDocPath(false) }, "file.copyRelativePath" to { copyDocPath(true) },
         "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
         "edit.cut" to { editor?.cutText() }, "edit.copy" to { editor?.copyText() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
         "edit.selectAll" to { editor?.selectAll() },
@@ -4618,6 +4621,33 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * produces no visible change at all, and "0 lines" is the answer that says the command ran rather than the key being
      * swallowed.
      */
+    /**
+     * File: Copy Path / Copy Relative Path - the two answers [DocPath] defines, on the clipboard and said out loud.
+     *
+     * THE MESSAGE NAMES WHAT WAS COPIED, because a clipboard write is invisible: "Copied sub/a.py" is the only way the
+     * reader knows which of the two answers they got. When there is no relative path the reason is said rather than an
+     * empty clipboard - no folder open, or a file outside it - since a path that silently fell back to the name would
+     * resolve somewhere the reader did not mean.
+     */
+    private fun copyDocPath(relative: Boolean) {
+        val doc = docs.getOrNull(active) ?: run { say("file.copyPath", "No file is open"); return }
+        val root = projectFsPath()
+        val uri = doc.uri?.toString()
+        if (!relative) {
+            val path = DocPath.full(uri, doc.name)
+            setClipboard(path)
+            say("file.copyPath", "Copied $path")
+            return
+        }
+        val rel = DocPath.relative(root, uri, doc.name)
+        if (rel == null) {
+            say("file.copyRelativePath", if (root == null) "No folder is open, so there is no relative path" else "This file is outside the open folder, so there is no relative path")
+            return
+        }
+        setClipboard(rel)
+        say("file.copyRelativePath", "Copied $rel")
+    }
+
     private fun convertIndent(ed: CodeEditor, toSpaces: Boolean) {
         val n = EditOps.convertIndent(ed, toSpaces, IndentStyle.tabSize)
         val what = if (toSpaces) "spaces" else "tabs"

@@ -1,0 +1,66 @@
+package app.keyport.ide
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * WHAT "COPY THIS FILE'S PATH" MEANS, both answers, and the files that have neither.
+ *
+ * The paths come from the same SharedStorage mapping the tree and jedi use, so these tests double as a check that a
+ * `content://com.android.externalstorage.documents/...primary:sub/a.py` document resolves to the path the reader expects.
+ * The interesting cases are the refusals: a remote tab, a provider the app does not model, a file outside the folder.
+ */
+class DocPathTest {
+    private val file = "content://com.android.externalstorage.documents/document/primary%3Asub%2Fa.py"
+    private val outside = "content://com.android.externalstorage.documents/document/primary%3Aother%2Fb.py"
+    private val foreign = "content://com.google.android.apps.docs.storage/document/abc%3A1"
+
+    @Test fun theFullPathIsThePathOnTheDevice() {
+        assertEquals("/storage/emulated/0/sub/a.py", DocPath.full(file, "a.py"))
+    }
+
+    @Test fun aTabWithNoPathTheAppCanNameAnswersItsName() {
+        // A remote (SFTP) tab carries no device URI; naming the file is the honest answer, not a made-up path.
+        assertEquals("a.py", DocPath.full(null, "a.py"))
+        assertEquals("a.py", DocPath.full(foreign, "a.py"))
+    }
+
+    @Test fun theRelativePathIsThePathInsideTheOpenFolder() {
+        assertEquals("sub/a.py", DocPath.relative("/storage/emulated/0", file, "a.py"))
+        // A root written with a trailing slash is the same root.
+        assertEquals("sub/a.py", DocPath.relative("/storage/emulated/0/", file, "a.py"))
+        // A nested project root works the same way.
+        val deep = "content://com.android.externalstorage.documents/document/primary%3Awork%2Fapp%2Fsub%2Fa.py"
+        assertEquals("sub/a.py", DocPath.relative("/storage/emulated/0/work/app", deep, "a.py"))
+    }
+
+    @Test fun aFileOutsideTheFolderHasNoRelativePath() {
+        assertNull(DocPath.relative("/storage/emulated/0/sub", outside, "b.py"))
+        // A folder name that only LOOKS like a prefix: work/ is not inside wor/, and the separator is what says so.
+        val work = "content://com.android.externalstorage.documents/document/primary%3Awork%2Fa.py"
+        assertNull(DocPath.relative("/storage/emulated/0/wor", work, "a.py"))
+    }
+
+    @Test fun noFolderAndNoPathBothMeanNoAnswer() {
+        assertNull(DocPath.relative(null, file, "a.py"))
+        assertNull(DocPath.relative("", file, "a.py"))
+        assertNull(DocPath.relative("/storage/emulated/0", null, "a.py"))
+        assertNull(DocPath.relative("/storage/emulated/0", foreign, "a.py"))
+    }
+
+    /**
+     * THE COMMANDS, READ FROM THE SOURCE: a path helper nobody can reach is the F17 failure mode. Both palette rows must
+     * exist, both ids must be bindable, and the handler has to put the answer on the clipboard and say which answer it was.
+     */
+    @Test fun bothCommandsExistAndPutTheAnswerOnTheClipboard() {
+        val src = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        assertTrue(Regex("Cmd\\(\"File: Copy Path\", \"\"\\) \\{ copyDocPath\\(false\\) }").containsMatchIn(src))
+        assertTrue(Regex("Cmd\\(\"File: Copy Relative Path\", \"\"\\) \\{ copyDocPath\\(true\\) }").containsMatchIn(src))
+        assertTrue(Regex("\"file\\.copyPath\" to \\{ copyDocPath\\(false\\) }").containsMatchIn(src))
+        assertTrue(Regex("\"file\\.copyRelativePath\" to \\{ copyDocPath\\(true\\) }").containsMatchIn(src))
+        assertTrue(Regex("private fun copyDocPath\\(relative: Boolean\\) \\{[\\s\\S]{0,1200}?setClipboard\\(rel\\)[\\s\\S]{0,400}?say\\(\"file\\.copyRelativePath\", \"Copied \\\$rel\"\\)").containsMatchIn(src))
+    }
+}
