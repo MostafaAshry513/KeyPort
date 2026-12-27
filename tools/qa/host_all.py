@@ -221,6 +221,7 @@ CHECKS = [
     # presence, not accumulation. Ratchet: the eleven left sit in scripts that install their own EXIT trap.
     ('download fixtures', [PY, 'tools/qa/download_fixture_check.py', '--ratchet', 'tools/qa/download_fixture_ceiling.txt'], {}),
     ('download fixtures self-test', [PY, 'tools/qa/download_fixture_check.py', '--self-test'], {}),
+    ('download fixture selftest', bash('bash tools/qa/download_fixture_selftest.sh'), {}),
     # THE OTHER SIDE OF THE SAME GAP, AND THE SIDE THAT CAN GATE. provenance_gap_check reads the row scripts - does each one
     # source the helper that stamps a ledger. This reads the jobs: a job that runs rows on a device must pass QA_PRODUCT_SHA, or
     # its ledger says "product unknown" while the run knew the sha. It is green on the tree it lands on, with no baseline: the
