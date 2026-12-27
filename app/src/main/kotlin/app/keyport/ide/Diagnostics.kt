@@ -68,6 +68,7 @@ object Diagnostics {
         "python" -> checkPython(text)
         "json" -> checkJson(text)
         "jsonc" -> checkJsonc(text)
+        "yaml" -> checkYaml(text)
         "brackets" -> checkBrackets(text)
         else -> emptyList()
     }
@@ -82,6 +83,7 @@ object Diagnostics {
             "py", "pyw", "pyi", "python" -> "python"
             "json" -> "json"
             "jsonc" -> "jsonc"
+            "yaml", "yml" -> "yaml"
             "kt", "kts", "kotlin", "java", "js", "jsx", "ts", "tsx",
             "c", "h", "cpp", "cc", "hpp", "cs", "go", "rs", "swift",
             "php", "rb", "scala", "groovy", "dart" -> "brackets"
@@ -203,6 +205,39 @@ object Diagnostics {
     private fun colForAbsoluteOffset(text: String, offset: Int, expectedLine0: Int): Int {
         val (line, col) = lineColForOffset(text, offset)
         return if (line == expectedLine0) col else 0
+    }
+
+    // ------------------------------------------------------------------ YAML
+
+    /**
+     * YAML INDENTATION CANNOT CONTAIN A TAB, and nothing in the app said so: a pasted or generated .yaml file opened,
+     * the grammar coloured it, and the first sign of trouble was whatever read the file later refusing it - or, worse,
+     * reading a different document than the one on screen, because a tab that a tool expanded to eight columns is not
+     * the indentation the file means.
+     *
+     * A LINE WHOSE FIRST CHARACTER IS A TAB IS AN ERROR, AND THAT IS THE WHOLE RULE. A tab is legal inside a quoted
+     * scalar and inside a block scalar's content, and telling those from indentation needs the block context this
+     * checker deliberately does not keep - so the finding is limited to the one case that cannot be legal: indentation
+     * may not hold a tab, and a block scalar's content is indented past its key, so neither can put a tab in the first
+     * column. A checker that reds a correct file is worse than no checker, which is why the ambiguous cases are left to
+     * a real parser rather than guessed at here.
+     */
+    internal fun checkYaml(text: String): List<Diag> {
+        if (text.isEmpty()) return emptyList()
+        val out = ArrayList<Diag>()
+        var line = 0
+        var start = 0
+        while (start <= text.length) {
+            val nl = text.indexOf('\n', start)
+            val end = if (nl < 0) text.length else nl
+            if (end > start && text[start] == '\t') {
+                out.add(Diag(line, 0, 1, "Tab in YAML indentation: YAML indents with spaces", "yaml", "TAB"))
+            }
+            if (nl < 0) break
+            start = nl + 1
+            line++
+        }
+        return out
     }
 
     // ------------------------------------------------------ bracket balance
