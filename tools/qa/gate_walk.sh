@@ -309,7 +309,11 @@ clr() { local i o; adb shell am force-stop $PKG >/dev/null 2>&1
   for i in $(seq 1 20); do adb shell pidof $PKG >/dev/null 2>&1 || break; sleep 0.5; done
   echo "$o"; }
 welpoll() { WTRY=0; for i in 1 2 3 4 5 6 7 8; do WTRY=$i
-    if WM=$(welcome_marker gwboot); then WEL="yes ($WM) after $WTRY attempt(s)"; return 0; fi
+    WM=$(welcome_marker gwboot); local wrc=$?
+    # A DUMP THAT WAS NOT WRITTEN IS NOT "the Welcome marker never appeared". Without this, a failed dump walked all eight
+    # attempts and ended WEL=no, which is a statement about the app's start screen for a screen nobody read.
+    if [ "$wrc" = 2 ]; then WEL="unread ($WM) on attempt $WTRY"; return 2; fi
+    if [ "$wrc" = 0 ]; then WEL="yes ($WM) after $WTRY attempt(s)"; return 0; fi
     sleep 1; done; WEL=no; return 1; }
 REGRC=0; REGSUM=""; REGPOP=""; RESETBAD=0; RESETSUM=""
 for s in $SCRIPTS; do

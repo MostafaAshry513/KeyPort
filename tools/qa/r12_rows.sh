@@ -129,9 +129,17 @@ fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $
   # The app's first tab after a clean start is Welcome, not a file, and its own status line reads "Plain text
   # Ln 1, Col 1" - a true statement about that document, so the boot wait above cannot tell an editor from it.
   # Close it with the shared guard (tools/qa/lib/welcome.sh), which asserts exactly one thing: no Welcome tab.
-  local wm
-  if ! wm=$(close_welcome_tab 3); then
-    res WELCOME-TAB 'the app start document (the Welcome tab) closes and leaves no start-document marker on screen' 0 "the Welcome tab is still present after Ctrl+W three times; matched: ${wm:-no marker, the dump did not load}"
+  local wm wrc2
+  wm=$(close_welcome_tab 3); wrc2=$?
+  # 2 IS NOT "the tab is still there". The guard returns 2 when its own dump was never written, and `if ! wm=$(...)` read
+  # that as a failure and wrote res ... 0 - "the Welcome tab is still present after Ctrl+W three times" - a FAIL about the
+  # product from a screen nobody read. The abstention goes first; only a real 1 is the tab's verdict.
+  if [ "$wrc2" = 2 ]; then
+    resn WELCOME-TAB 'the app start document (the Welcome tab) closes and leaves no start-document marker on screen' "close_welcome_tab could not read its own dump on any of three attempts ($wm), so whether the Welcome tab is still present is not measured"
+    echo "r12: the Welcome guard could not read its dump - stopping the leg instead of blaming the property" >&2
+    exit 2
+  elif [ "$wrc2" != 0 ]; then
+    res WELCOME-TAB 'the app start document (the Welcome tab) closes and leaves no start-document marker on screen' 0 "the Welcome tab is still present after Ctrl+W three times; matched: ${wm:-no marker}"
     echo "r12: the Welcome tab would not close - stopping the leg instead of blaming the next property" >&2
     exit 2
   fi
@@ -147,7 +155,12 @@ fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $
   # first leg's reading is the one recorded, and a later leg that fails still writes its own FAIL from the branch above.
   if [ "${BOOT_ROWS:-0}" = 0 ]; then
     BOOT_ROWS=1
-    local postmark; postmark=$(welcome_marker post1) && PREW=1 || PREW=0
+    local postmark wrc; postmark=$(welcome_marker post1); wrc=$?
+    PREW=0; [ "$wrc" = 0 ] && PREW=1
+    # A DUMP THAT WAS NEVER WRITTEN USED TO PASS THIS ROW. welcome_marker answered 1 for "no marker" and for "the dump
+    # failed", so wrc=2 fell through the FAIL branch and the empty PREL fell through the status-line branch into the else
+    # below, which wrote res ... 1 saying the dump "carries none of the three start-document markers". unread is its own
+    # branch and it abstains, naming the file.
     PREL=$(grep -oE 'Ln [0-9]+, Col [0-9]+' "$OUT/post1.xml" 2>/dev/null | head -1)
     # THE MARKER IS THIS ROW'S CLAIM, AND ITS ABSENCE IS THE PROOF. What this row can prove is that the start document is
     # gone; whether the editor then holds a real document is a different claim, and this row never opens one. The two used
@@ -157,7 +170,12 @@ fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $
     # whether or not a document is open, and a build that closes its last tab to a doc-less editor (F01-LASTTAB-REFUSE)
     # reaches this branch with the claim proven and was still reporting nothing. The editor's own state stays in the
     # evidence, and UX1-WELCOME-UNTITLED keeps the document claim on the product branch.
-    if [ "$PREW" != 0 ]; then
+    if [ "$wrc" = 2 ]; then
+      # ONE ROW PER ID, AND AN UNREAD DUMP WRITES THE ABSTENTION INSTEAD OF FALLING THROUGH. Before this branch the two
+      # answers welcome_marker could give both meant "no marker", and the empty PREL sent the row to the else below, which
+      # wrote res ... 1 - a PASS saying the dump carried none of the three markers.
+      resn WELCOME-TAB 'the app start document (the Welcome tab) closes and leaves no start-document marker on screen' "post1.xml, the dump taken after Ctrl+W, could not be read ($postmark), so whether the start document is gone is not measured"
+    elif [ "$PREW" != 0 ]; then
       res WELCOME-TAB 'the app start document (the Welcome tab) closes and leaves no start-document marker on screen' 0 "close_welcome_tab closed it with Ctrl+W, but a fresh dump after it (post1.xml) still carries a start-document marker (marker now: ${postmark:-none})"
     elif [ -n "$PREL" ]; then
       res WELCOME-TAB 'the app start document (the Welcome tab) closes and leaves no start-document marker on screen' 1 "close_welcome_tab closed it with Ctrl+W; a fresh dump after it (post1.xml) carries no start-document marker (marker now: ${postmark:-none}) and its status line reads '$PREL'"
@@ -181,7 +199,11 @@ edpoint() { # echoes "x y" inside the editor text area, or nothing when the dump
   # reads) and matches all three markers, so edpoint and the guard cannot drift apart. While the start tab is up
   # there is no editor point to compute, and the midpoint lands inside the start panel's own shortcut list - that is
   # how v5 tapped its way to focus=TERMINAL.
-  welcome_marker edp >/dev/null && return 1
+  local wrc; welcome_marker edp >/dev/null; wrc=$?
+  # 2 IS NOT "the start tab is gone". It means edp.xml was not written, so the editor point below would be computed from a
+  # dump nobody read; the caller gets no point and is told why.
+  [ "$wrc" = 2 ] && return 2
+  [ "$wrc" = 0 ] && return 1
   local y
   # THE NODE LIST IS THE LIBRARY'S; THE QUESTION IS THIS ROW'S. The copy here read `<node [^>]*>`, so a node whose text held
   # a '>' - a status line, a menu item, anything - was cut before its bounds and the point fell back to a guess.

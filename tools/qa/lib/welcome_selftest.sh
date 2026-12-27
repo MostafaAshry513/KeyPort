@@ -27,6 +27,16 @@ FIXTURE=$CPY; m=$(welcome_marker); ok "panel copy marker is recognised" "$?" 0
 FIXTURE=$NONE; m=$(welcome_marker); ok "a screen with no Welcome tab is not a match" "$?" 1
 ok "no-match prints no marker" "${m:-none}" "none"
 
+# A DUMP THAT WAS NEVER WRITTEN IS NOT "no Welcome tab". FIXTURE=/nonexistent makes the stub's cat fail, so the guard's own
+# file is created empty - the exact shape of a failed `adb exec-out cat`, and the shape that used to arrive at every caller
+# as the one answer this guard exists to give.
+FIXTURE=/nonexistent; m=$(welcome_marker); ok "an unread dump is its own answer, not a no-match" "$?" 2
+ok "an unread dump says so instead of naming a marker" "$m" 'the dump was not written'
+SABOTAGE=1; FIXTURE=/nonexistent; m=$(welcome_marker); ok "SABOTAGE: the unread dump reads as a no-match again (the refusing case above goes red)" "$?" 1
+SABOTAGE=
+FIXTURE=/nonexistent; KEYCOUNT=0; close_welcome_tab 2 >/dev/null; ok "closing over an unread dump does not report the tab gone" "$?" 2
+ok "closing over an unread dump sends no keys" "$KEYCOUNT" 0
+
 FIXTURE=$NONE; KEYCOUNT=0; close_welcome_tab 3 >/dev/null; ok "closing an absent Welcome tab sends no keys" "$KEYCOUNT" 0
 FIXTURE=$TAB; KEYCOUNT=0; close_welcome_tab 3 >/dev/null; ok "a tab that will not close is tried exactly 3 times" "$KEYCOUNT" 3
 FIXTURE=$TAB; close_welcome_tab 3 >/dev/null; ok "a tab that will not close returns failure" "$?" 1

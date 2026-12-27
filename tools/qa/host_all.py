@@ -284,6 +284,10 @@ CHECKS = [
     # partial delivery that must not be doubled, foreign text it must not type into, and a reading still moving between the
     # two reads of a pass.
     ('typing helper self-test', bash('bash tools/qa/type_verified_selftest.sh'), {}),
+    # THE WELCOME GUARD'S THIRD ANSWER. welcome_marker used to return 1 both for "no Welcome tab" and for "the dump was
+    # never written", and r12's WELCOME-TAB turned the second into a PASS. The refusing case is the unread dump, and the
+    # SABOTAGE arm proves it can go red: with SABOTAGE=1 the guard answers 1 again and the self-test must fail.
+    ('welcome guard self-test', bash('bash tools/qa/lib/welcome_selftest.sh\nSABOTAGE=1 bash tools/qa/lib/welcome_selftest.sh >/dev/null 2>&1 && exit 1 || true'), {}),
     # A DUMP IS ONE LINE. An anchored pattern (^...$) against it can never match on any screen, and the branch it guards
     # simply never runs - which looks exactly like a branch nobody needed. The lint reds on a new one and on a baseline
     # entry that stopped applying, so the list of known ones can only shrink.
