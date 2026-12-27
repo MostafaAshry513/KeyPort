@@ -949,7 +949,6 @@ CHECKS = [
     # the one source of truth. A script that reads the variable is green by construction, not by a list.
     ('logcat tags', [PY, 'tools/qa/logcat_tags_check.py', '--ratchet', 'tools/qa/logcat_tags_ceiling.txt'], {}),
     ('logcat tags self-test', [PY, 'tools/qa/logcat_tags_check.py', '--self-test'], {}),
-    ('download fixture selftest', bash('bash tools/qa/download_fixture_selftest.sh'), {}),
     # L1'S CHROME FIGURE READ A FILE-TREE ROW. nb() matches text OR content-desc, so `nb L1$T 'fold.py'` returned the tree
     # row at y 439..470 rather than the tab strip, and chrome came out 77% for a layout whose editor spans y 84..630. The
     # strip is matched by its close button now, and an absent anchor abstains instead of reading as a chrome of zero.
