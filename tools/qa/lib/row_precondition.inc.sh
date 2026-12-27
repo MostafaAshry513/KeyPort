@@ -24,14 +24,23 @@
 
 . "$(dirname "${BASH_SOURCE[0]}")/row_cell_text.inc.sh"   # row_flatten
 . "$(dirname "${BASH_SOURCE[0]}")/row_window.inc.sh"      # row_window_close
+. "$(dirname "${BASH_SOURCE[0]}")/row_evidence.inc.sh"  # row_evidence_missing: a NO-SIGNAL that cites a file nothing wrote
 
 precondition_close() { row_window_close; }
 
 precondition_row() { # id feature reason [verdict]
-  local v=${4:-MANUAL}
+  local v=${4:-MANUAL} why=$3
+  # A ROW THAT COULD NOT REACH ITS SUBJECT STILL CANNOT STAND ON A FILE THIS RUN NEVER WROTE. The reason is meant to be a
+  # sentence, but callers pass a bare artifact name in it - measured on this tree: 35 such cells in 10 scripts, and this
+  # writer is the one 17 of them go through. A NO-SIGNAL that names a file nothing wrote reads as "the screen was there and
+  # I could not reach it", which is a different finding from "the evidence for this row does not exist". The row stays
+  # NO-SIGNAL and the cell gains the marker, so the reader can tell the two apart without opening the output directory.
+  if [ "${SABOTAGE_PRECONDITION_EVIDENCE:-0}" != 1 ] && ! row_evidence_missing "$3"; then
+    why="$3 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty. The row is still NO-SIGNAL: it measured nothing about the feature.]"
+  fi
   row_flatten "$1"; local i=$ROWCELL
   row_flatten "$2"; local f=$ROWCELL
-  row_flatten "NO-SIGNAL: $3"; local e=$ROWCELL
+  row_flatten "NO-SIGNAL: $why"; local e=$ROWCELL
   echo "| $i | $f | $v | $e |" >> "$OUT/results.md"
   echo "$1 $v NO-SIGNAL"
   mark_written "$1"

@@ -347,6 +347,7 @@ CHECKS = [
     # bodies as they are written in their own files, so a caller that drifts back to an inline row fails here rather than in
     # a run. It is wired because nothing invoked it: wf_lint reported it as unreachable from 2bb978a2 until this line.
     ('the precondition row is one shape', bash('bash tools/qa/row_precondition_selftest.sh'), {}),
+    ('a precondition row that cites what the run never wrote says so', bash('bash tools/qa/lib/precondition_evidence_selftest.sh'), {}),
     ('the input watch is transparent and narrow', bash('bash tools/qa/input_checked_selftest.sh'), {}),
     # A CHECK THAT JUDGES THIS TREE FROM ONE DIRECTORY HAS NOT SAID WHAT THIS TREE CONTAINS. Four checks took every
     # path as relative to the caller's directory, so from tools/qa - where every other self-test in that directory is
