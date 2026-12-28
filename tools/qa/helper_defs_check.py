@@ -570,8 +570,13 @@ def self_test():
     cases.append(('an include whose call no sourcing driver resolves is named', True, named != []))
     inc_ok = fixture('incl_ok', {'lib/y.inc.sh': 'use() {\n  supplied_helper\n}\n',
                                  'c.sh': '. "$(dirname "$0")/lib/y.inc.sh"\nsupplied_helper() { :; }\n'})
-    cases.append(('and one every sourcing driver supplies is quiet', True,
-                  not [g for g in scan(inc_ok) if g[0].endswith('y.inc.sh') and g[1] == 'undefined']))
+    # THE QUIET FIXTURE IS ASSERTED AS ITS RESULT, NOT AS A FILTER OVER ONE. This read
+    # `not [g for g in scan(inc_ok) if g[0].endswith('y.inc.sh') and g[1] == 'undefined']`, and scan(inc_ok) is empty -
+    # correctly, because the driver defines the helper - so the filter's comparison was never evaluated and inverting it
+    # changed nothing. The fixture is right and the subject is right; what was wrong was the form, and it is the same
+    # defect as `any(... for p in problems)` one level up. Every other case in this self-test already compares the
+    # exact (relpath, kind) list, and this one does now too.
+    cases.append(('and one every sourcing driver supplies is quiet', [], brief(inc_ok)))
     cases.append(('a hit the baseline does not cover is new, and its own entry is stale',
                   (1, 1), (len(new), len(stale))))
 
