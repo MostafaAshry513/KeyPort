@@ -595,6 +595,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Go: Go to End of File", "") { editOp { (it as? KpEditor)?.gotoFileEnd() } },
         Cmd("File: Copy Path", "") { copyDocPath(false) },
         Cmd("File: Copy Shell-Quoted Path", "") { copyShellPath() },
+        Cmd("File: Copy as Markdown Link", "") { copyMarkdownLink() },
         Cmd("File: Copy Relative Path", "") { copyDocPath(true) },
         Cmd("File: Copy File Name", "") { copyFileName() },
         Cmd("File: Copy Line Reference", "") { copyLineRef() },
@@ -920,7 +921,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "find.open" to { openFind(false) }, "find.replace" to { openFind(true) }, "find.fromClipboard" to { findFromClipboard() }, "find.replaceFromClipboard" to { replaceWithClipboard() }, "find.replaceInSelection" to { replaceAllInSelection() }, "search.fromClipboard" to { searchInFilesFromClipboard() }, "find.inSelection" to { findInSelection() }, "find.inSelectionPrev" to { findInSelectionPrev() }, "find.caseSensitive" to { toggleFindCase() }, "find.regex" to { toggleFindRegex() }, "find.wholeWord" to { toggleFindWholeWord() }, "find.editReplacement" to { editFindReplacement() },
         "search.project" to { openPalette(PalMode.SEARCH) }, "run.start" to { runCurrentFile() }, "python.runTestsInFile" to { runTestsInFile() }, "python.runTestClass" to { runTestClassAtCaret() }, "python.insertMainGuard" to { insertMainGuard() }, "python.insertShebang" to { insertShebang() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "problems.next" to { problemStep(true) }, "problems.copy" to { copyProblemsAsText() }, "problems.prev" to { problemStep(false) }, "symbols.project" to { openPalette(PalMode.SYMBOLS) }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO }, "goto.lineFromClipboard" to { gotoLineFromClipboard() }, "goto.lineFromSelection" to { gotoLineFromSelection() }, "goto.fileStart" to { editOp { (it as? KpEditor)?.gotoFileStart() } }, "goto.fileEnd" to { editOp { (it as? KpEditor)?.gotoFileEnd() } }, "go.nextBlankLine" to { gotoBlankLine(true) }, "go.prevBlankLine" to { gotoBlankLine(false) },
         "file.reopenUtf8" to { reopenAs("UTF-8") }, "file.reopenUtf16le" to { reopenAs("UTF-16LE") }, "file.reopenUtf16be" to { reopenAs("UTF-16BE") }, "file.reopenUtf32le" to { reopenAs("UTF-32LE") }, "file.reopenUtf32be" to { reopenAs("UTF-32BE") }, "file.reopenWin1252" to { reopenAs("windows-1252") }, "file.reopenLatin1" to { reopenAs("ISO-8859-1") },
-        "file.copyPath" to { copyDocPath(false) }, "file.copyShellPath" to { copyShellPath() }, "file.copyRelativePath" to { copyDocPath(true) },
+        "file.copyPath" to { copyDocPath(false) }, "file.copyShellPath" to { copyShellPath() }, "file.copyMarkdownLink" to { copyMarkdownLink() }, "file.copyRelativePath" to { copyDocPath(true) },
         "file.copyFileName" to { copyFileName() },
         "file.copyLineRef" to { copyLineRef() },
         "file.copyFolderPath" to { copyFolderPath() },
@@ -5370,6 +5371,22 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val quoted = DocPath.shellQuote(path)
         setClipboard(quoted)
         say("file.copyShellPath", "Copied $quoted")
+    }
+
+    /**
+     * File: Copy as Markdown Link - `[name](path)` on the clipboard, for a note, a wiki page or a commit message that
+     * points at another file. The label is the file's name and the target is the same [DocPath.full] Copy Path uses;
+     * [MdInline.link] shapes the answer, so a name with brackets is escaped and a path with spaces gets the `<...>`
+     * form, exactly as Insert Link would write it. A tab with no file or no name is refused.
+     */
+    private fun copyMarkdownLink() {
+        val doc = docs.getOrNull(active) ?: run { say("file.copyMarkdownLink", "No file is open"); return }
+        val name = DocPath.fileName(doc.name)
+        val path = DocPath.full(doc.uri?.toString(), doc.name)
+        if (name.isEmpty() || path.isEmpty()) { say("file.copyMarkdownLink", "This tab has no path to link"); return }
+        val link = MdInline.link(name, path) ?: run { say("file.copyMarkdownLink", "This tab has no path to link"); return }
+        setClipboard(link)
+        say("file.copyMarkdownLink", "Copied " + link)
     }
 
     private fun copyDocPath(relative: Boolean) {
