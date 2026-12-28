@@ -106,7 +106,17 @@ sealed class MdItem {
         override val depth: Int = 0,
         override val quote: Boolean = false,
         val align: List<MdAlign> = emptyList(),
-        override val line: Int = -1
+        override val line: Int = -1,
+        /**
+         * THE PICTURES EACH CELL HOLDS, by cell index, for the cells that hold any.
+         *
+         * A cell is built from [pieces], and a piece is text with style flags - there is nowhere in it to put a picture.
+         * So `![alt](p.png)` inside a table cell was parsed and then DROPPED: the cell came out with an empty piece list
+         * and the pane drew a blank column, which is worse than a missing line because the picture never appears at all.
+         * Sparse and by index rather than one entry per cell, so a row with no pictures in it is equal to one built by
+         * hand in a test, and so the cell index is the only thing the renderer has to line up.
+         */
+        val cellImages: Map<Int, List<MdItem.Image>> = emptyMap()
     ) : MdItem()
     data class Rule(override val depth: Int = 0, override val quote: Boolean = false, override val line: Int = -1) : MdItem()
     /** The first lines of the document, drawn dimmed while the real model is being built. */
@@ -266,12 +276,15 @@ object MdFlatten {
                 }
             }
             is MdBlock.Table -> {
-                out.add(MdItem.TableRow(b.header.map { pieces(it) }, header = true, depth = depth, quote = quote, align = b.align, line = b.line))
+                out.add(MdItem.TableRow(b.header.map { pieces(it) }, header = true, depth = depth, quote = quote, align = b.align, line = b.line,
+                    cellImages = cellImages(b.header, depth, quote, b.line, docPath)))
                 // EVERY ROW NAMES ITS OWN LINE. The body rows all took the header's, so a table was one line to the pane:
                 // a caret on its tenth row scrolled to the top of it, and the pane could not say which row it was showing.
                 b.rows.forEachIndexed { i, r ->
+                    val rowLine = b.rowLines.getOrElse(i) { b.line }
                     out.add(MdItem.TableRow(r.map { pieces(it) }, header = false, depth = depth, quote = quote,
-                        align = b.align, line = b.rowLines.getOrElse(i) { b.line }))
+                        align = b.align, line = rowLine,
+                        cellImages = cellImages(r, depth, quote, rowLine, docPath)))
                 }
             }
             is MdBlock.ThematicBreak -> out.add(MdItem.Rule(depth, quote, b.line))
@@ -294,6 +307,22 @@ object MdFlatten {
      * that is carried. MdHtml keeps the title, and that is not a contradiction: the same document is shown two
      * ways, and a browser has the hover the pane does not.
      */
+    /**
+     * The pictures in each cell of one row, by cell index.
+     *
+     * It walks a cell's spans with the same [images] the paragraphs use, so a picture in a cell resolves its target and
+     * names its line exactly as one in prose does; only the place it is drawn differs.
+     */
+    private fun cellImages(cells: List<List<MdSpan>>, depth: Int, quote: Boolean, line: Int, docPath: String?): Map<Int, List<MdItem.Image>> {
+        val found = LinkedHashMap<Int, List<MdItem.Image>>()
+        cells.forEachIndexed { ci, spans ->
+            val here = ArrayList<MdItem>(1)
+            images(spans, depth, quote, line, here, docPath)
+            if (here.isNotEmpty()) found[ci] = here.filterIsInstance<MdItem.Image>()
+        }
+        return found
+    }
+
     private fun images(spans: List<MdSpan>, depth: Int, quote: Boolean, line: Int, out: MutableList<MdItem>, docPath: String?): Int {
         var at = line
         for (s in spans) when (s) {

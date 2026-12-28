@@ -347,16 +347,41 @@ object MdPreviewView {
                 // What this does not do: a very wide table gets taller rather than sideways-scrollable.
                 // THE AUTHOR'S OWN COLUMN ALIGNMENT. `:---:` and `---:` were parsed and then dropped here, so every
                 // table drew left-aligned; the spec now travels on the row and is applied per cell.
-                for ((ci, c) in it.cells.withIndex()) Text(styled(c, onOpenLink),
-                    color = if (it.header) Pal.hi else fg,
-                    fontWeight = if (it.header) FontWeight.Bold else null,
-                    fontSize = 13.sp,
-                    textAlign = when (it.align.getOrNull(ci)) {
+                // A CELL THAT HOLDS A PICTURE DRAWS IT. A piece is text with style flags, so a picture in a cell had
+                // nowhere to go and the cell was drawn blank: the picture was parsed, resolved and then dropped. The
+                // text keeps its share of the row and the pictures sit under it in the same cell, which is what a
+                // browser does with a picture in a table cell.
+                for ((ci, c) in it.cells.withIndex()) {
+                    val pics = it.cellImages[ci].orEmpty()
+                    val cellAlign = when (it.align.getOrNull(ci)) {
                         MdAlign.CENTER -> TextAlign.Center
                         MdAlign.RIGHT -> TextAlign.End
                         else -> TextAlign.Start
-                    },
-                    modifier = Modifier.weight(1f).padding(2.dp))
+                    }
+                    // A CELL THAT HOLDS A PICTURE DRAWS IT, under the cell's own text. The two branches are written out
+                    // rather than shared through a lambda because the weight is RowScope's: a composable lambda stored in
+                    // a local has no RowScope receiver, so `Modifier.weight(1f)` inside one does not compile.
+                    if (pics.isEmpty()) {
+                        Text(styled(c, onOpenLink),
+                            color = if (it.header) Pal.hi else fg,
+                            fontWeight = if (it.header) FontWeight.Bold else null,
+                            fontSize = 13.sp,
+                            textAlign = cellAlign,
+                            modifier = Modifier.weight(1f).padding(2.dp))
+                    } else {
+                        Column(Modifier.weight(1f).padding(2.dp)) {
+                            // a cell that is nothing but a picture draws no empty line above it
+                            if (c.any { p -> p.text.isNotBlank() })
+                                Text(styled(c, onOpenLink),
+                                    color = if (it.header) Pal.hi else fg,
+                                    fontWeight = if (it.header) FontWeight.Bold else null,
+                                    fontSize = 13.sp,
+                                    textAlign = cellAlign,
+                                    modifier = Modifier.fillMaxWidth())
+                            for (p in pics) MdImageItem(p)
+                        }
+                    }
+                }
             }
             is MdItem.Rule -> Text("\u2500".repeat(30), color = Color(0xFF5A5D63),
                 modifier = Modifier.placed(it).padding(vertical = 6.dp))
