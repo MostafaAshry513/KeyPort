@@ -853,6 +853,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Toggle Block Comment", "Shift+Alt+A") { toggleBlockCommentHere() },
         Cmd("Edit: Duplicate Line", "Shift+Alt+Down") { duplicateLine() },
         Cmd("Edit: Duplicate Selection", "Shift+Alt+D") { editOp { EditOps.duplicateSelection(it) } },
+        Cmd("Edit: Duplicate the Selection N Times...", "") { duplicateSelectionNTimes() },
         Cmd("Edit: Delete Line", "Ctrl+Shift+K") { deleteLine() },
         Cmd("Edit: Move Line Up", "Alt+Up") { moveLine(false) },
         Cmd("Edit: Move Line Down", "Alt+Down") { moveLine(true) },
@@ -1005,7 +1006,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.toggleBlockComment" to { toggleBlockCommentHere() },
         "edit.deleteLine" to { deleteLine() },
         "edit.duplicateLine" to { duplicateLine() },
-        "edit.duplicateSelection" to { editOp { EditOps.duplicateSelection(it) } },
+        "edit.duplicateSelection" to { editOp { EditOps.duplicateSelection(it) } }, "edit.duplicateNTimes" to { duplicateSelectionNTimes() },
         "edit.moveLineUp" to { moveLine(false) },
         "edit.moveLineDown" to { moveLine(true) },
         "edit.deleteWordLeft" to { editOp { (it as? KpEditor)?.deleteWord(true) } },
@@ -7805,6 +7806,40 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val s = TextStats.of(text)
         if (s.chars == 0) { say("edit.countStats", "Nothing to count"); return }
         say("edit.countStats", TextStats.sentence(s) + (if (c.isSelected) " in the selection" else ""))
+    }
+
+    /**
+     * Edit: Duplicate the Selection N Times... - ask for a count and replace the selection with the original plus that
+     * many copies, through [RepeatText.plan], in one edit and one undo with the whole run selected. Duplicate Selection
+     * makes one copy; twelve rows of the same template is the case this serves. No selection is refused, and a count it
+     * cannot read or one out of range is refused with the accepted range.
+     */
+    private fun duplicateSelectionNTimes() {
+        val ed = editor ?: run { say("edit.duplicateNTimes", "No editor to change"); return }
+        val doc = docs.getOrNull(active) ?: run { say("edit.duplicateNTimes", "No file is open"); return }
+        val c = ed.cursor
+        if (!c.isSelected) { say("edit.duplicateNTimes", "Select the text to duplicate first"); return }
+        promptInput("how many copies? (1-" + RepeatText.MAX + ")") { spec ->
+            val n = spec.trim().toIntOrNull()
+            if (n == null || n < 1 || n > RepeatText.MAX) {
+                say("edit.duplicateNTimes", "Use a number from 1 to " + RepeatText.MAX)
+                return@promptInput
+            }
+            val plan = RepeatText.plan(ed.text.toString(), c.left, c.right, n)
+            if (plan == null) { say("edit.duplicateNTimes", "Select the text to duplicate first"); return@promptInput }
+            val t = ed.text
+            t.beginBatchEdit()
+            try {
+                t.replace(plan.start, plan.end, plan.text)
+            } finally {
+                t.endBatchEdit()
+            }
+            val p = t.indexer.getCharPosition(plan.selStart)
+            val q = t.indexer.getCharPosition(plan.selEnd)
+            ed.setSelectionRegion(p.line, p.column, q.line, q.column)
+            doc.dirty = true
+            say("edit.duplicateNTimes", "Duplicated " + n + " time(s)")
+        }
     }
 
     /**
