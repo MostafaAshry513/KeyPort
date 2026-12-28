@@ -145,21 +145,25 @@ def self_test():
     dp = p.denominator_problems
     case('a denominator that sums to 100 is quiet', dp(weights, rows, ['F01', 'F02']) == [])
     bad = dp({'F01': 60.0}, rows, ['F01'])
+    # THE MESSAGES ARE JOINED AND THE JOINED TEXT IS READ. `any('a' in p or 'b' in p for p in bad)` was a form whose
+    # inversion the case could not see: flipping the membership still found the phrase through the other alternative, so
+    # the harness counted it as a flip that changed nothing. The phrases are asserted on the joined list now, so an
+    # inverted membership moves the value and the case fails.
     case('a denominator short of 100 names the total it found',
-         any('94.3' in p or '60.0, not 100.0' in p for p in bad), bad)
+         '60.0, not 100.0' in '\n'.join(bad) and 'have no weight: F02' in '\n'.join(bad), bad)
     case('a step with no weight is named', any('F02' in p for p in dp({'F01': 100.0}, rows, ['F01', 'F02'])))
     case('an effort table missing a row is a red',
-         any('holds 1 row(s) and the status table 2' in p for p in dp(weights, rows, ['F01'])),
+         'holds 1 row(s) and the status table 2' in '\n'.join(dp(weights, rows, ['F01'])),
          dp(weights, rows, ['F01']))
 
     case('a cell whose two readers agree is quiet',
          reader_problems('F06', 'GT5, HF4; a real shell [GT5, HF4]') == ([], 0),
          reader_problems('F06', 'GT5, HF4; a real shell [GT5, HF4]'))
     case('a declared id no clause names is a disagreement',
-         any('the clauses do not name' in p for p in reader_problems('F06', 'GT5, HF4; a real shell [GT5]')[0]),
+         'the clauses do not name: HF4' in '\n'.join(reader_problems('F06', 'GT5, HF4; a real shell [GT5]')[0]),
          reader_problems('F06', 'GT5, HF4; a real shell [GT5]'))
     case('a clause id outside the population is a disagreement',
-         any('the population does not hold' in p for p in reader_problems('F06', 'GT5; a real shell [GT5, HF4]')[0]),
+         'the population does not hold: HF4' in '\n'.join(reader_problems('F06', 'GT5; a real shell [GT5, HF4]')[0]),
          reader_problems('F06', 'GT5; a real shell [GT5, HF4]'))
     case('a cell with a population and no clause is COUNTED, not failed - that is the pass in progress',
          reader_problems('F06', 'GT5, HF4') == ([], 1), reader_problems('F06', 'GT5, HF4'))
@@ -184,7 +188,7 @@ def self_test():
          reader_problems('R07', at_allowance, _before) == ([], 0),
          reader_problems('R07', at_allowance, _before))
     case('an allowed cell that grows a clause reds - the allowance names a count, not a cell',
-         any('cannot grow' in x for x in reader_problems('R07', over_allowance, _before)[0]),
+         'cannot grow' in '\n'.join(reader_problems('R07', over_allowance, _before)[0]),
          reader_problems('R07', over_allowance, _before))
     case('an allowance past its review date stops covering the cell (read on %s, one day past %s)' % (_after, allow_until),
          any('due for review' in x for x in reader_problems('R07', at_allowance, _after)[0]),

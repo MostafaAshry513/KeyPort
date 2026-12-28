@@ -413,8 +413,10 @@ def self_test():
     #     nobody has seen it apply.
     globals()['NARROW_CLAIMS'] = False
     bad, _ = scan(d)
+    # JOINED, LIKE THE CASE ABOVE IT. `any(... in b for b in bad)` is a form whose inversion the case cannot see, so the
+    # harness counted it as a flip that changed nothing; reading the joined text makes the membership the value.
     cases.append(('CONTROL: without the narrowing the same sentence reds',
-                  any('describes a file that does not exist' in b for b in bad)))
+                  'describes a file that does not exist' in '\n'.join(bad)))
     globals()['NARROW_CLAIMS'] = True
     # 6f. AND A CLAIM IS STILL A CLAIM: a comma-separated list whose names the file defines reds with the narrowing on.
     open(os.path.join(d, 'tools/qa/m_rows.sh'), 'w').write(
@@ -422,7 +424,7 @@ def self_test():
         'resm() { :; }\n')
     bad, _ = scan(d)
     cases.append(('a names-only list the file defines still reds with the narrowing on',
-                  any('describes a file that does not exist' in b for b in bad)))
+                  'describes a file that does not exist' in '\n'.join(bad)))
     # 7. a stub is not a cold start: a fixture's `fresh() { :; }` runs nothing, so it cannot return a wrong 0.
     d = fixture({'lib/ready.inc.sh': lib, 'stub_rows.sh': 'fresh()       { :; }\n'})
     bad, stale = scan(d)
