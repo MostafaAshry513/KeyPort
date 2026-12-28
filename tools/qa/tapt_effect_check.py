@@ -40,6 +40,47 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CALL = re.compile(r'(?:^[ \t]*|[;&|({]\s*|\bthen\s+|\bdo\s+|\belse\s+|\|\|\s*|&&\s*)tapt\s')
 
 
+# THE SECOND MEASUREMENT, BESIDE THE FIRST AND NOT INSTEAD OF IT. The finding says "no look at the screen afterwards" while
+# the reader only sees the call form: a `tapt` followed on the next line by `WB1=$(wnodes wr-b1)` is reported as blind and it
+# is not. But "a read within five lines" is a proxy for "this row saw the effect", and those are not the same claim - the row
+# may have read something that happened for another reason. So both numbers print, the ceiling stays on the call-shape one,
+# and neither replaces the other until the definition is decided (todo-01MAXKS4C09BDSHJMK49M6MH6M).
+#
+# WHAT COUNTS AS A READ: a command that reads the screen - a dump, a texts, a node list, the top activity - in command
+# position. A `sleep` is a wait, not a look: a lookahead a sleep satisfies is a lookahead that closes the gate instead of
+# measuring it, and there is a case for that in the self-test.
+READ = re.compile(r'(?:^|[;&|({]|\$\()\s*(dump|dump_to|texts|wnodes|topact|dcnt|shot|screencap|text_attrs_read|picker_labels|saf_row_tap)\s')
+WINDOWS = (5, 2)
+
+
+def reads_within(lines, n, end, window):
+    """The first line number at or after `end` on line n, within `window` lines, that reads the screen; None otherwise."""
+    for k in range(n - 1, min(n - 1 + window, len(lines))):
+        text = lines[k][end:] if k == n - 1 else lines[k]
+        if text.lstrip().startswith('#'):
+            continue
+        if READ.search(text):
+            return k + 1
+    return None
+
+
+def scan_window(files, window):
+    """The same population as scan(), read through the screen instead of the call form."""
+    out = []
+    for f in files:
+        try:
+            lines = open(f, encoding='utf-8', errors='ignore').read().split('\n')
+        except OSError:
+            continue
+        for n, line in enumerate(lines, 1):
+            if line.lstrip().startswith('#'):
+                continue
+            for m in CALL.finditer(line):
+                if reads_within(lines, n, m.end(), window) is None:
+                    out.append((os.path.basename(f), n))
+    return out
+
+
 def scan(files):
     out = []
     for f in files:
@@ -148,6 +189,11 @@ def run(root=HERE, ratchet=None, excfile=None):
           % (len(files), len(findings), len(per)))
     print('tapt effect: ceiling %d . classified %d . to convert %d'
           % (len(findings), classified, len(findings) - classified))
+    # THE TWO READINGS, NAMED, WITH THE CEILING STILL ON THE FIRST. A reader who compares them is comparing two claims about
+    # the same tree, not two versions of one number.
+    print('tapt effect: call-shape %d . %s . ceiling %d'
+          % (len(findings), ' . '.join('read-window-%d %d' % (w, len(scan_window(files, w))) for w in WINDOWS),
+             len(findings)))
     if '--split' in sys.argv:
         # THE THREE NUMBERS ABOVE ARE ONE RULE; THIS IS ANOTHER, AND IT SAYS SO. The buckets are the pattern each call
         # carries, not a judgement about the screen, so the counts are of what the call site names.
@@ -210,6 +256,22 @@ def selftest():
         # the population is *_rows.sh: e_selftest.sh carries a tapt call and must not be counted in it
         cases.append(('only *_rows.sh is the population', '4 row script(s) read' in buf.getvalue()
                       and 'e_selftest.sh' not in buf.getvalue()))
+        # THE TWO READINGS, AND THE ONE THAT MUST NOT MOVE THEM. A sleep after a press is a wait, not a look: a lookahead a
+        # sleep satisfies closes the gate rather than measuring it, so `tapt` then `sleep 2` has to stay blind in both
+        # windows. A real read on the next line is not blind, and a read four lines later is blind at 2 and not at 5 - which
+        # is the whole difference between the two numbers a reader is being asked to compare.
+        w = tempfile.mkdtemp()
+        open(os.path.join(w, 's_rows.sh'), 'w').write('tapt a "^x$"; sleep 2\n')
+        open(os.path.join(w, 'r_rows.sh'), 'w').write('tapt b "^y$"\ndump after >/dev/null 2>&1\n')
+        open(os.path.join(w, 'f_rows.sh'), 'w').write('tapt c "^z$"\nsleep 1\nsleep 1\ndump late >/dev/null 2>&1\n')
+        wf = sorted(glob.glob(os.path.join(w, '*_rows.sh')))
+        for win in WINDOWS:
+            got = [os.path.basename(f) for f, _ in scan_window(wf, win)]
+            cases.append(('a sleep after a press is not a look (window %d)' % win,
+                          's_rows.sh' in got and 'r_rows.sh' not in got))
+        cases.append(('a read four lines later is blind at two and not at five',
+                      (True, False) == ('f_rows.sh' in [os.path.basename(f) for f, _ in scan_window(wf, 2)],
+                                        'f_rows.sh' in [os.path.basename(f) for f, _ in scan_window(wf, 5)])))
         # THE SPLIT COUNTS CALLS, NOT LINES, AND EACH CALL'S OWN PATTERN. Two presses on one line are two sites, and the
         # pattern of the first is not the rest of the line: reading it that way put 74 saf-picker presses in a tree that
         # carries 33, because every call chained after a USE THIS FOLDER on the same line inherited its name.
