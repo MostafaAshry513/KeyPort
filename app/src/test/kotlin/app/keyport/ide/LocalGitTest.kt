@@ -75,7 +75,7 @@ class LocalGitTest {
         assertFalse("no shell, no git", LocalGit.installed("/nonexistent/sh"))
     }
 
-    // ---- the one read the git panes share ----
+    // ---- the path a document id names ----
 
     @Test fun aDocumentIdOnThisDeviceNamesAPath() {
         assertEquals("/storage/emulated/0/Documents/kpgit/a.kt",
@@ -89,28 +89,6 @@ class LocalGitTest {
         assertNull("a provider's opaque id", LocalGit.devicePath("1A2B3C4D"))
         assertNull("raw: is another provider's scheme", LocalGit.devicePath("raw:/storage/emulated/0/a.kt"))
         assertNull("home: is not this device's storage", LocalGit.devicePath("home:Documents/a.kt"))
-    }
-
-    @Test fun aLocalReadReturnsTheFile() {
-        val f = Files.createTempFile("kp-localread-", ".txt").toFile()
-        scratch.add(f)
-        f.writeText("one\ntwo\n")
-        assertEquals("one\ntwo\n", LocalGit.read(f.absolutePath, local = true) { error("the remote arm must not run") })
-    }
-
-    /** A failed read names the path and the reason: a pane that draws nothing is the answer this exists to prevent. */
-    @Test fun aFailedLocalReadSaysWhichReadFailed() {
-        val gone = File(Files.createTempDirectory("kp-localgone-").toFile(), "a.kt")
-        val said = try { LocalGit.read(gone.absolutePath, local = true) { "" }; "" } catch (e: IllegalStateException) { e.message ?: "" }
-        assertTrue("names the path: $said", said.contains(gone.absolutePath))
-        assertTrue("and the side it read from: $said", said.contains("on this device"))
-    }
-
-    /** And the other side is not the device's: the server arm is used, and its failure says so. */
-    @Test fun theServerReadIsTheServers() {
-        assertEquals("from the server", LocalGit.read("/home/me/a.kt", local = false) { "from the server" })
-        val said = try { LocalGit.read("/home/me/a.kt", local = false) { error("no session") }; "" } catch (e: IllegalStateException) { e.message ?: "" }
-        assertTrue("says the server, not the device: $said", said.contains("on the server"))
     }
 
     // ---- the executor, driven through the parse path, against a real repository ----

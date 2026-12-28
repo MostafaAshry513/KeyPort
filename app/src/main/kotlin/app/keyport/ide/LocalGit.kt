@@ -92,20 +92,6 @@ object LocalGit {
     }
 
     /**
-     * ONE READ FOR EVERY GIT PANE, and a sentence naming which read failed when it does.
-     *
-     * The hunk diff, the hunk list, blame and the gutter all need a file's text, and a local folder makes that two reads
-     * with two failure modes. One function, so a pane cannot answer "nothing" where the honest answer is "this read
-     * failed and here is why" - a pane with no rows is indistinguishable from a file with no changes.
-     */
-    fun read(path: String, local: Boolean, remote: (String) -> String): String = try {
-        if (local) java.io.File(path).readText() else remote(path)
-    } catch (t: Throwable) {
-        throw IllegalStateException("cannot read $path " + (if (local) "on this device" else "on the server") +
-            ": " + (t.message ?: t.javaClass.simpleName))
-    }
-
-    /**
      * True when [shell] can find a git to run.
      *
      * The exit status is the answer, not the presence of output: a shell that could not start at all returns its own
