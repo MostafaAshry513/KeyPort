@@ -552,36 +552,7 @@ res FO-OPEN-CTL "the tree reader reads a row's own text: the folder's screen say
 # NO-SIGNAL naming it, because a row that pressed a chord and assumed it landed would be judging its own assumption.
 # Opening a file from the tree closes the sidebar on a phone-width screen (closeOverlaySidebar), so a leg that needs the
 # tree back presses the focus chord again; the cells say the close happened and do not charge it to the row.
-tree_order() { # dump-name -> the fixture's tree rows in screen order, one per line; nothing when the tree is not shown
-  python3 - "$OUT/$1.xml" "$FOLDER" a.py b.py sub c.py <<'PYX'
-import html, re, sys
-NODE = "<node(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"
-x = open(sys.argv[1], errors='ignore').read()
-folder, names = sys.argv[2], set(sys.argv[3:])
-nodes = []
-for m in re.finditer(NODE, x):
-    n = m.group(0)
-    t = re.search(r' text="([^"]*)"', n); b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
-    if not (t and b):
-        continue
-    nodes.append((html.unescape(t.group(1)).strip(),) + tuple(int(v) for v in b.groups()))
-# A ROW IS BELOW THE HEADER, AND THAT IS THE ONLY THING THAT MAKES IT A ROW. The first cut asked whether the node sat
-# inside the sidebar's own column, taking the header's right edge as the column - and on a phone-width screen the sidebar
-# FLOATS OVER the editor (MainActivity.closeOverlaySidebar says so in its own comment), so the tab strip is laid out at
-# x=0 underneath it and every open tab passed the column test. Run 50778676536's own EXPAND cell showed it: the order read
-# 'a.py b.py sub a.py b.py', which is two tabs and then three tree rows, and a tree cannot hold a.py twice. The header is
-# the top of the sidebar, so a tree row starts at or below its bottom edge and a tab, which is level with it, does not.
-header = None
-for t, x1, y1, x2, y2 in nodes:
-    if t == folder or t == folder + '  \u25c0':
-        header = (y1, y2)
-if header is None:
-    raise SystemExit(0)
-rows = [(y1, t) for t, x1, y1, x2, y2 in nodes if y1 >= header[1] and t in names]
-for y, t in sorted(rows):
-    print(t)
-PYX
-}
+. "$(cd "$(dirname "$0")" && pwd)/lib/tree_rows.inc.sh"   # tree_order(), tree_has(), tree_refresh_ok()
 tk_unique() { # dump-name -> 1 when every fixture name in the tree's order appears at most once
   local order dups
   order=$(tree_order "$1")
@@ -692,6 +663,19 @@ f03_tree_focus_ok() { # $1 the tree's rows on the screen, $2 the marker after Ct
   echo 1
 }
 res F03-TREE-KB-FOCUS "Ctrl+Shift+E puts the keyboard in the tree, and Ctrl+B alone does not: with the tree already on the screen (rows '${FOCUS_ROWS% }') the sidebar header carried no focus marker after the Ctrl+B that showed it ($FOCUS_NEG) and carried it after Ctrl+Shift+E ($FOCUS_POS)" \
+
+# ---------- F03-TREE-REFRESH ----------
+# A FILE THAT ARRIVES AFTER THE PROJECT OPENED HAS TO BE VISIBLE WHEN THE TREE IS ASKED FOR (main's code-only backlog, item 7).
+# The tree used to be a snapshot taken at open, so a build's output, a rename from a terminal or a file pushed by a script stayed
+# invisible until the folder was reopened; focusTree() now lists the root again. This row writes a file the fixture never had,
+# asks for the tree, and reads the screen: absent before, a row after.
+$ADB shell "echo 'late arrival' > $FIXTURE_DIR/$FOLDER/late.py" >/dev/null 2>&1
+sleep 1
+cshift e; sleep 3
+dump tk-refresh >/dev/null 2>&1
+REFRESH=$(tree_refresh_ok tk-pre tk-refresh late.py)
+res F03-TREE-REFRESH "a file written into the project after it was opened is a row when the tree is asked for: late.py is absent from the tree before ($(tree_has tk-pre late.py)) and a row after Ctrl+Shift+E ($(tree_has tk-refresh late.py)), rows now '$(tree_order tk-refresh | paste -sd' ' -)'" "$REFRESH" "tk-pre.xml tk-refresh.xml"
+$ADB shell "rm -f $FIXTURE_DIR/$FOLDER/late.py" >/dev/null 2>&1
   "$(f03_tree_focus_ok "$FOCUS_ROWS" "$FOCUS_NEG" "$FOCUS_POS")" \
   "tk-focus-neg.xml tk-focus-neg.png tk-focus-pos.xml tk-focus-pos.png"
 
