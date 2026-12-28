@@ -635,6 +635,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Markdown: Make Task Item", "") { makeMarkdownTask() },
         Cmd("Markdown: Wrap in Code Block", "") { wrapMarkdownCodeBlock() },
         Cmd("Markdown: Toggle Task Checkbox at Caret", "") { toggleTaskAtCaret() },
+        Cmd("Markdown: Toggle Bold", "") { toggleMarkdownEmphasis("**", "markdown.bold") },
+        Cmd("Markdown: Toggle Italic", "") { toggleMarkdownEmphasis("_", "markdown.italic") },
         Cmd("Markdown: Insert Table...", "") { insertMarkdownTable() },
         Cmd("Python: Go to Definition", "F12") { lspDefinition() },
         Cmd("Python: Go to Type Definition", "Ctrl+Shift+Y") { lspTypeDefinition() },
@@ -941,7 +943,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "terminal.paste" to { pasteIntoTerminal() },
         "terminal.find" to { findInTerminal() }, "terminal.findPrev" to { findInTerminalPrev() },
         "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") }, "terminal.eof" to { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") }, "terminal.tab" to { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") }, "terminal.esc" to { if (term?.sendEsc() != true) say("terminal.esc", "No terminal to send Escape to") }, "terminal.up" to { terminalCursor('U') }, "terminal.down" to { terminalCursor('D') }, "terminal.left" to { terminalCursor('L') }, "terminal.right" to { terminalCursor('R') }, "terminal.home" to { terminalEdge(false) }, "terminal.end" to { terminalEdge(true) }, "terminal.clear" to { if (term?.sendClear() != true) say("terminal.clear", "No terminal to clear") }, "terminal.killWord" to { if (term?.sendKillWord() != true) say("terminal.killWord", "No terminal to delete a word in") }, "terminal.killLine" to { if (term?.sendKillLine() != true) say("terminal.killLine", "No terminal to clear the input line in") },
-        "markdown.preview" to { showPreview() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.insertTable" to { insertMarkdownTable() },
+        "markdown.preview" to { showPreview() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic") }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.insertTable" to { insertMarkdownTable() },
     ) }
 
     private fun reloadKeymap() {
@@ -7199,6 +7201,27 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             }
             is MdLinkTarget.Unsupported -> toast("Cannot open this link: ${r.why}")
         }
+    }
+
+    /**
+     * Markdown: Toggle Bold / Italic - apply [MdEmphasis.toggle] around the selection (or insert the pair with the
+     * caret between it) in one batch edit, select the inner content after the edit, mark the doc dirty, and report
+     * which marker was toggled. No editor is refused with the command's own id.
+     */
+    private fun toggleMarkdownEmphasis(marker: String, id: String) {
+        val ed = editor ?: run { say(id, "No editor to change"); return }
+        val doc = docs.getOrNull(active) ?: run { say(id, "No file is open"); return }
+        val c = ed.cursor
+        val e = MdEmphasis.toggle(ed.text.toString(), c.left, c.right, marker) ?: return
+        val t = ed.text
+        t.beginBatchEdit()
+        t.replace(e.replaceStart, e.replaceEnd, e.replacement)
+        t.endBatchEdit()
+        val p = t.indexer.getCharPosition(e.selStart)
+        val q = t.indexer.getCharPosition(e.selEnd)
+        ed.setSelectionRegion(p.line, p.column, q.line, q.column)
+        doc.dirty = true
+        say(id, if (marker == "**") "Toggled bold" else "Toggled italic")
     }
 
     /**
