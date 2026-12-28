@@ -881,6 +881,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Select Line", "Ctrl+L") { editOp { EditOps.selectLine(it) } },
         Cmd("Edit: Select the Paragraph at the Caret", "") { selectParagraph() },
         Cmd("Edit: Select Whole Lines", "") { selectWholeLines() },
+        Cmd("Edit: Select Whole Words", "") { selectWholeWords() },
         Cmd("Edit: Select Lines...", "") { selectLinesPrompt() },
         Cmd("Edit: Collapse the Selection to Its Start", "") { collapseSelection(true) },
         Cmd("Edit: Collapse the Selection to Its End", "") { collapseSelection(false) },
@@ -1018,7 +1019,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.addCursorBelow" to { (editor as? KpEditor)?.addCaretLine(true) },
         "edit.addCursorAbove" to { (editor as? KpEditor)?.addCaretLine(false) },
         "edit.clearCursors" to { (editor as? KpEditor)?.clearExtras() }, "edit.caretPerLine" to { addCaretPerLine() },
-        "edit.selectLine" to { editOp { EditOps.selectLine(it) } }, "edit.selectParagraph" to { selectParagraph() }, "edit.selectWholeLines" to { selectWholeLines() }, "edit.selectLines" to { selectLinesPrompt() }, "edit.collapseToStart" to { collapseSelection(true) }, "edit.collapseToEnd" to { collapseSelection(false) }, "edit.ruleUnder" to { insertRuleUnder() }, "edit.insertNameComment" to { insertNameComment() }, "edit.extendLine" to { extendSelectionLine() }, "edit.shrinkLine" to { shrinkSelectionLine() }, "edit.duplicateParagraph" to { duplicateParagraph() }, "edit.deleteParagraph" to { deleteParagraph() }, "edit.moveParagraphUp" to { moveParagraph(true) }, "edit.moveParagraphDown" to { moveParagraph(false) }, "go.nextParagraph" to { stepParagraph(true) }, "go.prevParagraph" to { stepParagraph(false) }, "edit.selectToLineEnd" to { editOp { EditOps.selectToLineEnd(it) } }, "edit.selectToLineStart" to { editOp { EditOps.selectToLineStart(it) } }, "edit.selectToFileEnd" to { editOp { EditOps.selectToFileEnd(it) } }, "edit.selectToFileStart" to { editOp { EditOps.selectToFileStart(it) } }, "go.lineStart" to { editOp { EditOps.moveToLineStart(it) } }, "go.lineEnd" to { editOp { EditOps.moveToLineEnd(it) } }, "edit.complete" to { requestCompletions() },
+        "edit.selectLine" to { editOp { EditOps.selectLine(it) } }, "edit.selectParagraph" to { selectParagraph() }, "edit.selectWholeLines" to { selectWholeLines() }, "edit.selectWords" to { selectWholeWords() }, "edit.selectLines" to { selectLinesPrompt() }, "edit.collapseToStart" to { collapseSelection(true) }, "edit.collapseToEnd" to { collapseSelection(false) }, "edit.ruleUnder" to { insertRuleUnder() }, "edit.insertNameComment" to { insertNameComment() }, "edit.extendLine" to { extendSelectionLine() }, "edit.shrinkLine" to { shrinkSelectionLine() }, "edit.duplicateParagraph" to { duplicateParagraph() }, "edit.deleteParagraph" to { deleteParagraph() }, "edit.moveParagraphUp" to { moveParagraph(true) }, "edit.moveParagraphDown" to { moveParagraph(false) }, "go.nextParagraph" to { stepParagraph(true) }, "go.prevParagraph" to { stepParagraph(false) }, "edit.selectToLineEnd" to { editOp { EditOps.selectToLineEnd(it) } }, "edit.selectToLineStart" to { editOp { EditOps.selectToLineStart(it) } }, "edit.selectToFileEnd" to { editOp { EditOps.selectToFileEnd(it) } }, "edit.selectToFileStart" to { editOp { EditOps.selectToFileStart(it) } }, "go.lineStart" to { editOp { EditOps.moveToLineStart(it) } }, "go.lineEnd" to { editOp { EditOps.moveToLineEnd(it) } }, "edit.complete" to { requestCompletions() },
         "edit.toggleComment" to { toggleCommentHere() },
         "edit.insertSnippet" to { insertSnippetPalette() }, "edit.nextSnippetField" to { snippetFieldStep(false) }, "edit.prevSnippetField" to { snippetFieldStep(true) },
         "edit.toggleBlockComment" to { toggleBlockCommentHere() },
@@ -7945,6 +7946,25 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.setSelectionRegion(line + 1, rule.length, line + 1, rule.length)
         doc.dirty = true
         say("edit.ruleUnder", "Inserted a rule " + rule.length + " wide")
+    }
+
+    /**
+     * Edit: Select Whole Words - grows the selection outward to word boundaries through [WholeWords.range], so a drag that
+     * started or ended in the middle of a word becomes a clean word range for the commands that act on "the word". A
+     * selection already on word boundaries comes back unchanged, and a bare caret is left where it is (there is nothing to
+     * grow).
+     */
+    private fun selectWholeWords() {
+        val ed = editor ?: run { say("edit.selectWords", "No editor to select in"); return }
+        val c = ed.cursor
+        if (!c.isSelected) { say("edit.selectWords", "Select part of a word first"); return }
+        val r = WholeWords.range(ed.text.toString(), c.left, c.right)
+        if (r.first == c.left && r.second == c.right) { say("edit.selectWords", "Already whole words"); return }
+        val p = ed.text.indexer.getCharPosition(r.first)
+        val q = ed.text.indexer.getCharPosition(r.second)
+        ed.setSelectionRegion(p.line, p.column, q.line, q.column)
+        ed.ensureSelectionVisible()
+        say("edit.selectWords", "Selected whole words")
     }
 
     /**
