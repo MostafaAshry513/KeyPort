@@ -188,30 +188,30 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | APPLET-CORE | term_applets_rows.sh | 79 | asserting | - | - | F06 |
 | APPLET-HASH | term_applets_rows.sh | 88 | asserting | - | - | F06 |
 | APPLET-TEXT | term_applets_rows.sh | 83 | asserting | - | - | F06 |
-| AR-ARROW-OFFSET | arabic_ime_rows.sh | 376 | manual | - | - | - |
-| AR-ARROW-OFFSET | arabic_ime_rows.sh | 384 | manual | - | - | - |
-| AR-ARROW-OFFSET | arabic_ime_rows.sh | 386 | manual | - | ARPRE | - |
-| AR-ARROW-OFFSET | arabic_ime_rows.sh | 388 | asserting | - | ARPRE (proximity) | - |
-| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 435 | manual | - | - | R07 |
-| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 437 | manual | - | - | R07 |
-| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 439 | manual | - | MCPRE | R07 |
-| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 441 | asserting | - | MC_ENX | R07 |
-| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 443 | manual | - | MC_ENX (proximity) | R07 |
-| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 445 | asserting | - | MC_ENX (proximity) | R07 |
-| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 447 | asserting | - | MC_ENX | R07 |
-| AR-BACKSPACE-LAND | arabic_ime_rows.sh | 328 | manual | - | - | - |
-| AR-BACKSPACE-LAND | arabic_ime_rows.sh | 330 | asserting | - | BD3 | - |
-| AR-CARET-LAND | arabic_ime_rows.sh | 270 | manual | - | - | - |
-| AR-CARET-LAND | arabic_ime_rows.sh | 275 | manual | - | - | - |
-| AR-CARET-LAND | arabic_ime_rows.sh | 295 | manual | - | - | - |
-| AR-CARET-LAND | arabic_ime_rows.sh | 297 | asserting | - | ARX | - |
-| AR-FIXTURE | arabic_ime_rows.sh | 206 | asserting | - | ARDEV | - |
-| AR-LAND-VIS | arabic_ime_rows.sh | 462 | manual | - | ARS (proximity) | - |
-| AR-LAND-VIS | arabic_ime_rows.sh | 464 | manual | - | ARS (proximity) | - |
-| AR-LAND-VIS | arabic_ime_rows.sh | 467 | manual | - | ARS (proximity) | - |
-| AR-SAVE-ARABIC | arabic_ime_rows.sh | 449 | asserting | - | ARS | - |
-| AR-SOFTKEY-HAND | arabic_ime_rows.sh | 466 | manual | - | ARS (proximity) | - |
-| AR-SOFTKEY-HAND | arabic_ime_rows.sh | 468 | manual | - | ARS (proximity) | - |
+| AR-ARROW-OFFSET | arabic_ime_rows.sh | 377 | manual | - | - | - |
+| AR-ARROW-OFFSET | arabic_ime_rows.sh | 385 | manual | - | - | - |
+| AR-ARROW-OFFSET | arabic_ime_rows.sh | 387 | manual | - | ARPRE | - |
+| AR-ARROW-OFFSET | arabic_ime_rows.sh | 389 | asserting | - | ARPRE (proximity) | - |
+| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 436 | manual | - | - | R07 |
+| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 438 | manual | - | - | R07 |
+| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 440 | manual | - | MCPRE | R07 |
+| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 442 | asserting | - | MC_ENX | R07 |
+| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 444 | manual | - | MC_ENX (proximity) | R07 |
+| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 446 | asserting | - | MC_ENX (proximity) | R07 |
+| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 448 | asserting | - | MC_ENX | R07 |
+| AR-BACKSPACE-LAND | arabic_ime_rows.sh | 329 | manual | - | - | - |
+| AR-BACKSPACE-LAND | arabic_ime_rows.sh | 331 | asserting | - | BD3 | - |
+| AR-CARET-LAND | arabic_ime_rows.sh | 271 | manual | - | - | - |
+| AR-CARET-LAND | arabic_ime_rows.sh | 276 | manual | - | - | - |
+| AR-CARET-LAND | arabic_ime_rows.sh | 296 | manual | - | - | - |
+| AR-CARET-LAND | arabic_ime_rows.sh | 298 | asserting | - | ARX | - |
+| AR-FIXTURE | arabic_ime_rows.sh | 207 | asserting | - | ARDEV | - |
+| AR-LAND-VIS | arabic_ime_rows.sh | 463 | manual | - | ARS (proximity) | - |
+| AR-LAND-VIS | arabic_ime_rows.sh | 465 | manual | - | ARS (proximity) | - |
+| AR-LAND-VIS | arabic_ime_rows.sh | 468 | manual | - | ARS (proximity) | - |
+| AR-SAVE-ARABIC | arabic_ime_rows.sh | 450 | asserting | - | ARS | - |
+| AR-SOFTKEY-HAND | arabic_ime_rows.sh | 467 | manual | - | ARS (proximity) | - |
+| AR-SOFTKEY-HAND | arabic_ime_rows.sh | 469 | manual | - | ARS (proximity) | - |
 | ASP-ESC-GUARD | stack_restore_rows.sh | 330 | manual | - | - | F17b |
 | ASP-ESC-GUARD | stack_restore_rows.sh | 332 | asserting | - | - | F17b |
 | ASP-FILE | stack_restore_rows.sh | 350 | manual | - | PYN2 (proximity) | F17b |
@@ -1281,10 +1281,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-TOC-CTL | md_toc_rows.sh | 133 | manual | - | - | F16 |
 | MD-TOC-CTL | md_toc_rows.sh | 140 | manual | - | - | F16 |
 | MD-TOC-CTL | md_toc_rows.sh | 142 | control | - | - | F16 |
-| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 520 | manual | - | - | F14d |
-| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 522 | asserting | - | - | F14d |
-| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 526 | manual | - | - | F14d |
-| MULTI-RTL-CONTINUATION | arabic_ime_rows.sh | 488 | asserting | - | - | F14e |
+| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 521 | manual | - | - | F14d |
+| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 523 | asserting | - | - | F14d |
+| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 527 | manual | - | - | F14d |
+| MULTI-RTL-CONTINUATION | arabic_ime_rows.sh | 489 | asserting | - | - | F14e |
 | NAV1 | qa_touch.sh | 971 | manual | - | P2 | - |
 | NAV1 | qa_touch.sh | 973 | asserting | - | P3 | - |
 | NAV2 | qa_touch.sh | 1004 | asserting | - | - | - |
