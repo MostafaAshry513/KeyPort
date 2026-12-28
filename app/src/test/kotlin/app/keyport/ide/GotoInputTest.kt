@@ -92,4 +92,16 @@ class GotoInputTest {
         assertTrue(handler.contains("gotoLine(at.first, at.second)"))
     }
 
+
+    @Test fun theSelectionJumpRowAndHandlerExist() {
+        val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        assertTrue(act.contains("Cmd(\"Go: Go to Line from Selection\", \"\") { gotoLineFromSelection() }"))
+        assertTrue(act.contains("\"goto.lineFromSelection\" to { gotoLineFromSelection() }"))
+        val handler = Regex("private fun gotoLineFromSelection\\(\\) \\{([\\s\\S]{0,700}?)\\n    }").find(act)?.groupValues?.get(1) ?: ""
+        assertTrue(handler.contains("if (!c.isSelected) { say(\"goto.selection\", \"Select a line:column position first\"); return }"))
+        assertTrue(handler.contains("GotoInput.parseClipboard(ed.text.subSequence(c.left, c.right).toString())"))
+        assertTrue(handler.contains("say(\"goto.selection\", \"No line:column position in the selection\")"))
+        assertTrue(handler.contains("gotoLine(at.first, at.second)"))
+    }
+
 }
