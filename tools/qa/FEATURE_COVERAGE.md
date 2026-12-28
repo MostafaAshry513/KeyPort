@@ -151,7 +151,7 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - R08-KEYBINDINGS: run_f01_f22.sh:2451
 - R08-USER-BINDING: run_f01_f22.sh:2458
 - R09-REPLACE: run_f01_f22.sh:2438
-- R15-LAYOUT-LINE: tablet_rows.sh:176, tablet_rows.sh:178
+- R15-LAYOUT-LINE: tablet_rows.sh:178, tablet_rows.sh:180
 - R15a-VIEW-FILE: r15a_rows.sh:92
 - R15a-VIEW-TEXT: r15a_rows.sh:90
 - R16a-COLD-MEDIAN: r16_rows.sh:121
