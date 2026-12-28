@@ -218,7 +218,19 @@ def derive(main_text, settings_text, declared_ids):
         found = by_body.get(bodies[cid], [])
         if not found:
             if cid not in declared_ids:
-                unreachable.append(cid)
+                # NAME THE MISMATCH, NOT THE SYMPTOM. "no palette entry" was what this printed for a command whose
+                # palette entry existed and ran a different call: on fc08b5d8 the entry for remote.replaceInFiles runs
+                # startReplace(true) while the command runs searchScope=null;startReplace(true), and the old sentence
+                # sent a reader looking for a missing row instead of a changed one. A near miss - one body ending with
+                # the other - is reported with both bodies; with no near miss the message stays what it was.
+                near = [(lbl, bd) for bd, lbls in by_body.items() for lbl in lbls
+                        if bd and (bodies[cid].endswith(bd) or bd.endswith(bodies[cid]))]
+                if near:
+                    lbl, bd = near[0]
+                    unreachable.append('%s - the palette entry %r runs %s, and the command runs %s: they are not the same '
+                                       'call, so this entry does not run this command' % (cid, lbl, bd, bodies[cid]))
+                else:
+                    unreachable.append(cid)
             continue
         if cid in declared_ids:
             unreachable.append(cid + " (declared unreachable but the palette does have an entry for it - delete its line)")
@@ -240,8 +252,15 @@ def render(main_text, settings_text):
     rows, unreachable, ambiguous, stale = derive(main_text, settings_text, declared())
     if unreachable or ambiguous or stale:
         for u in unreachable:
-            print("gen_palette_reach: REFUSED - %s has no default chord and no palette entry. Give it an entry, or declare it "
-                  "in tools/qa/palette_reach_unreachable.txt with the reason it cannot have one." % u, file=sys.stderr)
+            # THE GUIDANCE GOES ON THE FINDINGS THAT ARE ABOUT A MISSING ENTRY, NOT ON EVERY LINE. A line that already
+            # says what is wrong - a declared id the palette does have an entry for, or an entry whose call differs from
+            # the command's - used to be followed by "has no default chord and no palette entry", which contradicts it.
+            if ' - ' in u or 'declared unreachable' in u:
+                print("gen_palette_reach: REFUSED - %s" % u, file=sys.stderr)
+            else:
+                print("gen_palette_reach: REFUSED - %s has no default chord and no palette entry. Give it an entry, or "
+                      "declare it in tools/qa/palette_reach_unreachable.txt with the reason it cannot have one." % u,
+                      file=sys.stderr)
         for a in ambiguous:
             print("gen_palette_reach: REFUSED - " + a, file=sys.stderr)
         for s in stale:
