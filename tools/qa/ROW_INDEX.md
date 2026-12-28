@@ -2184,14 +2184,14 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | UX1-WELCOME-UNTITLED | ux1_rows.sh | 250 | asserting | - | - | UX1 |
 | UX1-WELCOME-UNTITLED | ux1_rows.sh | 252 | manual | - | - | UX1 |
 | UX1-WELCOME2 | ux1_rows.sh | 257 | manual | - | - | UX1 |
-| UX2-CHROME | ux2_rows.sh | 209 | asserting | - | - | UX2 |
-| UX2-CLIPARROW | ux2_rows.sh | 261 | manual | - | - | UX2 |
-| UX2-EXITS | ux2_rows.sh | 158 | asserting | - | - | UX2 |
-| UX2-KBSHIFT | ux2_rows.sh | 196 | asserting | - | MOPEN (proximity) | UX2 |
-| UX2-MENUSCROLL | ux2_rows.sh | 174 | asserting | - | MOPEN | UX2 |
-| UX2-MENUSCROLL | ux2_rows.sh | 176 | manual | - | MOPEN | UX2 |
-| UX2-MENUSCROLL-PRE | ux2_rows.sh | 172 | asserting | - | MOPEN | UX2 |
-| UX2-SETTINGS | ux2_rows.sh | 266 | manual | - | - | UX2 |
+| UX2-CHROME | ux2_rows.sh | 211 | asserting | - | - | UX2 |
+| UX2-CLIPARROW | ux2_rows.sh | 263 | manual | - | - | UX2 |
+| UX2-EXITS | ux2_rows.sh | 159 | asserting | - | - | UX2 |
+| UX2-KBSHIFT | ux2_rows.sh | 198 | asserting | - | MOPEN (proximity) | UX2 |
+| UX2-MENUSCROLL | ux2_rows.sh | 175 | asserting | - | MOPEN | UX2 |
+| UX2-MENUSCROLL | ux2_rows.sh | 177 | manual | - | MOPEN | UX2 |
+| UX2-MENUSCROLL-PRE | ux2_rows.sh | 173 | asserting | - | MOPEN | UX2 |
+| UX2-SETTINGS | ux2_rows.sh | 268 | manual | - | - | UX2 |
 | W01-NODES | gate_walk.sh | 178 | asserting | - | - | UX1 |
 | W02-NODES | gate_walk.sh | 181 | asserting | - | - | UX1 |
 | W03-NODES | gate_walk.sh | 184 | asserting | - | - | F01 |

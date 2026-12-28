@@ -89,7 +89,8 @@ resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL;
 . "$(dirname "$0")/ux2_menuscroll_pred.sh"   # the UX2-MENUSCROLL verdict, tested in ux2_menuscroll_selftest.sh
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # "x y" of the first node whose text/content-desc matches $2 (ERE) in dump $1; 1 when there is none
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  # THE READ IS THE LIBRARY'S, SO A NULL-ROOT DUMP IS RETRIED (main's code-only backlog, item 2).
+  dump "$1" >/dev/null 2>&1 || return 1
   # THE READER IS THE LIBRARY'S. The copy here was `<node [^>]*>`, which stops at the first '>' inside an attribute - and a
   # terminal screen's content-desc holds shell redirects, so a node parsed as if it carried nothing. text_attrs_tap carries
   # the quote-aware match, compares the label unescaped the way the screen shows it (a dump writes '>' as '-&gt;'), and
@@ -177,7 +178,8 @@ else
 fi
 # ---- landscape chrome budget: editor top/height with and without the soft keyboard ----
 edbounds() { # dump name -> "editor-top editor-height screen-bottom"
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  # THE READ IS THE LIBRARY'S, SO A NULL-ROOT DUMP IS RETRIED (main's code-only backlog, item 2).
+  dump "$1" >/dev/null 2>&1 || return 1
   # THE SCREEN'S BOTTOM IS THE DEEPEST NODE, NOT THE ROOT'S EDGE. A list can report rows below the display, which is why
   # the old reader took the maximum over every node rather than the root's height; text_attrs_boxes lists the same boxes,
   # so the number keeps that meaning instead of quietly becoming the root node's own bottom.
