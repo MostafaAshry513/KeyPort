@@ -40,3 +40,38 @@ class MdCodeBlockTest {
         assertTrue("reports the action", handler.contains("Wrapped selection in a code fence") && handler.contains("Inserted a code fence"))
     }
 }
+
+/**
+ * MARKDOWN: WRAP IN CODE BLOCK WITH LANGUAGE - the same fence with a sanitised language tag on the opening line.
+ */
+class MdCodeBlockLanguageTest {
+    @Test fun theTagGoesOnTheOpeningFence() {
+        assertEquals("```python\nx = 1\n```", MdCodeBlock.wrap("x = 1", "python"))
+        assertEquals("```bash\nls\n```", MdCodeBlock.wrap("ls\n", " bash "))
+    }
+
+    @Test fun anEmptyTagIsThePlainFenceTheOldCommandMade() {
+        assertEquals("```\nx\n```", MdCodeBlock.wrap("x", ""))
+        assertEquals("```\nx\n```", MdCodeBlock.wrap("x"))
+    }
+
+    @Test fun theTagIsOneSanitisedWord() {
+        assertEquals("python", MdCodeBlock.infoString("Python"))
+        assertEquals("python", MdCodeBlock.infoString("python extra words"))
+        assertEquals("c++", MdCodeBlock.infoString("c++"))
+        assertEquals("objective-c", MdCodeBlock.infoString("objective-c"))
+        assertEquals("a backtick would close the fence", "python", MdCodeBlock.infoString("py`thon"))
+        assertEquals("", MdCodeBlock.infoString("```"))
+        assertEquals("", MdCodeBlock.infoString("  "))
+    }
+
+    @Test fun thePaletteRowAndBindableIdExist() {
+        val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        assertTrue(act.contains("Cmd(\"Markdown: Wrap in Code Block with Language...\", \"\") { wrapMarkdownCodeBlockWithLanguage() }"))
+        assertTrue(act.contains("\"markdown.codeBlockLang\" to { wrapMarkdownCodeBlockWithLanguage() }"))
+        val helper = Regex("private fun wrapMarkdownCodeBlockWithLanguage\\(\\) \\{([\\s\\S]{0,1400}?)\\n    }").find(act)?.groupValues?.get(1) ?: ""
+        assertTrue(helper.contains("val tag = MdCodeBlock.infoString(lang)"))
+        assertTrue(helper.contains("MdCodeBlock.wrap(body, tag)"))
+        assertTrue(helper.contains("doc.dirty = true"))
+    }
+}

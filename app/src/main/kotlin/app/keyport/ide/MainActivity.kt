@@ -638,6 +638,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Markdown: Continue Task List", "") { continueTaskList() },
         Cmd("Markdown: Make Task Item", "") { makeMarkdownTask() },
         Cmd("Markdown: Wrap in Code Block", "") { wrapMarkdownCodeBlock() },
+        Cmd("Markdown: Wrap in Code Block with Language...", "") { wrapMarkdownCodeBlockWithLanguage() },
         Cmd("Markdown: Toggle Task Checkbox at Caret", "") { toggleTaskAtCaret() },
         Cmd("Markdown: Toggle Every Task in the Selection", "") { toggleTasksInSelection() },
         Cmd("Markdown: Toggle Bold", "") { toggleMarkdownEmphasis("**", "markdown.bold", "bold") },
@@ -984,7 +985,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "terminal.paste" to { pasteIntoTerminal() },
         "terminal.find" to { findInTerminal() }, "terminal.findPrev" to { findInTerminalPrev() },
         "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") }, "terminal.eof" to { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") }, "terminal.tab" to { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") }, "terminal.esc" to { if (term?.sendEsc() != true) say("terminal.esc", "No terminal to send Escape to") }, "terminal.up" to { terminalCursor('U') }, "terminal.down" to { terminalCursor('D') }, "terminal.left" to { terminalCursor('L') }, "terminal.right" to { terminalCursor('R') }, "terminal.home" to { terminalEdge(false) }, "terminal.end" to { terminalEdge(true) }, "terminal.clear" to { if (term?.sendClear() != true) say("terminal.clear", "No terminal to clear") }, "terminal.killWord" to { if (term?.sendKillWord() != true) say("terminal.killWord", "No terminal to delete a word in") }, "terminal.killLine" to { if (term?.sendKillLine() != true) say("terminal.killLine", "No terminal to clear the input line in") }, "terminal.killToEnd" to { if (term?.sendKillToEnd() != true) say("terminal.killToEnd", "No terminal to delete to the end of the line in") }, "terminal.yank" to { if (term?.sendYank() != true) say("terminal.yank", "No terminal to yank into") }, "terminal.historySearch" to { if (term?.sendHistorySearch() != true) say("terminal.historySearch", "No terminal to search history in") },
-        "markdown.preview" to { showPreview() }, "markdown.copyPlain" to { copyMarkdownPlain() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.toggleTasks" to { toggleTasksInSelection() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold", "bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic", "italic") }, "markdown.inlineCode" to { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") }, "markdown.strikethrough" to { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") }, "markdown.heading" to { toggleMarkdownHeading() }, "markdown.list" to { toggleMarkdownList() }, "markdown.quote" to { toggleMarkdownQuote() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.linkFromClipboard" to { linkSelectionToClipboard() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.insertTable" to { insertMarkdownTable() }, "markdown.tableFromSelection" to { markdownTableFromSelection() },
+        "markdown.preview" to { showPreview() }, "markdown.copyPlain" to { copyMarkdownPlain() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.toggleTasks" to { toggleTasksInSelection() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold", "bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic", "italic") }, "markdown.inlineCode" to { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") }, "markdown.strikethrough" to { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") }, "markdown.heading" to { toggleMarkdownHeading() }, "markdown.list" to { toggleMarkdownList() }, "markdown.quote" to { toggleMarkdownQuote() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.linkFromClipboard" to { linkSelectionToClipboard() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.codeBlockLang" to { wrapMarkdownCodeBlockWithLanguage() }, "markdown.insertTable" to { insertMarkdownTable() }, "markdown.tableFromSelection" to { markdownTableFromSelection() },
     ) }
 
     private fun reloadKeymap() {
@@ -7840,6 +7841,39 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.setSelectionRegion(p.line, p.column, p.line, p.column)
         doc.dirty = true
         say("markdown.codeBlock", if (had) "Wrapped selection in a code fence" else "Inserted a code fence")
+    }
+
+    /**
+     * Markdown: Wrap in Code Block with Language... - the same fence as Wrap in Code Block, with the language tag a
+     * reader wants on it (`python`, `bash`, `c++`), because a fence with a tag is the one the preview highlights. The
+     * prompt's answer goes through [MdCodeBlock.infoString], which sanitises it to one word and drops a backtick that
+     * would close the fence, so a stray answer gives a plain fence rather than a broken block. One batch edit, one
+     * undo, doc dirty, and the caret lands after the block (or on the empty middle line of an empty fence).
+     */
+    private fun wrapMarkdownCodeBlockWithLanguage() {
+        val doc = docs.getOrNull(active) ?: run { say("markdown.codeBlockLang", "No file is open"); return }
+        val ed = editor ?: run { say("markdown.codeBlockLang", "No editor to insert into"); return }
+        val t = ed.text
+        val c = ed.cursor
+        val had = c.isSelected
+        val start = c.left
+        val end = if (had) c.right else c.left
+        val body = if (had) t.subSequence(start, end).toString() else ""
+        promptInput("code block language (empty for a plain fence)") { lang ->
+            val tag = MdCodeBlock.infoString(lang)
+            val block = MdCodeBlock.wrap(body, tag)
+            t.beginBatchEdit()
+            try {
+                t.replace(start, end, block)
+            } finally {
+                t.endBatchEdit()
+            }
+            val rel = if (had) block.length else 4 + tag.length
+            val p = t.indexer.getCharPosition(start + rel)
+            ed.setSelectionRegion(p.line, p.column, p.line, p.column)
+            doc.dirty = true
+            say("markdown.codeBlockLang", if (tag.isEmpty()) "Wrapped in a plain code fence" else "Wrapped in a " + tag + " code fence")
+        }
     }
 
     /**
