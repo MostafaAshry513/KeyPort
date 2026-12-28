@@ -38,7 +38,7 @@ object MarkdownRendererTest {
         is MdBlock.CodeBlock -> v.copy(line = -1)
         is MdBlock.BlockQuote -> v.copy(blocks = noLines(v.blocks) as List<MdBlock>, line = -1)
         is MdBlock.ListBlock -> v.copy(items = noLines(v.items) as List<MdListItem>, line = -1, footnotes = false)
-        is MdBlock.Table -> v.copy(line = -1)
+        is MdBlock.Table -> v.copy(line = -1, rowLines = emptyList())
         is MdBlock.ThematicBreak -> v.copy(line = -1)
         is MdListItem -> v.copy(blocks = noLines(v.blocks) as List<MdBlock>)
         else -> v

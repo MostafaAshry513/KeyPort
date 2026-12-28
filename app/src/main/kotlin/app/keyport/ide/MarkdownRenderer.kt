@@ -55,7 +55,16 @@ sealed class MdBlock {
         val header: List<List<MdSpan>>,
         val align: List<MdAlign>,
         val rows: List<List<List<MdSpan>>>,
-        val line: Int = -1
+        val line: Int = -1,
+        /**
+         * THE LINE EACH BODY ROW WAS WRITTEN ON, one per entry in [rows].
+         *
+         * A table used to hand every row the line its header was on, so the pane could not tell row 1 from row 40: the
+         * scroll could not reach a row and a caret on the tenth row named the top of the table. The lines travel beside
+         * the rows rather than inside them because the row is the cells the parser already splits, and wrapping it in a
+         * type would change every reader of [rows] for a number only the pane wants.
+         */
+        val rowLines: List<Int> = emptyList()
     ) : MdBlock()
     /**
      * A thematic break, on the line the author drew it.
@@ -342,14 +351,18 @@ class MarkdownParser {
                         }
                     }
                     val rows = ArrayList<List<List<MdSpan>>>()
+                    // THE ROW'S OWN LINE, taken from the same `base` every other block uses, so a table below front
+                    // matter numbers its rows from the file and not from the trimmed document.
+                    val rowLines = ArrayList<Int>()
                     var j = i + 2
                     while (j < lines.size && !isBlank(lines[j]) && !startsBlock(lines[j], null)) {
                         val cells = splitRow(lines[j]).toMutableList()
                         while (cells.size < head.size) cells.add("")
                         rows.add(cells.take(head.size).map { parseInline(it) })
+                        rowLines.add(if (base < 0) -1 else base + j)
                         j++
                     }
-                    out.add(MdBlock.Table(head.map { parseInline(it) }, aligns, rows, at))
+                    out.add(MdBlock.Table(head.map { parseInline(it) }, aligns, rows, at, rowLines))
                     i = j
                     continue
                 }

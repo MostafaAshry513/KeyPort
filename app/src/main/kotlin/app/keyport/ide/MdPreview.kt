@@ -267,7 +267,12 @@ object MdFlatten {
             }
             is MdBlock.Table -> {
                 out.add(MdItem.TableRow(b.header.map { pieces(it) }, header = true, depth = depth, quote = quote, align = b.align, line = b.line))
-                for (r in b.rows) out.add(MdItem.TableRow(r.map { pieces(it) }, header = false, depth = depth, quote = quote, align = b.align, line = b.line))
+                // EVERY ROW NAMES ITS OWN LINE. The body rows all took the header's, so a table was one line to the pane:
+                // a caret on its tenth row scrolled to the top of it, and the pane could not say which row it was showing.
+                b.rows.forEachIndexed { i, r ->
+                    out.add(MdItem.TableRow(r.map { pieces(it) }, header = false, depth = depth, quote = quote,
+                        align = b.align, line = b.rowLines.getOrElse(i) { b.line }))
+                }
             }
             is MdBlock.ThematicBreak -> out.add(MdItem.Rule(depth, quote, b.line))
         }

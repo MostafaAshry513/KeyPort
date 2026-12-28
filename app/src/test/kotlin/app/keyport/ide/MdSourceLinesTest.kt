@@ -115,6 +115,25 @@ class MdSourceLinesTest {
         assertEquals(6, blocks.filterIsInstance<MdBlock.ThematicBreak>().single().line)
     }
 
+    @Test fun everyTableRowCarriesTheLineItWasWrittenOn() {
+        // THE ROW, NOT THE TABLE. Every body row used to take the header's line, which made a table one line to the pane
+        // however many rows it had - the defect this whole suite exists for, one level below the block.
+        val blocks = Markdown.parse("intro\n\n| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |\n| 5 | 6 |\n")
+        val table = blocks.filterIsInstance<MdBlock.Table>().single()
+        assertEquals("the header keeps the table's own line", 2, table.line)
+        assertEquals("each body row names the line it was written on", listOf(4, 5, 6), table.rowLines)
+        val rows = MdFlatten.display(blocks).filterIsInstance<MdItem.TableRow>()
+        assertEquals("the pane's rows: the header's line, then each row's own", listOf(2, 4, 5, 6), rows.map { it.line })
+    }
+
+    @Test fun aTableBelowFrontMatterNumbersItsRowsFromTheFile() {
+        // The front matter is skipped, not trimmed, so the row lines have to carry the same offset the blocks do.
+        val blocks = Markdown.parse("---\na: 1\n---\n\n| a |\n|---|\n| 1 |\n")
+        val table = blocks.filterIsInstance<MdBlock.Table>().single()
+        assertEquals("the header is the file's fifth line, not the trimmed document's second", 4, table.line)
+        assertEquals("and the one body row is the seventh", listOf(6), table.rowLines)
+    }
+
     private fun lineOf(b: MdBlock): Int = when (b) {
         is MdBlock.Heading -> b.line
         is MdBlock.Paragraph -> b.line
