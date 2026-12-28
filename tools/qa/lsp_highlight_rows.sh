@@ -282,7 +282,7 @@ install_or_stop "$APK"
 $ADB shell settings put global window_animation_scale 0; $ADB shell settings put global transition_animation_scale 0; $ADB shell settings put global animator_duration_scale 0
 COLD=0
 fresh || COLD=1
-for i in 1 2 3; do tapt anr0 '^Wait$|^OK$' || break; done
+dismiss_anr anr0
 
 # THE OPEN IS THE LIBRARY'S, NOT A FOURTH COPY OF THE PICKER. This leg carried its own inline sequence - Ctrl+Shift+O,
 # Documents, kpproj, USE THIS FOLDER, ALLOW - and then guessed whether the project had loaded by searching the palette for

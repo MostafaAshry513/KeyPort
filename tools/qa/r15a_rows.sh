@@ -61,7 +61,7 @@ tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy
 
 install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 '^Wait$|^OK$' || break; done; adb shell input keyevent 3; sleep 2
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; dismiss_anr anr0; adb shell input keyevent 3; sleep 2
 
 D=/sdcard/Documents/kpproj; adb shell mkdir -p $D
 printf 'hello view one\nsecond line\n' > /tmp/view1.txt

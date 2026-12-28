@@ -70,7 +70,7 @@ D=/sdcard/Documents/kptree
 
 adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 1
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 18
-for i in 1 2 3; do tapt anr0 '^Wait$|^OK$' || break; done
+dismiss_anr anr0
 
 # resn IS NOT DEFINED HERE. lib/rows.inc.sh provides it, and it does what this body did and one thing more: it
 # writes the app's state at the row's end and any crash in the row's window into the evidence, which is the reading
@@ -91,7 +91,7 @@ OPEN_TRIES=0; OPEN_OK=0
 for try in 1 2 3; do
   OPEN_TRIES=$try
   storage_grant >/dev/null   # the picker needs MANAGE_EXTERNAL_STORAGE; without it the app answers with its own page
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kptree$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+  cshift o; sleep 12; dismiss_anr anrw 4; tapt a '^Documents$'; sleep 2; tapt b '^kptree$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
   settle; texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kptree' "$OUT/openchk.xml" && { OPEN_OK=1; break; }
 done
 # THE ROW IS WRITTEN WHEN THE FOLDER OPENS, NOT ONLY WHEN IT DOES NOT. The id was emitted from the failure branch alone -

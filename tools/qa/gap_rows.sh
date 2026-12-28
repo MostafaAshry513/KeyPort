@@ -247,7 +247,7 @@ fresh clear
 # its own tap. openfile.inc.sh takes the same count for the same reason (:69, :128).
 PO_RET0=$(adb logcat -d -s KeyPort 2>/dev/null | grep -c 'folder.picker return result=path:' || true)
 for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b "^$PROJ$"; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
+  cshift o; sleep 12; dismiss_anr anrw 4; tapt a '^Documents$'; sleep 2; tapt b "^$PROJ$"; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
   texts o$try >/dev/null 2>&1; grep -q 'fl\.py' "$OUT/o$try.xml" && break
 done
 # THE FILE IS FOUND BY SCROLLING (lib/tree_pick.inc.sh), NOT BY HOPING fl.py IS ABOVE THE FOLD: on 2026-12-25 the
@@ -561,7 +561,7 @@ fi
 # terminal panel until granted: "Folders look empty: the terminal needs All files access (permission)." with a tappable
 # "Allow all files access". Palette: "Settings: Grant all-files access (terminal reads /sdcard)".
 topact() { fgsnap focus | grep -m1 -E 'mResumedActivity|topResumedActivity' | tr -d '\r'; }
-pickfolder() { cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b "^$PROJ$"; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 3; tapt d '^ALLOW$|^Allow$'; sleep 4; }
+pickfolder() { cshift o; sleep 12; dismiss_anr anrw 4; tapt a '^Documents$'; sleep 2; tapt b "^$PROJ$"; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 3; tapt d '^ALLOW$|^Allow$'; sleep 4; }
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE deny >/dev/null 2>&1
 fresh clear; sleep 2; pickfolder; texts fs-p0 >/dev/null
 FST=$(dcnt "$OUT/fs-p0.xml" 'Allow all files access?'); FSMS=$(dcnt "$OUT/fs-p0.xml" 'read and write files across shared storage' i); FSDC=$(dcnt "$OUT/fs-p0.xml" 'keeps working in the folder you picked' i); FSOLD=$(dcnt "$OUT/fs-p0.xml" 'terminal can read and run the files'); FSNN=$(dcnt "$OUT/fs-p0.xml" 'Not now' i); shot gap-fs-prompt

@@ -179,7 +179,7 @@ fi
 PICK_STATE=none
 for try in 1 2 3; do
   cshift o; sleep 12
-  for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done
+  dismiss_anr anrw 4
   tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
   dump picker >/dev/null 2>&1
   IN_PICK=$(grep -o 'text="kpproj"' "$OUT/picker.xml" 2>/dev/null | wc -l)

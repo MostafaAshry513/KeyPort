@@ -194,7 +194,7 @@ open_md() { # $1 = file name as a regex, $2 = text that must appear in the edito
   local try k j inp ref
   for try in 1 2 3; do
     cshift o; sleep 12
-    for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done
+    dismiss_anr anrw 4
     for k in 1 2; do
       dump picker >/dev/null 2>&1
       [ "$(picker_state "$OUT/picker.xml")" = REFUSED ] || break

@@ -466,7 +466,7 @@ install_or_stop "$APK"
 $ADB shell settings put global window_animation_scale 0
 $ADB shell settings put global transition_animation_scale 0
 $ADB shell settings put global animator_duration_scale 0
-$ADB shell am start -n $PKG/.MainActivity >/dev/null; sleep 15; for i in 1 2 3; do tapt anr0 '^Wait$|^OK$' || break; done
+$ADB shell am start -n $PKG/.MainActivity >/dev/null; sleep 15; dismiss_anr anr0
 
 # ===== PY0: precondition. The fixture is on the device and opens as a Python tab with a live caret. =====
 openfix; P0=$?
