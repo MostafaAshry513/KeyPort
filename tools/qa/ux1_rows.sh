@@ -258,17 +258,17 @@ else
   resn UX1-WELCOME-UNTITLED "closing the Welcome tab leaves an untitled tab that stays (product branch: a user is never left in a tab-less editor)" "this build leaves an empty editor when the Welcome tab closes (untitled nodes: $U1 right after, $U2 4 s later), so the untitled-tab contract is not carried here; it is judged on the product branch"
 fi
 # Welcome in landscape: never-show link visible without scrolling; tap it, restart: no Welcome
-fresh clear; land; sleep 4; shot ux1-welcome-land; tapt nv "(?i)show this again|never show|don.t show"; sleep 1.5; shot ux1-welcome-neverTapped
+fresh clear; land; sleep 4; shot ux1-welcome-land; tapt_effect nv "(?i)show this again|never show|don.t show"; NVR=$?; sleep 1.5; shot ux1-welcome-neverTapped
 adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; shot ux1-welcome-after-never
-resm UX1-WELCOME2 "landscape Welcome shows the never-show link unscrolled; tapping it then restart shows no Welcome (ux1-welcome-land/neverTapped/after-never.png)" 1 "see frames"
+resm UX1-WELCOME2 "landscape Welcome shows the never-show link unscrolled; tapping it then restart shows no Welcome (ux1-welcome-land/neverTapped/after-never.png)" 1 "see frames; screen changed by the never-show tap: rc $NVR (0 changed, 1 did not, 2 unreadable)"
 # UX-BINARY: opening a binary file asks first (fresh clear wiped the project: reopen it)
 dismiss_anr anrw 4; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
 ctrl p; sleep 1; txt "zzsmall.bin"; sleep 1; key enter; sleep 3; shot ux1-binary-small
-tapt ba '(?i)^cancel$'; sleep 1; shot ux1-binary-cancelled; ctrl p; sleep 1; txt "zzbig.bin"; sleep 1; key enter; sleep 4; shot ux1-binary-big
-tapt bb '(?i)^open anyway$'; sleep 6; shot ux1-binary-viewer
+tapt_effect ba '(?i)^cancel$'; BAR=$?; sleep 1; shot ux1-binary-cancelled; ctrl p; sleep 1; txt "zzbig.bin"; sleep 1; key enter; sleep 4; shot ux1-binary-big
+tapt_effect bb '(?i)^open anyway$'; BBR=$?; sleep 6; shot ux1-binary-viewer
 adb shell input tap 1017 116; sleep 2; shot ux1-binary-closed
-resm UX1-BINARY "small and big binary files ask first; viewer has an on-screen close that works (ux1-binary-*.png)" 1 "see ux1-binary-*.png"
+resm UX1-BINARY "small and big binary files ask first; viewer has an on-screen close that works (ux1-binary-*.png)" 1 "see ux1-binary-*.png; screen changed by the cancel tap: rc $BAR, by the open-anyway tap: rc $BBR (0 changed, 1 did not, 2 unreadable)"
 # UX-LINK: link screen exit + disabled remote radio, landscape
-land; adb shell am start -n $PKG/.LinkTerminalActivity >/dev/null 2>&1; sleep 3; shot ux1-link-land; tapt lk 'Remote server'; sleep 1; shot ux1-link-remote-tap; tapt lc '(?i)^close$'; sleep 2; shot ux1-link-closed; port
-resm UX1-LINK "link screen: Close button exits, Remote server radio does not select (ux1-link-*.png)" 1 "see ux1-link-*.png"
+land; adb shell am start -n $PKG/.LinkTerminalActivity >/dev/null 2>&1; sleep 3; shot ux1-link-land; tapt_effect lk 'Remote server'; LKR=$?; sleep 1; shot ux1-link-remote-tap; tapt_effect lc '(?i)^close$'; LCR=$?; sleep 2; shot ux1-link-closed; port
+resm UX1-LINK "link screen: Close button exits, Remote server radio does not select (ux1-link-*.png)" 1 "see ux1-link-*.png; screen changed by the Remote server tap: rc $LKR, by the Close tap: rc $LCR (0 changed, 1 did not, 2 unreadable)"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
