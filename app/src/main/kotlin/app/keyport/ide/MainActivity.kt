@@ -604,6 +604,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("File: Copy as Markdown Link", "") { copyMarkdownLink() },
         Cmd("File: Copy This File's Folder", "") { copyThisFileFolder() },
         Cmd("File: Copy This File's Name Without Extension", "") { copyThisFileStem() },
+        Cmd("File: Copy the Selection's Line Range", "") { copySelectionRangeRef() },
         Cmd("File: Copy Relative Path", "") { copyDocPath(true) },
         Cmd("File: Copy File Name", "") { copyFileName() },
         Cmd("File: Copy Line Reference", "") { copyLineRef() },
@@ -976,7 +977,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "find.open" to { openFind(false) }, "find.replace" to { openFind(true) }, "find.fromClipboard" to { findFromClipboard() }, "find.replaceFromClipboard" to { replaceWithClipboard() }, "find.replaceInSelection" to { replaceAllInSelection() }, "search.fromClipboard" to { searchInFilesFromClipboard() }, "search.forSelection" to { searchInFilesForSelection() }, "search.copyResults" to { copySearchResults() }, "search.again" to { searchAgain() }, "find.inSelection" to { findInSelection() }, "find.inSelectionPrev" to { findInSelectionPrev() }, "find.caseSensitive" to { toggleFindCase() }, "find.regex" to { toggleFindRegex() }, "find.wholeWord" to { toggleFindWholeWord() }, "find.editReplacement" to { editFindReplacement() },
         "search.project" to { searchScope = null; searchNameFilter = null; openPalette(PalMode.SEARCH) }, "search.inFolder" to { searchInThisFolder() }, "search.inPattern" to { searchInFilesMatching() }, "search.replaceInFolder" to { replaceInThisFolder() }, "run.start" to { runCurrentFile() }, "python.runTestsInFile" to { runTestsInFile() }, "python.runTestClass" to { runTestClassAtCaret() }, "python.insertMainGuard" to { insertMainGuard() }, "python.insertShebang" to { insertShebang() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "problems.next" to { problemStep(true) }, "problems.copy" to { copyProblemsAsText() }, "problems.prev" to { problemStep(false) }, "symbols.project" to { openPalette(PalMode.SYMBOLS) }, "search.replaceInFiles" to { searchScope = null; startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { searchScope = null; startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO }, "goto.lineFromClipboard" to { gotoLineFromClipboard() }, "goto.lineFromSelection" to { gotoLineFromSelection() }, "goto.fileStart" to { editOp { (it as? KpEditor)?.gotoFileStart() } }, "goto.fileEnd" to { editOp { (it as? KpEditor)?.gotoFileEnd() } }, "go.nextBlankLine" to { gotoBlankLine(true) }, "go.prevBlankLine" to { gotoBlankLine(false) },
         "file.reopenUtf8" to { reopenAs("UTF-8") }, "file.reopenUtf16le" to { reopenAs("UTF-16LE") }, "file.reopenUtf16be" to { reopenAs("UTF-16BE") }, "file.reopenUtf32le" to { reopenAs("UTF-32LE") }, "file.reopenUtf32be" to { reopenAs("UTF-32BE") }, "file.reopenWin1252" to { reopenAs("windows-1252") }, "file.reopenLatin1" to { reopenAs("ISO-8859-1") },
-        "file.copyPath" to { copyDocPath(false) }, "file.copyShellPath" to { copyShellPath() }, "file.copyMarkdownLink" to { copyMarkdownLink() }, "file.copyFileFolder" to { copyThisFileFolder() }, "file.copyFileStem" to { copyThisFileStem() }, "file.copyRelativePath" to { copyDocPath(true) },
+        "file.copyPath" to { copyDocPath(false) }, "file.copyShellPath" to { copyShellPath() }, "file.copyMarkdownLink" to { copyMarkdownLink() }, "file.copyFileFolder" to { copyThisFileFolder() }, "file.copyFileStem" to { copyThisFileStem() }, "file.copyRangeRef" to { copySelectionRangeRef() }, "file.copyRelativePath" to { copyDocPath(true) },
         "file.copyFileName" to { copyFileName() },
         "file.copyLineRef" to { copyLineRef() },
         "file.copyFolderPath" to { copyFolderPath() },
@@ -5611,6 +5612,21 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (stem.isEmpty()) { say("file.copyFileStem", "This tab has no name"); return }
         setClipboard(stem)
         say("file.copyFileStem", "Copied " + stem)
+    }
+
+    /**
+     * File: Copy the Selection's Line Range - `path:40-52` (or `path:40` for one line) on the clipboard, the shape a
+     * review comment uses, through [DocPath.rangeRef]. Copy Line Reference gives a single line:col; a reader who has
+     * selected the block they are talking about has the range already and should not have to type its end. The caret's
+     * own line is used when nothing is selected.
+     */
+    private fun copySelectionRangeRef() {
+        val doc = docs.getOrNull(active) ?: run { say("file.copyRangeRef", "No file is open"); return }
+        val ed = editor ?: run { say("file.copyRangeRef", "No editor to read a selection from"); return }
+        val c = ed.cursor
+        val ref = DocPath.rangeRef(doc.uri?.toString(), doc.name, c.leftLine, c.rightLine)
+        setClipboard(ref)
+        say("file.copyRangeRef", "Copied " + ref)
     }
 
     private fun copyDocPath(relative: Boolean) {

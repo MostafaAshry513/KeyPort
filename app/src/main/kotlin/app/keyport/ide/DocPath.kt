@@ -69,6 +69,19 @@ object DocPath {
      * reference that mixed the two would point one line up and one column left - the kind of near miss a reader only notices after
      * sending it. The path is [full], so a file with no device path still produces the name it was given rather than nothing.
      */
+    /**
+     * A RANGE of lines, the shape a review comment uses: `path:40-52`, or `path:40` when the range is one line.
+     *
+     * The numbers are 1-based like [lineRef]'s, and the range is written with the smaller number first whatever order the
+     * caller's selection was made in - a reference that read `52-40` would be a puzzle, not a pointer.
+     */
+    fun rangeRef(uri: String?, name: String, firstLine: Int, lastLine: Int): String {
+        val a = minOf(firstLine, lastLine) + 1
+        val b = maxOf(firstLine, lastLine) + 1
+        val path = full(uri, name)
+        return if (a == b) path + ":" + a else path + ":" + a + "-" + b
+    }
+
     fun lineRef(uri: String?, name: String, line: Int, column: Int): String =
         full(uri, name) + ":" + (line + 1) + ":" + (column + 1)
 
