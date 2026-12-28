@@ -4676,11 +4676,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             val end: Int
             if (q.isBlank()) {
                 if (findSelQuery.isEmpty() || findSelStart < 0) { say("find.inSelection", "Nothing searched in a selection yet"); return@promptInput }
+                if (findSelEdits != edits) { say("find.inSelection", "The buffer changed; select the range and enter the query again"); return@promptInput }
                 query = findSelQuery; start = findSelStart; end = findSelEnd
             } else {
                 if (!hadSelection) { say("find.inSelection", "Select the text to search inside first"); return@promptInput }
                 query = q.trim(); start = scopeStart; end = scopeEnd
                 findSelQuery = query; findSelStart = start; findSelEnd = end
+                findSelEdits = edits
             }
             val t = ed.text
             val p = FindPattern.build(query, useRegex, wholeWord)
@@ -4699,6 +4701,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var findSelQuery = ""
     private var findSelStart = -1
     private var findSelEnd = -1
+    private var findSelEdits = -1
 
     /**
      * Search: Find in Files from Clipboard - a token copied from the terminal opens the project search palette with

@@ -51,7 +51,8 @@ class FindInSelectionTest {
         assertTrue(act.contains("\"find.inSelection\" to { findInSelection() }"))
         val helper = Regex("private fun findInSelection\\(\\) \\{([\\s\\S]{0,2200}?)\\n    }").find(act)?.groupValues?.get(1) ?: ""
         assertTrue("needs a selection for a new query", helper.contains("if (!hadSelection) { say(\"find.inSelection\", \"Select the text to search inside first\"); return@promptInput }"))
-        assertTrue("remembers query and absolute scope", helper.contains("findSelQuery = query; findSelStart = start; findSelEnd = end"))
+        assertTrue("remembers query and absolute scope", helper.contains("findSelQuery = query; findSelStart = start; findSelEnd = end") && helper.contains("findSelEdits = edits"))
+        assertTrue("a changed buffer refuses a stale scope", helper.contains("if (findSelEdits != edits) { say(\"find.inSelection\", \"The buffer changed; select the range and enter the query again\"); return@promptInput }"))
         assertTrue("uses the shared pattern flags", helper.contains("FindPattern.build(query, useRegex, wholeWord)"))
         assertTrue("searches only the selected range and wraps", helper.contains("FindInSelection.next(t.toString(), start, end, p.pattern, p.regex, !caseSens, from)"))
         assertTrue("Enter alone steps from the end of the last match", helper.contains("val from = if (q.isBlank()) maxOf(ed.cursor.right, start) else start"))
