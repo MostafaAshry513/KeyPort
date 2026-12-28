@@ -729,6 +729,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Preferences: Open Settings (JSON)", "Ctrl+,") { openSettings() },
         Cmd("Preferences: Open Keyboard Shortcuts (JSON)", "Ctrl+K Ctrl+S") { openKeybindings() },
         Cmd("Preferences: Keyboard Shortcut Command Ids", "") { showKeyList() },
+        Cmd("Settings: Copy the Current Settings as Text", "") { copySettingsText() },
         Cmd("Edit: Add Cursor Below", "Ctrl+Alt+Down") { (editor as? KpEditor)?.addCaretLine(true) },
         Cmd("Edit: Add Cursor Above", "Ctrl+Alt+Up") { (editor as? KpEditor)?.addCaretLine(false) },
         Cmd("Edit: Clear Extra Cursors", "") { (editor as? KpEditor)?.clearExtras() },
@@ -1013,7 +1014,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "view.split" to { toggleSplit() }, "view.focusLeft" to { focusPane(false) }, "view.focusRight" to { focusPane(true) },
         "view.menuBar" to { openMenuBar() }, "view.nextPart" to { focusNextPart(1) }, "view.prevPart" to { focusNextPart(-1) },
         "view.explorerTree" to { focusTree() },
-        "settings.open" to { openSettings() }, "settings.ui" to { showSettingsUi = true }, "settings.keybindings" to { openKeybindings() },
+        "settings.open" to { openSettings() }, "settings.ui" to { showSettingsUi = true }, "settings.keybindings" to { openKeybindings() }, "settings.copyText" to { copySettingsText() },
         "settings.defaultKeybindings" to { showKeyList() },
         "lsp.gotoDefinition" to { lspDefinition() }, "lsp.typeDefinition" to { lspTypeDefinition() }, "lsp.references" to { lspReferences() }, "lsp.rename" to { lspRename() }, "lsp.quickfix" to { lspQuickFix() },
         "lsp.format" to { lspFormat() }, "lsp.hover" to { hoverAtCursor() },
@@ -6480,6 +6481,18 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         autosave = autosaveMode, autosaveDelayMs = autosaveDelayMs, formatOnSave = formatOnSave,
         linkAccess = linkAccessDefault, showWelcome = showWelcomeOn,
     )
+
+    /**
+     * Settings: Copy the Current Settings as Text - the values the app is actually using, one `key: value` per line,
+     * on the clipboard: "what are your settings?" is the first question of every bug report about a font, an indent or
+     * an autosave, and on a phone the answer meant walking the settings page and retyping each row. [SettingsText] does
+     * the formatting with the same names settings.json uses, so the answer pastes straight back into a settings file.
+     */
+    private fun copySettingsText() {
+        val text = SettingsText.format(settingsFromPrefs())
+        setClipboard(text)
+        say("settings.copyText", "Copied " + text.count { it == '\n' } + 1 + " setting(s)")
+    }
 
     /** Apply a settings change from the GUI: update live state, prefs and settings.json. */
     private fun changeSettings(f: (Settings) -> Settings) {
