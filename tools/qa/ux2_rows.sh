@@ -90,7 +90,7 @@ resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL;
 . "$(dirname "$0")/ux2_menuscroll_pred.sh"   # the UX2-MENUSCROLL verdict, tested in ux2_menuscroll_selftest.sh
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # "x y" of the first node whose text/content-desc matches $2 (ERE) in dump $1; 1 when there is none
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump_to "$1" || return 1
   # THE READER IS THE LIBRARY'S. The copy here was `<node [^>]*>`, which stops at the first '>' inside an attribute - and a
   # terminal screen's content-desc holds shell redirects, so a node parsed as if it carried nothing. text_attrs_tap carries
   # the quote-aware match, compares the label unescaped the way the screen shows it (a dump writes '>' as '-&gt;'), and

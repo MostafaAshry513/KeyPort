@@ -21,38 +21,22 @@
 # the comment rule, or the definition of a site - and carries the reason on the same line.
 #
 # Measured with: python3 tools/qa/raw_dump_check.py --ratchet tools/qa/raw_dump_ceiling.txt
-ceiling=38
+# 11, LOWERED BY THE tap_text BATCH. Twenty-seven of the thirty-eight were the same helper - tap_text(), copied into
+# twenty-seven scripts - and each now reads through dump_to() with its exit codes unchanged: 0 tapped, 1 not tapped. The
+# codes are deliberately not 2. Of the 106 call sites of tap_text, 70 use `||` and 16 use `&&`, so a 2 - which is truthy in
+# bash - would be read as success by sixteen of them and would skip the failure branch at seventy. A third state here is
+# its own item with its own audit of those call sites.
+#
+# WHAT IS LEFT IS NOT THIRTY-EIGHT MINUS TWENTY-SEVEN SITES OF THE SAME KIND. tap_text survives in maestro/run_maestro.sh
+# because that file defines its own dump() and does not source the library, so converting it means removing the shadow
+# rather than swapping a line; that belongs with the ten shadowing files. The rest are rootb() twice, edbounds(), the
+# hand-written probe_dump(), run_maestro's own dump(), and the two top-level dumps in arabic_ime_probe.sh, which pulls
+# rather than cats and is a probe, not a row.
+ceiling=8
 measurement=1: tools/qa/*.sh outside tools/qa/lib, comment lines excluded, ${ADB}/$ADB/adb all counted, taken on 0a277756 with dev B's six applied
-accept_rows.sh: 1
 arabic_ime_probe.sh: 2
-arabic_ime_rows.sh: 2
-bar_clipboard_rows.sh: 1
-bracket_rows.sh: 2
-breadcrumb_rows.sh: 1
-capture_features.sh: 1
-fling_probe.sh: 1
-fold_mc_rows.sh: 1
-fold_rows.sh: 1
-ime_dbg.sh: 1
+arabic_ime_rows.sh: 1
+bracket_rows.sh: 1
 land_keyboard_flow.sh: 1
-landscape_rows.sh: 1
 maestro/run_maestro.sh: 2
-merged_flip_rows.sh: 1
-pal_rail_rows.sh: 1
-popup_themes.sh: 1
-preview_scale.sh: 1
-pty_rows.sh: 1
-r03_tab_rows.sh: 1
-r04_rows.sh: 1
-r11a_hunk_rows.sh: 1
-r12_rows.sh: 1
-r15a_rows.sh: 1
-r16_rows.sh: 1
-split_rows.sh: 1
-tablet_rows.sh: 1
-term_probe_rows.sh: 1
-tree_rows.sh: 1
-ts_rows.sh: 1
-ts_settings_popup.sh: 1
-ux2_rows.sh: 2
-viewer_fit.sh: 1
+ux2_rows.sh: 1

@@ -35,5 +35,9 @@
 # sites they held go with them. The two that remain in welcome.sh are the SABOTAGE branch, which exists to be the old
 # unguarded read so its fixture can prove the refusal reds - they are sites, and they are counted, and they are the reason
 # this number is 2886 rather than 2884.
-ceiling=2886
+# 2853, LOWERED BY THE tap_text BATCH. Thirty of the thirty-eight raw dump sites were the same helper and each one held
+# two bare adb calls (the dump and the cat); converting them to dump_to() takes both, so the count falls by sixty. What
+# is left are the sites that are not a copy of one line - rootb() twice, edbounds(), the hand-written probe_dump(),
+# maestro's own dump() and tap_text(), and the two top-level dumps in arabic_ime_probe.sh.
+ceiling=2853
 measurement=3 (population: every *.sh under tools/qa, 207 scripts, 107 holding a site - the count is measured on the tree it guards, and install_stop_selftest.sh is the one script the install patch adds; predicate: adb in command position - start of line, ; & | ( { backtick, after time/then/do - with a space after it; $ADB and ${ADB} are not sites; quoted $ADB is a separate finding and is 0)
