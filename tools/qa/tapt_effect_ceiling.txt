@@ -34,7 +34,13 @@
 # saf_finish_grant now, with the count taken at the top of each attempt so a result that arrives after it belongs to this
 # grant and to no earlier one. Its two row taps stay in the in-app population: they are the presses that row is about.
 #
-# THREE NUMBERS, READ TOGETHER: ceiling 109 . classified 0 . to convert 109. The one site this file used to classify -
+# THE SIXTH DROP: 109 - 8 = 101. Eight scripts carried the same one-line dismissal of the app's own all-files prompt -
+# probe with the driver's texts, grep for the title, press NOT NOW blind, return 0 whatever happened. lib/skipaf.inc.sh is
+# bigfile_rows.sh's copy, which was already the right shape (probe, check, press, read again, name the failure), with its
+# control_tap and Back fallbacks kept; the eight one-liners are calls to it now. A prompt that stays up reads as a failure
+# instead of as a row that judged the prompt.
+#
+# THREE NUMBERS, READ TOGETHER: ceiling 101 . classified 0 . to convert 101. The one site this file used to classify -
 # r12_rows.sh:91, a dismissal inside a boot wait that could not hand its dump name to dismiss_anr - is converted rather
 # than excused: the wait now calls dismiss_anr, which reads the dialog back and ledgers it, so the press is no longer
 # blind and the ceiling falls with it. 231 - 1 = 230, named here because the ratchet may only fall in the commit that
@@ -53,5 +59,5 @@
 # A site whose pattern names neither is counted as in-app, which is the conservative side - nothing is excused by the split.
 #
 # Measured with: python3 tools/qa/tapt_effect_check.py --ratchet tools/qa/tapt_effect_ceiling.txt
-ceiling=109
+ceiling=101
 measurement=2 (population: every *_rows.sh under tools/qa, 86 scripts; predicate: a tapt call in command position - start of line including indented, ; & | ( {, after then/do/else/||/&& - that is not a tapt_effect or dismiss_anr call; comments excluded. measurement 1 was 244 under a rule that missed indented calls; the same rule measured 295 on the tree before this commit)

@@ -27,3 +27,4 @@ tools/qa/lib/openfile.inc.sh|undefined|res, row_window_close   # static-reader-l
 tools/qa/lib/ready.inc.sh|undefined|ctrl, storage_grant, tapt, texts, txt   # static-reader-limit: the cold start names exactly these five in its own header as what the calling script supplies
 tools/qa/lib/rows.inc.sh|undefined|crashed, dump_last_ok   # static-reader-limit: both are guarded with declare -F and used when the driver has them
 tools/qa/lib/screen.inc.sh|undefined|_anr_tap_text   # static-reader-limit: screen.inc.sh's header says it needs lib/anr.inc.sh sourced first; the driver does that
+tools/qa/lib/skipaf.inc.sh|undefined|control_tap   # static-reader-limit: control_tap is the driver's optional press helper, called behind `declare -F control_tap` so a driver that does not define it falls through to the same tapt the eight one-liners sent, and then to Back. The guard is the contract; the reader cannot follow a runtime declare -F. Measured 2026-12-28.

@@ -3,6 +3,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # KeyPort bar-field clipboard/selection rows (kp-bar-clipboard). Usage: bar_clipboard_rows.sh app-debug.apk outdir
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/skipaf.inc.sh"   # skipaf(): the app's all-files prompt, dismissed and read back
 . "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 . "$(dirname "$0")/lib/logcount.inc.sh"   # logcount_capture(): a count that can say the read failed
 . "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the shared no-signal writer the layout-line precondition uses
@@ -60,7 +61,6 @@ PYX
 }
 # v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
-skipaf() { texts af | grep -q 'Allow all files access?' && { tapt afn '^[Nn][Oo][Tt] [Nn][Oo][Ww]$'; sleep 2; }; return 0; }  # dismiss the app's all-files prompt once, never tap its Allow
 
 # ---------------------------------------------------------------------------------------------
 # tablet_rows.sh - R15 tablet width and split-screen rows (kp-tablet).

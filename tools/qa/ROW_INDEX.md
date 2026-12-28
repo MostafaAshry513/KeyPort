@@ -255,12 +255,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BC4 | breadcrumb_rows.sh | 178 | asserting | - | - | R13 |
 | BC5 | breadcrumb_rows.sh | 213 | asserting | - | - | R13 |
 | BCPRE | breadcrumb_rows.sh | 158 | asserting | - | - | R13 |
-| BIG-CAP | bigfile_rows.sh | 656 | asserting | - | BIG_SIZE | R01a |
-| BIG-CAP-GOTO | bigfile_rows.sh | 1069 | asserting | - | KENTER (proximity; the row reads BIG_SIZE) | R01a |
-| BIG-NO-EDIT | bigfile_rows.sh | 908 | asserting | - | - | R01a |
-| BIG-SCROLL | bigfile_rows.sh | 815 | asserting | - | - | R01a |
-| BIG-SCROLL | bigfile_rows.sh | 832 | asserting | - | - | R01a |
-| BIG-SCROLL | bigfile_rows.sh | 837 | asserting | - | - | R01a |
+| BIG-CAP | bigfile_rows.sh | 652 | asserting | - | BIG_SIZE | R01a |
+| BIG-CAP-GOTO | bigfile_rows.sh | 1065 | asserting | - | KENTER (proximity; the row reads BIG_SIZE) | R01a |
+| BIG-NO-EDIT | bigfile_rows.sh | 904 | asserting | - | - | R01a |
+| BIG-SCROLL | bigfile_rows.sh | 811 | asserting | - | - | R01a |
+| BIG-SCROLL | bigfile_rows.sh | 828 | asserting | - | - | R01a |
+| BIG-SCROLL | bigfile_rows.sh | 833 | asserting | - | - | R01a |
 | BOOT | preview_scale.sh | 202 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 114 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 152 | asserting | - | - | - |
@@ -436,13 +436,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | EF24-pre | qa_features.sh | 114 | asserting | - | - | - |
 | EF25 | qa_features.sh | 126 | asserting | - | - | - |
 | EF26 | qa_features.sh | 128 | asserting | - | - | - |
-| ENC-ROUNDTRIP | bigfile_rows.sh | 989 | asserting | - | - | F19 |
+| ENC-ROUNDTRIP | bigfile_rows.sh | 985 | asserting | - | - | F19 |
 | ENV-ADB | lib/env_precondition.inc.sh | 104 | asserting | - | - | - |
 | ENV-APP | lib/env_precondition.inc.sh | 123 | asserting | - | - | - |
 | ENV-KVM | lib/env_precondition.inc.sh | 77 | asserting | - | - | - |
 | ENV-SSHD | lib/env_precondition.inc.sh | 193 | asserting | - | - | - |
 | ERR-SHOWN | term_pane_facts.sh | 252 | asserting | - | - | F06 |
-| EXTERNAL-CHANGE | bigfile_rows.sh | 593 | asserting | - | - | R01a |
+| EXTERNAL-CHANGE | bigfile_rows.sh | 589 | asserting | - | - | R01a |
 | F01-CLEAN-START | run_f01_f22.sh | 871 | manual | - | FRESH_RC | F01 |
 | F01-CLEAN-START | run_f01_f22.sh | 873 | asserting | - | FRESH_RC (proximity) | F01 |
 | F01-CLOSETAB | run_f01_f22.sh | 908 | asserting | - | - | F01 |
@@ -1883,9 +1883,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SA2-OPEN | save_all_rows.sh | 118 | asserting | - | - | F19 |
 | SA2-SAVES-ALL | save_all_rows.sh | 131 | asserting | - | - | F19 |
 | SA2-SKIPS-UNTITLED | save_all_rows.sh | 145 | asserting | - | - | F19 |
+| SAVE-OWN-WRITE | bigfile_rows.sh | 1124 | asserting | - | - | F19 |
+| SAVE-OWN-WRITE | bigfile_rows.sh | 1126 | manual | - | - | F19 |
 | SAVE-OWN-WRITE | bigfile_rows.sh | 1128 | asserting | - | - | F19 |
-| SAVE-OWN-WRITE | bigfile_rows.sh | 1130 | manual | - | - | F19 |
-| SAVE-OWN-WRITE | bigfile_rows.sh | 1132 | asserting | - | - | F19 |
 | SB1 | qa_touch.sh | 1217 | asserting | - | AB3R (proximity) | F03 |
 | SB1 | qa_touch.sh | 1219 | manual | - | - | F03 |
 | SB2 | qa_touch.sh | 1226 | asserting | - | SB1H | F03 |

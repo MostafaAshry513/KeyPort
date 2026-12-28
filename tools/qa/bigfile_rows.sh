@@ -26,6 +26,7 @@
 # Usage: bigfile_rows.sh app-debug.apk outdir
 set -u
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/skipaf.inc.sh"   # skipaf(): the app's all-files prompt, dismissed and read back
 . "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-bigfile-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; OUT=$(realpath "$OUT")
@@ -226,11 +227,6 @@ PYC
   [ -n "$xy" ] || return 1
   adb shell input tap $xy; sleep 1.5; return 0
 }
-skipaf() { probe af 2>/dev/null || return 0; xml_has af 'Allow all files access' || return 0
-  if control_tap afn 'NOT NOW'; then sleep 2; else adb shell input keyevent 4; sleep 2; fi
-  probe af2 2>/dev/null || return 0
-  xml_has af2 'Allow all files access' && { SKIPAF_WHY="the all-files dialog is still up after NOT NOW and Back"; return 1; }
-  return 0; }
 
 # ---- WHAT THE APP RENDERS, READ FROM THE DUMP -----------------------------------------------------------------------------
 # THE STATUS LINE IS THE WITNESS, AND IT IS A STRING. status_line() returns the TextView that carries " Ln <n>, Col <n>"; the
