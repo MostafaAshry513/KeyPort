@@ -134,6 +134,21 @@ class MdSourceLinesTest {
         assertEquals("and the one body row is the seventh", listOf(6), table.rowLines)
     }
 
+    @Test fun anImageCarriesTheLineOfTheBlockItSitsIn() {
+        // AN IMAGE WAS THE ONE ITEM THAT COULD NOT SAY WHERE IT WAS. It carried -1 whether it stood in a paragraph or in
+        // a list item, so the pane could not be told a line and could not name one back.
+        val items = MdFlatten.display(Markdown.parse("para\n\nsee ![alt](p.png) here\n\n- item ![b](q.png)\n"))
+        assertEquals("the paragraph's picture and the bullet's", listOf(2, 4), items.filterIsInstance<MdItem.Image>().map { it.line })
+    }
+
+    @Test fun anImageInsideAMultiLineParagraphNamesTheParagraphsLine() {
+        // THE LIMIT, STATED RATHER THAN HIDDEN: a span carries no line of its own, so a picture on the second line of a
+        // paragraph names the line the paragraph starts on. That is still better than -1 - the pane can reach the
+        // paragraph - but it is not the picture's own line, and nothing may read it as if it were.
+        val items = MdFlatten.display(Markdown.parse("one\ntwo ![alt](p.png)\nthree\n"))
+        assertEquals(0, items.filterIsInstance<MdItem.Image>().single().line)
+    }
+
     private fun lineOf(b: MdBlock): Int = when (b) {
         is MdBlock.Heading -> b.line
         is MdBlock.Paragraph -> b.line

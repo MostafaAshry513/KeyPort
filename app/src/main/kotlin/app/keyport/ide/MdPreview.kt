@@ -188,13 +188,13 @@ object MdFlatten {
                 val text = pieces(b.spans)
                 if (text.any { it.text.isNotBlank() } || b.spans.none { it is MdSpan.Image })
                     out.add(MdItem.Heading(b.level, text, depth, quote, b.line))
-                images(b.spans, depth, quote, out, docPath)
+                images(b.spans, depth, quote, b.line, out, docPath)
             }
             is MdBlock.Paragraph -> {
                 val text = pieces(b.spans)
                 if (text.any { it.text.isNotBlank() } || b.spans.none { it is MdSpan.Image })
                     out.add(MdItem.Para(text, depth, quote, b.line))
-                images(b.spans, depth, quote, out, docPath)
+                images(b.spans, depth, quote, b.line, out, docPath)
             }
             is MdBlock.CodeBlock -> {
                 // ONE TOKENIZE FOR THE BLOCK, not one per slice: a slice has no grammar state of its own, so a block
@@ -235,13 +235,13 @@ object MdFlatten {
                     val spans = if (head is MdBlock.Paragraph) pieces(head.spans) else emptyList()
                     if (head is MdBlock.Paragraph && head.spans.any { it is MdSpan.Image } && spans.none { it.text.isNotBlank() }) {
                         // a task item whose only content is a picture: the picture is the item
-                        images(head.spans, depth + 1, quote, out, docPath)
+                        images(head.spans, depth + 1, quote, head.line, out, docPath)
                         walk(item.blocks.drop(1), depth + 1, quote, out, docPath, tokenize)
                         return@forEachIndexed
                     }
                     out.add(MdItem.Checkbox(item.checked == true, spans, depth, quote, item.line, if (b.footnotes) i + 1 else -1))
                     // the same missing call as the bullet: a picture in a task item's own text was dropped
-                    if (head is MdBlock.Paragraph) images(head.spans, depth + 1, quote, out, docPath)
+                    if (head is MdBlock.Paragraph) images(head.spans, depth + 1, quote, head.line, out, docPath)
                     walk(if (head is MdBlock.Paragraph) item.blocks.drop(1) else item.blocks, depth + 1, quote, out, docPath, tokenize)
                     return@forEachIndexed
                 }
@@ -250,7 +250,7 @@ object MdFlatten {
                 val first = item.blocks.firstOrNull()
                 if (first is MdBlock.Paragraph && first.spans.any { it is MdSpan.Image } && pieces(first.spans).none { it.text.isNotBlank() }) {
                     // an item whose only content is a picture: the picture is the item, not a bullet above it
-                    images(first.spans, depth + 1, quote, out, docPath)
+                    images(first.spans, depth + 1, quote, first.line, out, docPath)
                     walk(item.blocks.drop(1), depth + 1, quote, out, docPath, tokenize)
                     return@forEachIndexed
                 }
@@ -258,7 +258,7 @@ object MdFlatten {
                     out.add(MdItem.Bullet(marker, pieces(first.spans), depth, quote, b.tight, item.line, if (b.footnotes) i + 1 else -1))
                     // A PICTURE INSIDE A LIST ITEM WAS NEVER DRAWN AT ALL: the bullet row takes the text pieces and the
                     // item's own images() call was missing, so "- see ![alt](p.png)" showed the words and nothing else.
-                    images(first.spans, depth + 1, quote, out, docPath)
+                    images(first.spans, depth + 1, quote, first.line, out, docPath)
                     walk(item.blocks.drop(1), depth + 1, quote, out, docPath, tokenize)
                 } else {
                     out.add(MdItem.Bullet(marker, emptyList(), depth, quote, b.tight, item.line, if (b.footnotes) i + 1 else -1))
@@ -294,13 +294,16 @@ object MdFlatten {
      * that is carried. MdHtml keeps the title, and that is not a contradiction: the same document is shown two
      * ways, and a browser has the hover the pane does not.
      */
-    private fun images(spans: List<MdSpan>, depth: Int, quote: Boolean, out: MutableList<MdItem>, docPath: String?) {
+    private fun images(spans: List<MdSpan>, depth: Int, quote: Boolean, line: Int, out: MutableList<MdItem>, docPath: String?) {
         for (s in spans) when (s) {
-            is MdSpan.Image -> out.add(MdItem.Image(MdImages.resolve(docPath, s.url), s.alt, depth, quote))
-            is MdSpan.Bold -> images(s.children, depth, quote, out, docPath)
-            is MdSpan.Italic -> images(s.children, depth, quote, out, docPath)
-            is MdSpan.Strike -> images(s.children, depth, quote, out, docPath)
-            is MdSpan.Link -> images(s.children, depth, quote, out, docPath)
+            // THE PICTURE NAMES ITS BLOCK'S LINE. It carried -1, so the one item kind that is nothing but a target could
+            // not say where it sits and no scroll could reach it. Spans carry no lines of their own, so this is the block
+            // the picture is in and not the picture's own line - see anImageInsideAMultiLineParagraphNamesTheParagraphsLine.
+            is MdSpan.Image -> out.add(MdItem.Image(MdImages.resolve(docPath, s.url), s.alt, depth, quote, line))
+            is MdSpan.Bold -> images(s.children, depth, quote, line, out, docPath)
+            is MdSpan.Italic -> images(s.children, depth, quote, line, out, docPath)
+            is MdSpan.Strike -> images(s.children, depth, quote, line, out, docPath)
+            is MdSpan.Link -> images(s.children, depth, quote, line, out, docPath)
             else -> {}
         }
     }
