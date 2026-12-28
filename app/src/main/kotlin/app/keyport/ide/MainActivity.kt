@@ -536,6 +536,31 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
 
     /** A raw git command line (pull, push, rev-parse) run by whichever side owns the open folder. */
     private fun gitExec(cmd: String): String = if (isLocalFolder()) LocalGit.run(localShell(), cmd) else remoteFs.exec(cmd)
+
+    /**
+     * The device path behind [uri], or null when there is not one.
+     *
+     * A folder on the device is a Storage Access Framework tree, so the file's own path is not on the tab - only its
+     * document id is. The two id shapes that carry a path are the same two [lspRootPath] already maps for the root, so
+     * this reads a file's path the way the root's path is read; anything else (a cloud provider, a download id) has no
+     * path to give, and null is that answer rather than a guess at one.
+     */
+    private fun devicePathOf(uri: android.net.Uri?): String? =
+        LocalGit.devicePath(uri?.let { u -> runCatching { android.provider.DocumentsContract.getDocumentId(u) }.getOrNull() })
+
+    /** The path git and its panes name for [doc]: the device's own when the folder is here, the server's otherwise. */
+    private fun docGitPath(doc: Doc): String? = if (isLocalFolder()) devicePathOf(doc.uri) else doc.remote
+
+    /**
+     * ONE READ FOR EVERY GIT PANE, and a sentence naming which read failed when it does.
+     *
+     * Three panes (hunk diff, the hunk list, blame) need a file's text, and each used to reach for it in its own way.
+     * A local folder makes that two reads with two failure modes, so it is one function: the device's own copy when the
+     * folder is on the device, the server's otherwise. A failed read throws with the path and the reason, because the
+     * panes already show a thrown message - and "nothing" is the one answer they must not give, since a pane that draws
+     * no rows is indistinguishable from a file with no changes.
+     */
+    private fun gitRead(path: String): String = LocalGit.read(path, isLocalFolder()) { remoteFs.read(it) }
     private var hoverText by mutableStateOf("")
     private var sigText by mutableStateOf("")
     /** A message that has to outlive a toast: it goes on the status line, which persists and is in the a11y tree. */
@@ -7620,10 +7645,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             if (!ans.trim().equals("yes", ignoreCase = true)) { toast("Cancelled"); return@promptInput }
             Thread {
                 try {
-                    val root = repoRootOf(remoteFs.exec(toplevelCommand(path.substringBeforeLast('/'))))
+                    val root = repoRootOf(gitExec(toplevelCommand(path.substringBeforeLast('/'))))
                     if (root == null) { runOnUiThread { toast("Not in a git repo") }; return@Thread }
                     val rel = path.removePrefix(root).trimStart('/')
-                    val inHead = remoteFs.exec("git -C ${shq(root)} cat-file -e ${shq("HEAD:" + rel)} 2>/dev/null; echo $?").trim().endsWith("0")
+                    val inHead = gitExec("git -C ${shq(root)} cat-file -e ${shq("HEAD:" + rel)} 2>/dev/null; echo $?").trim().endsWith("0")
                     val out = gitNow().discard(root, path, !inHead)
                     runOnUiThread { toast(if (out.isBlank()) (if (inHead) "Discarded. Close and reopen the tab to reload." else "New file removed (it was not in HEAD).") else out.take(120)) }
                 } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
@@ -7659,7 +7684,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     /** Recompute the gutter marks of a remote file against its HEAD text, shortly after the last edit. */
     private fun scheduleGitMarks(ed: KpEditor) {
         val doc = ed.tag as? Doc ?: return
-        val path = doc.remote ?: return
+        val path = docGitPath(doc) ?: return
         if (!gitMarksOn) { if (ed.gitMarks.isNotEmpty()) ed.gitMarks = emptyList(); return }
         val seq = ed.gitSeq.incrementAndGet()
         ed.postDelayed({
@@ -7689,12 +7714,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     /** `git show HEAD:file` split in lines; empty for a file git does not know yet (every line shows as added); null outside a repo. */
     private fun loadGitBase(path: String): List<String>? {
         val dir = path.substringBeforeLast('/')
-        val root = repoRootOf(remoteFs.exec(toplevelCommand(dir)))
+        val root = repoRootOf(gitExec(toplevelCommand(dir)))
         if (root == null) return null
         val rel = path.removePrefix(root.trimEnd('/') + "/")
-        val inHead = remoteFs.exec("git -C ${shq(root)} cat-file -e ${shq("HEAD:$rel")} 2>/dev/null; echo KPRC=$?").contains("KPRC=0")
+        val inHead = gitExec("git -C ${shq(root)} cat-file -e ${shq("HEAD:$rel")} 2>/dev/null; echo KPRC=$?").contains("KPRC=0")
         if (!inHead) return emptyList()
-        val out = remoteFs.exec("git -C ${shq(root)} show ${shq("HEAD:$rel")} 2>/dev/null")
+        val out = gitExec("git -C ${shq(root)} show ${shq("HEAD:$rel")} 2>/dev/null")
         return GitBaseText.lines(out)
     }
 
@@ -7704,11 +7729,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         listOfNotNull(ed1 as? KpEditor, ed2 as? KpEditor).forEach { if (!gitMarksOn) { it.gitMarks = emptyList(); it.invalidate() } else scheduleGitMarks(it) }
     }
 
-    /** Git: Diff View. HEAD's side is the server copy of the open file, so this needs a server folder: a local SAF folder has no git. */
+    /** Git: Diff View. HEAD's side is the copy git has, from whichever side owns the open folder. */
     private fun openDiffView() {
         val doc = docs.getOrNull(active) ?: return
-        val path = doc.remote
-        if (path == null) { toast("Diff needs a file from the server folder: local folders have no git yet"); return }
+        val path = docGitPath(doc)
+        if (path == null) {
+            toast(if (isLocalFolder()) "Diff needs a file inside the folder on this device; this tab is not one"
+                    else "Diff needs a file from the server folder")
+            return
+        }
         // Opening a diff while one is open replaces the state, and the state owns a worker: without this the previous
         // pane's worker keeps running until the process dies. Compare, go back, compare another file is the normal
         // workflow, so this is the site that leaks most often, not the close.
@@ -7727,12 +7756,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * and staging the wrong hunk is worse than staging none.
      */
     private fun openHunkDiff(path: String, staged: Boolean) {
-        val full = if (path.startsWith("/")) path else remoteFs.cwd.trimEnd('/') + "/" + path
+        val full = if (path.startsWith("/")) path else gitDir().trimEnd('/') + "/" + path
         val dir = full.substringBeforeLast('/')
         Thread {
             try {
-                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
-                val root = repoRootOf(remoteFs.exec(toplevelCommand(dir)))
+                if (gitDir().isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val root = repoRootOf(gitExec(toplevelCommand(dir)))
                 if (root == null) { runOnUiThread { toast("Not in a git repo") }; return@Thread }
                 val rel = full.removePrefix(root.trimEnd('/') + "/")
                 val name = full.substringAfterLast('/')
@@ -7742,25 +7771,25 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 // press rather than when the pane opens, so a reader who only looks at a new file's diff does not change
                 // its git status - and it is undone if the action the user asked for then fails, because a failed press
                 // must not leave the index changed behind it.
-                val inIndex = git.indexText(root, rel) != null
-                val inHead = remoteFs.exec("git -C ${shq(root)} cat-file -e ${shq("HEAD:$rel")} 2>/dev/null; echo KPRC=$?").contains("KPRC=0")
+                val inIndex = gitNow().indexText(root, rel) != null
+                val inHead = gitExec("git -C ${shq(root)} cat-file -e ${shq("HEAD:$rel")} 2>/dev/null; echo KPRC=$?").contains("KPRC=0")
                 val isNew = GitPatch.needsIntentAdd(inIndex, inHead)
                 fun withHunks(): Pair<List<GitHunk>, Boolean> {
-                    val first = git.unstagedHunks(root, rel)
+                    val first = gitNow().unstagedHunks(root, rel)
                     if (first.isNotEmpty() || !isNew) return first to false
-                    runCatching { git.addIntent(root, rel) }
-                    return git.unstagedHunks(root, rel) to true
+                    runCatching { gitNow().addIntent(root, rel) }
+                    return gitNow().unstagedHunks(root, rel) to true
                 }
-                fun undoIntent(added: Boolean) { if (added) runCatching { git.resetPath(root, rel) } }
+                fun undoIntent(added: Boolean) { if (added) runCatching { gitNow().resetPath(root, rel) } }
                 val state = if (!staged) DiffViewState(
                     "$name  stage a hunk", rel,
-                    head = { git.indexText(root, rel)?.let { DiffBase.Text(it) } ?: DiffBase.NotInHead },
-                    buffer = { remoteFs.read(full) },
+                    head = { gitNow().indexText(root, rel)?.let { DiffBase.Text(it) } ?: DiffBase.NotInHead },
+                    buffer = { gitRead(full) },
                     applyBlock = { line ->
                         val (hs, added) = withHunks()
                         val i = GitPatch.hunkIndexForNewLine(hs, line)
                         if (i == null) { undoIntent(added); "no unstaged hunk at line $line" } else {
-                            val r = try { git.stageHunks(root, rel, setOf(i)) } catch (e: Throwable) { undoIntent(added); throw e }
+                            val r = try { gitNow().stageHunks(root, rel, setOf(i)) } catch (e: Throwable) { undoIntent(added); throw e }
                             // git refusing without throwing is still a failed press: the intent-to-add must not stay.
                             if (added && r.startsWith("no hunk")) undoIntent(added)
                             runOnUiThread { gitTick++ }
@@ -7772,7 +7801,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                         val (hs, added) = withHunks()
                         val i = GitPatch.hunkIndexForNewLine(hs, line)
                         if (i == null) { undoIntent(added); "no unstaged hunk at line $line" } else {
-                            val r = try { git.discardHunks(root, rel, setOf(i)) } catch (e: Throwable) { undoIntent(added); throw e }
+                            val r = try { gitNow().discardHunks(root, rel, setOf(i)) } catch (e: Throwable) { undoIntent(added); throw e }
                             if (added && r.startsWith("no hunk")) undoIntent(added)
                             runOnUiThread { gitTick++ }
                             r
@@ -7789,22 +7818,22 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     // expression is its value - which is exactly why the difference is invisible until the compiler
                     // says so. The type stays explicit so the early return below keeps working.
                     applyLines = fun(add: Set<Int>, del: Set<Int>): String {
-                        val base = git.indexText(root, rel) ?: ""
-                        val work = remoteFs.read(full)   // throws on a failed read; the pane's thread turns that into the footer
+                        val base = gitNow().indexText(root, rel) ?: ""
+                        val work = gitRead(full)   // throws on a failed read; the pane's thread turns that into the footer
                         val content = GitStage.stagedContent(base, work, add, del)
                         if (content == base) return "nothing marked to stage"
-                        val r = git.stageLines(root, rel, content)
+                        val r = gitNow().stageLines(root, rel, content)
                         runOnUiThread { gitTick++ }
                         return r   // an anonymous fun with an explicit return type returns nothing implicitly: `r` alone was the error
                     },
                 ) else DiffViewState(
                     "$name  unstage a hunk", rel,
                     head = { remoteHead(full) },
-                    buffer = { git.indexText(root, rel) ?: "" },
+                    buffer = { gitNow().indexText(root, rel) ?: "" },
                     applyBlock = { line ->
-                        val hs = git.stagedHunks(root, rel)
+                        val hs = gitNow().stagedHunks(root, rel)
                         val i = GitPatch.hunkIndexForNewLine(hs, line)
-                        val r = if (i == null) "no staged hunk at line $line" else git.unstageHunks(root, rel, setOf(i))
+                        val r = if (i == null) "no staged hunk at line $line" else gitNow().unstageHunks(root, rel, setOf(i))
                         runOnUiThread { gitTick++ }
                         r
                     },
@@ -7815,26 +7844,36 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         }.start()
     }
 
-    /** HEAD's text for [path] on the server, as [DiffBase] answers it. Runs off the UI thread, so it may block on the session. */
+    /**
+     * HEAD's text for [path], as [DiffBase] answers it, from whichever side owns the open folder.
+     *
+     * Runs off the UI thread, so it may block on the session - and on a device folder it reads the device's own git, so
+     * the diff a local tab shows is the diff of the file it is editing.
+     */
     private fun remoteHead(path: String): DiffBase {
         val dir = path.substringBeforeLast('/')
-        val root = repoRootOf(remoteFs.exec(toplevelCommand(dir)))
+        val root = repoRootOf(gitExec(toplevelCommand(dir)))
         if (root == null) return DiffBase.Unavailable("Not a git repository: $dir")
         val rel = path.removePrefix(root.trimEnd('/') + "/")
-        val inHead = remoteFs.exec("git -C ${shq(root)} cat-file -e ${shq("HEAD:$rel")} 2>/dev/null; echo KPRC=$?").contains("KPRC=0")
+        val inHead = gitExec("git -C ${shq(root)} cat-file -e ${shq("HEAD:$rel")} 2>/dev/null; echo KPRC=$?").contains("KPRC=0")
         if (!inHead) return DiffBase.NotInHead
-        if (remoteFs.exec("git -C ${shq(root)} diff --numstat HEAD -- ${shq(rel)} 2>/dev/null").trim().startsWith("-\t")) return DiffBase.Binary
-        return DiffBase.Text(remoteFs.exec("git -C ${shq(root)} show ${shq("HEAD:$rel")} 2>/dev/null"))
+        if (gitExec("git -C ${shq(root)} diff --numstat HEAD -- ${shq(rel)} 2>/dev/null").trim().startsWith("-\t")) return DiffBase.Binary
+        return DiffBase.Text(gitExec("git -C ${shq(root)} show ${shq("HEAD:$rel")} 2>/dev/null"))
     }
 
     private fun gitHunks() {
-        val path = docs.getOrNull(active)?.remote ?: run { toast("Open a server file first"); return }
+        val doc = docs.getOrNull(active) ?: run { toast("Hunks: no file is open"); return }
+        val path = docGitPath(doc) ?: run {
+            toast(if (isLocalFolder()) "Hunks: this tab is not a file inside the folder on this device"
+                  else "Open a server file first")
+            return
+        }
         Thread {
             try {
-                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
-                val root = repoRootOf(remoteFs.exec(toplevelCommand(path.substringBeforeLast('/'))))
+                if (gitDir().isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val root = repoRootOf(gitExec(toplevelCommand(path.substringBeforeLast('/'))))
                 if (root == null) { runOnUiThread { toast("Not in a git repo") }; return@Thread }
-                val hs = git.hunks(root, path)
+                val hs = gitNow().hunks(root, path)
                 val rows = hs.map { h ->
                     val tag = when (h.kind) { 'a' -> "added ${h.newCount}"; 'd' -> "deleted ${h.oldCount}"; else -> "changed ${h.newCount}" }
                     PRow("line ${h.newStart}: $tag") { openRemote(path, h.newStart) }
@@ -7854,21 +7893,22 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * has to be able to read why it got nothing, and a toast cannot say it.
      */
     private fun gitBlame() {
-        val path = docs.getOrNull(active)?.remote ?: run {
+        val path = docs.getOrNull(active)?.let { docGitPath(it) } ?: run {
             android.util.Log.i("KeyPort", "git.blame result=notremote")
-            hoverText = "Blame: open a server file first"
+            hoverText = if (isLocalFolder()) "Blame: this tab is not a file inside the folder on this device"
+                        else "Blame: open a server file first"
             return
         }
         val line = (editor?.cursor?.leftLine ?: 0) + 1
         Thread {
             try {
-                val root = repoRootOf(remoteFs.exec(toplevelCommand(path.substringBeforeLast('/'))))
+                val root = repoRootOf(gitExec(toplevelCommand(path.substringBeforeLast('/'))))
                 if (root == null) {
                     android.util.Log.i("KeyPort", "git.blame line=$line result=notrepo")
                     runOnUiThread { hoverText = "Blame: not in a git repository" }
                     return@Thread
                 }
-                val b = git.blameLine(root, path, line)
+                val b = gitNow().blameLine(root, path, line)
                 runOnUiThread {
                     if (b == null) {
                         android.util.Log.i("KeyPort", "git.blame line=$line result=none")
