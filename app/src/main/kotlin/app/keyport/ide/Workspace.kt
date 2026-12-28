@@ -80,36 +80,48 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St
 
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
+    /**
+     * List the root for the tree, and APPEND what that listing found to the quick-open list.
+     *
+     * THE SAME LISTING FEEDS BOTH. The tree used to be listed here while the quick-open list was rebuilt by a walk of
+     * its own, so the two could disagree and a file that arrived after the project opened showed in the tree and stayed
+     * invisible to Ctrl+P. Now this listing is the source: whatever it found is merged into [files] (see [FileIndex]),
+     * and re-listing the root is all it costs - no second walk of the project.
+     */
     fun loadRoot() {
         rows.clear()
         selected = 0
-        val gen = ++scanGen   // a newer scan makes older ones stop publishing
-        // THE PALETTE WATCHES THIS FLAG. A tree-driven scan used to run with it already false, so a new [files] landed
-        // without the open palette re-matching - the tree showed the new file and Ctrl+P still searched the old list.
+        val gen = ++scanGen   // a newer listing makes older ones stop publishing
         scanning = true
         Thread {
             val top = list(rootDocId, "")
             main.post { if (gen == scanGen) top.forEach { rows.add(TreeRow(it, 0)) } }
-            scan(gen)
+            appendToFiles(top)
+            scanning = false
         }.start()
     }
 
     /**
-     * Re-scan the folder for the quick-open list, without touching the tree.
-     *
-     * THE LIST WAS BUILT ONCE, IN init, AND NEVER AGAIN: a file created after the project opened (by the reader, by a
-     * `git checkout`, by a script in the terminal) was invisible to Ctrl+P for the rest of the session, because nothing
-     * called the scan a second time. This is that second call. It bumps the generation first, so a scan already running
-     * stops at its next loop check instead of publishing over the new one, and it sets [scanning] so the palette says
-     * "Scanning..." and re-runs its match when the list lands.
-     *
-     * The TREE is deliberately not refreshed here: it has its own Refresh, and a rescan of 20000 files should not
-     * collapse the folders a reader has opened.
+     * The ONE walk of the project, at open: list the root for the tree and then scan everything under it, so a nested
+     * file is in the quick-open list before any folder has been expanded. Every later listing appends instead.
      */
-    fun rescanFiles() {
+    fun openProject() {
+        rows.clear()
+        selected = 0
         val gen = ++scanGen
         scanning = true
-        Thread { scan(gen) }.start()
+        Thread {
+            val top = list(rootDocId, "")
+            main.post { if (gen == scanGen) top.forEach { rows.add(TreeRow(it, 0)) } }
+            appendToFiles(top)
+            scan(gen)
+        }.start()
+    }
+
+    /** Merge what a listing found into the quick-open list; a no-op when it found nothing new. */
+    private fun appendToFiles(found: List<Entry>) {
+        val merged = FileIndex.merge(files, found)
+        if (merged !== files) { files = merged; filesGeneration = scanGen }
     }
 
     private fun scan(gen: Int) {
@@ -215,7 +227,11 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St
                 rows.clear(); rows.addAll(out)
                 selected = out.indexOfFirst { it.entry.docId == sel }.let { if (it >= 0) it else selected.coerceIn(0, maxOf(0, out.size - 1)) }
             }
-            scan(gen)
+            // THE SAME LISTING FEEDS QUICK OPEN: the files this walk of the OPEN folders found are appended, and no
+            // second walk of the project is started. A folder that is not expanded is not listed here, so its files stay
+            // whatever the open-time scan put there.
+            appendToFiles(out.map { it.entry })
+            scanning = false
         }.start()
     }
 

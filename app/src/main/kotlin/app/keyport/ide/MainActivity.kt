@@ -490,8 +490,6 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private val lspWarmingRemote = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()   // remote warm-ups, one per file
     private var gitRoot = ""
     private var filesSrc: List<Entry>? = null
-    /** When the quick-open list was last re-scanned, so Ctrl+P does not start a walk per press ([QuickOpenRefresh]). */
-    private var quickOpenScanAt = 0L
     private var filePaths: List<String> = emptyList()
     private var inputPrompt = ""
     private var inputAction: (String) -> Unit = {}
@@ -2271,7 +2269,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // only says which folder inside it the project was. A root that no longer exists leaves the workspace empty rather
         // than opening something else, and the tree says so with its own list error.
         prefs.getString("tree_root", null)?.let { r ->
-            workspace?.let { ws -> if (r != ws.rootDocId) runCatching { Workspace(this, ws.treeUri, r).also { it.loadRoot(); workspace = it } } }
+            workspace?.let { ws -> if (r != ws.rootDocId) runCatching { Workspace(this, ws.treeUri, r).also { it.openProject(); workspace = it } } }
         }
 
         setContent {
@@ -4337,7 +4335,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             say("folder.linked", "A device is linked to this project. Close the link before switching folders"); goFocus(Focus.EDITOR); return
         }
         val next = Workspace(this, ws.treeUri, docId)
-        next.loadRoot()
+        next.openProject()
         workspace = next
         sidebar = true
         prefs.edit().putString("tree_root", docId).apply()
@@ -4373,7 +4371,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // A notice about the folder the project left is about a folder the project is no longer in.
         termNotice = ""
         val ws = Workspace(this, uri)
-        ws.loadRoot()
+        ws.openProject()
         workspace = ws
         sidebar = true
         window.decorView.post { maybeAskAllFiles(false) }
@@ -5766,18 +5764,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // leave the next keystrokes in the file. Non-terminal callers keep the editor as before.
         palReturn = if (focus == Focus.TERMINAL) Focus.TERMINAL else Focus.EDITOR
         focus = Focus.PALETTE
-        // CTRL+P ASKS THE FOLDER AGAIN. The flat list was built once when the project opened, so a file created since -
-        // by the reader, by a `git checkout`, by a script in the terminal - was invisible to quick open for the rest of
-        // the session. The rescan publishes a NEW list, which is what the file branch below notices (`ws.files !==
-        // filesSrc`) and what `LaunchedEffect(ws.scanning)` re-matches when the scan lands.
-        if (mode == PalMode.FILES) {
-            val ws = workspace
-            val now = System.currentTimeMillis()
-            if (ws != null && QuickOpenRefresh.shouldRescan(quickOpenScanAt, now)) {
-                quickOpenScanAt = now
-                ws.rescanFiles()
-            }
-        }
+        // CTRL+P DOES NOT WALK THE PROJECT. The quick-open list is fed by the tree's own listings (Workspace.loadRoot
+        // and Workspace.refresh append what they found - see FileIndex), so a file that arrived after open is in the
+        // list as soon as the tree has listed its folder, and opening the palette costs a match, not a scan.
         if (mode == PalMode.REMOTE) remoteCd(remoteFs.cwd.ifEmpty { null })
         if (mode == PalMode.GIT) loadGit()
         if (mode == PalMode.SYMBOLS) ensureSymbolIndex()
