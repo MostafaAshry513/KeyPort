@@ -12,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.border
@@ -3034,6 +3035,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         }
     }
 
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     @androidx.compose.runtime.Composable
     private fun Sidebar(ws: Workspace?) {
         val sw = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.28f).coerceIn(160f, 360f)
@@ -3055,7 +3057,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     Row(
                         modifier = Modifier.fillMaxWidth()
                             .semantics(mergeDescendants = true) { stateDescription = if (row.entry.isDir) (if (row.expanded) "folder, expanded" else "folder, collapsed") else "file" }
-                            .clickable { ws.selected = i; goFocus(Focus.TREE); activateTree(i) }
+                            .combinedClickable(
+                                onClick = { ws.selected = i; goFocus(Focus.TREE); activateTree(i) },
+                                onLongClick = { ws.selected = i; treeRowMenu(i) },
+                            )
                             .background(if (sel) Pal.sel else Color.Transparent)
                             .padding(start = (8 + row.depth * 12).dp, top = 3.dp, bottom = 3.dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -4563,6 +4568,49 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * each command delegates to the existing treeNew/treeRename/treeDelete so the SAF work, prompts, validation and
      * open-tab updates stay one implementation. No folder open or an empty strip is said out loud.
      */
+    /**
+     * The long-press menu on a file-tree row: the actions [TreeRowMenu] says that kind of row has, run against the ROW
+     * that was pressed (the press selects it first, so the explorer commands act on it and the copies read its own uri).
+     * A folder therefore never offers "Copy This File's Folder" - a folder's folder is not the thing the reader pressed.
+     */
+    private fun treeRowMenu(i: Int) {
+        val ws = workspace ?: run { say("tree.menu", "No folder is open"); return }
+        val row = ws.rows.getOrNull(i) ?: return
+        ws.selected = i
+        goFocus(Focus.TREE)
+        val ids = TreeRowMenu.actions(row.entry.isDir)
+        showList(ids.map { id -> PRow(TreeRowMenu.label(id)) { runTreeRowAction(id, i) } }, row.entry.name)
+    }
+
+    /** One row action: the copies read the row's own uri, the explorer commands run on the selection the press set. */
+    private fun runTreeRowAction(id: String, i: Int) {
+        val ws = workspace ?: return
+        val row = ws.rows.getOrNull(i) ?: return
+        when (id) {
+            "file.copyFileFolder" -> {
+                // THE ROW'S OWN URI, NOT THE ACTIVE TAB: the reader pressed THIS row, and the folder they want is the one
+                // it sits in. A uri the app cannot turn into a device path is REFUSED rather than answered with the
+                // tree's relative path - "sub" looks like a path and is not one, and a wrong path on the clipboard is
+                // worse than a message.
+                val folder = DocPath.folder(row.entry.uri.toString())
+                if (folder == null || folder.isEmpty()) { say(id, "This row has no device path"); return }
+                setClipboard(folder)
+                say(id, "Copied " + folder)
+            }
+            "file.copyPath" -> {
+                val path = row.entry.path
+                if (path.isEmpty()) { say(id, "This row has no path"); return }
+                setClipboard(path)
+                say(id, "Copied " + path)
+            }
+            "file.copyFileName" -> {
+                setClipboard(row.entry.name)
+                say(id, "Copied " + row.entry.name)
+            }
+            else -> explorerCommand(id)
+        }
+    }
+
     private fun explorerCommand(cmd: String) {
         val ws = workspace ?: run { say(cmd, "No folder is open"); return }
         val i = ws.selected
