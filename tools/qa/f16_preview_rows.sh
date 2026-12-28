@@ -38,6 +38,21 @@ anchor_emoji_ok() { # emoji after emoji tap, plain after emoji tap, plain after 
   [ "$1" -ge 1 ] && [ "$2" -eq 0 ] && [ "$3" -ge 1 ] && [ "$4" -eq 0 ]
 }
 
+sync_wait() { # dump-name pattern-that-must-leave pattern-that-must-arrive -> 0 when it moved, 1 on the cap
+  # WAITING IS ON THE APP'S OWN SCREEN, NOT ON A SLEEP. A fixed sleep is a row that fails when the device is slow and
+  # passes when it is fast, and neither verdict is about the product. The cap is named, the count is kept, and the row
+  # prints how many polls it took - so a slow device shows up as a number instead of as a red.
+  local n=0
+  while [ "$n" -lt 8 ]; do
+    n=$((n + 1)); sleep "${SYNC_NAP:-1}"
+    texts "$1" >/dev/null 2>&1
+    [ "$(grep -o "text=\"[^\"]*$2" "$OUT/$1.xml" 2>/dev/null | wc -l | tr -d ' ')" -eq 0 ] &&
+      [ "$(grep -o "text=\"[^\"]*$3" "$OUT/$1.xml" 2>/dev/null | wc -l | tr -d ' ')" -ge 1 ] &&
+      { SYNC_POLLS=$n; return 0; }
+  done
+  SYNC_POLLS=$n; return 1
+}
+
 # AT FILE SCOPE, NOT INSIDE THE --self-test BRANCH. It was written nested in the branch, which bash accepts and which
 # helper_defs_check cannot see: the checker reads a definition as a name at the start of a line, so a call to it read as
 # a call to nothing and the patch would have landed a script with a dead call in it. One definition, visible to the
@@ -57,6 +72,34 @@ expect_anchor_verdict() { # name expected fn args...
 if [ "${1:-}" = --self-test ]; then
   failed=0
   expect_anchor_verdict 'emoji: both taps reach their own heading' 1 anchor_emoji_ok 1 0 1 0
+  # THE POLL ITSELF IS TESTED, because it is the piece that turns a screen into a verdict: a helper that returned 0 on the
+  # first pass would pass every row that uses it. The dump is faked here and SYNC_NAP=0 keeps it instant; on a device the
+  # same function waits a second a pass.
+  SYNC_NAP=0; SYNC_OUT_SAVE=$OUT; OUT=$(mktemp -d); SYNC_TICKS=0
+  texts() { # a screen that still shows 'section 1' for two passes and then shows a late section instead
+    SYNC_TICKS=$((SYNC_TICKS + 1))
+    case "$SYNC_TICKS" in
+      1|2) printf '<node text="section 1"/>\n' > "$OUT/$1.xml" ;;
+      *)   printf '<node text="section 24"/>\n' > "$OUT/$1.xml" ;;
+    esac
+  }
+  if sync_wait fake 'section 1' 'section 2[0-4]' && [ "$SYNC_POLLS" = 3 ]; then
+    printf 'PASS sync: the poll sees the move on its third pass\n'
+  else
+    printf 'FAIL sync: expected a move on pass 3, got pass %s\n' "$SYNC_POLLS" >&2; failed=1
+  fi
+  SYNC_TICKS=0
+  texts() { # a screen that never changes
+    printf '<node text="section 1"/>\n' > "$OUT/$1.xml"
+  }
+  if sync_wait fake 'section 1' 'section 2[0-4]'; then
+    printf 'FAIL sync: a screen that never moved was read as a move\n' >&2; failed=1
+  elif [ "$SYNC_POLLS" = 8 ]; then
+    printf 'PASS sync: a screen that never moves hits the named cap of 8\n'
+  else
+    printf 'FAIL sync: the cap was %s, expected 8\n' "$SYNC_POLLS" >&2; failed=1
+  fi
+  OUT=$SYNC_OUT_SAVE; unset -f texts 2>/dev/null || true
   expect_anchor_verdict 'emoji: stripped hyphen lands on the plain heading' 0 anchor_emoji_ok 0 1 1 0
   expect_anchor_verdict 'emoji: neither tap moves' 0 anchor_emoji_ok 0 0 0 0
   expect_anchor_verdict 'emoji: both taps land on the emoji heading' 0 anchor_emoji_ok 1 0 0 1
@@ -413,6 +456,38 @@ cshift v; sleep 4; shot f16-scroll-reopen; texts f16-scroll-reopen >/dev/null
 AGAIN1=$(grep -o 'text="[^"]*section 1' "$OUT/f16-scroll-reopen.xml" | wc -l)
 AGAINLATE=$(grep -o -E 'text="[^"]*section (1[0-9]|2[0-4])' "$OUT/f16-scroll-reopen.xml" | wc -l)
 res F16-PREVIEW-SCROLL "the pane reopens where the reader left it: 'section 1' is on screen at the top ($TOP1), gone after three pages ($MID1) with a later heading in its place ($MIDLATE), and still gone after Esc and Ctrl+Shift+V ($AGAIN1) with the later heading still there ($AGAINLATE). The first three numbers are the control: a reader that cannot see a heading, or a pane that did not scroll, cannot satisfy them" $([ "$TOP1" -ge 1 ] && [ "$MID1" -eq 0 ] && [ "$MIDLATE" -ge 1 ] && [ "$AGAIN1" -eq 0 ] && [ "$AGAINLATE" -ge 1 ] && echo 1 || echo 0) "top: f16-scroll-top.png; after three pages: f16-scroll-mid.png; after reopen: f16-scroll-reopen.png"
+
+# THE PANE AND THE CARET MOVE EACH OTHER. Nothing measured this: F16-PREVIEW-SCROLL is about the pane REOPENING where the
+# reader left it, which is a remembered index, not the caret. The wiring is on main (previewCtl.syncToLine from the
+# editor's selection listener, onVisibleLine from the pane, and caretFromPreview so the two do not chase each other), and
+# the JVM proves the mapping both ways on the model. What was never measured is that the wiring runs on a device.
+#
+# WHAT THIS ROW CANNOT MEASURE, AND SAYS SO: with the pane open every hardware key is eaten by the preview block in
+# MainActivity (`if (preview != null) { keyEaten("preview", event); ... return true }`), so the caret cannot be moved from
+# the editor while the pane is up, and the caret -> pane direction is not reachable from the keyboard in this state. This
+# row measures pane -> caret in BOTH directions of travel - the pane driven to the end and then home - because one
+# direction working and the other not is exactly the failure that reads as "it works".
+SYNC_DOWN=0; SYNC_UP=0; SYNC_POLLS=0; SYNC_POLLS_DOWN=0; SYNC_POLLS_UP=0
+SYNC_TOP1=$(grep -o 'text="[^"]*section 1' "$OUT/f16-scroll-top.xml" 2>/dev/null | wc -l | tr -d ' ')
+key end
+if sync_wait f16-sync-down 'section 1' 'section 2[0-4]'; then SYNC_DOWN=1; fi
+SYNC_POLLS_DOWN=$SYNC_POLLS
+key esc; sleep 2; texts f16-sync-down-ed >/dev/null 2>&1
+SYNC_LINE_DOWN=$(status f16-sync-down-ed | sed -n 's/.*Ln \([0-9]*\),.*/\1/p')
+cshift v; sleep 4
+key home
+if sync_wait f16-sync-up 'section 2[0-4]' 'section 1'; then SYNC_UP=1; fi
+SYNC_POLLS_UP=$SYNC_POLLS
+key esc; sleep 2; texts f16-sync-up-ed >/dev/null 2>&1
+SYNC_LINE_UP=$(status f16-sync-up-ed | sed -n 's/.*Ln \([0-9]*\),.*/\1/p')
+if [ "${SYNC_TOP1:-0}" -eq 0 ] || [ -z "${SYNC_LINE_DOWN:-}" ] || [ -z "${SYNC_LINE_UP:-}" ]; then
+  resn F16-PREVIEW-SYNC "the pane and the caret move each other" \
+    "the pane drew no 'section 1' to start from (SYNC_TOP1=${SYNC_TOP1:-0}) or the editor's status line was not readable after closing it (down='${SYNC_LINE_DOWN:-}', up='${SYNC_LINE_UP:-}'), so a caret that did not move is not a reading about the sync - F16-PREVIEW-SCROLL covers the pane opening at all"
+else
+  res F16-PREVIEW-SYNC "the pane drives the caret in both directions of travel: 'section 1' was on screen at the top ($SYNC_TOP1), End moved the pane to a late section ($SYNC_DOWN, ${SYNC_POLLS_DOWN} polls) and the caret followed to line $SYNC_LINE_DOWN (expect >=40), then Home brought 'section 1' back ($SYNC_UP, ${SYNC_POLLS_UP} polls) and the caret followed to line $SYNC_LINE_UP (expect 1). PANE -> CARET ONLY: with the pane open every hardware key is eaten by the preview block, so the caret -> pane direction is not reachable from the keyboard in this state and this row does not claim it" \
+    $([ "$SYNC_DOWN" -eq 1 ] && [ "$SYNC_UP" -eq 1 ] && [ "${SYNC_LINE_DOWN:-0}" -ge 40 ] && [ "${SYNC_LINE_UP:-0}" -eq 1 ] && echo 1 || echo 0) \
+    "see f16-sync-down.png, f16-sync-down-ed.xml, f16-sync-up.png, f16-sync-up-ed.xml; caret line down=$SYNC_LINE_DOWN up=$SYNC_LINE_UP, apk $APK"
+fi
 # A PICTURE IS THE BLOCK WHEN IT IS ALL THERE IS, and a picture inside a list item is drawn at all. Both were wrong: a
 # heading whose only content was an image drew a blank heading line above the picture, and an image in a bullet or a task
 # item was never drawn - the row took the text pieces and the item's own images() call was missing. The alts are distinct
