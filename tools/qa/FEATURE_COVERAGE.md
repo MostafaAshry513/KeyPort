@@ -154,12 +154,12 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - R15-LAYOUT-LINE: tablet_rows.sh:178, tablet_rows.sh:180
 - R15a-VIEW-FILE: r15a_rows.sh:94
 - R15a-VIEW-TEXT: r15a_rows.sh:92
-- R16a-COLD-MEDIAN: r16_rows.sh:121
-- R16a-QUICKOPEN: r16_rows.sh:193
-- R16a-SOAK: r16_rows.sh:346
-- R16a-THEME-CYCLE: r16_rows.sh:317, r16_rows.sh:319
-- R16a-THEME-SURVIVE: r16_rows.sh:326, r16_rows.sh:328, r16_rows.sh:330, r16_rows.sh:332
-- R16a-TREE-5000: r16_rows.sh:165, r16_rows.sh:167
+- R16a-COLD-MEDIAN: r16_rows.sh:123
+- R16a-QUICKOPEN: r16_rows.sh:195
+- R16a-SOAK: r16_rows.sh:348
+- R16a-THEME-CYCLE: r16_rows.sh:319, r16_rows.sh:321
+- R16a-THEME-SURVIVE: r16_rows.sh:328, r16_rows.sh:330, r16_rows.sh:332, r16_rows.sh:334
+- R16a-TREE-5000: r16_rows.sh:167, r16_rows.sh:169
 - SNIPPET-YAML-TOML-JSON: md_snippet_rows.sh:609
 - TABS-NEW-IN-VIEW: run_f01_f22.sh:2558
 - TREE: run_f01_f22.sh:2525, run_f01_f22.sh:2555
