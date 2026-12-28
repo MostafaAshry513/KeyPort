@@ -108,13 +108,22 @@ for i in 1 2 3; do tapt anr0 '^Wait$|^OK$' || break; done
 OPENED=0
 [ "$COLD" = 0 ] && for try in 1 2 3; do
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 3; done
-  tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
-  tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 4
+  # EACH PICKER TAP IS A PRECONDITION, SO EACH ONE IS MEASURED FOR ITS EFFECT. The four were `tapt ...; sleep N` in a
+  # row: a tap that landed on a node that was on screen and moved nothing read exactly like a tap that worked, and the
+  # retry then ended with "the project folder never opened through the picker" - the picker blamed for a press that never
+  # took effect. tapt_effect dumps before and after and answers 0 changed / 1 did not / 2 a read failed, so the row knows
+  # which tap did nothing and says so in its own WHY instead of guessing from the last screen it saw.
+  PICK_STEP=""
+  tapt_effect a '^Documents$' || { PICK_STEP="$TAP_EFFECT_WHY"; continue; }
+  sleep 2; tapt_effect b '^kpproj$' || { PICK_STEP="$TAP_EFFECT_WHY"; continue; }
+  sleep 2; tapt_effect c 'USE THIS FOLDER|Use this folder' || { PICK_STEP="$TAP_EFFECT_WHY"; continue; }
+  sleep 2; tapt_effect d '^ALLOW$|^Allow$' || { PICK_STEP="$TAP_EFFECT_WHY"; continue; }
+  sleep 4
   texts openchk >/dev/null 2>&1
   grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && { OPENED=1; break; }
 done
 if [ "$COLD" = 1 ] || [ "$OPENED" = 0 ]; then
-  WHY="the project folder never opened through the picker after three tries (openchk.xml), so no file could be replaced"
+  WHY="the project folder never opened through the picker after three tries (openchk.xml), so no file could be replaced${PICK_STEP:+; the tap that did not take effect: $PICK_STEP}"
   [ "$COLD" = 1 ] && WHY="the app never reached the editor, so nothing below was measured: $FRESH_FAILED"
   resn R09-BYTES-CRLF "a replace on a CRLF file changes the token and nothing else (the rest of the bytes identical)" "$WHY"
   resn R09-NOMATCH "a replace with no matches writes nothing at all (the file's bytes are unchanged)" "$WHY"

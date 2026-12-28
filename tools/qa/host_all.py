@@ -1015,6 +1015,11 @@ CHECKS = [
     # on 2026-12-27 f16_preview_rows tapped a node that was there and the screen never moved (ed.xml and tree.xml, same md5
     # 25 s apart), and the row blamed the product. tapt_effect() measures the effect: dump, tap, dump, compare.
     ('tapt effect selftest', bash('bash tools/qa/tapt_effect_selftest.sh'), {}),
+    # A TAP THAT LANDED IS NOT A SCREEN THAT CHANGED. tapt() returns 0 when the node was on screen; nothing looks at what
+    # happened next. lib/screen.inc.sh's tapt_effect() does, and this counts the call sites that still do not - a ratchet,
+    # because the check cannot tell a precondition tap from a tap that is the measurement.
+    ('tapt effect', [PY, 'tools/qa/tapt_effect_check.py', '--ratchet', 'tools/qa/tapt_effect_ceiling.txt'], {}),
+    ('tapt effect self-test', [PY, 'tools/qa/tapt_effect_check.py', '--self-test'], {}),
 ]
 
 

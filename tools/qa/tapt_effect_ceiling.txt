@@ -1,0 +1,18 @@
+# A RATCHET, NOT A BASELINE. Every `tapt` call site in a row script: a press that is sent because the node was on screen,
+# with nothing looking at the screen afterwards. It may only fall, and only in the commit that lowers it.
+#
+# WHAT THE NUMBER IS AND IS NOT. It is every call site, not only the ones used as preconditions. This check cannot tell a
+# precondition tap from a tap that IS the measurement - gap_rows taps "Wait" to dismiss an ANR, "ALLOW" to grant a folder,
+# and a tree row to open a project, and deciding between them needs the row's intent, which is not in the text. A cleverer
+# rule was offered and rejected: "the call inside a block that returns when it fails" matches almost no script (zero
+# verify a screen change), so it would catch a small, tidy set and leave the real 244 outside it.
+#
+# THE THREE NUMBERS ARE READ TOGETHER: ceiling 244 . classified 54 . to convert 190. The classified 54 are the ANR
+# dismissals - twenty-seven scripts carry the same `tapt anr0 '^Wait$|^OK$'` line and twenty-seven the same `tapt anrw`
+# one, copied rather than sourced - and they are taps whose effect the row reads later, so they will never convert. That is
+# why the item closes when TO CONVERT reaches zero, not when the ceiling does: a ceiling of zero is impossible while
+# dismissals exist, and a ratchet that pretends otherwise is a barrier rather than a measurement.
+#
+# Measured with: python3 tools/qa/tapt_effect_check.py --ratchet tools/qa/tapt_effect_ceiling.txt
+ceiling=244
+measurement=1 (population: every *_rows.sh under tools/qa, 86 scripts; predicate: a tapt call in command position - start of line, ; & | ( {, after then/do/else/||/&& - that is not a tapt_effect call; comments excluded. 246 before the conversion in this commit, 244 after: replace_bytes_rows' four picker taps are tapt_effect now)
