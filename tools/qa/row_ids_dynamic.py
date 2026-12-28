@@ -74,12 +74,12 @@ def scan_file(path):
     for name, _, _ in bodies(text):
         pat = re.compile(r'(?<![A-Za-z0-9_.$-])' + re.escape(name) + r'\s+([^\s;)|&]+)')
         vals = []
-        for ln in lines:
+        for no, ln in enumerate(lines, 1):
             if ln.lstrip().startswith('#'):
                 continue
             for m in pat.finditer(ln):
                 a = m.group(1).strip('"\'')
-                vals.append(a)
+                vals.append((no, a))
         if vals:
             calls[name] = vals
     return sites, calls
@@ -113,15 +113,17 @@ def main(root, base=None):
             if not vals:
                 unresolved.append((os.path.basename(f), line, tmpl, 'no call site for %s()' % fname))
                 continue
-            bad = [v for v in vals if '$' in v]
-            good = [v for v in vals if '$' not in v]
+            bad = [v for _, v in vals if '$' in v]
+            good = [v for _, v in vals if '$' not in v]
             if not good:
                 unresolved.append((os.path.basename(f), line, tmpl, 'every call to %s() passes a variable' % fname))
                 continue
-            for v in good:
+            for no, v in vals:
+                if '$' in v:
+                    continue
                 rid = PARAM.sub(lambda m: v if int(m.group(1)) == param else m.group(0), tmpl)
                 resolved.append((os.path.basename(f), line, rid))
-                dups.setdefault(rid, {}).setdefault((os.path.basename(f), line), kind)
+                dups.setdefault(rid, {}).setdefault((os.path.basename(f), no), (kind, fname, tmpl))
     print('dynamic row-id sites: %d' % n)
     print('resolved: %d ids from %d sites' % (len(set(r[2] for r in resolved)), len(resolved)))
     print('UNRESOLVED: %d sites' % len(unresolved))
@@ -134,7 +136,11 @@ def main(root, base=None):
     for k, v in dups.items():
         if len(v) < 2:
             continue
-        kinds = set(v.values())
+        # A COLLISION IS ONE ID COMPUTED FROM TWO CALL SITES. That is the RFILE-FOCUS shape: four arms passed the same
+        # file name to one emitter and the id collided four ways while every reader stayed green. One emitter's guard
+        # branches - res_guarded() writing resn three times with its own $1 - are keyed on the call site, so they cannot
+        # produce a second entry and cannot be mistaken for a collision.
+        kinds = set(x[0] for x in v.values())
         (same if len(kinds) == 1 else mixed)[k] = v
     print('duplicate ids among resolved: %d same-kind (collision candidates), %d mixed-kind (abstain/verdict pairs)'
           % (len(same), len(mixed)))
@@ -150,9 +156,9 @@ def main(root, base=None):
             print('  RED over the baseline - a ceiling here may only fall')
             rc = 1
     for k, v in sorted(same.items())[:15]:
-        print('  DUP %-40s %s' % (k[:40], sorted(v)[:3]))
+        print('  DUP %-40s %s' % (k[:40], sorted(set((x[1], x[2][:28]) for x in v.values()))[:3]))
     for k, v in sorted(mixed.items())[:4]:
-        print('  PAIR %-39s %s' % (k[:39], sorted(set(v.values()))))
+        print('  PAIR %-39s %s' % (k[:39], sorted(set(x[0] for x in v.values()))))
     return rc
 
 

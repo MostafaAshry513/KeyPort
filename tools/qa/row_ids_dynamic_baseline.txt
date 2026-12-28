@@ -2,4 +2,4 @@
 # dup counts ids the SAME kind writes twice in different places - the shape that hid RFILE-FOCUS for months.
 # unresolved counts sites this reader cannot compute an id for at all. Both may only fall.
 # Measured with: python3 tools/qa/row_ids_dynamic.py . --baseline tools/qa/row_ids_dynamic_baseline.txt
-dup=57 unresolved=47 measured_on=2026-12-28 tree=a861eec2478dd75c1aa9024cbffce86dc849a390
+dup=34 unresolved=47 measured_on=2026-12-28 tree=688479bc5d8c65071c9161ad75c74b70adc319f4
