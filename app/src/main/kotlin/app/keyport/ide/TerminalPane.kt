@@ -863,6 +863,18 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
         return true
     }
 
+    /**
+     * Terminal: Reverse History Search - the Ctrl+R readline key (0x12) that starts an incremental search through
+     * the shell's command history. The byte goes through sendRaw with no Return; the reader types the search text next
+     * in the terminal and Enter accepts (Ctrl+C cancels via the interrupt command). False with no shell/SSH session.
+     */
+    fun sendHistorySearch(): Boolean {
+        if (!connected && shell == null) return false
+        sendRaw("\u0012")
+        invalidate()
+        return true
+    }
+
     fun sendCommand(cmd: String): Boolean {
         if (!connected && shell == null) return false
         top = 0
