@@ -859,6 +859,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Select All Occurrences", "") { selectAllOccurrences() },
         Cmd("Edit: Find the Next Occurrence of the Selection", "") { findNextOccurrence() },
         Cmd("Edit: Find the Previous Occurrence of the Selection", "") { findPrevOccurrence() },
+        Cmd("Edit: Count the Occurrences of the Selection", "") { countOccurrences() },
         Cmd("Edit: Select Line", "Ctrl+L") { editOp { EditOps.selectLine(it) } },
         Cmd("Edit: Select the Paragraph at the Caret", "") { selectParagraph() },
         Cmd("Edit: Select Whole Lines", "") { selectWholeLines() },
@@ -975,7 +976,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "find.replacePreview" to { replaceAllPreview() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
         "edit.selectAll" to { editor?.selectAll() }, "edit.insertFileName" to { insertFileInfo(false) }, "edit.insertFilePath" to { insertFileInfo(true) }, "edit.insertDate" to { insertStamp(false) }, "edit.insertDateTime" to { insertStamp(true) },
         "edit.selectNext" to { (editor as? KpEditor)?.addNextOccurrence() },
-        "edit.selectAllOccurrences" to { selectAllOccurrences() }, "edit.findNextSelection" to { findNextOccurrence() }, "edit.findPrevSelection" to { findPrevOccurrence() },
+        "edit.selectAllOccurrences" to { selectAllOccurrences() }, "edit.findNextSelection" to { findNextOccurrence() }, "edit.findPrevSelection" to { findPrevOccurrence() }, "edit.countOccurrences" to { countOccurrences() },
         "edit.expandSelection" to { (editor as? KpEditor)?.expandSelection() },
         "edit.shrinkSelection" to { (editor as? KpEditor)?.shrinkSelection() },
         "edit.addNextOccurrence" to { (editor as? KpEditor)?.addNextOccurrence() },
@@ -10167,6 +10168,25 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.setSelectionRegion(p.line, p.column, q.line, q.column)
         ed.ensureSelectionVisible()
         say("edit.findPrevSelection", "Line " + (p.line + 1))
+    }
+
+    /**
+     * Edit: Count the Occurrences of the Selection - how many times the selected text appears in the document, on the
+     * status line. "Is this still used?" is a question a reader asks before deleting a name, and on a phone the answer
+     * meant Select All Occurrences and counting carets. [MultiOps.allOccurrences] does the counting with the same
+     * non-overlapping rule the carets use, capped so a one-character needle cannot walk a huge file; nothing is edited,
+     * so the document is not marked dirty.
+     */
+    private fun countOccurrences() {
+        val ed = editor ?: run { say("edit.countOccurrences", "No editor to count in"); return }
+        val c = ed.cursor
+        if (!c.isSelected) { say("edit.countOccurrences", "Select the text to count first"); return }
+        val needle = ed.text.substring(c.left, c.right)
+        if (needle.isEmpty() || needle.contains('\n')) { say("edit.countOccurrences", "Select one word or phrase to count"); return }
+        val cap = 1000
+        val hits = MultiOps.allOccurrences(ed.text.toString(), needle, cap)
+        if (hits.isEmpty()) { say("edit.countOccurrences", "No occurrence"); return }
+        say("edit.countOccurrences", hits.size.toString() + (if (hits.size >= cap) "+" else "") + " occurrence(s)")
     }
 
     private fun selectAllOccurrences() {
