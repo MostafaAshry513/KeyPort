@@ -856,6 +856,18 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
     }
 
     /**
+     * Terminal: Yank - the Ctrl+Y readline key (0x19) that puts back what Ctrl+U, Ctrl+K or Ctrl+W just killed. The
+     * kill ring lives in the shell, so the pane only has to send the byte; on a phone, undoing a kill without retyping
+     * the command is the whole point. False with no shell/SSH session.
+     */
+    fun sendYank(): Boolean {
+        if (!connected && shell == null) return false
+        sendRaw("\u0019")
+        invalidate()
+        return true
+    }
+
+    /**
      * Terminal: Delete to End of Line - the Ctrl+K readline key (0x0B) that kills from the cursor to the end of the
      * line being typed. Ctrl+U discards the whole line and Ctrl+W one word; on a phone, fixing the tail of a long
      * command without retyping its head is the case this covers. False with no shell/SSH session.
