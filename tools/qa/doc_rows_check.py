@@ -27,6 +27,20 @@ import argparse, json, os, re, sys
 import time as _time
 
 ID = re.compile(r'^[A-Z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+)*$')
+
+# THE EXCLUSION IS PRINTED FOR THE PERSON RUNNING THE CHECK, AND FOR NOBODY ELSE. This module is also imported as a
+# reader by other checks (matrix_counts among them), and a reader that prints is a reader that puts its own lines in
+# somebody else's output: the first version printed straight to stdout, which showed up inside matrix_counts --self-test
+# as four printed lines that were neither a case nor a declared detail and failed its "a fresh copy checks clean" case.
+# So the lines are collected always and printed only when this file is the thing being run.
+PRINT_EXCLUSIONS = False
+EXCLUSIONS = []
+
+
+def _excluded(msg):
+    EXCLUSIONS.append(msg)
+    if PRINT_EXCLUSIONS:
+        print(msg)
 # A row is often declared mid-line: `SIG=$(...); res F16 "..."`, or guarded by `want X && res X "..."`.
 # Anchoring at the start of the line missed 465 of the 975 declarations in this tree.
 #
@@ -322,10 +336,10 @@ def script_rows(root):
             # rather than silent: a script that left the population without a stated reason is a script somebody hid.
             _head = '\n'.join(lines[:12]).upper()
             if f.endswith('_selftest.sh'):
-                print('EXCLUDED: %s - a self-test, so its ids are fixtures and not rows on a device' % rel)
+                _excluded('EXCLUDED: %s - a self-test, so its ids are fixtures and not rows on a device' % rel)
                 continue
             if 'MEASUREMENT ONLY' in _head:
-                print('EXCLUDED: %s - declares MEASUREMENT ONLY in its header: it reports timings, not a verdict' % rel)
+                _excluded('EXCLUDED: %s - declares MEASUREMENT ONLY in its header: it reports timings, not a verdict' % rel)
                 continue
             hd = heredoc_ranges(lines)
             positions = decl_positions(lines, p)
@@ -747,6 +761,8 @@ def inventory_ids(path):
 
 
 def main():
+    global PRINT_EXCLUSIONS
+    PRINT_EXCLUSIONS = True
     ap = argparse.ArgumentParser()
     ap.add_argument('--doc', action='append', default=[])
     # THE SCRIPTS DEFAULT RESOLVES BESIDE THIS FILE, for the same reason the doc default does: '.' is the caller's
