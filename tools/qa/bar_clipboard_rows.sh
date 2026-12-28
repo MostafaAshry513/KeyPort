@@ -66,7 +66,10 @@ tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy
 # stop_nosig writes every declared row as NO-SIGNAL with the reason and exits 2, which means "measured nothing" (the
 # same reading land_keyboard_flow.sh:93-95 records for its own five rows).
 stop_nosig() { # $1 the reason, in the ledger's own words
-  resn BAR-FIXTURE "sp.py open in the editor" "$1"
+  # THE GATE THAT OPENS THE FIXTURE IS NOT THE ROW THAT READS IT. Both used to write BAR-FIXTURE, so the ledger held a
+  # manual row and an asserting row under one id: a reader could not tell "the fixture never opened" from "it opened at
+  # the wrong line". The gate names itself; BAR-FIXTURE below stays the reading it always was.
+  resn BAR-FIXTURE-OPEN "sp.py opened in the editor at the expected last line" "$1"
   resn BAR-SEL-CTRL-A-TYPE "palette field: Ctrl+A then typing replaces the selection" "$1"
   resn BAR-SEL-CTRL-A-BACKSPACE "palette field: Ctrl+A then Backspace clears the selection" "$1"
   resn BAR-SEL-DRAWN "the palette selection is drawn: a highlight behind the query and the caret outside it" "$1"

@@ -224,28 +224,28 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | AUTOSAVE-AFTER-DELAY | qa_features.sh | 250 | asserting | - | DLY (proximity) | F17b |
 | AUTOSAVE-AFTER-DELAY | qa_features.sh | 253 | manual | - | DLY (proximity) | F17b |
 | AUTOSAVE-REMOTE-ARMED | qa_features.sh | 258 | asserting | - | DLY (proximity) | F17b |
-| BAR-CLIP-COPY | bar_clipboard_rows.sh | 73 | manual | - | - | - |
-| BAR-CLIP-COPY | bar_clipboard_rows.sh | 265 | asserting | - | CC2 | - |
-| BAR-CLIP-PASTE | bar_clipboard_rows.sh | 74 | manual | - | - | - |
-| BAR-CLIP-PASTE | bar_clipboard_rows.sh | 274 | asserting | - | CC2 | - |
-| BAR-EDITOR-SEL-UNTOUCHED | bar_clipboard_rows.sh | 78 | manual | - | - | - |
-| BAR-EDITOR-SEL-UNTOUCHED | bar_clipboard_rows.sh | 322 | asserting | - | - | - |
-| BAR-FIND-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 76 | manual | - | - | - |
-| BAR-FIND-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 293 | control | - | - | - |
-| BAR-FIND-SEL | bar_clipboard_rows.sh | 75 | manual | - | - | - |
-| BAR-FIND-SEL | bar_clipboard_rows.sh | 282 | asserting | - | CC2 | - |
-| BAR-FIXTURE | bar_clipboard_rows.sh | 69 | manual | - | - | - |
-| BAR-FIXTURE | bar_clipboard_rows.sh | 209 | asserting | - | - | - |
-| BAR-GOTO-SEL | bar_clipboard_rows.sh | 77 | manual | - | - | - |
-| BAR-GOTO-SEL | bar_clipboard_rows.sh | 312 | asserting | - | - | - |
-| BAR-IME-LAND-SEL | bar_clipboard_rows.sh | 79 | manual | - | - | - |
-| BAR-IME-LAND-SEL | bar_clipboard_rows.sh | 353 | asserting | - | - | - |
-| BAR-SEL-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 71 | manual | - | - | - |
-| BAR-SEL-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 234 | control | - | - | - |
-| BAR-SEL-CTRL-A-TYPE | bar_clipboard_rows.sh | 70 | manual | - | - | - |
-| BAR-SEL-CTRL-A-TYPE | bar_clipboard_rows.sh | 223 | control | - | - | - |
-| BAR-SEL-DRAWN | bar_clipboard_rows.sh | 72 | manual | - | - | - |
-| BAR-SEL-DRAWN | bar_clipboard_rows.sh | 240 | manual | - | - | - |
+| BAR-CLIP-COPY | bar_clipboard_rows.sh | 76 | manual | - | - | - |
+| BAR-CLIP-COPY | bar_clipboard_rows.sh | 268 | asserting | - | CC2 | - |
+| BAR-CLIP-PASTE | bar_clipboard_rows.sh | 77 | manual | - | - | - |
+| BAR-CLIP-PASTE | bar_clipboard_rows.sh | 277 | asserting | - | CC2 | - |
+| BAR-EDITOR-SEL-UNTOUCHED | bar_clipboard_rows.sh | 81 | manual | - | - | - |
+| BAR-EDITOR-SEL-UNTOUCHED | bar_clipboard_rows.sh | 325 | asserting | - | - | - |
+| BAR-FIND-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 79 | manual | - | - | - |
+| BAR-FIND-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 296 | control | - | - | - |
+| BAR-FIND-SEL | bar_clipboard_rows.sh | 78 | manual | - | - | - |
+| BAR-FIND-SEL | bar_clipboard_rows.sh | 285 | asserting | - | CC2 | - |
+| BAR-FIXTURE | bar_clipboard_rows.sh | 212 | asserting | - | - | - |
+| BAR-FIXTURE-OPEN | bar_clipboard_rows.sh | 72 | manual | - | - | - |
+| BAR-GOTO-SEL | bar_clipboard_rows.sh | 80 | manual | - | - | - |
+| BAR-GOTO-SEL | bar_clipboard_rows.sh | 315 | asserting | - | - | - |
+| BAR-IME-LAND-SEL | bar_clipboard_rows.sh | 82 | manual | - | - | - |
+| BAR-IME-LAND-SEL | bar_clipboard_rows.sh | 356 | asserting | - | - | - |
+| BAR-SEL-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 74 | manual | - | - | - |
+| BAR-SEL-CTRL-A-BACKSPACE | bar_clipboard_rows.sh | 237 | control | - | - | - |
+| BAR-SEL-CTRL-A-TYPE | bar_clipboard_rows.sh | 73 | manual | - | - | - |
+| BAR-SEL-CTRL-A-TYPE | bar_clipboard_rows.sh | 226 | control | - | - | - |
+| BAR-SEL-DRAWN | bar_clipboard_rows.sh | 75 | manual | - | - | - |
+| BAR-SEL-DRAWN | bar_clipboard_rows.sh | 243 | manual | - | - | - |
 | BC0 | breadcrumb_rows.sh | 188 | manual | - | - | R13 |
 | BC0 | breadcrumb_rows.sh | 200 | asserting | - | - | R13 |
 | BC0 | breadcrumb_rows.sh | 206 | asserting | - | - | R13 |
@@ -1746,14 +1746,14 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R11A-REMOTE | r11a_hunk_rows.sh | 353 | manual | - | - | R11 |
 | R11A-REMOTE | r11a_hunk_rows.sh | 371 | asserting | - | - | R11 |
 | R11A-SSH | r11a_hunk_rows.sh | 256 | asserting | - | - | R11 |
-| R12-COMP | r12_rows.sh | 435 | asserting | - | F1 (proximity) | R12 |
-| R12-DEF | r12_rows.sh | 390 | asserting | - | - | R12 |
-| R12-DIAG | r12_rows.sh | 370 | asserting | - | R_CALL (proximity) | R12 |
-| R12-FORMAT | r12_rows.sh | 419 | manual | - | - | R12 |
-| R12-FORMAT | r12_rows.sh | 421 | asserting | - | F1 | R12 |
-| R12-GO-DEF | r12_rows.sh | 458 | asserting | - | - | R12 |
-| R12-GO-DIAG | r12_rows.sh | 450 | asserting | - | - | R12 |
-| R12-HOVER | r12_rows.sh | 382 | asserting | - | R_CALL (proximity) | R12 |
+| R12-COMP | r12_rows.sh | 439 | asserting | - | F1 (proximity) | R12 |
+| R12-DEF | r12_rows.sh | 394 | asserting | - | - | R12 |
+| R12-DIAG | r12_rows.sh | 374 | asserting | - | R_CALL (proximity) | R12 |
+| R12-FORMAT | r12_rows.sh | 423 | manual | - | - | R12 |
+| R12-FORMAT | r12_rows.sh | 425 | asserting | - | F1 | R12 |
+| R12-GO-DEF | r12_rows.sh | 462 | asserting | - | - | R12 |
+| R12-GO-DIAG | r12_rows.sh | 454 | asserting | - | - | R12 |
+| R12-HOVER | r12_rows.sh | 386 | asserting | - | R_CALL (proximity) | R12 |
 | R12-KT-CTL | r12_kotlin_rows.sh | 165 | control | - | - | R12 |
 | R12-KT-CTL | r12_kotlin_rows.sh | 167 | control | - | - | R12 |
 | R12-KT-DEF | r12_kotlin_rows.sh | 258 | manual | - | - | R12 |
@@ -1776,11 +1776,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R12-KT-PRE | r12_kotlin_rows.sh | 212 | asserting | - | - | R12 |
 | R12-KT-PRE | r12_kotlin_rows.sh | 230 | manual | - | - | R12 |
 | R12-KT-PRE | r12_kotlin_rows.sh | 233 | asserting | - | - | R12 |
-| R12-OUTLINE | r12_rows.sh | 334 | asserting | - | - | R12 |
-| R12-RENAME | r12_rows.sh | 355 | manual | - | - | R12 |
-| R12-RENAME | r12_rows.sh | 357 | asserting | - | R_CALL | R12 |
-| R12INSTALL | r12_rows.sh | 316 | asserting | - | - | R12 |
-| R12PRE | r12_rows.sh | 315 | asserting | - | - | R12 |
+| R12-OUTLINE | r12_rows.sh | 338 | asserting | - | - | R12 |
+| R12-RENAME | r12_rows.sh | 359 | manual | - | - | R12 |
+| R12-RENAME | r12_rows.sh | 361 | asserting | - | R_CALL | R12 |
+| R12INSTALL | r12_rows.sh | 320 | asserting | - | - | R12 |
+| R12PRE | r12_rows.sh | 319 | asserting | - | - | R12 |
 | R15-FIXTURE | tablet_rows.sh | 131 | asserting | - | - | R15 |
 | R15-LAYOUT-LINE | tablet_rows.sh | 176 | manual | - | - | R15 |
 | R15-LAYOUT-LINE | tablet_rows.sh | 178 | asserting | - | - | R15 |
