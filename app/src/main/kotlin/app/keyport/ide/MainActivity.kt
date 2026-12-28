@@ -519,6 +519,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var palRows by mutableStateOf<List<PRow>>(emptyList())
     private var palInfo by mutableStateOf("")
     private var searchedQuery = ""
+    /** Folder prefix the project search is limited to, or null for the whole workspace (Search: Find in Files in This File's Folder). */
+    private var searchScope: String? = null
     private class Cmd(val name: String, val keys: String, val run: () -> Unit)
     private val commands: List<Cmd> by lazy { listOf(
         Cmd("File: Save", "Ctrl+S") { save(false) },
@@ -804,7 +806,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Find: Toggle Regex", "") { toggleFindRegex() },
         Cmd("Find: Toggle Whole Word", "") { toggleFindWholeWord() },
         Cmd("Find: Edit Replacement Text", "") { editFindReplacement() },
-        Cmd("Search: Find in Files", "Ctrl+Shift+F") { openPalette(PalMode.SEARCH) },
+        Cmd("Search: Find in Files", "Ctrl+Shift+F") { searchScope = null; openPalette(PalMode.SEARCH) },
+        Cmd("Search: Find in Files in This File's Folder", "") { searchInThisFolder() },
         Cmd("Tasks: Run Task...", "") { showTasks() },
         Cmd("Run: Run Current File (server terminal)", "F5") { runCurrentFile() },
         Cmd("Debug: Toggle Breakpoint", "F9") { toggleBreakpoint() },
@@ -928,7 +931,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
         "palette.recent" to { showRecentFiles() }, "palette.problems" to { openPalette(PalMode.PROBLEMS) },
         "find.open" to { openFind(false) }, "find.replace" to { openFind(true) }, "find.fromClipboard" to { findFromClipboard() }, "find.replaceFromClipboard" to { replaceWithClipboard() }, "find.replaceInSelection" to { replaceAllInSelection() }, "search.fromClipboard" to { searchInFilesFromClipboard() }, "find.inSelection" to { findInSelection() }, "find.inSelectionPrev" to { findInSelectionPrev() }, "find.caseSensitive" to { toggleFindCase() }, "find.regex" to { toggleFindRegex() }, "find.wholeWord" to { toggleFindWholeWord() }, "find.editReplacement" to { editFindReplacement() },
-        "search.project" to { openPalette(PalMode.SEARCH) }, "run.start" to { runCurrentFile() }, "python.runTestsInFile" to { runTestsInFile() }, "python.runTestClass" to { runTestClassAtCaret() }, "python.insertMainGuard" to { insertMainGuard() }, "python.insertShebang" to { insertShebang() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "problems.next" to { problemStep(true) }, "problems.copy" to { copyProblemsAsText() }, "problems.prev" to { problemStep(false) }, "symbols.project" to { openPalette(PalMode.SYMBOLS) }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO }, "goto.lineFromClipboard" to { gotoLineFromClipboard() }, "goto.lineFromSelection" to { gotoLineFromSelection() }, "goto.fileStart" to { editOp { (it as? KpEditor)?.gotoFileStart() } }, "goto.fileEnd" to { editOp { (it as? KpEditor)?.gotoFileEnd() } }, "go.nextBlankLine" to { gotoBlankLine(true) }, "go.prevBlankLine" to { gotoBlankLine(false) },
+        "search.project" to { searchScope = null; openPalette(PalMode.SEARCH) }, "search.inFolder" to { searchInThisFolder() }, "run.start" to { runCurrentFile() }, "python.runTestsInFile" to { runTestsInFile() }, "python.runTestClass" to { runTestClassAtCaret() }, "python.insertMainGuard" to { insertMainGuard() }, "python.insertShebang" to { insertShebang() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "problems.next" to { problemStep(true) }, "problems.copy" to { copyProblemsAsText() }, "problems.prev" to { problemStep(false) }, "symbols.project" to { openPalette(PalMode.SYMBOLS) }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO }, "goto.lineFromClipboard" to { gotoLineFromClipboard() }, "goto.lineFromSelection" to { gotoLineFromSelection() }, "goto.fileStart" to { editOp { (it as? KpEditor)?.gotoFileStart() } }, "goto.fileEnd" to { editOp { (it as? KpEditor)?.gotoFileEnd() } }, "go.nextBlankLine" to { gotoBlankLine(true) }, "go.prevBlankLine" to { gotoBlankLine(false) },
         "file.reopenUtf8" to { reopenAs("UTF-8") }, "file.reopenUtf16le" to { reopenAs("UTF-16LE") }, "file.reopenUtf16be" to { reopenAs("UTF-16BE") }, "file.reopenUtf32le" to { reopenAs("UTF-32LE") }, "file.reopenUtf32be" to { reopenAs("UTF-32BE") }, "file.reopenWin1252" to { reopenAs("windows-1252") }, "file.reopenLatin1" to { reopenAs("ISO-8859-1") },
         "file.copyPath" to { copyDocPath(false) }, "file.copyShellPath" to { copyShellPath() }, "file.copyMarkdownLink" to { copyMarkdownLink() }, "file.copyRelativePath" to { copyDocPath(true) },
         "file.copyFileName" to { copyFileName() },
@@ -9169,6 +9172,26 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun flagsLabel() = (if (caseSens) " [Aa]" else " [aa]") + (if (useRegex) " [.*]" else "") +
         (if (wholeWord) " [ab]" else "") + "  Alt+C case, Alt+R regex, Alt+W word"
 
+    /**
+     * Search: Find in Files in This File's Folder - the same project search limited to the folder the open file lives
+     * in, for the moment a reader knows where the token is but not which file. The folder comes from the open tab's own
+     * path ([DocPath.full]), the query from the find bar (there is nothing to type a query into from the palette, and
+     * the field is one Enter away), and the scope is held in [searchScope] until the plain Find in Files clears it. No
+     * file, no path or an empty find bar is refused with a message.
+     */
+    private fun searchInThisFolder() {
+        val doc = docs.getOrNull(active) ?: run { say("search.inFolder", "No file is open"); return }
+        val path = DocPath.full(doc.uri?.toString(), doc.name)
+        if (path.isEmpty() || !path.contains('/')) { say("search.inFolder", "This tab has no folder to search"); return }
+        if (findText.isEmpty()) { say("search.inFolder", "Type the query in the find bar first (Ctrl+F)"); return }
+        searchScope = path.substringBeforeLast('/')
+        openPalette(PalMode.SEARCH)
+        query = findText
+        paletteSel = 0
+        searchedQuery = ""
+        runSearch()
+    }
+
     private fun runSearch() {
         val ws = workspace ?: run { palInfo = "No folder open"; return }
         val q = query
@@ -9179,7 +9202,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         palRows = emptyList()
         Thread {
             val hits = ArrayList<PRow>()
-            val files = ws.files
+            val scope = searchScope
+            val files = if (scope == null) ws.files else ws.files.filter { it.path.startsWith(scope) }
             for (e in files) {
                 if (hits.size >= 60) break
                 try {
