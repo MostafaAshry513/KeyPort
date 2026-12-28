@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 752 carry a guard, 324 derived, 428 proximity (57%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2241 rows below, 2048 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 193 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2241 rows below, 2041 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 200 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -436,7 +436,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | EF12 | qa_features.sh | 201 | asserting | - | - | F08 |
 | EF13 | qa_features.sh | 203 | asserting | - | - | F08 |
 | EF14 | qa_features.sh | 205 | asserting | - | - | F11 |
-| EF15 | qa_features.sh | 207 | manual | - | - | F08 |
+| EF15 | qa_features.sh | 207 | manual | - | - | - |
 | EF16 | qa_features.sh | 217 | asserting | - | - | - |
 | EF17 | qa_features.sh | 219 | asserting | - | - | F17 |
 | EF18 | qa_features.sh | 221 | asserting | - | - | F17 |
@@ -1036,8 +1036,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GT6 | qa_touch.sh | 879 | manual | - | TP6 (proximity) | F06 |
 | GT6 | qa_touch.sh | 881 | asserting | - | TP6 | F06 |
 | GT7 | qa_touch.sh | 885 | asserting | - | B7 | F06 |
-| GT8 | qa_touch.sh | 887 | manual | - | B7 | F06b |
-| GT8 | maestro/run_maestro.sh | 246 | manual | - | - | F06b |
+| GT8 | qa_touch.sh | 887 | manual | - | B7 | - |
+| GT8 | maestro/run_maestro.sh | 246 | manual | - | - | - |
 | GUEST0 | qa_touch.sh | 600 | asserting | - | - | F24 |
 | GUEST1 | qa_touch.sh | 608 | asserting | - | - | F24 |
 | HF0 | qa_touch.sh | 891 | asserting | - | B7 | F01 |
@@ -2103,7 +2103,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERMCHORD-CTRLC | term_chords_rows.sh | 177 | manual | - | BASE (proximity) | F06 |
 | TERMCHORD-CTRLC | term_chords_rows.sh | 179 | control | - | COPYC | F06 |
 | TERMCHORD-CTRLP | term_chords_rows.sh | 120 | control | - | SZ | F06 |
-| TERMCHORD-E | term_chords_rows.sh | 185 | manual | - | COPYC (proximity) | F06 |
+| TERMCHORD-E | term_chords_rows.sh | 185 | manual | - | COPYC (proximity) | - |
 | TERMCHORD-G | term_chords_rows.sh | 92 | asserting | - | SZ | F06 |
 | TERMCHORD-P | term_chords_rows.sh | 84 | asserting | - | SZ | F06 |
 | TERMCHORD-SETTINGS | term_chords_rows.sh | 98 | asserting | - | SZ | F06 |
@@ -2236,16 +2236,16 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | W07-NODES | gate_walk.sh | 222 | asserting | - | - | F17b |
 | W08-SETTINGS-CLOSED | gate_walk.sh | 228 | asserting | - | - | F17b |
 | W08-THEME-PIXELS | gate_walk.sh | 226 | asserting | - | - | F02 |
-| W10 | gate_walk.sh | 237 | asserting | - | - | F06 |
+| W10 | gate_walk.sh | 237 | asserting | - | - | - |
 | W10-BANNER-IME | gate_walk.sh | 239 | asserting | - | - | F06 |
 | W10-BANNER-IME | gate_walk.sh | 257 | manual | - | - | F06 |
 | W10-PTY-NONEWLINE | gate_walk.sh | 247 | manual | - | - | F06 |
 | W10-PTY-NONEWLINE | gate_walk.sh | 250 | asserting | - | - | F06 |
 | W10-PTY-NONEWLINE | gate_walk.sh | 258 | manual | - | - | F06 |
-| W11 | gate_walk.sh | 263 | asserting | - | - | F04 |
+| W11 | gate_walk.sh | 263 | asserting | - | - | - |
 | W11-NODES | gate_walk.sh | 265 | asserting | - | - | F04 |
 | W11-TERMINAL-CLOSED | gate_walk.sh | 261 | asserting | - | - | R20 |
-| W12 | gate_walk.sh | 272 | asserting | - | - | R15 |
+| W12 | gate_walk.sh | 272 | asserting | - | - | - |
 | W12-ARABIC-SAVED | gate_walk.sh | 281 | asserting | - | ARN | R15 |
 | W12-EDITOR-FOCUS | gate_walk.sh | 268 | asserting | - | - | R15 |
 | W13-GAP-ROWS | gate_walk.sh | 399 | manual | - | - | R20 |
