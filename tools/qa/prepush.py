@@ -985,8 +985,14 @@ def self_test():
     # red measured all 240 subjects again. Held end to end here, on registry names: a red is written where it happens, and
     # the next pass skips the green that shared the record and re-runs only the red.
     n0, n1 = derived()[0], derived()[1]
+    # ONE RUNNER, SO THE IDENTITY IS ASSERTED ONCE. `lambda n: 1 if n == n1 else 0` was written twice - once for the
+    # control run below and once inside the sabotage block - and the second copy was invisible to every case: with the
+    # sabotage on the reds are dropped, so nothing in that world can say WHICH subject was red, and flipping its
+    # `n == n1` changed nothing the test could see. The control case asserts the identity, so both runs share the runner
+    # that proves it, and there is no second copy left to go quiet.
+    runner_reds_n1 = lambda n: 1 if n == n1 else 0
     rec2 = os.path.join(_tf.mkdtemp(prefix='prepush-reds-'), 'record.json')
-    rc1, out1 = _quiet(lambda: summary([n0, n1], runner=lambda n: 1 if n == n1 else 0, path=rec2))
+    rc1, out1 = _quiet(lambda: summary([n0, n1], runner=runner_reds_n1, path=rec2))
     held_reds = load_reds(rec2, tree='self-test', pid='self-test')
     cases.append((rc1 != 0 and held_reds == {n1: 'no output'},
                   'a red subject is recorded beside the greens at this tree (%r)' % (held_reds,)))
@@ -1024,7 +1030,7 @@ def self_test():
     globals()['SABOTAGE'] = True
     try:
         rec3 = os.path.join(_tf.mkdtemp(prefix='prepush-sab-'), 'record.json')
-        _quiet(lambda: summary([n0, n1], runner=lambda n: 1 if n == n1 else 0, path=rec3))
+        _quiet(lambda: summary([n0, n1], runner=runner_reds_n1, path=rec3))
         sab_reds = load_reds(rec3, tree='self-test', pid='self-test')
         sab_policy = tree_moved_policy()
     finally:
