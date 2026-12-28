@@ -20,6 +20,19 @@ THE ROW COUNT IS PRINTED WITH EVERY DURATION. A time without its population is t
 a bigger tree is slower for a reason that is not a regression, and the accepted line carries the row count it was
 measured at.
 
+THE ROW COUNT IS NOT IN THE BUDGET, AND THAT IS A KNOWN GAP RATHER THAN AN OVERSIGHT. The budget is the accepted
+seconds scaled by the control and by nothing else, so a tree with more rows reads a higher ratio for a reason that is
+not a regression: on 2026-12-28 a tree of 1118 rows measured 6.17s against an accepted 3.85s at 1095 rows, ratio 1.55.
+Twenty-three rows at the accepted per-row cost is about 80 ms, a twentieth of that ratio, so the rows explain almost
+none of it and the rest is the emitter's own work. Scaling the budget by rows was considered and rejected for now: it
+would hide a real per-row regression behind a bigger tree, which is the failure this file exists to catch.
+
+WHAT THE FACTOR CAN AND CANNOT CATCH. It catches the 13x this file was written for. It cannot catch anything under
+3x - a 2.9x regression is a pass, and before the watch word it was a silent one. The size of the band belongs to
+whoever owns the number, not to this file; what this file guarantees is that the ratio is printed on every run,
+pass or fail, with the distance to the band when it is inside it, so nobody has to recompute the figure to see how
+close a run came.
+
 THE CONTROL READS THE SAME FILES FROM THE SAME TREE, AND THAT IS THE 2026-12-26 FIX. The control used to be 400k rows
 of string arithmetic in memory: no file opened, no subprocess started. The emitter walks tools/qa and reads every .sh
 in the tree. So the factor between them was a factor between a CPU and a filesystem, and it moved with the mount rather
