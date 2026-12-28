@@ -39,3 +39,8 @@ derived_tables.sh: a generator, it rewrites the derived tables and the freshness
 index_stage.sh: a generator, it stages ROW_INDEX and the freshness check is the subject
 host_all.py: the runner itself, it is the list these subjects are compared against
 prepush.py: the pass itself, its own registry check is a subject and the runner is not
+
+# A SWEEP OVER THE REGISTRY CANNOT BE A SUBJECT OF THE REGISTRY. gate_sweep.py runs every entry in host_all.CHECKS, so
+# registering it there would make it run itself, and the recursion would report on a list that includes the thing
+# reporting. It is run by hand and by whoever asks "what is red on this head", which is the question it exists for.
+gate_sweep.py: a sweep over host_all's own registry, so it cannot be one of that registry's subjects
