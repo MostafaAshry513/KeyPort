@@ -83,6 +83,39 @@ case_ 'the sweep names what it found, with the script'"'"'s own name and not onl
 row_sweep >/dev/null 2>&1 || true
 wait "$NAMED" 2>/dev/null
 
+# 7. THE CASE THE WALK LEAKED ON. A leg at f64ce393 left tablet_rows.sh running for 24 minutes with ppid 1 against a
+# 900s ceiling: the walk was stopped, timeout died with it, and the script it had wrapped was reparented to init. The same
+# leg left four adb logcat readers from earlier legs, two of them appending to one file - so what a row script forks is
+# part of the same question. This case stops the runner the way a cancelled job does (TERM to the runner, not to the
+# script) while a row script is holding a reader, and requires BOTH the script and the reader to have stopped.
+#
+# JUDGED ON PIDS, NEVER ON COMMAND LINES. A filter that counts a script by name also counts the shell whose argv contains
+# that name - that is how an earlier version of this case red on the fixed lib and reported the test's own process.
+# A ZOMBIE COUNTS AS STOPPED: its pid is still in the table but nothing is running, and it is reaped by init once the
+# runner that was its parent is gone.
+cat > "$d/zz_fork_rows.sh" <<'FORK'
+#!/usr/bin/env bash
+echo $$ > "$FORK_SELF"
+sleep 60 & echo $! > "$FORK_KID"
+wait
+FORK
+chmod +x "$d/zz_fork_rows.sh"
+FORK_SELF="$d/f7.self"; FORK_KID="$d/f7.kid"; export FORK_SELF FORK_KID
+rm -f "$FORK_SELF" "$FORK_KID"
+( . tools/qa/lib/row_sweep.inc.sh
+  trap 'row_kill_child; exit 143' TERM INT HUP
+  row_run_bounded "$d/zz_fork_rows.sh" apk "$d/fork" ) >/dev/null 2>&1 &
+RUNNER=$!
+for i in 1 2 3 4 5 6 7 8 9 10; do [ -s "$FORK_KID" ] && break; sleep 0.3; done
+fself=$(cat "$FORK_SELF" 2>/dev/null); fkid=$(cat "$FORK_KID" 2>/dev/null)
+kill -TERM "$RUNNER" 2>/dev/null
+sleep 2
+stops() { local st; st=$(ps -o stat= -p "${1:-0}" 2>/dev/null | tr -d ' '); [ -z "$st" ] && return 0; case "$st" in Z*) return 0 ;; esac; return 1; }
+case_ 'the row script the runner started has stopped after the runner is TERMed' 'stopped' "$(stops "$fself" && echo stopped || echo running)"
+case_ 'and the reader it forked stopped with it' 'stopped' "$(stops "$fkid" && echo stopped || echo running)"
+wait "$RUNNER" 2>/dev/null
+kill -9 "$fself" "$fkid" 2>/dev/null
+
 # 8. AND THE TRAP MUST NOT TOUCH THE NORMAL PATH: a clean run still returns the script's own status and its EXIT chain
 # still runs. A TERM/INT handler is the kind of thing that quietly turns a green run into 143.
 printf '#!/usr/bin/env bash\nexit 0\n' > "$d/zz_clean_rows.sh"; chmod +x "$d/zz_clean_rows.sh"
@@ -99,5 +132,5 @@ case_ 'and the EXIT chain still ran' 'flush' "$(cat "$d/chain" 2>/dev/null)"
 # a machine that is not quiet, and the walk's own guard would have to clear a process a test made.
 row_sweep >/dev/null 2>&1 || true
 
-if [ "$fails" = 0 ]; then printf 'row sweep self-test: %d case(s) passed\n' 13
+if [ "$fails" = 0 ]; then printf 'row sweep self-test: %d case(s) passed\n' 15
 else printf 'row sweep self-test: %d case(s) wrong\n' "$fails"; exit 1; fi
