@@ -167,6 +167,24 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
         if (extras.isNotEmpty()) { extras = emptyList(); postInvalidate() }
     }
 
+    /**
+     * One caret per line the selection spans ([MultiOps.caretsPerLine]), at each line's first non-blank character. The
+     * selection is consumed: the first line's caret becomes the primary and the rest become extras, so the very next
+     * keystroke lands on every selected line. Returns how many carets are now placed - 0 or 1 means there was no block
+     * to split, and the caller says so instead of leaving a caret somewhere the reader did not ask for.
+     */
+    fun caretsForSelectedLines(): Int {
+        val c = cursor
+        val offs = MultiOps.caretsPerLine(text.toString(), c.left, c.right)
+        if (offs.size < 2) return offs.size
+        guarded {
+            setPrimary(Sel(offs[0], offs[0]))
+            extras = offs.drop(1).map { Sel(it, it) }
+        }
+        postInvalidate()
+        return offs.size
+    }
+
     /** Direction of the primary selection after a keyboard move (Sora's cursor only knows left/right). */
     private var lastPrim: Sel? = null
 

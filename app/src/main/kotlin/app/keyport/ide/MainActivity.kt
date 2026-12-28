@@ -705,6 +705,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Add Cursor Below", "Ctrl+Alt+Down") { (editor as? KpEditor)?.addCaretLine(true) },
         Cmd("Edit: Add Cursor Above", "Ctrl+Alt+Up") { (editor as? KpEditor)?.addCaretLine(false) },
         Cmd("Edit: Clear Extra Cursors", "") { (editor as? KpEditor)?.clearExtras() },
+        Cmd("Edit: Add a Cursor on Each Selected Line", "") { addCaretPerLine() },
         Cmd("Go: Jump to Matching Bracket", "Ctrl+Shift+\\") { jumpBracket() },
         Cmd("Edit: Select Enclosing Brackets (repeat to grow)", "Ctrl+Alt+]") { selectEnclosingBrackets() },
         Cmd("Edit: Expand Selection (word, brackets, line, all)", "") { (editor as? KpEditor)?.expandSelection() },
@@ -917,7 +918,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.addNextOccurrence" to { (editor as? KpEditor)?.addNextOccurrence() },
         "edit.addCursorBelow" to { (editor as? KpEditor)?.addCaretLine(true) },
         "edit.addCursorAbove" to { (editor as? KpEditor)?.addCaretLine(false) },
-        "edit.clearCursors" to { (editor as? KpEditor)?.clearExtras() },
+        "edit.clearCursors" to { (editor as? KpEditor)?.clearExtras() }, "edit.caretPerLine" to { addCaretPerLine() },
         "edit.selectLine" to { editOp { EditOps.selectLine(it) } }, "edit.selectToLineEnd" to { editOp { EditOps.selectToLineEnd(it) } }, "edit.selectToLineStart" to { editOp { EditOps.selectToLineStart(it) } }, "edit.selectToFileEnd" to { editOp { EditOps.selectToFileEnd(it) } }, "edit.selectToFileStart" to { editOp { EditOps.selectToFileStart(it) } }, "go.lineStart" to { editOp { EditOps.moveToLineStart(it) } }, "go.lineEnd" to { editOp { EditOps.moveToLineEnd(it) } }, "edit.complete" to { requestCompletions() },
         "edit.toggleComment" to { toggleCommentHere() },
         "edit.insertSnippet" to { insertSnippetPalette() }, "edit.nextSnippetField" to { snippetFieldStep(false) }, "edit.prevSnippetField" to { snippetFieldStep(true) },
@@ -9102,6 +9103,19 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val ed = editor
         if (ed is KpEditor) { ed.deleteLinesAll(); return }
         ed?.let { EditOps.deleteLines(it) }
+    }
+
+    /**
+     * Edit: Add a Cursor on Each Selected Line - the block the reader has already selected becomes one caret per line
+     * through KpEditor.caretsForSelectedLines, so the next keystroke lands on every selected line instead of one. A
+     * selection of a single line (or no selection) is refused out loud: there is no block to split, and quietly moving
+     * the caret would be worse than saying so.
+     */
+    private fun addCaretPerLine() {
+        val ed = editor as? KpEditor ?: run { say("edit.caretPerLine", "No editor to place cursors in"); return }
+        val n = ed.caretsForSelectedLines()
+        if (n < 2) { say("edit.caretPerLine", "Select more than one line first"); return }
+        say("edit.caretPerLine", "$n cursors")
     }
 
     private fun selectAllOccurrences() {

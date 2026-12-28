@@ -482,6 +482,37 @@ object MultiOps {
         return out
     }
 
+    /**
+     * One caret per line the selection spans, at the first non-blank character of each line (a blank line keeps its
+     * start). This is the phone's route to editing a block of lines at once: Alt+Click and Ctrl+Alt+Down build carets
+     * one at a time, and a reader who has just selected four lines already said which lines they mean.
+     *
+     * THE LINE THE SELECTION ENDS ON IS NOT COUNTED when the selection stops exactly at its start: dragging down over
+     * three lines leaves the caret at the beginning of the fourth, and a caret on that empty line would type into a
+     * line the reader never selected. An empty selection answers no carets at all - there is no block to split - and
+     * the caller refuses it out loud rather than moving the caret somewhere the reader did not ask for.
+     */
+    fun caretsPerLine(text: String, start: Int, end: Int): List<Int> {
+        val s = start.coerceIn(0, text.length)
+        val e = end.coerceIn(0, text.length)
+        val a = minOf(s, e)
+        val b = maxOf(s, e)
+        if (a == b) return emptyList()
+        val out = ArrayList<Int>()
+        var ls = lineStart(text, a)
+        while (ls <= b && ls <= text.length) {
+            if (!(ls == b && ls != a)) {
+                var k = ls
+                while (k < text.length && (text[k] == ' ' || text[k] == '\t')) k++
+                out.add(k)
+            }
+            val next = lineEnd(text, ls)
+            if (next >= text.length) break
+            ls = next + 1
+        }
+        return out
+    }
+
     private fun wordEndsAt(text: String, off: Int): Boolean = off > 0 && isWordCp(text.codePointBefore(off))
 
     private fun wordStartsAt(text: String, off: Int): Boolean = off < text.length && isWordCp(text.codePointAt(off))
