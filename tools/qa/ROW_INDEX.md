@@ -135,12 +135,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 757 | manual | - | FM1 (proximity) | R02 |
 | ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 759 | manual | - | FM1 (proximity) | R02 |
 | ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 761 | asserting | - | FM1 (proximity) | R02 |
-| ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 278 | manual | - | - | F17b |
-| ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 280 | asserting | - | - | F17b |
-| ACCEPT-SETTINGS-POPUP-IMEUP | stack_restore_rows.sh | 253 | manual | - | - | F17b |
-| ACCEPT-SETTINGS-POPUP-IMEUP | stack_restore_rows.sh | 255 | asserting | - | - | F17b |
-| ACCEPT-SETTINGS-POPUP-IMEUP-MID | stack_restore_rows.sh | 266 | manual | - | - | F17b |
-| ACCEPT-SETTINGS-POPUP-IMEUP-MID | stack_restore_rows.sh | 268 | asserting | - | - | F17b |
+| ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 279 | manual | - | - | F17b |
+| ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 281 | asserting | - | - | F17b |
+| ACCEPT-SETTINGS-POPUP-IMEUP | stack_restore_rows.sh | 254 | manual | - | - | F17b |
+| ACCEPT-SETTINGS-POPUP-IMEUP | stack_restore_rows.sh | 256 | asserting | - | - | F17b |
+| ACCEPT-SETTINGS-POPUP-IMEUP-MID | stack_restore_rows.sh | 267 | manual | - | - | F17b |
+| ACCEPT-SETTINGS-POPUP-IMEUP-MID | stack_restore_rows.sh | 269 | asserting | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-TS | ts_settings_popup.sh | 142 | asserting | - | - | - |
 | ACCEPT-SIDE-BELOW | merged_flip_rows.sh | 406 | asserting | - | - | R02 |
 | ACCEPT-SIDE-RIGHT | merged_flip_rows.sh | 426 | asserting | - | - | R02 |
@@ -212,15 +212,15 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | AR-SAVE-ARABIC | arabic_ime_rows.sh | 450 | asserting | - | ARS | - |
 | AR-SOFTKEY-HAND | arabic_ime_rows.sh | 467 | manual | - | ARS (proximity) | - |
 | AR-SOFTKEY-HAND | arabic_ime_rows.sh | 469 | manual | - | ARS (proximity) | - |
-| ASP-ESC-GUARD | stack_restore_rows.sh | 331 | manual | - | - | F17b |
-| ASP-ESC-GUARD | stack_restore_rows.sh | 333 | asserting | - | - | F17b |
-| ASP-FILE | stack_restore_rows.sh | 351 | manual | - | PYN2 (proximity) | F17b |
-| ASP-FILE | stack_restore_rows.sh | 353 | manual | - | PYN2 (proximity) | F17b |
-| ASP-FILE | stack_restore_rows.sh | 355 | asserting | - | PYN2 (proximity) | F17b |
-| ASP-TAB-GUARD | stack_restore_rows.sh | 340 | manual | - | - | F17b |
-| ASP-TAB-GUARD | stack_restore_rows.sh | 342 | asserting | - | - | F17b |
-| ASP-WARMUP | stack_restore_rows.sh | 240 | manual | - | - | F17b |
-| ASP-WARMUP | stack_restore_rows.sh | 242 | asserting | - | - | F17b |
+| ASP-ESC-GUARD | stack_restore_rows.sh | 332 | manual | - | - | F17b |
+| ASP-ESC-GUARD | stack_restore_rows.sh | 334 | asserting | - | - | F17b |
+| ASP-FILE | stack_restore_rows.sh | 352 | manual | - | PYN2 (proximity) | F17b |
+| ASP-FILE | stack_restore_rows.sh | 354 | manual | - | PYN2 (proximity) | F17b |
+| ASP-FILE | stack_restore_rows.sh | 356 | asserting | - | PYN2 (proximity) | F17b |
+| ASP-TAB-GUARD | stack_restore_rows.sh | 341 | manual | - | - | F17b |
+| ASP-TAB-GUARD | stack_restore_rows.sh | 343 | asserting | - | - | F17b |
+| ASP-WARMUP | stack_restore_rows.sh | 241 | manual | - | - | F17b |
+| ASP-WARMUP | stack_restore_rows.sh | 243 | asserting | - | - | F17b |
 | AUTOSAVE-AFTER-DELAY | qa_features.sh | 250 | asserting | - | DLY (proximity) | F17b |
 | AUTOSAVE-AFTER-DELAY | qa_features.sh | 253 | manual | - | DLY (proximity) | F17b |
 | AUTOSAVE-REMOTE-ARMED | qa_features.sh | 258 | asserting | - | DLY (proximity) | F17b |
@@ -867,69 +867,69 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | G2 | qa_guest2.sh | 121 | asserting | - | - | - |
 | G3 | qa_guest2.sh | 129 | asserting | - | - | - |
 | G4 | qa_guest2.sh | 173 | asserting | - | - | - |
-| GAP-APK-ABI | gap_rows.sh | 402 | asserting | - | FD2 (proximity) | - |
-| GAP-APK-ABI | gap_rows.sh | 404 | manual | - | FD2 (proximity) | - |
-| GAP-FLING | gap_rows.sh | 279 | manual | - | FL | - |
-| GAP-FLING | gap_rows.sh | 281 | manual | - | MOVED | - |
-| GAP-FLING | gap_rows.sh | 283 | asserting | - | MOVED | - |
-| GAP-FLING-DRAG | gap_rows.sh | 388 | manual | - | FT2 | - |
-| GAP-FLING-DRAG | gap_rows.sh | 390 | manual | - | FT2 (proximity) | - |
-| GAP-FLING-DRAG | gap_rows.sh | 392 | asserting | - | FD2 | - |
-| GAP-FLING-MIDGLIDE | gap_rows.sh | 359 | manual | - | FT2 | - |
-| GAP-FLING-MIDGLIDE | gap_rows.sh | 367 | asserting | - | MGOK | - |
-| GAP-FLING-TWICE | gap_rows.sh | 334 | manual | - | FT2 | - |
-| GAP-FLING-TWICE | gap_rows.sh | 336 | manual | - | FT2 (proximity) | - |
-| GAP-FLING-TWICE | gap_rows.sh | 338 | manual | - | FT2 (proximity) | - |
-| GAP-FLING-TWICE | gap_rows.sh | 340 | asserting | - | LNT | - |
-| GAP-FS-BANNER-GRANTED | gap_rows.sh | 861 | manual | - | FSCAT (proximity) | F23 |
-| GAP-FS-BANNER-GRANTED | gap_rows.sh | 863 | asserting | - | FSCAT (proximity) | F23 |
-| GAP-FS-DENIED | gap_rows.sh | 587 | manual | - | - | F23 |
-| GAP-FS-DENIED | gap_rows.sh | 596 | manual | - | - | F23 |
-| GAP-FS-DENIED | gap_rows.sh | 598 | asserting | - | FSTERM | F23 |
-| GAP-FS-DENIED-PORT | gap_rows.sh | 663 | manual | - | - | F23 |
-| GAP-FS-LAND-PANES | gap_rows.sh | 748 | asserting | - | - | F23 |
-| GAP-FS-MANIFEST | gap_rows.sh | 558 | asserting | - | - | F23 |
-| GAP-FS-PALETTE | gap_rows.sh | 789 | asserting | - | - | F23 |
-| GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 727 | asserting | - | PO_RET0 | F23 |
-| GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 729 | manual | - | PO_RET0 (proximity) | F23 |
-| GAP-FS-PORT-F13 | gap_rows.sh | 780 | asserting | - | - | F23 |
-| GAP-FS-PORT-F13 | gap_rows.sh | 782 | manual | - | - | F23 |
-| GAP-FS-PORT-NOTERM | gap_rows.sh | 738 | asserting | - | PO_RET0 (proximity) | F23 |
-| GAP-FS-PORT-NOTERM | gap_rows.sh | 740 | manual | - | PO_RET0 (proximity) | F23 |
-| GAP-FS-PORT-OVERLAP | gap_rows.sh | 766 | asserting | - | - | F23 |
-| GAP-FS-PORT-OVERLAP | gap_rows.sh | 768 | manual | - | - | F23 |
-| GAP-FS-PROMPT | gap_rows.sh | 575 | asserting | - | - | F23 |
-| GAP-FS-PROMPT-ONCE | gap_rows.sh | 579 | asserting | - | - | F23 |
-| GAP-FS-PROMPT-PORT | gap_rows.sh | 573 | manual | - | - | F23 |
-| GAP-FS-READ | gap_rows.sh | 844 | manual | - | - | F23 |
-| GAP-FS-READ | gap_rows.sh | 846 | asserting | - | FSCAT | F23 |
-| GAP-FS-READ | gap_rows.sh | 852 | manual | - | FSCAT (proximity) | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 908 | manual | - | - | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 965 | asserting | - | - | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 967 | manual | - | - | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 969 | asserting | - | FSREVH | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 971 | asserting | - | FSREVZ | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 975 | manual | - | FSREVZ (proximity) | F23 |
-| GAP-LINE-JOIN | gap_rows.sh | 415 | asserting | - | CL1 | - |
-| GAP-PTY-IME | gap_rows.sh | 436 | manual | - | CL1 (proximity) | - |
-| GAP-PTY-IME | gap_rows.sh | 440 | asserting | - | CL1 (proximity) | - |
-| GAP-SETTINGS-FULLSCREEN | gap_rows.sh | 201 | manual | - | - | - |
-| GAP-SETTINGS-FULLSCREEN | gap_rows.sh | 203 | asserting | - | SAME | - |
-| GAP-SPLIT-NONTEXT | gap_rows.sh | 229 | manual | - | CS (proximity) | - |
-| GAP-SPLIT-NONTEXT | gap_rows.sh | 231 | asserting | - | CS (proximity) | - |
-| GAP-TERM-BASIC | gap_rows.sh | 459 | manual | - | - | - |
-| GAP-TERM-BASIC | gap_rows.sh | 466 | manual | - | - | - |
-| GAP-TERM-BASIC | gap_rows.sh | 478 | asserting | - | TB_SKIP | - |
-| GAP-THEME-APPWIDE | gap_rows.sh | 217 | manual | - | CS | - |
-| GAP-THEME-APPWIDE | gap_rows.sh | 219 | asserting | - | CS | - |
-| GAP-WELCOME-CLOSE | gap_rows.sh | 178 | manual | - | - | - |
-| GAP-WELCOME-CLOSE | gap_rows.sh | 180 | asserting | - | - | - |
-| GAP-WELCOME-RELAUNCH-CLOSED | gap_rows.sh | 487 | manual | - | WA0 | - |
-| GAP-WELCOME-RELAUNCH-CLOSED | gap_rows.sh | 488 | asserting | - | WA1 | - |
-| GAP-WELCOME-RELAUNCH-NEVER | gap_rows.sh | 491 | asserting | - | WA1 | - |
-| GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 512 | manual | - | PALLEFT | - |
-| GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 515 | manual | - | PALLEFT (proximity) | - |
-| GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 517 | asserting | - | WC1 | - |
+| GAP-APK-ABI | gap_rows.sh | 403 | asserting | - | FD2 (proximity) | - |
+| GAP-APK-ABI | gap_rows.sh | 405 | manual | - | FD2 (proximity) | - |
+| GAP-FLING | gap_rows.sh | 280 | manual | - | FL | - |
+| GAP-FLING | gap_rows.sh | 282 | manual | - | MOVED | - |
+| GAP-FLING | gap_rows.sh | 284 | asserting | - | MOVED | - |
+| GAP-FLING-DRAG | gap_rows.sh | 389 | manual | - | FT2 | - |
+| GAP-FLING-DRAG | gap_rows.sh | 391 | manual | - | FT2 (proximity) | - |
+| GAP-FLING-DRAG | gap_rows.sh | 393 | asserting | - | FD2 | - |
+| GAP-FLING-MIDGLIDE | gap_rows.sh | 360 | manual | - | FT2 | - |
+| GAP-FLING-MIDGLIDE | gap_rows.sh | 368 | asserting | - | MGOK | - |
+| GAP-FLING-TWICE | gap_rows.sh | 335 | manual | - | FT2 | - |
+| GAP-FLING-TWICE | gap_rows.sh | 337 | manual | - | FT2 (proximity) | - |
+| GAP-FLING-TWICE | gap_rows.sh | 339 | manual | - | FT2 (proximity) | - |
+| GAP-FLING-TWICE | gap_rows.sh | 341 | asserting | - | LNT | - |
+| GAP-FS-BANNER-GRANTED | gap_rows.sh | 862 | manual | - | FSCAT (proximity) | F23 |
+| GAP-FS-BANNER-GRANTED | gap_rows.sh | 864 | asserting | - | FSCAT (proximity) | F23 |
+| GAP-FS-DENIED | gap_rows.sh | 588 | manual | - | - | F23 |
+| GAP-FS-DENIED | gap_rows.sh | 597 | manual | - | - | F23 |
+| GAP-FS-DENIED | gap_rows.sh | 599 | asserting | - | FSTERM | F23 |
+| GAP-FS-DENIED-PORT | gap_rows.sh | 664 | manual | - | - | F23 |
+| GAP-FS-LAND-PANES | gap_rows.sh | 749 | asserting | - | - | F23 |
+| GAP-FS-MANIFEST | gap_rows.sh | 559 | asserting | - | - | F23 |
+| GAP-FS-PALETTE | gap_rows.sh | 790 | asserting | - | - | F23 |
+| GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 728 | asserting | - | PO_RET0 | F23 |
+| GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 730 | manual | - | PO_RET0 (proximity) | F23 |
+| GAP-FS-PORT-F13 | gap_rows.sh | 781 | asserting | - | - | F23 |
+| GAP-FS-PORT-F13 | gap_rows.sh | 783 | manual | - | - | F23 |
+| GAP-FS-PORT-NOTERM | gap_rows.sh | 739 | asserting | - | PO_RET0 (proximity) | F23 |
+| GAP-FS-PORT-NOTERM | gap_rows.sh | 741 | manual | - | PO_RET0 (proximity) | F23 |
+| GAP-FS-PORT-OVERLAP | gap_rows.sh | 767 | asserting | - | - | F23 |
+| GAP-FS-PORT-OVERLAP | gap_rows.sh | 769 | manual | - | - | F23 |
+| GAP-FS-PROMPT | gap_rows.sh | 576 | asserting | - | - | F23 |
+| GAP-FS-PROMPT-ONCE | gap_rows.sh | 580 | asserting | - | - | F23 |
+| GAP-FS-PROMPT-PORT | gap_rows.sh | 574 | manual | - | - | F23 |
+| GAP-FS-READ | gap_rows.sh | 845 | manual | - | - | F23 |
+| GAP-FS-READ | gap_rows.sh | 847 | asserting | - | FSCAT | F23 |
+| GAP-FS-READ | gap_rows.sh | 853 | manual | - | FSCAT (proximity) | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 909 | manual | - | - | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 966 | asserting | - | - | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 968 | manual | - | - | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 970 | asserting | - | FSREVH | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 972 | asserting | - | FSREVZ | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 976 | manual | - | FSREVZ (proximity) | F23 |
+| GAP-LINE-JOIN | gap_rows.sh | 416 | asserting | - | CL1 | - |
+| GAP-PTY-IME | gap_rows.sh | 437 | manual | - | CL1 (proximity) | - |
+| GAP-PTY-IME | gap_rows.sh | 441 | asserting | - | CL1 (proximity) | - |
+| GAP-SETTINGS-FULLSCREEN | gap_rows.sh | 202 | manual | - | - | - |
+| GAP-SETTINGS-FULLSCREEN | gap_rows.sh | 204 | asserting | - | SAME | - |
+| GAP-SPLIT-NONTEXT | gap_rows.sh | 230 | manual | - | CS (proximity) | - |
+| GAP-SPLIT-NONTEXT | gap_rows.sh | 232 | asserting | - | CS (proximity) | - |
+| GAP-TERM-BASIC | gap_rows.sh | 460 | manual | - | - | - |
+| GAP-TERM-BASIC | gap_rows.sh | 467 | manual | - | - | - |
+| GAP-TERM-BASIC | gap_rows.sh | 479 | asserting | - | TB_SKIP | - |
+| GAP-THEME-APPWIDE | gap_rows.sh | 218 | manual | - | CS | - |
+| GAP-THEME-APPWIDE | gap_rows.sh | 220 | asserting | - | CS | - |
+| GAP-WELCOME-CLOSE | gap_rows.sh | 179 | manual | - | - | - |
+| GAP-WELCOME-CLOSE | gap_rows.sh | 181 | asserting | - | - | - |
+| GAP-WELCOME-RELAUNCH-CLOSED | gap_rows.sh | 488 | manual | - | WA0 | - |
+| GAP-WELCOME-RELAUNCH-CLOSED | gap_rows.sh | 489 | asserting | - | WA1 | - |
+| GAP-WELCOME-RELAUNCH-NEVER | gap_rows.sh | 492 | asserting | - | WA1 | - |
+| GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 513 | manual | - | PALLEFT | - |
+| GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 516 | manual | - | PALLEFT (proximity) | - |
+| GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 518 | asserting | - | WC1 | - |
 | GIT-SCROLL | split_rows.sh | 340 | manual | - | - | F12 |
 | GIT-WRAP | split_rows.sh | 345 | manual | - | - | F12 |
 | GIT-WRAP-CLIP | split_rows.sh | 417 | manual | - | - | F12 |
@@ -1082,11 +1082,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | KFLOW-RETURN | land_keyboard_flow.sh | 683 | asserting | - | - | F03 |
 | KFLOW-SAVE | land_keyboard_flow.sh | 648 | asserting | - | - | F03 |
 | KFLOW-TERM | land_keyboard_flow.sh | 668 | asserting | - | - | F06 |
-| KPINSET-IME | stack_restore_rows.sh | 304 | manual | - | - | F17b |
-| KPINSET-IME | stack_restore_rows.sh | 306 | manual | - | - | F17b |
-| KPINSET-IME | stack_restore_rows.sh | 308 | asserting | - | - | F17b |
-| KPINSET-IME-VIS | stack_restore_rows.sh | 313 | manual | - | - | F17b |
-| KPINSET-IME-VIS | stack_restore_rows.sh | 315 | manual | - | - | F17b |
+| KPINSET-IME | stack_restore_rows.sh | 305 | manual | - | - | F17b |
+| KPINSET-IME | stack_restore_rows.sh | 307 | manual | - | - | F17b |
+| KPINSET-IME | stack_restore_rows.sh | 309 | asserting | - | - | F17b |
+| KPINSET-IME-VIS | stack_restore_rows.sh | 314 | manual | - | - | F17b |
+| KPINSET-IME-VIS | stack_restore_rows.sh | 316 | manual | - | - | F17b |
 | L1 | landscape_rows.sh | 355 | manual | - | - | R15 |
 | L1 | landscape_rows.sh | 357 | manual | - | - | R15 |
 | L1 | landscape_rows.sh | 359 | asserting | - | - | R15 |
@@ -1474,46 +1474,46 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R-ARM1 | qa_release.sh | 101 | asserting | - | - | - |
 | R-ARM1b | qa_release.sh | 102 | asserting | - | - | - |
 | R-ARM2 | qa_release.sh | 104 | asserting | - | - | - |
-| R-ENC | restore_enc_rows.sh | 312 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 314 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 316 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 337 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 339 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 341 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 343 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 351 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 353 | asserting | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 513 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 518 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 524 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 527 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 546 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 549 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 552 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 555 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 606 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 608 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 613 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 615 | asserting | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 445 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 448 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 451 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 454 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 457 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 460 | asserting | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 463 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 466 | asserting | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 470 | manual | - | - | - |
-| R-ENC-16LE-OPEN | restore_enc_rows.sh | 397 | manual | - | - | - |
-| R-ENC-16LE-OPEN | restore_enc_rows.sh | 406 | manual | - | - | - |
-| R-ENC-16LE-OPEN | restore_enc_rows.sh | 409 | manual | - | - | - |
-| R-ENC-16LE-OPEN | restore_enc_rows.sh | 412 | asserting | - | - | - |
-| R-ENC-16LE-STATUS | restore_enc_rows.sh | 482 | manual | - | - | - |
-| R-ENC-16LE-STATUS | restore_enc_rows.sh | 489 | asserting | - | - | - |
-| R-ENC-16LE-STATUS | restore_enc_rows.sh | 492 | manual | - | - | - |
-| R-ENC-STATUS | restore_enc_rows.sh | 368 | manual | - | RS | - |
-| R-ENC-STATUS | restore_enc_rows.sh | 370 | manual | - | RS (proximity) | - |
-| R-ENC-STATUS | restore_enc_rows.sh | 372 | asserting | - | RS (proximity) | - |
+| R-ENC | restore_enc_rows.sh | 313 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 315 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 317 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 338 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 340 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 342 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 344 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 352 | manual | - | - | - |
+| R-ENC | restore_enc_rows.sh | 354 | asserting | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 514 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 519 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 525 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 528 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 547 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 550 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 553 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 556 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 607 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 609 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 614 | manual | - | - | - |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 616 | asserting | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 446 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 449 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 452 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 455 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 458 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 461 | asserting | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 464 | manual | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 467 | asserting | - | - | - |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 471 | manual | - | - | - |
+| R-ENC-16LE-OPEN | restore_enc_rows.sh | 398 | manual | - | - | - |
+| R-ENC-16LE-OPEN | restore_enc_rows.sh | 407 | manual | - | - | - |
+| R-ENC-16LE-OPEN | restore_enc_rows.sh | 410 | manual | - | - | - |
+| R-ENC-16LE-OPEN | restore_enc_rows.sh | 413 | asserting | - | - | - |
+| R-ENC-16LE-STATUS | restore_enc_rows.sh | 483 | manual | - | - | - |
+| R-ENC-16LE-STATUS | restore_enc_rows.sh | 490 | asserting | - | - | - |
+| R-ENC-16LE-STATUS | restore_enc_rows.sh | 493 | manual | - | - | - |
+| R-ENC-STATUS | restore_enc_rows.sh | 369 | manual | - | RS | - |
+| R-ENC-STATUS | restore_enc_rows.sh | 371 | manual | - | RS (proximity) | - |
+| R-ENC-STATUS | restore_enc_rows.sh | 373 | asserting | - | RS (proximity) | - |
 | R-FRESH | qa_release.sh | 58 | asserting | - | FRESH_OK | - |
 | R-FRESH | qa_release.sh | 63 | asserting | - | FRESH_OK (proximity) | - |
 | R-REL1 | qa_release.sh | 92 | asserting | - | - | - |
@@ -1895,27 +1895,27 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SET2 | qa_touch.sh | 1033 | asserting | - | - | UX1 |
 | SET3 | qa_touch.sh | 1040 | asserting | - | - | - |
 | SET3 | qa_touch.sh | 1042 | manual | - | - | - |
-| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 689 | manual | - | NZQ (proximity) | F17b |
-| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 691 | asserting | - | NZQ (proximity) | F17b |
-| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 693 | asserting | - | NZQ (proximity) | F17b |
-| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 695 | asserting | - | NZQ (proximity) | F17b |
-| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 697 | manual | - | NZQ (proximity) | F17b |
-| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 699 | manual | - | NZQ (proximity) | F17b |
-| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 701 | asserting | - | NZQ (proximity) | F17b |
-| SETTINGS-FOCUS-NOKB-CTL | stack_restore_rows.sh | 707 | control | - | NZQ (proximity) | F17b |
-| SETTINGS-FOCUS-PANEL | stack_restore_rows.sh | 555 | manual | - | PZQ (proximity) | F17b |
-| SETTINGS-FOCUS-PANEL | stack_restore_rows.sh | 557 | asserting | - | PZQ (proximity) | F17b |
-| SETTINGS-FOCUS-RESTORE-CTL | stack_restore_rows.sh | 562 | control | - | PZQ (proximity) | F17b |
-| SETTINGS-FOCUS-TREE | stack_restore_rows.sh | 507 | manual | - | ZQT (proximity) | F17b |
-| SETTINGS-FOCUS-TREE | stack_restore_rows.sh | 509 | asserting | - | ZQT (proximity) | F17b |
-| SETTINGS-IME-TERM | stack_restore_rows.sh | 417 | manual | - | DROP (proximity) | F17b |
-| SETTINGS-IME-TERM | stack_restore_rows.sh | 419 | manual | - | DROP (proximity) | F17b |
-| SETTINGS-IME-TERM | stack_restore_rows.sh | 421 | manual | - | TSET | F17b |
-| SETTINGS-IME-TERM | stack_restore_rows.sh | 423 | asserting | - | TSET (proximity) | F17b |
-| SETTINGS-IME-TERM-VIS | stack_restore_rows.sh | 427 | manual | - | TSET (proximity) | F17b |
-| SETTINGS-IME-TERM-VIS | stack_restore_rows.sh | 429 | manual | - | TSET (proximity) | F17b |
-| SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 748 | manual | - | PR (proximity) | F17b |
-| SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 750 | asserting | - | PR (proximity) | F17b |
+| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 690 | manual | - | NZQ (proximity) | F17b |
+| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 692 | asserting | - | NZQ (proximity) | F17b |
+| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 694 | asserting | - | NZQ (proximity) | F17b |
+| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 696 | asserting | - | NZQ (proximity) | F17b |
+| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 698 | manual | - | NZQ (proximity) | F17b |
+| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 700 | manual | - | NZQ (proximity) | F17b |
+| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 702 | asserting | - | NZQ (proximity) | F17b |
+| SETTINGS-FOCUS-NOKB-CTL | stack_restore_rows.sh | 708 | control | - | NZQ (proximity) | F17b |
+| SETTINGS-FOCUS-PANEL | stack_restore_rows.sh | 556 | manual | - | PZQ (proximity) | F17b |
+| SETTINGS-FOCUS-PANEL | stack_restore_rows.sh | 558 | asserting | - | PZQ (proximity) | F17b |
+| SETTINGS-FOCUS-RESTORE-CTL | stack_restore_rows.sh | 563 | control | - | PZQ (proximity) | F17b |
+| SETTINGS-FOCUS-TREE | stack_restore_rows.sh | 508 | manual | - | ZQT (proximity) | F17b |
+| SETTINGS-FOCUS-TREE | stack_restore_rows.sh | 510 | asserting | - | ZQT (proximity) | F17b |
+| SETTINGS-IME-TERM | stack_restore_rows.sh | 418 | manual | - | DROP (proximity) | F17b |
+| SETTINGS-IME-TERM | stack_restore_rows.sh | 420 | manual | - | DROP (proximity) | F17b |
+| SETTINGS-IME-TERM | stack_restore_rows.sh | 422 | manual | - | TSET | F17b |
+| SETTINGS-IME-TERM | stack_restore_rows.sh | 424 | asserting | - | TSET (proximity) | F17b |
+| SETTINGS-IME-TERM-VIS | stack_restore_rows.sh | 428 | manual | - | TSET (proximity) | F17b |
+| SETTINGS-IME-TERM-VIS | stack_restore_rows.sh | 430 | manual | - | TSET (proximity) | F17b |
+| SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 749 | manual | - | PR (proximity) | F17b |
+| SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 751 | asserting | - | PR (proximity) | F17b |
 | SH-1-key | split_rows.sh | 441 | manual | - | - | F06 |
 | SH-1-ssh | split_rows.sh | 438 | asserting | - | - | F06 |
 | SH-2 | split_rows.sh | 435 | asserting | - | - | F06 |

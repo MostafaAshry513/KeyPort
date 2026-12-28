@@ -5,6 +5,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # THE TOGGLE IS THE SUBJECT HERE: the Ctrl+` presses below are the subject of the IME-restore rows (one of them measures
 # "on the unfixed tree this RE-OPENS the pane"), so they stay as presses and are not migrated to a state helper.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
 . "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
 . "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
@@ -117,7 +118,7 @@ dismiss_welcome() { # $1 = dump name
   texts "$1" >/dev/null
   while grep -q "Don.t show this again" "$OUT/$1.xml"; do
     [ $n -ge 3 ] && return 1
-    tapt "${1}_w$n" "Don.t show this again" || return 1
+    tapt_effect "${1}_w$n" "Don.t show this again" || return 1
     sleep 2; n=$((n+1)); texts "$1" >/dev/null
   done
   return 0
