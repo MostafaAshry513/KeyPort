@@ -5,6 +5,10 @@ criteria) plus the touch behaviours the user reported on s4. The row IDs are the
 actually assert something on a device; MANUAL rows are screenshot judgements and never count
 as verified.
 
+Rows are grouped by area, not ordered by their number: the numbers are labels, a row sits with the
+area it belongs to, and the harness row (R20) is last on purpose. F06c before F06b, the F14 variants
+after F16 and F17b twice are that rule, not a mistake.
+
 A feature row declares which row asserts which acceptance criterion, clause by clause, in its Checks cell:
 `clause text [ID, ID]; clause text [ID]`. A cell with NO bracket anywhere declares no criteria at all - it is a plain
 list of ids, and an author who meant to declare criteria has written a row that claims nothing. Inside a cell that
