@@ -921,6 +921,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Remove Blank Lines", "") { editOp { val n = EditOps.removeBlankLines(it); toast(if (n == 0) "No blank lines" else "Removed $n blank line(s)") } },
         Cmd("Edit: Collapse Blank Lines", "") { collapseBlankLines() },
         Cmd("Edit: Collapse Runs of Spaces", "") { collapseSpaces() },
+        Cmd("Edit: Trim Blank Lines at the Edges", "") { trimEdgeBlankLines() },
         Cmd("Edit: Keep Only Lines Containing the Selection", "") { keepLinesContainingSelection() },
         Cmd("Edit: Remove Lines Containing the Selection", "") { dropLinesContainingSelection() },
         Cmd("Edit: Count Words and Characters", "") { countTextStats() },
@@ -1005,7 +1006,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.duplicateUp" to { editOp { EditOps.duplicateUp(it) } },
         "edit.insertLineBelow" to { editOp { EditOps.insertLine(it, true) } }, "edit.insertLineAbove" to { editOp { EditOps.insertLine(it, false) } },
         "edit.joinLines" to { editOp { EditOps.joinLines(it) } }, "edit.splitLines" to { splitSelectionIntoLines() }, "edit.numberLines" to { numberSelectedLines() },
-        "edit.sortAsc" to { editOp { EditOps.sortLines(it, false) } }, "edit.sortDesc" to { editOp { EditOps.sortLines(it, true) } }, "edit.sortNumAsc" to { editOp { EditOps.sortLinesNumeric(it, false) } }, "edit.sortNumDesc" to { editOp { EditOps.sortLinesNumeric(it, true) } }, "edit.reverseLines" to { editOp { EditOps.reverseLines(it) } }, "edit.removeDuplicateLines" to { editOp { val n = EditOps.removeDuplicateLines(it); toast(if (n == 0) "No duplicate lines" else "Removed $n duplicate line(s)") } }, "edit.removeBlankLines" to { editOp { val n = EditOps.removeBlankLines(it); toast(if (n == 0) "No blank lines" else "Removed $n blank line(s)") } }, "edit.collapseBlankLines" to { collapseBlankLines() }, "edit.collapseSpaces" to { collapseSpaces() }, "edit.filterLines" to { keepLinesContainingSelection() }, "edit.dropLines" to { dropLinesContainingSelection() }, "edit.countStats" to { countTextStats() },
+        "edit.sortAsc" to { editOp { EditOps.sortLines(it, false) } }, "edit.sortDesc" to { editOp { EditOps.sortLines(it, true) } }, "edit.sortNumAsc" to { editOp { EditOps.sortLinesNumeric(it, false) } }, "edit.sortNumDesc" to { editOp { EditOps.sortLinesNumeric(it, true) } }, "edit.reverseLines" to { editOp { EditOps.reverseLines(it) } }, "edit.removeDuplicateLines" to { editOp { val n = EditOps.removeDuplicateLines(it); toast(if (n == 0) "No duplicate lines" else "Removed $n duplicate line(s)") } }, "edit.removeBlankLines" to { editOp { val n = EditOps.removeBlankLines(it); toast(if (n == 0) "No blank lines" else "Removed $n blank line(s)") } }, "edit.collapseBlankLines" to { collapseBlankLines() }, "edit.collapseSpaces" to { collapseSpaces() }, "edit.trimEdges" to { trimEdgeBlankLines() }, "edit.filterLines" to { keepLinesContainingSelection() }, "edit.dropLines" to { dropLinesContainingSelection() }, "edit.countStats" to { countTextStats() },
         "edit.upper" to { editOp { EditOps.changeCase(it, true) } }, "edit.lower" to { editOp { EditOps.changeCase(it, false) } }, "edit.toggleCase" to { editOp { EditOps.toggleCase(it) } }, "edit.capitalizeWords" to { editOp { EditOps.capitalizeWords(it) } }, "edit.base64Encode" to { editOp { if (!EditOps.base64Encode(it)) say("edit.base64Encode", "No selection or word to encode") } }, "edit.base64Decode" to { editOp { if (!EditOps.base64Decode(it)) say("edit.base64Decode", "Not valid Base64 text (UTF-8)") } }, "edit.urlEncode" to { editOp { if (!EditOps.urlEncode(it)) say("edit.urlEncode", "No selection or word to encode") } }, "edit.urlDecode" to { editOp { if (!EditOps.urlDecode(it)) say("edit.urlDecode", "Not valid URL percent-encoding (UTF-8)") } }, "edit.jsonEscape" to { editOp { if (!EditOps.jsonEscape(it)) say("edit.jsonEscape", "No selection or word to escape") } }, "edit.jsonUnescape" to { editOp { if (!EditOps.jsonUnescape(it)) say("edit.jsonUnescape", "Not valid JSON string escapes") } }, "edit.stripAnsi" to { editOp { val n = EditOps.stripAnsi(it); toast(if (n == 0) "No ANSI escape codes" else "Removed $n ANSI escape code(s)") } }, "edit.formatJson" to { editOp { if (EditOps.formatJson(it)) toast("Formatted JSON") else say("edit.formatJson", "Invalid JSON") } }, "edit.linesToJsonArray" to { linesAsJsonArray() }, "edit.jsonArrayToLines" to { jsonArrayToLines() }, "edit.minifyJson" to { editOp { if (EditOps.minifyJson(it)) toast("Minified JSON") else say("edit.minifyJson", "Invalid JSON") } },
         "edit.detectIndent" to { detectIndentation() },
         "edit.indentToSpaces" to { editOp { convertIndent(it, true) } },
@@ -7782,6 +7783,37 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.setSelectionRegion(p.line, p.column, q.line, q.column)
         doc.dirty = true
         say("edit.collapseSpaces", "Collapsed " + (before.length - after.length) + " space(s)")
+    }
+
+    /**
+     * Edit: Trim Blank Lines at the Edges - text pasted out of a terminal, a log or a web page arrives with a blank line
+     * above and two below, and on a phone the fix is a caret at each end and a delete per line. [EdgeTrim.trim] drops
+     * only the blank EDGES and keeps the interior byte for byte (a blank line between paragraphs is the paragraph
+     * break); the selection when there is one, the whole document otherwise, one edit and one undo; nothing to trim is
+     * refused.
+     */
+    private fun trimEdgeBlankLines() {
+        val ed = editor ?: run { say("edit.trimEdges", "No editor to change"); return }
+        val doc = docs.getOrNull(active) ?: run { say("edit.trimEdges", "No file is open"); return }
+        val c = ed.cursor
+        val selected = c.isSelected
+        val start = if (selected) c.left else 0
+        val end = if (selected) c.right else ed.text.length
+        val before = ed.text.substring(start, end)
+        val after = EdgeTrim.trim(before)
+        if (after == null) { say("edit.trimEdges", "No blank lines at the edges"); return }
+        val t = ed.text
+        t.beginBatchEdit()
+        try {
+            t.replace(start, end, after)
+        } finally {
+            t.endBatchEdit()
+        }
+        val p = t.indexer.getCharPosition(start)
+        val q = t.indexer.getCharPosition(start + after.length)
+        ed.setSelectionRegion(p.line, p.column, q.line, q.column)
+        doc.dirty = true
+        say("edit.trimEdges", "Trimmed " + (before.length - after.length) + " char(s) of blank edges")
     }
 
     private fun collapseBlankLines() {
