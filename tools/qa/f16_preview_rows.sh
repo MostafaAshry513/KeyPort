@@ -31,6 +31,21 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 #   window that starts at this row. A private copy of any of them is a line the next reader has to review
 #   twice, which is why there is none here.
 # Keep the decision in one place: the device rows and --self-test call the same functions.
+# THE EDITOR'S OWN TEXT, NOT THE WHOLE TREE. Every counter below used to grep the entire dump, so a marker anywhere - a tab
+# title, a status line, another pane - was counted as the editor's, and a dump whose editor node was empty could still look
+# populated. This reads the one node whose class is the sora editor and answers its text attribute, nothing else (main's
+# code-only backlog, item 5: the F16 rows count the whole tree, so the editor looks empty).
+edtext() { # dumpname -> the text attribute of the CodeEditor node, empty when the dump has none
+  grep -o '<node[^>]*class="io\.github\.rosemoe\.sora\.widget\.CodeEditor"[^>]*>' "$OUT/$1.xml" 2>/dev/null \
+    | head -1 | grep -o 'text="[^"]*"' | head -1 | sed 's/^text="//;s/"$//'
+}
+# A COUNT INSIDE THE EDITOR'S TEXT, with the same meaning the whole-tree grep had for a single node.
+edcount() { # dumpname pattern -> how many times the pattern occurs in the editor's own text
+  local t; t=$(edtext "$1") || return 0
+  [ -n "$t" ] || { echo 0; return 0; }
+  printf '%s' "$t" | grep -o -- "$2" | wc -l
+}
+
 anchor_miss_ok() { # top, late, alive
   [ "$1" -ge 1 ] && [ "$2" -eq 0 ] && [ "$3" = 1 ]
 }
@@ -266,16 +281,16 @@ res F16-PREVIEW-FILE "the fixture is open and it is a MARKDOWN buffer before any
 # and every exact grep in this file would fail against it while the substring ones pass. So the presence greps are
 # substrings, and the first nodes are printed in the cell: the next reader should be able to see the shape of the dump
 # rather than infer it from four zeros.
-RAW_H=$(grep -o 'text="[^"]*# Heading' "$OUT/f16-before.xml" | wc -l)
+RAW_H=$(edcount f16-before '# Heading')
 NODES=$(texts f16-before | head -3 | cut -c1-60 | tr '\n' ' ')
-RAW_P=$(grep -o 'text="[^"]*|' "$OUT/f16-before.xml" | wc -l)
+RAW_P=$(edcount f16-before '|')
 RAW_ST=$(status f16-before)
 res F16-PREVIEW-CONTROL "control: before the key the editor holds the raw markdown - the '# Heading' line is in the dump ($RAW_H) and a table line carries '|' ($RAW_P), status '$RAW_ST'" $([ "$RAW_H" -ge 1 ] && [ "$RAW_P" -ge 1 ] && echo 1 || echo 0) "see f16-before.png; first nodes: ${NODES:-none}"
 
 cshift v; sleep 4; shot f16-preview; texts f16-preview >/dev/null
-HASH=$(grep -o 'text="[^"]*# Heading' "$OUT/f16-preview.xml" | wc -l)
+HASH=$(edcount f16-preview '# Heading')
 HEAD=$(grep -o 'text="[^"]*Heading' "$OUT/f16-preview.xml" | wc -l)
-PIPE=$(grep -o 'text="[^"]*|' "$OUT/f16-preview.xml" | wc -l)
+PIPE=$(edcount f16-preview '|')
 res F16-PREVIEW-HEADING "Ctrl+Shift+V renders the heading: the 'Heading' node is present ($HEAD) and the '#' is gone ($HASH, expect 0)" $([ "$HEAD" -ge 1 ] && [ "$HASH" -eq 0 ] && echo 1 || echo 0) "see f16-preview.png"
 
 ITEM=$(grep -o 'text="item one"' "$OUT/f16-preview.xml" | wc -l); DASH=$(grep -o 'text="- item one"' "$OUT/f16-preview.xml" | wc -l)
