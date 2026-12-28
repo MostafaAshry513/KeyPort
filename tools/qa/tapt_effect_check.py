@@ -11,6 +11,11 @@ WHY THIS EXISTS
     2 a read failed. This names the call sites that still tap without it.
 
 WHAT IT CANNOT DO, SAID PLAINLY
+    A TAP WHOSE RC IS CONSUMED IS NOT A BLIND PRESS, AND THAT IS A DECISION, NOT AN OVERSIGHT. The call reader below
+    matches `tapt` in command position - start of line, or after ; | ( { && || then do else. `if tapt ...` and
+    `elif tapt ...` are therefore not counted: the row branches on whether the node was found, so the press is not
+    made blind. Anyone reading that regex sees a pattern, not a rule; the rule is this paragraph.
+
     It cannot tell a precondition tap from a tap that IS the measurement. gap_rows.sh taps "Wait" to dismiss an ANR, the
     picker's "ALLOW" to grant a folder, and a tree row to open a project; the first two are dismissals whose effect the row
     reads later, the third is a precondition the row depends on. Deciding between them needs the row's intent, which is not
@@ -181,6 +186,7 @@ def run(root=HERE, ratchet=None, excfile=None):
     findings = scan(files)
     exc = exceptions(excfile or os.path.join(root, 'tapt_effect_exceptions.txt'))
     classified = 0
+    matched = set()
     if exc:
         for f in files:
             try:
@@ -190,8 +196,15 @@ def run(root=HERE, ratchet=None, excfile=None):
             for line in lines:
                 if line.lstrip().startswith('#') or not CALL.search(line):
                     continue
-                if any(p in line for p, _ in exc):
+                hits = [p for p, _ in exc if p in line]
+                if hits:
                     classified += 1
+                    matched.update(hits)
+    # AN EXCEPTION LINE THAT MATCHES NOTHING IS A CLAIM THAT IS NOT TRUE. This file is a ledger of decisions, and the one
+    # thing a ledger may not hold is a line whose subject is not in the tree: it reads as "classified" to every person who
+    # opens it while the counter never counts it, so the claim and the fact are never connected. The check is the count,
+    # and it does not ask the matcher to understand more - only to say when it found nothing.
+    dead = [(p, why) for p, why in exc if p not in matched]
     per = {}
     for f, _ in findings:
         per[f] = per.get(f, 0) + 1
@@ -201,6 +214,11 @@ def run(root=HERE, ratchet=None, excfile=None):
           % (len(files), len(findings), len(per)))
     print('tapt effect: ceiling %d . classified %d . to convert %d'
           % (len(findings), classified, len(findings) - classified))
+    if dead:
+        print('TAPT EFFECT: %d exception line(s) match no site - the ledger claims a site this tree does not have:'
+              % len(dead))
+        for p, _ in dead:
+            print('  DEAD %s' % p)
     # THE TWO READINGS, NAMED, WITH THE CEILING STILL ON THE FIRST. A reader who compares them is comparing two claims about
     # the same tree, not two versions of one number.
     print('tapt effect: call-shape %d . %s . ceiling %d'
@@ -238,6 +256,8 @@ def run(root=HERE, ratchet=None, excfile=None):
         if len(findings) != ceiling:
             print('  RED %d != %d - the ceiling may only fall, and only in the commit that lowers it'
                   % (len(findings), ceiling))
+    if dead:                             # a dead line is not a ratchet question: it is a claim with nothing under it
+        rc = 1
     return rc
 
 
@@ -325,6 +345,16 @@ def selftest():
         out = buf.getvalue()
         cases.append(('an exception line moves a site from to-convert to classified',
                       'classified 1 . to convert 2' in out))
+        # AN EXCEPTION LINE THAT MATCHES NOTHING MUST BE LOUD. The ledger reads as a decision to every person who opens it,
+        # so a line whose subject is not in the tree is a claim with nothing under it - and the count is the only thing
+        # that can say so. Passing case: the line above matched. Refusing case: one that names no site.
+        open(ex, 'w').write('tapt a "^y$" :: matched\ntapt zz_no_such_site :: a claim with nothing under it\n')
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = run(d, None, ex)
+        out = buf.getvalue()
+        cases.append(('an exception line that matches no site reds, and is named',
+                      rc == 1 and 'DEAD tapt zz_no_such_site' in out))
     # THE FLAG ITSELF IS A GUARD, SO IT IS TESTED LIKE ONE: with no path it must exit 2 and say what it wants, never die
     # inside this file with a traceback. Measured by running the checker the way a reader would.
     rc = subprocess.run([sys.executable, __file__, '--ratchet'], capture_output=True).returncode
