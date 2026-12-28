@@ -446,7 +446,7 @@ openfix() { # [$1 = fmt]  (the fixture variant, passed through)
   SAF_WHY=
   if picker_scroll_to 'pylsp.py'; then ok=1; else
     SAF_WHY="$PICKER_WHY"
-    picker_open_drawer saf; tapt saf_c '^Download$'; sleep 2
+    picker_open_drawer saf; picker_pick_root saf '^Download$'; sleep 2
     if picker_scroll_to 'pylsp.py'; then ok=1; SAF_WHY=; else SAF_WHY="$SAF_WHY; after switching to Downloads: $PICKER_WHY"; fi
   fi
   [ -n "$SAF_WHY" ] && echo "  SAF-PICKER NO-SIGNAL: $SAF_WHY" >&2
@@ -668,7 +668,7 @@ openfile(){ # host-file  name-on-device  -> opens it from the Document picker as
   ctrl w; sleep 2; fresh
   ctrl o; sleep 4
   if ! picker_scroll_to "$2"; then
-    picker_open_drawer saf; tapt saf_c '^Download$'; sleep 2
+    picker_open_drawer saf; picker_pick_root saf '^Download$'; sleep 2
     picker_scroll_to "$2" || { echo "  picker NO-SIGNAL: $PICKER_WHY" >&2; return 1; }
   fi
   sleep 4; tapup; return 0

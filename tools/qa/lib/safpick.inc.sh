@@ -87,6 +87,22 @@ picker_open_drawer() { # TAG -> 0 when the drawer control was tapped and its row
   return 0
 }
 
+picker_pick_root() { # TAG ERE -> 0 when the row was tapped and the picker changed; 1 with PICKER_WHY
+  # THE SECOND HALF OF THE DRAWER, MEASURED THE SAME WAY. Tapping the Download row and then scrolling for a file assumes the
+  # tap landed; a tap that missed leaves the drawer up and the scroll then moves the drawer, not the folder. The effect that
+  # can be read without inventing what the folder contains is the picker changing at all.
+  local tag=${1:-safpick} pat=${2:-^Download$} before after
+  PICKER_WHY=""
+  dump_to "$tag-pick-before" || { PICKER_WHY="the picker could not be read before the node tap ($tag-pick-before)"; return 1; }
+  before=$(picker_labels "$OUT/$tag-pick-before.xml")
+  tap_text "$tag-pick" "$pat" >/dev/null || { PICKER_WHY="no picker node matched $pat ($tag-pick)"; return 1; }
+  sleep 2
+  dump_to "$tag-pick-after" || { PICKER_WHY="the picker could not be read after the node tap ($tag-pick-after)"; return 1; }
+  after=$(picker_labels "$OUT/$tag-pick-after.xml")
+  [ "$before" = "$after" ] && { PICKER_WHY="nothing on the picker changed after the node matching $pat was tapped ($tag-pick-after), so the tap was not taken"; return 1; }
+  return 0
+}
+
 picker_cell() { # what this run's picker scroll was, for a row's evidence cell
   if [ "${PICKER_SCROLLS:-0}" = 0 ]; then
     # NO SCROLL HAPPENED, so neither the bounds nor the constant describe this row: saying DERIVATION-NOT-RUN here would
