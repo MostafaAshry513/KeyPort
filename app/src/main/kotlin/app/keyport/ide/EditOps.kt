@@ -325,17 +325,21 @@ object EditOps {
     }
 
     /**
-     * Edit: Format JSON - pretty-print the selection when one exists, otherwise the whole document, through
-     * [JsonFormat.format] (strict JSON; null on any error leaves the buffer alone). One batch replace and one undo;
-     * the selection stays on the formatted text, or the caret goes to 0:0 after whole-document formatting. Returns
+     * Edit: Format JSON / Minify JSON - rewrite the selection when one exists, otherwise the whole document, through
+     * the chosen strict JSON printer (null on any error leaves the buffer alone). One batch replace and one undo;
+     * the selection stays on the rewritten text, or the caret goes to 0:0 after whole-document rewriting. Returns
      * false when the text is not valid JSON.
      */
-    fun formatJson(ed: CodeEditor): Boolean {
+    fun formatJson(ed: CodeEditor): Boolean = rewriteJson(ed) { JsonFormat.format(it) }
+
+    fun minifyJson(ed: CodeEditor): Boolean = rewriteJson(ed) { JsonFormat.minify(it) }
+
+    private fun rewriteJson(ed: CodeEditor, transform: (String) -> String?): Boolean {
         val t = ed.text
         val c = ed.cursor
         if (c.isSelected) {
             val start = c.left
-            val out = JsonFormat.format(t.subSequence(start, c.right).toString()) ?: return false
+            val out = transform(t.subSequence(start, c.right).toString()) ?: return false
             t.beginBatchEdit()
             t.replace(start, c.right, out)
             t.endBatchEdit()
@@ -343,7 +347,7 @@ object EditOps {
             val b = t.indexer.getCharPosition(start + out.length)
             ed.setSelectionRegion(a.line, a.column, b.line, b.column)
         } else {
-            val out = JsonFormat.format(t.toString()) ?: return false
+            val out = transform(t.toString()) ?: return false
             t.beginBatchEdit()
             t.replace(0, t.length, out)
             t.endBatchEdit()

@@ -92,4 +92,34 @@ class FormatJsonEditorTest {
         assertTrue(act.contains("Cmd(\"Edit: Format JSON\", \"\") { editOp { if (EditOps.formatJson(it)) toast(\"Formatted JSON\") else say(\"edit.formatJson\", \"Invalid JSON\") } }"))
         assertTrue(act.contains("\"edit.formatJson\" to { editOp { if (EditOps.formatJson(it)) toast(\"Formatted JSON\") else say(\"edit.formatJson\", \"Invalid JSON\") } }"))
     }
+
+    @Test fun wholeDocumentMinifiesAndOneUndoRestoresIt() {
+        val ed = editor("{\n  \"a\": [1, 2]\n}")
+        ed.setSelection(0, 0)
+        assertTrue(EditOps.minifyJson(ed))
+        assertEquals("{\"a\":[1,2]}", ed.text.toString())
+        ed.undo()
+        assertEquals("{\n  \"a\": [1, 2]\n}", ed.text.toString())
+    }
+
+    @Test fun minifySelectionAloneKeepsTheRestAndSelectsTheResult() {
+        val src = "pre {\"a\": 1} post"
+        val ed = editor(src)
+        ed.setSelectionRegion(0, 4, 0, 12)
+        assertTrue(EditOps.minifyJson(ed))
+        assertEquals("pre {\"a\":1} post", ed.text.toString())
+        assertTrue(ed.cursor.isSelected)
+        assertEquals("{\"a\":1}", ed.text.substring(ed.cursor.left, ed.cursor.right))
+    }
+
+    @Test fun invalidJsonLeavesTheBufferAloneForMinifyTooAndThePaletteRowExists() {
+        val ed = editor("{\"a\": 1,}")
+        ed.setSelection(0, 0)
+        assertFalse(EditOps.minifyJson(ed))
+        assertEquals("{\"a\": 1,}", ed.text.toString())
+        val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        assertTrue(act.contains("Cmd(\"Edit: Minify JSON\", \"\") { editOp { if (EditOps.minifyJson(it)) toast(\"Minified JSON\") else say(\"edit.minifyJson\", \"Invalid JSON\") } }"))
+        assertTrue(act.contains("\"edit.minifyJson\" to { editOp { if (EditOps.minifyJson(it)) toast(\"Minified JSON\") else say(\"edit.minifyJson\", \"Invalid JSON\") } }"))
+    }
+
 }

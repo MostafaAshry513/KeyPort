@@ -12,8 +12,13 @@ object JsonFormat {
     private class Fail : Exception()
     private val NUM = Regex("-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?")
 
-    fun format(input: String): String? = try {
-        val p = P(input)
+    fun format(input: String): String? = run(input, compact = false)
+
+    /** The same strict validation and token-preserving parser, printed with no whitespace outside strings. */
+    fun minify(input: String): String? = run(input, compact = true)
+
+    private fun run(input: String, compact: Boolean): String? = try {
+        val p = P(input, compact)
         p.ws()
         val out = p.value(0)
         p.ws()
@@ -22,7 +27,7 @@ object JsonFormat {
         null
     }
 
-    private class P(val s: String) {
+    private class P(val s: String, val compact: Boolean) {
         var i = 0
         fun ws() { while (i < s.length && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r')) i++ }
         fun str(): String {
@@ -75,12 +80,18 @@ object JsonFormat {
                 if (i >= s.length || s[i] != ':') throw Fail()
                 i++
                 val v = value(depth + 1)
-                sb.append('\n').append(inner).append(k).append(": ").append(v)
+                if (compact) sb.append(k).append(':').append(v)
+                else sb.append('\n').append(inner).append(k).append(": ").append(v)
                 ws()
                 if (i >= s.length) throw Fail()
                 when (s[i]) {
                     ',' -> { sb.append(','); i++ }
-                    '}' -> { i++; sb.append('\n').append("  ".repeat(depth)).append('}'); return sb.toString() }
+                    '}' -> {
+                        i++
+                        if (!compact) sb.append('\n').append("  ".repeat(depth))
+                        sb.append('}')
+                        return sb.toString()
+                    }
                     else -> throw Fail()
                 }
             }
@@ -93,12 +104,17 @@ object JsonFormat {
             val inner = "  ".repeat(depth + 1)
             while (true) {
                 val v = value(depth + 1)
-                sb.append('\n').append(inner).append(v)
+                if (compact) sb.append(v) else sb.append('\n').append(inner).append(v)
                 ws()
                 if (i >= s.length) throw Fail()
                 when (s[i]) {
                     ',' -> { sb.append(','); i++ }
-                    ']' -> { i++; sb.append('\n').append("  ".repeat(depth)).append(']'); return sb.toString() }
+                    ']' -> {
+                        i++
+                        if (!compact) sb.append('\n').append("  ".repeat(depth))
+                        sb.append(']')
+                        return sb.toString()
+                    }
                     else -> throw Fail()
                 }
             }

@@ -38,4 +38,15 @@ class JsonFormatTest {
         for (bad in listOf("", "{", "{\"a\":1,}", "{\"a\" 1}", "1 2", "\"unterminated", "\"\\x\"", "// comment\n{}", "{\"a\":NaN}", "[,]"))
             assertNull("should refuse: $bad", JsonFormat.format(bad))
     }
+
+    @Test fun minifyRemovesWhitespaceOutsideStringsAndPreservesScalarTokens() {
+        assertEquals("{\"a\":[1,2],\"s\":\"a b\",\"n\":1.50}", JsonFormat.minify(" { \"a\" : [ 1, 2 ], \"s\" : \"a b\", \"n\" : 1.50 } "))
+        assertEquals("[]", JsonFormat.minify("[ ]"))
+    }
+
+    @Test fun minifyRefusesTheSameInvalidJsonAsFormat() {
+        for (bad in listOf("", "{", "{\"a\":1,}", "[1 2]", "{\"a\":NaN}", "{} trailing"))
+            assertNull("minify should refuse: $bad", JsonFormat.minify(bad))
+    }
+
 }
