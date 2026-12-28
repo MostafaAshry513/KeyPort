@@ -7,6 +7,13 @@ when it cannot read the time, and records the reason in DUMP_REASON. Thirty-nine
 call `adb shell uiautomator dump` themselves. A failed dump leaves the last good screen on the device, so the reader that
 follows judges a picture of a state that had already ended, and the row reports a verdict instead of abstaining.
 
+WHAT IT COUNTS, AND WHAT IT DOES NOT. Every place that talks to the device itself, guarded or not. One of the
+thirty-eight checks its exit code (land_keyboard_flow.sh:437) and is counted anyway, because the set that can be
+ratcheted is the set that is stable under conversion - converting a site changes the row's code, not the site's
+existence. The unguarded subset is smaller, one site smaller today, and it shrinks with each conversion; this number is
+not that one. A line that reads as "thirty-eight unguarded sites" would be the same mistake this item's own title made
+when it added ten shadowing files and forty-three raw sites into one fifty-eight.
+
 WHAT THIS IS. A ratchet, not a conversion. The thirty-nine are existing debt and converting them all in one patch is the
 thing that makes a patch unverifiable; the number may only fall, and the commit that converts a site lowers it in the
 same commit. From the moment this lands, no NEW raw dump can enter the tree.
@@ -110,8 +117,8 @@ def report(root, ratchet):
     skip = rules(RULES)
     found = sites(root, skip)
     total = sum(len(v) for v in found.values())
-    print('raw dump: %d raw uiautomator dump site(s) over %d file(s) outside tools/qa/lib'
-          % (total, len(found)))
+    print('%d raw dump site(s) over %d file(s) outside tools/qa/lib - every place that calls adb shell uiautomator dump '
+          'itself, guarded or not' % (total, len(found)))
     for g, why in skip:
         print('  excluded by rule: %s - %s' % (g, why))
     print('SCOPE: shell files under tools/qa outside tools/qa/lib, comment lines excluded, one site per line; a dump '
@@ -119,7 +126,7 @@ def report(root, ratchet):
     if not ratchet:
         return 0
     ceiling, measurement, per_file = _ceiling(ratchet)
-    print('raw dump: %d site(s) against ceiling %d (measurement: %s)' % (total, ceiling, measurement))
+    print('%d raw dump site(s) against ceiling %d (measurement: %s)' % (total, ceiling, measurement))
     rc = 0
     if sum(per_file.values()) != ceiling:
         print('  RED the ceiling file does not add up: its per-file lines sum to %d and its ceiling= says %d'
