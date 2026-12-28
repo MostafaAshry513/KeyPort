@@ -55,4 +55,33 @@ class MdFootnoteRefTest {
         assertTrue("an author's list was marked as notes", !list.footnotes)
         assertEquals("and none of its items claims a note number", -1, MdFlatten.display(listOf(list), null)[0].footnote)
     }
+
+    @Test fun aReferenceFindsTheNoteItNamesWhenTheNotesAreCitedOutOfOrder() {
+        // THE NUMBER FOLLOWS THE CITATION, NOT THE DEFINITION. Notes print in the order they are first cited, so the
+        // first printed note here is [^b] even though [^a] is defined first. An anchor that resolved by definition
+        // order would send the reader to the wrong note while every text comparison in the suite still passed.
+        val doc = items("see[^b] and[^a]\n\n[^a]: note A\n[^b]: note B\n")
+        val first = MdAnchors.find(doc, "#fn-1")
+        val second = MdAnchors.find(doc, "#fn-2")
+        assertTrue("a cited note resolved to nothing: $doc", first >= 0 && second >= 0)
+        assertEquals("the first printed note is the one cited first", "note B", noteText(doc[first]))
+        assertEquals("and the second is the one cited second", "note A", noteText(doc[second]))
+    }
+
+    @Test fun aNoteCitedTwiceIsOneNote() {
+        // THE SAME NOTE CITED TWICE MUST NOT BECOME TWO. The numbers are handed out on first citation, so the second
+        // reference is the same note and #fn-2 does not exist - a build that numbered each reference would print one
+        // note and answer #fn-2 with nothing, or print the same note twice.
+        val doc = items("see[^a] and again[^a]\n\n[^a]: the note\n")
+        assertTrue("the reference resolved to nothing: $doc", MdAnchors.find(doc, "#fn-1") >= 0)
+        assertEquals("a note cited twice is still one note", -1, MdAnchors.find(doc, "#fn-2"))
+        assertEquals("and the document prints it once", 1, doc.count { it.footnote > 0 })
+    }
+
+    /** The text a printed note carries, so a case can say which note an anchor landed on rather than only that it landed. */
+    private fun noteText(item: MdItem): String = when (item) {
+        is MdItem.Bullet -> item.pieces.joinToString("") { it.text }
+        is MdItem.Para -> item.pieces.joinToString("") { it.text }
+        else -> ""
+    }
 }
