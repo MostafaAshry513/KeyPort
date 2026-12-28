@@ -447,6 +447,38 @@ object EditOps {
         return had
     }
 
+    /**
+     * Edit: Unwrap Surrounding Brackets or Quotes - remove the pair that encloses the selection or the caret through
+     * [UnwrapText.unwrap], keeping everything between it, in one batch edit and one undo. The result is selected (a
+     * bare caret stays a bare caret where the pair was). Returns false and touches nothing when no pair surrounds the
+     * selection, so the caller can say so instead of pretending an edit happened.
+     */
+    fun unwrapSurrounding(ed: CodeEditor): Boolean {
+        val c = ed.cursor
+        val text = ed.text.toString()
+        // A BARE CARET INSIDE A WORD ASKS FOR THAT WORD'S PAIR. Adjacent characters alone would only ever answer an
+        // empty pair, the one case a person can already fix with a single backspace; the caret in the middle of
+        // `"abc"` is the case that needs a command, so the word under the caret is tried when the caret is not
+        // itself sitting between a pair.
+        val e = UnwrapText.unwrap(text, c.left, c.right)
+            ?: if (c.left == c.right) {
+                val w = MultiOps.wordAt(text, c.left) ?: return false
+                UnwrapText.unwrap(text, w.first, w.second) ?: return false
+            } else return false
+        val t = ed.text
+        t.beginBatchEdit()
+        try {
+            t.replace(e.replaceStart, e.replaceEnd, e.replacement)
+        } finally {
+            t.endBatchEdit()
+        }
+        val p = t.indexer.getCharPosition(e.selStart)
+        val q = t.indexer.getCharPosition(e.selEnd)
+        ed.setSelectionRegion(p.line, p.column, q.line, q.column)
+        ed.ensureSelectionVisible()
+        return true
+    }
+
     /** Reversed line order, nothing else changed: what "reverse these lines" means. */
     fun reverseBlock(lines: List<String>): List<String> = lines.reversed()
 
