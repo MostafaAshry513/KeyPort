@@ -11,6 +11,26 @@ package app.keyport.ide
  * the caller can say it is at the end instead of silently doing nothing.
  */
 object ExtendLine {
+    /**
+     * The other direction: drop the selection's LAST line, for a drag that went one line too far.
+     *
+     * A one-line selection collapses to the caret at its start, which is what "shrink" means when there is nothing left
+     * to give back; an empty selection answers null, because there is nothing to shrink and the caller should say so.
+     */
+    fun shrink(text: String, start: Int, end: Int): Pair<Int, Int>? {
+        val s = start.coerceIn(0, text.length)
+        val e = end.coerceIn(0, text.length)
+        val a = minOf(s, e)
+        val b = maxOf(s, e)
+        if (a == b) return null
+        var first = a
+        while (first > 0 && text[first - 1] != '\n') first--
+        var lastStart = b
+        while (lastStart > 0 && text[lastStart - 1] != '\n') lastStart--
+        if (lastStart <= first) return a to a
+        return first to lastStart - 1
+    }
+
     fun grow(text: String, start: Int, end: Int): Pair<Int, Int>? {
         val s = start.coerceIn(0, text.length)
         val e = end.coerceIn(0, text.length)
