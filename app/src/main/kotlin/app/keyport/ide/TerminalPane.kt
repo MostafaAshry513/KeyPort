@@ -856,6 +856,26 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
     }
 
     /**
+     * Terminal: Beginning of Line - the Ctrl+A readline key (0x01). The palette already had Home, which sends the Home
+     * KEY SEQUENCE; a shell whose readline does not bind that sequence (or a program with its own line editor) only
+     * answers the control character, so both routes exist. False with no shell/SSH session.
+     */
+    fun sendLineStart(): Boolean {
+        if (!connected && shell == null) return false
+        sendRaw("\u0001")
+        invalidate()
+        return true
+    }
+
+    /** Terminal: End of Line - the Ctrl+E readline key (0x05), the other half of [sendLineStart]. */
+    fun sendLineEnd(): Boolean {
+        if (!connected && shell == null) return false
+        sendRaw("\u0005")
+        invalidate()
+        return true
+    }
+
+    /**
      * Terminal: Suspend the Foreground Job - the Ctrl+Z key (0x1A) that stops the running command and hands the prompt
      * back, the way a shell does. On a phone a command that hangs otherwise leaves the reader with the interrupt (which
      * kills it) or closing the tab (which loses the session); suspending keeps it and lets it be resumed with `fg`.
