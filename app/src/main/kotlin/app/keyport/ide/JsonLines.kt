@@ -13,6 +13,24 @@ package app.keyport.ide
  * Format JSON it afterwards if it wants it spread out.
  */
 object JsonLines {
+    /**
+     * The other direction: a JSON array of strings becomes one item per line, so an array copied out of an API response
+     * or a config can be read and edited as a list.
+     *
+     * STRICT ON PURPOSE. The text must be an array, every element must be a STRING, and anything else - an object, a
+     * number, a nested array, a trailing comma, a broken escape - answers null so the caller says so instead of writing
+     * a half-converted list into the buffer. The parse is [MiniJson]'s, the same one Format JSON and the escape commands
+     * use, so a valid array here is a valid array there.
+     */
+    fun unwrap(text: String): String? {
+        val t = text.trim()
+        if (!t.startsWith("[") || !t.endsWith("]")) return null
+        val parsed = runCatching { MiniJson.parse(t) }.getOrNull() as? List<*> ?: return null
+        if (parsed.isEmpty()) return null
+        val items = parsed.map { it as? String ?: return null }
+        return items.joinToString("\n")
+    }
+
     fun array(text: String): String? {
         val items = text.split('\n').map { it.trimEnd('\r').trim() }.filter { it.isNotEmpty() }
         if (items.isEmpty()) return null
