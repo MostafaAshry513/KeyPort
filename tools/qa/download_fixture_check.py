@@ -84,10 +84,14 @@ def run(root=HERE, ratchet=None):
             print('DOWNLOAD FIXTURE: %s needs ceiling= and measurement=' % ratchet)
             return 1
         print('download fixture: %d against ceiling %d (measurement: %s)' % (len(findings), ceiling, measurement))
+        # A RATCHET PASSES AT ITS CEILING. `rc` above is "are there findings at all", which is right for the bare
+        # listing and wrong for a gate: this ratchet sits at 11 while eleven sites are still to convert, so it red on
+        # every run of every tree, and a gate that is always red is a gate nobody reads. Measured on origin/main
+        # 6fe4fbfb on 2026-12-28: `11 against ceiling 11`, exit 1. The ratchet owns the exit code.
+        rc = 0 if len(findings) == ceiling else 1
         if len(findings) != ceiling:
             print('  RED %d != %d - the ceiling may only fall, and only in the commit that lowers it'
                   % (len(findings), ceiling))
-            rc = 1
     return rc
 
 
@@ -118,6 +122,17 @@ def selftest():
         with contextlib.redirect_stdout(buf):
             rc = run(d, c)
         cases.append(('the ratchet reds when the count rises above the ceiling', rc == 1))
+        # and it must be GREEN at its ceiling, or the gate is red until the item is finished and nobody reads it
+        open(c, 'w').write('ceiling=%d\nmeasurement=1 (self-test)\n' % len(got))
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = run(d, c)
+        cases.append(('the ratchet passes at its ceiling, findings and all', rc == 0))
+        open(c, 'w').write('ceiling=%d\nmeasurement=1 (self-test)\n' % (len(got) - 1))
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = run(d, c)
+        cases.append(('a count over the ceiling still reds', rc == 1))
     bad = 0
     for name, ok in cases:
         print('  %s  %s' % ('ok  ' if ok else 'FAIL', name))
