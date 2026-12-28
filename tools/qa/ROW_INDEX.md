@@ -940,19 +940,19 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 511 | manual | - | PALLEFT | - |
 | GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 514 | manual | - | PALLEFT (proximity) | - |
 | GAP-WELCOME-RELAUNCH-REENABLE | gap_rows.sh | 516 | asserting | - | WC1 | - |
-| GIT-SCROLL | split_rows.sh | 339 | manual | - | - | F12 |
-| GIT-WRAP | split_rows.sh | 344 | manual | - | - | F12 |
-| GIT-WRAP-CLIP | split_rows.sh | 416 | manual | - | - | F12 |
-| GIT-WRAP-PERF | split_rows.sh | 383 | asserting | - | - | F12 |
-| GIT-WRAP-PERF | split_rows.sh | 385 | manual | - | - | F12 |
-| GIT-WRAP-PERF-1000 | split_rows.sh | 400 | asserting | - | - | F12 |
-| GIT-WRAP-PERF-1000 | split_rows.sh | 402 | manual | - | - | F12 |
-| GIT-WRAP-PERF-ABS | split_rows.sh | 410 | asserting | - | - | F12 |
-| GIT-WRAP-PERF-ABS | split_rows.sh | 412 | manual | - | - | F12 |
-| GIT-WRAP-PERF-CTRL | split_rows.sh | 361 | control | - | - | F12 |
-| GIT-WRAP-PERF-FLOOR | split_rows.sh | 375 | manual | - | - | F12 |
+| GIT-SCROLL | split_rows.sh | 341 | manual | - | - | F12 |
+| GIT-WRAP | split_rows.sh | 346 | manual | - | - | F12 |
+| GIT-WRAP-CLIP | split_rows.sh | 418 | manual | - | - | F12 |
+| GIT-WRAP-PERF | split_rows.sh | 385 | asserting | - | - | F12 |
+| GIT-WRAP-PERF | split_rows.sh | 387 | manual | - | - | F12 |
+| GIT-WRAP-PERF-1000 | split_rows.sh | 402 | asserting | - | - | F12 |
+| GIT-WRAP-PERF-1000 | split_rows.sh | 404 | manual | - | - | F12 |
+| GIT-WRAP-PERF-ABS | split_rows.sh | 412 | asserting | - | - | F12 |
+| GIT-WRAP-PERF-ABS | split_rows.sh | 414 | manual | - | - | F12 |
+| GIT-WRAP-PERF-CTRL | split_rows.sh | 363 | control | - | - | F12 |
 | GIT-WRAP-PERF-FLOOR | split_rows.sh | 377 | manual | - | - | F12 |
-| GIT-WRAP-PERF-FLOOR | split_rows.sh | 379 | asserting | - | - | F12 |
+| GIT-WRAP-PERF-FLOOR | split_rows.sh | 379 | manual | - | - | F12 |
+| GIT-WRAP-PERF-FLOOR | split_rows.sh | 381 | asserting | - | - | F12 |
 | GITCMD-AMEND | gitcmd_rows.sh | 308 | manual | - | HEADHAS (proximity) | F12 |
 | GITCMD-AMEND | gitcmd_rows.sh | 317 | asserting | - | HEADHAS (proximity) | F12 |
 | GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 329 | manual | - | - | F12 |
@@ -1880,11 +1880,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | REVERT-REFUSE | revert_rows.sh | 196 | manual | - | - | F01 |
 | REVERT-REFUSE | revert_rows.sh | 202 | asserting | - | - | F01 |
 | ROWHEIGHT | diff_frames.sh | 325 | asserting | - | - | F12 |
-| RT-MC | split_rows.sh | 284 | manual | - | POK4 (proximity) | R07 |
-| RT-MC | split_rows.sh | 291 | manual | - | POK4 (proximity) | R07 |
-| RT-MC | split_rows.sh | 293 | asserting | - | POK4 | R07 |
-| RT-MC-LTR | split_rows.sh | 305 | manual | - | - | R07 |
-| RT-MC-LTR | split_rows.sh | 307 | asserting | - | - | R07 |
+| RT-MC | split_rows.sh | 286 | manual | - | POK4 (proximity) | R07 |
+| RT-MC | split_rows.sh | 293 | manual | - | POK4 (proximity) | R07 |
+| RT-MC | split_rows.sh | 295 | asserting | - | POK4 | R07 |
+| RT-MC-LTR | split_rows.sh | 307 | manual | - | - | R07 |
+| RT-MC-LTR | split_rows.sh | 309 | asserting | - | - | R07 |
 | RT5 | qa_features.sh | 161 | asserting | - | - | - |
 | RT6 | qa_features.sh | 164 | asserting | - | - | - |
 | SA2-NOOP | save_all_rows.sh | 155 | asserting | - | NAMED (proximity) | F19 |
@@ -1926,29 +1926,29 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SETTINGS-IME-TERM-VIS | stack_restore_rows.sh | 428 | manual | - | TSET (proximity) | F17b |
 | SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 747 | manual | - | PR (proximity) | F17b |
 | SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 749 | asserting | - | PR (proximity) | F17b |
-| SH-1-key | split_rows.sh | 440 | manual | - | - | F06 |
-| SH-1-ssh | split_rows.sh | 437 | asserting | - | - | F06 |
-| SH-2 | split_rows.sh | 434 | asserting | - | - | F06 |
-| SHIM | split_rows.sh | 427 | asserting | - | - | F06 |
+| SH-1-key | split_rows.sh | 442 | manual | - | - | F06 |
+| SH-1-ssh | split_rows.sh | 439 | asserting | - | - | F06 |
+| SH-2 | split_rows.sh | 436 | asserting | - | - | F06 |
+| SHIM | split_rows.sh | 429 | asserting | - | - | F06 |
 | SNIPPET-YAML-TOML-JSON | md_snippet_rows.sh | 609 | asserting | - | - | F14d |
-| SP1 | split_rows.sh | 172 | asserting | - | - | R06 |
-| SP10 | split_rows.sh | 334 | manual | - | - | R06 |
-| SP11 | split_rows.sh | 208 | asserting | - | - | R06 |
-| SP12 | split_rows.sh | 328 | asserting | - | - | R06 |
-| SP12pre | split_rows.sh | 321 | asserting | - | - | R06 |
-| SP13 | split_rows.sh | 204 | asserting | - | - | R06 |
-| SP16 | split_rows.sh | 420 | manual | - | - | R06 |
-| SP2 | split_rows.sh | 176 | asserting | - | - | R06 |
-| SP3 | split_rows.sh | 180 | manual | - | - | R06 |
-| SP4 | split_rows.sh | 182 | manual | - | - | R06 |
-| SP4b | split_rows.sh | 196 | manual | - | - | R06 |
-| SP5 | split_rows.sh | 185 | asserting | - | - | R06 |
-| SP6 | split_rows.sh | 189 | asserting | - | - | R06 |
-| SP8 | split_rows.sh | 200 | asserting | - | - | R06 |
-| SP9 | split_rows.sh | 212 | manual | - | - | R06 |
-| SPISO | split_rows.sh | 193 | asserting | - | - | R06 |
-| SPLIT-FOLD-14 | split_rows.sh | 223 | asserting | - | - | R13 |
-| SPLIT-FOLD-15 | split_rows.sh | 227 | asserting | - | - | R13 |
+| SP1 | split_rows.sh | 174 | asserting | - | - | R06 |
+| SP10 | split_rows.sh | 336 | manual | - | - | R06 |
+| SP11 | split_rows.sh | 210 | asserting | - | - | R06 |
+| SP12 | split_rows.sh | 330 | asserting | - | - | R06 |
+| SP12pre | split_rows.sh | 323 | asserting | - | - | R06 |
+| SP13 | split_rows.sh | 206 | asserting | - | - | R06 |
+| SP16 | split_rows.sh | 422 | manual | - | - | R06 |
+| SP2 | split_rows.sh | 178 | asserting | - | - | R06 |
+| SP3 | split_rows.sh | 182 | manual | - | - | R06 |
+| SP4 | split_rows.sh | 184 | manual | - | - | R06 |
+| SP4b | split_rows.sh | 198 | manual | - | - | R06 |
+| SP5 | split_rows.sh | 187 | asserting | - | - | R06 |
+| SP6 | split_rows.sh | 191 | asserting | - | - | R06 |
+| SP8 | split_rows.sh | 202 | asserting | - | - | R06 |
+| SP9 | split_rows.sh | 214 | manual | - | - | R06 |
+| SPISO | split_rows.sh | 195 | asserting | - | - | R06 |
+| SPLIT-FOLD-14 | split_rows.sh | 225 | asserting | - | - | R13 |
+| SPLIT-FOLD-15 | split_rows.sh | 229 | asserting | - | - | R13 |
 | SUB-BACK | subfolder_back_to_root.sh | 275 | asserting | - | - | R18 |
 | SUB-OPEN | subfolder_switch.sh | 249 | asserting | - | - | R18 |
 | SUB-SWITCH | subfolder_switch.sh | 271 | asserting | - | - | R18 |
