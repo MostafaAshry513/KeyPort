@@ -357,6 +357,7 @@ CHECKS = [
     # THE ENCLOSING-NODE READER IS A CASE BEFORE IT IS A CONVERSION. It answers a box the palette-band row measures
     # with, and its empty answers are the ones a row must name rather than read as zeroes.
     ('enclosing node reader', bash('bash tools/qa/text_attrs_selftest.sh'), {}),
+    ('row sweep self-test', bash('bash tools/qa/row_sweep_selftest.sh\nSABOTAGE=1 bash tools/qa/row_sweep_selftest.sh >/dev/null 2>&1 && exit 1 || true'), {}),
     # A SELFTEST WITH NOWHERE TO WRITE MUST SAY SO, NOT JUDGE THE SUBJECT. MKTEMP_SABOTAGE forces the temp dir to be
     # unavailable, and the run has to exit 2 naming the environment - a red here means it judged three cases instead.
     ('a selftest with nowhere to write names the environment', bash('MKTEMP_SABOTAGE=1 bash tools/qa/text_attrs_selftest.sh'), {'expect_fail': True}),

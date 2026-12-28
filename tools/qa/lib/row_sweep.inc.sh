@@ -1,0 +1,60 @@
+# row_sweep.inc.sh - stop the row scripts a previous step left running, and bound the one this step starts.
+#
+# WHY A SWEEP AND NOT A WAIT. gate_walk runs eight row scripts one after another against one emulator, and the row
+# scripts fork: a dump reader, a logcat reader, a nested helper. A script that ends - by its own exit, by a timeout, by
+# a signal - does not necessarily take the processes it forked with it, and those keep driving the device while the next
+# script's rows are being written. A row written on a device two scripts are driving is not a measurement of the app; it
+# is a measurement of the race. The walk cannot tell those apart after the fact, so it stops the leftovers first and says
+# which step ran on a device it had to clear.
+#
+# WHY A BOUNDED RUN AND NOT A TRUSTED ONE. The nested runs were plain `bash "$s"` with no ceiling: a row script that hung
+# took the whole walk with it, and the run objects that hung tonight (50579941679 at 48m, 50584317662 at 15m35s,
+# 50585868478 at 30m09s, 50588965711 at 28m46s) each froze with no log blob published. The adb calls inside those scripts
+# are bounded now, but a bound on each call is not a bound on the script, so the script is bounded too - TERM first, KILL
+# after a grace period, and the state the run ended in is named rather than inferred from a status nobody decodes.
+#
+# THE EXIT STATUS IS THE SCRIPT'S. row_run_bounded returns what the script returned, so a caller keeps judging the row by
+# the script's own status; ROW_RUN_STATE says how it got there. A timeout is 124 (137 when the KILL was needed) and that
+# is not a FAIL of the script's subject - it is a NO-SIGNAL, and the caller decides which row says so.
+
+# The row scripts a walk runs: <name>_rows.sh, matched on the process args, excluding this walk and its own children.
+row_sweep_pids() {
+  ps -ef 2>/dev/null | grep '[r]ows\.sh' | grep -v 'gate_walk' | awk '{print $2}'
+}
+
+# row_sweep: stop them. 0 = there was nothing to stop. 1 = something was running and is now gone; ROW_SWEPT names the pids.
+# A process that survives SIGTERM gets SIGKILL after the grace period - a reader blocked on a device read does not always
+# act on TERM, and leaving it running is the contamination this function exists to end.
+row_sweep() {
+  local pids alive i
+  ROW_SWEPT=""
+  pids=$(row_sweep_pids)
+  [ -n "$pids" ] || return 0
+  ROW_SWEPT=$(printf '%s' "$pids" | tr '\n' ' ' | sed 's/ $//')
+  kill -TERM $pids 2>/dev/null || true
+  alive=$pids
+  for i in 1 2 3 4 5; do
+    sleep 1
+    alive=$(row_sweep_pids)
+    [ -n "$alive" ] || break
+  done
+  [ -n "$alive" ] && kill -KILL $alive 2>/dev/null
+  return 1
+}
+
+ROW_RUN_T=${ROW_RUN_T:-900}
+ROW_RUN_STATE=""
+
+# row_run_bounded <script> <apk> <outdir>: run it under a ceiling, keep its own status, name how it ended in ROW_RUN_STATE
+# (ok | timeout | killed). The log goes to <outdir>.log, which is where the walk already read it from.
+row_run_bounded() {
+  local s=$1 a=$2 o=$3 rc=0
+  ROW_RUN_STATE=""
+  timeout --signal=TERM --kill-after=30 "$ROW_RUN_T" bash "$s" "$a" "$o" > "$o.log" 2>&1 || rc=$?
+  case "$rc" in
+    124|137) ROW_RUN_STATE="timeout" ;;
+    143)     ROW_RUN_STATE="killed" ;;
+    *)       ROW_RUN_STATE="ok" ;;
+  esac
+  return "$rc"
+}
