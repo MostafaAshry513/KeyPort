@@ -30,6 +30,18 @@ object DocPath {
     fun fileName(name: String): String = name.substringAfterLast('/').substringAfterLast('\\')
 
     /**
+     * The file's name without its extension: `notes.md` -> `notes`, `archive.tar.gz` -> `archive.tar`.
+     *
+     * Only the LAST dot counts, because that is what a reader means by "the extension", and a name that is all dots
+     * (`.gitignore`, `.env`) keeps its name: the dot is the whole name, not a separator with nothing in front of it.
+     */
+    fun fileStem(name: String): String {
+        val base = fileName(name)
+        val dot = base.lastIndexOf('.')
+        return if (dot <= 0) base else base.substring(0, dot)
+    }
+
+    /**
      * The folder the file sits in, or null when the app cannot name it.
      *
      * IT IS A DIFFERENT QUESTION FROM [relative]: that one answers "where inside the project", this one answers "where on the device" -
