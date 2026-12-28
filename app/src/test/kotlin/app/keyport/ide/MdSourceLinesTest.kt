@@ -141,12 +141,29 @@ class MdSourceLinesTest {
         assertEquals("the paragraph's picture and the bullet's", listOf(2, 4), items.filterIsInstance<MdItem.Image>().map { it.line })
     }
 
-    @Test fun anImageInsideAMultiLineParagraphNamesTheParagraphsLine() {
-        // THE LIMIT, STATED RATHER THAN HIDDEN: a span carries no line of its own, so a picture on the second line of a
-        // paragraph names the line the paragraph starts on. That is still better than -1 - the pane can reach the
-        // paragraph - but it is not the picture's own line, and nothing may read it as if it were.
+    @Test fun anImageInsideAMultiLineParagraphNamesItsOwnLine() {
+        // THE PICTURE'S OWN LINE, not the paragraph's. A span carries no line, but the block keeps its line breaks, so the
+        // breaks walked past before the picture are its offset inside the block - this one is on the second line.
         val items = MdFlatten.display(Markdown.parse("one\ntwo ![alt](p.png)\nthree\n"))
-        assertEquals(0, items.filterIsInstance<MdItem.Image>().single().line)
+        assertEquals(1, items.filterIsInstance<MdItem.Image>().single().line)
+    }
+
+    @Test fun aHardBreakIsALineToo() {
+        // "one  \ntwo": two trailing spaces break the line, and the picture after them is on the second line, not the first.
+        val items = MdFlatten.display(Markdown.parse("one  \ntwo ![alt](p.png)\n"))
+        assertEquals(1, items.filterIsInstance<MdItem.Image>().single().line)
+    }
+
+    @Test fun aBreakInsideABoldRunMovesThePictureAfterIt() {
+        // THE CASE THAT MAKES THE RETURN VALUE LOAD-BEARING: the break sits inside the bold run, so a walk that counted
+        // only the paragraph's own top-level spans would put this picture on line 0.
+        val items = MdFlatten.display(Markdown.parse("**one\ntwo** ![alt](p.png)\n"))
+        assertEquals(1, items.filterIsInstance<MdItem.Image>().single().line)
+    }
+
+    @Test fun aPictureInsideALinkCountsTheLinesBeforeIt() {
+        val items = MdFlatten.display(Markdown.parse("one\ntwo [![alt](p.png)](x)\n"))
+        assertEquals(1, items.filterIsInstance<MdItem.Image>().single().line)
     }
 
     private fun lineOf(b: MdBlock): Int = when (b) {

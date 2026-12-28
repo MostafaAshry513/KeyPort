@@ -294,18 +294,26 @@ object MdFlatten {
      * that is carried. MdHtml keeps the title, and that is not a contradiction: the same document is shown two
      * ways, and a browser has the hover the pane does not.
      */
-    private fun images(spans: List<MdSpan>, depth: Int, quote: Boolean, line: Int, out: MutableList<MdItem>, docPath: String?) {
+    private fun images(spans: List<MdSpan>, depth: Int, quote: Boolean, line: Int, out: MutableList<MdItem>, docPath: String?): Int {
+        var at = line
         for (s in spans) when (s) {
-            // THE PICTURE NAMES ITS BLOCK'S LINE. It carried -1, so the one item kind that is nothing but a target could
-            // not say where it sits and no scroll could reach it. Spans carry no lines of their own, so this is the block
-            // the picture is in and not the picture's own line - see anImageInsideAMultiLineParagraphNamesTheParagraphsLine.
-            is MdSpan.Image -> out.add(MdItem.Image(MdImages.resolve(docPath, s.url), s.alt, depth, quote, line))
-            is MdSpan.Bold -> images(s.children, depth, quote, line, out, docPath)
-            is MdSpan.Italic -> images(s.children, depth, quote, line, out, docPath)
-            is MdSpan.Strike -> images(s.children, depth, quote, line, out, docPath)
-            is MdSpan.Link -> images(s.children, depth, quote, line, out, docPath)
+            // THE PICTURE'S OWN LINE. It carried -1 until the block's line was handed down, and the block's line is still
+            // not the picture's: a README puts pictures inside prose, and the pane could only ever scroll to the top of
+            // the paragraph. A span has no line of its own and does not need one - the block keeps its line breaks, so
+            // the breaks walked past are the offset inside the block.
+            is MdSpan.Image -> out.add(MdItem.Image(MdImages.resolve(docPath, s.url), s.alt, depth, quote, at))
+            // THE RETURN VALUE IS THE POINT. A break inside a bold run or a link label is still a line of the source, and
+            // a walk that did not carry the count out of these would put every picture after a wrapped line one too high.
+            is MdSpan.Bold -> at = images(s.children, depth, quote, at, out, docPath)
+            is MdSpan.Italic -> at = images(s.children, depth, quote, at, out, docPath)
+            is MdSpan.Strike -> at = images(s.children, depth, quote, at, out, docPath)
+            is MdSpan.Link -> at = images(s.children, depth, quote, at, out, docPath)
+            // A BREAK IS A LINE, hard (two trailing spaces or a backslash) or soft. Both are a new line in the source, and
+            // the count is the source's - not the pane's, which draws a soft break as a space.
+            is MdSpan.LineBreak -> at += 1
             else -> {}
         }
+        return at
     }
 
     /** Inline spans to a flat piece list; nested styles accumulate into the flags. */
