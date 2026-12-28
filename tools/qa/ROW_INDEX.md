@@ -1666,7 +1666,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R09-BYTES-CRLF | replace_bytes_rows.sh | 227 | asserting | - | - | R09 |
 | R09-CASE | replace_bytes_rows.sh | 124 | manual | - | - | R09 |
 | R09-CASE | replace_bytes_rows.sh | 286 | manual | - | - | R09 |
-| R09-CASE | replace_bytes_rows.sh | 287 | asserting | - | - | R09 |
+| R09-CASE | replace_bytes_rows.sh | 290 | asserting | - | - | R09 |
 | R09-MULTI | replace_bytes_rows.sh | 123 | manual | - | - | R09 |
 | R09-MULTI | replace_bytes_rows.sh | 263 | asserting | - | - | R09 |
 | R09-NOMATCH | replace_bytes_rows.sh | 122 | manual | - | - | R09 |
@@ -1674,9 +1674,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R09-NOMATCH | replace_bytes_rows.sh | 248 | asserting | - | - | R09 |
 | R09-REPLACE | run_f01_f22.sh | 2438 | asserting | - | - | R09 |
 | R09-REPLACE-AGAIN | replace_bytes_rows.sh | 127 | manual | - | - | R09 |
-| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 414 | manual | - | - | R09 |
-| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 421 | manual | - | - | R09 |
-| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 422 | asserting | - | B0 | R09 |
+| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 420 | manual | - | - | R09 |
+| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 427 | manual | - | - | R09 |
+| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 428 | asserting | - | B0 | R09 |
 | R09-REPLACE-AGAIN-CONTROL | replace_bytes_rows.sh | 128 | manual | - | - | R09 |
 | R09-REPLACE-AGAIN-CONTROL | replace_bytes_rows.sh | 195 | manual | - | C2 (proximity) | R09 |
 | R09-REPLACE-AGAIN-CONTROL | replace_bytes_rows.sh | 197 | asserting | - | A0 | R09 |
@@ -1687,20 +1687,20 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R09-REPLACE-FROM-SEL-CONTROL | replace_bytes_rows.sh | 176 | manual | - | C0 (proximity) | R09 |
 | R09-REPLACE-FROM-SEL-CONTROL | replace_bytes_rows.sh | 177 | asserting | - | C2 | R09 |
 | R09-SKIP-NAMED | replace_bytes_rows.sh | 129 | manual | - | - | R09 |
-| R09-SKIP-NAMED | replace_bytes_rows.sh | 366 | manual | - | - | R09 |
-| R09-SKIP-NAMED | replace_bytes_rows.sh | 373 | manual | - | - | R09 |
-| R09-SKIP-NAMED | replace_bytes_rows.sh | 374 | asserting | - | K0 | R09 |
+| R09-SKIP-NAMED | replace_bytes_rows.sh | 369 | manual | - | - | R09 |
+| R09-SKIP-NAMED | replace_bytes_rows.sh | 376 | manual | - | - | R09 |
+| R09-SKIP-NAMED | replace_bytes_rows.sh | 380 | asserting | - | K0 | R09 |
 | R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 130 | manual | - | - | R09 |
-| R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 382 | manual | - | K0 (proximity) | R09 |
-| R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 384 | asserting | - | K0 (proximity) | R09 |
+| R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 388 | manual | - | K0 (proximity) | R09 |
+| R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 390 | asserting | - | K0 (proximity) | R09 |
 | R09-UNDO | run_f01_f22.sh | 2440 | asserting | - | - | R09 |
 | R09-UNDO-STACK | replace_bytes_rows.sh | 131 | manual | - | - | R09 |
-| R09-UNDO-STACK | replace_bytes_rows.sh | 310 | manual | - | - | R09 |
-| R09-UNDO-STACK | replace_bytes_rows.sh | 324 | manual | - | - | R09 |
-| R09-UNDO-STACK | replace_bytes_rows.sh | 325 | asserting | - | - | R09 |
+| R09-UNDO-STACK | replace_bytes_rows.sh | 313 | manual | - | - | R09 |
+| R09-UNDO-STACK | replace_bytes_rows.sh | 327 | manual | - | - | R09 |
+| R09-UNDO-STACK | replace_bytes_rows.sh | 328 | asserting | - | - | R09 |
 | R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 132 | manual | - | - | R09 |
-| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 311 | manual | - | - | R09 |
-| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 335 | asserting | - | - | R09 |
+| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 314 | manual | - | - | R09 |
+| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 338 | asserting | - | - | R09 |
 | R11A-CTL-PALETTE | r11a_hunk_rows.sh | 684 | control | - | - | R11 |
 | R11A-CTL-PALETTE | r11a_hunk_rows.sh | 693 | manual | - | - | R11 |
 | R11A-CTL-PANEL | r11a_hunk_rows.sh | 476 | manual | - | - | R11 |

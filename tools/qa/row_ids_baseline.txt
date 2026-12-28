@@ -5,7 +5,11 @@
 # run, reds above the ceiling, and says `baseline can drop to N` below it - it never writes this file, because a gate that
 # updates its own ceiling measures nothing.
 #
+# THE LINE CARRIES WHAT IT MEASURED: the row count, the tree, and the scope. 27 of 36 is not "27 scripts" - a reader a week
+# from now has to know this is not the whole walk, and the tree hash is what stops the number being carried to another tree,
+# which is exactly what happened to dup=2 today when a mid-run ledger counted 6 rows of a script that finished with 13.
+#
 # 4 was measured on 2026-12-28 over 27 scripts: bar_clipboard's BAR-FIXTURE, r12's RFILE-FOCUS-c.ts, and replace_bytes'
 # R09-BYTES-CRLF with R09-NOMATCH. replace_bytes' two are fixed (an abstention and a verdict were two statements in one
 # branch); r12's four arms under one id are not, and lowering this number to 1 is that patch's job.
-dup=2
+dup=2 rows=349 measured_on=2026-12-28 tree=f2c16059f5d1bab1f38c912eb24836220f083a40 scope=27 of 36 scripts

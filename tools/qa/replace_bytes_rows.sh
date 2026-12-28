@@ -284,6 +284,9 @@ CS=$(cmp -s "$OUT/case2-expect.py" "$OUT/c2-after.py" && echo 1 || echo 0)
 # that was open, or this row says nothing".
 if [ -n "$OPEN_C1" ]; then
   resn R09-CASE "the case toggle decides which casings a replace touches" "not measured: the case fixtures this row replaces in (case1.py case2.py) were not both opened, so the bytes this row would read belong to whatever was in front ($OPEN_C1)"
+  # AN ABSTENTION IS NOT FOLLOWED BY A VERDICT UNDER THE SAME ID: two branches, not two
+  # statements. Same defect as BYTES-CRLF and NOMATCH above, same fix.
+  else
   res R09-CASE "the case toggle decides which casings a replace touches: [aa] default changed all three casings $CI (expect 1), [Aa] after Alt+C changed only the exact one $CS (expect 1 - the two sides cannot both pass on one output)" $([ "$CI" = 1 ] && [ "$CS" = 1 ] && echo 1 || echo 0) "cmp of each pulled file against its expected transform, with r09-case2-flags.png showing the [Aa] label before the find text was typed; r09-case1-open.png r09-case1-plan.png r09-case1-applied.png r09-case2-open.png r09-case2-plan.png r09-case2-applied.png"
 fi
 
@@ -371,6 +374,9 @@ else
 # that was open, or this row says nothing".
 if [ -n "$OPEN_SKIP" ]; then
   resn R09-SKIP-NAMED "a file the replace left alone is named in the log with its reason" "not measured: the file this row skips (skipme.py) was never opened, so the bytes this row would read belong to whatever was in front ($OPEN_SKIP)"
+    # AN ABSTENTION IS NOT FOLLOWED BY A VERDICT UNDER THE SAME ID: two branches, not two
+    # statements. Same defect as BYTES-CRLF and NOMATCH above, same fix.
+    else
     res R09-SKIP-NAMED "a file the replace left alone is named in the log with its reason: the unsaved tab produced replace.skip 'skipme.py reason=unsaved' ($LME) and the file on disk was not written (sha before $S0 after $S1, expect equal)" $([ "${K1:-0}" -gt "${K0:-0}" ] && echo "$LME" | grep -q 'skipme.py reason=unsaved' && [ -n "$S0" ] && [ "$S0" = "$S1" ] && echo 1 || echo 0) "the id=replace.skip line from logcat-full.txt, and the file's sha256 before and after the run; r09-skip-open.png r09-skip-plan.png r09-skip-applied.png"
 fi
 fi
