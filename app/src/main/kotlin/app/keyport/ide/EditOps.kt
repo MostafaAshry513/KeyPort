@@ -357,6 +357,26 @@ object EditOps {
         return true
     }
 
+    /**
+     * Replace the selection (or insert at the caret when nothing is selected) with [text], put the caret after it,
+     * scroll it into view and keep the edit in one undo batch. Empty [text] is refused (returns false) so a caller
+     * cannot silently change nothing.
+     */
+    fun insertAtCaret(ed: CodeEditor, text: String): Boolean {
+        if (text.isEmpty()) return false
+        val t = ed.text
+        val c = ed.cursor
+        val start = c.left
+        val end = if (c.isSelected) c.right else c.left
+        t.beginBatchEdit()
+        t.replace(start, end, text)
+        t.endBatchEdit()
+        val p = t.indexer.getCharPosition(start + text.length)
+        ed.setSelectionRegion(p.line, p.column, p.line, p.column)
+        ed.ensureSelectionVisible()
+        return true
+    }
+
     /** Reversed line order, nothing else changed: what "reverse these lines" means. */
     fun reverseBlock(lines: List<String>): List<String> = lines.reversed()
 

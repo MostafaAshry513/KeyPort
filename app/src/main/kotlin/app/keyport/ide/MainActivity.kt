@@ -829,6 +829,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Copy", "Ctrl+C") { copyLineOrSelection() },
         Cmd("Edit: Copy Line", "") { copyLineOrSelection() },
         Cmd("Edit: Copy Word at Caret", "") { copyWordAtCaret() },
+        Cmd("Edit: Insert Current File Name", "") { insertFileInfo(false) },
+        Cmd("Edit: Insert Current File Path", "") { insertFileInfo(true) },
         Cmd("Edit: Select Word at Caret", "") { editOp { if (!EditOps.selectWordAt(it)) say("edit.selectWord", "No word at the caret") } },
         Cmd("Edit: Select to Matching Bracket", "") { editOp { if (!EditOps.selectToMatchingBracket(it)) say("edit.selectMatchingBracket", "No matching bracket at the caret") } },
         Cmd("Edit: Paste from Clipboard History", "") { pasteHistory() },
@@ -891,7 +893,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.copyLine" to { copyLineOrSelection() }, "edit.copyWord" to { copyWordAtCaret() }, "edit.selectWord" to { editOp { if (!EditOps.selectWordAt(it)) say("edit.selectWord", "No word at the caret") } }, "edit.selectMatchingBracket" to { editOp { if (!EditOps.selectToMatchingBracket(it)) say("edit.selectMatchingBracket", "No matching bracket at the caret") } }, "edit.cutLine" to { cutLineOrSelection() },
         "edit.pasteHistory" to { pasteHistory() },
         "find.replacePreview" to { replaceAllPreview() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
-        "edit.selectAll" to { editor?.selectAll() },
+        "edit.selectAll" to { editor?.selectAll() }, "edit.insertFileName" to { insertFileInfo(false) }, "edit.insertFilePath" to { insertFileInfo(true) },
         "edit.selectNext" to { (editor as? KpEditor)?.addNextOccurrence() },
         "edit.selectAllOccurrences" to { selectAllOccurrences() },
         "edit.expandSelection" to { (editor as? KpEditor)?.expandSelection() },
@@ -4999,6 +5001,21 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val line = ed.cursor.leftLine
         setClipboard(LineClip.lineText(ed.text.getLineString(line), line == ed.text.lineCount - 1))
         say("edit.copy", "Copied line ${line + 1}")
+    }
+
+    /**
+     * Edit: Insert Current File Name / Path - the active tab's basename or full device path inserted at the caret (or
+     * over the selection) through [EditOps.insertAtCaret], so a note or command can reference the open file without
+     * typing the path. No file/no name is refused; the doc is marked dirty and the insert is reported.
+     */
+    private fun insertFileInfo(fullPath: Boolean) {
+        val id = if (fullPath) "edit.insertFilePath" else "edit.insertFileName"
+        val doc = docs.getOrNull(active) ?: run { say(id, "No file is open"); return }
+        val ed = editor ?: run { say(id, "No editor to insert into"); return }
+        val text = if (fullPath) DocPath.full(doc.uri?.toString(), doc.name) else DocPath.fileName(doc.name)
+        if (text.isEmpty() || !EditOps.insertAtCaret(ed, text)) { say(id, "This tab has no file name"); return }
+        doc.dirty = true
+        say(id, "Inserted $text")
     }
 
     /**
