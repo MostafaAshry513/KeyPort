@@ -67,7 +67,7 @@ def check(path):
     return rows, len(ids), dup, buckets, len(nosignal)
 
 
-def report(path, rows, uniq, dup, buckets, nosignal):
+def report(path, rows, uniq, dup, buckets, nosignal, dup_reds=True):
     print("%s: rows %d . unique_ids %d . dup %d" % (path, len(rows), uniq, sum(v - 1 for v in dup.values())))
     for k in sorted(dup):
         print("  DUPLICATE-ID %-40s x%d" % (k, dup[k]))
@@ -76,7 +76,9 @@ def report(path, rows, uniq, dup, buckets, nosignal):
         for b in sorted(buckets, key=lambda k: -buckets[k]):
             print("    %-30s %d" % (b or "(empty reason)", buckets[b]))
     bad = 0
-    if dup:
+    # WITH A CEILING, THE DUPLICATE IS COUNTED HERE AND JUDGED THERE. A per-ledger red plus a ceiling red would red the same
+    # duplicate twice and make the baseline look like it did nothing.
+    if dup and dup_reds:
         bad = 1
     if buckets.get("OTHER"):
         print("  UNCLASSIFIED: %d NO-SIGNAL row(s) carry no reason, so they sit in no bucket"
@@ -88,6 +90,7 @@ def report(path, rows, uniq, dup, buckets, nosignal):
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", nargs="+", help="ledger files, or globs")
+    ap.add_argument("--baseline", help="a file holding `dup=N`: the ceiling this run's duplicates may not exceed")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args(argv[1:])
     if a.self_test:
@@ -106,10 +109,34 @@ def main(argv):
         return 2
     bad = 0
     total = 0
+    dup_total = 0
     for f in files:
-        rc = report(f, *check(f))
+        rc = report(f, *check(f), dup_reds=not a.baseline)
+        dup_total += sum(v - 1 for v in check(f)[2].values())
         bad += rc
         total += rc
+    # A NUMBER, NOT A DATE. A dated allowance gets extended; a number only comes down. The baseline is the ceiling this run
+    # may not exceed, it prints on every run so a reader sees the distance, and it is never updated here - the patch that
+    # fixes a duplicate is the patch that lowers it.
+    if a.baseline:
+        try:
+            txt = open(a.baseline, encoding="utf-8", errors="ignore").read()
+        except OSError:
+            print("row_ids_check: the baseline %s could not be read, so the ceiling is unknown and this run measured "
+                  "nothing against it" % a.baseline, file=sys.stderr)
+            return 2
+        m = re.search(r"dup\s*=\s*(\d+)", txt)
+        if not m:
+            print("row_ids_check: %s carries no `dup=N`, so there is no ceiling to compare against" % a.baseline,
+                  file=sys.stderr)
+            return 2
+        ceiling = int(m.group(1))
+        print("row ids: dup=%d baseline=%d" % (dup_total, ceiling))
+        if dup_total > ceiling:
+            print("  OVER THE BASELINE: %d duplicate row(s) against a ceiling of %d" % (dup_total, ceiling))
+            bad = 1
+        elif dup_total < ceiling:
+            print("  baseline can drop to %d" % dup_total)
     print("row ids: %d ledger(s), %d problem(s)" % (len(files), total))
     return 1 if bad else 0
 
@@ -142,6 +169,15 @@ def self_test():
     _, _, _, b, _ = check(other)
     cases.append(("a NO-SIGNAL row with no reason lands in OTHER, and the ledger reds",
                   (1, True) == (b.get("OTHER", 0), 1 == report(other, *check(other)))))
+    # THE BASELINE IS A NUMBER AND IT ONLY COMES DOWN. Above it, the run reds; below it, the run says what the ceiling can
+    # become and does not touch the file. A gate that rewrites its own ceiling measures nothing.
+    bl0 = fixture("bl0.txt", "dup=0\n")
+    bl9 = fixture("bl9.txt", "dup=9\n")
+    cases.append(("a duplicate over the ceiling reds", 1 == main(["x", "--check", dupf, "--baseline", bl0])))
+    cases.append(("and under the ceiling it passes and says what the ceiling can become",
+                  0 == main(["x", "--check", dupf, "--baseline", bl9])))
+    nob = fixture("nob.txt", "nothing here\n")
+    cases.append(("a baseline with no number is not a ceiling", 2 == main(["x", "--check", dupf, "--baseline", nob])))
     bad = 0
     for name, okk in cases:
         print("  %s  %s" % ("ok  " if okk else "FAIL", name))

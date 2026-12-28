@@ -1,0 +1,11 @@
+# THE CEILING ON DUPLICATE ROW IDS, AS A NUMBER AND NOT A DATE.
+#
+# A dated allowance gets extended; a number only comes down. This is the count of duplicate rows the device measured across
+# the ledgers of one run, and every patch that fixes a duplicate lowers it. row_ids_check prints `dup=N baseline=M` on every
+# run, reds above the ceiling, and says `baseline can drop to N` below it - it never writes this file, because a gate that
+# updates its own ceiling measures nothing.
+#
+# 4 was measured on 2026-12-28 over 27 scripts: bar_clipboard's BAR-FIXTURE, r12's RFILE-FOCUS-c.ts, and replace_bytes'
+# R09-BYTES-CRLF with R09-NOMATCH. replace_bytes' two are fixed (an abstention and a verdict were two statements in one
+# branch); r12's four arms under one id are not, and lowering this number to 1 is that patch's job.
+dup=2
