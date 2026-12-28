@@ -614,7 +614,19 @@ if ! grep -q 'Rename to' "$OUT/cxren.xml" 2>/dev/null; then
   resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
-R0=$(grep -c 'op=rename result=' "$OUT/logcat-full.txt" || true)
+R0RC=0; R0=$(grep -c 'op=rename result=' "$OUT/logcat-full.txt") || R0RC=$?
+if [ "${R0RC:-0}" -ge 2 ]; then
+  # A FAILED BASELINE READ IS NOT A ZERO. This count is what `wait_new` is handed, and a zero makes every old
+  # line look new: the leg would then report an op=rename line from an earlier run as this run's answer, which
+  # is a verdict about a screen nobody read. The read's exit is taken first and the leg stops before wait_new
+  # is called at all, so nothing is compared and no row below can be graded from a baseline of 0.
+  # A NO-SIGNAL IS NOT A PASS: resn_sel writes an abstention, matrix_counts does not count it as a pass, and this
+  # branch sits ABOVE the leg rather than under a branch that already wrote a graded row.
+  R0READ="logcat-full.txt could not be read (grep exit ${R0RC}), so this run cannot tell which op=rename line is new"
+  resn_sel F14-RENAME-CROSS "renaming a call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone" "$R0READ"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+R0=${R0:-0}
 txt "welcome"; key enter; sleep 2
 # THE RENAME THAT HAPPENED IS THE RENAME THIS ROW ASKS ABOUT. op=rename carries the word the app took under the caret,
 # and a run that renamed 'print' logs word=print with result=ok and no other file mentioned - which is why the byte
@@ -687,7 +699,19 @@ fi
 $ADB shell input keyevent 132; sleep 6                      # F2: rename (KEYCODE_F1 is 131, F2 is 132)
 # THIS ROW PASSES WHEN NOTHING HAPPENED, so it has to know a rename was attempted: a build that never answered the rename
 # writes no file either, and without this wait the control would go green on no answer at all.
-R1=$(grep -c 'op=rename result=' "$OUT/logcat-full.txt" || true)
+R1RC=0; R1=$(grep -c 'op=rename result=' "$OUT/logcat-full.txt") || R1RC=$?
+if [ "${R1RC:-0}" -ge 2 ]; then
+  # A FAILED BASELINE READ IS NOT A ZERO. This count is what `wait_new` is handed, and a zero makes every old
+  # line look new: the leg would then report an op=rename line from an earlier run as this run's answer, which
+  # is a verdict about a screen nobody read. The read's exit is taken first and the leg stops before wait_new
+  # is called at all, so nothing is compared and no row below can be graded from a baseline of 0.
+  # A NO-SIGNAL IS NOT A PASS: resn_sel writes an abstention, matrix_counts does not count it as a pass, and this
+  # branch sits ABOVE the leg rather than under a branch that already wrote a graded row.
+  R1READ="logcat-full.txt could not be read (grep exit ${R1RC}), so this run cannot tell which op=rename line is new"
+  resn_sel F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all" "$R1READ"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+R1=${R1:-0}
 txt "y"; key enter; sleep 2
 CTL_REN=$(wait_new 'op=rename result=' "${R1:-0}" 25) || CTL_REN=""
 shot f14-cross-ctl-renamed
@@ -780,8 +804,32 @@ if [ -n "$SELWHY" ]; then
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 $ADB shell input keyevent 132; sleep 6                      # F2: rename (KEYCODE_F1 is 131, F2 is 132)
-R2=$(grep -c 'op=rename result=' "$OUT/logcat-full.txt" || true)
-TB0=$(grep -c 'id=rename.tabs' "$OUT/logcat-full.txt" || true)
+R2RC=0; R2=$(grep -c 'op=rename result=' "$OUT/logcat-full.txt") || R2RC=$?
+if [ "${R2RC:-0}" -ge 2 ]; then
+  # A FAILED BASELINE READ IS NOT A ZERO. This count is what `wait_new` is handed, and a zero makes every old
+  # line look new: the leg would then report an op=rename line from an earlier run as this run's answer, which
+  # is a verdict about a screen nobody read. The read's exit is taken first and the leg stops before wait_new
+  # is called at all, so nothing is compared and no row below can be graded from a baseline of 0.
+  # A NO-SIGNAL IS NOT A PASS: resn_sel writes an abstention, matrix_counts does not count it as a pass, and this
+  # branch sits ABOVE the leg rather than under a branch that already wrote a graded row.
+  R2READ="logcat-full.txt could not be read (grep exit ${R2RC}), so this run cannot tell which op=rename line is new"
+  resn_sel F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$R2READ"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+R2=${R2:-0}
+TB0RC=0; TB0=$(grep -c 'id=rename.tabs' "$OUT/logcat-full.txt") || TB0RC=$?
+if [ "${TB0RC:-0}" -ge 2 ]; then
+  # A FAILED BASELINE READ IS NOT A ZERO. This count is what `wait_new` is handed, and a zero makes every old
+  # line look new: the leg would then report an op=rename line from an earlier run as this run's answer, which
+  # is a verdict about a screen nobody read. The read's exit is taken first and the leg stops before wait_new
+  # is called at all, so nothing is compared and no row below can be graded from a baseline of 0.
+  # A NO-SIGNAL IS NOT A PASS: resn_sel writes an abstention, matrix_counts does not count it as a pass, and this
+  # branch sits ABOVE the leg rather than under a branch that already wrote a graded row.
+  TB0READ="logcat-full.txt could not be read (grep exit ${TB0RC}), so this run cannot tell which op=rename line is new"
+  resn_sel F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$TB0READ"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+TB0=${TB0:-0}
 txt "welcome"; key enter; sleep 2
 REN=$(wait_new 'op=rename result=' "${R2:-0}" 25) || REN=""
 WORD=$(word_of "$REN")
