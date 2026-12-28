@@ -197,10 +197,16 @@ class SnippetEngineTest {
             "deploy.sh" to "shell", "run.bash" to "shell", "q.sql" to "sql", "main.go" to "go",
             "lib.rs" to "rust", "App.java" to "java", "x.c" to "c", "x.h" to "c", "x.cpp" to "c",
             "Dockerfile" to "dockerfile", "x.dockerfile" to "dockerfile",
-            "deploy.yml" to "yaml", "x.yaml" to "yaml", "Cargo.toml" to "toml", "package.json" to "json"
+            "deploy.yml" to "yaml", "x.yaml" to "yaml", "Cargo.toml" to "toml", "package.json" to "json",
+            // THE EXTENSIONS THE DELETED ALIAS CASE USED TO NAME, through the path the product takes. They were asserted
+            // against canonicalLanguage, which nothing reaches with an extension; what a user notices is the pack a file
+            // lands on, so that is what is asserted here now.
+            "x.pyw" to "python", "x.kts" to "kotlin", "x.mjs" to "javascript", "build.gradle" to "groovy", "theme.scss" to "css"
         )
         for ((file, lang) in cases) {
-            assertEquals("$file", lang, Snippets.canonicalLanguage(file))
+            // THE PRODUCT'S OWN QUESTION: languageForFile is what a file name goes through, and it is what must land
+            // on the pack. Asserting canonicalLanguage here tested a table the product never reached with an extension.
+            assertEquals("$file", lang, Snippets.languageForFile(file))
             assertTrue("$file reaches a pack", Snippets.forLanguage(Snippets.languageForFile(file)).isNotEmpty())
         }
         // A language with no pack still returns nothing rather than falling back to another language's snippets:
@@ -288,7 +294,7 @@ class SnippetEngineTest {
             "file:///home/qa/q.sql" to "sql",
             "file:///sdcard/x/main.go" to "go"
         )) {
-            assertEquals(uri, lang, Snippets.canonicalLanguage(uri))
+            assertEquals(uri, lang, Snippets.languageForFile(uri))
             assertEquals("$uri reaches the $lang pack", Snippets.forLanguage(lang), Snippets.forLanguage(Snippets.languageForFile(uri)))
         }
     }

@@ -8,8 +8,10 @@ import org.junit.Test
  *
  * languageForFile is NOT a delegation to canonicalLanguage any more: it asks the scope the editor coloured the file
  * with, because a second extension table disagreed with the first about every file recognised by NAME - a Gemfile and
- * a .bashrc were coloured and had an empty popup. canonicalLanguage still owns the bare ids its callers pass (jedi says
- * "python", tsserver says "typescript"), which is what the alias cases below are about.
+ * a .bashrc were coloured and had an empty popup. canonicalLanguage carries no alias table any more: every caller in the
+ * product hands it a name languageForScope already returned, and every one of those is canonical, so its forty extension
+ * aliases were unreachable - jedi and tsserver call languageForFile with a path too, which is what the old comment here
+ * got wrong. What it still owns is the normalising: lowercase, a leading dot stripped, the last dotted segment.
  */
 class SnippetLanguageTest {
     @Test fun aPythonFileIsPython() = assertEquals("python", Snippets.languageForFile("src/pkg/p5.py"))
@@ -38,12 +40,4 @@ class SnippetLanguageTest {
             assertEquals("notes.$ext has no grammar, so it has no pack", "", Snippets.languageForFile("notes.$ext"))
     }
 
-    @Test fun theCanonicalTableOwnsItsAliases() {
-        assertEquals("python", Snippets.canonicalLanguage("pyw"))
-        assertEquals("python", Snippets.canonicalLanguage(".py"))
-        assertEquals("kotlin", Snippets.canonicalLanguage("kts"))
-        assertEquals("javascript", Snippets.canonicalLanguage("mjs"))
-        assertEquals("javascript", Snippets.canonicalLanguage("p5.ts"))
-        assertEquals("ruby", Snippets.canonicalLanguage("rb"))
-    }
 }

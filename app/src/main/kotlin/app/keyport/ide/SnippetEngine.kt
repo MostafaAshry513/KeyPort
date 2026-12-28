@@ -819,42 +819,16 @@ object Snippets {
      * the grammar table again.
      */
     fun canonicalLanguage(lang: String): String {
-        val l = lang.lowercase().trimStart('.').substringAfterLast('.')
-        return when (l) {
-            // the extensions Syntax.kt maps to source.python, not only .py
-            "py", "python", "pyw", "pyi", "pxd", "pyx" -> "python"
-            "kt", "kts", "kotlin" -> "kotlin"
-            // .mts and .cts are TypeScript, and the TypeScript pack is the JavaScript one
-            "js", "jsx", "mjs", "cjs", "javascript", "ts", "tsx", "typescript", "mts", "cts" -> "javascript"
-            // .env is coloured by the shell grammar (Syntax.CONFIG_BY_EXT)
-            "sh", "bash", "zsh", "shell", "env" -> "shell"
-            "sql" -> "sql"
-            "go" -> "go"
-            "rs", "rust" -> "rust"
-            "java" -> "java"
-            // the whole C++ extension set takes the C pack, as it takes source.cpp
-            "c", "h", "cpp", "cc", "cxx", "hpp", "c++", "hh", "hxx", "h++", "ino" -> "c"
-            "dockerfile" -> "dockerfile"
-            "yml", "yaml" -> "yaml"
-            // .ini/.cfg/.conf/.service are coloured by the TOML grammar (Syntax.CONFIG_BY_EXT)
-            "toml", "ini", "cfg", "conf", "service" -> "toml"
-            "json", "jsonc" -> "json"
-            "rb", "ruby" -> "ruby"
-            // A .gradle AND A .groovy FILE ARE ONE LANGUAGE, as .tsx and .jsx are one pack above: two ids that each
-            // quietly had nothing is the state this line ends. .phtml is a PHP template and takes the PHP pack.
-            "groovy", "gradle", "gvy" -> "groovy"
-            "php", "phtml" -> "php"
-            // markdown has no pack (see the test that names why), but its two extensions must still name ONE language,
-            // so the absence is a decision about "markdown" rather than two ids that quietly have nothing
-            "md", "markdown" -> "markdown"
-            "html", "htm" -> "html"
-            // THE PREPROCESSORS TAKE THE CSS PACK: every row in it is valid in both - a @media block, a flexbox rule,
-            // an import - and the two languages are CSS with nesting on top. Without this line a .scss file answered
-            // "scss" and forLanguage answered an empty list, so the popup in the file most projects keep had no snippets.
-            "css", "scss", "less" -> "css"
-            "xml", "svg" -> "xml"
-            else -> l
-        }
+        // NO ALIAS TABLE, AND THAT IS THE POINT. Every caller in the product hands this function a name that
+        // languageForScope already returned, and all 22 values LANGUAGE_BY_SCOPE can return are canonical - so the
+        // forty extension aliases this used to carry ("pyw", "kts", "mjs", "cpp", "gradle", "scss", ...) were
+        // unreachable from any path the product takes, and only tests that passed a file name ever arrived here.
+        // They are deleted rather than kept and tested: a table entry nothing reaches is the same problem as a row
+        // nothing runs, and the comment that said jedi and tsserver passed bare ids was what made the dead table look
+        // alive - both of them call languageForFile with a path. What is left is the normalising this function still
+        // owes its callers: lowercase, a leading dot stripped, the last dotted segment, so a scope ("source.lua") and a
+        // name ("notes.lua") answer the same thing.
+        return lang.lowercase().trimStart('.').substringAfterLast('.')
     }
 
     fun forLanguage(lang: String): List<Snippet> = when (canonicalLanguage(lang)) {
@@ -883,7 +857,7 @@ object Snippets {
     /**
      * THE PACK FOLLOWS THE SCOPE THE EDITOR COLOURS THE FILE WITH, not a second extension table.
      *
-     * languageForFile used to hand the extension to [canonicalLanguage], which is a third table of extensions beside
+     * languageForFile used to hand the extension to [canonicalLanguage], which was a third table of extensions beside
      * Syntax's two, and the two disagreed where it mattered: a Gemfile, Rakefile, Podfile, Vagrantfile, Brewfile,
      * Guardfile, Capfile, Fastfile or Appraisals is Ruby by NAME, and `.gitconfig` and `.editorconfig` are TOML by
      * name - the editor coloured every one of them and the popup in them was empty, because "gemfile" is not an
