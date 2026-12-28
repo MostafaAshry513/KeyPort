@@ -625,6 +625,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // export: one standalone HTML file from the same parse, with what it could not carry over said out loud.
         Cmd("Markdown: Copy HTML", "") { copyMarkdownHtml() },
         Cmd("Markdown: Copy Plain Text", "") { copyMarkdownPlain() },
+        Cmd("Markdown: Copy Link Targets", "") { copyMarkdownLinkTargets() },
         Cmd("Markdown: Export HTML...", "") { exportMarkdownHtml() },
         // A CONTENTS LIST IS THE CHORE EVERY LONG README HAS: every heading copied, every anchor spelled the way the
         // preview spells it. MdToc builds it from the preview's own slug function and updates its own block.
@@ -1005,7 +1006,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "terminal.paste" to { pasteIntoTerminal() },
         "terminal.find" to { findInTerminal() }, "terminal.findPrev" to { findInTerminalPrev() },
         "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") }, "terminal.eof" to { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") }, "terminal.tab" to { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") }, "terminal.esc" to { if (term?.sendEsc() != true) say("terminal.esc", "No terminal to send Escape to") }, "terminal.up" to { terminalCursor('U') }, "terminal.down" to { terminalCursor('D') }, "terminal.left" to { terminalCursor('L') }, "terminal.right" to { terminalCursor('R') }, "terminal.home" to { terminalEdge(false) }, "terminal.end" to { terminalEdge(true) }, "terminal.clear" to { if (term?.sendClear() != true) say("terminal.clear", "No terminal to clear") }, "terminal.killWord" to { if (term?.sendKillWord() != true) say("terminal.killWord", "No terminal to delete a word in") }, "terminal.killLine" to { if (term?.sendKillLine() != true) say("terminal.killLine", "No terminal to clear the input line in") }, "terminal.killToEnd" to { if (term?.sendKillToEnd() != true) say("terminal.killToEnd", "No terminal to delete to the end of the line in") }, "terminal.yank" to { if (term?.sendYank() != true) say("terminal.yank", "No terminal to yank into") }, "terminal.scrollTop" to { if (term?.scrollToTop() != true) say("terminal.scrollTop", "No terminal to scroll") }, "terminal.scrollBottom" to { if (term?.scrollToBottom() != true) say("terminal.scrollBottom", "No terminal to scroll") }, "terminal.historySearch" to { if (term?.sendHistorySearch() != true) say("terminal.historySearch", "No terminal to search history in") },
-        "markdown.preview" to { showPreview() }, "markdown.copyPlain" to { copyMarkdownPlain() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.toggleTasks" to { toggleTasksInSelection() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold", "bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic", "italic") }, "markdown.inlineCode" to { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") }, "markdown.strikethrough" to { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") }, "markdown.heading" to { toggleMarkdownHeading() }, "markdown.list" to { toggleMarkdownList() }, "markdown.quote" to { toggleMarkdownQuote() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.linkFromClipboard" to { linkSelectionToClipboard() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.footnote" to { insertMarkdownFootnote() }, "markdown.nextHeading" to { stepMarkdownHeading(true) }, "markdown.prevHeading" to { stepMarkdownHeading(false) }, "markdown.selectSection" to { selectMarkdownSection() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.codeBlockLang" to { wrapMarkdownCodeBlockWithLanguage() }, "markdown.insertTable" to { insertMarkdownTable() }, "markdown.tableFromSelection" to { markdownTableFromSelection() },
+        "markdown.preview" to { showPreview() }, "markdown.copyPlain" to { copyMarkdownPlain() }, "markdown.copyLinks" to { copyMarkdownLinkTargets() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.toggleTasks" to { toggleTasksInSelection() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold", "bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic", "italic") }, "markdown.inlineCode" to { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") }, "markdown.strikethrough" to { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") }, "markdown.heading" to { toggleMarkdownHeading() }, "markdown.list" to { toggleMarkdownList() }, "markdown.quote" to { toggleMarkdownQuote() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.linkFromClipboard" to { linkSelectionToClipboard() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.footnote" to { insertMarkdownFootnote() }, "markdown.nextHeading" to { stepMarkdownHeading(true) }, "markdown.prevHeading" to { stepMarkdownHeading(false) }, "markdown.selectSection" to { selectMarkdownSection() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.codeBlockLang" to { wrapMarkdownCodeBlockWithLanguage() }, "markdown.insertTable" to { insertMarkdownTable() }, "markdown.tableFromSelection" to { markdownTableFromSelection() },
     ) }
 
     private fun reloadKeymap() {
@@ -7522,6 +7523,21 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (plain.isBlank()) { say("markdown.copyPlain", "Nothing but markers to copy"); return }
         setClipboard(plain)
         say("markdown.copyPlain", "Plain text copied: " + plain.length + " chars")
+    }
+
+    /**
+     * Markdown: Copy Link Targets - every link target in the note, one per line in the order they appear, on the
+     * clipboard: a note's references going into a link checker, a reading list or a message. The grammar is the one
+     * Check Links uses ([MdLinkTargets], inline links and images plus reference definitions), fenced code is skipped and
+     * duplicates are dropped. A note with no links is refused instead of putting an empty string on the clipboard.
+     */
+    private fun copyMarkdownLinkTargets() {
+        val doc = docs.getOrNull(active) ?: run { say("markdown.copyLinks", "No document open"); return }
+        if (doc.scope != "text.html.markdown") { say("markdown.copyLinks", "Copy Link Targets works on .md files"); return }
+        val targets = MdLinkTargets.targets(doc.content.toString())
+        if (targets == null) { say("markdown.copyLinks", "No links in this note"); return }
+        setClipboard(targets.joinToString("\n"))
+        say("markdown.copyLinks", "Copied " + targets.size + " link target(s)")
     }
 
     private fun copyMarkdownHtml() {
