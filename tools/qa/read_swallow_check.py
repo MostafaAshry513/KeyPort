@@ -38,6 +38,12 @@ ASSIGN = re.compile(r'(?:^|;\s*)([A-Za-z_][A-Za-z0-9_]*)=\$\((.*)$')
 # TRANSFER STAYS ANCHORED. Widening it to `(?:^|;)` with .search() cost two sites instead of adding one: a transfer
 # matched anywhere on a line picks up variables from unrelated statements and the walk follows the wrong one. The
 # semicolon fix belongs on the assignment that STARTS the read (447), not on every line the value passes through.
+# AND A USE ON THE SAME LINE AS ITS OWN ASSIGNMENT IS STILL INVISIBLE, which is the gap this file records rather than
+# closes. `X=$(... || true); res ID "f" "${X:-0}" "s"` is one statement, and the walk looks for the use on the lines
+# AFTER the assignment, so that shape reports clean - measured 2026-12-28 on a two-line fixture: the same site written
+# across two lines is found (1 new), written on one line it is not (0). Recorded and not fixed: a widened rule needs a
+# case that fails first, and dev C's 447 is not that case - its input is an in-memory variable, grep -c can only exit 0
+# or 1, and the number reaches a message string rather than a verdict.
 TRANSFER = re.compile(r'^\s*([A-Za-z_][A-Za-z0-9_]*)=.*$')
 VERDICT = re.compile(r'\b(res|resn|resn_sel|res_sel|res_ok|ck)\b')
 FUNC = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)\s*\(\)')
