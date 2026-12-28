@@ -1,0 +1,80 @@
+package app.keyport.ide
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Which languages take the scoped, keyword-aware completion path - walked over every scope the editor can open.
+ *
+ * THE DEFECT THIS HOLDS SHUT. Syntax.language wrapped SnippetLanguage only when the file's language had a snippet pack,
+ * a condition written when the pack was all SnippetLanguage published. ScopedWords and KeywordTable came later and are
+ * not packs, so a rule could exist for a language and never run: css, less, scss, groovy and php each had a scope rule
+ * and never reached it, and a .php or .groovy file kept the whole-buffer list.
+ *
+ * A rule that exists and does not run is invisible to every test that only asks "does the rule work", which is why the
+ * guard is this walk and not another case on ScopedWords: it asks the question of every scope the editor can produce,
+ * and it fails in both directions - a scope that should be wrapped and is not, and a scope that is wrapped and should
+ * not be. The second direction is what keeps the fix from being wider than the defect.
+ */
+class CompletionPathTest {
+
+    private fun reachable(): Set<String> = Syntax.scopes() + ConfigNames.scopes()
+
+    /**
+     * The scopes that never reach SnippetLanguage at all, named rather than derived, so a new language has to be
+     * classified here instead of landing in whichever bucket the condition happens to put it in.
+     */
+    private val neverWrapped = setOf(
+        "source.python",      // PythonLanguage, before this is consulted: jedi owns its publishing
+        "source.makefile",    // no pack, no rule, no table: a Makefile keeps the whole-buffer list
+        "text.html.markdown", // ditto
+    )
+
+    /**
+     * THE FOUR THAT MUST NOT CHANGE, and they are a different list from [neverWrapped] on purpose: ruby, html and xml
+     * do reach SnippetLanguage (they have snippet packs), and what must not change is their word LIST - none of them
+     * has a scope rule, so each still gets the whole buffer. Measuring the wrap instead of the list would have called
+     * this change safe for the wrong reason.
+     */
+    private val unchangedWholeBuffer = setOf(
+        "source.ruby", "text.html.basic", "text.xml", "text.html.markdown",
+    )
+
+    @Test fun everyScopeWithARuleOrATableIsWrapped() {
+        val shouldWrap = ScopedWords.rules() + KeywordTable.scopes() + "source.dockerfile" + "source.sql" +
+            "source.toml" + "source.json" + "source.json.comments" + "source.ts" + "source.tsx" + "source.js.jsx"
+        val missed = shouldWrap.filter { !CompletionPath.wraps(it) }.sorted()
+        assertEquals("scopes with a rule, a table or a pack that never reach it", emptyList<String>(), missed)
+    }
+
+    @Test fun everyScopeTheEditorCanOpenIsClassified() {
+        assertEquals("the scopes that never reach SnippetLanguage", neverWrapped, reachable().filter { !CompletionPath.wraps(it) }.toSet())
+    }
+
+    /** The constraint the change was made under, measured on the list rather than on the wrap. */
+    @Test fun theFourThatMustNotChangeStillKeepTheWholeBuffer() {
+        val text = "class A {\n    int field;\n    void one() {\n        int alpha = 0;\n    }\n}"
+        for (scope in unchangedWholeBuffer) {
+            assertFalse("$scope must have no scope rule", ScopedWords.handles(scope))
+            assertEquals("$scope must keep every word in the buffer",
+                ScopedWords.words(text).distinct(), ScopedWords.inScope(text, 3, 8, scope))
+        }
+    }
+
+    @Test fun aRuleForAScopeNoFileCanOpenIsDead() {
+        val dead = (ScopedWords.rules() + KeywordTable.scopes()).filter { it !in reachable() }.sorted()
+        assertEquals("rules and tables for scopes the editor cannot produce", emptyList<String>(), dead)
+    }
+
+    @Test fun pythonIsItsOwnPathAndNullIsNoPath() {
+        assertFalse(CompletionPath.wraps("source.python"))
+        assertFalse(CompletionPath.wraps(null))
+        assertTrue(CompletionPath.wraps("source.php"))
+        assertTrue(CompletionPath.wraps("source.groovy"))
+        assertTrue(CompletionPath.wraps("source.css.scss"))
+        assertTrue(CompletionPath.wraps("source.css"))
+        assertTrue(CompletionPath.wraps("source.css.less"))
+    }
+}
