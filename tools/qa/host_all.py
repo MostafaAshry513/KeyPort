@@ -594,7 +594,7 @@ CHECKS = [
     # cuts are recorded in tools/qa/arm_preamble_baseline.txt so it gates on a NEW one instead of reding on day one.
     ('arm preamble check', [PY, 'tools/qa/arm_preamble_check.py'], {}),
     ('arm preamble check self-test', [PY, 'tools/qa/arm_preamble_check.py', '--self-test'], {}),
-    ('lib closure check', [PY, 'tools/qa/lib_closure_check.py'], {}),
+    ('lib closure check', [PY, 'tools/qa/lib_closure_check.py', '--unresolved-ceiling', 'tools/qa/lib_closure_unresolved.txt'], {}),
     ('lib closure check self-test', [PY, 'tools/qa/lib_closure_check.py', '--self-test'], {}),
     # A WORKFLOW FILE THAT DOES NOT PARSE TAKES THE WHOLE RUN WITH IT, SILENTLY. On 2026-12-20 every run of
     # qa-control-builds.yml came back with zero jobs on four branches: one duplicated step at the end of `prepare` had

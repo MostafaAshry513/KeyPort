@@ -308,6 +308,31 @@ def sources_of(path):
     return out
 
 
+UNRESOLVED = []  # (driver, name, line) for a source line whose target this reader cannot resolve
+
+
+def unresolved_sources(path):
+    """The source lines whose target is not a file in the tree, so this driver's closure cannot be computed.
+
+    A SELF-TEST THAT WRITES A DRIVER INTO A TEMP DIR AND SOURCES IT IS THE NORMAL SHAPE HERE, not a defect: `. "$TMP/nb.sh"`
+    is how landscape_tabstrip_selftest.sh drives the very nb() the row drives, and row_window_selftest.sh does the same with
+    a copy of its reader. The name in that line is not a file this check can read, so the honest answer is that the closure
+    is unknown - not that the driver sources lib/<its own name>, which is what this check used to say: it resolved nothing,
+    fell back to lib/<driver>, found nb() missing from that invented lib's closure, and printed a finding about a file that
+    does not exist. A finding invented on a clean tree is worse than an abstention that says its name, because it turns the
+    gate red for a tree that is fine and teaches the reader to ignore the gate.
+    """
+    libs = lib_files()
+    out = []
+    for line in read(path).splitlines():
+        if not SRC_LINE.match(line):
+            continue
+        m = LIB_REF.search(COMMENT_TAIL.sub('', line))
+        if m and m.group(1) not in libs:
+            out.append((m.group(1), line.strip()))
+    return out
+
+
 def lib_path(name):
     # A SOURCE LINE CAN NAME A SCRIPT THAT IS NOT AN INCLUDE. gitcmd_selftest.sh sources gitcmd_rows.sh - a driver in the
     # same directory - to run that driver's own row bodies as its test subjects, and pty_vline_selftest.sh sources
@@ -357,6 +382,13 @@ def findings():
         if not f.endswith('.sh') or f.endswith('.inc.sh'):
             continue  # a top-level include is judged in the closure of the drivers that source it, never on its own
         driver = os.path.join(ROOT, f)
+        unres = unresolved_sources(driver)
+        if unres:
+            # NAMED, NOT SILENT, AND NOT INVENTED: the driver's closure is unknown because a source line names a file this
+            # reader cannot resolve, so nothing is claimed about it. main() counts these against a ceiling.
+            for name, line in unres:
+                UNRESOLVED.append((f, name, line))
+            continue
         names, libs = closure_of(driver)
         own = definitions(driver)
         if dynamic_sources(driver) or any(dynamic_sources(lp) for lp in libs):
@@ -394,9 +426,13 @@ def self_test():
     open(os.path.join(d, 'lib', 'x.inc.sh'), 'w').write('use() { helper_a; }\n')
     open(os.path.join(d, 'a.sh'), 'w').write('. "$(dirname "$0")/lib/x.inc.sh"\nhelper_a() { :; }\n')
     open(os.path.join(d, 'b.sh'), 'w').write('. "$(dirname "$0")/lib/x.inc.sh"\n')
+    # A SOURCE LINE BUILT AT RUNTIME IS NAMED AND CAPPED, NOT INVENTED INTO lib/<driver>. A driver that sources "$TMP/x.sh"
+    # makes its closure unknowable; the check must say so once, and must not also report the helper that file defines.
+    open(os.path.join(d, 'dyn.sh'), 'w').write('. "$TMP/generated.sh"\ncaller; helper_a\n')
     global ROOT
     was, ROOT = ROOT, d
     try:
+        del UNRESOLVED[:]
         got = findings()
     finally:
         ROOT = was
@@ -607,6 +643,8 @@ def self_test():
         marked = defaulted_reads(got5)
     finally:
         ROOT = was
+    case('a source line built at runtime is named as unresolved, and its helper is not reported as missing',
+         [u for u in UNRESOLVED if u[0] == 'dyn.sh'] != [] and not [g for g in got if g[0] == 'dyn.sh'])
     case('a call that does not resolve and whose answer is read with a default is marked',
          marked.get(('j.sh', 'j.sh', 'texts')) == 'RTXT')
     case('the same call read without a default is not marked',
@@ -696,6 +734,7 @@ def baseline_problem(base, declared):
 def main(argv):
     if '--self-test' in argv:
         return self_test()
+    ceil = argv[argv.index('--unresolved-ceiling') + 1] if '--unresolved-ceiling' in argv else None
     got = findings()
     if '--write-baseline' in argv:
         with open(BASELINE, 'w', encoding='utf-8') as fh:
@@ -720,8 +759,15 @@ def main(argv):
     # the header is the number of real findings.
     stale = [g for g in base if g not in set(got)]
     for driver, lib, helper in new:
-        print("lib closure: NEW - %s sources lib/%s, which calls %s(), and %s() is defined nowhere in that driver's closure"
-              % (driver, lib, helper, helper))
+        # A DRIVER'S OWN CALL HAS NO LIB TO NAME. When the call is made in the driver body, `lib` is the driver itself, and
+        # the old text said "sources lib/r03_tab_rows.sh" - a file that does not exist, which is the same invented path this
+        # check was fixed for above. The two cases say what they are.
+        if lib == driver:
+            print("lib closure: NEW - %s calls %s() in its own body, and %s() is defined in no lib that driver sources"
+                  % (driver, helper, helper))
+        else:
+            print("lib closure: NEW - %s sources lib/%s, which calls %s(), and %s() is defined nowhere in that driver's closure"
+                  % (driver, lib, helper, helper))
     for driver, lib, helper in stale:
         print('lib closure: STALE - %s / %s / %s is in the baseline and is not a finding any more; remove the line'
               % (driver, lib, helper))
@@ -731,7 +777,41 @@ def main(argv):
                   " row as a number it can pass on" % (helper, marked[(driver, lib, helper)]))
     print('lib closure: %d finding(s), %d new, %d stale, baseline accepts %d, %d of them read their answer with a default'
           % (len(got), len(new), len(stale), len(base), len(marked)))
-    return 1 if new or stale else 0
+    rc = 1 if new or stale else 0
+    # A CLOSURE THIS CHECK CANNOT RESOLVE IS COUNTED, NAMED AND CAPPED. Silence would be a check that has stopped checking,
+    # and an invented finding is worse; a number with a ceiling is neither. `--unresolved-ceiling` carries one line per
+    # accepted case with its reason, and the same asymmetry as every other ratchet here: a case that is not listed reds, and
+    # a listed case the tree has outgrown reds too, so the file only ever shrinks.
+    resolved = len([f for f in sorted(os.listdir(ROOT)) if f.endswith('.sh') and not f.endswith('.inc.sh')]) - len({u[0] for u in UNRESOLVED})
+    print('lib closure: %d closures resolved . %d unresolved (named)' % (resolved, len(UNRESOLVED)))
+    for driver, name, line in UNRESOLVED:
+        print('lib closure: UNRESOLVED - %s sources a path this reader cannot resolve (%s), so its closure is unknown: %s'
+              % (driver, name, line[:120]))
+    if ceil is not None:
+        want = {}
+        for line in open(ceil):
+            line = line.strip()
+            if not line or line.startswith('#'):
+                continue
+            if line.startswith('ceiling='):
+                declared = int(line.split('=', 1)[1].split()[0])
+                continue
+            parts = line.split('|', 2)
+            if len(parts) == 3:
+                want[(parts[0].strip(), parts[1].strip())] = parts[2].strip()
+        have = {(d, n): l for d, n, l in UNRESOLVED}
+        for key, reason in sorted(want.items()):
+            if key not in have:
+                print('lib closure: STALE - %s / %s is listed as unresolved and is not any more; remove the line' % key)
+                rc = 1
+        for key in sorted(have):
+            if key not in want:
+                print('lib closure: RED - %s / %s is unresolved and carries no line in %s' % (key[0], key[1], ceil))
+                rc = 1
+        if len(have) != declared:
+            print('lib closure: RED - %s declares ceiling=%d and the tree holds %d' % (ceil, declared, len(have)))
+            rc = 1
+    return rc
     for driver, lib, helper in got:
         print("lib closure: %s sources lib/%s, which calls %s(), and %s() is defined nowhere in that driver's closure"
               % (driver, lib, helper, helper))
