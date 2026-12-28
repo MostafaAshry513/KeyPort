@@ -60,7 +60,7 @@ print(m.group(2) if m else 'NOFILE')
 PYF
 }
 . "$(dirname "${BASH_SOURCE[0]}")/lib/editor_point.inc.sh"   # the editor tap point, read from the dump instead of 400 700
-. "$(dirname "${BASH_SOURCE[0]}")/download_fixture.inc.sh"   # fixture_push(): the /sdcard/Download fixture this script plants is removed on every exit path
+. "$(dirname "${BASH_SOURCE[0]}")/lib/download_fixture.inc.sh"   # fixture_push(): the /sdcard/Download fixture this script plants is removed on every exit path
 # THE TAP AFTER THE OPEN IS DERIVED, NOT 400 700. 400 700 is a point in a 1080x2400 screen: on another geometry it misses
 # the editor, no keyboard appears, and the row reports a status line the app never had a chance to draw. The point is now
 # the middle of the app's own CodeEditor node from a dump taken at that moment, and a dump without one taps nothing and

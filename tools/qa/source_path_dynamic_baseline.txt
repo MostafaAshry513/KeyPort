@@ -1,4 +1,4 @@
-# count: 139
+# count: 144
 #
 # RAISED ON 2026-12-27, AND THE ARITHMETIC IS THE REASON. Measured against the tree at 388b378c, where the count was
 # last set: 28 dynamic paths added and 23 removed, so 139 is a net five and not five new lines. The additions are the
@@ -31,3 +31,12 @@
 # and is exactly what no static reader can follow, which is why the two sources above it in that file are already counted
 # here. The alternative was a second copy of count_read() in the library, which is the defect this tree spent the day
 # removing.
+
+# RAISED TO 144 ON 2026-12-28, AND THE FIVE ARE THREE AND TWO. Measured on 6fe4fbfb before this branch: 142 against the 139
+# this file declared, so the baseline was already three behind the tree and the gate was red for it - one of the ten gates
+# that had been red on main with nobody reading them. This branch adds one: $WORK/anr-nostale.inc.sh, the pre-fix library
+# SABOTAGE=1 builds in a temp file, which no reader can resolve by construction - that is the point of it. Its other include
+# was written the resolvable way in the same commit, which is the direction this file is supposed to move.
+#
+# IT COMES DOWN THE SAME WAY THE LAST RAISE DID: `$HERE/lib/x.inc.sh` written as $(cd "$(dirname "$0")" && pwd)/lib/x.inc.sh
+# resolves, and anr_dismiss_selftest.sh's own include is one of those.

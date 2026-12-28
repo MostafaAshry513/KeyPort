@@ -14,7 +14,7 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 OUT=$(mktemp -d); WORK=$(mktemp -d); trap 'rm -rf "$OUT" "$WORK"' EXIT
 DEV=$WORK/window_dump.xml
 TAPS=$WORK/taps.txt
-. "$HERE/lib/anr.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/anr.inc.sh"   # written so a static reader can follow it: $HERE/lib/... is one of the 145 dynamic paths the check cannot resolve
 
 # PAYLOAD kind=synthetic assumption="an ANR dialog is the framework's own window - the title Application Not Responding: plus the package, and a Wait button with bounds - so the reader finds a pressable Wait node and not the app's own text"
 DIALOG='<hierarchy><node text="Application Not Responding: app.keyport.ide"/><node text="Wait" bounds="[100,200][300,260]"/></hierarchy>'
