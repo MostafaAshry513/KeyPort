@@ -637,6 +637,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Markdown: Link Selection to Clipboard URL", "") { linkSelectionToClipboard() },
         Cmd("Markdown: Insert Image...", "") { insertMarkdownImage() },
         Cmd("Markdown: Insert Footnote...", "") { insertMarkdownFootnote() },
+        Cmd("Markdown: Next Heading", "") { stepMarkdownHeading(true) },
+        Cmd("Markdown: Previous Heading", "") { stepMarkdownHeading(false) },
         Cmd("Markdown: Continue Task List", "") { continueTaskList() },
         Cmd("Markdown: Make Task Item", "") { makeMarkdownTask() },
         Cmd("Markdown: Wrap in Code Block", "") { wrapMarkdownCodeBlock() },
@@ -991,7 +993,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "terminal.paste" to { pasteIntoTerminal() },
         "terminal.find" to { findInTerminal() }, "terminal.findPrev" to { findInTerminalPrev() },
         "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") }, "terminal.eof" to { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") }, "terminal.tab" to { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") }, "terminal.esc" to { if (term?.sendEsc() != true) say("terminal.esc", "No terminal to send Escape to") }, "terminal.up" to { terminalCursor('U') }, "terminal.down" to { terminalCursor('D') }, "terminal.left" to { terminalCursor('L') }, "terminal.right" to { terminalCursor('R') }, "terminal.home" to { terminalEdge(false) }, "terminal.end" to { terminalEdge(true) }, "terminal.clear" to { if (term?.sendClear() != true) say("terminal.clear", "No terminal to clear") }, "terminal.killWord" to { if (term?.sendKillWord() != true) say("terminal.killWord", "No terminal to delete a word in") }, "terminal.killLine" to { if (term?.sendKillLine() != true) say("terminal.killLine", "No terminal to clear the input line in") }, "terminal.killToEnd" to { if (term?.sendKillToEnd() != true) say("terminal.killToEnd", "No terminal to delete to the end of the line in") }, "terminal.yank" to { if (term?.sendYank() != true) say("terminal.yank", "No terminal to yank into") }, "terminal.historySearch" to { if (term?.sendHistorySearch() != true) say("terminal.historySearch", "No terminal to search history in") },
-        "markdown.preview" to { showPreview() }, "markdown.copyPlain" to { copyMarkdownPlain() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.toggleTasks" to { toggleTasksInSelection() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold", "bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic", "italic") }, "markdown.inlineCode" to { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") }, "markdown.strikethrough" to { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") }, "markdown.heading" to { toggleMarkdownHeading() }, "markdown.list" to { toggleMarkdownList() }, "markdown.quote" to { toggleMarkdownQuote() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.linkFromClipboard" to { linkSelectionToClipboard() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.footnote" to { insertMarkdownFootnote() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.codeBlockLang" to { wrapMarkdownCodeBlockWithLanguage() }, "markdown.insertTable" to { insertMarkdownTable() }, "markdown.tableFromSelection" to { markdownTableFromSelection() },
+        "markdown.preview" to { showPreview() }, "markdown.copyPlain" to { copyMarkdownPlain() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.toggleTasks" to { toggleTasksInSelection() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold", "bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic", "italic") }, "markdown.inlineCode" to { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") }, "markdown.strikethrough" to { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") }, "markdown.heading" to { toggleMarkdownHeading() }, "markdown.list" to { toggleMarkdownList() }, "markdown.quote" to { toggleMarkdownQuote() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.linkFromClipboard" to { linkSelectionToClipboard() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.footnote" to { insertMarkdownFootnote() }, "markdown.nextHeading" to { stepMarkdownHeading(true) }, "markdown.prevHeading" to { stepMarkdownHeading(false) }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.codeBlockLang" to { wrapMarkdownCodeBlockWithLanguage() }, "markdown.insertTable" to { insertMarkdownTable() }, "markdown.tableFromSelection" to { markdownTableFromSelection() },
     ) }
 
     private fun reloadKeymap() {
@@ -7928,6 +7930,23 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.setSelectionRegion(p.line, p.column, p.line, p.column)
         doc.dirty = true
         say("markdown.codeBlock", if (had) "Wrapped selection in a code fence" else "Inserted a code fence")
+    }
+
+    /**
+     * Markdown: Next / Previous Heading - jump the caret to the next or previous ATX heading line, through
+     * [MdHeadingNav.step] (fenced code skipped, no wrapping). Scrolling a long note to find the next section on a phone
+     * is a fling and a squint; the headings are already in the file. The caret goes to the heading's own line, the line
+     * is scrolled into view and the heading's text is reported; the first/last heading has no neighbour and says so.
+     */
+    private fun stepMarkdownHeading(forward: Boolean) {
+        val id = if (forward) "markdown.nextHeading" else "markdown.prevHeading"
+        val ed = editor ?: run { say(id, "No editor to search"); return }
+        val line = ed.cursor.leftLine
+        val target = MdHeadingNav.step(ed.text.toString(), line, forward)
+        if (target == null) { say(id, if (forward) "No heading below this one" else "No heading above this one"); return }
+        ed.setSelectionRegion(target, 0, target, ed.text.getColumnCount(target))
+        ed.ensureSelectionVisible()
+        say(id, ed.text.getLineString(target).trim().removePrefix("#").trim().ifEmpty { "Heading " + (target + 1) })
     }
 
     /**
