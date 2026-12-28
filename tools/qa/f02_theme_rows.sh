@@ -137,8 +137,11 @@ fi
 # F17-THEME, MOVED HERE FROM run_f01_f22.sh. The claim and the verdict are the row's own, unchanged: the editor band's
 # dominant colour before and after one Ctrl+Alt+T. It lives here because this script presses that chord and samples that
 # band already, and because the script it came from has no row filter, so every arm of the row's control paid a full run
-# there. The frames it reads are this script's own; the whole-frame hash pair the old home printed with it was that
-# script's helper, not part of the claim, and is not re-added here.
+# there. The frames it reads are this script's own.
+# NO HASH PAIR HERE, ON PURPOSE: the old home printed a whole-frame sha() either side of the chord beside the band
+# colours, and that helper is that script's. Re-adding it here would be new code inside a carve, so this row carries
+# the two colours and the two frames and nothing else - not a reading that was dropped, a reading this script never
+# takes.
 TB=$(python3 tools/qa/band_colors.py "$OUT/f02-cycle0.png" --dominant 0 600 1080 800 2>/dev/null | tail -1)
 TA=$(python3 tools/qa/band_colors.py "$OUT/f02-cycle1.png" --dominant 0 600 1080 800 2>/dev/null | tail -1)
 if [ -z "$TB" ] || [ -z "$TA" ]; then
