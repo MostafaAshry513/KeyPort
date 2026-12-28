@@ -260,13 +260,17 @@ PYX
 # The palette opens from any focus (v8's logcat: focus=PALETTE, then TERMINAL), and "File: New File" is the same
 # newDoc() that Ctrl+N runs (MainActivity.kt:293), so bootstrap the tab through the palette instead of a chord that
 # the focused surface can eat.
-rfile() { palcmd "File: New File"; sleep 2
+# THE FOCUS ROW BELONGS TO THE ARM THAT NEEDED IT, NOT TO THE FILE IT OPENED. Six arms open a remote file through this
+# function - four over c.ts, two over main.go - and keying the id on the file name wrote ONE id four times and ONE id twice,
+# so a focus failure in the rename arm was indistinguishable from the same failure in the outline arm and the second reading
+# overwrote the first. The arm is passed in and the id names it; the file is still what the message says was opened.
+rfile() { local rf="${2:-$1}"; palcmd "File: New File"; sleep 2
   if ! ensure_editor_focus; then
-    res "RFILE-FOCUS-$1" "editor focus before the gated Ctrl+Shift+R for $1" 0 "focus=$FOCUS_SEEN from the app's dpad-key line; the chord would have been swallowed"
-    echo "r12: no editor focus before Ctrl+Shift+R for $1 (focus=$FOCUS_SEEN) - stopping the arm instead of blaming the feature" >&2
+    res "RFILE-FOCUS-$rf" "editor focus before the gated Ctrl+Shift+R for $1 ($rf arm)" 0 "focus=$FOCUS_SEEN from the app's dpad-key line; the chord would have been swallowed"
+    echo "r12: no editor focus before Ctrl+Shift+R for $1 ($rf arm, focus=$FOCUS_SEEN) - stopping the arm instead of blaming the feature" >&2
     exit 2
   fi
-  res "RFILE-FOCUS-$1" "editor focus before the gated Ctrl+Shift+R for $1" 1 "focus=$FOCUS_SEEN from the app's dpad-key line"
+  res "RFILE-FOCUS-$rf" "editor focus before the gated Ctrl+Shift+R for $1 ($rf arm)" 1 "focus=$FOCUS_SEEN from the app's dpad-key line"
   cshift r; sleep 4; txt "$1"; sleep 1; key down; key enter; sleep 8
   close_tab_except "$1"
   return 0; }
@@ -328,7 +332,7 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   # row must move the caret to that symbol's line. c.ts declares o on line 3, twice on 4, p on 6; the first row is
   # a line-3 symbol whichever of o/alpha/beta tsserver lists first. =====
   if want R12-OUTLINE; then
-    fresh; rfile c.ts; tapup; goto 6; sleep 1; LB0=$(stlnr r12-ol0)
+    fresh; rfile c.ts OUTLINE; tapup; goto 6; sleep 1; LB0=$(stlnr r12-ol0)
     alt o; sleep 5; shot r12-outline
     adb shell input keyevent 66; sleep 2; shot r12-outline-jumped; LJ=$(stlnr r12-olj)
     res R12-OUTLINE "remote c.ts, caret parked at Ln $LB0 -> Alt+O lists the server's document symbols (r12-outline.png: the palette rows are the only text evidence) -> Enter on the selected row jumps the editor to that symbol (status '$LJ', expect Ln 3)" $([ "$LB0" = 6 ] && [ "$LJ" = 3 ] && echo 1 || echo 0) "see r12-outline.png r12-outline-jumped.png"
@@ -337,7 +341,7 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   # ===== R12-RENAME: F2 on twice(3) in c.ts, a symbol used only in that file (cross-file rename is refused by
   # design: 'Rename also touches ...; not applied'), then Save: the server file must hold the new name. =====
   if want R12-RENAME; then
-    fresh; rfile c.ts; tapup; goto 5; sleep 1
+    fresh; rfile c.ts RENAME; tapup; goto 5; sleep 1
     adb shell input keyevent 132; sleep 2; txt "sum2"; key enter; sleep 3
     RN=$(toastpoll r12-ren 'Renamed \(|Rename not|Rename also touches|Failed: '); RM=$(msgof r12-ren 'Renamed \(|Rename not|Rename also touches|Failed: '); shot r12-rename
     DR=$(tabdirty r12-tabd c.ts)                     # expect >=1: the rename changed the buffer
@@ -384,7 +388,7 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   fi
   # ===== R12-DEF: F12 on mul(2, 3) in c.ts opens the OTHER server file b.ts at the definition =====
   if want R12-DEF; then
-    fresh; rfile c.ts; tapup; goto 2; sleep 1; adb shell input keyevent 142; sleep 8; shot r12-def      # F12 = keycode 142 (141 is F11)
+    fresh; rfile c.ts DEF; tapup; goto 2; sleep 1; adb shell input keyevent 142; sleep 8; shot r12-def      # F12 = keycode 142 (141 is F11)
     texts r12-def >/dev/null; DT=$(tabtitle r12-def); DL=$(stlnr r12-defl)
     DH=$(grep -cE 'text="(● )?b\.ts"' "$OUT/r12-def.xml")
     res R12-DEF "F12 on mul(2, 3) in c.ts opens b.ts (tabs: '$DT', b.ts tab=$DH) at the definition (status line '$DL', expect 1)" $([ "$DH" -ge 1 ] && [ "$DL" = 1 ] && echo 1 || echo 0) "see r12-def.png"
@@ -425,7 +429,7 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   # ===== R12-COMP: member completion for a typed object comes from the server (the same probe accept_rows uses:
   # an Enter that commits keeps the line and moves the column; an Enter that inserts a newline is Ln+1, Col 1) =====
   if want R12-COMP; then
-    fresh; rfile c.ts; tapup
+    fresh; rfile c.ts COMP; tapup
     # Prime the server: one throwaway o. on the last (empty) line, wait 5s for a cold tsserver, then delete it.
     adb shell input keycombination $CTRL 123; sleep 1; key enter; key o; adb shell input keyevent 56; sleep 5
     adb shell input keyevent 67; sleep 0.4; adb shell input keyevent 67; sleep 1
@@ -441,7 +445,7 @@ fi
 if [ "$SSHOK" = 0 ] && [ -n "$GOBIN" ]; then
   # R12-GO-DIAG: gopls starts over SSH, didOpen syncs, the deliberate type error lands in Problems.
   if want R12-GO-DIAG; then
-    fresh; rfile main.go; tapup
+    fresh; rfile main.go GO-DIAG; tapup
     GOT=""; for i in $(seq 1 12); do cshift m; sleep 2; texts r12-go >/dev/null
       if grep -qi 'cannot use' "$OUT/r12-go.xml"; then GOT=1; break; fi
       adb shell input keyevent 111; sleep 6; done
@@ -451,7 +455,7 @@ if [ "$SSHOK" = 0 ] && [ -n "$GOBIN" ]; then
   fi
   # R12-GO-DEF: F12 on add(1, 2) in main.go opens util.go at the definition (cross-file, same package).
   if want R12-GO-DEF; then
-    fresh; rfile main.go; tapup; goto 5; rights 10
+    fresh; rfile main.go GO-DEF; tapup; goto 5; rights 10
     adb shell input keyevent 142; sleep 10; shot r12-go-def      # F12 = 142
     texts r12-god >/dev/null; GT=$(tabtitle r12-god); GL=$(stlnr r12-godl)
     GH=$(grep -cE 'text="(● )?util\.go"' "$OUT/r12-god.xml")
