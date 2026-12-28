@@ -8,32 +8,79 @@ package app.keyport.ide
  * A language with no line prefix now falls back to its block delimiters, and a second press takes them out again.
  */
 object CommentSyntax {
-    /** The prefix that comments one line, or null when the language has none. */
-    fun linePrefix(scope: String?): String? = when (scope) {
-        "source.python", "source.shell", "source.yaml", "source.toml", "source.dockerfile", "source.ruby",
-        "source.ignore", "source.makefile" -> "# "
-        "source.kotlin", "source.java", "source.js", "source.c", "source.cpp", "source.go", "source.rust", "source.ts",
-        "source.tsx", "source.js.jsx", "source.groovy", "source.php" -> "// "
+    /**
+     * One language's comment: the prefix that comments one line, the delimiters that comment a block, or null in the
+     * field the language does not have. A language with neither is a language that has no comment, and it says so by
+     * being absent from the table rather than by being listed with two nulls.
+     */
+    private class Kind(val line: String?, val block: Pair<String, String>?)
+
+    /**
+     * THE TABLE IS ONE TABLE, AND THAT IS THE POINT.
+     *
+     * It was two `when`s - one for line prefixes, one for block delimiters - and two `when`s cannot be walked: a
+     * language could sit in one and not the other, and nothing could ask the table which languages it knew. The
+     * scopes the editor can open live in three other places (Syntax.extToScope, Syntax.CONFIG_BY_EXT and
+     * ConfigNames.BY_NAME), so the two tables and the scopes drifted apart in silence: a grammar added without a
+     * comment entry made Ctrl+/ answer "No comment syntax is known" in a language the app colours, and no test failed.
+     * With one enumerable table, CommentSyntaxCoverageTest walks both directions and a new grammar cannot land without
+     * either an entry or a line in its no-comment list with a reason.
+     */
+    private val TABLE: Map<String, Kind> = mapOf(
+        "source.python" to Kind("# ", null),
+        "source.shell" to Kind("# ", null),
+        "source.yaml" to Kind("# ", null),
+        "source.toml" to Kind("# ", null),
+        "source.dockerfile" to Kind("# ", null),
+        "source.ruby" to Kind("# ", null),
+        "source.ignore" to Kind("# ", null),
+        "source.makefile" to Kind("# ", null),
+        "source.kotlin" to Kind("// ", "/*" to "*/"),
+        "source.java" to Kind("// ", "/*" to "*/"),
+        "source.js" to Kind("// ", "/*" to "*/"),
+        "source.js.jsx" to Kind("// ", "/*" to "*/"),
+        "source.ts" to Kind("// ", "/*" to "*/"),
+        "source.tsx" to Kind("// ", "/*" to "*/"),
+        "source.c" to Kind("// ", "/*" to "*/"),
+        "source.cpp" to Kind("// ", "/*" to "*/"),
+        "source.go" to Kind("// ", "/*" to "*/"),
+        "source.rust" to Kind("// ", "/*" to "*/"),
+        "source.groovy" to Kind("// ", "/*" to "*/"),
+        "source.php" to Kind("// ", "/*" to "*/"),
         // SCSS AND LESS TAKE `//` AS WELL AS `/* */`, and plain CSS does not: a preprocessor's line comment is part of
         // the language, so the chord inserts the one the file already uses elsewhere.
-        "source.css.scss", "source.css.less" -> "// "
-        "source.sql", "source.lua" -> "-- "
-        "source.json.comments" -> "// "
-        else -> null
-    }
+        "source.css.scss" to Kind("// ", "/*" to "*/"),
+        "source.css.less" to Kind("// ", "/*" to "*/"),
+        // CSS HAS NO LINE COMMENT. It is in the table for its block delimiters, which is what makes Ctrl+/ work in a
+        // .css file at all - the complaint this object was written for.
+        "source.css" to Kind(null, "/*" to "*/"),
+        "source.json.comments" to Kind("// ", "/*" to "*/"),
+        "source.sql" to Kind("-- ", "/*" to "*/"),
+        // LUA IS NOT REACHABLE FROM THIS TREE: it answers "-- " here, and Syntax.kt:69 says why no Lua extension maps
+        // to it - no Lua grammar ships, and mapping .lua to a scope with no grammar would colour it as plain text. It
+        // stays in the table for the day one does, and the coverage test names it as the table's one unreachable scope
+        // rather than letting a dead entry look like a live one.
+        "source.lua" to Kind("-- ", null),
+        "text.html.basic" to Kind(null, "<!--" to "-->"),
+        "text.xml" to Kind(null, "<!--" to "-->"),
+        "text.html.markdown" to Kind(null, "<!--" to "-->"),
+    )
+
+    /** The prefix that comments one line, or null when the language has none. */
+    fun linePrefix(scope: String?): String? = if (scope == null) null else TABLE[scope]?.line
 
     /**
      * The delimiters that comment a block. This is the whole table for the dedicated block-comment command, and the
      * fallback for Ctrl+/ in the languages that have no line prefix. The C family, SQL and CSS share `/* */`; HTML,
      * XML and Markdown share `<!-- -->`.
      */
-    fun block(scope: String?): Pair<String, String>? = when (scope) {
-        "text.html.basic", "text.xml", "text.html.markdown" -> "<!--" to "-->"
-        "source.css", "source.css.scss", "source.css.less", "source.json.comments", "source.sql",
-        "source.kotlin", "source.java", "source.js", "source.js.jsx", "source.ts", "source.tsx",
-        "source.c", "source.cpp", "source.go", "source.rust", "source.groovy", "source.php" -> "/*" to "*/"
-        else -> null
-    }
+    fun block(scope: String?): Pair<String, String>? = if (scope == null) null else TABLE[scope]?.block
+
+    /**
+     * Every scope this table answers for, so a test can walk the table against the scopes the editor can open. The
+     * answer is the table's own keys, never a second list: a second list is what the two `when`s effectively were.
+     */
+    fun knownScopes(): Set<String> = TABLE.keys
 
     // THERE IS NO canComment() HERE ANY MORE. It answered "can the chord do something in this language" by asking
     // linePrefix and then block - which is the decision EditOps.toggleComment already makes, in that order, on the way
