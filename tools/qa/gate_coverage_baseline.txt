@@ -1,0 +1,18 @@
+# Checkers in tools/qa that no subject in host_all.py runs, as of the tree that wrote this file. A checker nobody gates
+# produces no verdict and reads as one that is there, which is worse than a missing check: unassigned_reads_check.py was in
+# the tree, returned 1 on this stack, and was in no gate list until gate_coverage_check counted it.
+#
+# The count may only fall; a new checker reds until a subject names it.
+# Measured with: python3 tools/qa/gate_coverage_check.py --baseline tools/qa/gate_coverage_baseline.txt
+#
+# THE FOUR ARE NOT ONE KIND OF DEBT, and the difference is the point:
+#   apk_check.py       takes an APK path as argv[1]. Its subject is the built artifact, so its home is a job that has one -
+#                      not the host gate, which never downloads an APK.
+#   layout_check.py    takes a file path as argv[1] for the same reason: it judges a document the run produced.
+#   env_reads_check.py runs on the host and returns 1 on this tree: 24 workflows read, 4 defects. It is ungated because it
+#                      is red, not because it is unreachable - wiring it now reds the push, and the four are the work.
+#   palcmd_check.py    runs on the host and returns 1: symbol_rows.sh types three palette queries whose commands the app does
+#                      not have ("Go: Next Symbol", "Go: Previous Symbol", "Go: Copy the Outline"). That is a ROW defect and
+#                      not a wiring gap - declaring a target for a command that does not exist would make the check pass and
+#                      the rows measure nothing.
+ungated=4 measured_on=2026-12-28
