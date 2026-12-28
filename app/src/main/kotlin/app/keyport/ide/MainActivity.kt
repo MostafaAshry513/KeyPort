@@ -991,6 +991,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Reverse the Order of the Selected Words", "") { reverseSelectedWords() },
         Cmd("Edit: Trim the Selection's Edges", "") { trimSelectionEdges() },
         Cmd("Edit: Number the Selected Lines From...", "") { numberSelectedLinesFrom() },
+        Cmd("Markdown: Convert Selection to a List", "") { markdownListFromSelection() },
         Cmd("Edit: Strip ANSI Escape Codes", "") { editOp { val n = EditOps.stripAnsi(it); toast(if (n == 0) "No ANSI escape codes" else "Removed $n ANSI escape code(s)") } },
         Cmd("Edit: Format JSON", "") { editOp { if (EditOps.formatJson(it)) toast("Formatted JSON") else say("edit.formatJson", "Invalid JSON") } },
         Cmd("Edit: Wrap the Selected Lines as a JSON Array", "") { linesAsJsonArray() },
@@ -1064,7 +1065,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.joinLines" to { editOp { EditOps.joinLines(it) } }, "edit.splitLines" to { splitSelectionIntoLines() }, "edit.joinWith" to { joinLinesWithSeparator() }, "edit.joinQuoted" to { joinLinesAsQuotedList() }, "edit.flatten" to { flattenSelection() }, "edit.dedentCommon" to { removeCommonIndent() }, "edit.wrapQuotes" to { wrapSelectionInQuotes() }, "edit.numberLines" to { numberSelectedLines() },
         "edit.sortWords" to { sortSelectedWords() }, "edit.sortAsc" to { editOp { EditOps.sortLines(it, false) } }, "edit.sortDesc" to { editOp { EditOps.sortLines(it, true) } }, "edit.sortNumAsc" to { editOp { EditOps.sortLinesNumeric(it, false) } }, "edit.sortNumDesc" to { editOp { EditOps.sortLinesNumeric(it, true) } }, "edit.sortLength" to { editOp { EditOps.sortLinesByLength(it) } }, "edit.sortNatural" to { editOp { EditOps.sortLinesNatural(it) } }, "edit.reverseLines" to { editOp { EditOps.reverseLines(it) } }, "edit.removeDuplicateLines" to { editOp { val n = EditOps.removeDuplicateLines(it); toast(if (n == 0) "No duplicate lines" else "Removed $n duplicate line(s)") } }, "edit.removeBlankLines" to { editOp { val n = EditOps.removeBlankLines(it); toast(if (n == 0) "No blank lines" else "Removed $n blank line(s)") } }, "edit.collapseBlankLines" to { collapseBlankLines() }, "edit.collapseSpaces" to { collapseSpaces() }, "edit.trimEdges" to { trimEdgeBlankLines() }, "edit.filterLines" to { keepLinesContainingSelection() }, "edit.dropLines" to { dropLinesContainingSelection() }, "edit.countStats" to { countTextStats() },
         "edit.upper" to { editOp { EditOps.changeCase(it, true) } }, "edit.lower" to { editOp { EditOps.changeCase(it, false) } }, "edit.toggleCase" to { editOp { EditOps.toggleCase(it) } }, "edit.capitalizeWords" to { editOp { EditOps.capitalizeWords(it) } },
-        "edit.toCamel" to { transformCase("edit.toCamel", CaseConvert.Style.CAMEL) }, "edit.toPascal" to { transformCase("edit.toPascal", CaseConvert.Style.PASCAL) }, "edit.toSnake" to { transformCase("edit.toSnake", CaseConvert.Style.SNAKE) }, "edit.toKebab" to { transformCase("edit.toKebab", CaseConvert.Style.KEBAB) }, "edit.toConstant" to { transformCase("edit.toConstant", CaseConvert.Style.CONSTANT) }, "edit.toSentence" to { transformSentenceCase() }, "edit.dedupeWords" to { removeDuplicateWords() }, "edit.tableRowDelete" to { deleteTableRowAtCaret() }, "edit.tableColumnDelete" to { deleteTableColumnAtCaret() }, "edit.straightQuotes" to { straightenQuotes() }, "edit.stripInvisible" to { stripInvisibleChars() }, "edit.straightDashes" to { straightenDashes() }, "edit.reverseWords" to { reverseSelectedWords() }, "edit.trimSelectionEdges" to { trimSelectionEdges() }, "edit.numberLinesFrom" to { numberSelectedLinesFrom() }, "edit.base64Encode" to { editOp { if (!EditOps.base64Encode(it)) say("edit.base64Encode", "No selection or word to encode") } }, "edit.base64Decode" to { editOp { if (!EditOps.base64Decode(it)) say("edit.base64Decode", "Not valid Base64 text (UTF-8)") } }, "edit.urlEncode" to { editOp { if (!EditOps.urlEncode(it)) say("edit.urlEncode", "No selection or word to encode") } }, "edit.urlDecode" to { editOp { if (!EditOps.urlDecode(it)) say("edit.urlDecode", "Not valid URL percent-encoding (UTF-8)") } }, "edit.jsonEscape" to { editOp { if (!EditOps.jsonEscape(it)) say("edit.jsonEscape", "No selection or word to escape") } }, "edit.jsonUnescape" to { editOp { if (!EditOps.jsonUnescape(it)) say("edit.jsonUnescape", "Not valid JSON string escapes") } }, "edit.stripHtml" to { stripHtmlFromSelection() }, "edit.toggleTrailingComma" to { toggleTrailingCommas() }, "edit.wrapBrackets" to { wrapSelectionInBrackets() }, "edit.tableRowBelow" to { insertTableRowBelow() }, "edit.tableColumnRight" to { insertTableColumnRight() }, "edit.stripAnsi" to { editOp { val n = EditOps.stripAnsi(it); toast(if (n == 0) "No ANSI escape codes" else "Removed $n ANSI escape code(s)") } }, "edit.formatJson" to { editOp { if (EditOps.formatJson(it)) toast("Formatted JSON") else say("edit.formatJson", "Invalid JSON") } }, "edit.linesToJsonArray" to { linesAsJsonArray() }, "edit.jsonArrayToLines" to { jsonArrayToLines() }, "edit.minifyJson" to { editOp { if (EditOps.minifyJson(it)) toast("Minified JSON") else say("edit.minifyJson", "Invalid JSON") } },
+        "edit.toCamel" to { transformCase("edit.toCamel", CaseConvert.Style.CAMEL) }, "edit.toPascal" to { transformCase("edit.toPascal", CaseConvert.Style.PASCAL) }, "edit.toSnake" to { transformCase("edit.toSnake", CaseConvert.Style.SNAKE) }, "edit.toKebab" to { transformCase("edit.toKebab", CaseConvert.Style.KEBAB) }, "edit.toConstant" to { transformCase("edit.toConstant", CaseConvert.Style.CONSTANT) }, "edit.toSentence" to { transformSentenceCase() }, "edit.dedupeWords" to { removeDuplicateWords() }, "edit.tableRowDelete" to { deleteTableRowAtCaret() }, "edit.tableColumnDelete" to { deleteTableColumnAtCaret() }, "edit.straightQuotes" to { straightenQuotes() }, "edit.stripInvisible" to { stripInvisibleChars() }, "edit.straightDashes" to { straightenDashes() }, "edit.reverseWords" to { reverseSelectedWords() }, "edit.trimSelectionEdges" to { trimSelectionEdges() }, "edit.numberLinesFrom" to { numberSelectedLinesFrom() }, "markdown.listFromSelection" to { markdownListFromSelection() }, "edit.base64Encode" to { editOp { if (!EditOps.base64Encode(it)) say("edit.base64Encode", "No selection or word to encode") } }, "edit.base64Decode" to { editOp { if (!EditOps.base64Decode(it)) say("edit.base64Decode", "Not valid Base64 text (UTF-8)") } }, "edit.urlEncode" to { editOp { if (!EditOps.urlEncode(it)) say("edit.urlEncode", "No selection or word to encode") } }, "edit.urlDecode" to { editOp { if (!EditOps.urlDecode(it)) say("edit.urlDecode", "Not valid URL percent-encoding (UTF-8)") } }, "edit.jsonEscape" to { editOp { if (!EditOps.jsonEscape(it)) say("edit.jsonEscape", "No selection or word to escape") } }, "edit.jsonUnescape" to { editOp { if (!EditOps.jsonUnescape(it)) say("edit.jsonUnescape", "Not valid JSON string escapes") } }, "edit.stripHtml" to { stripHtmlFromSelection() }, "edit.toggleTrailingComma" to { toggleTrailingCommas() }, "edit.wrapBrackets" to { wrapSelectionInBrackets() }, "edit.tableRowBelow" to { insertTableRowBelow() }, "edit.tableColumnRight" to { insertTableColumnRight() }, "edit.stripAnsi" to { editOp { val n = EditOps.stripAnsi(it); toast(if (n == 0) "No ANSI escape codes" else "Removed $n ANSI escape code(s)") } }, "edit.formatJson" to { editOp { if (EditOps.formatJson(it)) toast("Formatted JSON") else say("edit.formatJson", "Invalid JSON") } }, "edit.linesToJsonArray" to { linesAsJsonArray() }, "edit.jsonArrayToLines" to { jsonArrayToLines() }, "edit.minifyJson" to { editOp { if (EditOps.minifyJson(it)) toast("Minified JSON") else say("edit.minifyJson", "Invalid JSON") } },
         "edit.detectIndent" to { detectIndentation() },
         "edit.indentToSpaces" to { editOp { convertIndent(it, true) } },
         "edit.indentToTabs" to { editOp { convertIndent(it, false) } },
@@ -8330,6 +8331,37 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             doc.dirty = true
             say("edit.numberLinesFrom", "Numbered " + plan.count + " line(s) from " + start)
         }
+    }
+
+    /**
+     * Markdown: Convert Selection to a List - a column copied out of a spreadsheet, a `SELECT` result or a log is one
+     * item per line, and a row of tags is one line with commas in it; both are the same list to a reader and both need
+     * `- ` in front of every item. [MdListFromText.of] decides the separator ONCE: more than one line means the lines
+     * are the items and a comma inside one is part of that item; a single line is split on commas (or semicolons when
+     * there is no comma), which is the tag-row shape. Every item is trimmed, the blank ones are dropped, and a marker
+     * the item already carries is replaced rather than doubled, so a second run is the same as the first. The selection
+     * is required and is replaced in one batch edit and one undo; nothing to list is refused out loud.
+     */
+    private fun markdownListFromSelection() {
+        val ed = editor ?: run { say("markdown.listFromSelection", "No editor to change"); return }
+        val doc = docs.getOrNull(active) ?: run { say("markdown.listFromSelection", "No file is open"); return }
+        val c = ed.cursor
+        if (!c.isSelected) { say("markdown.listFromSelection", "Select the lines or the row to turn into a list"); return }
+        val start = c.left
+        val out = MdListFromText.of(ed.text.subSequence(start, c.right).toString())
+        if (out == null) { say("markdown.listFromSelection", "No items there: the selection has nothing to list"); return }
+        val t = ed.text
+        t.beginBatchEdit()
+        try {
+            t.replace(start, c.right, out)
+        } finally {
+            t.endBatchEdit()
+        }
+        val p = t.indexer.getCharPosition(start)
+        val q = t.indexer.getCharPosition(start + out.length)
+        ed.setSelectionRegion(p.line, p.column, q.line, q.column)
+        doc.dirty = true
+        say("markdown.listFromSelection", "Listed " + out.count { it == '\n' }.plus(1) + " item(s)")
     }
 
     /**
