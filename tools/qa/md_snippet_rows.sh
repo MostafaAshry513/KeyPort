@@ -22,6 +22,7 @@
 #   AND THE FIXTURE MUST BE ON SCREEN BEFORE ANYTHING IS READ. MD-TASK learned it the hard way on run 50672212786: a
 #   row that reads a screen the fixture never reached reports on nothing, and a FAIL then says the product is broken.
 #   MD-SNIPPET-OPEN asserts the precondition, and the two rows below are NO-SIGNAL with that cause when it fails.
+. "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_pick_root(): a picker row, read on both sides
 . "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_finish_grant(): the grant's last steps, with the read-back
@@ -203,8 +204,8 @@ open_fixture() { # $1 = file name as the tree shows it, $2 = text that must appe
   local i k
   for i in 1 2 3; do
     want_open; dump tree >/dev/null 2>&1
-    if grep -q "text=\"$1\"" "$OUT/tree.xml"; then tapt tree "^$1\$" >/dev/null 2>&1
-    else tapt tree '^kpproj$' >/dev/null 2>&1; fi
+    if grep -q "text=\"$1\"" "$OUT/tree.xml"; then tapt_effect tree "^$1\$" >/dev/null 2>&1
+    else tapt_effect tree '^kpproj$' >/dev/null 2>&1; fi
     for k in 1 2 3 4 5 6; do
       texts ed >/dev/null 2>&1
       grep -q "text=\"[^\"]*$2" "$OUT/ed.xml" && return 0

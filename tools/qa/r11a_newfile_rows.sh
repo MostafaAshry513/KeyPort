@@ -158,7 +158,7 @@ BOOTTAP=0; tapt boottap 'Ln [0-9]+, Col' >/dev/null 2>&1 || BOOTTAP=1
 ST2=$(status boottap)
 res R11A-NEW-START "the cold start reached the editor, and the helpers its paths call all ran" \
   $([ "$FRESHRC" = 0 ] && [ -z "$MISSING_FN" ] && [ -n "$ST" ] && [ "$BOOTTAP" = 0 ] && echo 1 || echo 0) \
-  "fresh clear rc=$FRESHRC (iterations $FRESH_ITERATIONS, ${FRESH_SECONDS}s); helpers undefined:[$MISSING_FN] (empty is what this row needs); status on the boot dump: '$ST'; tapt found and tapped a node=$([ "$BOOTTAP" = 0 ] && echo yes || echo no), status after the tap: '$ST2'; boot.xml boottap.xml"
+  "fresh clear rc=$FRESHRC (iterations $FRESH_ITERATIONS, ${FRESH_SECONDS}s); helpers undefined:[$MISSING_FN] (empty is what this row needs); status on the boot dump: '$ST'; the boot tap found and tapped a node=$([ "$BOOTTAP" = 0 ] && echo yes || echo no), status after the tap: '$ST2'; boot.xml boottap.xml"
 
 sshkey_authorize; PUB="$SSHKEY_PUB"   # the app is already up from the cold start above; one clear is enough
 res R11A-NEW-KEY "the app generated an ssh key for the test server" $([ -n "$PUB" ] && echo 1 || echo 0) "pub key present: $([ -n "$PUB" ] && echo yes || echo no)"

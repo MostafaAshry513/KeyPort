@@ -31,6 +31,7 @@
 #
 # NO ROW HERE JUDGES A FAIL. The verdict of the run is the ledger's and control_assert.py's; lib/exit_tail.inc.sh ends
 # the run on what it measured, so a mutation leg can ask these rows to go red without the script killing its own job.
+. "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK this leg was invoked with, refusing a flag there
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-folder-open-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 FOLDER=kp_saf_split           # the folder the picker is sent to, and the name the sidebar has to carry
@@ -337,7 +338,7 @@ saf_pick_folder() { # -> 0 when the picker finished on $FOLDER, 1 with PICK_WHY 
   # The grant dialog is the system's second step on some images and absent on others: tap it when it is there, and do not
   # require it, because requiring a step that a newer image drops is how a row goes red on a working build.
   if grep -qE 'text="(ALLOW|Allow)"' "$OUT/picker-confirm.xml" 2>/dev/null; then
-    tapt picker-confirm '^(ALLOW|Allow)$' || true; sleep 2
+    tapt_effect picker-confirm '^(ALLOW|Allow)$' || true; sleep 2
   fi
   dump picker-done >/dev/null
   if xml_has picker-done 'package="com.google.android.documentsui"'; then

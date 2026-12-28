@@ -14,3 +14,9 @@ tapt afn '^[Nn][Oo][Tt] [Nn][Oo][Ww]$' :: SHAPE 5 - the read is the loop's own n
 tapt r16bsa0 'renc16bom|Save as|File name' && :: SHAPE 5 - the verdict is a file, not the screen. restore_enc_rows.sh branches on whether the Save-As field is on screen so it knows whether to type a name, and the row is decided by renc16bom-out.bin on disk afterwards; tapt_effect's 1 (no screen change) would skip the typing for a field that is there
 tapt r16bsa1 '^SAVE$|^Save$' || tapt r16bsa2 :: SHAPE 5 - same site and same reason: the rc picks the second press when the first finds no node, and the saved file is the reading
 tapt tree '^mdexport\.md$' >/dev/null 2>&1 || tapt tree 'mdexport' :: SHAPE 5 - the rc chooses the next press. md_link_rows.sh presses the exact node name and falls back to the loose pattern when the tree does not carry it, so the rc is a branch on what is on screen, not a swallowed result; the row reads the tree again after the press
+tapt picker-inside '^USE THIS FOLDER$' :: SHAPE 5 - the rc is the branch. folder_open_rows.sh returns with PICK_WHY when the button could not be tapped, and the caller reads the picker state after the call
+tapt pc '(?i)close palette' || adb shell input tap 1020 175 :: SHAPE 5 - the rc chooses the fallback press. ux2_rows.sh taps the node when it is there and a fixed point when it is not, then reads the screen it was meant to close
+tapt fc '(?i)close find' || adb shell input tap 1030 300 :: SHAPE 5 - same fallback shape in ux2_rows.sh, same read after it
+tapt gc '(?i)close go to line' || adb shell input tap 1030 300 :: SHAPE 5 - same fallback shape in ux2_rows.sh, same read after it
+tapt ctx '^Close terminal$' || true; sleep 2; done :: SHAPE 5 - the read is the loop's own next pass. closeterm() re-reads texts ctm at the top of every iteration, so the dismissal is measured there
+

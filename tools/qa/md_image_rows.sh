@@ -178,7 +178,7 @@ texts tree_before >/dev/null 2>&1
 TREE_LISTED=$(grep -o 'notes\.md' "$OUT/tree_before.xml" | wc -l)
 TREE_SAMPLE=$(texts tree_before 2>/dev/null | head -12 | tr '\n' '|')
 NODES_BEFORE=$(grep -o '<node' "$OUT/tree_before.xml" 2>/dev/null | wc -l)
-tapt tree '^kpproj$' >/dev/null 2>&1; sleep 1        # a collapsed folder node has to be opened first
+tapt_effect tree '^kpproj$' >/dev/null 2>&1; sleep 1        # a collapsed folder node has to be opened first
 texts tree_after >/dev/null 2>&1
 TREE_LISTED2=$(grep -o 'notes\.md' "$OUT/tree_after.xml" | wc -l)
 NODES_AFTER=$(grep -o '<node' "$OUT/tree_after.xml" 2>/dev/null | wc -l)

@@ -198,7 +198,11 @@ def run(root=HERE, ratchet=None, excfile=None):
                     continue
                 hits = [p for p, _ in exc if p in line]
                 if hits:
-                    classified += 1
+                    # COUNT SITES, NOT LINES. scan() counts every call on a line, so a line holding two taps is two
+                    # findings; counting one classified for it left `to convert` stuck at 2 for two lines that were
+                    # already claimed (md_link:245 and restore_enc:591). The two numbers are subtracted from each other,
+                    # so they have to be counted by one rule.
+                    classified += len(list(CALL.finditer(mask(line))))
                     matched.update(hits)
     # AN EXCEPTION LINE THAT MATCHES NOTHING IS A CLAIM THAT IS NOT TRUE. This file is a ledger of decisions, and the one
     # thing a ledger may not hold is a line whose subject is not in the tree: it reads as "classified" to every person who

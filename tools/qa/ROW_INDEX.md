@@ -481,21 +481,21 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F01-WELCOME-CLOSE | run_f01_f22.sh | 882 | manual | - | FRESH_RC (proximity) | - |
 | F01-WELCOME-CLOSE | run_f01_f22.sh | 884 | asserting | - | FRESH_RC (proximity) | - |
 | F03 | run_f01_f22.sh | 2429 | asserting | - | - | F03 |
-| F03-RESTART-CTL | folder_open_rows.sh | 988 | control | - | WSET_F (proximity) | F03 |
-| F03-RESTART-WELCOME-DOOR | folder_open_rows.sh | 948 | manual | - | - | F03 |
-| F03-RESTART-WELCOME-DOOR | folder_open_rows.sh | 950 | asserting | - | - | F03 |
-| F03-RESTART-WELCOME-NEVER | folder_open_rows.sh | 970 | manual | - | WSET_F | F03 |
-| F03-RESTART-WELCOME-NEVER | folder_open_rows.sh | 972 | asserting | - | WSET_F | F03 |
-| F03-TREE-KB-CTL | folder_open_rows.sh | 884 | control | - | - | F03 |
-| F03-TREE-KB-ENTER | folder_open_rows.sh | 749 | manual | - | IA (proximity) | F03 |
-| F03-TREE-KB-ENTER | folder_open_rows.sh | 752 | asserting | - | IA | F03 |
-| F03-TREE-KB-EXPAND | folder_open_rows.sh | 795 | manual | - | - | F03 |
-| F03-TREE-KB-EXPAND | folder_open_rows.sh | 798 | asserting | - | - | F03 |
-| F03-TREE-KB-FOCUS | folder_open_rows.sh | 694 | asserting | - | - | F03 |
-| F03-TREE-KB-HIDE | folder_open_rows.sh | 823 | asserting | - | - | F03 |
-| F03-TREE-KB-MOVE | folder_open_rows.sh | 722 | manual | - | - | F03 |
-| F03-TREE-KB-MOVE | folder_open_rows.sh | 725 | asserting | - | - | F03 |
-| F03-TREE-KB-SHOW | folder_open_rows.sh | 671 | asserting | - | - | F03 |
+| F03-RESTART-CTL | folder_open_rows.sh | 989 | control | - | WSET_F (proximity) | F03 |
+| F03-RESTART-WELCOME-DOOR | folder_open_rows.sh | 949 | manual | - | - | F03 |
+| F03-RESTART-WELCOME-DOOR | folder_open_rows.sh | 951 | asserting | - | - | F03 |
+| F03-RESTART-WELCOME-NEVER | folder_open_rows.sh | 971 | manual | - | WSET_F | F03 |
+| F03-RESTART-WELCOME-NEVER | folder_open_rows.sh | 973 | asserting | - | WSET_F | F03 |
+| F03-TREE-KB-CTL | folder_open_rows.sh | 885 | control | - | - | F03 |
+| F03-TREE-KB-ENTER | folder_open_rows.sh | 750 | manual | - | IA (proximity) | F03 |
+| F03-TREE-KB-ENTER | folder_open_rows.sh | 753 | asserting | - | IA | F03 |
+| F03-TREE-KB-EXPAND | folder_open_rows.sh | 796 | manual | - | - | F03 |
+| F03-TREE-KB-EXPAND | folder_open_rows.sh | 799 | asserting | - | - | F03 |
+| F03-TREE-KB-FOCUS | folder_open_rows.sh | 695 | asserting | - | - | F03 |
+| F03-TREE-KB-HIDE | folder_open_rows.sh | 824 | asserting | - | - | F03 |
+| F03-TREE-KB-MOVE | folder_open_rows.sh | 723 | manual | - | - | F03 |
+| F03-TREE-KB-MOVE | folder_open_rows.sh | 726 | asserting | - | - | F03 |
+| F03-TREE-KB-SHOW | folder_open_rows.sh | 672 | asserting | - | - | F03 |
 | F04-FIND | run_f01_f22.sh | 1968 | asserting | - | - | F04 |
 | F04-FIND-REQUERY | run_f01_f22.sh | 988 | manual | - | RQB1 | - |
 | F04-FIND-REQUERY | run_f01_f22.sh | 990 | asserting | - | RQB2 | - |
@@ -813,27 +813,27 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | FIXTURE | viewer_fit.sh | 73 | manual | - | - | - |
 | FIXTURE2 | r11a_hunk_rows.sh | 595 | asserting | - | - | - |
 | FIXTURE3 | r11a_hunk_rows.sh | 543 | asserting | - | - | - |
-| FO-FILE | folder_open_rows.sh | 416 | manual | - | FO_LOG0 (proximity) | F03 |
-| FO-FILE | folder_open_rows.sh | 420 | manual | - | FO_LOG0 (proximity) | F03 |
-| FO-FILE | folder_open_rows.sh | 434 | manual | - | - | F03 |
-| FO-FILE | folder_open_rows.sh | 438 | manual | - | - | F03 |
-| FO-FILE | folder_open_rows.sh | 447 | manual | - | - | F03 |
-| FO-FILE | folder_open_rows.sh | 485 | asserting | - | - | F03 |
-| FO-FILE | folder_open_rows.sh | 493 | asserting | - | - | F03 |
-| FO-FILE | folder_open_rows.sh | 496 | manual | - | - | F03 |
-| FO-FILE | folder_open_rows.sh | 508 | manual | - | - | F03 |
-| FO-FILE | folder_open_rows.sh | 516 | manual | - | - | F03 |
-| FO-FIXTURE | folder_open_rows.sh | 384 | asserting | - | - | F03 |
-| FO-OPEN | folder_open_rows.sh | 415 | manual | - | FO_LOG0 (proximity) | F03 |
-| FO-OPEN | folder_open_rows.sh | 419 | manual | - | FO_LOG0 (proximity) | F03 |
-| FO-OPEN | folder_open_rows.sh | 433 | manual | - | - | F03 |
-| FO-OPEN | folder_open_rows.sh | 436 | asserting | - | - | F03 |
-| FO-OPEN | folder_open_rows.sh | 446 | manual | - | - | F03 |
-| FO-OPEN | folder_open_rows.sh | 465 | manual | - | - | F03 |
-| FO-OPEN | folder_open_rows.sh | 467 | asserting | - | - | F03 |
-| FO-OPEN | folder_open_rows.sh | 507 | asserting | - | - | F03 |
-| FO-OPEN | folder_open_rows.sh | 515 | manual | - | - | F03 |
-| FO-OPEN-CTL | folder_open_rows.sh | 529 | control | - | - | F03 |
+| FO-FILE | folder_open_rows.sh | 417 | manual | - | FO_LOG0 (proximity) | F03 |
+| FO-FILE | folder_open_rows.sh | 421 | manual | - | FO_LOG0 (proximity) | F03 |
+| FO-FILE | folder_open_rows.sh | 435 | manual | - | - | F03 |
+| FO-FILE | folder_open_rows.sh | 439 | manual | - | - | F03 |
+| FO-FILE | folder_open_rows.sh | 448 | manual | - | - | F03 |
+| FO-FILE | folder_open_rows.sh | 486 | asserting | - | - | F03 |
+| FO-FILE | folder_open_rows.sh | 494 | asserting | - | - | F03 |
+| FO-FILE | folder_open_rows.sh | 497 | manual | - | - | F03 |
+| FO-FILE | folder_open_rows.sh | 509 | manual | - | - | F03 |
+| FO-FILE | folder_open_rows.sh | 517 | manual | - | - | F03 |
+| FO-FIXTURE | folder_open_rows.sh | 385 | asserting | - | - | F03 |
+| FO-OPEN | folder_open_rows.sh | 416 | manual | - | FO_LOG0 (proximity) | F03 |
+| FO-OPEN | folder_open_rows.sh | 420 | manual | - | FO_LOG0 (proximity) | F03 |
+| FO-OPEN | folder_open_rows.sh | 434 | manual | - | - | F03 |
+| FO-OPEN | folder_open_rows.sh | 437 | asserting | - | - | F03 |
+| FO-OPEN | folder_open_rows.sh | 447 | manual | - | - | F03 |
+| FO-OPEN | folder_open_rows.sh | 466 | manual | - | - | F03 |
+| FO-OPEN | folder_open_rows.sh | 468 | asserting | - | - | F03 |
+| FO-OPEN | folder_open_rows.sh | 508 | asserting | - | - | F03 |
+| FO-OPEN | folder_open_rows.sh | 516 | manual | - | - | F03 |
+| FO-OPEN-CTL | folder_open_rows.sh | 530 | control | - | - | F03 |
 | FOCUSCTL | r06_focus_rows.sh | 183 | control | - | FOCUS_OFF | - |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 86 | manual | - | AFG | - |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 92 | asserting | - | AFG | - |
@@ -945,44 +945,44 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GIT-WRAP-PERF-FLOOR | split_rows.sh | 376 | manual | - | - | F12 |
 | GIT-WRAP-PERF-FLOOR | split_rows.sh | 378 | manual | - | - | F12 |
 | GIT-WRAP-PERF-FLOOR | split_rows.sh | 380 | asserting | - | - | F12 |
-| GITCMD-AMEND | gitcmd_rows.sh | 308 | manual | - | HEADHAS (proximity) | F12 |
-| GITCMD-AMEND | gitcmd_rows.sh | 317 | asserting | - | HEADHAS (proximity) | F12 |
-| GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 329 | manual | - | - | F12 |
-| GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 337 | manual | - | - | F12 |
-| GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 346 | asserting | - | - | F12 |
-| GITCMD-BRANCH-DELETE | gitcmd_rows.sh | 382 | manual | - | - | F12 |
-| GITCMD-BRANCH-DELETE | gitcmd_rows.sh | 389 | asserting | - | - | F12 |
-| GITCMD-BRANCH-DELETE-FORCE | gitcmd_rows.sh | 408 | asserting | - | - | F12 |
-| GITCMD-BRANCH-DELETE-UNMERGED | gitcmd_rows.sh | 398 | asserting | - | - | F12 |
-| GITCMD-BRANCH-DELETE-UPSTREAM | gitcmd_rows.sh | 420 | asserting | - | - | F12 |
-| GITCMD-COMMIT | gitcmd_rows.sh | 285 | manual | - | - | F12 |
-| GITCMD-COMMIT | gitcmd_rows.sh | 293 | asserting | - | - | F12 |
-| GITCMD-FAILURE-DOC | gitcmd_rows.sh | 549 | manual | - | CD_OK | F12 |
-| GITCMD-FAILURE-DOC | gitcmd_rows.sh | 552 | asserting | - | CD_OK (proximity) | F12 |
-| GITCMD-FETCH | gitcmd_rows.sh | 578 | manual | - | FWORDS (proximity) | F12 |
-| GITCMD-FETCH | gitcmd_rows.sh | 588 | asserting | - | - | F12 |
-| GITCMD-FIXTURE | gitcmd_rows.sh | 193 | asserting | - | - | F12 |
-| GITCMD-FIXTURE | gitcmd_rows.sh | 196 | asserting | - | - | F12 |
+| GITCMD-AMEND | gitcmd_rows.sh | 309 | manual | - | HEADHAS (proximity) | F12 |
+| GITCMD-AMEND | gitcmd_rows.sh | 318 | asserting | - | HEADHAS (proximity) | F12 |
+| GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 330 | manual | - | - | F12 |
+| GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 338 | manual | - | - | F12 |
+| GITCMD-AMEND-PUSHED | gitcmd_rows.sh | 347 | asserting | - | - | F12 |
+| GITCMD-BRANCH-DELETE | gitcmd_rows.sh | 383 | manual | - | - | F12 |
+| GITCMD-BRANCH-DELETE | gitcmd_rows.sh | 390 | asserting | - | - | F12 |
+| GITCMD-BRANCH-DELETE-FORCE | gitcmd_rows.sh | 409 | asserting | - | - | F12 |
+| GITCMD-BRANCH-DELETE-UNMERGED | gitcmd_rows.sh | 399 | asserting | - | - | F12 |
+| GITCMD-BRANCH-DELETE-UPSTREAM | gitcmd_rows.sh | 421 | asserting | - | - | F12 |
+| GITCMD-COMMIT | gitcmd_rows.sh | 286 | manual | - | - | F12 |
+| GITCMD-COMMIT | gitcmd_rows.sh | 294 | asserting | - | - | F12 |
+| GITCMD-FAILURE-DOC | gitcmd_rows.sh | 550 | manual | - | CD_OK | F12 |
+| GITCMD-FAILURE-DOC | gitcmd_rows.sh | 553 | asserting | - | CD_OK (proximity) | F12 |
+| GITCMD-FETCH | gitcmd_rows.sh | 579 | manual | - | FWORDS (proximity) | F12 |
+| GITCMD-FETCH | gitcmd_rows.sh | 589 | asserting | - | - | F12 |
+| GITCMD-FIXTURE | gitcmd_rows.sh | 194 | asserting | - | - | F12 |
+| GITCMD-FIXTURE | gitcmd_rows.sh | 197 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | row_cells_selftest.sh | 381 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | row_cells_selftest.sh | 382 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | row_cells_selftest.sh | 383 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | row_cells_selftest.sh | 384 | asserting | - | - | F12 |
-| GITCMD-KEY | gitcmd_rows.sh | 212 | asserting | - | - | F12 |
-| GITCMD-LOG-NEWEST | gitcmd_rows.sh | 239 | manual | - | - | F12 |
-| GITCMD-LOG-NEWEST | gitcmd_rows.sh | 242 | asserting | - | - | F12 |
-| GITCMD-LOG-ORDER | gitcmd_rows.sh | 240 | manual | - | - | F12 |
-| GITCMD-LOG-ORDER | gitcmd_rows.sh | 253 | manual | - | - | F12 |
-| GITCMD-LOG-ORDER | gitcmd_rows.sh | 256 | asserting | - | - | F12 |
-| GITCMD-LOG-SHOW | gitcmd_rows.sh | 265 | manual | - | - | F12 |
-| GITCMD-LOG-SHOW | gitcmd_rows.sh | 270 | asserting | - | - | F12 |
-| GITCMD-SSH | gitcmd_rows.sh | 215 | asserting | - | - | F12 |
-| GITCMD-STASH-APPLY | gitcmd_rows.sh | 485 | manual | - | - | F12 |
-| GITCMD-STASH-APPLY | gitcmd_rows.sh | 494 | asserting | - | - | F12 |
-| GITCMD-STASH-DROP | gitcmd_rows.sh | 487 | manual | - | - | F12 |
-| GITCMD-STASH-DROP | gitcmd_rows.sh | 508 | asserting | - | MARK | F12 |
-| GITCMD-UNDO-COMMIT | gitcmd_rows.sh | 444 | asserting | - | - | F12 |
-| GITCMD-UNDO-COMMIT-PUSHED | gitcmd_rows.sh | 459 | manual | - | - | F12 |
-| GITCMD-UNDO-COMMIT-PUSHED | gitcmd_rows.sh | 472 | asserting | - | - | F12 |
+| GITCMD-KEY | gitcmd_rows.sh | 213 | asserting | - | - | F12 |
+| GITCMD-LOG-NEWEST | gitcmd_rows.sh | 240 | manual | - | - | F12 |
+| GITCMD-LOG-NEWEST | gitcmd_rows.sh | 243 | asserting | - | - | F12 |
+| GITCMD-LOG-ORDER | gitcmd_rows.sh | 241 | manual | - | - | F12 |
+| GITCMD-LOG-ORDER | gitcmd_rows.sh | 254 | manual | - | - | F12 |
+| GITCMD-LOG-ORDER | gitcmd_rows.sh | 257 | asserting | - | - | F12 |
+| GITCMD-LOG-SHOW | gitcmd_rows.sh | 266 | manual | - | - | F12 |
+| GITCMD-LOG-SHOW | gitcmd_rows.sh | 271 | asserting | - | - | F12 |
+| GITCMD-SSH | gitcmd_rows.sh | 216 | asserting | - | - | F12 |
+| GITCMD-STASH-APPLY | gitcmd_rows.sh | 486 | manual | - | - | F12 |
+| GITCMD-STASH-APPLY | gitcmd_rows.sh | 495 | asserting | - | - | F12 |
+| GITCMD-STASH-DROP | gitcmd_rows.sh | 488 | manual | - | - | F12 |
+| GITCMD-STASH-DROP | gitcmd_rows.sh | 509 | asserting | - | MARK | F12 |
+| GITCMD-UNDO-COMMIT | gitcmd_rows.sh | 445 | asserting | - | - | F12 |
+| GITCMD-UNDO-COMMIT-PUSHED | gitcmd_rows.sh | 460 | manual | - | - | F12 |
+| GITCMD-UNDO-COMMIT-PUSHED | gitcmd_rows.sh | 473 | asserting | - | - | F12 |
 | GT1 | qa_touch.sh | 805 | asserting | - | - | F01 |
 | GT1 | qa_touch.sh | 807 | asserting | - | - | F01 |
 | GT1 | qa_touch.sh | 809 | asserting | - | - | F01 |
@@ -1215,43 +1215,43 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-RENAME-CTL | md_rename_rows.sh | 220 | control | - | - | F16 |
 | MD-RENAME-HEADING | md_link_rows.sh | 208 | asserting | - | - | F14c |
 | MD-RENAME-HEADING | md_link_rows.sh | 211 | manual | - | - | F14c |
-| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 276 | asserting | - | - | F15 |
-| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 282 | asserting | - | - | F15 |
-| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 285 | manual | - | - | F15 |
-| MD-SNIPPET-EDITOR-TEXT | md_snippet_rows.sh | 237 | asserting | - | - | F15 |
-| MD-SNIPPET-EXT | md_snippet_rows.sh | 534 | asserting | - | - | F15 |
-| MD-SNIPPET-EXT | md_snippet_rows.sh | 536 | manual | - | - | F15 |
-| MD-SNIPPET-EXT | md_snippet_rows.sh | 538 | asserting | - | - | F15 |
-| MD-SNIPPET-FIXTURE | md_snippet_rows.sh | 170 | asserting | - | DEV | F15 |
-| MD-SNIPPET-KT | md_snippet_rows.sh | 253 | asserting | - | - | F15 |
-| MD-SNIPPET-KT | md_snippet_rows.sh | 261 | asserting | - | - | F15 |
-| MD-SNIPPET-KT | md_snippet_rows.sh | 264 | manual | - | - | F15 |
-| MD-SNIPPET-OPEN | md_snippet_rows.sh | 226 | asserting | - | - | F15 |
-| MD-SNIPPET-PACKS | md_snippet_rows.sh | 472 | asserting | - | - | F15 |
-| MD-SNIPPET-PACKS | md_snippet_rows.sh | 474 | manual | - | - | F15 |
-| MD-SNIPPET-PACKS | md_snippet_rows.sh | 476 | asserting | - | - | F15 |
-| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 549 | manual | - | - | F15 |
-| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 561 | asserting | - | - | F15 |
-| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 575 | manual | - | - | F15 |
-| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 577 | asserting | - | - | F15 |
-| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 579 | asserting | - | - | F15 |
-| MD-SNIPPET-PICKER | md_snippet_rows.sh | 198 | asserting | - | REFUSED | F15 |
-| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 298 | asserting | - | - | F15 |
-| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 305 | asserting | - | - | F15 |
-| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 308 | manual | - | - | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 354 | manual | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 359 | asserting | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 370 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 372 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 381 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 386 | control | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 397 | control | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 399 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 326 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 337 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 339 | asserting | - | PY_ITEMS | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 341 | asserting | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 345 | manual | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 277 | asserting | - | - | F15 |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 283 | asserting | - | - | F15 |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 286 | manual | - | - | F15 |
+| MD-SNIPPET-EDITOR-TEXT | md_snippet_rows.sh | 238 | asserting | - | - | F15 |
+| MD-SNIPPET-EXT | md_snippet_rows.sh | 535 | asserting | - | - | F15 |
+| MD-SNIPPET-EXT | md_snippet_rows.sh | 537 | manual | - | - | F15 |
+| MD-SNIPPET-EXT | md_snippet_rows.sh | 539 | asserting | - | - | F15 |
+| MD-SNIPPET-FIXTURE | md_snippet_rows.sh | 171 | asserting | - | DEV | F15 |
+| MD-SNIPPET-KT | md_snippet_rows.sh | 254 | asserting | - | - | F15 |
+| MD-SNIPPET-KT | md_snippet_rows.sh | 262 | asserting | - | - | F15 |
+| MD-SNIPPET-KT | md_snippet_rows.sh | 265 | manual | - | - | F15 |
+| MD-SNIPPET-OPEN | md_snippet_rows.sh | 227 | asserting | - | - | F15 |
+| MD-SNIPPET-PACKS | md_snippet_rows.sh | 473 | asserting | - | - | F15 |
+| MD-SNIPPET-PACKS | md_snippet_rows.sh | 475 | manual | - | - | F15 |
+| MD-SNIPPET-PACKS | md_snippet_rows.sh | 477 | asserting | - | - | F15 |
+| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 550 | manual | - | - | F15 |
+| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 562 | asserting | - | - | F15 |
+| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 576 | manual | - | - | F15 |
+| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 578 | asserting | - | - | F15 |
+| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 580 | asserting | - | - | F15 |
+| MD-SNIPPET-PICKER | md_snippet_rows.sh | 199 | asserting | - | REFUSED | F15 |
+| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 299 | asserting | - | - | F15 |
+| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 306 | asserting | - | - | F15 |
+| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 309 | manual | - | - | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 355 | manual | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 360 | asserting | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 371 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 373 | manual | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 382 | manual | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 387 | control | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 398 | control | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 400 | manual | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 327 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 338 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 340 | asserting | - | PY_ITEMS | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 342 | asserting | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 346 | manual | - | PY_ITEMS (proximity) | F15 |
 | MD-TASK-BOX | md_task_rows.sh | 183 | manual | - | - | F16 |
 | MD-TASK-BOX | md_task_rows.sh | 185 | asserting | - | - | F16 |
 | MD-TASK-EDITOR-TEXT | md_task_rows.sh | 143 | asserting | - | - | F16 |
@@ -1930,7 +1930,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SH-1-ssh | split_rows.sh | 441 | asserting | - | - | F06 |
 | SH-2 | split_rows.sh | 435 | asserting | - | - | F06 |
 | SHIM | split_rows.sh | 428 | asserting | - | - | F06 |
-| SNIPPET-YAML-TOML-JSON | md_snippet_rows.sh | 612 | asserting | - | - | F14d |
+| SNIPPET-YAML-TOML-JSON | md_snippet_rows.sh | 613 | asserting | - | - | F14d |
 | SP1 | split_rows.sh | 173 | asserting | - | - | R06 |
 | SP10 | split_rows.sh | 335 | manual | - | - | R06 |
 | SP11 | split_rows.sh | 209 | asserting | - | - | R06 |

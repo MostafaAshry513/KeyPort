@@ -116,8 +116,8 @@ open_fixture() {
   local i k
   for i in 1 2 3; do
     dump tree >/dev/null 2>&1
-    if grep -q 'text="tasks\.md"' "$OUT/tree.xml"; then tapt tree '^tasks\.md$' >/dev/null 2>&1
-    else tapt tree '^kpproj$' >/dev/null 2>&1; fi
+    if grep -q 'text="tasks\.md"' "$OUT/tree.xml"; then tapt_effect tree '^tasks\.md$' >/dev/null 2>&1
+    else tapt_effect tree '^kpproj$' >/dev/null 2>&1; fi
     for k in 1 2 3 4 5 6; do
       texts ed >/dev/null 2>&1
       grep -q 'text="[^"]*todo item' "$OUT/ed.xml" && return 0
