@@ -1,6 +1,7 @@
 package app.keyport.ide
 
 import android.content.Context
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Typeface
 import android.net.Uri
@@ -3116,6 +3117,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     }
 
     // Keyboard-first: shortcuts are handled before any view sees the key.
+    // LINT'S RestrictedApi IS A FALSE POSITIVE ON THE THREE super.dispatchKeyEvent CALLS BELOW (report 2026-12-27-524622f7,
+    // 7 errors, all this rule): ComponentActivity.dispatchKeyEvent is public API and calling it from a subclass is the normal
+    // way to let the window handle a key this activity does not. The rule reads the androidx.core group prefix as a
+    // library-internal reference; no other entry point reaches the window's own dispatch. Ported here from a6926655 on
+    // fixes/next, where it took lint from 7 errors to 0.
+    @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // The status message belongs to the last thing that happened; the next keystroke is the user moving on.
         if (event.action == KeyEvent.ACTION_DOWN && statusMsg.isNotEmpty()) statusMsg = ""

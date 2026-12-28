@@ -379,6 +379,11 @@ object MdPreviewView {
      * looked at.
      */
     @Composable
+    // THE PRODUCER BELOW ASSIGNS value TWICE (Loading, then the loaded state) AND LINT'S ProduceStateDoesNotAssignValue
+    // CANNOT SEE IT THROUGH THE FULLY-QUALIFIED CALL: the detector only follows an unqualified produceState. The assignment is
+    // there and the pane draws the loading state, so this is a false positive (report 2026-12-27-524622f7, 1 error). Ported
+    // here from a6926655 on fixes/next, where it took lint from 7 errors to 0.
+    @android.annotation.SuppressLint("ProduceStateDoesNotAssignValue")
     private fun MdImageItem(it: MdItem.Image) {
         val label = it.alt.ifEmpty { "image" }
         when (val t = it.target) {
