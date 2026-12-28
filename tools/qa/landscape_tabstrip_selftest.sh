@@ -18,6 +18,7 @@ ck() { if [ "$2" = "$3" ]; then echo "  ok   $1"; pass=$((pass+1)); else echo " 
 sed -n '/^nb() { python3/,/^PYX$/p' "$SRC" > "$TMP/nb.sh"
 [ -s "$TMP/nb.sh" ] || { echo "FAIL: nb() is not in $SRC, so the selector this test is about no longer exists"; exit 2; }
 printf '}\n' >> "$TMP/nb.sh"
+# PAYLOAD kind=synthetic assumption="a uiautomator dump draws the open file twice - once as the tree row, text fold.py with an empty content-desc, and once as the tab strip, text fold.py with content-desc Close tab fold.py - with the caret line Ln 1, Col 1 beside the tree row, which is what lets the close button and the tree row be told apart by anchor alone"
 cat > "$TMP/L1B.xml" <<'XML'
 <hierarchy>
 <node text="fold.py" content-desc="" bounds="[243,439][316,470]" />

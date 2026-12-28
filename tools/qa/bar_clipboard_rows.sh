@@ -80,7 +80,7 @@ stop_nosig() { # $1 the reason, in the ledger's own words
 }
 adb install -r -t "$APK" >/dev/null 2>"$OUT/install.err" || stop_nosig "adb install -r -t $APK failed, so nothing below this line ran: $(tail -3 "$OUT/install.err" 2>/dev/null | tr '\n' ' ')"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 '^Wait$|^OK$' || break; done; adb shell input keyevent 3; sleep 2
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; dismiss_anr anr0; adb shell input keyevent 3; sleep 2
 
 # helpers
 goto()    { ctrl g; txt "$1"; key enter; sleep 1; }
@@ -97,7 +97,7 @@ adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/sp.py /sdcard/Documen
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sp.py >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear; fresh
 for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
+  cshift o; sleep 12; dismiss_anr anrw 4; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
 # THE OPEN IS FOUND BY SCROLLING, NOT BY HOPING IT IS ABOVE THE FOLD (lib/tree_pick.inc.sh): a bare tapt measured
@@ -203,7 +203,7 @@ for try in 1 2 3; do
   adb shell input keycombination $CTRL 123; sleep 1               # Ctrl+End
   FL=$(stlnr fix$try)
   [ -n "$FL" ] && [ "$FL" -ge $((WANT - 3)) ] && { FIX=1; break; }
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
+  cshift o; sleep 12; dismiss_anr anrw 4; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
   tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
 done
 res BAR-FIXTURE "sp.py open in the editor: the last line after Ctrl+End is '$FL' (the fixture is $WANT lines, so the last line is $WANT or $WANT+1; a blank document reads Ln 1) - every editor row below needs this" $FIX "setup: tree tap on sp.py, SAF open retried up to 3 times (fix$try.xml: the dump of the last open attempt, the one whose last line is above. An attempt that was not needed wrote nothing, so the cell names one file and it is the file this row read)"

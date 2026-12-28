@@ -102,12 +102,12 @@ $ADB shell settings put global window_animation_scale 0; $ADB shell settings put
 # picker's absence as the product's answer, which is the shape every NO-SIGNAL here is meant to avoid.
 COLD=0
 fresh || COLD=1
-for i in 1 2 3; do tapt anr0 '^Wait$|^OK$' || break; done
+dismiss_anr anr0
 
 # ---- the folder, through the picker, exactly as the other local rows do it ----
 OPENED=0
 [ "$COLD" = 0 ] && for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 3; done
+  cshift o; sleep 12; dismiss_anr anrw 3
   tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
   tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 4
   texts openchk >/dev/null 2>&1

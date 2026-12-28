@@ -30,6 +30,7 @@ import argparse
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -215,6 +216,9 @@ def self_test():
         open(cpath, 'w').write('ceiling=1\nmeasurement=1 (self-test)\n')
         ce, me = _ceiling(cpath)
         check('the ratchet reads its ceiling and what it measured', (ce, me) == (1, '1 (self-test)'))
+        # THE FLAG ITSELF IS A GUARD: with no path it must exit 2 and say what it wants, not die in open() with a traceback.
+        rc = subprocess.run([sys.executable, __file__, '--ratchet'], capture_output=True).returncode
+        check('--ratchet with no path exits 2, not a traceback', rc == 2)
         check('the tree it ships with has no script in either breaking shape',
               shapes(scripts(), sabotage=sabotage)[0] == [] and shapes(scripts(), sabotage=sabotage)[1] == [])
         if sabotage:
@@ -255,6 +259,12 @@ def main(argv):
           % (len(files), len(breaking) + len(span_reads), len(dead), len(deferred), len(quoted), bare, len(bare_files)))
     rc = 1 if breaking or span_reads or quoted else 0
     if a.ratchet:
+        if not os.path.exists(a.ratchet):
+            # THE SAME TRACEBACK THIS CHECK AVOIDS ELSEWHERE: `--ratchet 5` used to die inside open() naming a line of this
+            # file. The flag wants the path to the ceiling the check ships with, and the sentence says so.
+            sys.stderr.write('adb sites: --ratchet names %s, which does not exist - it wants the path to a ceiling file, '
+                             'not a number (this check ships with tools/qa/adb_sites_ceiling.txt)\n' % a.ratchet)
+            sys.exit(2)
         ceiling, measurement = _ceiling(a.ratchet)
         print('adb sites: %d bare call site(s) against ceiling %d (measurement: %s)' % (bare, ceiling, measurement))
         if bare > ceiling:

@@ -46,6 +46,7 @@ txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; slee
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 . "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)
 . "$(dirname "$0")/lib/row_cells.inc.sh"   # res()/resm(): the row writers, one copy instead of a private copy per script
+. "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the NO-SIGNAL writer, which lives there and not in row_cells - R03-OPEN calls it and this script never sourced it, so bash printed command not found and the run exited 2 with no row saying why
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 alive() { adb shell pidof $PKG >/dev/null; }
 
@@ -109,7 +110,7 @@ D=/sdcard/Documents/kptree
 
 adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 1
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 18
-for i in 1 2 3; do tapt anr0 '^Wait$|^OK$' || break; done
+dismiss_anr anr0
 # The all-files prompt on a fresh install can land the runner in Settings' "All files access" page, where Ctrl+Shift+O
 # does nothing and the picker never opens. The first device run of this row failed exactly there: every dump it took
 # was package="com.android.settings" showing "Allow access to manage all files". Dismiss the prompt, and if Settings is
@@ -133,7 +134,7 @@ FGCHK=$(grep -o 'package="[^"]*"' "$OUT/fgchk.xml" 2>/dev/null | sort -u | tr '\
 # manage all files", with nothing from the app in between.
 adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 1
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 18
-for i in 1 2 3; do tapt anr2 '^Wait$|^OK$' || break; sleep 2; done
+dismiss_anr anr2 2
 cshift o; sleep 8
 texts fo1 >/dev/null 2>&1
 FO1=$(grep -o 'package="[^"]*"' "$OUT/fo1.xml" 2>/dev/null | sort -u | tr '\n' ' ')
@@ -200,7 +201,7 @@ adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
 adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1
 
 for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done
+  cshift o; sleep 12; dismiss_anr anrw 4
   tapt a '^Documents$'; sleep 2; tapt b '^kptree$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2
   tapt d '^ALLOW$|^Allow$'; sleep 5
   texts openchk >/dev/null 2>&1; grep -q 'kptree' "$OUT/openchk.xml" && break

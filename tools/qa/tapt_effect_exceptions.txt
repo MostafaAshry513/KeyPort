@@ -1,0 +1,9 @@
+# SITES WHOSE TAP IS THE MEASURED ACTION, EACH WITH THE VERDICT THAT READS IT.
+# Format: <substring of the call's own line> :: <what reads the result>
+# A SUBSTRING, NOT A REGEX, AND THAT IS THE POINT: the call text carries ^ and $ of its own (`tapt anr0 '^Wait$'`), so a
+# pattern language on top of it made one line claim fifty-nine sites. Do not "improve" this into a regex.
+#
+# READ BESIDE THE CEILING. tapt_effect_check prints ceiling, classified and to convert. The item is done when to convert is
+# zero, not when the ceiling is: a ceiling of zero is impossible while a dismissal lives in a context this helper cannot
+# take. Every line here is a claim that the press is the subject of a row, and it names what reads it.
+tapt anr '^Wait$|^OK$' :: the tap is the measured action inside r12_rows.sh's boot wait - it dismisses the ANR dialog the same loop has just found in boot.xml, and that loop's own next dump is what reads the result; the loop cannot hand its dump name to dismiss_anr without a rewrite of the wait itself

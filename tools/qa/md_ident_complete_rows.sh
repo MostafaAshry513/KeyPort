@@ -84,7 +84,7 @@ fi
 
 for try in 1 2 3; do
   cshift o; sleep 12
-  for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done
+  dismiss_anr anrw 4
   tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
   tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break

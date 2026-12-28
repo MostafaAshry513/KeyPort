@@ -19,6 +19,7 @@ WHAT IT DOES NOT DO
 import glob
 import os
 import re
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -76,10 +77,14 @@ def run(root='.', ratchet=None):
             print('LOGCAT TAGS: %s needs ceiling= and measurement=' % ratchet)
             return 1
         print('logcat tags: %d against ceiling %d (measurement: %s)' % (len(findings), ceiling, measurement))
+        # A RATCHET PASSES AT ITS CEILING. `rc` above is "are there findings at all", which is right for the bare
+        # listing and wrong for a gate: this ratchet sits at its ceiling while sites are still to convert, so it red on
+        # every run of every tree, and a gate that is always red is a gate nobody reads. Measured on origin/main
+        # 6fe4fbfb on 2026-12-28: 17 against a ceiling of 18, exit 1 for the count and again for the finding.
+        rc = 0 if len(findings) == ceiling else 1
         if len(findings) != ceiling:
             print('  RED %d != %d - the ceiling may only fall, and only in the commit that lowers it'
                   % (len(findings), ceiling))
-            rc = 1
     return rc
 
 
@@ -103,13 +108,23 @@ def selftest():
         cases.append(('reading the captured file is not a filter', 'tail.sh' not in got))
         cases.append(('a comment is documentation', got == ['own.sh']))
         c = os.path.join(d, 'ceiling.txt')
-        open(c, 'w').write('ceiling=1\nmeasurement=1 (self-test)\n')
+        open(c, 'w').write('ceiling=%d\nmeasurement=1 (self-test)\n' % (len(got) + 1))
         import io
         import contextlib
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             rc = run(d, c)
         cases.append(('the ratchet reds when the count falls without the ceiling moving', rc == 1))
+        # and it must be GREEN at its ceiling, or the gate is red until the item is finished and nobody reads it
+        open(c, 'w').write('ceiling=%d\nmeasurement=1 (self-test)\n' % len(got))
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = run(d, c)
+        cases.append(('the ratchet passes at its ceiling, findings and all', rc == 0))
+    # THE FLAG ITSELF IS A GUARD, SO IT IS TESTED LIKE ONE: with no path it must exit 2 and say what it wants, never die
+    # inside this file with a traceback. Measured by running the checker the way a reader would.
+    rc = subprocess.run([sys.executable, __file__, '--ratchet'], capture_output=True).returncode
+    cases.append(('--ratchet with no path exits 2, not a traceback', rc == 2))
     bad = 0
     for name, ok in cases:
         print('  %s  %s' % ('ok  ' if ok else 'FAIL', name))
@@ -118,11 +133,33 @@ def selftest():
     return 0 if bad == 0 else 1
 
 
+def ceiling_path(argv, name, flag='--ratchet'):
+    """The ceiling file the flag names, or exit 2 with a sentence a reader can act on.
+
+    A GATE THAT DIES WITH A TRACEBACK IS A GATE THE READER CANNOT ACT ON. `--ratchet` with nothing after it raised
+    IndexError at the argv line, and `--ratchet 5` raised FileNotFoundError from open(): both name a line inside this
+    checker and neither says that the flag wants a path. The device box hit exactly that and had to read the source to
+    find out. So the argument is checked where it is read, and the sentence names the file the check ships with.
+    """
+    if flag not in argv:
+        return None
+    i = argv.index(flag)
+    if i + 1 >= len(argv) or argv[i + 1].startswith('-'):
+        sys.stderr.write('%s: %s needs the path to a ceiling file, not a bare flag (this check ships with %s)\n'
+                         % (name, flag, 'tools/qa/' + name.replace(' ', '_') + '_ceiling.txt'))
+        sys.exit(2)
+    path = argv[i + 1]
+    if not os.path.exists(path):
+        sys.stderr.write('%s: %s names %s, which does not exist - it wants the path to a ceiling file, not a number\n'
+                         % (name, flag, path))
+        sys.exit(2)
+    return path
+
+
 if __name__ == '__main__':
     argv = sys.argv[1:]
     if '--self-test' in argv:
         sys.exit(selftest())
     r = None
-    if '--ratchet' in argv:
-        r = argv[argv.index('--ratchet') + 1]
+    r = ceiling_path(argv, 'logcat tags') if '--ratchet' in argv else None
     sys.exit(run(HERE, r))

@@ -207,7 +207,7 @@ fresh clear
 fgapp() {
   local i p
   for i in $(seq 1 12); do
-    tapt anr1 '^Wait$|^OK$' >/dev/null 2>&1 || true
+    dismiss_anr anr1 >/dev/null 2>&1 || true   # the dismissal is the library's; a dialog that survives three taps is not this row's verdict
     adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1
     sleep 2
     texts pre0 >/dev/null 2>&1

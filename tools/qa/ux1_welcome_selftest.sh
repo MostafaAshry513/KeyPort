@@ -116,7 +116,9 @@ check 'a start screen with no Welcome page abstains instead of passing a chord t
 # keeps each grep's status, so a dump this run never wrote abstains the row instead of counting as a screen with no
 # Welcome tab.
 d=$tmp/counts; mkdir -p "$d"
+# PAYLOAD kind=synthetic assumption="the second of the four dumps the Welcome row takes is the same window with a single Editor node, which is what a launch after the Welcome tab has closed draws"
 printf '%s\n' "$WEL" > "$d/uw0.xml"; printf '%s\n' '<hierarchy><node text="Editor"/></hierarchy>' > "$d/uw1.xml"
+# PAYLOAD kind=synthetic assumption="the third dump is that Editor-only window again and the fourth is the Welcome page back, so the four counts read one launch that lost the tab and one that still has it"
 printf '%s\n' '<hierarchy><node text="Editor"/></hierarchy>' > "$d/uw2.xml"; printf '%s\n' "$WEL" > "$d/uw3.xml"
 run counts "welcome_counts '$d/uw0.xml' '$d/uw1.xml' '$d/uw2.xml' '$d/uw3.xml'; echo \"state=\$WC_STATE w0=\$WC_W0 t1=\$WC_T1 u1=\$WC_U1 t2=\$WC_T2 t3=\$WC_T3\""
 check 'four readable dumps decide a verdict, and the counts are the nodes in them' \

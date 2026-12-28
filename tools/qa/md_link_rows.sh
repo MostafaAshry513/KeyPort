@@ -87,7 +87,7 @@ fi
 PICK_STATE=none
 for try in 1 2 3; do
   cshift o; sleep 12
-  for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done
+  dismiss_anr anrw 4
   tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
   dump picker >/dev/null 2>&1
   # THE PICKER DUMP IS THE INSTRUMENT, AND A MISSING DUMP IS NOT A REFUSAL. Both counts below read $OUT/picker.xml

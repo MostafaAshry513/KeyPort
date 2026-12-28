@@ -1,7 +1,7 @@
 # Accepted lib-closure findings, one "driver	lib	helper" per line. A LINE HERE IS DEBT, NOT A PASS:
 # the helper really is called by a lib that driver sources and really is defined nowhere in its closure.
 # Remove lines as the tree is cleaned up. Never add a line to make a new failure quiet - fix the driver.
-# count: 54
+# count: 52
 anr_stall_cell.sh	ready.inc.sh	ctrl	lib/ready.inc.sh calls ctrl() and the driver sources that lib but never sources screen.inc.sh, which defines it
 anr_stall_cell.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
 anr_stall_cell.sh	ready.inc.sh	txt	lib/ready.inc.sh calls txt() and the driver sources that lib but never sources screen.inc.sh, which defines it
@@ -11,12 +11,10 @@ debug_rows.sh	ready.inc.sh	tapt	lib/ready.inc.sh calls tapt() and the driver sou
 diff_frames.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
 diff_frames.sh	ready.inc.sh	texts	lib/ready.inc.sh calls texts() and the driver sources that lib but never sources screen.inc.sh, which defines it
 esctap_verdict_selftest.sh	esctap_verdict_selftest.sh	esctap_ok	the driver calls esctap_ok() itself and never sources merged_flip_rows.sh, which defines it
-rt_verdict_selftest.sh	rt_verdict_selftest.sh	rtverdict	the driver calls rtverdict() itself and never sources merged_flip_rows.sh, which defines it
 f13_grammar_rows.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
 f13_grammar_rows.sh	ready.inc.sh	txt	lib/ready.inc.sh calls txt() and the driver sources that lib but never sources screen.inc.sh, which defines it
 f13_grammar_selftest.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
 f13_grammar_selftest.sh	ready.inc.sh	txt	lib/ready.inc.sh calls txt() and the driver sources that lib but never sources screen.inc.sh, which defines it
-f19_dumpfail_selftest.sh	f19_dumpfail_selftest.sh	openfix	the driver calls openfix() itself and never sources f19_pair.inc.sh, which defines it
 gate_walk_selftest.sh	gate_walk_selftest.sh	reg_verdict	the driver calls reg_verdict() itself and never sources gate_walk.sh, which defines it
 land_keyboard_flow.sh	ready.inc.sh	status	lib/ready.inc.sh calls status() and the driver sources that lib but never sources screen.inc.sh, which defines it
 land_keyboard_flow.sh	ready.inc.sh	texts	lib/ready.inc.sh calls texts() and the driver sources that lib but never sources screen.inc.sh, which defines it

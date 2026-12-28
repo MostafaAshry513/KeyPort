@@ -72,6 +72,22 @@ _anr_dialog_pkg() { # -> the package in an "Application Not Responding: <pkg>" w
   $AD shell dumpsys window windows 2>/dev/null | grep -m1 -o 'Application Not Responding: [A-Za-z0-9_.]*' | sed 's/.*: //'
 }
 
+# DISMISSING THE ANR DIALOG IS ONE CALL, NOT A LINE COPIED INTO TWENTY-SEVEN SCRIPTS. Two spellings of the same press were
+# written by hand across the row scripts - `for i in 1 2 3; do tapt anr0 '^Wait$|^OK$' || break; done` and the same loop
+# around `tapt anrw '^Wait$'` with a sleep inside - fifty-four call sites doing one thing in two ways. anr_suppress()
+# dismisses a dialog as part of device setup; this is the dismissal on its own, for the scripts that meet one mid-run.
+#
+# The dump name is the caller's, because the row that reads the screen afterwards reads that file. The sleep is optional and
+# is the caller's too: some legs need a beat between taps and some do not, and the two spellings differed in exactly that.
+dismiss_anr() { # <dumpname> [sleep after each tap] -> 0 when no Wait/OK dialog is left, 1 when one survived three taps
+  local d=$1 slp=${2:-} i
+  for i in 1 2 3; do
+    tapt "$d" '^Wait$|^OK$' || return 0
+    [ -n "$slp" ] && sleep "$slp"
+  done
+  return 1
+}
+
 anr_suppress() { # <out-dir> [tag]
   local AD=${ADB:-adb} out=${1:-} tag=${2:-setup} v="" tries=0 before="" after="" dismissed=0 pkg="" action=none
   $AD wait-for-device >/dev/null 2>&1
