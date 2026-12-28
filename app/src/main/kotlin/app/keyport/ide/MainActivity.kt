@@ -639,6 +639,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Markdown: Make Task Item", "") { makeMarkdownTask() },
         Cmd("Markdown: Wrap in Code Block", "") { wrapMarkdownCodeBlock() },
         Cmd("Markdown: Toggle Task Checkbox at Caret", "") { toggleTaskAtCaret() },
+        Cmd("Markdown: Toggle Every Task in the Selection", "") { toggleTasksInSelection() },
         Cmd("Markdown: Toggle Bold", "") { toggleMarkdownEmphasis("**", "markdown.bold", "bold") },
         Cmd("Markdown: Toggle Italic", "") { toggleMarkdownEmphasis("_", "markdown.italic", "italic") },
         Cmd("Markdown: Toggle Inline Code", "") { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") },
@@ -983,7 +984,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "terminal.paste" to { pasteIntoTerminal() },
         "terminal.find" to { findInTerminal() }, "terminal.findPrev" to { findInTerminalPrev() },
         "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") }, "terminal.eof" to { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") }, "terminal.tab" to { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") }, "terminal.esc" to { if (term?.sendEsc() != true) say("terminal.esc", "No terminal to send Escape to") }, "terminal.up" to { terminalCursor('U') }, "terminal.down" to { terminalCursor('D') }, "terminal.left" to { terminalCursor('L') }, "terminal.right" to { terminalCursor('R') }, "terminal.home" to { terminalEdge(false) }, "terminal.end" to { terminalEdge(true) }, "terminal.clear" to { if (term?.sendClear() != true) say("terminal.clear", "No terminal to clear") }, "terminal.killWord" to { if (term?.sendKillWord() != true) say("terminal.killWord", "No terminal to delete a word in") }, "terminal.killLine" to { if (term?.sendKillLine() != true) say("terminal.killLine", "No terminal to clear the input line in") }, "terminal.killToEnd" to { if (term?.sendKillToEnd() != true) say("terminal.killToEnd", "No terminal to delete to the end of the line in") }, "terminal.yank" to { if (term?.sendYank() != true) say("terminal.yank", "No terminal to yank into") }, "terminal.historySearch" to { if (term?.sendHistorySearch() != true) say("terminal.historySearch", "No terminal to search history in") },
-        "markdown.preview" to { showPreview() }, "markdown.copyPlain" to { copyMarkdownPlain() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold", "bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic", "italic") }, "markdown.inlineCode" to { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") }, "markdown.strikethrough" to { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") }, "markdown.heading" to { toggleMarkdownHeading() }, "markdown.list" to { toggleMarkdownList() }, "markdown.quote" to { toggleMarkdownQuote() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.linkFromClipboard" to { linkSelectionToClipboard() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.insertTable" to { insertMarkdownTable() }, "markdown.tableFromSelection" to { markdownTableFromSelection() },
+        "markdown.preview" to { showPreview() }, "markdown.copyPlain" to { copyMarkdownPlain() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.toggleTasks" to { toggleTasksInSelection() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold", "bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic", "italic") }, "markdown.inlineCode" to { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") }, "markdown.strikethrough" to { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") }, "markdown.heading" to { toggleMarkdownHeading() }, "markdown.list" to { toggleMarkdownList() }, "markdown.quote" to { toggleMarkdownQuote() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.linkFromClipboard" to { linkSelectionToClipboard() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.insertTable" to { insertMarkdownTable() }, "markdown.tableFromSelection" to { markdownTableFromSelection() },
     ) }
 
     private fun reloadKeymap() {
@@ -7691,6 +7692,32 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.text.replace(p.line, p.column, p.line, p.column + 1, after.substring(k, k + 1))
         doc.dirty = true
         toast(if (after[k] == 'x') "Task checked" else "Task unchecked")
+    }
+
+    /**
+     * Markdown: Toggle Every Task in the Selection - a checklist is a shopping list or a todo list on a phone, and
+     * ticking it one box at a time is the gesture this replaces. [MdTasks.plan] decides the batch: when every task line
+     * in the range is already ticked the batch is unticked, otherwise every box in it is ticked - the same one-way rule
+     * the line-comment command uses, so a half-ticked list becomes fully ticked rather than flipping box by box. Only
+     * task lines are touched (fenced code included in the refusals), the edits go in reverse in one batch and one undo,
+     * the doc is marked dirty and the count is reported.
+     */
+    private fun toggleTasksInSelection() {
+        val ed = editor ?: run { say("markdown.toggleTasks", "No editor to change"); return }
+        val doc = docs.getOrNull(active) ?: run { say("markdown.toggleTasks", "No file is open"); return }
+        val c = ed.cursor
+        val edits = MdTasks.plan(ed.text.toString(), minOf(c.leftLine, c.rightLine), maxOf(c.leftLine, c.rightLine))
+        if (edits == null) { say("markdown.toggleTasks", "No task items in the selection"); return }
+        val t = ed.text
+        t.beginBatchEdit()
+        try {
+            for (e in edits.asReversed()) t.replace(e.start, e.end, e.text)
+        } finally {
+            t.endBatchEdit()
+        }
+        doc.dirty = true
+        val ticked = edits.first().ticked
+        say("markdown.toggleTasks", (if (ticked) "Ticked " else "Unticked ") + edits.size + " task(s)")
     }
 
     /**
