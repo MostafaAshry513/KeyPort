@@ -471,14 +471,37 @@ resm AR-SOFTKEY-HAND "THE SOFT-KEYBOARD PATH, HIS HAND TEST: Arabic typed on his
 # The bar is drawn on the canvas, so the row reads the app's own statement of the decision: KpEditor logs
 # `rtl-cont side=rtl|ltr line=N len=M` when the side changes. A selection that passes THROUGH an Arabic line draws the bar
 # on that line, and the same shape through English lines draws it on theirs - the two readings together are the claim.
+#
+# THE LOG FIRES ON A CHANGE AND NOT ON A STATE, AND THE STATE OUTLIVES THE TAB. KpEditor.kt:1206 writes the line only when
+# the side differs from lastContSide, and lastContSide is a field on the editor, not on the document - so the rows above this
+# one, which draw bars on RTL lines, can leave it at rtl, and an Arabic selection made here then changes nothing and logs
+# nothing. On 948d3cd9 this row's cell carried two empty strings, which is what both "the selection never formed" and "the
+# side never changed" look like. So the row now PRIMES the other side first: an English selection in a scratch tab, which
+# logs ltr from whatever the field held, and the Arabic half is then a change back. It also reads the editor's own key line
+# to say whether the chords reached it at all, and it reports which of the three states it found instead of one blank.
 rcmark() { RCMK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0); }
 rctail() { tail -n +$((RCMK + 1)) "$OUT/logcat-full.txt" 2>/dev/null; }
+# THE EDITOR'S OWN STATEMENT THAT THE CHORD ARRIVED: KpEditor.kt:990 logs one of these per key it receives, with its focus
+# and the line its primary caret was on. A chord that never reached the editor cannot have made a selection, and that is a
+# fact about the harness rather than about the product.
+rclastkey() { rctail | grep -o 'ed-key code=[0-9]* hasFocus=[a-z]* line=[0-9]*' | tail -1; }
+rcmark
+# prime the English side in a scratch tab, then close it: whatever lastContSide held, it holds ltr afterwards
+# a new tab, NOT a cold start: fresh() would restart the app and take the fixture tab with it, and this row's Arabic half
+# needs the tab the rows above opened. The scratch tab is closed again so the row leaves the screen as it found it.
+ctrl n; sleep 1; adb shell input tap 400 600; sleep 2
+line "alpha"; line "beta"; line "gamma"
+adb shell input keycombination $CTRL $(keycode_of home); sleep 1
+calt down; sleep 1; calt down; sleep 1; sleep 1
+PRIMED=$(rctail | grep -o 'rtl-cont side=ltr' | tail -1)
+ctrl w; sleep 2
 rcmark
 goto "$ARLN"; sleep 1; key end; key enter; sleep 1      # a line after the Arabic line, so the Arabic line is a middle line
 goto $((ARLN - 1)); sleep 1                              # the long English line above it
 calt down; sleep 1; calt down; sleep 1                   # three carets: English, Arabic, the new line
 sleep 2
-RTL=$(rctail | grep -o 'rtl-cont side=rtl' | tail -1)
+RTL=$(rctail | grep -o "rtl-cont side=rtl line=$ARLN[^ ]*" | tail -1)
+ARKEY=$(rclastkey)
 # and the same shape on English lines: three carets in a fresh tab, the bar on the middle line
 fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2
 line "alpha"; line "beta"; line "gamma"
@@ -486,8 +509,18 @@ adb shell input keycombination $CTRL $(keycode_of home); sleep 1
 calt down; sleep 1; calt down; sleep 1
 sleep 2
 LTR=$(rctail | grep -o 'rtl-cont side=ltr' | tail -1)
-res MULTI-RTL-CONTINUATION "the continuation bar sits on the side the line ends on: a selection through the Arabic line logs '$RTL' and the same shape through English lines logs '$LTR'" \
-  $([ -n "$RTL" ] && [ -n "$LTR" ] && echo 1 || echo 0) "logcat-full.txt rtl-cont lines; fixture sp.py line $ARLN"
+ENKEY=$(rclastkey)
+# HOW MANY SIDE LINES THE WHOLE RUN HAS, so "this window saw none" and "the app never wrote one" stop reading the same.
+ALLRC=$(grep -c 'rtl-cont side=' "$OUT/logcat-full.txt" 2>/dev/null); ALLRC=${ALLRC:-0}
+if [ -n "$RTL" ] && [ -n "$LTR" ]; then
+  res MULTI-RTL-CONTINUATION "the continuation bar sits on the side the line ends on: a selection through the Arabic line logs '$RTL' and the same shape through English lines logs '$LTR'" 1 "logcat-full.txt rtl-cont lines; fixture sp.py line $ARLN; primed with '$PRIMED'; editor key lines: arabic '$ARKEY', english '$ENKEY'"
+elif [ "$ALLRC" -eq 0 ]; then
+  resn MULTI-RTL-CONTINUATION "the continuation bar sits on the side the line ends on" "NOTHING TO READ: no rtl-cont line anywhere in this run's log ($ALLRC), so the app never wrote a side decision. That is either a selection that never formed or a bar that was never drawn, and the two are told apart by the editor's own key line: arabic '$ARKEY', english '$ENKEY' - hasFocus=false means the chord never reached the editor and this row measured the harness"
+elif [ -z "$RTL" ] || [ -z "$LTR" ]; then
+  resn MULTI-RTL-CONTINUATION "the continuation bar sits on the side the line ends on" "READ NOTHING IN THIS WINDOW: the run has $ALLRC rtl-cont line(s) in all, but this row's own tail carried rtl='$RTL' ltr='$LTR'. A line written before the mark is a window this row cannot see into, not a side the app got wrong; the primed read was '$PRIMED' and the editor key lines were arabic '$ARKEY', english '$ENKEY'"
+else
+  res MULTI-RTL-CONTINUATION "the continuation bar sits on the side the line ends on: a selection through the Arabic line logs '$RTL' and the same shape through English lines logs '$LTR'" 0 "a side line was written for each half and one of them names the wrong side; logcat-full.txt rtl-cont lines, arabic '$RTL', english '$LTR', primed '$PRIMED'"
+fi
 
 # ===== MULTI-BACKSPACE-CLUSTER: two carets remove the same grapheme cluster as one (2026-12-26 feature) =====
 # The fixture is two lines of base letter + combining fatha (U+0628 U+064E), pushed as bytes because adb cannot type a
