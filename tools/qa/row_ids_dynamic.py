@@ -132,9 +132,17 @@ def main(root, base=None):
     # A DUP IS ONLY A COLLISION WHEN THE SAME KIND WRITES IT TWICE. resn and res under one id are the abstain and the
     # verdict of one row - mutually exclusive branches, and the tree writes them on purpose. Two `res` under one id in
     # different arms is what hid RFILE-FOCUS for months.
-    same, mixed = {}, {}
+    # A PAIR OR A COLLISION IS DECIDED BY DISTANCE, AND THE DISTANCE IS PRINTED. Two calls to one emitter with the same
+    # id a few lines apart are the pass and the fail of one row - `res_guarded X ... 1` then `... 0` in an if/else.
+    # RFILE-FOCUS was six arms apart. The threshold is a heuristic and says so; what it must not do is hide the sites,
+    # so every id is printed with the lines that wrote it.
+    same, mixed, pairs = {}, {}, {}
     for k, v in dups.items():
         if len(v) < 2:
+            continue
+        span = max(no for _, no in v) - min(no for _, no in v)
+        if span <= 5:
+            pairs[k] = v
             continue
         # A COLLISION IS ONE ID COMPUTED FROM TWO CALL SITES. That is the RFILE-FOCUS shape: four arms passed the same
         # file name to one emitter and the id collided four ways while every reader stayed green. One emitter's guard
@@ -142,8 +150,8 @@ def main(root, base=None):
         # produce a second entry and cannot be mistaken for a collision.
         kinds = set(x[0] for x in v.values())
         (same if len(kinds) == 1 else mixed)[k] = v
-    print('duplicate ids among resolved: %d same-kind (collision candidates), %d mixed-kind (abstain/verdict pairs)'
-          % (len(same), len(mixed)))
+    print('duplicate ids among resolved: %d same-kind (collision candidates), %d mixed-kind, %d within 5 lines (one '
+          'row pass/fail pair)' % (len(same), len(mixed), len(pairs)))
     rc = 0
     if base:
         b = baseline(base)
