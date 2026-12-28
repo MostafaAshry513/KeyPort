@@ -73,6 +73,56 @@ def exceptions(path):
     return out
 
 
+# WHAT A BLIND PRESS IS PRESSING. The ratchet counts sites; it does not say whether the press lands inside the app or on a
+# dialog the system or the app put over it, and those are different jobs: a system dialog is dismissal-shaped - one library
+# call with a read-back replaces a press copied into many scripts - while an in-app press needs the row to say what should
+# change on screen, per site. The rule is the pattern the call carries, because that is the only thing at the call site
+# that names what is being pressed; a site whose pattern names neither is counted as in-app, which is the conservative side
+# (an in-app press needs a per-site answer, so nothing is excused by this split).
+SPLIT = (
+    ('saf-picker',    re.compile(r'USE THIS FOLDER|Use this folder')),
+    ('saf-allow',     re.compile(r'^\^?ALLOW|^\^?Allow|ALLOW\$|Allow\$')),
+    ('app-prompt',    re.compile(r'Allow all files access|NOT NOW|Not now|Don.t show this again|Dismiss')),
+    ('system-dialog', re.compile(r'^\^?(OK|Wait|Deny|DENY|Continue)\$?|^\^?OK\$')),
+)
+
+
+def _pattern_of(line, end):
+    """The pattern argument of the tapt call that ends at `end` on this line, or '' when it carries none.
+
+    ONE LINE CAN CARRY MORE THAN ONE CALL - `tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'` is one line and two
+    presses - and the ratchet counts the calls, not the lines. Counting lines here made the buckets add up to 131 of a
+    population of 230, which is the kind of number that reads as a split and is really a coverage gap.
+    """
+    rest = line[end:]
+    m = re.match(r'\s*(\S+)\s+(.+)$', rest)
+    return m.group(2).strip() if m else ''
+
+
+def split(root=HERE):
+    files = sorted(glob.glob(os.path.join(root, '*_rows.sh')))
+    buckets = {}
+    for f in files:
+        try:
+            lines = open(f, encoding='utf-8', errors='ignore').read().split('\n')
+        except OSError:
+            continue
+        for n, line in enumerate(lines, 1):
+            if line.lstrip().startswith('#') or not CALL.search(line):
+                continue
+            ends = [x.start() for x in CALL.finditer(line)]
+            for m in CALL.finditer(line):
+                nxt = next((e for e in ends if e > m.end()), len(line))
+                pat = _pattern_of(line[:nxt], m.end())
+                which = 'in-app'
+                for name, rx in SPLIT:
+                    if rx.search(pat):
+                        which = name
+                        break
+                buckets.setdefault(which, []).append((os.path.basename(f), n))
+    return buckets
+
+
 def run(root=HERE, ratchet=None, excfile=None):
     files = sorted(glob.glob(os.path.join(root, '*_rows.sh')))
     findings = scan(files)
@@ -98,6 +148,16 @@ def run(root=HERE, ratchet=None, excfile=None):
           % (len(files), len(findings), len(per)))
     print('tapt effect: ceiling %d . classified %d . to convert %d'
           % (len(findings), classified, len(findings) - classified))
+    if '--split' in sys.argv:
+        # THE THREE NUMBERS ABOVE ARE ONE RULE; THIS IS ANOTHER, AND IT SAYS SO. The buckets are the pattern each call
+        # carries, not a judgement about the screen, so the counts are of what the call site names.
+        b = split(root)
+        print('tapt split: ' + ' . '.join('%s %d' % (k, len(b.get(k, []))) for k, _ in
+                                          (('saf-picker', 0), ('saf-allow', 0), ('app-prompt', 0),
+                                           ('system-dialog', 0), ('in-app', 0))))
+        for k in ('saf-picker', 'saf-allow', 'app-prompt', 'system-dialog'):
+            for f, n in sorted(b.get(k, []))[:40]:
+                print('  %-13s %s:%d' % (k, f, n))
     rc = 1 if findings else 0
     if ratchet:
         ceiling = measurement = None
@@ -150,6 +210,21 @@ def selftest():
         # the population is *_rows.sh: e_selftest.sh carries a tapt call and must not be counted in it
         cases.append(('only *_rows.sh is the population', '4 row script(s) read' in buf.getvalue()
                       and 'e_selftest.sh' not in buf.getvalue()))
+        # THE SPLIT COUNTS CALLS, NOT LINES, AND EACH CALL'S OWN PATTERN. Two presses on one line are two sites, and the
+        # pattern of the first is not the rest of the line: reading it that way put 74 saf-picker presses in a tree that
+        # carries 33, because every call chained after a USE THIS FOLDER on the same line inherited its name.
+        # IN ITS OWN DIRECTORY: the cases around this one count the sites in `d`, and a fixture added there changes their
+        # numbers - a test that breaks its neighbours is a test that reports on the wrong subject.
+        d2 = tempfile.mkdtemp()
+        open(os.path.join(d2, 'f_rows.sh'), 'w').write(
+            "tapt a '^Documents$'; sleep 2; tapt b 'USE THIS FOLDER'; sleep 1; tapt c '^ALLOW$'\n"
+            "tapt d '^Editor$'\n")
+        b = split(d2)
+        cases.append(('the split counts calls, and each one by its own pattern',
+                      (1, 1, 2) == (len(b.get('saf-picker', [])), len(b.get('saf-allow', [])),
+                                    len(b.get('in-app', [])))))
+        cases.append(('and the buckets add up to the population the ratchet counts',
+                      len(scan(sorted(glob.glob(os.path.join(d2, '*_rows.sh'))))) == sum(len(v) for v in b.values())))
         c = os.path.join(d, 'ceiling.txt')
         open(c, 'w').write('ceiling=1\nmeasurement=1 (self-test)\n')
         buf = io.StringIO()
