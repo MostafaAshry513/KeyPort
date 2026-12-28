@@ -67,6 +67,26 @@ PICKER_SCROLLS=0; PICKER_MOVED=1; PICKER_BOUNDS=""; PICKER_WHY=""
 # bounds on a pass, DERIVATION-NOT-RUN when the constant was used.
 PICKER_USED=0
 
+picker_open_drawer() { # TAG -> 0 when the drawer control was tapped and its rows are on screen; 1 with PICKER_WHY
+  # THE DRAWER TAP WAS BLIND IN SIX SCRIPTS: `tapt saf_b 'Show roots|Open drawer|Navigate up'; tapt saf_c '^Download$'`.
+  # The second tap assumed the first one opened something, and a drawer that did not open makes the second tap land on
+  # whatever the picker was showing. The effect is measurable with what this file already has: the drawer's own labels
+  # are compared before and after, and a screen that did not change is a drawer that did not open.
+  local tag=${1:-safpick} before after
+  PICKER_WHY=""
+  dump_to "$tag-before" || { PICKER_WHY="the picker could not be read before the drawer tap ($tag-before)"; return 1; }
+  before=$(picker_labels "$OUT/$tag-before.xml")
+  tap_text "$tag-drawer" 'Show roots|Open drawer|Navigate up' >/dev/null || {
+    PICKER_WHY="the drawer control was not on screen, so the drawer was never opened ($tag-drawer)"; return 1; }
+  sleep 1
+  dump_to "$tag-after" || { PICKER_WHY="the picker could not be read after the drawer tap ($tag-after)"; return 1; }
+  after=$(picker_labels "$OUT/$tag-after.xml")
+  [ "$before" = "$after" ] && { PICKER_WHY="nothing on the picker changed after the drawer control was tapped ($tag-after), so the drawer did not open"; return 1; }
+  printf '%s\n' "$after" | grep -qx 'Download' || {
+    PICKER_WHY="the drawer opened but carries no Download row ($tag-after), so the tap that follows would land on whatever is there"; return 1; }
+  return 0
+}
+
 picker_cell() { # what this run's picker scroll was, for a row's evidence cell
   if [ "${PICKER_SCROLLS:-0}" = 0 ]; then
     # NO SCROLL HAPPENED, so neither the bounds nor the constant describe this row: saying DERIVATION-NOT-RUN here would
