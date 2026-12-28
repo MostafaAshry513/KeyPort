@@ -818,7 +818,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | FIXTURE | r11a_hunk_rows.sh | 231 | asserting | - | - | - |
 | FIXTURE | r11a_newfile_rows.sh | 131 | asserting | - | - | - |
 | FIXTURE | r11a_partial_rows.sh | 161 | asserting | - | - | - |
-| FIXTURE | viewer_fit.sh | 73 | manual | - | - | - |
+| FIXTURE | viewer_fit.sh | 75 | manual | - | - | - |
 | FIXTURE2 | r11a_hunk_rows.sh | 591 | asserting | - | - | - |
 | FIXTURE3 | r11a_hunk_rows.sh | 539 | asserting | - | - | - |
 | FO-FILE | folder_open_rows.sh | 416 | manual | - | FO_LOG0 (proximity) | F03 |
