@@ -1016,6 +1016,13 @@ CHECKS = [
     # row at y 439..470 rather than the tab strip, and chrome came out 77% for a layout whose editor spans y 84..630. The
     # strip is matched by its close button now, and an absent anchor abstains instead of reading as a chrome of zero.
     ('landscape tabstrip selftest', bash('bash tools/qa/landscape_tabstrip_selftest.sh'), {}),
+    # A FUNCTION THAT DELEGATES TO ANOTHER AND CAN BE DELEGATED BACK TO, WITH NO BASE CASE. This is the shape that killed
+    # the pairwise matrix job for six days: dump() called dump_to() when DUMP_SOURCE=file, dump_to() was `dump "$@" >
+    # /dev/null`, and bash died of descriptor and stack exhaustion with exit 139 - no case, no verdict, four jobs at once.
+    # THE KNOWN PAIR IS THE CONTROL AND IT IS IN THE POPULATION: lib/dump_source_selftest.sh plants the old shape on
+    # purpose, so the check must find it, and a run that does not is a red rather than a quiet pass.
+    ('mutual recursion', [PY, 'tools/qa/mutual_recursion_check.py'], {}),
+    ('mutual recursion self-test', [PY, 'tools/qa/mutual_recursion_check.py', '--self-test'], {}),
     # that fails, a restore that fails - and the other failure is a cleanup trap a script sets later, which replaces
     # whatever handler was installed before it. Both are cases here, and the status case is there because a handler that
     # changed the script's exit status would turn a stop into a verdict.
