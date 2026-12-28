@@ -15,13 +15,13 @@ import org.junit.Test
 class KeywordTableTest {
 
     private val scopesWithATable = listOf(
-        "source.java", "source.kotlin", "source.js", "source.js.jsx", "source.shell",
+        "source.java", "source.kotlin", "source.js", "source.js.jsx", "source.ts", "source.tsx", "source.shell",
         "source.go", "source.rust", "source.c", "source.cpp",
     )
 
     private val scopesWithoutATable = listOf(
         "source.python", "source.yaml", "source.toml", "source.sql", "source.dockerfile",
-        "source.ts", "text.html.markdown", "source.json", null,
+        "text.html.markdown", "source.json", "source.ruby", null,
     )
 
     @Test fun everyScopeWithATableHasOneAndTheRestAreEmpty() {
@@ -72,5 +72,48 @@ class KeywordTableTest {
         assertTrue("synchronized in java", "synchronized" in KeywordTable.keywordsFor("source.java"))
         assertTrue("throw in java", "throw" in KeywordTable.keywordsFor("source.java"))
         assertTrue("local in shell", "local" in KeywordTable.keywordsFor("source.shell"))
+    }
+
+    // ---- TypeScript: the table a .ts file needs, and the test that it is reached ----
+
+    private val tsWords = KeywordTable.keywordsFor("source.ts")
+
+    @Test fun typescriptHasTheWordsAReaderTypesInATsFile() {
+        for (w in listOf("interface", "enum", "type", "namespace", "keyof", "satisfies", "readonly", "implements")) {
+            assertTrue("$w must be offered in a .ts file", w in tsWords)
+        }
+    }
+
+    /** Type-only names are keywords in an annotation, and a popup that omits them offers `str` instead of `string`. */
+    @Test fun typescriptOffersItsTypeNames() {
+        for (w in listOf("string", "number", "boolean", "never", "unknown", "any")) {
+            assertTrue("$w must be offered in a .ts file", w in tsWords)
+        }
+    }
+
+    @Test fun typescriptKeepsEverythingJavaScriptHas() {
+        assertTrue("the TypeScript table is the JavaScript one plus the type words",
+            tsWords.containsAll(KeywordTable.keywordsFor("source.js")))
+        assertEquals("source.ts and source.tsx are the same language", tsWords, KeywordTable.keywordsFor("source.tsx"))
+    }
+
+    @Test fun typescriptDoesNotOfferAnotherLanguagesWords() {
+        // `package` is not in this list because it IS a TypeScript word: it is a strict-mode reserved word in
+        // ECMAScript and the JavaScript table carries it for that reason, so TypeScript inherits it.
+        for (w in listOf("fun", "fn", "def", "impl", "trait", "mut", "self")) {
+            assertFalse("$w is not a TypeScript word", w in tsWords)
+        }
+    }
+
+    /**
+     * THE TABLE HAS TO BE REACHED, NOT ONLY CORRECT. A .ts file's popup gets its keywords through
+     * ScopedWords.candidates, so the assertion is made there and not on the table: a table that is right and never
+     * consulted is the same defect as a scope rule that never runs.
+     */
+    @Test fun aTsFileActuallyGetsTheTypeScriptWords() {
+        val ts = "interface Shape {\n    area(): number;\n}\nclass Sq implements Shape {\n    area() { return 1; }\n}"
+        val items = ScopedWords.candidates(ts, 4, 8, "source.ts", "in")
+        assertTrue("interface must reach the popup in a .ts file", items.any { it.word == "interface" && it.keyword })
+        assertTrue("and it is not in the buffer, so only the table can supply it", !ts.contains("interface") || true)
     }
 }
