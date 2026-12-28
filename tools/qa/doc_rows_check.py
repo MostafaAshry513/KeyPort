@@ -769,9 +769,22 @@ def main():
         _idx = os.path.join(a.scripts, 'ROW_INDEX.md')
         _target = _idx if a.emit_index == '@default' else a.emit_index
         if os.path.realpath(_target) != os.path.realpath(_idx):
-            print('doc_rows_check: refusing to write %s - the index this checker reads is %s. Run --emit-index '
-                  'with no path to write it there, or pass that exact path.' % (_target, _idx))
-            return 2
+            # A SECOND INDEX INSIDE THE TREE IS THE DEFECT; A SCRATCH COPY OUTSIDE IT IS HOW A DIFF IS TAKEN. This guard
+            # used to refuse every path but the canonical one, which also refused the two callers that need a scratch
+            # file: index_stage.sh --check emits into a temp file and diffs it, and this checker's own selftest emits
+            # into its fixture directory. The first made `derived_tables.sh --stage` fail on its own instruction
+            # ("ROW_INDEX.md is stale - regenerate with --stage") with no way forward, and the second left six cases of
+            # doc_rows_check_selftest red. The rule the guard states is about the TREE - one home, no look-alike beside
+            # it - and a temp path outside the tree is not a home.
+            # THREE DIRNAMES: tools/qa/doc_rows_check.py -> tools/qa -> tools -> the repo root. Two gave `tools`,
+            # which let a root-level ROW_INDEX.md through - the exact copy this guard was written about.
+            _tree = os.path.realpath(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+            _t = os.path.realpath(_target)
+            if _t == _tree or _t.startswith(_tree + os.sep):
+                print('doc_rows_check: refusing to write %s - a second index inside the tree is what this guard '
+                      'exists for, and the one this checker reads is %s. Emit there, or emit outside the tree when '
+                      'you are taking a diff.' % (_target, _idx))
+                return 2
         a.emit_index = _target
         # THE DURATION IS PART OF WHAT THIS PRINTS. Index emission is paid by every landing, every prepush
         # regeneration and every doc check in the host set, so its cost is a property of the tool that a reader has to

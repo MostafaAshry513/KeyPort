@@ -219,7 +219,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F17 settings.json live apply: 3 ids, 3 emissions
 - F17b Settings panel and IME restore: 24 ids, 57 emissions
 - F18 bracket jump, outline: 7 ids, 11 emissions
-- F19 saving files: 19 ids, 47 emissions
+- F19 saving files: 25 ids, 87 emissions
 - F20 hot exit, restore, rotate: 17 ids, 36 emissions
 - F21 emulator build, logcat: 2 ids, 2 emissions
 - F22 CI and release: 0 ids, 0 emissions
@@ -245,6 +245,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - R17 final acceptance: 0 ids, 0 emissions
 - R18 keyboard-first landscape workflow on one build: 9 ids, 11 emissions
 - R19 first authorization by finger, and a physical keyboard: 0 ids, 0 emissions
+- R21 release, upgrade and 32-bit arm builds: 11 ids, 15 emissions
 - UX1 chrome (link, welcome, binary, settings, menu): 19 ids, 28 emissions
 - UX2 bars and menu bar: 7 ids, 8 emissions
 - GAP scroll behaviour (`gap_rows.sh`): 4 ids, 12 emissions
@@ -307,6 +308,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - python_lsp_rows.sh: 4 of 16 ids named; unlisted: PY0, PY1, PY2, PY2N, PY3, PY4, PY4C, PY5, PY6, PY6C, PY7, PYCTL
 - python_tools_rows.sh: 4 of 4 ids named
 - qa_features.sh: 29 of 35 ids named; unlisted: EF11, EF16, EF25, EF26, RT5, RT6
+- qa_release.sh: 11 of 11 ids named
 - qa_touch.sh: 68 of 77 ids named; unlisted: DIRTY1, GT4, LINK2, LINK4, LINK6, NAV1, NAV2, NAV3, SET3
 - r03_tab_rows.sh: 7 of 7 ids named
 - r04_rows.sh: 13 of 13 ids named
@@ -323,6 +325,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - remote_open_probe.sh: 3 of 3 ids named
 - reopen_rows.sh: 4 of 4 ids named
 - replace_bytes_rows.sh: 12 of 12 ids named
+- restore_enc_rows.sh: 6 of 6 ids named
 - revert_rows.sh: 4 of 4 ids named
 - rotate_rows.sh: 3 of 3 ids named
 - run_f01_f22.sh: 94 of 106 ids named; unlisted: ALL, F01-WELCOME-CLOSE, F04-FIND-REQUERY, F09-FROM-TREE, F09-TREE-RESTORE, F19-LOCAL-CRLF, F19-WIN1252, PREREQ-SSH, R01B-FIND-ANSWER, R01B-FIND-FLOOR, R01a, R04
@@ -355,9 +358,9 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - ts_settings_popup.sh: 6 of 6 ids named
 - ux1_rows.sh: 10 of 10 ids named
 - ux2_rows.sh: 7 of 7 ids named
-- 6 scripts emit ids no feature row touches at all (32 ids), carried by the index: lib/env_precondition.inc.sh, pal_rail_rows.sh, qa_guest2.sh, qa_release.sh, restore_enc_rows.sh, viewer_fit.sh
+- 4 scripts emit ids no feature row touches at all (15 ids), carried by the index: lib/env_precondition.inc.sh, pal_rail_rows.sh, qa_guest2.sh, viewer_fit.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 56 feature rows naming 992 ids in 1990 emissions; the scripts emit 1112 ids in 2209 emissions, so 120 of the emitted ids are named by no feature row and are listed by script above.
+Counted at this tree: 57 feature rows naming 1009 ids in 2045 emissions; the scripts emit 1112 ids in 2209 emissions, so 103 of the emitted ids are named by no feature row and are listed by script above.
 The count above is emitted-minus-named over the emitters this reader derives: declarations read the way doc_rows_check reads them, including the ones a sourced library makes. It is NOT the wiring census in tools/qa/manual_guard.py, which walks the top-level scripts and follows wrappers, so the two emitter sets differ in both directions - a library emits ids the census never sees, and a self-test script declares ids this reader treats as fixtures. Neither total is the other's subset: compare them by id.
 <!-- END ROW COUNTS -->
