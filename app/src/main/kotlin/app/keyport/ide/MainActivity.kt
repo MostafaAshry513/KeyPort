@@ -838,6 +838,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Select the Paragraph at the Caret", "") { selectParagraph() },
         Cmd("Edit: Duplicate the Paragraph", "") { duplicateParagraph() },
         Cmd("Edit: Delete the Paragraph", "") { deleteParagraph() },
+        Cmd("Edit: Move the Paragraph Up", "") { moveParagraph(true) },
+        Cmd("Edit: Move the Paragraph Down", "") { moveParagraph(false) },
         Cmd("Edit: Select to End of Line", "") { editOp { EditOps.selectToLineEnd(it) } },
         Cmd("Edit: Select to Start of Line", "") { editOp { EditOps.selectToLineStart(it) } },
         Cmd("Edit: Select to End of File", "") { editOp { EditOps.selectToFileEnd(it) } },
@@ -942,7 +944,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.addCursorBelow" to { (editor as? KpEditor)?.addCaretLine(true) },
         "edit.addCursorAbove" to { (editor as? KpEditor)?.addCaretLine(false) },
         "edit.clearCursors" to { (editor as? KpEditor)?.clearExtras() }, "edit.caretPerLine" to { addCaretPerLine() },
-        "edit.selectLine" to { editOp { EditOps.selectLine(it) } }, "edit.selectParagraph" to { selectParagraph() }, "edit.duplicateParagraph" to { duplicateParagraph() }, "edit.deleteParagraph" to { deleteParagraph() }, "edit.selectToLineEnd" to { editOp { EditOps.selectToLineEnd(it) } }, "edit.selectToLineStart" to { editOp { EditOps.selectToLineStart(it) } }, "edit.selectToFileEnd" to { editOp { EditOps.selectToFileEnd(it) } }, "edit.selectToFileStart" to { editOp { EditOps.selectToFileStart(it) } }, "go.lineStart" to { editOp { EditOps.moveToLineStart(it) } }, "go.lineEnd" to { editOp { EditOps.moveToLineEnd(it) } }, "edit.complete" to { requestCompletions() },
+        "edit.selectLine" to { editOp { EditOps.selectLine(it) } }, "edit.selectParagraph" to { selectParagraph() }, "edit.duplicateParagraph" to { duplicateParagraph() }, "edit.deleteParagraph" to { deleteParagraph() }, "edit.moveParagraphUp" to { moveParagraph(true) }, "edit.moveParagraphDown" to { moveParagraph(false) }, "edit.selectToLineEnd" to { editOp { EditOps.selectToLineEnd(it) } }, "edit.selectToLineStart" to { editOp { EditOps.selectToLineStart(it) } }, "edit.selectToFileEnd" to { editOp { EditOps.selectToFileEnd(it) } }, "edit.selectToFileStart" to { editOp { EditOps.selectToFileStart(it) } }, "go.lineStart" to { editOp { EditOps.moveToLineStart(it) } }, "go.lineEnd" to { editOp { EditOps.moveToLineEnd(it) } }, "edit.complete" to { requestCompletions() },
         "edit.toggleComment" to { toggleCommentHere() },
         "edit.insertSnippet" to { insertSnippetPalette() }, "edit.nextSnippetField" to { snippetFieldStep(false) }, "edit.prevSnippetField" to { snippetFieldStep(true) },
         "edit.toggleBlockComment" to { toggleBlockCommentHere() },
@@ -7324,6 +7326,26 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         applyParagraphEdit(ed, e)
         doc.dirty = true
         say("edit.deleteParagraph", "Paragraph deleted")
+    }
+
+    /**
+     * Edit: Move the Paragraph Up / Down - [ParagraphOps.moveUp]/[moveDown] swap the paragraph at the caret with the one
+     * next to it in one edit (one undo) and leave the moved paragraph selected where it landed, so a second run moves it
+     * again. The first and last paragraph have no neighbour to swap with and are refused.
+     */
+    private fun moveParagraph(up: Boolean) {
+        val id = if (up) "edit.moveParagraphUp" else "edit.moveParagraphDown"
+        val ed = editor ?: run { say(id, "No editor to change"); return }
+        val doc = docs.getOrNull(active) ?: run { say(id, "No file is open"); return }
+        val e = if (up) ParagraphOps.moveUp(ed.text.toString(), ed.cursor.left)
+        else ParagraphOps.moveDown(ed.text.toString(), ed.cursor.left)
+        if (e == null) {
+            say(id, if (up) "No paragraph above to swap with" else "No paragraph below to swap with")
+            return
+        }
+        applyParagraphEdit(ed, e)
+        doc.dirty = true
+        say(id, "Paragraph moved " + (if (up) "up" else "down"))
     }
 
     /** One batch edit for a [ParagraphOps.Edit], with its selection applied afterwards. */

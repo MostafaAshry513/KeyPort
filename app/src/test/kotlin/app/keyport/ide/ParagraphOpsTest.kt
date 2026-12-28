@@ -45,12 +45,33 @@ class ParagraphOpsTest {
         assertNull(ParagraphOps.duplicate("", 0))
     }
 
+    @Test fun aParagraphSwapsWithTheOneAboveOrBelow() {
+        val doc = "one\n\ntwo\n\nthree"
+        val up = ParagraphOps.moveUp(doc, 5)!!
+        assertEquals("two\n\none\n\nthree", apply(doc, up))
+        assertEquals("the moved paragraph is selected where it landed", 0, up.selStart)
+        assertEquals(3, up.selEnd)
+        val down = ParagraphOps.moveDown(doc, 0)!!
+        assertEquals("two\n\none\n\nthree", apply(doc, down))
+        assertEquals("two\n\n".length, down.selStart)
+    }
+
+    @Test fun theFirstAndLastParagraphHaveNoNeighbour() {
+        assertNull(ParagraphOps.moveUp("one\n\ntwo", 0))
+        assertNull(ParagraphOps.moveDown("one\n\ntwo", 5))
+        assertNull(ParagraphOps.moveUp("only", 0))
+    }
+
     @Test fun thePaletteRowsAndBindableIdsExist() {
         val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
         assertTrue(act.contains("Cmd(\"Edit: Duplicate the Paragraph\", \"\") { duplicateParagraph() }"))
         assertTrue(act.contains("Cmd(\"Edit: Delete the Paragraph\", \"\") { deleteParagraph() }"))
         assertTrue(act.contains("\"edit.duplicateParagraph\" to { duplicateParagraph() }"))
         assertTrue(act.contains("\"edit.deleteParagraph\" to { deleteParagraph() }"))
+        assertTrue(act.contains("Cmd(\"Edit: Move the Paragraph Up\", \"\") { moveParagraph(true) }"))
+        assertTrue(act.contains("Cmd(\"Edit: Move the Paragraph Down\", \"\") { moveParagraph(false) }"))
+        assertTrue(act.contains("\"edit.moveParagraphUp\" to { moveParagraph(true) }"))
+        assertTrue(act.contains("\"edit.moveParagraphDown\" to { moveParagraph(false) }"))
         for (name in listOf("duplicateParagraph", "deleteParagraph")) {
             val helper = Regex("private fun $name\\(\\) \\{([\\s\\S]{0,700}?)\\n    }").find(act)?.groupValues?.get(1) ?: ""
             assertTrue(helper.contains("ParagraphOps."))
