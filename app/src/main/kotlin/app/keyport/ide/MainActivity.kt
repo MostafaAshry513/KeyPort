@@ -2484,6 +2484,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // is unusable. It is recorded here so a later accessibility pass does not remove the label as
         // missing behaviour and break the row that measures it.
         ed.contentDescription = "Code editor"
+        // A NEW INSTANCE IS BORN HIDDEN WHEN THE PREVIEW IS UP. The dump proved the surviving node was an editor view the
+        // AndroidView handed back after the preview changed the layout: applyPreviewA11y() and the update lambda both set the
+        // flag on the instance they held, and a fresh one starts at AUTO (item todo-01MAWXCFK83E00SGMF9N3Q4V5B, cause (c)).
+        ed.importantForAccessibility = if (preview != null)
+            android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        else
+            android.view.View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
         ed.primaryPane = primary
         ed.onTouched = { if (focus == Focus.TERMINAL || focus == Focus.TREE || focus == Focus.PANEL) focus = Focus.EDITOR }
         ed.onTapped = {
