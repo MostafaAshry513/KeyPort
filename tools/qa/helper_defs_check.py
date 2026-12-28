@@ -348,8 +348,12 @@ def scan(scripts):
             for d in borrowed_by:
                 have_d = defs_of(d)
                 unreachable |= {c for c in calls_of(text) if c in universe and c not in have_d and is_helper_name(c)}
-            if unreachable:
-                bad.append((f, 'undefined', sorted(unreachable)))
+            # ONE ENTRY PER NAME, NOT ONE PER FILE. A file that calls two helpers it cannot resolve used to produce a
+            # single entry naming both, and the baseline matched that entry as a whole - so a false positive in the same
+            # list kept a true positive from ever being counted, and fixing the false one turned the entry stale while
+            # the real defect stayed. A hit is a name, so a hit is a line.
+            for name in sorted(unreachable):
+                bad.append((f, 'undefined', [name]))
             continue
         text = open(f, errors='ignore').read()
         del MISSING_INCLUDES[:]
@@ -360,14 +364,16 @@ def scan(scripts):
             # scan was pointed at, the definitions that file carries were never read, so "no definition" is a statement
             # about the invocation and not about the code. It says which include it could not read instead.
             if MISSING_INCLUDES:
-                bad.append((f, 'unresolved-include', sorted({ref for _p, ref in MISSING_INCLUDES})))
+                for ref in sorted({r for _p, r in MISSING_INCLUDES}):
+                    bad.append((f, 'unresolved-include', [ref]))
             else:
-                bad.append((f, 'undefined', missing))
+                for name in missing:
+                    bad.append((f, 'undefined', [name]))
         # A helper defined in a sibling script and called here without sourcing it is the same defect one step
         # quieter: bash says "command not found", and a `|| break` after it ends the block instead of failing it.
         borrowed = sorted({c for c in calls_of(text) if c in universe and c not in have and is_helper_name(c)})
-        if borrowed:
-            bad.append((f, 'borrowed', borrowed))
+        for name in borrowed:
+            bad.append((f, 'borrowed', [name]))
         # A CALL TO A NAME NOTHING IN THE TREE DEFINES FELL THROUGH BOTH RULES ABOVE. Only emitter-shaped names were
         # judged undefined, and only names some other script defines were judged borrowed - so completion_ime_rows.sh
         # calling ime_setting_ok and ime_focus_present, defined in no file at all, was reported as 0 hits on a tree that
@@ -381,8 +387,8 @@ def scan(scripts):
         orphan = sorted({c for c in calls_of(text) if is_helper_name(c) and '_' in c
                          and re.match(r'^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$', c)
                          and c not in have and c not in universe})
-        if orphan:
-            bad.append((f, 'orphan', orphan))
+        for name in orphan:
+            bad.append((f, 'orphan', [name]))
     return bad
 
 
@@ -475,6 +481,28 @@ def self_test():
     cases.append(('a real call beside an assignment is still a call',
                   [('panel.sh', 'borrowed')], brief(f)))
 
+    # 1c. TWO HITS IN ONE FILE ARE TWO HITS. lib/panel.inc.sh was reported as "calls screen" and was in fact also calling
+    # dump_to without sourcing the reader - one entry naming both, matched by the baseline as a whole, so the second hit
+    # could not be counted while the first was there. A hit is a name, so a hit is an entry.
+    # THE NAMES ARE DELIBERATELY IMPOSSIBLE ON A PATH. This case first used `screen`, which is a real program: the check
+    # asks shutil.which() whether a word is a helper, so on a host with GNU screen installed the second hit vanished and
+    # the case passed here and failed on the landing box. A fixture that depends on what the machine has installed is a
+    # fixture that measures the machine.
+    f = fixture('two-hits', {'rows.sh': 'zz_probe_one\nzz_probe_two\n',
+                             'other_rows.sh': 'zz_probe_one() { :; }\nzz_probe_two() { :; }\n'})
+    # AND THE CASE PINS PATH. is_helper_name() asks the host whether a word is a program, so a fixture that must not
+    # depend on the host has to take the host out of the question: this case first used `screen`, which is a real
+    # program, and on a box with GNU screen installed the second hit disappeared - 24 passed 1 failed on the landing
+    # tree, 25 passed here. Pointing PATH at the fixture directory makes the answer the same everywhere.
+    saved_path = os.environ.get('PATH', '')
+    os.environ['PATH'] = f
+    try:
+        hits = sorted((k, tuple(d)) for _p, k, d in scan(f))
+    finally:
+        os.environ['PATH'] = saved_path
+    cases.append(('two unresolvable calls in one file are two entries',
+                  [('borrowed', ('zz_probe_one',)), ('borrowed', ('zz_probe_two',))], hits))
+
     # 2. called, never defined: the ux2_rows.sh shape, a row that would never be written
     f = fixture('missing', {'rows.sh': 'resm() { :; }\nresm A "d" 1 "e"\nresn B "d" 1 "e"\n'})
     cases.append(('undefined helper is named', [('rows.sh', 'undefined')], brief(f)))
@@ -486,8 +514,9 @@ def self_test():
     f = fixture('lib-does-not-define', {
         'rows.sh': '. "$(dirname "$0")/lib/ime.inc.sh"\nime_setting_ok\nif ime_focus_present "$OUT/x.xml"; then :; fi\n',
         'lib/ime.inc.sh': 'ime_other_thing() { :; }\n'})
-    cases.append(('a call the sourced lib does not define is named, plain and in an if condition',
-                  [('rows.sh', 'orphan')], brief(f)))
+    # TWO CALLS, TWO ENTRIES: the plain call and the one in an if condition are separate hits now that a hit is a name.
+    cases.append(('a call the sourced lib does not define is named, plain and in an if condition, one entry each',
+                  [('rows.sh', 'orphan'), ('rows.sh', 'orphan')], brief(f)))
 
     # 3b. THE CONTROL: the same two calls, and the library defines them. Nothing may be reported, or the rule above is
     # a check that reds on correct code.
