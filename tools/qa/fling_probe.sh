@@ -60,7 +60,9 @@ alive() { adb shell pidof $PKG >/dev/null; }
 declare -F row_evidence_missing >/dev/null || { echo "FATAL: row_evidence_missing is not defined, so a lib was not sourced" >&2; exit 3; }
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
 # see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
-tap_text() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+tap_text() {
+  # THE READ IS THE LIBRARY'S, SO A NULL-ROOT DUMP IS RETRIED (main's code-only backlog, item 2).
+  dump "$1" >/dev/null 2>&1 || return 1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
