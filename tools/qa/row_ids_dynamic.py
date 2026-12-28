@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Dynamic row ids: the sites that build an id from a variable, and what they can be shown to emit.
+
+WHY THIS EXISTS
+    `res "RFILE-FOCUS-$1"` wrote one id for four arms and one for two more, and the duplicate counter could not see any
+    of them: an id built from a variable is not a literal, so the readers that compare ids by name never meet it. The
+    collision lived for months behind a green gate.
+
+WHAT THIS DOES, AND WHAT IT REFUSES TO DO
+    It does not read bash. It reads the two shapes that carry almost every dynamic id in this tree: a function that
+    emits a row with `$N` in its first argument, and call sites that pass a literal word in position N. For each such
+    site it prints the id it can be shown to emit, and for every site it cannot, it prints UNRESOLVED with the reason.
+    UNRESOLVED is the number that matters: it is the size of the population nothing here can speak for.
+"""
+import glob
+import os
+import re
+import sys
+
+EMIT = re.compile(r'(?<![A-Za-z0-9_.$-])(res|resn|resm|resnc|row)\s+(?:"([^"]*)"|([^\s;]+))')
+DEF = re.compile(r'^\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(\)\s*\{')
+PARAM = re.compile(r'\$\{?([1-9])\}?')
+
+
+def bodies(text):
+    """(name, start_line, body_text) for every `name() {` ... `}` in the file, one-liners included."""
+    out = []
+    lines = text.split('\n')
+    i = 0
+    while i < len(lines):
+        m = DEF.match(lines[i])
+        if not m:
+            i += 1
+            continue
+        name = m.group(1)
+        # brace depth from the definition line, so `f() { ...; }` and a 200-line body are the same shape
+        depth = 0
+        chunk = []
+        j = i
+        while j < len(lines):
+            chunk.append(lines[j])
+            depth += lines[j].count('{') - lines[j].count('}')
+            if depth <= 0 and j >= i and '{' in ''.join(chunk):
+                break
+            j += 1
+        out.append((name, i + 1, '\n'.join(chunk)))
+        i = j + 1
+    return out
+
+
+def arg_of(m):
+    return m.group(2) if m.group(2) is not None else m.group(3)
+
+
+def scan_file(path):
+    text = open(path, encoding='utf-8', errors='ignore').read()
+    lines = text.split('\n')
+    sites = []          # (line, template, param, funcname)
+    for name, start, body in bodies(text):
+        for k, bl in enumerate(body.split('\n')):
+            if bl.lstrip().startswith('#'):
+                continue
+            for m in EMIT.finditer(bl):
+                a = arg_of(m)
+                if a is None or '$' not in a:
+                    continue
+                pm = PARAM.search(a)
+                if not pm:
+                    sites.append((start + k, a, None, name, m.group(1)))
+                    continue
+                sites.append((start + k, a, int(pm.group(1)), name, m.group(1)))
+    # call sites: `name <literal>` anywhere in the file
+    calls = {}
+    for name, _, _ in bodies(text):
+        pat = re.compile(r'(?<![A-Za-z0-9_.$-])' + re.escape(name) + r'\s+([^\s;)|&]+)')
+        vals = []
+        for ln in lines:
+            if ln.lstrip().startswith('#'):
+                continue
+            for m in pat.finditer(ln):
+                a = m.group(1).strip('"\'')
+                vals.append(a)
+        if vals:
+            calls[name] = vals
+    return sites, calls
+
+
+def baseline(path):
+    """dup=<N> ... unresolved=<M> - the two ceilings this run may not exceed."""
+    vals = {}
+    for line in open(path, encoding='utf-8'):
+        line = line.strip()
+        if not line or line.startswith('#'):
+            continue
+        for k in ('dup', 'unresolved'):
+            m = re.search(r'\b%s=(\d+)' % k, line)
+            if m:
+                vals[k] = int(m.group(1))
+    return vals
+
+
+def main(root, base=None):
+    resolved, unresolved, dups = [], [], {}
+    n = 0
+    for f in sorted(glob.glob(os.path.join(root, '*_rows.sh'))):
+        sites, calls = scan_file(f)
+        for line, tmpl, param, fname, kind in sites:
+            n += 1
+            if param is None:
+                unresolved.append((os.path.basename(f), line, tmpl, 'no $N in the id argument'))
+                continue
+            vals = calls.get(fname)
+            if not vals:
+                unresolved.append((os.path.basename(f), line, tmpl, 'no call site for %s()' % fname))
+                continue
+            bad = [v for v in vals if '$' in v]
+            good = [v for v in vals if '$' not in v]
+            if not good:
+                unresolved.append((os.path.basename(f), line, tmpl, 'every call to %s() passes a variable' % fname))
+                continue
+            for v in good:
+                rid = PARAM.sub(lambda m: v if int(m.group(1)) == param else m.group(0), tmpl)
+                resolved.append((os.path.basename(f), line, rid))
+                dups.setdefault(rid, {}).setdefault((os.path.basename(f), line), kind)
+    print('dynamic row-id sites: %d' % n)
+    print('resolved: %d ids from %d sites' % (len(set(r[2] for r in resolved)), len(resolved)))
+    print('UNRESOLVED: %d sites' % len(unresolved))
+    for f, line, tmpl, why in unresolved:
+        print('  UNRESOLVED %s:%d %s  (%s)' % (f, line, tmpl[:50], why))
+    # A DUP IS ONLY A COLLISION WHEN THE SAME KIND WRITES IT TWICE. resn and res under one id are the abstain and the
+    # verdict of one row - mutually exclusive branches, and the tree writes them on purpose. Two `res` under one id in
+    # different arms is what hid RFILE-FOCUS for months.
+    same, mixed = {}, {}
+    for k, v in dups.items():
+        if len(v) < 2:
+            continue
+        kinds = set(v.values())
+        (same if len(kinds) == 1 else mixed)[k] = v
+    print('duplicate ids among resolved: %d same-kind (collision candidates), %d mixed-kind (abstain/verdict pairs)'
+          % (len(same), len(mixed)))
+    rc = 0
+    if base:
+        b = baseline(base)
+        print('dynamic ids: %d same-kind duplicate(s) against baseline %s, %d UNRESOLVED site(s) against baseline %s'
+              % (len(same), b.get('dup', '?'), len(unresolved), b.get('unresolved', '?')))
+        if b.get('dup') is None or b.get('unresolved') is None:
+            print('  the baseline needs dup= and unresolved=')
+            rc = 2
+        elif len(same) > b['dup'] or len(unresolved) > b['unresolved']:
+            print('  RED over the baseline - a ceiling here may only fall')
+            rc = 1
+    for k, v in sorted(same.items())[:15]:
+        print('  DUP %-40s %s' % (k[:40], sorted(v)[:3]))
+    for k, v in sorted(mixed.items())[:4]:
+        print('  PAIR %-39s %s' % (k[:39], sorted(set(v.values()))))
+    return rc
+
+
+if __name__ == '__main__':
+    args = sys.argv[1:]
+    root = '.'
+    base = None
+    if '--baseline' in args:
+        i = args.index('--baseline')
+        base = args[i + 1]
+        args = args[:i] + args[i + 2:]
+    if args:
+        root = args[0]
+    sys.exit(main(root, base))
