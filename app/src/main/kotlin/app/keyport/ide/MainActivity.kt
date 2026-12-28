@@ -857,6 +857,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Delete to Start of File", "") { editOp { (it as? KpEditor)?.deleteToFileStart() } },
         Cmd("Edit: Select Next Occurrence", "Ctrl+D") { (editor as? KpEditor)?.addNextOccurrence() },
         Cmd("Edit: Select All Occurrences", "") { selectAllOccurrences() },
+        Cmd("Edit: Find the Next Occurrence of the Selection", "") { findNextOccurrence() },
         Cmd("Edit: Select Line", "Ctrl+L") { editOp { EditOps.selectLine(it) } },
         Cmd("Edit: Select the Paragraph at the Caret", "") { selectParagraph() },
         Cmd("Edit: Select Whole Lines", "") { selectWholeLines() },
@@ -973,7 +974,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "find.replacePreview" to { replaceAllPreview() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
         "edit.selectAll" to { editor?.selectAll() }, "edit.insertFileName" to { insertFileInfo(false) }, "edit.insertFilePath" to { insertFileInfo(true) }, "edit.insertDate" to { insertStamp(false) }, "edit.insertDateTime" to { insertStamp(true) },
         "edit.selectNext" to { (editor as? KpEditor)?.addNextOccurrence() },
-        "edit.selectAllOccurrences" to { selectAllOccurrences() },
+        "edit.selectAllOccurrences" to { selectAllOccurrences() }, "edit.findNextSelection" to { findNextOccurrence() },
         "edit.expandSelection" to { (editor as? KpEditor)?.expandSelection() },
         "edit.shrinkSelection" to { (editor as? KpEditor)?.shrinkSelection() },
         "edit.addNextOccurrence" to { (editor as? KpEditor)?.addNextOccurrence() },
@@ -10123,6 +10124,28 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val n = ed.caretsForSelectedLines()
         if (n < 2) { say("edit.caretPerLine", "Select more than one line first"); return }
         say("edit.caretPerLine", "$n cursors")
+    }
+
+    /**
+     * Edit: Find the Next Occurrence of the Selection - select the word, run this, and the caret and selection move to
+     * the next place it appears, wrapping to the first when it reaches the end. Select Next Occurrence ADDS a caret;
+     * this only moves, which is what a reader checking "where else does this name appear" wants on a phone without
+     * opening the find bar and typing the word again. [MultiOps.nextOccurrence] does the search, so the wrap and the
+     * "skip the one already selected" rule are the ones the multi-caret command already uses.
+     */
+    private fun findNextOccurrence() {
+        val ed = editor ?: run { say("edit.findNextSelection", "No editor to search"); return }
+        val c = ed.cursor
+        if (!c.isSelected) { say("edit.findNextSelection", "Select the text to find first"); return }
+        val needle = ed.text.substring(c.left, c.right)
+        if (needle.isEmpty() || needle.contains('\n')) { say("edit.findNextSelection", "Select one word or phrase to find"); return }
+        val hit = MultiOps.nextOccurrence(ed.text.toString(), listOf(Sel(c.left, c.right)), needle)
+        if (hit == null) { say("edit.findNextSelection", "No other occurrence"); return }
+        val p = ed.text.indexer.getCharPosition(hit.start)
+        val q = ed.text.indexer.getCharPosition(hit.end)
+        ed.setSelectionRegion(p.line, p.column, q.line, q.column)
+        ed.ensureSelectionVisible()
+        say("edit.findNextSelection", "Line " + (p.line + 1))
     }
 
     private fun selectAllOccurrences() {
