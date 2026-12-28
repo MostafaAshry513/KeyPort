@@ -1,0 +1,23 @@
+package app.keyport.ide
+
+/**
+ * Find a match INSIDE a selected range of the buffer, the one-shot sibling of the find bar's whole-document search.
+ *
+ * The range is absolute offsets [start, end) captured when the query was first run; [from] is where the scan starts
+ * (normally the end of the match just selected) and wraps to the start of the range when nothing is at/after it. The
+ * found offsets are absolute in the same text again, with the match index/count and truncation flag from [FindIndex].
+ * A range that is empty/invalid in [text] answers null; callers say no match rather than jumping outside the range.
+ */
+object FindInSelection {
+    data class Hit(val start: Int, val end: Int, val index: Int, val count: Int, val truncated: Boolean)
+
+    fun next(text: String, start: Int, end: Int, query: String, regex: Boolean, ignoreCase: Boolean, from: Int): Hit? {
+        if (query.isEmpty() || start < 0 || end > text.length || start >= end) return null
+        val scope = text.substring(start, end)
+        val rel = (from - start).coerceIn(0, scope.length)
+        val r = FindIndex.firstAtOrAfter(scope, query, regex, ignoreCase, rel)
+            ?: FindIndex.firstAtOrAfter(scope, query, regex, ignoreCase, 0)
+            ?: return null
+        return Hit(start + r.start, start + r.end, r.index, r.count, r.truncated)
+    }
+}
