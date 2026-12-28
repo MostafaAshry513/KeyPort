@@ -875,6 +875,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Select the Paragraph at the Caret", "") { selectParagraph() },
         Cmd("Edit: Select Whole Lines", "") { selectWholeLines() },
         Cmd("Edit: Select Lines...", "") { selectLinesPrompt() },
+        Cmd("Edit: Collapse the Selection to Its Start", "") { collapseSelection(true) },
+        Cmd("Edit: Collapse the Selection to Its End", "") { collapseSelection(false) },
         Cmd("Edit: Insert a Rule Under This Line", "") { insertRuleUnder() },
         Cmd("Edit: Extend the Selection by a Line", "") { extendSelectionLine() },
         Cmd("Edit: Shrink the Selection by a Line", "") { shrinkSelectionLine() },
@@ -1005,7 +1007,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.addCursorBelow" to { (editor as? KpEditor)?.addCaretLine(true) },
         "edit.addCursorAbove" to { (editor as? KpEditor)?.addCaretLine(false) },
         "edit.clearCursors" to { (editor as? KpEditor)?.clearExtras() }, "edit.caretPerLine" to { addCaretPerLine() },
-        "edit.selectLine" to { editOp { EditOps.selectLine(it) } }, "edit.selectParagraph" to { selectParagraph() }, "edit.selectWholeLines" to { selectWholeLines() }, "edit.selectLines" to { selectLinesPrompt() }, "edit.ruleUnder" to { insertRuleUnder() }, "edit.extendLine" to { extendSelectionLine() }, "edit.shrinkLine" to { shrinkSelectionLine() }, "edit.duplicateParagraph" to { duplicateParagraph() }, "edit.deleteParagraph" to { deleteParagraph() }, "edit.moveParagraphUp" to { moveParagraph(true) }, "edit.moveParagraphDown" to { moveParagraph(false) }, "go.nextParagraph" to { stepParagraph(true) }, "go.prevParagraph" to { stepParagraph(false) }, "edit.selectToLineEnd" to { editOp { EditOps.selectToLineEnd(it) } }, "edit.selectToLineStart" to { editOp { EditOps.selectToLineStart(it) } }, "edit.selectToFileEnd" to { editOp { EditOps.selectToFileEnd(it) } }, "edit.selectToFileStart" to { editOp { EditOps.selectToFileStart(it) } }, "go.lineStart" to { editOp { EditOps.moveToLineStart(it) } }, "go.lineEnd" to { editOp { EditOps.moveToLineEnd(it) } }, "edit.complete" to { requestCompletions() },
+        "edit.selectLine" to { editOp { EditOps.selectLine(it) } }, "edit.selectParagraph" to { selectParagraph() }, "edit.selectWholeLines" to { selectWholeLines() }, "edit.selectLines" to { selectLinesPrompt() }, "edit.collapseToStart" to { collapseSelection(true) }, "edit.collapseToEnd" to { collapseSelection(false) }, "edit.ruleUnder" to { insertRuleUnder() }, "edit.extendLine" to { extendSelectionLine() }, "edit.shrinkLine" to { shrinkSelectionLine() }, "edit.duplicateParagraph" to { duplicateParagraph() }, "edit.deleteParagraph" to { deleteParagraph() }, "edit.moveParagraphUp" to { moveParagraph(true) }, "edit.moveParagraphDown" to { moveParagraph(false) }, "go.nextParagraph" to { stepParagraph(true) }, "go.prevParagraph" to { stepParagraph(false) }, "edit.selectToLineEnd" to { editOp { EditOps.selectToLineEnd(it) } }, "edit.selectToLineStart" to { editOp { EditOps.selectToLineStart(it) } }, "edit.selectToFileEnd" to { editOp { EditOps.selectToFileEnd(it) } }, "edit.selectToFileStart" to { editOp { EditOps.selectToFileStart(it) } }, "go.lineStart" to { editOp { EditOps.moveToLineStart(it) } }, "go.lineEnd" to { editOp { EditOps.moveToLineEnd(it) } }, "edit.complete" to { requestCompletions() },
         "edit.toggleComment" to { toggleCommentHere() },
         "edit.insertSnippet" to { insertSnippetPalette() }, "edit.nextSnippetField" to { snippetFieldStep(false) }, "edit.prevSnippetField" to { snippetFieldStep(true) },
         "edit.toggleBlockComment" to { toggleBlockCommentHere() },
@@ -7833,6 +7835,23 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             ed.ensureSelectionVisible()
             say("edit.selectLines", "Selected " + r.count + " line(s)")
         }
+    }
+
+    /**
+     * Edit: Collapse the Selection to Its Start / End - keep the block selected but put the caret at one end of it, which
+     * on a phone is otherwise a re-tap on exactly the right character. The selection is dropped and the caret lands at the
+     * start (or the end) of what was selected; a bare caret is already collapsed and says so instead of pretending.
+     */
+    private fun collapseSelection(toStart: Boolean) {
+        val id = if (toStart) "edit.collapseToStart" else "edit.collapseToEnd"
+        val ed = editor ?: run { say(id, "No editor to change"); return }
+        val c = ed.cursor
+        if (!c.isSelected) { say(id, "Nothing is selected"); return }
+        val at = if (toStart) c.left else c.right
+        val p = ed.text.indexer.getCharPosition(at)
+        ed.setSelectionRegion(p.line, p.column, p.line, p.column)
+        ed.ensureSelectionVisible()
+        say(id, if (toStart) "Caret at the start of the selection" else "Caret at the end of the selection")
     }
 
     /**
