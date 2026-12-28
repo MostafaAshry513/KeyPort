@@ -141,4 +141,23 @@ class DocPathTest {
         )
     }
 
+
+    @Test fun shellQuoteWrapsPathsWithSpacesAndDoublesInternalQuotes() {
+        assertEquals("'/srv/app/a.py'", DocPath.shellQuote("/srv/app/a.py"))
+        assertEquals("'/srv/my app/a.py'", DocPath.shellQuote("/srv/my app/a.py"))
+        assertEquals("'it'\\''s.txt'", DocPath.shellQuote("it's.txt"))
+        assertEquals("'cost $5'", DocPath.shellQuote("cost $5"))
+    }
+
+    @Test fun theShellQuotedPathCommandCopiesAndNamesTheQuotedPath() {
+        val src = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        assertTrue(src.contains("Cmd(\"File: Copy Shell-Quoted Path\", \"\") { copyShellPath() }"))
+        assertTrue(src.contains("\"file.copyShellPath\" to { copyShellPath() }"))
+        val helper = Regex("private fun copyShellPath\\(\\) \\{([\\s\\S]{0,600}?)\\n    }").find(src)?.groupValues?.get(1) ?: ""
+        assertTrue(helper.contains("DocPath.full(doc.uri?.toString(), doc.name)"))
+        assertTrue(helper.contains("val quoted = DocPath.shellQuote(path)"))
+        assertTrue(helper.contains("setClipboard(quoted)"))
+        assertTrue(helper.contains("say(\"file.copyShellPath\", \"Copied \$quoted\")"))
+    }
+
 }

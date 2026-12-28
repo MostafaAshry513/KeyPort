@@ -594,6 +594,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Go: Go to Start of File", "") { editOp { (it as? KpEditor)?.gotoFileStart() } },
         Cmd("Go: Go to End of File", "") { editOp { (it as? KpEditor)?.gotoFileEnd() } },
         Cmd("File: Copy Path", "") { copyDocPath(false) },
+        Cmd("File: Copy Shell-Quoted Path", "") { copyShellPath() },
         Cmd("File: Copy Relative Path", "") { copyDocPath(true) },
         Cmd("File: Copy File Name", "") { copyFileName() },
         Cmd("File: Copy Line Reference", "") { copyLineRef() },
@@ -894,7 +895,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "find.open" to { openFind(false) }, "find.replace" to { openFind(true) }, "find.fromClipboard" to { findFromClipboard() }, "find.replaceFromClipboard" to { replaceWithClipboard() }, "search.fromClipboard" to { searchInFilesFromClipboard() }, "find.inSelection" to { findInSelection() }, "find.inSelectionPrev" to { findInSelectionPrev() }, "find.caseSensitive" to { toggleFindCase() }, "find.regex" to { toggleFindRegex() }, "find.wholeWord" to { toggleFindWholeWord() }, "find.editReplacement" to { editFindReplacement() },
         "search.project" to { openPalette(PalMode.SEARCH) }, "run.start" to { runCurrentFile() }, "python.runTestsInFile" to { runTestsInFile() }, "python.runTestClass" to { runTestClassAtCaret() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "problems.next" to { problemStep(true) }, "problems.prev" to { problemStep(false) }, "symbols.project" to { openPalette(PalMode.SYMBOLS) }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO }, "goto.lineFromClipboard" to { gotoLineFromClipboard() }, "goto.lineFromSelection" to { gotoLineFromSelection() }, "goto.fileStart" to { editOp { (it as? KpEditor)?.gotoFileStart() } }, "goto.fileEnd" to { editOp { (it as? KpEditor)?.gotoFileEnd() } }, "go.nextBlankLine" to { gotoBlankLine(true) }, "go.prevBlankLine" to { gotoBlankLine(false) },
         "file.reopenUtf8" to { reopenAs("UTF-8") }, "file.reopenUtf16le" to { reopenAs("UTF-16LE") }, "file.reopenUtf16be" to { reopenAs("UTF-16BE") }, "file.reopenUtf32le" to { reopenAs("UTF-32LE") }, "file.reopenUtf32be" to { reopenAs("UTF-32BE") }, "file.reopenWin1252" to { reopenAs("windows-1252") }, "file.reopenLatin1" to { reopenAs("ISO-8859-1") },
-        "file.copyPath" to { copyDocPath(false) }, "file.copyRelativePath" to { copyDocPath(true) },
+        "file.copyPath" to { copyDocPath(false) }, "file.copyShellPath" to { copyShellPath() }, "file.copyRelativePath" to { copyDocPath(true) },
         "file.copyFileName" to { copyFileName() },
         "file.copyLineRef" to { copyLineRef() },
         "file.copyFolderPath" to { copyFolderPath() },
@@ -5313,6 +5314,20 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (name.isEmpty()) { say("file.copyFileName", "This tab has no file name"); return }
         setClipboard(name)
         say("file.copyFileName", "Copied $name")
+    }
+
+    /**
+     * File: Copy Shell-Quoted Path - the active file's full path through [DocPath.shellQuote], so a path with spaces or
+     * quotes pastes into a terminal command as one word. Uses the same [DocPath.full] fallback as Copy Path; the
+     * quoted string is copied and named on the status line.
+     */
+    private fun copyShellPath() {
+        val doc = docs.getOrNull(active) ?: run { say("file.copyShellPath", "No file is open"); return }
+        val path = DocPath.full(doc.uri?.toString(), doc.name)
+        if (path.isEmpty()) { say("file.copyShellPath", "This tab has no path to quote"); return }
+        val quoted = DocPath.shellQuote(path)
+        setClipboard(quoted)
+        say("file.copyShellPath", "Copied $quoted")
     }
 
     private fun copyDocPath(relative: Boolean) {

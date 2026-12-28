@@ -17,6 +17,12 @@ object DocPath {
     fun full(uri: String?, name: String): String = SharedStorage.pathOf(uri) ?: name
 
     /**
+     * [s] quoted for a POSIX shell: wrapped in single quotes with every internal single quote written as '\''.
+     * Paths with spaces, dollar signs or quotes then paste into a terminal command as one word, unchanged.
+     */
+    fun shellQuote(s: String): String = "'" + s.replace("'", "'\\''") + "'"
+
+    /**
      * The file's own name: what a message, a commit line or a terminal argument usually wants, instead of the whole
      * path. A tab's name is normally the basename already; a path-shaped name (a remote tab or a restored title) has
      * its directory parts removed here, and the filename's dots are left alone.
