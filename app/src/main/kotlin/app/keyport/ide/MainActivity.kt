@@ -843,6 +843,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Delete the Paragraph", "") { deleteParagraph() },
         Cmd("Edit: Move the Paragraph Up", "") { moveParagraph(true) },
         Cmd("Edit: Move the Paragraph Down", "") { moveParagraph(false) },
+        Cmd("Go: Next Paragraph", "") { stepParagraph(true) },
+        Cmd("Go: Previous Paragraph", "") { stepParagraph(false) },
         Cmd("Edit: Select to End of Line", "") { editOp { EditOps.selectToLineEnd(it) } },
         Cmd("Edit: Select to Start of Line", "") { editOp { EditOps.selectToLineStart(it) } },
         Cmd("Edit: Select to End of File", "") { editOp { EditOps.selectToFileEnd(it) } },
@@ -947,7 +949,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.addCursorBelow" to { (editor as? KpEditor)?.addCaretLine(true) },
         "edit.addCursorAbove" to { (editor as? KpEditor)?.addCaretLine(false) },
         "edit.clearCursors" to { (editor as? KpEditor)?.clearExtras() }, "edit.caretPerLine" to { addCaretPerLine() },
-        "edit.selectLine" to { editOp { EditOps.selectLine(it) } }, "edit.selectParagraph" to { selectParagraph() }, "edit.duplicateParagraph" to { duplicateParagraph() }, "edit.deleteParagraph" to { deleteParagraph() }, "edit.moveParagraphUp" to { moveParagraph(true) }, "edit.moveParagraphDown" to { moveParagraph(false) }, "edit.selectToLineEnd" to { editOp { EditOps.selectToLineEnd(it) } }, "edit.selectToLineStart" to { editOp { EditOps.selectToLineStart(it) } }, "edit.selectToFileEnd" to { editOp { EditOps.selectToFileEnd(it) } }, "edit.selectToFileStart" to { editOp { EditOps.selectToFileStart(it) } }, "go.lineStart" to { editOp { EditOps.moveToLineStart(it) } }, "go.lineEnd" to { editOp { EditOps.moveToLineEnd(it) } }, "edit.complete" to { requestCompletions() },
+        "edit.selectLine" to { editOp { EditOps.selectLine(it) } }, "edit.selectParagraph" to { selectParagraph() }, "edit.duplicateParagraph" to { duplicateParagraph() }, "edit.deleteParagraph" to { deleteParagraph() }, "edit.moveParagraphUp" to { moveParagraph(true) }, "edit.moveParagraphDown" to { moveParagraph(false) }, "go.nextParagraph" to { stepParagraph(true) }, "go.prevParagraph" to { stepParagraph(false) }, "edit.selectToLineEnd" to { editOp { EditOps.selectToLineEnd(it) } }, "edit.selectToLineStart" to { editOp { EditOps.selectToLineStart(it) } }, "edit.selectToFileEnd" to { editOp { EditOps.selectToFileEnd(it) } }, "edit.selectToFileStart" to { editOp { EditOps.selectToFileStart(it) } }, "go.lineStart" to { editOp { EditOps.moveToLineStart(it) } }, "go.lineEnd" to { editOp { EditOps.moveToLineEnd(it) } }, "edit.complete" to { requestCompletions() },
         "edit.toggleComment" to { toggleCommentHere() },
         "edit.insertSnippet" to { insertSnippetPalette() }, "edit.nextSnippetField" to { snippetFieldStep(false) }, "edit.prevSnippetField" to { snippetFieldStep(true) },
         "edit.toggleBlockComment" to { toggleBlockCommentHere() },
@@ -7349,6 +7351,22 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         applyParagraphEdit(ed, e)
         doc.dirty = true
         say(id, "Paragraph moved " + (if (up) "up" else "down"))
+    }
+
+    /**
+     * Go: Next / Previous Paragraph - move the caret to the first line of the next or previous paragraph, through
+     * [ParagraphNav.step]. Ctrl+Down and Ctrl+Up do this in a desktop editor and a phone has no such key. The caret goes
+     * to column 0 of the paragraph's first line, the line is scrolled into view and its text is reported; the step does
+     * not wrap, so the last paragraph has no next one and the first no previous one.
+     */
+    private fun stepParagraph(forward: Boolean) {
+        val id = if (forward) "go.nextParagraph" else "go.prevParagraph"
+        val ed = editor ?: run { say(id, "No editor to move in"); return }
+        val target = ParagraphNav.step(ed.text.toString(), ed.cursor.leftLine, forward)
+        if (target == null) { say(id, if (forward) "No paragraph below this one" else "No paragraph above this one"); return }
+        ed.setSelectionRegion(target, 0, target, 0)
+        ed.ensureSelectionVisible()
+        say(id, ed.text.getLineString(target).trim().take(40).ifEmpty { "Line " + (target + 1) })
     }
 
     /** One batch edit for a [ParagraphOps.Edit], with its selection applied afterwards. */
