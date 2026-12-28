@@ -16,13 +16,25 @@ object LineFilter {
     /** [start,end) replaced by [text]; [kept] and [removed] are the line counts. */
     data class Result(val start: Int, val end: Int, val text: String, val kept: Int, val removed: Int)
 
-    fun keep(content: String, needle: String): Result? {
+    fun keep(content: String, needle: String): Result? = filter(content, needle, keep = true)
+
+    /**
+     * The other half: REMOVE the lines that contain [needle], keeping the ones that do not.
+     *
+     * Same literal, case-sensitive rule and the same refusals as [keep] - nothing matches means nothing to do, and
+     * every line matching would empty the file - so the two commands are one decision with the answer inverted, not two
+     * grammars that can drift apart.
+     */
+    fun drop(content: String, needle: String): Result? = filter(content, needle, keep = false)
+
+    private fun filter(content: String, needle: String, keep: Boolean): Result? {
         if (needle.isEmpty()) return null
         val trailing = content.endsWith("\n")
         val body = if (trailing) content.dropLast(1) else content
         val lines = body.split("\n")
-        val kept = lines.filter { it.contains(needle) }
-        if (kept.isEmpty() || kept.size == lines.size) return null
+        val hits = lines.filter { it.contains(needle) }
+        if (hits.isEmpty() || hits.size == lines.size) return null
+        val kept = if (keep) hits else lines.filterNot { it.contains(needle) }
         val text = kept.joinToString("\n") + (if (trailing) "\n" else "")
         return Result(0, content.length, text, kept.size, lines.size - kept.size)
     }

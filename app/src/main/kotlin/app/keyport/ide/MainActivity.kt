@@ -892,6 +892,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Remove Blank Lines", "") { editOp { val n = EditOps.removeBlankLines(it); toast(if (n == 0) "No blank lines" else "Removed $n blank line(s)") } },
         Cmd("Edit: Collapse Blank Lines", "") { collapseBlankLines() },
         Cmd("Edit: Keep Only Lines Containing the Selection", "") { keepLinesContainingSelection() },
+        Cmd("Edit: Remove Lines Containing the Selection", "") { dropLinesContainingSelection() },
         Cmd("Edit: Count Words and Characters", "") { countTextStats() },
         Cmd("Edit: Transform to Uppercase", "") { editOp { EditOps.changeCase(it, true) } },
         Cmd("Edit: Transform to Lowercase", "") { editOp { EditOps.changeCase(it, false) } },
@@ -972,7 +973,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.duplicateUp" to { editOp { EditOps.duplicateUp(it) } },
         "edit.insertLineBelow" to { editOp { EditOps.insertLine(it, true) } }, "edit.insertLineAbove" to { editOp { EditOps.insertLine(it, false) } },
         "edit.joinLines" to { editOp { EditOps.joinLines(it) } }, "edit.splitLines" to { splitSelectionIntoLines() }, "edit.numberLines" to { numberSelectedLines() },
-        "edit.sortAsc" to { editOp { EditOps.sortLines(it, false) } }, "edit.sortDesc" to { editOp { EditOps.sortLines(it, true) } }, "edit.sortNumAsc" to { editOp { EditOps.sortLinesNumeric(it, false) } }, "edit.sortNumDesc" to { editOp { EditOps.sortLinesNumeric(it, true) } }, "edit.reverseLines" to { editOp { EditOps.reverseLines(it) } }, "edit.removeDuplicateLines" to { editOp { val n = EditOps.removeDuplicateLines(it); toast(if (n == 0) "No duplicate lines" else "Removed $n duplicate line(s)") } }, "edit.removeBlankLines" to { editOp { val n = EditOps.removeBlankLines(it); toast(if (n == 0) "No blank lines" else "Removed $n blank line(s)") } }, "edit.collapseBlankLines" to { collapseBlankLines() }, "edit.filterLines" to { keepLinesContainingSelection() }, "edit.countStats" to { countTextStats() },
+        "edit.sortAsc" to { editOp { EditOps.sortLines(it, false) } }, "edit.sortDesc" to { editOp { EditOps.sortLines(it, true) } }, "edit.sortNumAsc" to { editOp { EditOps.sortLinesNumeric(it, false) } }, "edit.sortNumDesc" to { editOp { EditOps.sortLinesNumeric(it, true) } }, "edit.reverseLines" to { editOp { EditOps.reverseLines(it) } }, "edit.removeDuplicateLines" to { editOp { val n = EditOps.removeDuplicateLines(it); toast(if (n == 0) "No duplicate lines" else "Removed $n duplicate line(s)") } }, "edit.removeBlankLines" to { editOp { val n = EditOps.removeBlankLines(it); toast(if (n == 0) "No blank lines" else "Removed $n blank line(s)") } }, "edit.collapseBlankLines" to { collapseBlankLines() }, "edit.filterLines" to { keepLinesContainingSelection() }, "edit.dropLines" to { dropLinesContainingSelection() }, "edit.countStats" to { countTextStats() },
         "edit.upper" to { editOp { EditOps.changeCase(it, true) } }, "edit.lower" to { editOp { EditOps.changeCase(it, false) } }, "edit.toggleCase" to { editOp { EditOps.toggleCase(it) } }, "edit.capitalizeWords" to { editOp { EditOps.capitalizeWords(it) } }, "edit.base64Encode" to { editOp { if (!EditOps.base64Encode(it)) say("edit.base64Encode", "No selection or word to encode") } }, "edit.base64Decode" to { editOp { if (!EditOps.base64Decode(it)) say("edit.base64Decode", "Not valid Base64 text (UTF-8)") } }, "edit.urlEncode" to { editOp { if (!EditOps.urlEncode(it)) say("edit.urlEncode", "No selection or word to encode") } }, "edit.urlDecode" to { editOp { if (!EditOps.urlDecode(it)) say("edit.urlDecode", "Not valid URL percent-encoding (UTF-8)") } }, "edit.jsonEscape" to { editOp { if (!EditOps.jsonEscape(it)) say("edit.jsonEscape", "No selection or word to escape") } }, "edit.jsonUnescape" to { editOp { if (!EditOps.jsonUnescape(it)) say("edit.jsonUnescape", "Not valid JSON string escapes") } }, "edit.stripAnsi" to { editOp { val n = EditOps.stripAnsi(it); toast(if (n == 0) "No ANSI escape codes" else "Removed $n ANSI escape code(s)") } }, "edit.formatJson" to { editOp { if (EditOps.formatJson(it)) toast("Formatted JSON") else say("edit.formatJson", "Invalid JSON") } }, "edit.minifyJson" to { editOp { if (EditOps.minifyJson(it)) toast("Minified JSON") else say("edit.minifyJson", "Invalid JSON") } },
         "edit.detectIndent" to { detectIndentation() },
         "edit.indentToSpaces" to { editOp { convertIndent(it, true) } },
@@ -7415,6 +7416,33 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.setSelectionRegion(0, 0, 0, 0)
         doc.dirty = true
         say("edit.filterLines", "Kept " + r.kept + " line(s), removed " + r.removed)
+    }
+
+    /**
+     * Edit: Remove Lines Containing the Selection - the other half of Keep Only Lines: the selected word is the filter
+     * and every line that contains it goes, through [LineFilter.drop] (the same literal case-sensitive rule and the same
+     * refusals, so the two commands cannot drift apart). Dropping the noise from a log - the 200 "INFO" lines around the
+     * one stack trace - is the case this serves. One edit, one undo, and the counts are reported.
+     */
+    private fun dropLinesContainingSelection() {
+        val ed = editor ?: run { say("edit.dropLines", "No editor to change"); return }
+        val doc = docs.getOrNull(active) ?: run { say("edit.dropLines", "No file is open"); return }
+        val c = ed.cursor
+        if (!c.isSelected) { say("edit.dropLines", "Select the text the lines must contain first"); return }
+        val needle = ed.text.substring(c.left, c.right).trim()
+        if (needle.isEmpty() || needle.contains('\n')) { say("edit.dropLines", "Select one word or phrase to filter by"); return }
+        val r = LineFilter.drop(ed.text.toString(), needle)
+        if (r == null) { say("edit.dropLines", "No line would be removed (or none contains it)"); return }
+        val t = ed.text
+        t.beginBatchEdit()
+        try {
+            t.replace(r.start, r.end, r.text)
+        } finally {
+            t.endBatchEdit()
+        }
+        ed.setSelectionRegion(0, 0, 0, 0)
+        doc.dirty = true
+        say("edit.dropLines", "Removed " + r.removed + " line(s), kept " + r.kept)
     }
 
     private fun collapseBlankLines() {
