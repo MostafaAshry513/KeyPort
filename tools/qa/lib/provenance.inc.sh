@@ -12,6 +12,13 @@
 #     GITHUB_SHA       the harness commit the row job checked out
 #     GITHUB_RUN_ID    the dispatch itself
 #   A missing value is printed as "unknown", never as a blank: a ledger that cannot name its build says so.
+# THE TREE THESE SCRIPTS CAME FROM, RESOLVED FROM THE CHECKOUT AND NOT FROM THE ENVIRONMENT. GITHUB_SHA names the harness
+# commit in CI and does not exist in a worktree run, and a worktree run is exactly the one that needed to say this: on
+# 2026-12-28 a device walked the twelve landing rows out of a worktree at 89d96b77 / tree 58c90289 and the ledger it wrote
+# named the product and the run and nothing about the rows, so a reader a week later could not tell which version of them
+# produced the verdicts. The product line says what was measured; these two say who measured it.
+_PROVENANCE_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." 2>/dev/null && pwd)
+
 stamp_provenance() { # appends the Tested build line to $OUT/results.md
   [ -n "${OUT:-}" ] || { echo "stamp_provenance: OUT is not set" >&2; return 1; }
   [ -f "$OUT/results.md" ] || { echo "stamp_provenance: $OUT/results.md does not exist yet" >&2; return 1; }
@@ -33,9 +40,23 @@ stamp_provenance() { # appends the Tested build line to $OUT/results.md
   # AND WHERE IT CAME FROM, because "product 9cc90a98" does not say whether a person declared that commit or a fallback picked
   # it. QA_PRODUCT_SHA_SOURCE is set by the workflow that passes the sha, in the same place it passes it, so the two cannot
   # drift: a job that names a source without a sha, or a sha without a source, is what the job check reads.
-  printf 'Tested build: product %s%s, build run %s, harness %s, run %s%s\n\n' \
+  printf 'Tested build: product %s%s, build run %s, harness %s, run %s%s\n' \
     "${QA_PRODUCT_SHA:-unknown}" "${QA_PRODUCT_SHA_SOURCE:+ (from $QA_PRODUCT_SHA_SOURCE)}" \
     "${QA_BUILD_RUN_ID:-unknown}" "${GITHUB_SHA:-unknown}" "${GITHUB_RUN_ID:-unknown}" "$gap" >> "$OUT/results.md"
+  # WHICH VERSION OF THE ROWS RAN, ON ITS OWN TWO LINES. "product unknown" is a statement about the build and stays exactly
+  # as it is: a dispatch that named no product and a build with no sha are different gaps and neither one is filled by
+  # naming the harness. A checkout that cannot be read says so instead of going blank, and a dirty worktree says that the
+  # tree hash is HEAD's rather than the bytes that ran - a hash that is true of the wrong thing is worse than no hash.
+  local rows_head rows_tree rows_gap=""
+  rows_head=$(git -C "$_PROVENANCE_ROOT" rev-parse HEAD 2>/dev/null)
+  rows_tree=$(git -C "$_PROVENANCE_ROOT" rev-parse 'HEAD^{tree}' 2>/dev/null)
+  if [ -z "$rows_head" ]; then
+    rows_gap=" (provenance gap: the script tree is not a git checkout, so the rows cannot name their version)"
+  elif [ -n "$(git -C "$_PROVENANCE_ROOT" status --porcelain 2>/dev/null | head -1)" ]; then
+    rows_gap=" (worktree dirty: rows_tree is HEAD's tree, not the bytes that ran)"
+  fi
+  printf 'rows_head: %s\nrows_tree: %s%s\n\n' \
+    "${rows_head:-unknown}" "${rows_tree:-unknown}" "$rows_gap" >> "$OUT/results.md"
 }
 
 # THE LEG THAT CANNOT NAME ITS BUILD DOES NOT GET TO PRINT VERDICTS. stamp_provenance returns 1 when it cannot write the
