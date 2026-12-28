@@ -385,7 +385,7 @@ LOG0=$(wc -l < "$OUT/logcat-full.txt")                                 # the log
 # there. The palette is tried first - TERMCHORD-P proves in this same run that the chord opens it from the terminal
 # without leaking into the shell - and the rail is the fallback, matched by its own label.
 palcmd "Settings: Open Settings"; sleep 3; texts tis >/dev/null; TSET=$(grep -c 'Close settings' $OUT/tis.xml)
-if [ "${TSET:-0}" -lt 1 ]; then tapt rs '(?i)settings'; sleep 3; texts tis >/dev/null; TSET=$(grep -c 'Close settings' $OUT/tis.xml); fi
+if [ "${TSET:-0}" -lt 1 ]; then tapt_effect rs '(?i)settings'; sleep 3; texts tis >/dev/null; TSET=$(grep -c 'Close settings' $OUT/tis.xml); fi
 SFOC=$(grep 'settings-ime keyboardUp=' "$OUT/logcat-full.txt" | tail -1 | sed -n 's/.*focus=\([A-Za-z]*\).*/\1/p')
 shot term-ime-settings
 LOGESC=$(wc -l < "$OUT/logcat-full.txt")                               # the log position at Esc: leg 5 counts only lines after it
@@ -466,10 +466,10 @@ sr_focus_ok() { # $1 the owner this row is about, $2 prevFocus, $3 restored, $4 
 }
 adb shell input keycombination $CTRL 68; sleep 3                        # a terminal, so the keyboard is up before Settings
 adb shell input tap 400 1300; sleep 1; IMTT0=$(imeup_wait)
-tapt tftrail '(?i)^Files$'; sleep 2; texts tft >/dev/null               # the activity bar focuses the tree (showSidePanel -> goFocus(TREE))
+tapt_effect tftrail '(?i)^Files$'; sleep 2; texts tft >/dev/null               # the activity bar focuses the tree (showSidePanel -> goFocus(TREE))
 TFOC1=$(grep -c "$TMARK" "$OUT/tft.xml")
 TLOG0=$(wc -l < "$OUT/logcat-full.txt")
-tapt tfs '(?i)settings'; sleep 3; texts tfs >/dev/null; TSETT=$(grep -c 'Close settings' $OUT/tfs.xml)
+tapt_effect tfs '(?i)settings'; sleep 3; texts tfs >/dev/null; TSETT=$(grep -c 'Close settings' $OUT/tfs.xml)
 adb shell input keyevent 111; sleep 1; texts tfesc >/dev/null
 TESC=$(grep -c 'Close settings' "$OUT/tfesc.xml"); TFOC2=$(grep -c "$TMARK" "$OUT/tfesc.xml"); IMTT1=$(imeup_wait)
 TLINE=$(awk -v n="$TLOG0" 'NR>n && /settings-return/' "$OUT/logcat-full.txt" | tail -1)
@@ -520,10 +520,10 @@ fi
 adb shell input keycombination $CTRL 68; sleep 3                        # a terminal, so the keyboard is up before Settings
 adb shell input tap 400 1300; sleep 1; IMTP0=$(imeup_wait)
 adb shell rm -f /sdcard/Download/kppanel.txt
-tapt pnrail '(?i)^Search$'; sleep 2; texts pnt >/dev/null               # activity bar: showSidePanel(SEARCH) -> goFocus(PANEL)
+tapt_effect pnrail '(?i)^Search$'; sleep 2; texts pnt >/dev/null               # activity bar: showSidePanel(SEARCH) -> goFocus(PANEL)
 PHDR1=$(grep -o 'text="Search[^"]*"' "$OUT/pnt.xml" | grep -c "$TMARK")
 PLOG0=$(wc -l < "$OUT/logcat-full.txt")
-tapt pns '(?i)settings'; sleep 3; texts pns >/dev/null; PSET=$(grep -c 'Close settings' $OUT/pns.xml)
+tapt_effect pns '(?i)settings'; sleep 3; texts pns >/dev/null; PSET=$(grep -c 'Close settings' $OUT/pns.xml)
 adb shell input keyevent 111; sleep 2; texts pnesc >/dev/null
 PESC=$(grep -c 'Close settings' "$OUT/pnesc.xml"); PHDR2=$(grep -o 'text="Search[^"]*"' "$OUT/pnesc.xml" | grep -c "$TMARK"); PIMT=$(imeup && echo yes || echo no)
 PLINE=$(awk -v n="$PLOG0" 'NR>n && /settings-return/' "$OUT/logcat-full.txt" | tail -1)
@@ -610,7 +610,7 @@ adb shell input keyevent 4; sleep 2; IMTN1=$(imeup && echo yes || echo no)   # t
 texts nkb >/dev/null; NKBTP=$(grep -c 'class="app.keyport.ide.TerminalPane"' "$OUT/nkb.xml")
 adb shell rm -f /sdcard/Download/kpnokb.txt
 NLOG0=$(wc -l < "$OUT/logcat-full.txt")
-tapt nks '(?i)settings'; sleep 3; texts nks >/dev/null; NSET=$(grep -c 'Close settings' $OUT/nks.xml)
+tapt_effect nks '(?i)settings'; sleep 3; texts nks >/dev/null; NSET=$(grep -c 'Close settings' $OUT/nks.xml)
 adb shell input keyevent 111; sleep 2; texts nkesc >/dev/null
 NESC=$(grep -c 'Close settings' "$OUT/nkesc.xml"); NIMT=$(imeup && echo yes || echo no)
 NLINE=$(awk -v n="$NLOG0" 'NR>n && /settings-return/' "$OUT/logcat-full.txt" | tail -1)
@@ -725,7 +725,7 @@ PR=noread
 case "$PP" in
   0) # the palette path did not put the panel on screen, so try the rail before calling it: the icon is located in the
      # dump, never tapped at a pixel.
-     tapt sr '(?i)settings' || true; sleep 3; PR=$(ppal setrail); shot settings-panel-rail
+     tapt_effect sr '(?i)settings' || true; sleep 3; PR=$(ppal setrail); shot settings-panel-rail
      adb shell input keyevent 111; sleep 2 ;;
 esac
 # The palette path decides it when it worked; the rail is only read when the palette left the panel off screen, so a

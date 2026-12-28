@@ -3,6 +3,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # KeyPort code-folding QA rows SPLIT rows SP1-SP5 (adb on an emulator). Usage: run_f01_f22.sh app-debug.apk outdir
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
+. "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
 . "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
@@ -178,7 +179,7 @@ fresh; ctrl p; sleep 3; txt "zzime"; sleep 1; key down; key enter; sleep 5   # c
 # IME-MC: carets on lines 5 and 6, type x on the SOFT keyboard: x must land at both carets
 key esc; unfoldall; goto 5; sleep 1
 adb shell settings put secure show_ime_with_hard_keyboard 1
-tapt imed 'item = 1'; sleep 2                     # tap in the editor: the soft keyboard shows
+tapt_effect imed 'item = 1'; sleep 2                     # tap in the editor: the soft keyboard shows
 texts im0 >/dev/null; X0=$(grep -o x $OUT/im0.xml | wc -l)
 goto 5; calt down; sleep 1; shot imepre                        # carets on lines 5 and 6; hard keys keep the IME up; frame BEFORE typing
 if skey x; then sleep 1; shot imemc; texts im1 >/dev/null; X1=$(grep -o x $OUT/im1.xml | wc -l)
@@ -194,7 +195,7 @@ fresh; ctrl p; sleep 3; txt "zzime"; sleep 1; key down; key enter; sleep 5   # c
 # emit PASS with "MANUAL" in its own evidence, which is a row that cannot fail.
 key esc; unfoldall; goto 5; sleep 1
 adb shell settings put secure show_ime_with_hard_keyboard 1
-tapt ik0 'item = 1'; sleep 2
+tapt_effect ik0 'item = 1'; sleep 2
 goto 5; calt down; sleep 1
 sxy() { adb shell input swipe $1 $2 $1 $2 120; sleep 0.6; }
 skey a; skey b; sxy 540 2177; skey c; sxy 58 1575; sleep 1; shot imekeys1; texts ikeys1 >/dev/null
@@ -215,7 +216,7 @@ fresh; ctrl p; sleep 3; txt "zzime"; sleep 1; key down; key enter; sleep 5
 # IME-MC2: two carets, type teh on the soft keyboard, accept the autocorrect suggestion: both carets get the fix
 key esc; unfoldall; goto 5; sleep 1
 adb shell settings put secure show_ime_with_hard_keyboard 1
-tapt im2ed 'item = 1'; sleep 2
+tapt_effect im2ed 'item = 1'; sleep 2
 goto 5; calt down; sleep 1
 texts im20 >/dev/null; T0=$(grep -o 'the' $OUT/im20.xml | wc -l)
 OK2=1
@@ -234,14 +235,14 @@ fresh; ctrl p; sleep 3; txt "zzime"; sleep 1; key down; key enter; sleep 5   # c
 # "world" must appear with nothing deleted; the abandoned "hel" composition must stay on lines 5 and 6
 key esc; unfoldall; goto 5; sleep 1
 adb shell settings put secure show_ime_with_hard_keyboard 1
-tapt ist 'item = 1'; sleep 2
+tapt_effect ist 'item = 1'; sleep 2
 goto 5; calt down; sleep 1
 shot imepre3
 OK3=1
 for ch in h e l; do skey "$ch" || OK3=0; done
 if [ $OK3 = 1 ]; then
   sleep 1
-  tapt ist2 'item = 1'; sleep 2                       # tap elsewhere: extras drop, composition abandoned
+  tapt_effect ist2 'item = 1'; sleep 2                       # tap elsewhere: extras drop, composition abandoned
   goto 20; sleep 1                                    # caret now on line 20, single caret
   OK4=1
   for ch in w o r l d; do skey "$ch" || OK4=0; done
@@ -250,13 +251,13 @@ if [ $OK3 = 1 ]; then
   res IME-STALE-TYPE "two carets, type 'hel' uncommitted, tap elsewhere, type 'world': world inserted, abandoned hel NOT deleted (world $W, hel at both carets $H, expect >=1 and 2)" $([ "$W" -ge 1 ] && echo 1 || echo 0) "see imestale.png"
   # part 2: same focus and caret, keyboard hidden mid-word then shown again; typing must not diff against the stale mirror
   key esc; unfoldall; goto 5; sleep 1
-  tapt ist3 'item = 1'; sleep 2
+  tapt_effect ist3 'item = 1'; sleep 2
   goto 5; calt down; sleep 1
   OK5=1
   for ch in h e l; do skey "$ch" || OK5=0; done
   if [ $OK5 = 1 ]; then
     sleep 1; key back; sleep 2                       # hide the soft keyboard mid-word
-    tapt ist4 'item = 1'; sleep 2                    # tap the editor: keyboard shows again (extras drop)
+    tapt_effect ist4 'item = 1'; sleep 2                    # tap the editor: keyboard shows again (extras drop)
     OK6=1
     for ch in w o r l d; do skey "$ch" || OK6=0; done
     sleep 1; shot imestale2; texts is2 >/dev/null
