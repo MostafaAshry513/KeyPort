@@ -324,6 +324,35 @@ object EditOps {
         return n
     }
 
+    /**
+     * Edit: Format JSON - pretty-print the selection when one exists, otherwise the whole document, through
+     * [JsonFormat.format] (strict JSON; null on any error leaves the buffer alone). One batch replace and one undo;
+     * the selection stays on the formatted text, or the caret goes to 0:0 after whole-document formatting. Returns
+     * false when the text is not valid JSON.
+     */
+    fun formatJson(ed: CodeEditor): Boolean {
+        val t = ed.text
+        val c = ed.cursor
+        if (c.isSelected) {
+            val start = c.left
+            val out = JsonFormat.format(t.subSequence(start, c.right).toString()) ?: return false
+            t.beginBatchEdit()
+            t.replace(start, c.right, out)
+            t.endBatchEdit()
+            val a = t.indexer.getCharPosition(start)
+            val b = t.indexer.getCharPosition(start + out.length)
+            ed.setSelectionRegion(a.line, a.column, b.line, b.column)
+        } else {
+            val out = JsonFormat.format(t.toString()) ?: return false
+            t.beginBatchEdit()
+            t.replace(0, t.length, out)
+            t.endBatchEdit()
+            ed.setSelectionRegion(0, 0, 0, 0)
+        }
+        ed.ensureSelectionVisible()
+        return true
+    }
+
     /** Reversed line order, nothing else changed: what "reverse these lines" means. */
     fun reverseBlock(lines: List<String>): List<String> = lines.reversed()
 
