@@ -889,6 +889,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("View: Set the Font Size...", "") { setFontSize() },
         Cmd("Settings: Set the Tab Size...", "") { setTabSize() },
         Cmd("Settings: Set the Autosave Delay...", "") { setAutosaveDelay() },
+        Cmd("Settings: Toggle Insert Spaces (Tab Key)", "") { toggleInsertSpaces() },
         Cmd("Edit: Undo", "Ctrl+Z") { editor?.undo() },
         Cmd("Edit: Redo", "Ctrl+Shift+Z") { editor?.redo() },
         Cmd("Edit: Cut", "Ctrl+X") { cutLineOrSelection() },
@@ -1026,7 +1027,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "view.gitPanel" to { showSidePanel(SidePanel.GIT) }, "view.runPanel" to { showSidePanel(SidePanel.RUN) },
         "view.devicesPanel" to { showSidePanel(SidePanel.DEVICES) },
         "view.togglePanel" to { togglePanel() }, "view.toggleWrap" to { toggleWrap() },
-        "view.zoomIn" to { zoom(2f) }, "view.zoomOut" to { zoom(-2f) }, "view.zoomReset" to { resetZoom() }, "view.fontSize" to { setFontSize() }, "settings.tabSize" to { setTabSize() }, "settings.autosaveDelay" to { setAutosaveDelay() }, "view.cycleTheme" to { cycleTheme() },
+        "view.zoomIn" to { zoom(2f) }, "view.zoomOut" to { zoom(-2f) }, "view.zoomReset" to { resetZoom() }, "view.fontSize" to { setFontSize() }, "settings.tabSize" to { setTabSize() }, "settings.autosaveDelay" to { setAutosaveDelay() }, "settings.toggleInsertSpaces" to { toggleInsertSpaces() }, "view.cycleTheme" to { cycleTheme() },
         "view.split" to { toggleSplit() }, "view.focusLeft" to { focusPane(false) }, "view.focusRight" to { focusPane(true) },
         "view.menuBar" to { openMenuBar() }, "view.nextPart" to { focusNextPart(1) }, "view.prevPart" to { focusNextPart(-1) },
         "view.explorerTree" to { focusTree() },
@@ -5208,6 +5209,18 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             val seconds = if (n % 1000 == 0) " (" + (n / 1000) + "s)" else ""
             say("settings.autosaveDelay", "Autosave delay " + n + " ms" + seconds + (if (autosaveMode == AutosaveMode.AFTER_DELAY) "" else " - autosave is off"))
         }
+    }
+
+    /**
+     * Settings: Toggle Insert Spaces - what the Tab key inserts, spaces or a real tab, through [changeSettings] so the
+     * setting goes through the same path the settings page uses and `IndentStyle.insertSpaces` (which the Tab key,
+     * Ctrl+] and the bracket helpers read) is what changed. The width of the spaces is the tab size, and the status line
+     * names the new mode so a reader can see which one they are in.
+     */
+    private fun toggleInsertSpaces() {
+        val next = !IndentStyle.insertSpaces
+        changeSettings { it.copy(insertSpaces = next) }
+        say("settings.toggleInsertSpaces", if (next) "Tab inserts spaces (" + IndentStyle.tabSize + ")" else "Tab inserts a tab character")
     }
 
     private fun zoom(d: Float) {
