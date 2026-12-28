@@ -941,6 +941,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Join Lines with a Separator...", "") { joinLinesWithSeparator() },
         Cmd("Edit: Flatten the Selection to One Line", "") { flattenSelection() },
         Cmd("Edit: Remove the Common Indentation", "") { removeCommonIndent() },
+        Cmd("Edit: Wrap the Selection in Quotes...", "") { wrapSelectionInQuotes() },
         Cmd("Edit: Number the Selected Lines", "") { numberSelectedLines() },
         Cmd("Edit: Sort Lines Ascending", "") { editOp { EditOps.sortLines(it, false) } },
         Cmd("Edit: Sort Lines Descending", "") { editOp { EditOps.sortLines(it, true) } },
@@ -1042,7 +1043,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.deleteToFileStart" to { editOp { (it as? KpEditor)?.deleteToFileStart() } },
         "edit.duplicateUp" to { editOp { EditOps.duplicateUp(it) } },
         "edit.insertLineBelow" to { editOp { EditOps.insertLine(it, true) } }, "edit.insertLineAbove" to { editOp { EditOps.insertLine(it, false) } },
-        "edit.joinLines" to { editOp { EditOps.joinLines(it) } }, "edit.splitLines" to { splitSelectionIntoLines() }, "edit.joinWith" to { joinLinesWithSeparator() }, "edit.flatten" to { flattenSelection() }, "edit.dedentCommon" to { removeCommonIndent() }, "edit.numberLines" to { numberSelectedLines() },
+        "edit.joinLines" to { editOp { EditOps.joinLines(it) } }, "edit.splitLines" to { splitSelectionIntoLines() }, "edit.joinWith" to { joinLinesWithSeparator() }, "edit.flatten" to { flattenSelection() }, "edit.dedentCommon" to { removeCommonIndent() }, "edit.wrapQuotes" to { wrapSelectionInQuotes() }, "edit.numberLines" to { numberSelectedLines() },
         "edit.sortAsc" to { editOp { EditOps.sortLines(it, false) } }, "edit.sortDesc" to { editOp { EditOps.sortLines(it, true) } }, "edit.sortNumAsc" to { editOp { EditOps.sortLinesNumeric(it, false) } }, "edit.sortNumDesc" to { editOp { EditOps.sortLinesNumeric(it, true) } }, "edit.sortLength" to { editOp { EditOps.sortLinesByLength(it) } }, "edit.sortNatural" to { editOp { EditOps.sortLinesNatural(it) } }, "edit.reverseLines" to { editOp { EditOps.reverseLines(it) } }, "edit.removeDuplicateLines" to { editOp { val n = EditOps.removeDuplicateLines(it); toast(if (n == 0) "No duplicate lines" else "Removed $n duplicate line(s)") } }, "edit.removeBlankLines" to { editOp { val n = EditOps.removeBlankLines(it); toast(if (n == 0) "No blank lines" else "Removed $n blank line(s)") } }, "edit.collapseBlankLines" to { collapseBlankLines() }, "edit.collapseSpaces" to { collapseSpaces() }, "edit.trimEdges" to { trimEdgeBlankLines() }, "edit.filterLines" to { keepLinesContainingSelection() }, "edit.dropLines" to { dropLinesContainingSelection() }, "edit.countStats" to { countTextStats() },
         "edit.upper" to { editOp { EditOps.changeCase(it, true) } }, "edit.lower" to { editOp { EditOps.changeCase(it, false) } }, "edit.toggleCase" to { editOp { EditOps.toggleCase(it) } }, "edit.capitalizeWords" to { editOp { EditOps.capitalizeWords(it) } },
         "edit.toCamel" to { transformCase("edit.toCamel", CaseConvert.Style.CAMEL) }, "edit.toPascal" to { transformCase("edit.toPascal", CaseConvert.Style.PASCAL) }, "edit.toSnake" to { transformCase("edit.toSnake", CaseConvert.Style.SNAKE) }, "edit.toKebab" to { transformCase("edit.toKebab", CaseConvert.Style.KEBAB) }, "edit.toConstant" to { transformCase("edit.toConstant", CaseConvert.Style.CONSTANT) }, "edit.base64Encode" to { editOp { if (!EditOps.base64Encode(it)) say("edit.base64Encode", "No selection or word to encode") } }, "edit.base64Decode" to { editOp { if (!EditOps.base64Decode(it)) say("edit.base64Decode", "Not valid Base64 text (UTF-8)") } }, "edit.urlEncode" to { editOp { if (!EditOps.urlEncode(it)) say("edit.urlEncode", "No selection or word to encode") } }, "edit.urlDecode" to { editOp { if (!EditOps.urlDecode(it)) say("edit.urlDecode", "Not valid URL percent-encoding (UTF-8)") } }, "edit.jsonEscape" to { editOp { if (!EditOps.jsonEscape(it)) say("edit.jsonEscape", "No selection or word to escape") } }, "edit.jsonUnescape" to { editOp { if (!EditOps.jsonUnescape(it)) say("edit.jsonUnescape", "Not valid JSON string escapes") } }, "edit.stripAnsi" to { editOp { val n = EditOps.stripAnsi(it); toast(if (n == 0) "No ANSI escape codes" else "Removed $n ANSI escape code(s)") } }, "edit.formatJson" to { editOp { if (EditOps.formatJson(it)) toast("Formatted JSON") else say("edit.formatJson", "Invalid JSON") } }, "edit.linesToJsonArray" to { linesAsJsonArray() }, "edit.jsonArrayToLines" to { jsonArrayToLines() }, "edit.minifyJson" to { editOp { if (EditOps.minifyJson(it)) toast("Minified JSON") else say("edit.minifyJson", "Invalid JSON") } },
@@ -8404,6 +8405,50 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.setSelectionRegion(p.line, p.column, q.line, q.column)
         doc.dirty = true
         say("edit.dedentCommon", "Removed the shared indentation")
+    }
+
+    /**
+     * Edit: Wrap the Selection in Quotes... - the four quote styles as a list, applied to the selection through
+     * [QuoteWrap.toggle]: a selection that already carries a style's marks loses them, which is what a reader wants
+     * after copying a quoted string. The selection is checked BEFORE the list is shown (nothing to quote is refused
+     * out loud, not answered with a list that would do nothing), each row says whether it adds or removes, and the
+     * apply is one batch edit and one undo with the result left selected.
+     */
+    private fun wrapSelectionInQuotes() {
+        val ed = editor ?: run { say("edit.wrapQuotes", "No editor to change"); return }
+        val doc = docs.getOrNull(active) ?: run { say("edit.wrapQuotes", "No file is open"); return }
+        val c = ed.cursor
+        if (!c.isSelected) { say("edit.wrapQuotes", "Select the text to quote first"); return }
+        val body = ed.text.subSequence(c.left, c.right).toString()
+        if (body.isBlank()) { say("edit.wrapQuotes", "Select the text to quote first"); return }
+        showList(QuoteWrap.Style.values().map { s ->
+            PRow(if (QuoteWrap.isWrapped(body, s)) s.label + "  (remove)" else s.label) { applyQuoteWrap(s) }
+        }, "quotes")
+    }
+
+    /** Put [style]'s marks on the selection, or take them off when they are already there. */
+    private fun applyQuoteWrap(style: QuoteWrap.Style) {
+        val ed = editor ?: run { say("edit.wrapQuotes", "No editor to change"); return }
+        val doc = docs.getOrNull(active) ?: run { say("edit.wrapQuotes", "No file is open"); return }
+        val c = ed.cursor
+        if (!c.isSelected) { say("edit.wrapQuotes", "Select the text to quote first"); return }
+        val start = c.left
+        val end = c.right
+        val body = ed.text.subSequence(start, end).toString()
+        val out = QuoteWrap.toggle(body, style) ?: run { say("edit.wrapQuotes", "Select the text to quote first"); return }
+        val removing = QuoteWrap.isWrapped(body, style)
+        val t = ed.text
+        t.beginBatchEdit()
+        try {
+            t.replace(start, end, out)
+        } finally {
+            t.endBatchEdit()
+        }
+        val p = t.indexer.getCharPosition(start)
+        val q = t.indexer.getCharPosition(start + out.length)
+        ed.setSelectionRegion(p.line, p.column, q.line, q.column)
+        doc.dirty = true
+        say("edit.wrapQuotes", if (removing) "Removed the " + style.label else "Wrapped in " + style.label)
     }
 
     private fun copyMarkdownPlain() {
