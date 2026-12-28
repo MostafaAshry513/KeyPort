@@ -1,24 +1,15 @@
-# Palette queries that are red on this tree, by script and query. A line here says "this query names a command that does
-# not exist, and the repair is a row rewrite that has not landed yet" - it does not say the row is fine.
+# Palette queries that are red on this tree: script<TAB>query<TAB>what is missing. A line here says the row names a
+# command the app does not have, and the third column says what it needs - "no route" and "route exists, row not
+# rewritten" are different findings, and a baseline that only says "red" is the same absence in another colour.
 #
-# The list may only fall, and a line whose query no longer reds is a red itself (palcmd_check prints it as a target no
-# script types). With this file wired into the host gate, a NEW row that types a command the app does not have stops the
-# commit that writes it, which is the only moment that guard is cheap.
+# The list may only fall, and a line whose query no longer reds is a red itself. With this wired into the host gate, a NEW
+# row that types a command the app does not have stops the commit that writes it.
 #
-# WHY THESE THREE AND NOT A DECLARED TARGET: palcmd_targets.tsv says "this command exists". Declaring one of these would make
-# the check green and leave the rows measuring nothing - the instrument refuses that itself ("declares X, which is not a
-# command in MainActivity.kt"). Each of the three needs a path the user can actually walk:
-#   Edit: Copy the Selection as a Code Block  - the FEATURE exists (MdCodeCopy.kt reassembles a fenced block), its path is the
-#                                              markdown preview's own copy button, so the row is rewritten onto that tap.
-#   Edit: Unwrap a JSON Array into Lines      - no path found yet in MainActivity.kt's 175-command table; the row is either
-#                                              rewritten onto a real path or it is a product item like SEARCH-PATTERN was.
-#   File: Copy This File's Folder, File: Copy This File's Name Without Extension, Edit: Select Whole Lines
-#                                             - the same shape, found by wiring this check in: none of the three is in the
-#                                              command table either. Every one of the seven landing rows now needs the same
-#                                              question answered - how does a user reach this? - and none of them can pass
-#                                              until it is.
-symbol_rows.sh	Edit: Copy the Selection as a Code Block
-landing_rows.sh	Edit: Unwrap a JSON Array into Lines
-landing_rows.sh	File: Copy This File's Folder
-landing_rows.sh	File: Copy This File's Name Without Extension
-landing_rows.sh	Edit: Select Whole Lines
+# THE SEARCH WAS THREE PLACES, NOT ONE: MainActivity.kt's 175-command table, the keymap's command ids, and the context menus
+# and preview controls. A feature can be reachable without a palette command - MdCodeCopy's copy button is - and a command
+# in the table can be reachable without its name being typed, which is why cmd_coverage's reader states its own limit.
+symbol_rows.sh	Edit: Copy the Selection as a Code Block	route exists: the markdown preview's own copy button (MdCodeCopy.kt); row not rewritten onto that tap
+landing_rows.sh	Edit: Unwrap a JSON Array into Lines	no route: not a command, not a keymap id, no preview or context control
+landing_rows.sh	Edit: Select Whole Lines	no route: not a command, not a keymap id, no preview or context control
+landing_rows.sh	File: Copy This File's Folder	no route: not a command, not a keymap id, no preview or context control
+landing_rows.sh	File: Copy This File's Name Without Extension	no route: not a command, not a keymap id, no preview or context control
