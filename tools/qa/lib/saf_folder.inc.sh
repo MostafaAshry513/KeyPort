@@ -150,6 +150,15 @@ saf_open_folder() { # FOLDER [TAG] -> 0 when the app logged a new result=path: e
   saf_finish_grant "$folder" "$returns0" "$tag"
 }
 
+# saf_since: the count a caller takes BEFORE it sends the chord, to hand to saf_finish_grant as SINCE.
+#
+# A caller that opens the picker itself knows when its chord went out and the library does not, so the count has to be the
+# caller's. Passing 0 instead would let an open earlier in the same run answer for this one - the mistake SINCE exists to
+# prevent - and a caller that never takes it has no way to know it got it wrong. One line, named, so the take is visible.
+saf_since() { # -> the number of 'folder.picker return result=path:' lines the app has logged now; 0 when the log was not read
+  if _saf_logcount 'folder.picker return result=path:'; then printf '%s' "${LC_N:-0}"; else printf 0; fi
+}
+
 # saf_finish_grant FOLDER SINCE [TAG] -> 0 when the app logged a new result=path: ending in /FOLDER
 #
 # THE LAST THREE STEPS OF A GRANT, FOR A CALLER THAT ALREADY HAS THE PICKER OPEN. Some scripts open the picker themselves

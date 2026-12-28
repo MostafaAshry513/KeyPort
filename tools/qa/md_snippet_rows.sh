@@ -23,6 +23,7 @@
 #   row that reads a screen the fixture never reached reports on nothing, and a FAIL then says the product is broken.
 #   MD-SNIPPET-OPEN asserts the precondition, and the two rows below are NO-SIGNAL with that cause when it fails.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_finish_grant(): the grant's last steps, with the read-back
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -178,6 +179,7 @@ fi
 # be guessed from what the arms did not measure.
 PICK_STATE=none
 for try in 1 2 3; do
+  PICK_SINCE=$(saf_since)   # taken BEFORE the chord: an earlier open in this run must not answer for this grant
   cshift o; sleep 12
   dismiss_anr anrw 4
   tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
@@ -186,7 +188,7 @@ for try in 1 2 3; do
   REFUSED=$(grep -o 'Can.t use this folder' "$OUT/picker.xml" 2>/dev/null | wc -l)
   if [ "$IN_PICK" -ge 1 ] && [ "$REFUSED" = 0 ]; then
     PICK_STATE=inside
-    tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+    saf_finish_grant kpproj "${PICK_SINCE:-0}" safopen || SAF_OPEN_WHY="$SAF_WHY"
   elif [ "$REFUSED" -ge 1 ]; then
     PICK_STATE=refused
   fi

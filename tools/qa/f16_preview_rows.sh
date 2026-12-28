@@ -73,6 +73,7 @@ if [ "${1:-}" = --self-test ]; then
 fi
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_finish_grant(): the grant's last steps, with the read-back
 . "$(dirname "$0")/lib/logcount.inc.sh"   # dev_bytes(): a device byte count that can say it was not taken
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
@@ -193,6 +194,7 @@ fi
 open_md() { # $1 = file name as a regex, $2 = text that must appear in the editor once it is open
   local try k j inp ref
   for try in 1 2 3; do
+    PICK_SINCE=$(saf_since)   # taken BEFORE the chord: an earlier open in this run must not answer for this grant
     cshift o; sleep 12
     dismiss_anr anrw 4
     for k in 1 2; do
@@ -205,7 +207,7 @@ open_md() { # $1 = file name as a regex, $2 = text that must appear in the edito
     inp=$(grep -o 'text="kpproj"' "$OUT/picker.xml" 2>/dev/null | wc -l)
     ref=$(grep -o 'Can.t use this folder' "$OUT/picker.xml" 2>/dev/null | wc -l)
     if [ "$inp" -lt 1 ] || [ "$ref" -ne 0 ]; then continue; fi
-    tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+    saf_finish_grant kpproj "${PICK_SINCE:-0}" safopen || SAF_OPEN_WHY="$SAF_WHY"
     for k in 1 2 3; do
       dump tree >/dev/null 2>&1
       if grep -q "text=\"$1\"" "$OUT/tree.xml"; then tapt tree "^$1\$"; else tapt tree '^kpproj$'; fi

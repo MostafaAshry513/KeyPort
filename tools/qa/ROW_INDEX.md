@@ -15,7 +15,7 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 716 carry a guard, 300 derived, 416 proximity (58%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+Counts, computed from the rows below: 718 carry a guard, 301 derived, 417 proximity (58%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 51 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
 The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2198 rows below, 1863 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 335 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
@@ -712,41 +712,41 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F15-SNIPPET-B | run_f01_f22.sh | 1868 | manual | - | - | F15 |
 | F15-SNIPPET-B | run_f01_f22.sh | 1870 | asserting | - | - | F15 |
 | F16 | run_f01_f22.sh | 1647 | asserting | - | - | R02 |
-| F16-PREVIEW-ANCHOR | f16_preview_rows.sh | 457 | manual | - | IBAD (proximity) | F16 |
-| F16-PREVIEW-ANCHOR | f16_preview_rows.sh | 465 | manual | - | IBAD (proximity) | F16 |
-| F16-PREVIEW-ANCHOR | f16_preview_rows.sh | 472 | asserting | - | - | F16 |
-| F16-PREVIEW-ANCHOR-EMOJI | f16_preview_rows.sh | 552 | manual | - | - | F16 |
-| F16-PREVIEW-ANCHOR-EMOJI | f16_preview_rows.sh | 557 | manual | - | - | F16 |
-| F16-PREVIEW-ANCHOR-EMOJI | f16_preview_rows.sh | 571 | asserting | - | - | F16 |
-| F16-PREVIEW-ANCHOR-MISS | f16_preview_rows.sh | 525 | manual | - | - | F16 |
-| F16-PREVIEW-ANCHOR-MISS | f16_preview_rows.sh | 531 | manual | - | - | F16 |
-| F16-PREVIEW-ANCHOR-MISS | f16_preview_rows.sh | 539 | asserting | - | - | F16 |
-| F16-PREVIEW-AUTOLINK | f16_preview_rows.sh | 355 | asserting | - | - | F16 |
-| F16-PREVIEW-BLOCKS | f16_preview_rows.sh | 258 | asserting | - | - | F16 |
-| F16-PREVIEW-COMMENT | f16_preview_rows.sh | 507 | manual | - | SW (proximity) | F16 |
-| F16-PREVIEW-COMMENT | f16_preview_rows.sh | 513 | asserting | - | SW (proximity) | F16 |
-| F16-PREVIEW-CONTROL | f16_preview_rows.sh | 246 | asserting | - | - | F16 |
-| F16-PREVIEW-ESC | f16_preview_rows.sh | 266 | asserting | - | - | F16 |
-| F16-PREVIEW-FENCE | f16_preview_rows.sh | 337 | asserting | - | - | F16 |
-| F16-PREVIEW-FILE | f16_preview_rows.sh | 225 | asserting | - | - | F16 |
-| F16-PREVIEW-FIXTURE | f16_preview_rows.sh | 183 | manual | - | - | F16 |
-| F16-PREVIEW-FIXTURE | f16_preview_rows.sh | 185 | asserting | - | - | F16 |
-| F16-PREVIEW-HARDBREAK | f16_preview_rows.sh | 367 | asserting | - | - | F16 |
-| F16-PREVIEW-HEADING | f16_preview_rows.sh | 252 | asserting | - | - | F16 |
-| F16-PREVIEW-IMG-BLOCK | f16_preview_rows.sh | 438 | manual | - | - | F16 |
-| F16-PREVIEW-IMG-BLOCK | f16_preview_rows.sh | 440 | asserting | - | IBAD | F16 |
-| F16-PREVIEW-IMG-BLOCK | f16_preview_rows.sh | 443 | manual | - | IBAD (proximity) | F16 |
-| F16-PREVIEW-INLINE | f16_preview_rows.sh | 362 | asserting | - | - | F16 |
-| F16-PREVIEW-ORDERED | f16_preview_rows.sh | 346 | asserting | - | - | F16 |
-| F16-PREVIEW-QUOTE | f16_preview_rows.sh | 342 | asserting | - | - | F16 |
-| F16-PREVIEW-RAWHTML | f16_preview_rows.sh | 373 | asserting | - | - | F16 |
-| F16-PREVIEW-REFLINK | f16_preview_rows.sh | 351 | asserting | - | - | F16 |
-| F16-PREVIEW-RULE | f16_preview_rows.sh | 333 | asserting | - | - | F16 |
-| F16-PREVIEW-SCROLL | f16_preview_rows.sh | 386 | manual | - | - | F16 |
-| F16-PREVIEW-SCROLL | f16_preview_rows.sh | 398 | asserting | - | - | F16 |
-| F16-PREVIEW-SETEXT | f16_preview_rows.sh | 329 | asserting | - | - | F16 |
-| F16-PREVIEW-TABLE-WIDTH | f16_preview_rows.sh | 485 | manual | - | - | F16 |
-| F16-PREVIEW-TABLE-WIDTH | f16_preview_rows.sh | 497 | asserting | - | SW | F16 |
+| F16-PREVIEW-ANCHOR | f16_preview_rows.sh | 459 | manual | - | IBAD (proximity) | F16 |
+| F16-PREVIEW-ANCHOR | f16_preview_rows.sh | 467 | manual | - | IBAD (proximity) | F16 |
+| F16-PREVIEW-ANCHOR | f16_preview_rows.sh | 474 | asserting | - | - | F16 |
+| F16-PREVIEW-ANCHOR-EMOJI | f16_preview_rows.sh | 554 | manual | - | - | F16 |
+| F16-PREVIEW-ANCHOR-EMOJI | f16_preview_rows.sh | 559 | manual | - | - | F16 |
+| F16-PREVIEW-ANCHOR-EMOJI | f16_preview_rows.sh | 573 | asserting | - | - | F16 |
+| F16-PREVIEW-ANCHOR-MISS | f16_preview_rows.sh | 527 | manual | - | - | F16 |
+| F16-PREVIEW-ANCHOR-MISS | f16_preview_rows.sh | 533 | manual | - | - | F16 |
+| F16-PREVIEW-ANCHOR-MISS | f16_preview_rows.sh | 541 | asserting | - | - | F16 |
+| F16-PREVIEW-AUTOLINK | f16_preview_rows.sh | 357 | asserting | - | - | F16 |
+| F16-PREVIEW-BLOCKS | f16_preview_rows.sh | 260 | asserting | - | - | F16 |
+| F16-PREVIEW-COMMENT | f16_preview_rows.sh | 509 | manual | - | SW (proximity) | F16 |
+| F16-PREVIEW-COMMENT | f16_preview_rows.sh | 515 | asserting | - | SW (proximity) | F16 |
+| F16-PREVIEW-CONTROL | f16_preview_rows.sh | 248 | asserting | - | - | F16 |
+| F16-PREVIEW-ESC | f16_preview_rows.sh | 268 | asserting | - | - | F16 |
+| F16-PREVIEW-FENCE | f16_preview_rows.sh | 339 | asserting | - | - | F16 |
+| F16-PREVIEW-FILE | f16_preview_rows.sh | 227 | asserting | - | PICK_SINCE | F16 |
+| F16-PREVIEW-FIXTURE | f16_preview_rows.sh | 184 | manual | - | - | F16 |
+| F16-PREVIEW-FIXTURE | f16_preview_rows.sh | 186 | asserting | - | - | F16 |
+| F16-PREVIEW-HARDBREAK | f16_preview_rows.sh | 369 | asserting | - | - | F16 |
+| F16-PREVIEW-HEADING | f16_preview_rows.sh | 254 | asserting | - | - | F16 |
+| F16-PREVIEW-IMG-BLOCK | f16_preview_rows.sh | 440 | manual | - | - | F16 |
+| F16-PREVIEW-IMG-BLOCK | f16_preview_rows.sh | 442 | asserting | - | IBAD | F16 |
+| F16-PREVIEW-IMG-BLOCK | f16_preview_rows.sh | 445 | manual | - | IBAD (proximity) | F16 |
+| F16-PREVIEW-INLINE | f16_preview_rows.sh | 364 | asserting | - | - | F16 |
+| F16-PREVIEW-ORDERED | f16_preview_rows.sh | 348 | asserting | - | - | F16 |
+| F16-PREVIEW-QUOTE | f16_preview_rows.sh | 344 | asserting | - | - | F16 |
+| F16-PREVIEW-RAWHTML | f16_preview_rows.sh | 375 | asserting | - | - | F16 |
+| F16-PREVIEW-REFLINK | f16_preview_rows.sh | 353 | asserting | - | - | F16 |
+| F16-PREVIEW-RULE | f16_preview_rows.sh | 335 | asserting | - | - | F16 |
+| F16-PREVIEW-SCROLL | f16_preview_rows.sh | 388 | manual | - | - | F16 |
+| F16-PREVIEW-SCROLL | f16_preview_rows.sh | 400 | asserting | - | - | F16 |
+| F16-PREVIEW-SETEXT | f16_preview_rows.sh | 331 | asserting | - | - | F16 |
+| F16-PREVIEW-TABLE-WIDTH | f16_preview_rows.sh | 487 | manual | - | - | F16 |
+| F16-PREVIEW-TABLE-WIDTH | f16_preview_rows.sh | 499 | asserting | - | SW | F16 |
 | F17-SETTINGS | run_f01_f22.sh | 1013 | asserting | - | TQB1 (proximity) | F17 |
 | F17-THEME | run_f01_f22.sh | 1026 | manual | - | TQB1 (proximity) | F02 |
 | F17-THEME | run_f01_f22.sh | 1028 | asserting | - | TQB1 (proximity) | F02 |
@@ -1165,12 +1165,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MB3-CLOSE | qa_touch.sh | 955 | asserting | - | - | F06 |
 | MB3-OPEN | qa_touch.sh | 950 | asserting | - | - | F06 |
 | MC-SCROLL | fold_mc_rows.sh | 279 | asserting | - | - | - |
-| MD-COPY-HTML | md_link_rows.sh | 175 | asserting | - | - | F14c |
-| MD-COPY-HTML | md_link_rows.sh | 178 | manual | - | - | F14c |
-| MD-EXPORT-HTML | md_link_rows.sh | 230 | asserting | - | LKB (proximity) | F14c |
-| MD-EXPORT-HTML | md_link_rows.sh | 233 | manual | - | LKB (proximity) | F14c |
-| MD-EXPORT-HTML-ASK | md_link_rows.sh | 245 | asserting | - | - | F14c |
-| MD-EXPORT-HTML-ASK | md_link_rows.sh | 249 | manual | - | - | F14c |
+| MD-COPY-HTML | md_link_rows.sh | 177 | asserting | - | - | F14c |
+| MD-COPY-HTML | md_link_rows.sh | 180 | manual | - | - | F14c |
+| MD-EXPORT-HTML | md_link_rows.sh | 232 | asserting | - | LKB (proximity) | F14c |
+| MD-EXPORT-HTML | md_link_rows.sh | 235 | manual | - | LKB (proximity) | F14c |
+| MD-EXPORT-HTML-ASK | md_link_rows.sh | 247 | asserting | - | - | F14c |
+| MD-EXPORT-HTML-ASK | md_link_rows.sh | 251 | manual | - | - | F14c |
 | MD-IMG-CONTROL | md_image_rows.sh | 221 | asserting | - | - | F16 |
 | MD-IMG-DRAWN | md_image_rows.sh | 225 | asserting | - | - | F16 |
 | MD-IMG-EDITOR-TEXT | md_image_rows.sh | 239 | asserting | - | - | F16 |
@@ -1180,20 +1180,20 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-IMG-PERCENT | md_image_rows.sh | 246 | manual | - | - | F16 |
 | MD-IMG-PERCENT | md_image_rows.sh | 248 | manual | - | - | F16 |
 | MD-IMG-PERCENT | md_image_rows.sh | 270 | asserting | - | - | F16 |
-| MD-INSERT-TOC | md_link_rows.sh | 188 | asserting | - | - | F14c |
-| MD-INSERT-TOC | md_link_rows.sh | 191 | manual | - | - | F14c |
-| MD-LINK-CHECK | md_link_rows.sh | 214 | asserting | - | - | F14c |
-| MD-LINK-CHECK | md_link_rows.sh | 217 | manual | - | LKB (proximity) | F14c |
-| MD-LINK-CONTROL | md_link_rows.sh | 121 | manual | - | REFUSED (proximity) | F16 |
-| MD-LINK-CONTROL | md_link_rows.sh | 135 | asserting | - | REFUSED (proximity) | F16 |
-| MD-LINK-FIXTURE | md_link_rows.sh | 76 | manual | - | - | F16 |
-| MD-LINK-FIXTURE | md_link_rows.sh | 78 | asserting | - | - | F16 |
-| MD-LINK-OPENS | md_link_rows.sh | 122 | manual | - | REFUSED (proximity) | F16 |
-| MD-LINK-OPENS | md_link_rows.sh | 143 | asserting | - | - | F16 |
-| MD-LINK-PICKER | md_link_rows.sh | 113 | manual | - | - | F16 |
-| MD-LINK-PICKER | md_link_rows.sh | 115 | asserting | - | REFUSED | F16 |
-| MD-LINK-UNSUPPORTED | md_link_rows.sh | 123 | manual | - | REFUSED (proximity) | F16 |
-| MD-LINK-UNSUPPORTED | md_link_rows.sh | 150 | asserting | - | - | F16 |
+| MD-INSERT-TOC | md_link_rows.sh | 190 | asserting | - | - | F14c |
+| MD-INSERT-TOC | md_link_rows.sh | 193 | manual | - | - | F14c |
+| MD-LINK-CHECK | md_link_rows.sh | 216 | asserting | - | - | F14c |
+| MD-LINK-CHECK | md_link_rows.sh | 219 | manual | - | LKB (proximity) | F14c |
+| MD-LINK-CONTROL | md_link_rows.sh | 123 | manual | - | REFUSED (proximity) | F16 |
+| MD-LINK-CONTROL | md_link_rows.sh | 137 | asserting | - | REFUSED (proximity) | F16 |
+| MD-LINK-FIXTURE | md_link_rows.sh | 77 | manual | - | - | F16 |
+| MD-LINK-FIXTURE | md_link_rows.sh | 79 | asserting | - | - | F16 |
+| MD-LINK-OPENS | md_link_rows.sh | 124 | manual | - | REFUSED (proximity) | F16 |
+| MD-LINK-OPENS | md_link_rows.sh | 145 | asserting | - | - | F16 |
+| MD-LINK-PICKER | md_link_rows.sh | 115 | manual | - | PICK_SINCE (proximity) | F16 |
+| MD-LINK-PICKER | md_link_rows.sh | 117 | asserting | - | REFUSED | F16 |
+| MD-LINK-UNSUPPORTED | md_link_rows.sh | 125 | manual | - | REFUSED (proximity) | F16 |
+| MD-LINK-UNSUPPORTED | md_link_rows.sh | 152 | asserting | - | - | F16 |
 | MD-LINKCHECK | md_linkcheck_rows.sh | 158 | manual | - | - | F16 |
 | MD-LINKCHECK | md_linkcheck_rows.sh | 163 | manual | - | - | F16 |
 | MD-LINKCHECK | md_linkcheck_rows.sh | 174 | manual | - | - | F16 |
@@ -1211,45 +1211,45 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-RENAME-CTL | md_rename_rows.sh | 193 | manual | - | - | F16 |
 | MD-RENAME-CTL | md_rename_rows.sh | 218 | manual | - | - | F16 |
 | MD-RENAME-CTL | md_rename_rows.sh | 220 | control | - | - | F16 |
-| MD-RENAME-HEADING | md_link_rows.sh | 203 | asserting | - | - | F14c |
-| MD-RENAME-HEADING | md_link_rows.sh | 206 | manual | - | - | F14c |
-| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 273 | asserting | - | - | F15 |
-| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 279 | asserting | - | - | F15 |
-| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 282 | manual | - | - | F15 |
-| MD-SNIPPET-EDITOR-TEXT | md_snippet_rows.sh | 234 | asserting | - | - | F15 |
-| MD-SNIPPET-EXT | md_snippet_rows.sh | 531 | asserting | - | - | F15 |
-| MD-SNIPPET-EXT | md_snippet_rows.sh | 533 | manual | - | - | F15 |
-| MD-SNIPPET-EXT | md_snippet_rows.sh | 535 | asserting | - | - | F15 |
-| MD-SNIPPET-FIXTURE | md_snippet_rows.sh | 168 | asserting | - | DEV | F15 |
-| MD-SNIPPET-KT | md_snippet_rows.sh | 250 | asserting | - | - | F15 |
-| MD-SNIPPET-KT | md_snippet_rows.sh | 258 | asserting | - | - | F15 |
-| MD-SNIPPET-KT | md_snippet_rows.sh | 261 | manual | - | - | F15 |
-| MD-SNIPPET-OPEN | md_snippet_rows.sh | 223 | asserting | - | - | F15 |
-| MD-SNIPPET-PACKS | md_snippet_rows.sh | 469 | asserting | - | - | F15 |
-| MD-SNIPPET-PACKS | md_snippet_rows.sh | 471 | manual | - | - | F15 |
-| MD-SNIPPET-PACKS | md_snippet_rows.sh | 473 | asserting | - | - | F15 |
-| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 546 | manual | - | - | F15 |
-| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 558 | asserting | - | - | F15 |
-| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 572 | manual | - | - | F15 |
-| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 574 | asserting | - | - | F15 |
+| MD-RENAME-HEADING | md_link_rows.sh | 205 | asserting | - | - | F14c |
+| MD-RENAME-HEADING | md_link_rows.sh | 208 | manual | - | - | F14c |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 275 | asserting | - | - | F15 |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 281 | asserting | - | - | F15 |
+| MD-SNIPPET-CONTROL | md_snippet_rows.sh | 284 | manual | - | - | F15 |
+| MD-SNIPPET-EDITOR-TEXT | md_snippet_rows.sh | 236 | asserting | - | - | F15 |
+| MD-SNIPPET-EXT | md_snippet_rows.sh | 533 | asserting | - | - | F15 |
+| MD-SNIPPET-EXT | md_snippet_rows.sh | 535 | manual | - | - | F15 |
+| MD-SNIPPET-EXT | md_snippet_rows.sh | 537 | asserting | - | - | F15 |
+| MD-SNIPPET-FIXTURE | md_snippet_rows.sh | 169 | asserting | - | DEV | F15 |
+| MD-SNIPPET-KT | md_snippet_rows.sh | 252 | asserting | - | - | F15 |
+| MD-SNIPPET-KT | md_snippet_rows.sh | 260 | asserting | - | - | F15 |
+| MD-SNIPPET-KT | md_snippet_rows.sh | 263 | manual | - | - | F15 |
+| MD-SNIPPET-OPEN | md_snippet_rows.sh | 225 | asserting | - | - | F15 |
+| MD-SNIPPET-PACKS | md_snippet_rows.sh | 471 | asserting | - | - | F15 |
+| MD-SNIPPET-PACKS | md_snippet_rows.sh | 473 | manual | - | - | F15 |
+| MD-SNIPPET-PACKS | md_snippet_rows.sh | 475 | asserting | - | - | F15 |
+| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 548 | manual | - | - | F15 |
+| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 560 | asserting | - | - | F15 |
+| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 574 | manual | - | - | F15 |
 | MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 576 | asserting | - | - | F15 |
-| MD-SNIPPET-PICKER | md_snippet_rows.sh | 195 | asserting | - | REFUSED | F15 |
-| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 295 | asserting | - | - | F15 |
-| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 302 | asserting | - | - | F15 |
-| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 305 | manual | - | - | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 351 | manual | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 356 | asserting | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 367 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 369 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 378 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 383 | control | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 394 | control | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 396 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 323 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 334 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 336 | asserting | - | PY_ITEMS | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 338 | asserting | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 342 | manual | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 578 | asserting | - | - | F15 |
+| MD-SNIPPET-PICKER | md_snippet_rows.sh | 197 | asserting | - | REFUSED | F15 |
+| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 297 | asserting | - | - | F15 |
+| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 304 | asserting | - | - | F15 |
+| MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 307 | manual | - | - | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 353 | manual | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 358 | asserting | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 369 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 371 | manual | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 380 | manual | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 385 | control | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 396 | control | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 398 | manual | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 325 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 336 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 338 | asserting | - | PY_ITEMS | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 340 | asserting | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 344 | manual | - | PY_ITEMS (proximity) | F15 |
 | MD-TASK-BOX | md_task_rows.sh | 183 | manual | - | - | F16 |
 | MD-TASK-BOX | md_task_rows.sh | 185 | asserting | - | - | F16 |
 | MD-TASK-EDITOR-TEXT | md_task_rows.sh | 143 | asserting | - | - | F16 |
@@ -1920,7 +1920,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SH-1-ssh | split_rows.sh | 438 | asserting | - | - | F06 |
 | SH-2 | split_rows.sh | 435 | asserting | - | - | F06 |
 | SHIM | split_rows.sh | 428 | asserting | - | - | F06 |
-| SNIPPET-YAML-TOML-JSON | md_snippet_rows.sh | 609 | asserting | - | - | F14d |
+| SNIPPET-YAML-TOML-JSON | md_snippet_rows.sh | 611 | asserting | - | - | F14d |
 | SP1 | split_rows.sh | 173 | asserting | - | - | R06 |
 | SP10 | split_rows.sh | 335 | manual | - | - | R06 |
 | SP11 | split_rows.sh | 209 | asserting | - | - | R06 |
