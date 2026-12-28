@@ -459,6 +459,26 @@ CHECKS = [
     # recorded in swallowed_read_baseline.txt with the date and the reason, a NEW one reds here named rather than
     # counted, and the baseline may only shrink.
     ('a dropped read reaching a verdict', [PY, 'tools/qa/swallowed_read_check.py', '--check'], {}),
+    # THE SAME SHAPE, COUNTED BY A SECOND READER, ON THE NINE SITES IT WAS BUILT FROM. read_swallow_check.py was
+    # written 2026-12-28 for the F14-RENAME-CROSS family, where nine reads of lsp_rename_cross_rows.sh took a dropped
+    # status and decided a rename cell - the cell passed on a number the row never measured. All nine are fixed
+    # (d677fc14, 70981e97, 6b69dcaf), and read_swallow_baseline.txt is EMPTY, which is a different shape from the
+    # baselines beside it: it records what was PAID, not what is tolerated, so a line appearing in it again is a
+    # regression rather than a budget. The entry is scoped with --only to the file that baseline was built for, because
+    # that is what the ratchet can say something true about: run over the whole suite it reports 69 sites today, a wider
+    # population than swallowed_read_check.py's 7 and not this baseline's subject. Widening this entry means paying those
+    # 69 first, one at a time, the same as any other read.
+    ('a read whose exit is swallowed, in the rename rows it was built from',
+     [PY, 'tools/qa/read_swallow_check.py', '--only', 'lsp_rename_cross_rows.sh'], {}),
+    # FIFTEEN STALE GATE ENTRIES, AND NOTHING ON A PUSH SAID SO. entry_fields_check compares the script_sha256 each
+    # entry records against the script on the tree. Its bare mode - the one that compares - ran in exactly one place,
+    # .github/workflows/qa-full-gate.yml, and that workflow is workflow_dispatch only, so it ran when a person started
+    # the full gate by hand and at no other time. Fifteen entries accumulated across 5 to 49 commits per script.
+    # THE BARE MODE IS A RATCHET AND NOT A FAILING CHECK: the baseline file is the ceiling, fifteen today and only
+    # going down, so a push prints "15 entry(ies) stale (baseline 15)" and passes, and a sixteenth fails it. Paying one
+    # down is re-certifying it on a device round and dropping its line in the same commit; re-recording stays in the
+    # full gate's post job, because re-recording on every push rewrites a generated document on every push.
+    ('entry fields stale', [PY, 'tools/qa/entry_fields_check.py'], {}),
     ('rule mutation self-test', [PY, 'tools/qa/rule_mutation.py', '--self-test'], {}),
     ('step declarations', [PY, 'tools/qa/step_map.py', '--check'], {}),
     # THE READER THAT DECIDES TERM-EXPLICIT WAS INLINE IN A ROW SCRIPT, so its only test was a device run - and it read an
