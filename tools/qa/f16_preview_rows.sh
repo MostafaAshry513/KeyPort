@@ -222,7 +222,19 @@ open_md() { # $1 = file name as a regex, $2 = text that must appear in the edito
       if grep -q "text=\"$1\"" "$OUT/tree.xml"; then
         tapt_effect tree "^$1\$" || { OPEN_MD_WHY="$TAP_EFFECT_WHY"; return 1; }
       else
+        # THE FILE'S ROW HAS TO EXIST BEFORE IT CAN BE TAPPED. On 28 Dec 2026 the tree dump carried kpproj and none of its
+        # files (the folder was collapsed), so this branch tapped ^kpproj$ and stopped - a tap on the folder cannot open the
+        # file, the screen never changed, and the row blamed the product. The folder tap is now followed by a fresh dump and,
+        # when the file's row has appeared, a tap on it; only when it still is not there does the loop go round again.
         tapt_effect tree '^kpproj$' || { OPEN_MD_WHY="$TAP_EFFECT_WHY"; return 1; }
+        sleep 1
+        dump tree-open >/dev/null 2>&1
+        if grep -q "text=\"$1\"" "$OUT/tree-open.xml"; then
+          tapt_effect tree-open "^$1\$" || { OPEN_MD_WHY="$TAP_EFFECT_WHY"; return 1; }
+        else
+          OPEN_MD_WHY="the tree did not list $1 after the folder row was tapped (tree.xml and tree-open.xml)"
+          continue
+        fi
       fi
       for j in 1 2 3 4 5 6; do
         texts ed-open-$try-$k >/dev/null 2>&1
