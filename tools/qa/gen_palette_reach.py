@@ -76,7 +76,7 @@ def palette_entries(src):
     # The id is optional in the source (the entries with no command id yet carry none) and irrelevant to this
     # generator, which matches a label to a command by the lambda body - but the pattern has to accept it, or every
     # entry stops parsing and this tool reports that no command has a palette entry at all.
-    for m in re.finditer(r'Cmd\("([^"]*)"(?:,\s*id\s*=\s*"[^"]*")?(?:,\s*keys\s*=\s*"[^"]*")?\)\s*\{', src):
+    for m in re.finditer(r'Cmd\("([^"]*)"(?:,\s*"[^"]*")?(?:,\s*id\s*=\s*"[^"]*")?(?:,\s*keys\s*=\s*"[^"]*")?\)\s*\{', src):
         b = body_at(src, m.end() - 1)
         if b is None:
             sys.exit("gen_palette_reach: the body for the palette entry %r does not close" % m.group(1))
