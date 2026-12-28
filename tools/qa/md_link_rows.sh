@@ -14,6 +14,7 @@
 #
 #   No binary fixture: the markdown is two links and nothing else.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
 . "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_finish_grant(): the grant's last steps, with the read-back
 . "$(dirname "$0")/lib/logcount.inc.sh"   # dev_bytes(): a device byte count that can say it was not taken
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
@@ -168,7 +169,8 @@ printf '# Title\n\n## First Heading\n\n[jump to first](#first-heading)\n\n[ok](h
 adb push "$OUT/mdrows.md" /sdcard/Documents/kpproj/mdrows.md >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/mdrows.md >/dev/null 2>&1; sleep 2
 want_open
-tapt tree '^mdrows\.md$' >/dev/null 2>&1 || tapt tree 'mdrows'; sleep 3
+# 2 IS "NOTHING WAS PRESSED" AND 1 IS "THE PRESS DID NOTHING": only the first one is the looser pattern's business.
+  tapt_effect tree '^mdrows\.md$' >/dev/null 2>&1; [ $? = 2 ] && tapt_effect tree 'mdrows' >/dev/null 2>&1; sleep 3
 
 # MD-COPY-HTML: palette command on the open markdown document logs the exported document size.
 mdmark
@@ -224,7 +226,7 @@ printf '# Export\n\nJust text and [a site](https://example.com/).\n' > "$OUT/mde
 adb push "$OUT/mdexport.md" /sdcard/Documents/kpproj/mdexport.md >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/mdexport.md >/dev/null 2>&1; sleep 2
 adb shell rm -f /sdcard/Documents/kpproj/mdexport.html
-tapt tree '^mdexport\.md$' >/dev/null 2>&1 || tapt tree 'mdexport'; sleep 3
+tapt_effect tree '^mdexport\.md$' >/dev/null 2>&1; [ $? = 2 ] && tapt_effect tree 'mdexport' >/dev/null 2>&1; sleep 3
 mdmark
 if mdpal mdh5 'Markdown: Export HTML...'; then
   sleep 3; EL=$(mdtail | grep -o "mdhtml.saved to=beside name='[^']*'" | tail -1)

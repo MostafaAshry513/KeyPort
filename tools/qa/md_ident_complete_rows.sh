@@ -17,6 +17,7 @@
 #   column 16" proves nothing: a build with a hardcoded list, or a popup that commits the typed word itself, could
 #   satisfy the positive and mean nothing. The control requires the committed line NOT to be the full name.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
 . "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 . "$(dirname "$0")/lib/logcount.inc.sh"   # dev_bytes(): a device byte count that can say it was not taken
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
@@ -88,8 +89,12 @@ for try in 1 2 3; do
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
 want_open
-tapt tree '^kpproj$' >/dev/null 2>&1; sleep 1
-tapt tree '^probe\.kt$' || tapt tree 'probe'; sleep 3
+# THE TAP THAT OPENS THE FOLDER HAS TO CHANGE THE SCREEN. tapt_effect taps and then reads the screen again; a picker
+  # that stayed put is a folder that never opened, and the row below it would judge an editor that was never reached.
+  tapt_effect tree '^kpproj$' >/dev/null 2>&1 || true; sleep 1
+# THE FALLBACK IS FOR A NODE THAT WAS NOT THERE, NOT FOR A SCREEN THAT DID NOT CHANGE: 2 is "nothing was pressed", 1 is
+  # "the press did nothing", and only the first one is the looser pattern's business.
+  tapt_effect tree '^probe\.kt$'; [ $? = 2 ] && tapt_effect tree 'probe'; sleep 3
 
 # WHICH PATH THE FILE TOOK. The app logs every grammar resolution; "tm: source.kotlin -> resolved" is the TextMate
 # language, which is the one that owns the completer this row is measuring. "not found" or a missing line would mean

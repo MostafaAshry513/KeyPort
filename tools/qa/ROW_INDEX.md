@@ -1020,11 +1020,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | HF4 | maestro/run_maestro.sh | 241 | asserting | - | - | F06 |
 | HF5 | qa_touch.sh | 911 | manual | - | LB (proximity) | F06 |
 | HF6 | qa_touch.sh | 913 | asserting | - | LB (proximity) | F08 |
-| IDENT-COMPLETE-CONTROL | md_ident_complete_rows.sh | 119 | asserting | - | - | F15 |
-| IDENT-COMPLETE-NAME | md_ident_complete_rows.sh | 108 | asserting | - | - | F15 |
-| IDENT-FIXTURE | md_ident_complete_rows.sh | 81 | manual | - | - | F15 |
-| IDENT-FIXTURE | md_ident_complete_rows.sh | 83 | asserting | - | - | F15 |
-| IDENT-PATH | md_ident_complete_rows.sh | 98 | asserting | - | - | F15 |
+| IDENT-COMPLETE-CONTROL | md_ident_complete_rows.sh | 124 | asserting | - | - | F15 |
+| IDENT-COMPLETE-NAME | md_ident_complete_rows.sh | 113 | asserting | - | - | F15 |
+| IDENT-FIXTURE | md_ident_complete_rows.sh | 82 | manual | - | - | F15 |
+| IDENT-FIXTURE | md_ident_complete_rows.sh | 84 | asserting | - | - | F15 |
+| IDENT-PATH | md_ident_complete_rows.sh | 103 | asserting | - | - | F15 |
 | IDENTITY | preview_scale.sh | 183 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 86 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 90 | asserting | - | - | - |
@@ -1165,12 +1165,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MB3-CLOSE | qa_touch.sh | 955 | asserting | - | - | F06 |
 | MB3-OPEN | qa_touch.sh | 950 | asserting | - | - | F06 |
 | MC-SCROLL | fold_mc_rows.sh | 279 | asserting | - | - | - |
-| MD-COPY-HTML | md_link_rows.sh | 177 | asserting | - | - | F14c |
-| MD-COPY-HTML | md_link_rows.sh | 180 | manual | - | - | F14c |
-| MD-EXPORT-HTML | md_link_rows.sh | 232 | asserting | - | LKB (proximity) | F14c |
-| MD-EXPORT-HTML | md_link_rows.sh | 235 | manual | - | LKB (proximity) | F14c |
-| MD-EXPORT-HTML-ASK | md_link_rows.sh | 247 | asserting | - | - | F14c |
-| MD-EXPORT-HTML-ASK | md_link_rows.sh | 251 | manual | - | - | F14c |
+| MD-COPY-HTML | md_link_rows.sh | 179 | asserting | - | - | F14c |
+| MD-COPY-HTML | md_link_rows.sh | 182 | manual | - | - | F14c |
+| MD-EXPORT-HTML | md_link_rows.sh | 234 | asserting | - | LKB (proximity) | F14c |
+| MD-EXPORT-HTML | md_link_rows.sh | 237 | manual | - | LKB (proximity) | F14c |
+| MD-EXPORT-HTML-ASK | md_link_rows.sh | 249 | asserting | - | - | F14c |
+| MD-EXPORT-HTML-ASK | md_link_rows.sh | 253 | manual | - | - | F14c |
 | MD-IMG-CONTROL | md_image_rows.sh | 221 | asserting | - | - | F16 |
 | MD-IMG-DRAWN | md_image_rows.sh | 225 | asserting | - | - | F16 |
 | MD-IMG-EDITOR-TEXT | md_image_rows.sh | 239 | asserting | - | - | F16 |
@@ -1180,20 +1180,20 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-IMG-PERCENT | md_image_rows.sh | 246 | manual | - | - | F16 |
 | MD-IMG-PERCENT | md_image_rows.sh | 248 | manual | - | - | F16 |
 | MD-IMG-PERCENT | md_image_rows.sh | 270 | asserting | - | - | F16 |
-| MD-INSERT-TOC | md_link_rows.sh | 190 | asserting | - | - | F14c |
-| MD-INSERT-TOC | md_link_rows.sh | 193 | manual | - | - | F14c |
-| MD-LINK-CHECK | md_link_rows.sh | 216 | asserting | - | - | F14c |
-| MD-LINK-CHECK | md_link_rows.sh | 219 | manual | - | LKB (proximity) | F14c |
-| MD-LINK-CONTROL | md_link_rows.sh | 123 | manual | - | REFUSED (proximity) | F16 |
-| MD-LINK-CONTROL | md_link_rows.sh | 137 | asserting | - | REFUSED (proximity) | F16 |
-| MD-LINK-FIXTURE | md_link_rows.sh | 77 | manual | - | - | F16 |
-| MD-LINK-FIXTURE | md_link_rows.sh | 79 | asserting | - | - | F16 |
-| MD-LINK-OPENS | md_link_rows.sh | 124 | manual | - | REFUSED (proximity) | F16 |
-| MD-LINK-OPENS | md_link_rows.sh | 145 | asserting | - | - | F16 |
-| MD-LINK-PICKER | md_link_rows.sh | 115 | manual | - | PICK_SINCE (proximity) | F16 |
-| MD-LINK-PICKER | md_link_rows.sh | 117 | asserting | - | REFUSED | F16 |
-| MD-LINK-UNSUPPORTED | md_link_rows.sh | 125 | manual | - | REFUSED (proximity) | F16 |
-| MD-LINK-UNSUPPORTED | md_link_rows.sh | 152 | asserting | - | - | F16 |
+| MD-INSERT-TOC | md_link_rows.sh | 192 | asserting | - | - | F14c |
+| MD-INSERT-TOC | md_link_rows.sh | 195 | manual | - | - | F14c |
+| MD-LINK-CHECK | md_link_rows.sh | 218 | asserting | - | - | F14c |
+| MD-LINK-CHECK | md_link_rows.sh | 221 | manual | - | LKB (proximity) | F14c |
+| MD-LINK-CONTROL | md_link_rows.sh | 124 | manual | - | REFUSED (proximity) | F16 |
+| MD-LINK-CONTROL | md_link_rows.sh | 138 | asserting | - | REFUSED (proximity) | F16 |
+| MD-LINK-FIXTURE | md_link_rows.sh | 78 | manual | - | - | F16 |
+| MD-LINK-FIXTURE | md_link_rows.sh | 80 | asserting | - | - | F16 |
+| MD-LINK-OPENS | md_link_rows.sh | 125 | manual | - | REFUSED (proximity) | F16 |
+| MD-LINK-OPENS | md_link_rows.sh | 146 | asserting | - | - | F16 |
+| MD-LINK-PICKER | md_link_rows.sh | 116 | manual | - | PICK_SINCE (proximity) | F16 |
+| MD-LINK-PICKER | md_link_rows.sh | 118 | asserting | - | REFUSED | F16 |
+| MD-LINK-UNSUPPORTED | md_link_rows.sh | 126 | manual | - | REFUSED (proximity) | F16 |
+| MD-LINK-UNSUPPORTED | md_link_rows.sh | 153 | asserting | - | - | F16 |
 | MD-LINKCHECK | md_linkcheck_rows.sh | 158 | manual | - | - | F16 |
 | MD-LINKCHECK | md_linkcheck_rows.sh | 163 | manual | - | - | F16 |
 | MD-LINKCHECK | md_linkcheck_rows.sh | 174 | manual | - | - | F16 |
@@ -1211,8 +1211,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-RENAME-CTL | md_rename_rows.sh | 193 | manual | - | - | F16 |
 | MD-RENAME-CTL | md_rename_rows.sh | 218 | manual | - | - | F16 |
 | MD-RENAME-CTL | md_rename_rows.sh | 220 | control | - | - | F16 |
-| MD-RENAME-HEADING | md_link_rows.sh | 205 | asserting | - | - | F14c |
-| MD-RENAME-HEADING | md_link_rows.sh | 208 | manual | - | - | F14c |
+| MD-RENAME-HEADING | md_link_rows.sh | 207 | asserting | - | - | F14c |
+| MD-RENAME-HEADING | md_link_rows.sh | 210 | manual | - | - | F14c |
 | MD-SNIPPET-CONTROL | md_snippet_rows.sh | 275 | asserting | - | - | F15 |
 | MD-SNIPPET-CONTROL | md_snippet_rows.sh | 281 | asserting | - | - | F15 |
 | MD-SNIPPET-CONTROL | md_snippet_rows.sh | 284 | manual | - | - | F15 |
