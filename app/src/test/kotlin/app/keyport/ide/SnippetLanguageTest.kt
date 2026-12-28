@@ -29,6 +29,15 @@ class SnippetLanguageTest {
 
     @Test fun rubyIsRuby() = assertEquals("ruby", Snippets.languageForFile("lib/notes.rb"))
 
+    // THE CLASS, NOT ONE EXAMPLE. An extension that spells a language is still an extension nothing maps: the
+    // pass-through answered a pack for every one of these, and a file named notes.python was never coloured by the
+    // editor, so the popup was the only thing working in it. Named here so that restoring the pass-through reds on the
+    // class rather than on .lua alone, which reads like a single quirk.
+    @Test fun anExtensionThatSpellsALanguageIsStillNotALanguage() {
+        for (ext in listOf("python", "ruby", "typescript", "kotlin", "javascript", "rust", "shell"))
+            assertEquals("notes.$ext has no grammar, so it has no pack", "", Snippets.languageForFile("notes.$ext"))
+    }
+
     @Test fun theCanonicalTableOwnsItsAliases() {
         assertEquals("python", Snippets.canonicalLanguage("pyw"))
         assertEquals("python", Snippets.canonicalLanguage(".py"))
