@@ -839,6 +839,31 @@
 				"background": "#bfbdb6",
 				"foreground": "#acb6bf8c"
 			}
+		},
+		{
+			"name": "Markdown Headings",
+			"scope": "heading.1.markdown, heading.2.markdown, heading.3.markdown, heading.4.markdown, heading.5.markdown, heading.6.markdown",
+			"settings": {"fontStyle": "bold", "foreground": "#aad94c"}
+		},
+		{
+			"name": "Markdown Inline Code",
+			"scope": "markup.inline.raw.string.markdown",
+			"settings": {"foreground": "#f29668"}
+		},
+		{
+			"name": "Markdown Fenced Code",
+			"scope": "markup.fenced_code.block.markdown, fenced_code.block.language",
+			"settings": {"foreground": "#acb6bf8c"}
+		},
+		{
+			"name": "Markdown Lists",
+			"scope": "markup.list.numbered.markdown, markup.list.unnumbered.markdown",
+			"settings": {"foreground": "#ffb454"}
+		},
+		{
+			"name": "Markdown Strikethrough",
+			"scope": "markup.strikethrough.markdown",
+			"settings": {"foreground": "#e6b673", "fontStyle": "strikethrough"}
 		}
 	],
 	"semanticHighlighting": true,
