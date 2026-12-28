@@ -143,7 +143,14 @@ ck "the unrelated table's cell was not read as an id" 1 "$(named NOTAROW)"
 # layout - and labels it (proximity) when the row's own body does not read that name. A label nothing tests is the
 # mechanism grading itself, so each answer here is asserted on a fixture whose answer is known.
 idx() { # dir -> 0 when an index was written; the cell for an id is printed by cell()
-  python3 "$TOOL" --doc "$1/doc.md" --scripts "$1" --emit-index "$OUT/idx.md" > "$OUT/idx.txt" 2>&1; echo $?
+  # THE FIXTURE MOVES WITH THE CONTRACT, WHICH IT DID NOT IN 63b48b68. That commit made the tool refuse to write anywhere
+  # but <scripts>/ROW_INDEX.md, because a derived file in the wrong path looks like the answer. This fixture was still
+  # asking for $OUT/idx.md, so the write was refused (rc=2) and every guard-cell case below read an index that was never
+  # written - the refusal, read as an empty answer. It writes where the tool writes now and keeps its own copy for cell().
+  python3 "$TOOL" --doc "$1/doc.md" --scripts "$1" --emit-index "$1/ROW_INDEX.md" > "$OUT/idx.txt" 2>&1
+  rc=$?
+  [ "$rc" = 0 ] && cp "$1/ROW_INDEX.md" "$OUT/idx.md" 2>/dev/null
+  echo $rc
 }
 cell() { # id -> that row's Guard cell from the index just written, empty when the row is not in it
   # BY FIELD, NOT BY EVERYTHING AFTER THE FIFTH BAR. The sed that stood here took the rest of the line after the fifth
