@@ -434,11 +434,43 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
 
     private fun previewKey(d: Doc): String = d.uri?.toString() ?: d.name
 
+    /**
+     * THE EDITOR UNDER THE PANE IS NOT READ ALOUD.
+     *
+     * The pane is drawn OVER the editor, not instead of it, so the editor stays attached - and an attached View
+     * publishes its text to the accessibility tree whether or not anything covers it. Measured on 6fe4fbfb: with the
+     * pane open the dump carried the CodeEditor node's whole raw document beside the pane's own nodes, so a screen
+     * reader read the covered file from the top while the preview was the thing on screen.
+     *
+     * NOT A GLOBAL SETTING, AND NOT PERMANENT. The editor is hidden exactly while the pane is up and put back the
+     * moment it closes: tools/qa/ux2_rows.sh finds the editor by its own content-desc to measure its bounds, so a node
+     * left hidden would take every later row about the editor with it - a worse fault than the one being fixed. The
+     * restore is the half that gets forgotten, so both halves are this one field and this one call, and the pane has
+     * exactly two transitions to hang them on.
+     */
+    private var paneCoversEditor = false
+
+    private fun editorA11yMode(): Int =
+        if (paneCoversEditor) android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        else android.view.View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+
+    /** Applied to an editor when it is created as well, so a pane that is already open covers the new view too. */
+    private fun applyPaneCoversEditor(ed: CodeEditor) {
+        ed.importantForAccessibility = editorA11yMode()
+    }
+
+    private fun setPaneCoversEditor(covered: Boolean) {
+        paneCoversEditor = covered
+        for (ed in listOfNotNull(ed1, ed2)) applyPaneCoversEditor(ed)
+    }
+
     /** closes the pane, keeping the place it was left at for that document */
     private fun closePreview() {
         previewDoc?.let { previewTop[previewKey(it)] = previewCtl.top() }
         preview = null
         previewLoader.cancel()
+        // THE RESTORE IS HERE AND NOWHERE ELSE, because this is the only place the pane closes.
+        setPaneCoversEditor(false)
     }
     private var remoteTree by mutableStateOf<RemoteTree?>(null)
     private var showRemoteTree by mutableStateOf(false)
@@ -2452,13 +2484,19 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             modifier = modifier.border(1.dp, if (focused && focus != Focus.TERMINAL && (splitActive() || termOpen)) Color(0xFF3574F0) else Color.Transparent),
             factory = { ctx ->
                 KpEditor(ctx).also { ed ->
-        // The editor View's own label: what TalkBack reads when the caret lands in the buffer, and the
+        // The editor View's own label: what TalkBack announces when the caret lands in the buffer, and the
         // node tools/qa/ux2_rows.sh measures the editor bounds by. Set on the View, not the Compose
         // wrapper, because Sora's CodeEditor is a View subclass and the dump carries the View's own
-        // attributes. The label is the whole contentDescription, so TalkBack announces "Code editor"
-        // rather than reading the buffer. That is a choice, not an omission: reading a whole file aloud
-        // is unusable. It is recorded here so a later accessibility pass does not remove the label as
-        // missing behaviour and break the row that measures it.
+        // attributes.
+        //
+        // THE LABEL DOES NOT STOP THE BUFFER BEING READ, and this comment used to say it did. Sora's
+        // CodeEditor.createAccessibilityNodeInfo sets the node's TEXT to getText().toStringBuilder() - the whole
+        // document, not the visible part - with setEditable(true) and setMultiLine(true). A contentDescription is a
+        // label beside that text, not a replacement for it: any service that reads getText() gets the file, and a
+        // dump carries it. Measured on 6fe4fbfb: with the preview open the dump held the raw document on this node
+        // beside the pane's own nodes. What keeps the covered file out of a screen reader is the pane hiding this
+        // node (applyPaneCoversEditor), not this line. Do not remove the label for that reason either: ux2_rows.sh
+        // finds the editor by it.
         ed.contentDescription = "Code editor"
         ed.primaryPane = primary
         ed.onTouched = { if (focus == Focus.TERMINAL || focus == Focus.TREE || focus == Focus.PANEL) focus = Focus.EDITOR }
@@ -2569,6 +2607,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             }
         }
                     if (primary) ed1 = ed else ed2 = ed
+                    // A PANE ALREADY OPEN WHEN THIS VIEW WAS CREATED covers it too: a split change or a tab switch
+                    // makes a new editor, and one that started exposed would put the buffer back in the tree under
+                    // the pane - the exact defect this is here to remove, reappearing on a state the first two calls
+                    // never see.
+                    applyPaneCoversEditor(ed)
                 }
             },
             update = { ed ->
@@ -6928,6 +6971,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun showPreview() {
         val d = docs.getOrNull(active) ?: return
         if (d.scope != "text.html.markdown") { toast("Preview works for .md files"); return }
+        // FROM HERE THE PANE COVERS THE EDITOR, so the editor leaves the accessibility tree until closePreview.
+        setPaneCoversEditor(true)
         // Returns what to draw now (the old pane, or the top of the document on a first preview) and
         // calls back with the parsed model; a result superseded by a newer preview is dropped.
         // the document a relative image target resolves against; the loader keeps it for the worker thread
