@@ -554,13 +554,34 @@ def main(argv):
     # every one of them has to have a row in the index, or the index is older than the matrix.
     idx = known_ids()
     raw = set()
+    # THE TOKEN IS THE WHOLE ID, LOWERCASE SEGMENTS INCLUDED. ID_RE starts at a word boundary and its first segment is
+    # upper-case only, so `R16a-QUICKOPEN-1S` was read as `QUICKOPEN-1S` - the `a` ends the first segment and the match
+    # restarts after the hyphen. Sixteen ids looked like drift against the index when the matrix had been naming them
+    # correctly all along, and the reader was the thing that was wrong.
+    RAW_ID = re.compile(r'(?<![A-Za-z0-9_-])([A-Z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+)(?![A-Za-z0-9_-])')
     for _s, _n, checks in rows:
-        raw.update(ID_RE.findall(checks))
-    no_row = sorted(i for i in raw if i not in idx) if idx else []
+        raw.update(RAW_ID.findall(checks))
+    # THE EXCLUSIONS ARE A FILE, NOT A TOLERANCE. Everything taken out of this count is named in step_map_notation.txt
+    # with the reason it is not a row, so a reader can argue with the rule instead of with a number.
+    NOTATION = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'step_map_notation.txt')
+    notation = {}
+    if os.path.exists(NOTATION):
+        for line in open(NOTATION, encoding='utf-8'):
+            line = line.rstrip('\n')
+            if not line.strip() or line.lstrip().startswith('#'):
+                continue
+            if ' :: ' in line:
+                tok, why = line.split(' :: ', 1)
+                notation[tok.strip()] = why.strip()
+    no_row_all = sorted(i for i in raw if i not in idx) if idx else []
+    no_row = [i for i in no_row_all if i not in notation]
+    noted = [i for i in no_row_all if i in notation]
     print('step map: %d step row(s), %d id(s) claimed, %d with no row in the index, %d criterion-level conflict(s), '
           '%d ambiguous list id(s)' % (len(rows), len(claims), len(no_row), len(conflicts), len(ambiguous)))
     for i in no_row:                      # BY NAME, ALL OF THEM: a count nobody can act on is not a measurement
         print('  NO ROW   %-28s a feature row claims it and ROW_INDEX.md has no row with that id' % i)
+    print('  (%d of the %d tokens are notation named in step_map_notation.txt: %s)'
+          % (len(noted), len(no_row_all), ', '.join(noted) if noted else 'none'))
     # THE DEBT IS NAMED, NOT HIDDEN AND NOT MADE THE GATE'S PROBLEM ON THE DAY IT IS FOUND. 22 tokens in the matrix have
     # no row in the index on 2026-12-28: some are notation (L1-L9, GT5-GT7), some are prefixes (SH-1), and some look like
     # real drift (QUICKOPEN-1S against R16a-QUICKOPEN-1S). Telling them apart is a reading, not a rule, so the count is
