@@ -30,5 +30,10 @@
 # nothing was wrong except the record. Measured 2888 on a947d0bb and on its parent 9f437fc6, so the drop is older than
 # the last landing and no single patch can be handed it. The rule still stands and this commit is the exception it
 # describes: the next site that goes must lower this line in the commit that removes it.
-ceiling=2888
+# 2886, LOWERED BY THE TWO LIB CONVERSIONS. lib/panel.inc.sh's panel_state3 read the device itself in a branch and
+# lib/welcome.sh's welcome_marker read it on every call; both now call dump_to(), which owns the one raw dump, so the bare
+# sites they held go with them. The two that remain in welcome.sh are the SABOTAGE branch, which exists to be the old
+# unguarded read so its fixture can prove the refusal reds - they are sites, and they are counted, and they are the reason
+# this number is 2886 rather than 2884.
+ceiling=2886
 measurement=3 (population: every *.sh under tools/qa, 207 scripts, 107 holding a site - the count is measured on the tree it guards, and install_stop_selftest.sh is the one script the install patch adds; predicate: adb in command position - start of line, ; & | ( { backtick, after time/then/do - with a space after it; $ADB and ${ADB} are not sites; quoted $ADB is a separate finding and is 0)
