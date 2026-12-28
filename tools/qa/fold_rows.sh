@@ -50,7 +50,11 @@ alive() { adb shell pidof $PKG >/dev/null; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 logwait() { local n=$(( ${2:-40} * 3 )); for i in $(seq 1 $n); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 0.3; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  # THE READ IS THE LIBRARY'S, SO A NULL-ROOT DUMP IS RETRIED (main's code-only backlog, item 2). A bare
+  # `uiautomator dump` + `exec-out cat` leaves yesterday's file in place when the dump fails, and a row then reads a screen
+  # that is not on the device. dump() deletes the device file before every attempt, retries DUMP_ATTEMPTS times and names the
+  # failure instead of returning an old image.
+  dump "$1" >/dev/null 2>&1 || return 1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])

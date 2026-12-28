@@ -82,26 +82,26 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - F12-REMOTE-TYPE: run_f01_f22.sh:1679
 - F13-GIT-LIST: run_f01_f22.sh:1688
 - F8: NO DECLARATION
-- FOLD0: fold_rows.sh:240
-- FOLD1: fold_rows.sh:247
-- FOLD10: fold_rows.sh:301
-- FOLD11: fold_rows.sh:306
-- FOLD12-CARET: fold_rows.sh:341
-- FOLD12-DOWN: fold_rows.sh:335
-- FOLD12-FOLD: fold_rows.sh:330
-- FOLD12-MARKER: fold_rows.sh:337
-- FOLD12-UNFOLD: fold_rows.sh:332
-- FOLD13: fold_rows.sh:347
-- FOLD14: fold_rows.sh:353
-- FOLD2: fold_rows.sh:252
-- FOLD3-REPLACE: fold_rows.sh:259
-- FOLD3-TYPE: fold_rows.sh:257
-- FOLD4: fold_rows.sh:264
-- FOLD5: fold_rows.sh:271
-- FOLD6: fold_rows.sh:276
-- FOLD7: fold_rows.sh:281
-- FOLD8: fold_rows.sh:287
-- FOLD9: fold_rows.sh:292
+- FOLD0: fold_rows.sh:244
+- FOLD1: fold_rows.sh:251
+- FOLD10: fold_rows.sh:305
+- FOLD11: fold_rows.sh:310
+- FOLD12-CARET: fold_rows.sh:345
+- FOLD12-DOWN: fold_rows.sh:339
+- FOLD12-FOLD: fold_rows.sh:334
+- FOLD12-MARKER: fold_rows.sh:341
+- FOLD12-UNFOLD: fold_rows.sh:336
+- FOLD13: fold_rows.sh:351
+- FOLD14: fold_rows.sh:357
+- FOLD2: fold_rows.sh:256
+- FOLD3-REPLACE: fold_rows.sh:263
+- FOLD3-TYPE: fold_rows.sh:261
+- FOLD4: fold_rows.sh:268
+- FOLD5: fold_rows.sh:275
+- FOLD6: fold_rows.sh:280
+- FOLD7: fold_rows.sh:285
+- FOLD8: fold_rows.sh:291
+- FOLD9: fold_rows.sh:296
 - GT1: qa_touch.sh:805, qa_touch.sh:807, qa_touch.sh:809, qa_touch.sh:811
 - GT3: qa_touch.sh:843
 - GT4: qa_touch.sh:848, qa_touch.sh:850
