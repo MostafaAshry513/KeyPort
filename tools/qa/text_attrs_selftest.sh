@@ -16,6 +16,14 @@ set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 2
 . tools/qa/lib/text_attrs.inc.sh
 
+# THE ROW WRITER IS NOT UNDER TEST HERE, AND THE STUB SAYS SO. text_attrs.inc.sh writes a row through res/resn, which
+# belong to the driver; this file reads a dump and never writes one, so it defined neither and helper_defs_check read
+# two calls with nothing in the file behind them. The stub refuses rather than returning zero: a case that ever does
+# reach the writer path gets "this file does not exercise the writer" instead of a row written by a function that
+# does nothing.
+res()  { echo "text_attrs_selftest: reached the row writer (res), which this file does not exercise" >&2; return 2; }
+resn() { echo "text_attrs_selftest: reached the row writer (resn), which this file does not exercise" >&2; return 2; }
+
 fails=0
 case_() { # name expected actual
   if [ "$2" = "$3" ]; then printf '  PASS  %s\n' "$1"

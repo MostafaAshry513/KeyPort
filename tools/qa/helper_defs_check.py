@@ -311,10 +311,38 @@ def scan(scripts):
             sourced.add(os.path.normpath(os.path.join(os.path.dirname(f), ref)))
             sourced.add(os.path.normpath(ref))
     universe = helper_universe(all_files)
+    # AN INCLUDE'S OWN CALLS ARE JUDGED THROUGH THE DRIVERS THAT SOURCE IT. This used to `continue` past every *.inc.sh
+    # after the dead-include check, so the one file shape that holds the shared code was the one shape whose calls were
+    # never looked at: f19_pair.inc.sh called fixture_push() three times with no include for the library that defines it,
+    # and this check reported clean because the file it was in ends in .inc.sh. The dead-include sentence stays - an
+    # include nothing sources is still code nothing runs - and the calls are judged too, against the closure of every
+    # driver that sources the include: a name missing from at least one of those closures is the "command not found" this
+    # check exists for, and one entry per include keeps the list reviewable instead of one per driver.
+    drivers_of = {}
+    for d in all_files:
+        if INC.search(d):
+            continue
+        for ref in refs_of(open(d, errors='ignore').read()):
+            for cand in (os.path.normpath(os.path.join(os.path.dirname(d), ref)), os.path.normpath(ref)):
+                drivers_of.setdefault(cand, set()).add(d)
     for f in all_files:
         if INC.search(f):
             if os.path.normpath(f) not in sourced:
                 bad.append((f, 'dead-include', []))
+            text = open(f, errors='ignore').read()
+            borrowed_by = drivers_of.get(os.path.normpath(f), set())
+            # ONE ENTRY PER INCLUDE, NAMING EVERY CALL SOME SOURCING DRIVER CANNOT RESOLVE. The strict reading is the
+            # right one: a driver that sources this file and does not define the helper gets "command not found", and
+            # whether sixty other drivers supply it is a fact about those drivers. What the tree's own libs declare in
+            # their headers - screen.inc.sh names txt, ctrl and tapt - is a contract, and a contract one driver breaks is
+            # still broken in that driver; the entries this rule produced are classified in the baseline rather than
+            # argued away here.
+            unreachable = set()
+            for d in borrowed_by:
+                have_d = defs_of(d)
+                unreachable |= {c for c in calls_of(text) if c in universe and c not in have_d and is_helper_name(c)}
+            if unreachable:
+                bad.append((f, 'undefined', sorted(unreachable)))
             continue
         text = open(f, errors='ignore').read()
         del MISSING_INCLUDES[:]
@@ -351,13 +379,20 @@ def scan(scripts):
     return bad
 
 
+DEFAULT_BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'helper_defs_baseline.txt')
+
+
 def load_baseline(path):
     """Entries already in the tree when a rule was added: {('path', 'kind', 'names'): note}.
 
     A baseline is not a list of known reds nobody has to look at. Each entry carries the classification a reader can
     check - `real:` for a call that is genuinely undefined at runtime and has to be fixed, `static-reader-limit:` for
-    a script whose helpers arrive through a target this reader cannot follow - and main() reds on an entry that no
-    longer reproduces, so the file only ever shrinks.
+    a script whose helpers arrive through a target this reader cannot follow, `known-debt-tracked:` for a call that is
+    real and harmless today but that the tree means to remove, with the number and the tracking named in the note - and
+    main() reds on an entry that no longer reproduces, so the file only ever shrinks.
+
+    The default is the file beside this script, because a baseline nobody loads is a file that reads as a policy and
+    acts as nothing: the only caller, apply_patch.sh, runs this with --scripts alone.
     """
     out = {}
     if not path or not os.path.isfile(path):
@@ -525,8 +560,31 @@ def self_test():
     new, stale = apply_baseline(hits, cov)
     cases.append(('a baselined hit is not new and nothing is stale', ([], []), (new, stale)))
     new, stale = apply_baseline(hits, {(os.path.normpath(os.path.join(f, 'c.sh')), 'borrowed', 'gone'): 'real: fix'})
+    # AN INCLUDE IS JUDGED THROUGH ITS DRIVERS. A fragment that calls a helper no sourcing driver can resolve is the
+    # defect the hole hid; a fragment whose drivers do define it is the tree's own contract pattern and must stay quiet.
+    inc_f = fixture('incl', {'lib/x.inc.sh': 'use() {\n  nowhere_helper\n}\n',
+                             'a.sh': '. "$(dirname "$0")/lib/x.inc.sh"\n',
+                             'b.sh': '. "$(dirname "$0")/lib/x.inc.sh"\nnowhere_helper() { :; }\n'})
+    got_inc = scan(inc_f)
+    named = [g for g in got_inc if g[0].endswith('x.inc.sh') and g[1] == 'undefined']
+    cases.append(('an include whose call no sourcing driver resolves is named', True, named != []))
+    inc_ok = fixture('incl_ok', {'lib/y.inc.sh': 'use() {\n  supplied_helper\n}\n',
+                                 'c.sh': '. "$(dirname "$0")/lib/y.inc.sh"\nsupplied_helper() { :; }\n'})
+    cases.append(('and one every sourcing driver supplies is quiet', True,
+                  not [g for g in scan(inc_ok) if g[0].endswith('y.inc.sh') and g[1] == 'undefined']))
     cases.append(('a hit the baseline does not cover is new, and its own entry is stale',
                   (1, 1), (len(new), len(stale))))
+
+    # 13. THE BASELINE IS LOADED WITHOUT BEING ASKED FOR. The file existed for a day while the only caller ran this with
+    #     --scripts alone, so every entry in it was read by nobody and the gate reported all of them as new. A baseline
+    #     nobody loads is not a policy, it is a file. This case reads the default the way main() does and requires it to
+    #     resolve to the file beside this script and to carry entries.
+    default_baseline = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'helper_defs_baseline.txt')
+    loaded = load_baseline(default_baseline)
+    cases.append(('the default baseline is the file beside the script, and it loads', True,
+                  os.path.isfile(default_baseline) and len(loaded) > 0))
+    cases.append(('and the default argument is that path, not None',
+                  default_baseline, DEFAULT_BASELINE))
 
     bad = 0
     for name, want, got in cases:
@@ -563,7 +621,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--scripts', default='tools/qa')
     ap.add_argument('--self-test', action='store_true')
-    ap.add_argument('--baseline', default=None,
+    ap.add_argument('--baseline', default=DEFAULT_BASELINE,
                     help='file of hits that predate the rule: anything not in it is a defect, and an entry that no '
                          'longer reproduces is one too, so the file only ever shrinks')
     a = ap.parse_args()
