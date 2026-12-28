@@ -743,12 +743,23 @@ def main():
     ap.add_argument('--scripts', default=os.path.dirname(os.path.abspath(__file__)))
     ap.add_argument('--inventory', default='')
     ap.add_argument('--direction', default='both', choices=['both', 'doc', 'rows'])
-    ap.add_argument('--emit-index', default='')
+    ap.add_argument('--emit-index', nargs='?', const='@default', default='')
     ap.add_argument('--index', default='')
     ap.add_argument('--json', action='store_true')
     ap.add_argument('--quiet', action='store_true')
     a = ap.parse_args()
     if a.emit_index:                     # generating the index needs the scripts only, not a doc
+        # THE INDEX HAS ONE HOME, AND THIS REFUSES TO WRITE ANYWHERE ELSE. `--emit-index ROW_INDEX.md` run from the
+        # repo root wrote a second, root-level ROW_INDEX.md that nothing reads: this checker reads
+        # <scripts>/ROW_INDEX.md, so the real index stayed stale while a 2228-line copy sat in the tree looking
+        # current. A derived file in the wrong path is worse than a missing one, because it looks like the answer.
+        _idx = os.path.join(a.scripts, 'ROW_INDEX.md')
+        _target = _idx if a.emit_index == '@default' else a.emit_index
+        if os.path.realpath(_target) != os.path.realpath(_idx):
+            print('doc_rows_check: refusing to write %s - the index this checker reads is %s. Run --emit-index '
+                  'with no path to write it there, or pass that exact path.' % (_target, _idx))
+            return 2
+        a.emit_index = _target
         # THE DURATION IS PART OF WHAT THIS PRINTS. Index emission is paid by every landing, every prepush
         # regeneration and every doc check in the host set, so its cost is a property of the tool that a reader has to
         # be able to compare: a number in the log can be compared next time, and a duration nobody sees is discovered
