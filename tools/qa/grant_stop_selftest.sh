@@ -18,8 +18,11 @@ if [ "${SABOTAGE:-0}" = 1 ]; then
   stub='resn() { printf "| %s | f | MANUAL | NO-SIGNAL: %s |\n" "$1" "$3" >> "$OUT/results.md"; }
 grant_stop() { local why=${1:-}; shift 2 2>/dev/null || shift $#; local r; for r in "$@"; do resn "$r" f "not run: $why"; done; return 0; }'
 else
-  stub='resn() { printf "| %s | f | MANUAL | NO-SIGNAL: %s |\n" "$1" "$3" >> "$OUT/results.md"; }
-. tools/qa/lib/grant_stop.inc.sh'
+  # THE STUB IS DEFINED AFTER THE LIB, BECAUSE THE LIB SOURCES rows.inc.sh AND THAT resn WOULD OTHERWISE WIN. A stub the
+  # subject overrides is a stub that stopped stubbing: the cases below would still pass, on the real emitter, without
+  # saying so - which is the shape this suite refuses everywhere else.
+  stub='. tools/qa/lib/grant_stop.inc.sh
+resn() { printf "| %s | f | MANUAL | NO-SIGNAL: %s |\n" "$1" "$3" >> "$OUT/results.md"; }'
 fi
 
 run() { # $1 = the reason, rest = ids -> prints the sentence; sets RC and OUT

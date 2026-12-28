@@ -10,6 +10,13 @@
 # failed - FO-OPEN and FO-FILE always, the eight tree rows always, and a future row that changes that list must not have to
 # change this number.
 #
+# WHAT IT SOURCES AND WHY. resn is the NO-SIGNAL emitter, and it lives in lib/rows.inc.sh. This file called it without
+# sourcing it, which resolves at run time only because every caller happens to source rows.inc.sh first - a lib that
+# depends on its caller is the same defect as a row that borrows a sibling's function, and helper_defs_check read it as an
+# undeclared dependency on the push that landed it. So the dependency is declared here, in the file whose whole purpose is
+# to be shared. Sourcing is idempotent: a caller that already sourced rows.inc.sh gets the same definitions again.
+. "$(dirname "${BASH_SOURCE[0]}")/rows.inc.sh"   # resn(): the NO-SIGNAL emitter this file writes its rows through
+
 # THE RETURN IS 2 AND NOT AN EXIT. A lib that exits ends its caller's process from underneath it, and the caller still has
 # to stop its logcat and print the ledger; so this returns the code and the leg exits with it.
 grant_stop() { # $1 = the reason (may be empty), $2 = the pass that produced it, $3.. = the row ids that abstain
