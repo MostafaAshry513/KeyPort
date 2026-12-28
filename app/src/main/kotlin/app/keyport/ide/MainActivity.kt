@@ -904,6 +904,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Go: Go to End of Line", "") { editOp { EditOps.moveToLineEnd(it) } },
         Cmd("Edit: Show Completions", "") { requestCompletions() },
         Cmd("View: Toggle Word Wrap", "Alt+Z") { toggleWrap() },
+        Cmd("View: Toggle Line Numbers", "") { toggleLineNumbers() },
         Cmd("View: Zoom In", "Ctrl+=") { zoom(2f) },
         Cmd("View: Zoom Out", "Ctrl+-") { zoom(-2f) },
         Cmd("View: Reset Zoom", "") { resetZoom() },
@@ -1078,7 +1079,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "view.explorerPanel" to { showSidePanel(SidePanel.EXPLORER) }, "view.searchPanel" to { showSidePanel(SidePanel.SEARCH) },
         "view.gitPanel" to { showSidePanel(SidePanel.GIT) }, "view.runPanel" to { showSidePanel(SidePanel.RUN) },
         "view.devicesPanel" to { showSidePanel(SidePanel.DEVICES) },
-        "view.togglePanel" to { togglePanel() }, "view.toggleWrap" to { toggleWrap() },
+        "view.togglePanel" to { togglePanel() }, "view.toggleWrap" to { toggleWrap() }, "view.lineNumbers" to { toggleLineNumbers() },
         "view.zoomIn" to { zoom(2f) }, "view.zoomOut" to { zoom(-2f) }, "view.zoomReset" to { resetZoom() }, "view.fontSize" to { setFontSize() }, "settings.tabSize" to { setTabSize() }, "settings.autosaveDelay" to { setAutosaveDelay() }, "settings.autosaveMode" to { pickAutosaveMode() }, "settings.toggleInsertSpaces" to { toggleInsertSpaces() }, "view.cycleTheme" to { cycleTheme() }, "view.theme" to { pickTheme() },
         "view.split" to { toggleSplit() }, "view.focusLeft" to { focusPane(false) }, "view.focusRight" to { focusPane(true) },
         "view.menuBar" to { openMenuBar() }, "view.nextPart" to { focusNextPart(1) }, "view.prevPart" to { focusNextPart(-1) },
@@ -1738,6 +1739,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var tabSize by mutableIntStateOf(4)
     private var insertSpacesUi by mutableStateOf(true)
     private var wrap by mutableStateOf(false)
+    private var lineNumbersOn by mutableStateOf(true)
     private var termOpen by mutableStateOf(false)
     /** The terminal takes the whole column even in landscape, instead of the band that shares it with the editor. */
     private var termFull by mutableStateOf(false)
@@ -2233,6 +2235,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         IndentStyle.tabSize = tabSize; IndentStyle.insertSpaces = prefs.getBoolean("insertSpaces", true); insertSpacesUi = IndentStyle.insertSpaces
         fontSize = prefs.getFloat("font", 14f)
         wrap = prefs.getBoolean("wrap", false)
+        lineNumbersOn = prefs.getBoolean("lineNumbers", true)
         themeName = prefs.getString("theme", "darcula") ?: "darcula"
         Pal.name = themeName
         showWelcomeOn = prefs.getBoolean("showWelcome", true)
@@ -5421,6 +5424,20 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         toast(if (wrap) "Word wrap on" else "Word wrap off")
     }
 
+    /**
+     * View: Toggle Line Numbers - the gutter is a column of digits the reader needs against a stack trace and does not
+     * need in prose, where the width is worth more than the numbers. The state is persisted with the rest of the
+     * settings (`lineNumbers` in settings.json, `lineNumbers` in prefs) and applied to BOTH editors, because a split
+     * with one gutter and one not is not a state anyone asked for.
+     */
+    private fun toggleLineNumbers() {
+        lineNumbersOn = !lineNumbersOn
+        listOf(ed1, ed2).forEach { it?.setLineNumberEnabled(lineNumbersOn) }
+        prefs.edit().putBoolean("lineNumbers", lineNumbersOn).apply()
+        persistSettingsFile()
+        toast(if (lineNumbersOn) "Line numbers on" else "Line numbers off")
+    }
+
     /** The status line follows the caret itself after an indent, so a late selection event or a stale saved caret cannot leave an old column. */
     private fun syncCaretStatus(ed: CodeEditor) {
         val l = ed.cursor.leftLine; val c = ed.cursor.leftColumn
@@ -6791,7 +6808,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun settingsFromPrefs(): Settings = Settings(
         fontSize = fontSize, tabSize = tabSize, insertSpaces = IndentStyle.insertSpaces, theme = themeName, wordWrap = wrap,
         autosave = autosaveMode, autosaveDelayMs = autosaveDelayMs, formatOnSave = formatOnSave,
-        linkAccess = linkAccessDefault, showWelcome = showWelcomeOn,
+        linkAccess = linkAccessDefault, showWelcome = showWelcomeOn, lineNumbers = lineNumbersOn,
     )
 
     /**
@@ -6850,11 +6867,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         linkAccessDefault = s.linkAccess
         showWelcomeOn = s.showWelcome
         renamePreviewOn = s.renamePreview
+        lineNumbersOn = s.lineNumbers
         // renamePreview GOES INTO PREFS WITH THE REST, or the flag is memory only: startup reads it from prefs
         // (onCreate), and nothing else ever writes it, so a settings.json that set it true applied until the next launch and
         // then silently reverted. Found while writing the device reading for the preview, before the reading ran.
-        prefs.edit().putBoolean("showWelcome", s.showWelcome).putBoolean("renamePreview", s.renamePreview).putFloat("font", fontSize).putInt("tab", tabSize).putBoolean("insertSpaces", s.insertSpaces).putString("autosaveMode", autosaveMode.id).putInt("autosaveDelayMs", autosaveDelayMs).putBoolean("autosaveRemote", autosaveRemote).putBoolean("formatOnSave", formatOnSave).putBoolean("autosave", autosave).putBoolean("wrap", wrap).putString("linkAccess", linkAccessDefault).apply()
-        listOf(ed1, ed2).forEach { it?.setTextSize(fontSize); it?.tabWidth = tabSize; it?.setWordwrap(wrap, true, true) }
+        prefs.edit().putBoolean("showWelcome", s.showWelcome).putBoolean("renamePreview", s.renamePreview).putFloat("font", fontSize).putInt("tab", tabSize).putBoolean("insertSpaces", s.insertSpaces).putString("autosaveMode", autosaveMode.id).putInt("autosaveDelayMs", autosaveDelayMs).putBoolean("autosaveRemote", autosaveRemote).putBoolean("formatOnSave", formatOnSave).putBoolean("autosave", autosave).putBoolean("wrap", wrap).putBoolean("lineNumbers", lineNumbersOn).putString("linkAccess", linkAccessDefault).apply()
+        listOf(ed1, ed2).forEach { it?.setTextSize(fontSize); it?.tabWidth = tabSize; it?.setWordwrap(wrap, true, true); it?.setLineNumberEnabled(lineNumbersOn) }
         if (s.theme != themeName && s.theme in Syntax.themes) {
             themeName = s.theme
             Pal.name = s.theme

@@ -163,7 +163,10 @@ data class Settings(
     // FORMAT ON SAVE: run the file's formatter before the write, for Python. Off by default, and the flag-off path is the
     // path that exists today byte for byte. See MainActivity.formatThenWrite for what happens when the formatter cannot
     // run - the save still happens, and the status line says it was not formatted.
-    val formatOnSave: Boolean = false
+    val formatOnSave: Boolean = false,
+    // LINE NUMBERS: on by default, because a code editor without them cannot be read against a stack trace. Off is for
+    // prose, where the gutter is a column of numbers the reader never uses and the width is worth more than the numbers.
+    val lineNumbers: Boolean = true
 ) {
     companion object {
         const val FONT_MIN = 8f
@@ -200,7 +203,8 @@ data class Settings(
         // value that did not survive. A field appended to an object has to bring its predecessor's comma with it.
         append("  \"showWelcome\": $showWelcome,\n")
         append("  \"renamePreview\": $renamePreview,\n")
-        append("  \"formatOnSave\": $formatOnSave\n")
+        append("  \"formatOnSave\": $formatOnSave,\n")
+        append("  \"lineNumbers\": $lineNumbers\n")
         append("}\n")
     }
 }
@@ -232,6 +236,7 @@ object SettingsCodec {
                 "showWelcome" -> if (v is Boolean) s = s.copy(showWelcome = v) else w.add("showWelcome: expected boolean")
                 "renamePreview" -> if (v is Boolean) s = s.copy(renamePreview = v) else w.add("renamePreview: expected boolean")
                 "formatOnSave" -> if (v is Boolean) s = s.copy(formatOnSave = v) else w.add("formatOnSave: expected boolean")
+                "lineNumbers" -> if (v is Boolean) s = s.copy(lineNumbers = v) else w.add("lineNumbers: expected boolean")
                 else -> w.add("unknown setting '$k'")
             }
         }
