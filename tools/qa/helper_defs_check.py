@@ -13,6 +13,14 @@ A helper that is called but never defined does not produce a FAIL: the shell pri
 wrong. Nothing else in the tree can see a row that was never written, which is why this
 is a static check over the scripts rather than a row of its own.
 
+WHAT A SELF-TEST MAY ASK, AND WHAT IT MAY NOT. A case that asks the machine a question - which binary is installed, what
+a device answers, what the locale or the umask is - is measuring the machine, and it passes or fails for reasons that
+have nothing to do with the code under test. The case below for one entry per name used `screen` as a word "nothing
+defines"; on a host with GNU screen installed the word resolves to a program, is_helper_name() says it is not a helper,
+and the second entry never appears - 25 passed here, 24 passed and 1 failed on the landing box. The fixture now uses names
+no package installs and pins PATH to its own directory for the duration of the case. Either pin the answer or choose an
+input nothing can resolve; an unpinned question is a test that reports on the host.
+
 Usage: helper_defs_check.py [--scripts tools/qa] [--self-test]
 """
 import argparse
