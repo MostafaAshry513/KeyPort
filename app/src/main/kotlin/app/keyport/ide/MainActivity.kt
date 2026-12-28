@@ -840,6 +840,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Copy Word at Caret", "") { copyWordAtCaret() },
         Cmd("Edit: Insert Current File Name", "") { insertFileInfo(false) },
         Cmd("Edit: Insert Current File Path", "") { insertFileInfo(true) },
+        Cmd("Edit: Insert Date", "") { insertStamp(false) },
+        Cmd("Edit: Insert Date and Time", "") { insertStamp(true) },
         Cmd("Edit: Select Word at Caret", "") { editOp { if (!EditOps.selectWordAt(it)) say("edit.selectWord", "No word at the caret") } },
         Cmd("Edit: Select to Matching Bracket", "") { editOp { if (!EditOps.selectToMatchingBracket(it)) say("edit.selectMatchingBracket", "No matching bracket at the caret") } },
         Cmd("Edit: Paste from Clipboard History", "") { pasteHistory() },
@@ -910,7 +912,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.copyLine" to { copyLineOrSelection() }, "edit.copyWord" to { copyWordAtCaret() }, "edit.selectWord" to { editOp { if (!EditOps.selectWordAt(it)) say("edit.selectWord", "No word at the caret") } }, "edit.selectMatchingBracket" to { editOp { if (!EditOps.selectToMatchingBracket(it)) say("edit.selectMatchingBracket", "No matching bracket at the caret") } }, "edit.cutLine" to { cutLineOrSelection() },
         "edit.pasteHistory" to { pasteHistory() },
         "find.replacePreview" to { replaceAllPreview() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
-        "edit.selectAll" to { editor?.selectAll() }, "edit.insertFileName" to { insertFileInfo(false) }, "edit.insertFilePath" to { insertFileInfo(true) },
+        "edit.selectAll" to { editor?.selectAll() }, "edit.insertFileName" to { insertFileInfo(false) }, "edit.insertFilePath" to { insertFileInfo(true) }, "edit.insertDate" to { insertStamp(false) }, "edit.insertDateTime" to { insertStamp(true) },
         "edit.selectNext" to { (editor as? KpEditor)?.addNextOccurrence() },
         "edit.selectAllOccurrences" to { selectAllOccurrences() },
         "edit.expandSelection" to { (editor as? KpEditor)?.expandSelection() },
@@ -5145,6 +5147,23 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val ed = editor ?: run { say(id, "No editor to insert into"); return }
         val text = if (fullPath) DocPath.full(doc.uri?.toString(), doc.name) else DocPath.fileName(doc.name)
         if (text.isEmpty() || !EditOps.insertAtCaret(ed, text)) { say(id, "This tab has no file name"); return }
+        doc.dirty = true
+        say(id, "Inserted $text")
+    }
+
+    /**
+     * Edit: Insert Date / Insert Date and Time - the stamp a note, changelog line or log entry starts with, inserted at
+     * the caret (or over the selection) through [EditOps.insertAtCaret] so it is one undo. The clock is read here and
+     * handed to [StampText], which only decides the shape; a tab with no editor is refused and the insert is reported.
+     */
+    private fun insertStamp(withTime: Boolean) {
+        val id = if (withTime) "edit.insertDateTime" else "edit.insertDate"
+        val doc = docs.getOrNull(active) ?: run { say(id, "No file is open"); return }
+        val ed = editor ?: run { say(id, "No editor to insert into"); return }
+        val now = java.time.LocalDateTime.now()
+        val text = if (withTime) StampText.dateTime(now.year, now.monthValue, now.dayOfMonth, now.hour, now.minute)
+        else StampText.date(now.year, now.monthValue, now.dayOfMonth)
+        if (!EditOps.insertAtCaret(ed, text)) { say(id, "Nothing to insert"); return }
         doc.dirty = true
         say(id, "Inserted $text")
     }
