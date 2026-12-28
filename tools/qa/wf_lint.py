@@ -394,7 +394,11 @@ def _host_entries(root):
     out = {}
     if not os.path.exists(runner):
         return out
-    text = open(runner, encoding='utf-8', errors='replace').read()
+    # A NAME IN A COMMENT INSIDE THE BLOCK IS NOT A SUBJECT, by the same rule the workflow reader already applies: the
+    # block's own prose names checkers it does not run - this file's comments point at the checkers they explain - and
+    # reading those as entries made a checker look gated because a comment beside it mentioned its name. gate_coverage
+    # compares this list to the tree, so a comment counted here hides an ungated checker in both instruments at once.
+    text = _without_comments(open(runner, encoding='utf-8', errors='replace').read())
     blk = text[text.index('CHECKS = ['):] if 'CHECKS = [' in text else text
     hits = [(m.start(), m.group(1)) for m in re.finditer(r'tools/qa/([A-Za-z0-9_.-]+\.(?:py|sh))', blk)]
     for i, (pos, name) in enumerate(hits):

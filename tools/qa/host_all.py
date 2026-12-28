@@ -125,6 +125,11 @@ CHECKS = [
     # zero as well, because a line that appears only when it is non-zero makes its own absence the signal.
     ('group coverage', [PY, 'tools/qa/group_coverage_check.py',
                         '--baseline', 'tools/qa/group_coverage_baseline.txt'], {}),
+    # THE SAME SHAPE ONE LEVEL UP, AND THE THIRD TIME IT APPEARED IN ONE DAY: unassigned_reads_check.py was in the tree,
+    # returned 1 on this stack, and was in no gate list - so the push that would have stopped on it did not run it. A script
+    # nobody dispatches produces no row; a checker nobody gates produces no verdict, and reads as one that is there.
+    ('gate coverage', [PY, 'tools/qa/gate_coverage_check.py',
+                       '--baseline', 'tools/qa/gate_coverage_baseline.txt'], {}),
     # A REVIEW-BY DATE THAT HAS ALREADY PASSED. Twice in one night the gate went red on a tree nobody touched, because a
     # file's dates expired together: node_reader_baseline.txt's fifty on one day, and the conversions GAPS' own expired
     # on 2026-12-22 inside converter_tests.py --self-check, which no gate runs. It reports the dates GROUPED, because
