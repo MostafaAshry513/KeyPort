@@ -303,8 +303,6 @@ tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $x
 # count of dumps it took, and which one answered, is printed in the cell.
 #
 # The mark is grepped out of the raw dump, so it must carry no character the XML escapes: a quote arrives as &quot;.
-tabsig() { cat "$OUT/tab-signal.txt" 2>/dev/null || true; }
-tabdumps() { cat "$OUT/tab-dumps.txt" 2>/dev/null || true; }
 tab_is() {
   local tag=$1 want=$2 mark=$3 secs=${4:-15} fo0=${5:-0} sw=${6:-0} end node nodetext names shown fcount last n=0
   : > "$OUT/tab-signal.txt"; : > "$OUT/tab-dumps.txt"
