@@ -323,6 +323,12 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
     /** Edit: Delete to Start of Line - each caret removes its line's text before it (not the line break), one undo step. */
     fun deleteToLineStart() = applyReps { t, sels -> MultiOps.deleteToLineStart(t, sels) }
 
+    /** Edit: Delete to End of File - each caret removes everything after it, one undo step. */
+    fun deleteToFileEnd() = applyReps { t, sels -> MultiOps.deleteToFileEnd(t, sels) }
+
+    /** Edit: Delete to Start of File - each caret removes everything before it, one undo step. */
+    fun deleteToFileStart() = applyReps { t, sels -> MultiOps.deleteToFileStart(t, sels) }
+
     /**
      * Go: Go to Start of File / Go to End of File - the two ends of the document, reached from the palette on a phone
      * with no Home/End key. Start puts the caret at 0:0; End puts it after the last character of the last line (0:0 of

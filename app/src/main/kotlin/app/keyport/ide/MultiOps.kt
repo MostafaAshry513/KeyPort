@@ -199,6 +199,22 @@ object MultiOps {
     }).map { Rep(it.start, it.end, "") }
 
     /**
+     * Delete from each caret to the end of the document - the document-sized sibling of [deleteToLineEnd]. A selection
+     * deletes itself; carets merge through [normalize] so several on the same tail produce one rep.
+     */
+    fun deleteToFileEnd(text: String, sels: List<Sel>): List<Rep> = normalize(sels.map {
+        if (!it.empty) it else Sel(it.start, text.length)
+    }).map { Rep(it.start, it.end, "") }
+
+    /**
+     * Delete from the start of the document up to each caret - the document-sized sibling of [deleteToLineStart]. A
+     * selection deletes itself; carets merge through [normalize].
+     */
+    fun deleteToFileStart(text: String, sels: List<Sel>): List<Rep> = normalize(sels.map {
+        if (!it.empty) it else Sel(0, it.start)
+    }).map { Rep(it.start, it.end, "") }
+
+    /**
      * Delete from the start of each caret's line up to the caret, leaving the line break and everything above alone. A
      * selection deletes itself; at column 0 the range is empty, so the previous line is never touched.
      */
