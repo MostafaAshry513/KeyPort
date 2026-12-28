@@ -901,6 +901,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("View: Set the Font Size...", "") { setFontSize() },
         Cmd("Settings: Set the Tab Size...", "") { setTabSize() },
         Cmd("Settings: Set the Autosave Delay...", "") { setAutosaveDelay() },
+        Cmd("Settings: Set the Autosave Mode...", "") { pickAutosaveMode() },
         Cmd("Settings: Toggle Insert Spaces (Tab Key)", "") { toggleInsertSpaces() },
         Cmd("Edit: Undo", "Ctrl+Z") { editor?.undo() },
         Cmd("Edit: Redo", "Ctrl+Shift+Z") { editor?.redo() },
@@ -1040,7 +1041,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "view.gitPanel" to { showSidePanel(SidePanel.GIT) }, "view.runPanel" to { showSidePanel(SidePanel.RUN) },
         "view.devicesPanel" to { showSidePanel(SidePanel.DEVICES) },
         "view.togglePanel" to { togglePanel() }, "view.toggleWrap" to { toggleWrap() },
-        "view.zoomIn" to { zoom(2f) }, "view.zoomOut" to { zoom(-2f) }, "view.zoomReset" to { resetZoom() }, "view.fontSize" to { setFontSize() }, "settings.tabSize" to { setTabSize() }, "settings.autosaveDelay" to { setAutosaveDelay() }, "settings.toggleInsertSpaces" to { toggleInsertSpaces() }, "view.cycleTheme" to { cycleTheme() }, "view.theme" to { pickTheme() },
+        "view.zoomIn" to { zoom(2f) }, "view.zoomOut" to { zoom(-2f) }, "view.zoomReset" to { resetZoom() }, "view.fontSize" to { setFontSize() }, "settings.tabSize" to { setTabSize() }, "settings.autosaveDelay" to { setAutosaveDelay() }, "settings.autosaveMode" to { pickAutosaveMode() }, "settings.toggleInsertSpaces" to { toggleInsertSpaces() }, "view.cycleTheme" to { cycleTheme() }, "view.theme" to { pickTheme() },
         "view.split" to { toggleSplit() }, "view.focusLeft" to { focusPane(false) }, "view.focusRight" to { focusPane(true) },
         "view.menuBar" to { openMenuBar() }, "view.nextPart" to { focusNextPart(1) }, "view.prevPart" to { focusNextPart(-1) },
         "view.explorerTree" to { focusTree() },
@@ -5320,6 +5321,23 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val next = !IndentStyle.insertSpaces
         changeSettings { it.copy(insertSpaces = next) }
         say("settings.toggleInsertSpaces", if (next) "Tab inserts spaces (" + IndentStyle.tabSize + ")" else "Tab inserts a tab character")
+    }
+
+    /**
+     * Settings: Set the Autosave Mode... - the three modes as a list with the current one marked, instead of two toggles
+     * that each flip one mode and leave the reader guessing which is on. Picking one goes through [setAutoSaveMode], the
+     * same path the toggles use, so the preference, the mode and the status line all move together.
+     */
+    private fun pickAutosaveMode() {
+        val modes = AutosaveMode.values().toList()
+        showList(modes.map { m ->
+            val label = when (m) {
+                AutosaveMode.OFF -> "Off"
+                AutosaveMode.AFTER_DELAY -> "After a delay (" + autosaveDelayMs + " ms)"
+                AutosaveMode.ON_FOCUS_CHANGE -> "When the app goes to the background"
+            }
+            PRow(if (m == autosaveMode) label + "  (current)" else label) { setAutoSaveMode(m) }
+        }, "auto save")
     }
 
     private fun zoom(d: Float) {
