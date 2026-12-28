@@ -222,6 +222,32 @@ object EditOps {
     }
 
     /**
+     * Edit: Sort Lines by Length - shortest first, with the document's own order deciding a tie.
+     *
+     * A word list or a list of paths sorted by length is what a reader wants when they are looking for the outlier (the
+     * line that is far too long, or the one that is suspiciously short), and counting characters by eye is not a phone
+     * activity. The sort is STABLE on purpose: two lines of the same length keep the order they were in, so running it
+     * twice gives the same answer and a reader can still find their place. Indentation travels with its line, the same
+     * rule the alphabetical sort follows.
+     */
+    fun sortLinesByLength(ed: CodeEditor) {
+        val t = ed.text
+        var (a, b) = ed.range()
+        if (!ed.cursor.isSelected) {
+            a = 0; b = t.lineCount - 1
+            if (b > a && t.getLineString(b).isEmpty()) b--
+        }
+        if (b <= a) return
+        val lines = (a..b).map { t.getLineString(it) }
+        val sorted = lines.sortedBy { it.length }
+        if (sorted == lines) return
+        t.beginBatchEdit()
+        t.replace(a, 0, b, ed.len(b), sorted.joinToString("\n"))
+        t.endBatchEdit()
+        ed.setSelectionRegion(a, 0, b, ed.len(b))
+    }
+
+    /**
      * Pure sort used by [sortLines]: case does not decide the order, and the exact text decides a tie.
      *
      * ORDINAL SORTING PUTS `Zebra` BEFORE `apple`, which is right for bytes and wrong for a reader sorting a word list, an
