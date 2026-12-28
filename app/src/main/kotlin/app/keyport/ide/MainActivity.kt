@@ -2940,6 +2940,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun Sidebar(ws: Workspace?) {
         val sw = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.28f).coerceIn(160f, 360f)
         Column(Modifier.width(sw.dp).fillMaxSize().background(Pal.panel)) {
+            // THE MARKER IS ONE EXPRESSION AND THE ROW READS IT; WHEN IT IS ABSENT THE ROW CANNOT SAY WHY. This line names the
+            // state the header was drawn from, so a device leg can tell "focus was not TREE when the header was drawn" from
+            // "the header came from another composition" - the two readings F03-TREE-KB-FOCUS cannot separate today
+            // (BLOCKED.md, 28 Dec 2026).
+            android.util.Log.i("KeyPort", "sidebar header ws=${ws?.name ?: "none"} focus=$focus marker=${focus == Focus.TREE}")
             Text(
                 text = (ws?.name ?: "No folder") + if (focus == Focus.TREE) "  \u25C0" else "",
                 color = Pal.hi, fontSize = 12.sp, maxLines = 1,
