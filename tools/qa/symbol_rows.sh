@@ -53,7 +53,13 @@ provenance_or_abstain || exit 2   # name the build this leg measured, or abstain
 anr_suppress "$OUT" setup || true
 . "$(dirname "$0")/lib/ready.inc.sh"       # fresh(): the cold start, in the one place that owns it
 . "$(dirname "$0")/lib/keycodes.inc.sh"  # keycode_checked(): the checked keycode resolver ctrl() and cshift() send with
+. "$(dirname "$0")/lib/file_open.inc.sh"  # file_open_direct(): a document opens in one intent, and the pid is checked with it
 $ADB wait-for-device
+# THE PROCESS THAT MEASURES IS THE PROCESS THAT IS READ. A run whose app died and came back has a ledger whose every row
+# describes a different process from the one it names: the index is gone, the open document is gone, and the screens read
+# the same as a setup that never worked. The pid is taken once here and compared once at the end; a change invalidates the
+# whole ledger instead of turning into a feature red.
+PID0=$($ADB shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')
 $ADB logcat -c
 $ADB logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
@@ -390,5 +396,15 @@ fi
 # not a row: declaring a target for them in palcmd_targets.tsv would have made palcmd_check green and the rows measure
 # nothing.
 
+# INVALID IS NOT A ROW COUNT. If the process changed, no row in this ledger is counted: each one proved its setup against a
+# process that is not the one it read, and the ledger says so in one line instead of leaving a reader to compare pids that
+# were never printed.
+PID1=$($ADB shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')
+if [ -n "$PID0" ] && [ "$PID0" != "$PID1" ]; then
+  printf '| INVALID | the process that measured every row above | NO-SIGNAL | process restarted during the run (pid %s -> %s): the setup each row proved is not the setup it read, so no row in this ledger is counted |\n' "$PID0" "${PID1:-gone}" >> "$OUT/results.md"
+  echo "symbol_rows: INVALID: process restarted during the run (pid $PID0 -> ${PID1:-gone})" >&2
+  kill $LCPID 2>/dev/null
+  exit 3
+fi
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null

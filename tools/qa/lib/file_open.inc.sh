@@ -17,10 +17,13 @@
 #       0 when an editor is up on that file, 1 with FILE_OPEN_WHY when it is not, 2 when the file is not on the device
 #   FILE_OPEN_WHY     the named reason, for a precondition row
 #   FILE_OPEN_STATUS  the status line that proved it, e.g. "Ln 1, Col 1"
+#   FILE_OPEN_PID     the app's pid at the moment the editor was proved - a row that compares it later can tell a screen
+#                     that stayed from a screen a new process drew
 # Callers must have: $OUT, $ADB (or adb on PATH), and the dump helpers every row script already carries: status().
 file_open_direct() {
-  local path="$1" mime="${2:-text/plain}" wait="${3:-6}" i=0 st=""
-  FILE_OPEN_WHY=""; FILE_OPEN_STATUS=""
+  local path="$1" mime="${2:-text/plain}" wait="${3:-6}" i=0 st="" pid_before="" pid_after=""
+  FILE_OPEN_WHY=""; FILE_OPEN_STATUS=""; FILE_OPEN_PID=""
+  pid_before=$(${ADB:-adb} shell pidof "${PKG:-app.keyport.ide}" 2>/dev/null | tr -d '\r' | awk '{print $1}')
   [ -n "$path" ] || { FILE_OPEN_WHY="no path was given, so nothing was opened"; return 2; }
   # THE FILE HAS TO BE THERE BEFORE THE INTENT IS SENT. An intent naming a path that does not exist opens the app on a blank
   # editor, and the row then reads as a feature that did nothing rather than as a fixture that never arrived.
@@ -35,7 +38,18 @@ file_open_direct() {
     st=$(status "fo$i" 2>/dev/null)
     # THE STATUS LINE IS THE PROOF, AND IT IS THE SAME READING THE ROWS USE. An editor with a document in front carries
     # "Ln N, Col M"; a dump without that line is a screen that has not opened the document, whatever else is on it.
-    if [ -n "$st" ]; then FILE_OPEN_STATUS="$st"; return 0; fi
+    if [ -n "$st" ]; then
+      # A SCREEN IS NOT EVIDENCE IF THE PROCESS THAT DREW IT DIED. On 2026-12-28 the app's pid went from 21286 to 25200 in
+      # the middle of a run and the index it had built (98 files) died with it: "no editor open" and "the setup was lost
+      # with the process" look exactly alike on screen, and the row would have read the second as the first. The pid is
+      # checked here, at the moment the screen is believed, and a change is a named reason rather than a verdict.
+      pid_after=$(${ADB:-adb} shell pidof "${PKG:-app.keyport.ide}" 2>/dev/null | tr -d '\r' | awk '{print $1}')
+      if [ -n "$pid_before" ] && [ "$pid_before" != "$pid_after" ]; then
+        FILE_OPEN_WHY="the process restarted between open and read (pid ${pid_before} -> ${pid_after:-gone}): the editor on screen belongs to a new process, so the setup this row proved is not the setup it read"
+        return 1
+      fi
+      FILE_OPEN_PID="$pid_after"; FILE_OPEN_STATUS="$st"; return 0
+    fi
   done
   FILE_OPEN_WHY="the app showed no editor for $path after ${wait}s: none of the ${wait} dumps carried a status line reading 'Ln N, Col M'"
   return 1
