@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 723 carry a guard, 301 derived, 422 proximity (58%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2208 rows below, 1946 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 262 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2208 rows below, 1958 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 250 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -307,8 +307,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | COPY-FILE-STEM-CTL | landing_rows.sh | 309 | manual | - | - | F01 |
 | COPY-OUTLINE | symbol_rows.sh | 403 | asserting | - | OCN | F03 |
 | COPY-OUTLINE | symbol_rows.sh | 405 | manual | - | OCN (proximity) | F03 |
-| COPYCTL | r05_copy_rows.sh | 127 | control | - | COPY_OFF (proximity) | - |
-| COPYCTL | r05_copy_rows.sh | 130 | manual | - | COPY_OFF (proximity) | - |
+| COPYCTL | r05_copy_rows.sh | 127 | control | - | COPY_OFF (proximity) | R05 |
+| COPYCTL | r05_copy_rows.sh | 130 | manual | - | COPY_OFF (proximity) | R05 |
 | CT-ALL | close_tabs_rows.sh | 144 | asserting | - | - | F01 |
 | CT-ARM | close_tabs_rows.sh | 119 | asserting | - | - | F01 |
 | CT-CLOSED | close_tabs_rows.sh | 132 | asserting | - | - | F01 |
@@ -845,7 +845,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | FO-OPEN | folder_open_rows.sh | 508 | asserting | - | - | F03 |
 | FO-OPEN | folder_open_rows.sh | 516 | manual | - | - | F03 |
 | FO-OPEN-CTL | folder_open_rows.sh | 530 | control | - | - | F03 |
-| FOCUSCTL | r06_focus_rows.sh | 183 | control | - | FOCUS_OFF | - |
+| FOCUSCTL | r06_focus_rows.sh | 183 | control | - | FOCUS_OFF | R06 |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 86 | manual | - | AFG | R13 |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 92 | asserting | - | AFG | R13 |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 93 | asserting | - | AFG | R13 |
@@ -1579,8 +1579,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R05-CTRLC | run_f01_f22.sh | 1290 | manual | - | - | R05 |
 | R05-CTRLC | run_f01_f22.sh | 1292 | control | - | - | R05 |
 | R05-SECOND | run_f01_f22.sh | 1242 | asserting | - | - | R05 |
-| R05-SEL | r05_copy_rows.sh | 108 | manual | - | - | - |
-| R05-SEL | r05_copy_rows.sh | 118 | asserting | - | - | - |
+| R05-SEL | r05_copy_rows.sh | 108 | manual | - | - | R05 |
+| R05-SEL | r05_copy_rows.sh | 118 | asserting | - | - | R05 |
 | R05-SWITCH | run_f01_f22.sh | 1244 | asserting | - | - | R05 |
 | R06-CARET | caret_rows.sh | 1271 | manual | - | EP (proximity) | R06 |
 | R06-CARET | caret_rows.sh | 1274 | manual | - | EP (proximity) | R06 |
@@ -1598,8 +1598,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R06-CURSOR | caret_rows.sh | 1007 | asserting | - | - | R06 |
 | R06-CURSOR | caret_rows.sh | 1009 | asserting | - | - | R06 |
 | R06-CURSOR-CTL | caret_rows.sh | 1011 | control | - | - | R06 |
-| R06-FOCUS | r06_focus_rows.sh | 175 | manual | - | - | - |
-| R06-FOCUS | r06_focus_rows.sh | 178 | asserting | - | - | - |
+| R06-FOCUS | r06_focus_rows.sh | 175 | manual | - | - | R06 |
+| R06-FOCUS | r06_focus_rows.sh | 178 | asserting | - | - | R06 |
 | R06-RESET-CTL | caret_rows.sh | 972 | control | - | EDZ (proximity; the row reads ANRROW) | R06 |
 | R06-ROTATE | caret_rows.sh | 1117 | manual | - | - | R06 |
 | R06-ROTATE | caret_rows.sh | 1119 | manual | - | - | R06 |
@@ -2032,8 +2032,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-BAND-STATUS | term_band_rows.sh | 141 | asserting | - | BAND | F06c |
 | TERM-CONTINUES | term_newroot_explicit.sh | 476 | asserting | - | SUB_T (proximity) | R18 |
 | TERM-CONTINUES | term_newroot_explicit.sh | 477 | asserting | - | SUB_T (proximity) | R18 |
-| TERM-CTRLF-BYTES | term_probe_rows.sh | 171 | manual | - | - | - |
-| TERM-CTRLF-BYTES | term_probe_rows.sh | 173 | control | - | - | - |
+| TERM-CTRLF-BYTES | term_probe_rows.sh | 171 | manual | - | - | F06 |
+| TERM-CTRLF-BYTES | term_probe_rows.sh | 173 | control | - | - | F06 |
 | TERM-DEATH-CTL | pty_rows.sh | 690 | control | - | - | F06 |
 | TERM-DEATH-DELIBERATE | pty_rows.sh | 661 | manual | - | - | F06 |
 | TERM-DEATH-DELIBERATE | pty_rows.sh | 664 | asserting | - | - | F06 |
@@ -2050,7 +2050,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-DEATH-SPENT | pty_rows.sh | 653 | asserting | - | DMARK (proximity) | F06 |
 | TERM-EXPLICIT | term_newroot_explicit.sh | 444 | asserting | - | KEY_MARK (proximity) | R18 |
 | TERM-F5-LOCAL | term_f5_rows.sh | 127 | asserting | - | - | R10 |
-| TERM-FS-READ | term_probe_rows.sh | 155 | asserting | - | - | - |
+| TERM-FS-READ | term_probe_rows.sh | 155 | asserting | - | - | F06 |
 | TERM-NEWROOT | term_newroot_explicit.sh | 527 | asserting | - | - | R18 |
 | TERM-NOTICE-UNGRANTED | term_notice_ungranted.sh | 203 | asserting | - | LSP_N (proximity) | F06 |
 | TERM-OPEN-PICKER | term_run_local_rows.sh | 167 | manual | - | - | F06 |
@@ -2068,8 +2068,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-SHELL-TOY-CTL | pty_rows.sh | 747 | manual | - | - | F06 |
 | TERM-SHELL-TOY-CTL | pty_rows.sh | 787 | manual | - | - | F06 |
 | TERM-SHELL-TOY-CTL | pty_rows.sh | 801 | control | - | CTLMARK (proximity) | F06 |
-| TERM-TYPE-INTEGRITY | term_probe_rows.sh | 162 | manual | - | - | - |
-| TERM-TYPE-INTEGRITY | term_probe_rows.sh | 163 | asserting | - | - | - |
+| TERM-TYPE-INTEGRITY | term_probe_rows.sh | 162 | manual | - | - | F06 |
+| TERM-TYPE-INTEGRITY | term_probe_rows.sh | 163 | asserting | - | - | F06 |
 | TERM-ZOOM | term_zoom_rows.sh | 74 | asserting | - | - | F06 |
 | TERMCHORD-CTRL | term_chords_rows.sh | 75 | control | - | - | F06 |
 | TERMCHORD-CTRLC | term_chords_rows.sh | 172 | manual | - | BASE (proximity) | F06 |
