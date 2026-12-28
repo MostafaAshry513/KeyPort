@@ -33,6 +33,12 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 BASELINE = os.path.join(HERE, 'lib_shadow_baseline.txt')
+# DEBT AND DECISIONS ARE TWO KINDS AND LIVE IN TWO FILES. The debt file's rule is that it may only shrink: a family that
+# is closed makes its line stale and reds, and a new line is a red. The decisions file's rule is the opposite one - every
+# line carries a reason, and the count is allowed to move, because a variant somebody chose is a declaration about code
+# that is meant to differ rather than a debt waiting to be paid. One file holding both could not say which of the two a
+# new line was, and its header then read as a rule that was true of half its contents.
+DECISIONS = os.path.join(HERE, 'lib_shadow_decisions.txt')
 EXEMPT = {'row_cells_selftest.sh', 'row_precondition_selftest.sh'}
 DEF = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)\(\)\s*\{', re.M)
 SOURCE = re.compile(r'lib/([A-Za-z0-9_.-]+\.inc\.sh)')
@@ -162,7 +168,16 @@ def group_by_family(rows):
     return out
 
 
-def judge(root, base):
+def reasonless(decisions):
+    """Keys in the decisions file with no reason, in order.
+
+    THE REASON IS THE WHOLE DIFFERENCE between this file and the debt file. A variant somebody chose says what it is for;
+    a fixture stub says what it stands in for. A line with neither is a baseline entry wearing a declaration's header.
+    """
+    return sorted(k for k, why in decisions.items() if not why.strip())
+
+
+def judge(root, base, debt_keys=None, decision_keys=None):
     rows = sites(root)
     # A VARIANT IS NOT A FINDING. It is counted, and it is what a copy in the same file would collide with.
     gate = [r for r in rows if r[2] != 'variant']
@@ -189,7 +204,17 @@ def main(argv):
                                                '; '.join(sorted({r[4] for r in group}))[:240]))
         print('lib shadow: wrote %d site(s) to %s' % (len(rows), os.path.basename(BASELINE)))
         return 0
-    rows, new, carried, stale = judge(root, read_baseline())
+    debt = read_baseline()
+    decisions = read_baseline(DECISIONS)
+    # A DECISION WITH NO REASON IS A BASELINE LINE WEARING A DECLARATION. The reason column is the whole difference between
+    # the two files, so an empty one is a red rather than a shrug.
+    unreasoned = reasonless(decisions)
+    for k in unreasoned:
+        print('  NO-REASON %s  %s  is in %s with no reason; a declaration has to say what the variant is for'
+              % (k[0], k[1], os.path.basename(DECISIONS)))
+    merged = dict(decisions)
+    merged.update(debt)
+    rows, new, carried, stale = judge(root, merged)
     shadow = [r for r in rows if r[2] == 'shadow']
     copy = [r for r in rows if r[2] == 'copy']
     variant = [r for r in rows if r[2] == 'variant']
@@ -206,6 +231,8 @@ def main(argv):
           '%d new, %d stale; %d local variant(s) counted, not judged'
           % (len(rows), len(fams), len(shadow), len(copy), len(group_by_family(carried)), os.path.basename(BASELINE),
              len(new), len(stale), len(variant)))
+    print('lib shadow: %d famil(ies) declared in %s as decisions - variants somebody chose, where the count may move'
+          % (len(decisions), os.path.basename(DECISIONS)))
     # THE CENSUS SPEAKS IN FILES AND FAMILIES, because that is the unit a person decides in. A site count says how many
     # lines are duplicated; a file count says how many files have to be looked at, and how many of those would close with
     # one source line against how many need a reconciliation first.
@@ -227,7 +254,7 @@ def main(argv):
     print('lib shadow census: %d of the %d shadows hold a body identical to the lib they shadow (dead copies, deletable '
           'without a decision), %d hold a different body (a local variant somebody chose)'
           % (len(dead), len(shadow), len(shadow) - len(dead)))
-    return 1 if (new or stale) else 0
+    return 1 if (new or stale or unreasoned) else 0
 
 
 def self_test():
@@ -286,6 +313,12 @@ def self_test():
        'a name the lib defines, defined locally with a different body, is a variant')
     _rows, new, _c, _s = judge(root, {('tools/qa/copy_rows.sh', 'tools/qa/lib/a.inc.sh'): 'debt'})
     ok(not any('variant_rows' in r[0] for r in new), 'and a variant is never a finding')
+    # THE DECISIONS FILE'S OWN RULE, BOTH DIRECTIONS. A declaration carries a reason and the count may move; a line with
+    # no reason is a debt entry wearing a declaration's header.
+    ok(reasonless({('tools/qa/r.sh', 'tools/qa/lib/a.inc.sh'): 'a variant the row chose on purpose'}) == [],
+       'a decision with a reason is not a finding')
+    ok(reasonless({('tools/qa/r.sh', 'tools/qa/lib/a.inc.sh'): '   '}) == [('tools/qa/r.sh', 'tools/qa/lib/a.inc.sh')],
+       'a decision with no reason reds, in both directions')
     if '--sabotage' in sys.argv[1:]:
         cases.append((False, 'sabotage: this case is deliberately false'))
     for good, label in cases:
