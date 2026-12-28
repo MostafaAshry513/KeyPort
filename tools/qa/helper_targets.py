@@ -68,6 +68,7 @@ TARGETS = {
     # chordless() is a regex harvest, so neither offers the walk anything to flip; inverting the reason rule makes the
     # self-test's short-reason case disagree with its expectation, which is the walk reaching the decision rather than a
     # line near it. Two calls, both through check() from self_test().
+    'row_ids_check.py':             ('check', 5),
     'keymap_decisions_check.py':    ('read_doc', 2),
     # ---- python: the helper its self_test calls most, and how many times the self_test calls it
     # body_span() IS WHERE A CLASS'S BODY ENDS, and every fixture in this subject's self-test turns on it: the span it
@@ -495,6 +496,12 @@ TARGETS = {
     # THE GRANT GUARD IS ONE `if [ "$GRANT_OK" != 1 ]` AND EIGHT ABSTENTIONS BEHIND IT. Inverted, the guard emits every
     # tree-dependent NO-SIGNAL when the grant DID land, so the case asserting an empty `got1` reds.
     'folder_grant_guard_selftest.sh': ('folder_open_rows.sh', 'the GRANT_OK guard block the fixture extracts and drives: no grant means the eight tree rows abstain'),
+    # FIVE SUBJECTS THAT HAD NO DECLARATION, EACH VERIFIED BY RUNNING THE OPERATOR RATHER THAN BY READING THE NAME:
+    # `mutation_harness.py --helper --only <subject>` and the flip it printed.
+    'anr_dismiss_selftest.sh':      ('lib/anr.inc.sh', 'dismiss_anr and the dump reader it calls: every case plants a dump and asks the lib what it makes of it'),
+    'install_stop_selftest.sh':     ('lib/apk_arg.inc.sh', 'install_or_stop, which the fixture drives by sourcing the lib and calling it with a fake adb on PATH'),
+    'saf_picker_state_selftest.sh': ('lib/saf_picker_state.inc.sh', 'picker_state and the PICKER_STATE_WHY it writes: every case reads the state and the sentence it leaves'),
+    'tapt_effect_selftest.sh':      ('lib/screen.inc.sh', 'tapt_effect: whether a tap that returned 0 actually changed the screen, which is the decision every case here turns on'),
     # throttle_burst_line_selftest.sh IS NOT HERE AND IS IN THE BASELINE INSTEAD. It reads a BLOCK, not a library:
     # PYT0..PYT_POP out of completion_ime_rows.sh, and the block is a sequence of commands with no comparison in it for
     # the shell operator to invert. Declaring the row script does not help - the operator tried all 76 comparisons in it
