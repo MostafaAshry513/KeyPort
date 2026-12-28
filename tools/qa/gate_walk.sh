@@ -9,6 +9,11 @@
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
 . "$(dirname "$0")/lib/exit_chain.inc.sh"
 . "$(dirname "$0")/lib/row_sweep.inc.sh"   # row_sweep(): stop what a previous step left running; row_run_bounded(): the ceiling on each nested script   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
+# A CANCELLED JOB SENDS TERM BEFORE IT SENDS KILL, AND THIS IS WHERE THAT TERM IS USED. Without it, stopping the walk kills
+# the shell and leaves the row script it was waiting on reparented to init with nothing holding its ceiling - 24 minutes of
+# tablet_rows.sh pressing the device after a leg released its slot. The handler KILLs the group row_run_bounded started and
+# then exits 143, which runs the EXIT chain, so the ledger is still flushed and the geometry still restored.
+trap 'row_kill_child; exit 143' TERM INT HUP
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-gate-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"; : > "$OUT/frames.txt"
 # EVERY adb CALL IN THIS SCRIPT IS BOUNDED, BY ONE FUNCTION, SO THERE IS NO NEXT HANG TO FIND BY EXPERIMENT.

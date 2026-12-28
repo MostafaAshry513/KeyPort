@@ -54,10 +54,41 @@ ROW_RUN_STATE=""
 
 # row_run_bounded <script> <apk> <outdir>: run it under a ceiling, keep its own status, name how it ended in ROW_RUN_STATE
 # (ok | timeout | killed). The log goes to <outdir>.log, which is where the walk already read it from.
+#
+# THE CEILING IS A CHILD OF THE WALK, SO THE WALK HAS TO BE ABLE TO TAKE IT DOWN. On 28 Dec a leg at f64ce393 left
+# `bash tools/qa/tablet_rows.sh .../reg-tablet_rows` running for 24 minutes with ppid 1 against a 900s ceiling: the walk
+# was stopped, timeout died with it, the script it had wrapped was reparented to init, and from that moment nothing held a
+# ceiling or a TERM. A ceiling enforced by a child of the thing being killed is not a ceiling. So the script is started in
+# a session of its own (setsid), the id of that session is kept in ROW_CHILD_PGID, and row_kill_child() can take the whole
+# group down - including the logcat readers a row script forks, which is what the same leg left four of.
+#
+# WHAT THIS DOES NOT COVER: a SIGKILL of the walk with no TERM first. Nothing inside the walk survives that, and the
+# defence there is the next leg's row_sweep at the start, which is what stops a survivor before it writes a row.
+ROW_CHILD_PGID=""
+
+# row_kill_child: KILL the group of the script this walk started, if there is one. KILL and not TERM, because this runs in
+# the walk's own TERM/INT handler and a script blocked in an adb read does not always act on TERM.
+row_kill_child() {
+  [ -n "${ROW_CHILD_PGID:-}" ] || return 0
+  # NO `--` HERE: bash reads `kill -KILL -- -1234` as pid -1234 and answers "No such process", so the group
+  # kill that this function exists for silently does nothing and the script survives - which is exactly the
+  # leak it was written to stop. `-1234` after the signal is the process group, and that is what is sent.
+  kill -KILL "-$ROW_CHILD_PGID" 2>/dev/null || kill -KILL "$ROW_CHILD_PGID" 2>/dev/null
+  ROW_CHILD_PGID=""
+  return 0
+}
+
 row_run_bounded() {
   local s=$1 a=$2 o=$3 rc=0
   ROW_RUN_STATE=""
-  timeout --signal=TERM --kill-after=30 "$ROW_RUN_T" bash "$s" "$a" "$o" > "$o.log" 2>&1 || rc=$?
+  if command -v setsid >/dev/null 2>&1; then
+    setsid timeout --signal=TERM --kill-after=30 "$ROW_RUN_T" bash "$s" "$a" "$o" > "$o.log" 2>&1 &
+  else
+    timeout --signal=TERM --kill-after=30 "$ROW_RUN_T" bash "$s" "$a" "$o" > "$o.log" 2>&1 &
+  fi
+  ROW_CHILD_PGID=$!
+  wait "$ROW_CHILD_PGID" 2>/dev/null; rc=$?
+  ROW_CHILD_PGID=""
   case "$rc" in
     124|137) ROW_RUN_STATE="timeout" ;;
     143)     ROW_RUN_STATE="killed" ;;

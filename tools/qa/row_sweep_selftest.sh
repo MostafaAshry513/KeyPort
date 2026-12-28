@@ -83,9 +83,21 @@ case_ 'the sweep names what it found, with the script'"'"'s own name and not onl
 row_sweep >/dev/null 2>&1 || true
 wait "$NAMED" 2>/dev/null
 
+# 8. AND THE TRAP MUST NOT TOUCH THE NORMAL PATH: a clean run still returns the script's own status and its EXIT chain
+# still runs. A TERM/INT handler is the kind of thing that quietly turns a green run into 143.
+printf '#!/usr/bin/env bash\nexit 0\n' > "$d/zz_clean_rows.sh"; chmod +x "$d/zz_clean_rows.sh"
+clean=$( ( . tools/qa/lib/exit_chain.inc.sh
+           . tools/qa/lib/row_sweep.inc.sh
+           trap 'row_kill_child; exit 143' TERM INT HUP
+           unrun_rows_on_exit() { echo flush > "$d/chain"; }
+           row_evidence_sweep() { :; }
+           row_run_bounded "$d/zz_clean_rows.sh" apk "$d/clean"; echo "rc=$?" ) 2>/dev/null )
+case_ 'a clean run under the trap still returns the script'"'"'s own status' 'rc=0' "$clean"
+case_ 'and the EXIT chain still ran' 'flush' "$(cat "$d/chain" 2>/dev/null)"
+
 # NOTHING THIS FILE STARTED OUTLIVES IT. A case that leaves a sleeper behind would make the next run's first case read
 # a machine that is not quiet, and the walk's own guard would have to clear a process a test made.
 row_sweep >/dev/null 2>&1 || true
 
-if [ "$fails" = 0 ]; then printf 'row sweep self-test: %d case(s) passed\n' 12
+if [ "$fails" = 0 ]; then printf 'row sweep self-test: %d case(s) passed\n' 13
 else printf 'row sweep self-test: %d case(s) wrong\n' "$fails"; exit 1; fi
