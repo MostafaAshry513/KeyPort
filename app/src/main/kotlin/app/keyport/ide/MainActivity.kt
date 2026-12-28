@@ -883,6 +883,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Collapse the Selection to Its Start", "") { collapseSelection(true) },
         Cmd("Edit: Collapse the Selection to Its End", "") { collapseSelection(false) },
         Cmd("Edit: Insert a Rule Under This Line", "") { insertRuleUnder() },
+        Cmd("Edit: Insert the File Name as a Comment", "") { insertNameComment() },
         Cmd("Edit: Extend the Selection by a Line", "") { extendSelectionLine() },
         Cmd("Edit: Shrink the Selection by a Line", "") { shrinkSelectionLine() },
         Cmd("Edit: Duplicate the Paragraph", "") { duplicateParagraph() },
@@ -1014,7 +1015,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.addCursorBelow" to { (editor as? KpEditor)?.addCaretLine(true) },
         "edit.addCursorAbove" to { (editor as? KpEditor)?.addCaretLine(false) },
         "edit.clearCursors" to { (editor as? KpEditor)?.clearExtras() }, "edit.caretPerLine" to { addCaretPerLine() },
-        "edit.selectLine" to { editOp { EditOps.selectLine(it) } }, "edit.selectParagraph" to { selectParagraph() }, "edit.selectWholeLines" to { selectWholeLines() }, "edit.selectLines" to { selectLinesPrompt() }, "edit.collapseToStart" to { collapseSelection(true) }, "edit.collapseToEnd" to { collapseSelection(false) }, "edit.ruleUnder" to { insertRuleUnder() }, "edit.extendLine" to { extendSelectionLine() }, "edit.shrinkLine" to { shrinkSelectionLine() }, "edit.duplicateParagraph" to { duplicateParagraph() }, "edit.deleteParagraph" to { deleteParagraph() }, "edit.moveParagraphUp" to { moveParagraph(true) }, "edit.moveParagraphDown" to { moveParagraph(false) }, "go.nextParagraph" to { stepParagraph(true) }, "go.prevParagraph" to { stepParagraph(false) }, "edit.selectToLineEnd" to { editOp { EditOps.selectToLineEnd(it) } }, "edit.selectToLineStart" to { editOp { EditOps.selectToLineStart(it) } }, "edit.selectToFileEnd" to { editOp { EditOps.selectToFileEnd(it) } }, "edit.selectToFileStart" to { editOp { EditOps.selectToFileStart(it) } }, "go.lineStart" to { editOp { EditOps.moveToLineStart(it) } }, "go.lineEnd" to { editOp { EditOps.moveToLineEnd(it) } }, "edit.complete" to { requestCompletions() },
+        "edit.selectLine" to { editOp { EditOps.selectLine(it) } }, "edit.selectParagraph" to { selectParagraph() }, "edit.selectWholeLines" to { selectWholeLines() }, "edit.selectLines" to { selectLinesPrompt() }, "edit.collapseToStart" to { collapseSelection(true) }, "edit.collapseToEnd" to { collapseSelection(false) }, "edit.ruleUnder" to { insertRuleUnder() }, "edit.insertNameComment" to { insertNameComment() }, "edit.extendLine" to { extendSelectionLine() }, "edit.shrinkLine" to { shrinkSelectionLine() }, "edit.duplicateParagraph" to { duplicateParagraph() }, "edit.deleteParagraph" to { deleteParagraph() }, "edit.moveParagraphUp" to { moveParagraph(true) }, "edit.moveParagraphDown" to { moveParagraph(false) }, "go.nextParagraph" to { stepParagraph(true) }, "go.prevParagraph" to { stepParagraph(false) }, "edit.selectToLineEnd" to { editOp { EditOps.selectToLineEnd(it) } }, "edit.selectToLineStart" to { editOp { EditOps.selectToLineStart(it) } }, "edit.selectToFileEnd" to { editOp { EditOps.selectToFileEnd(it) } }, "edit.selectToFileStart" to { editOp { EditOps.selectToFileStart(it) } }, "go.lineStart" to { editOp { EditOps.moveToLineStart(it) } }, "go.lineEnd" to { editOp { EditOps.moveToLineEnd(it) } }, "edit.complete" to { requestCompletions() },
         "edit.toggleComment" to { toggleCommentHere() },
         "edit.insertSnippet" to { insertSnippetPalette() }, "edit.nextSnippetField" to { snippetFieldStep(false) }, "edit.prevSnippetField" to { snippetFieldStep(true) },
         "edit.toggleBlockComment" to { toggleBlockCommentHere() },
@@ -7886,6 +7887,23 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.setSelectionRegion(p.line, p.column, p.line, p.column)
         ed.ensureSelectionVisible()
         say(id, if (toStart) "Caret at the start of the selection" else "Caret at the end of the selection")
+    }
+
+    /**
+     * Edit: Insert the File Name as a Comment - a header line carrying the open file's name in the language's own comment
+     * syntax, through [NameComment.line], inserted at the caret (or over the selection) by [EditOps.insertAtCaret] so it is
+     * one undo. The marker comes from [CommentSyntax], the table the comment commands use, so a language that gains a
+     * prefix gains it here too; a language with neither a line prefix nor block delimiters is refused.
+     */
+    private fun insertNameComment() {
+        val doc = docs.getOrNull(active) ?: run { say("edit.insertNameComment", "No file is open"); return }
+        val ed = editor ?: run { say("edit.insertNameComment", "No editor to insert into"); return }
+        val name = DocPath.fileName(doc.name)
+        val text = NameComment.line(doc.scope, name)
+        if (text == null) { say("edit.insertNameComment", "This language has no comment syntax to put the name in"); return }
+        if (!EditOps.insertAtCaret(ed, text)) { say("edit.insertNameComment", "This tab has no name"); return }
+        doc.dirty = true
+        say("edit.insertNameComment", "Inserted " + text)
     }
 
     /**
