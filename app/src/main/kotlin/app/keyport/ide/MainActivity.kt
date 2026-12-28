@@ -3517,6 +3517,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     KeyEvent.KEYCODE_F -> if (shift) { lspFormat(); return true }
                     KeyEvent.KEYCODE_H -> { hoverAtCursor(); return true }
                     KeyEvent.KEYCODE_P -> { openPalette(PalMode.RFILES); return true }
+                    // ALT+L GROWS THE SELECTION TO WHOLE LINES. Ctrl+L (the branch above) selects the caret line; this is
+                    // the same key one modifier up, for a selection that starts and ends mid-line.
+                    KeyEvent.KEYCODE_L -> { keyRan("edit.selectWholeLines"); selectWholeLines(); return true }
                     KeyEvent.KEYCODE_E -> { toggleRemoteTree(); return true }
                     KeyEvent.KEYCODE_D -> { keyRan(if (shift) "edit.duplicateSelection" else "git.diff"); if (shift) editOp { EditOps.duplicateSelection(it) } else openDiffView(); return true }
                     KeyEvent.KEYCODE_G -> { openPalette(PalMode.RGREP); return true }
