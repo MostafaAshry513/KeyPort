@@ -1054,3 +1054,355 @@ KPRUNNER class=io.github.rosemoe.sora.widget.component.PublishCurrentTest method
 KPFLUSH target=io.github.rosemoe.sora.widget.component.PublishCurrentTest#aPublishFromAReplacedRequestDoesNotApply before=false after=false wall=1798418891575
 KPRUNNER class=io.github.rosemoe.sora.widget.component.PublishCurrentTest method=theReplacementRequestsOwnPublishApplies
 KPFLUSH target=io.github.rosemoe.sora.widget.component.PublishCurrentTest#theReplacementRequestsOwnPublishApplies before=false after=false wall=1798418891597
+KPRUNNER class=app.keyport.ide.ArabicInputTest method=arabicThroughThePaletteBridge
+KPFLUSH target=app.keyport.ide.ArabicInputTest#arabicThroughThePaletteBridge before=false after=false wall=1798419195114
+KPRUNNER class=app.keyport.ide.ArabicInputTest method=arabicThroughTheEditorInputConnection
+KPFLUSH target=app.keyport.ide.ArabicInputTest#arabicThroughTheEditorInputConnection before=false after=false wall=1798419206414
+KPRUNNER class=app.keyport.ide.BannerWrapTest method=landscapeKeepsOneLine
+KPFLUSH target=app.keyport.ide.BannerWrapTest#landscapeKeepsOneLine before=false after=false wall=1798419207133
+KPRUNNER class=app.keyport.ide.BannerWrapTest method=phonePortraitShowsTheWholeSentenceAtFontScale1_3
+KPFLUSH target=app.keyport.ide.BannerWrapTest#phonePortraitShowsTheWholeSentenceAtFontScale1_3 before=false after=false wall=1798419207290
+KPRUNNER class=app.keyport.ide.BannerWrapTest method=narrowPhoneShowsTheWholeSentenceAtFontScale1_3
+KPFLUSH target=app.keyport.ide.BannerWrapTest#narrowPhoneShowsTheWholeSentenceAtFontScale1_3 before=false after=false wall=1798419207439
+KPRUNNER class=app.keyport.ide.BannerWrapTest method=phonePortraitShowsTheWholeSentenceAtFontScale1
+KPFLUSH target=app.keyport.ide.BannerWrapTest#phonePortraitShowsTheWholeSentenceAtFontScale1 before=false after=false wall=1798419207536
+KPRUNNER class=app.keyport.ide.BlockCommentTest method=cFamilySelectionIsWrappedAndUnwrapped
+KPFLUSH target=app.keyport.ide.BlockCommentTest#cFamilySelectionIsWrappedAndUnwrapped before=false after=false wall=1798419207650
+KPRUNNER class=app.keyport.ide.BlockCommentTest method=ctrlSlashStillPrefersLineCommentsInCFamily
+KPFLUSH target=app.keyport.ide.BlockCommentTest#ctrlSlashStillPrefersLineCommentsInCFamily before=false after=false wall=1798419207799
+KPRUNNER class=app.keyport.ide.BlockCommentTest method=htmlUsesMarkupDelimiters
+KPFLUSH target=app.keyport.ide.BlockCommentTest#htmlUsesMarkupDelimiters before=false after=false wall=1798419207928
+KPRUNNER class=app.keyport.ide.BlockCommentTest method=theLinesIndentationStaysOutsideTheMarkers
+KPFLUSH target=app.keyport.ide.BlockCommentTest#theLinesIndentationStaysOutsideTheMarkers before=false after=false wall=1798419208052
+KPRUNNER class=app.keyport.ide.BlockCommentTest method=aLanguageWithoutBlockDelimitersIsRefusedAndLeftAlone
+KPFLUSH target=app.keyport.ide.BlockCommentTest#aLanguageWithoutBlockDelimitersIsRefusedAndLeftAlone before=false after=false wall=1798419208169
+KPRUNNER class=app.keyport.ide.BracketImeTest method=hardwareLetterReplacesOneCharSelection
+KPFLUSH target=app.keyport.ide.BracketImeTest#hardwareLetterReplacesOneCharSelection before=false after=false wall=1798419208346
+KPRUNNER class=app.keyport.ide.BracketImeTest method=softQuoteAwayFromThePairStillInserts
+KPFLUSH target=app.keyport.ide.BracketImeTest#softQuoteAwayFromThePairStillInserts before=false after=false wall=1798419208486
+KPRUNNER class=app.keyport.ide.BracketImeTest method=softCloserTypesOver
+KPFLUSH target=app.keyport.ide.BracketImeTest#softCloserTypesOver before=false after=false wall=1798419208634
+KPRUNNER class=app.keyport.ide.BracketImeTest method=hardwareEnterBetweenBracesGivesThreeLines
+KPFLUSH target=app.keyport.ide.BracketImeTest#hardwareEnterBetweenBracesGivesThreeLines before=false after=false wall=1798419208774
+KPRUNNER class=app.keyport.ide.BracketImeTest method=softOpenerClosesAndCaretIsInside
+KPFLUSH target=app.keyport.ide.BracketImeTest#softOpenerClosesAndCaretIsInside before=false after=false wall=1798419208968
+KPRUNNER class=app.keyport.ide.BracketImeTest method=largeDocumentStillPairsAtTheCaret
+KPFLUSH target=app.keyport.ide.BracketImeTest#largeDocumentStillPairsAtTheCaret before=false after=false wall=1798419209225
+KPRUNNER class=app.keyport.ide.BracketImeTest method=softQuoteTypesOverInsideTheString
+KPFLUSH target=app.keyport.ide.BracketImeTest#softQuoteTypesOverInsideTheString before=false after=false wall=1798419209462
+KPRUNNER class=app.keyport.ide.BracketImeTest method=softEmptyLiteralStaysEmpty
+KPFLUSH target=app.keyport.ide.BracketImeTest#softEmptyLiteralStaysEmpty before=false after=false wall=1798419209596
+KPRUNNER class=app.keyport.ide.BracketImeTest method=multiCaretIsUntouched
+KPFLUSH target=app.keyport.ide.BracketImeTest#multiCaretIsUntouched before=false after=false wall=1798419209727
+KPRUNNER class=app.keyport.ide.BracketImeTest method=bracketInsideStringIsNotPaired
+KPFLUSH target=app.keyport.ide.BracketImeTest#bracketInsideStringIsNotPaired before=false after=false wall=1798419209890
+KPRUNNER class=app.keyport.ide.BracketImeTest method=softSurroundWrapsSelection
+KPFLUSH target=app.keyport.ide.BracketImeTest#softSurroundWrapsSelection before=false after=false wall=1798419210031
+KPRUNNER class=app.keyport.ide.BracketImeTest method=hardwareBackspaceRemovesPair
+KPFLUSH target=app.keyport.ide.BracketImeTest#hardwareBackspaceRemovesPair before=false after=false wall=1798419210188
+KPRUNNER class=app.keyport.ide.BracketImeTest method=softBackspaceRemovesEmptyPair
+KPFLUSH target=app.keyport.ide.BracketImeTest#softBackspaceRemovesEmptyPair before=false after=false wall=1798419210340
+KPRUNNER class=app.keyport.ide.BracketImeTest method=controlCharacterCommitLeavesTheSelectionAlone
+KPFLUSH target=app.keyport.ide.BracketImeTest#controlCharacterCommitLeavesTheSelectionAlone before=false after=false wall=1798419210492
+KPRUNNER class=app.keyport.ide.BracketImeTest method=toggleOffLeavesTextAlone
+KPFLUSH target=app.keyport.ide.BracketImeTest#toggleOffLeavesTextAlone before=false after=false wall=1798419210594
+KPRUNNER class=app.keyport.ide.ChromeScreenshotTest method=welcomePortrait
+KPFLUSH target=app.keyport.ide.ChromeScreenshotTest#welcomePortrait before=false after=false wall=1798419210790
+KPRUNNER class=app.keyport.ide.ChromeScreenshotTest method=welcomeLandscape
+KPFLUSH target=app.keyport.ide.ChromeScreenshotTest#welcomeLandscape before=false after=false wall=1798419211638
+KPRUNNER class=app.keyport.ide.ChromeScreenshotTest method=paletteLandscapeSel11
+KPFLUSH target=app.keyport.ide.ChromeScreenshotTest#paletteLandscapeSel11 before=false after=false wall=1798419211881
+KPRUNNER class=app.keyport.ide.ChromeScreenshotTest method=statusLandscape
+KPFLUSH target=app.keyport.ide.ChromeScreenshotTest#statusLandscape before=false after=false wall=1798419212091
+KPRUNNER class=app.keyport.ide.ChromeScreenshotTest method=paletteLandscape
+KPFLUSH target=app.keyport.ide.ChromeScreenshotTest#paletteLandscape before=false after=false wall=1798419212261
+KPRUNNER class=app.keyport.ide.ChromeScreenshotTest method=palettePortrait
+KPFLUSH target=app.keyport.ide.ChromeScreenshotTest#palettePortrait before=false after=false wall=1798419212451
+KPRUNNER class=app.keyport.ide.DiagnosticsDispatchTest method=anUnknownOrAbsentScopeHasNoChecker
+KPFLUSH target=app.keyport.ide.DiagnosticsDispatchTest#anUnknownOrAbsentScopeHasNoChecker before=false after=false wall=1798419216860
+KPRUNNER class=app.keyport.ide.DiagnosticsDispatchTest method=bareIdsStillWorkForTheExistingCallers
+KPFLUSH target=app.keyport.ide.DiagnosticsDispatchTest#bareIdsStillWorkForTheExistingCallers before=false after=false wall=1798419217358
+KPRUNNER class=app.keyport.ide.DiagnosticsDispatchTest method=everyScopeResolvesToACheckerOrIsOnTheCheckerlessList
+KPFLUSH target=app.keyport.ide.DiagnosticsDispatchTest#everyScopeResolvesToACheckerOrIsOnTheCheckerlessList before=false after=false wall=1798419217386
+KPRUNNER class=app.keyport.ide.DiagnosticsDispatchTest method=aRealJsonFileGetsAJsonDiagnostic
+KPFLUSH target=app.keyport.ide.DiagnosticsDispatchTest#aRealJsonFileGetsAJsonDiagnostic before=false after=false wall=1798419217430
+KPRUNNER class=app.keyport.ide.DiagnosticsDispatchTest method=sourceRustResolvesToTheIdTheCheckerSpells
+KPFLUSH target=app.keyport.ide.DiagnosticsDispatchTest#sourceRustResolvesToTheIdTheCheckerSpells before=false after=false wall=1798419217471
+KPRUNNER class=app.keyport.ide.DiagnosticsDispatchTest method=aRealKotlinFileGetsABracketDiagnostic
+KPFLUSH target=app.keyport.ide.DiagnosticsDispatchTest#aRealKotlinFileGetsABracketDiagnostic before=false after=false wall=1798419217501
+KPRUNNER class=app.keyport.ide.DiffViewEndFillTest method=pageKeysAfterAChangeJumpNeverMoveTheViewBackUp
+KPFLUSH target=app.keyport.ide.DiffViewEndFillTest#pageKeysAfterAChangeJumpNeverMoveTheViewBackUp before=false after=false wall=1798419217558
+KPRUNNER class=app.keyport.ide.DiffViewEndFillTest method=aChangeJumpReachesAChangeInsideTheFinalWindow
+KPFLUSH target=app.keyport.ide.DiffViewEndFillTest#aChangeJumpReachesAChangeInsideTheFinalWindow before=false after=false wall=1798419217648
+KPRUNNER class=app.keyport.ide.DiffViewEndFillTest method=repeatedPageDownStopsAtTheLastFullWindowAndPageUpReturnsToZero
+KPFLUSH target=app.keyport.ide.DiffViewEndFillTest#repeatedPageDownStopsAtTheLastFullWindowAndPageUpReturnsToZero before=false after=false wall=1798419217686
+KPRUNNER class=app.keyport.ide.DiffViewEndFillTest method=endOnADiffShorterThanTheWindowStaysAtTheTop
+KPFLUSH target=app.keyport.ide.DiffViewEndFillTest#endOnADiffShorterThanTheWindowStaysAtTheTop before=false after=false wall=1798419217747
+KPRUNNER class=app.keyport.ide.DiffViewEndFillTest method=jStepsDownOneRowAfterAChangeJumpAtEveryWindow
+KPFLUSH target=app.keyport.ide.DiffViewEndFillTest#jStepsDownOneRowAfterAChangeJumpAtEveryWindow before=false after=false wall=1798419217771
+KPRUNNER class=app.keyport.ide.DiffViewEndFillTest method=endLeavesTheLastScreenFull
+KPFLUSH target=app.keyport.ide.DiffViewEndFillTest#endLeavesTheLastScreenFull before=false after=false wall=1798419217837
+KPRUNNER class=app.keyport.ide.EditorScreenshotTest method=editorLandscape
+KPFLUSH target=app.keyport.ide.EditorScreenshotTest#editorLandscape before=false after=false wall=1798419217900
+KPRUNNER class=app.keyport.ide.EditorScreenshotTest method=editorLandscapeFolded
+KPFLUSH target=app.keyport.ide.EditorScreenshotTest#editorLandscapeFolded before=false after=false wall=1798419218252
+KPRUNNER class=app.keyport.ide.FocusRoutingTest method=editorFocusedTextGoesToEditorNotTerminal
+KPFLUSH target=app.keyport.ide.FocusRoutingTest#editorFocusedTextGoesToEditorNotTerminal before=false after=false wall=1798419218878
+KPRUNNER class=app.keyport.ide.FocusRoutingTest method=touchOnAPaneMovesAppFocusToThatPane
+KPFLUSH target=app.keyport.ide.FocusRoutingTest#touchOnAPaneMovesAppFocusToThatPane before=false after=false wall=1798419219295
+KPRUNNER class=app.keyport.ide.FocusRoutingTest method=terminalFocusedTextEnterBackspaceAllGoToTerminal
+KPFLUSH target=app.keyport.ide.FocusRoutingTest#terminalFocusedTextEnterBackspaceAllGoToTerminal before=false after=false wall=1798419219398
+KPRUNNER class=app.keyport.ide.FocusRoutingTest method=touchingTheEditorGutterTakesFocusFromTheTerminal
+KPFLUSH target=app.keyport.ide.FocusRoutingTest#touchingTheEditorGutterTakesFocusFromTheTerminal before=false after=false wall=1798419219889
+KPRUNNER class=app.keyport.ide.FocusRoutingTest method=switchingTerminalsMovesInputToTheNewOne
+KPFLUSH target=app.keyport.ide.FocusRoutingTest#switchingTerminalsMovesInputToTheNewOne before=false after=false wall=1798419220158
+KPRUNNER class=app.keyport.ide.FocusTouchTest method=tapOnTerminalTakesFocusAndNotifiesHostThenTapOnEditorTakesItBack
+KPFLUSH target=app.keyport.ide.FocusTouchTest#tapOnTerminalTakesFocusAndNotifiesHostThenTapOnEditorTakesItBack before=false after=false wall=1798419220267
+KPRUNNER class=app.keyport.ide.FocusTouchTest method=tapOnTerminalNotifiesHostEvenWhenItAlreadyHasAndroidFocus
+KPFLUSH target=app.keyport.ide.FocusTouchTest#tapOnTerminalNotifiesHostEvenWhenItAlreadyHasAndroidFocus before=false after=false wall=1798419220532
+KPRUNNER class=app.keyport.ide.FocusTouchTest method=draggingTheTerminalScrollsScrollbackBothWays
+KPFLUSH target=app.keyport.ide.FocusTouchTest#draggingTheTerminalScrollsScrollbackBothWays before=false after=false wall=1798419220728
+KPRUNNER class=app.keyport.ide.FoldArrowWrapTest method=wrapOnDrawsDimmedArrows
+KPFLUSH target=app.keyport.ide.FoldArrowWrapTest#wrapOnDrawsDimmedArrows before=false after=false wall=1798419220959
+KPRUNNER class=app.keyport.ide.FoldArrowWrapTest method=wrapOffDrawsFullColorArrows
+KPFLUSH target=app.keyport.ide.FoldArrowWrapTest#wrapOffDrawsFullColorArrows before=false after=false wall=1798419221219
+KPRUNNER class=app.keyport.ide.FoldGitScrollTest method=foldChipFollowsScroll
+KPFLUSH target=app.keyport.ide.FoldGitScrollTest#foldChipFollowsScroll before=false after=false wall=1798419221387
+KPRUNNER class=app.keyport.ide.FoldGitScrollTest method=gitBarStraddlingTheTopEdgeIsClamped
+KPFLUSH target=app.keyport.ide.FoldGitScrollTest#gitBarStraddlingTheTopEdgeIsClamped before=false after=false wall=1798419221547
+KPRUNNER class=app.keyport.ide.FoldGitScrollTest method=gitBarsFollowScroll
+KPFLUSH target=app.keyport.ide.FoldGitScrollTest#gitBarsFollowScroll before=false after=false wall=1798419221726
+KPRUNNER class=app.keyport.ide.GoalColumnTest method=aHorizontalMoveStartsANewGoalColumn
+KPFLUSH target=app.keyport.ide.GoalColumnTest#aHorizontalMoveStartsANewGoalColumn before=false after=false wall=1798419223598
+KPRUNNER class=app.keyport.ide.GoalColumnTest method=aLongerRowAfterAShorterOneRestoresTheXTheRunAskedFor
+KPFLUSH target=app.keyport.ide.GoalColumnTest#aLongerRowAfterAShorterOneRestoresTheXTheRunAskedFor before=false after=false wall=1798419223748
+KPRUNNER class=app.keyport.ide.GoalColumnTest method=aShorterRowAfterALongerOneDrawsTheCaretAtThatRowsEnd
+KPFLUSH target=app.keyport.ide.GoalColumnTest#aShorterRowAfterALongerOneDrawsTheCaretAtThatRowsEnd before=false after=false wall=1798419223908
+KPRUNNER class=app.keyport.ide.GutterMarksTest method=addedChangedAndDeletedMarksAreDrawn
+KPFLUSH target=app.keyport.ide.GutterMarksTest#addedChangedAndDeletedMarksAreDrawn before=false after=false wall=1798419224191
+KPRUNNER class=app.keyport.ide.GutterMarksTest method=noMarksDrawsNothing
+KPFLUSH target=app.keyport.ide.GutterMarksTest#noMarksDrawsNothing before=false after=false wall=1798419224429
+KPRUNNER class=app.keyport.ide.ImeBridgeTest method=newlineInsideCommittedTextIsEnter
+KPFLUSH target=app.keyport.ide.ImeBridgeTest#newlineInsideCommittedTextIsEnter before=false after=false wall=1798419224668
+KPRUNNER class=app.keyport.ide.ImeBridgeTest method=gotoAcceptsDigitsOnly
+KPFLUSH target=app.keyport.ide.ImeBridgeTest#gotoAcceptsDigitsOnly before=false after=false wall=1798419224730
+KPRUNNER class=app.keyport.ide.ImeBridgeTest method=isATextEditorAndFocusable
+KPFLUSH target=app.keyport.ide.ImeBridgeTest#isATextEditorAndFocusable before=false after=false wall=1798419224781
+KPRUNNER class=app.keyport.ide.ImeBridgeTest method=composingTextIsDeliveredOnceOnFinish
+KPFLUSH target=app.keyport.ide.ImeBridgeTest#composingTextIsDeliveredOnceOnFinish before=false after=false wall=1798419224842
+KPRUNNER class=app.keyport.ide.ImeBridgeTest method=softKeyboardTextArabicBackspaceAndEnterReachTheBar
+KPFLUSH target=app.keyport.ide.ImeBridgeTest#softKeyboardTextArabicBackspaceAndEnterReachTheBar before=false after=false wall=1798419224897
+KPRUNNER class=app.keyport.ide.ImeMcTest method=autocorrectRegionThenCommitFixesEveryCaret
+KPFLUSH target=app.keyport.ide.ImeMcTest#autocorrectRegionThenCommitFixesEveryCaret before=false after=false wall=1798419224982
+KPRUNNER class=app.keyport.ide.ImeMcTest method=commitTextTypesAtEveryCaret
+KPFLUSH target=app.keyport.ide.ImeMcTest#commitTextTypesAtEveryCaret before=false after=false wall=1798419225133
+KPRUNNER class=app.keyport.ide.ImeMcTest method=tabKeyEventTypesTheIndentUnitAtEveryCaret
+KPFLUSH target=app.keyport.ide.ImeMcTest#tabKeyEventTypesTheIndentUnitAtEveryCaret before=false after=false wall=1798419225295
+KPRUNNER class=app.keyport.ide.ImeMcTest method=keyboardRestartClearsComposingState
+KPFLUSH target=app.keyport.ide.ImeMcTest#keyboardRestartClearsComposingState before=false after=false wall=1798419225627
+KPRUNNER class=app.keyport.ide.ImeMcTest method=shiftLeftGrowsPrimaryAndExtraEqually
+KPFLUSH target=app.keyport.ide.ImeMcTest#shiftLeftGrowsPrimaryAndExtraEqually before=false after=false wall=1798419225754
+KPRUNNER class=app.keyport.ide.ImeMcTest method=composingThenCommitTypesAtEveryCaret
+KPFLUSH target=app.keyport.ide.ImeMcTest#composingThenCommitTypesAtEveryCaret before=false after=false wall=1798419225879
+KPRUNNER class=app.keyport.ide.ImeMcTest method=multipleKeyEventCharactersTypeAtEveryCaret
+KPFLUSH target=app.keyport.ide.ImeMcTest#multipleKeyEventCharactersTypeAtEveryCaret before=false after=false wall=1798419225980
+KPRUNNER class=app.keyport.ide.ImeMcTest method=abandonedCompositionDoesNotDeleteUserText
+KPFLUSH target=app.keyport.ide.ImeMcTest#abandonedCompositionDoesNotDeleteUserText before=false after=false wall=1798419226119
+KPRUNNER class=app.keyport.ide.ImeMcTest method=letterKeyEventsTypeAtEveryCaret
+KPFLUSH target=app.keyport.ide.ImeMcTest#letterKeyEventsTypeAtEveryCaret before=false after=false wall=1798419226239
+KPRUNNER class=app.keyport.ide.ImeMcTest method=extrasDroppedMidComposingDoNotDuplicateTheWord
+KPFLUSH target=app.keyport.ide.ImeMcTest#extrasDroppedMidComposingDoNotDuplicateTheWord before=false after=false wall=1798419226392
+KPRUNNER class=app.keyport.ide.ImeMcTest method=deleteSurroundingBackspacesAtEveryCaret
+KPFLUSH target=app.keyport.ide.ImeMcTest#deleteSurroundingBackspacesAtEveryCaret before=false after=false wall=1798419226500
+KPRUNNER class=app.keyport.ide.ImeMcTest method=staleAltMetaOnASoftKeyboardEventStillTypes
+KPFLUSH target=app.keyport.ide.ImeMcTest#staleAltMetaOnASoftKeyboardEventStillTypes before=false after=false wall=1798419226612
+KPRUNNER class=app.keyport.ide.ImeMcTest method=extrasChangeNotifiesStatus
+KPFLUSH target=app.keyport.ide.ImeMcTest#extrasChangeNotifiesStatus before=false after=false wall=1798419226749
+KPRUNNER class=app.keyport.ide.ImeMcTest method=enterKeyEventNewlinesAtEveryCaret
+KPFLUSH target=app.keyport.ide.ImeMcTest#enterKeyEventNewlinesAtEveryCaret before=false after=false wall=1798419227001
+KPRUNNER class=app.keyport.ide.ImeMcTest method=delKeyEventBackspacesAtEveryCaret
+KPFLUSH target=app.keyport.ide.ImeMcTest#delKeyEventBackspacesAtEveryCaret before=false after=false wall=1798419227130
+KPRUNNER class=app.keyport.ide.ImeMcTest method=composingWithEmojiRetypesByCodePoints
+KPFLUSH target=app.keyport.ide.ImeMcTest#composingWithEmojiRetypesByCodePoints before=false after=false wall=1798419227350
+KPRUNNER class=app.keyport.ide.JsoncDiagnosticsTest method=aBlockCommentProducesNothing
+KPFLUSH target=app.keyport.ide.JsoncDiagnosticsTest#aBlockCommentProducesNothing before=false after=false wall=1798419227594
+KPRUNNER class=app.keyport.ide.JsoncDiagnosticsTest method=theJsoncScopeResolvesToItsOwnChecker
+KPFLUSH target=app.keyport.ide.JsoncDiagnosticsTest#theJsoncScopeResolvesToItsOwnChecker before=false after=false wall=1798419227637
+KPRUNNER class=app.keyport.ide.JsoncDiagnosticsTest method=aLineCommentAtTheEndOfAValidFileProducesNothing
+KPFLUSH target=app.keyport.ide.JsoncDiagnosticsTest#aLineCommentAtTheEndOfAValidFileProducesNothing before=false after=false wall=1798419227680
+KPRUNNER class=app.keyport.ide.JsoncDiagnosticsTest method=plainJsonStillHasNoCommentAndStillRedsOne
+KPFLUSH target=app.keyport.ide.JsoncDiagnosticsTest#plainJsonStillHasNoCommentAndStillRedsOne before=false after=false wall=1798419227708
+KPRUNNER class=app.keyport.ide.JsoncDiagnosticsTest method=contentAfterTheValueIsAnErrorInBothFiles
+KPFLUSH target=app.keyport.ide.JsoncDiagnosticsTest#contentAfterTheValueIsAnErrorInBothFiles before=false after=false wall=1798419227743
+KPRUNNER class=app.keyport.ide.JsoncDiagnosticsTest method=aBrokenFileWithACommentStillProducesOneDiagnosticAtTheOriginalOffset
+KPFLUSH target=app.keyport.ide.JsoncDiagnosticsTest#aBrokenFileWithACommentStillProducesOneDiagnosticAtTheOriginalOffset before=false after=false wall=1798419227781
+KPRUNNER class=app.keyport.ide.JsoncDiagnosticsTest method=aSlashSlashInsideAStringIsNotACommentAndTheFileStillParses
+KPFLUSH target=app.keyport.ide.JsoncDiagnosticsTest#aSlashSlashInsideAStringIsNotACommentAndTheFileStillParses before=false after=false wall=1798419227817
+KPRUNNER class=app.keyport.ide.LinkInputUtf8Test method=threeByteLetterSplitAtEveryByte
+KPFLUSH target=app.keyport.ide.LinkInputUtf8Test#threeByteLetterSplitAtEveryByte before=false after=false wall=1798419230688
+KPRUNNER class=app.keyport.ide.LinkInputUtf8Test method=wholeCharactersAreUnaffected
+KPFLUSH target=app.keyport.ide.LinkInputUtf8Test#wholeCharactersAreUnaffected before=false after=false wall=1798419230778
+KPRUNNER class=app.keyport.ide.LinkInputUtf8Test method=aNewSessionDoesNotInheritAHalfCharacter
+KPFLUSH target=app.keyport.ide.LinkInputUtf8Test#aNewSessionDoesNotInheritAHalfCharacter before=false after=false wall=1798419230876
+KPRUNNER class=app.keyport.ide.LinkInputUtf8Test method=fourByteCharacterSplitAtEveryByte
+KPFLUSH target=app.keyport.ide.LinkInputUtf8Test#fourByteCharacterSplitAtEveryByte before=false after=false wall=1798419230952
+KPRUNNER class=app.keyport.ide.LinkInputUtf8Test method=arabicWordSplitAtEveryByte
+KPFLUSH target=app.keyport.ide.LinkInputUtf8Test#arabicWordSplitAtEveryByte before=false after=false wall=1798419231045
+KPRUNNER class=app.keyport.ide.RtlMcDrawTest method=extraSelectionFollowsScroll
+KPFLUSH target=app.keyport.ide.RtlMcDrawTest#extraSelectionFollowsScroll before=false after=false wall=1798419238472
+KPRUNNER class=app.keyport.ide.RtlMcDrawTest method=extraSelectionSpansSameWidthAsPrimaryOnRtl
+KPFLUSH target=app.keyport.ide.RtlMcDrawTest#extraSelectionSpansSameWidthAsPrimaryOnRtl before=false after=false wall=1798419238743
+KPRUNNER class=app.keyport.ide.RtlMcDrawTest method=extraSelectionLandsOnItsLineWithTheFrameworkScrollTranslation
+KPFLUSH target=app.keyport.ide.RtlMcDrawTest#extraSelectionLandsOnItsLineWithTheFrameworkScrollTranslation before=false after=false wall=1798419238857
+KPRUNNER class=app.keyport.ide.RtlScopeTest method=arabicLettersRunRightToLeft
+KPFLUSH target=app.keyport.ide.RtlScopeTest#arabicLettersRunRightToLeft before=false after=false wall=1798419238966
+KPRUNNER class=app.keyport.ide.RtlScopeTest method=mixedLineKeepsLatinCodeInPlace
+KPFLUSH target=app.keyport.ide.RtlScopeTest#mixedLineKeepsLatinCodeInPlace before=false after=false wall=1798419239208
+KPRUNNER class=app.keyport.ide.RtlScopeTest method=arabicShapesAtEveryZoomLevel
+KPFLUSH target=app.keyport.ide.RtlScopeTest#arabicShapesAtEveryZoomLevel before=false after=false wall=1798419239334
+KPRUNNER class=app.keyport.ide.RtlScreenshotTest method=aFreshDocumentTakesATypedCharacterAndAnEnterBeforeItsFirstMeasure
+KPFLUSH target=app.keyport.ide.RtlScreenshotTest#aFreshDocumentTakesATypedCharacterAndAnEnterBeforeItsFirstMeasure before=false after=false wall=1798419240374
+KPRUNNER class=app.keyport.ide.RtlScreenshotTest method=arabicTextSurvivesEditOps
+KPFLUSH target=app.keyport.ide.RtlScreenshotTest#arabicTextSurvivesEditOps before=false after=false wall=1798419240496
+KPRUNNER class=app.keyport.ide.RtlScreenshotTest method=caretMovesThroughMixedLine
+KPFLUSH target=app.keyport.ide.RtlScreenshotTest#caretMovesThroughMixedLine before=false after=false wall=1798419240664
+KPRUNNER class=app.keyport.ide.RtlScreenshotTest method=anInsertBeforeTheFirstMeasureDoesNotIndexRecordsThatDoNotExist
+KPFLUSH target=app.keyport.ide.RtlScreenshotTest#anInsertBeforeTheFirstMeasureDoesNotIndexRecordsThatDoNotExist before=false after=false wall=1798419240750
+KPRUNNER class=app.keyport.ide.RtlScreenshotTest method=longArabicLineWrapsOrScrolls
+KPFLUSH target=app.keyport.ide.RtlScreenshotTest#longArabicLineWrapsOrScrolls before=false after=false wall=1798419240856
+KPRUNNER class=app.keyport.ide.RtlScreenshotTest method=arabicRenders
+KPFLUSH target=app.keyport.ide.RtlScreenshotTest#arabicRenders before=false after=false wall=1798419241142
+KPRUNNER class=app.keyport.ide.S10Test method=outdentAndSelection
+KPFLUSH target=app.keyport.ide.S10Test#outdentAndSelection before=false after=false wall=1798419241588
+KPRUNNER class=app.keyport.ide.S10Test method=chromeRowRules
+KPFLUSH target=app.keyport.ide.S10Test#chromeRowRules before=false after=false wall=1798419241797
+KPRUNNER class=app.keyport.ide.S10Test method=indentMovesTheCaretWithItsText
+KPFLUSH target=app.keyport.ide.S10Test#indentMovesTheCaretWithItsText before=false after=false wall=1798419241854
+KPRUNNER class=app.keyport.ide.S10Test method=squeezeRules
+KPFLUSH target=app.keyport.ide.S10Test#squeezeRules before=false after=false wall=1798419242026
+KPRUNNER class=app.keyport.ide.S11Test method=contentViewIntentOpensATabWithTheDisplayNameOnColdStart
+KPFLUSH target=app.keyport.ide.S11Test#contentViewIntentOpensATabWithTheDisplayNameOnColdStart before=false after=false wall=1798419247072
+KPRUNNER class=app.keyport.ide.S11Test method=unreadableContentUriShowsADialogAndNoRecent
+KPFLUSH target=app.keyport.ide.S11Test#unreadableContentUriShowsADialogAndNoRecent before=true after=false wall=1798419247587
+KPRUNNER class=app.keyport.ide.S13CaretTest method=caretLineStaysVisibleWhenTheEditorShrinks
+KPFLUSH target=app.keyport.ide.S13CaretTest#caretLineStaysVisibleWhenTheEditorShrinks before=true after=false wall=1798419248212
+KPRUNNER class=app.keyport.ide.S13Test method=everyGutterPositionTogglesBothWays
+KPFLUSH target=app.keyport.ide.S13Test#everyGutterPositionTogglesBothWays before=false after=false wall=1798419248335
+KPRUNNER class=app.keyport.ide.S13Test method=tapOnTheFoldChipUnfolds
+KPFLUSH target=app.keyport.ide.S13Test#tapOnTheFoldChipUnfolds before=false after=false wall=1798419248444
+KPRUNNER class=app.keyport.ide.S13Test method=secondTapOnTheFoldArrowUnfolds
+KPFLUSH target=app.keyport.ide.S13Test#secondTapOnTheFoldArrowUnfolds before=false after=false wall=1798419248522
+KPRUNNER class=app.keyport.ide.S7Test method=copyModeCopiesAndSaysSo
+KPFLUSH target=app.keyport.ide.S7Test#copyModeCopiesAndSaysSo before=false after=false wall=1798419248608
+KPRUNNER class=app.keyport.ide.S7Test method=bundledBusyboxRunsAshWithClearAndLs
+KPFLUSH target=app.keyport.ide.S7Test#bundledBusyboxRunsAshWithClearAndLs before=false after=false wall=1798419248673
+KPRUNNER class=app.keyport.ide.S7Test method=termKeysMapPgUpPgDnAndClose
+KPFLUSH target=app.keyport.ide.S7Test#termKeysMapPgUpPgDnAndClose before=false after=false wall=1798419253736
+KPRUNNER class=app.keyport.ide.S7Test method=hotCopyRemembersLineEndings
+KPFLUSH target=app.keyport.ide.S7Test#hotCopyRemembersLineEndings before=false after=false wall=1798419253793
+KPRUNNER class=app.keyport.ide.S7Test method=tappingATabSelectsIt
+KPFLUSH target=app.keyport.ide.S7Test#tappingATabSelectsIt before=false after=false wall=1798419253853
+KPRUNNER class=app.keyport.ide.S7Test method=shellPickPrefersTermuxThenBusyboxThenSh
+KPFLUSH target=app.keyport.ide.S7Test#shellPickPrefersTermuxThenBusyboxThenSh before=false after=false wall=1798419254052
+KPRUNNER class=app.keyport.ide.S7Test method=crlfFileKeepsCrlfAfterAnEdit
+KPFLUSH target=app.keyport.ide.S7Test#crlfFileKeepsCrlfAfterAnEdit before=false after=false wall=1798419254102
+KPRUNNER class=app.keyport.ide.S8Test method=firstMatchAtOrAfterCaretIsOneOfN
+KPFLUSH target=app.keyport.ide.S8Test#firstMatchAtOrAfterCaretIsOneOfN before=false after=false wall=1798419254159
+KPRUNNER class=app.keyport.ide.S8Test method=paletteRowsAreAtLeast30dpTall
+KPFLUSH target=app.keyport.ide.S8Test#paletteRowsAreAtLeast30dpTall before=false after=false wall=1798419254218
+KPRUNNER class=app.keyport.ide.S8Test method=compactStatusIsNeverBlank
+KPFLUSH target=app.keyport.ide.S8Test#compactStatusIsNeverBlank before=false after=false wall=1798419254298
+KPRUNNER class=app.keyport.ide.S8Test method=paletteCloseButtonCallsOnClose
+KPFLUSH target=app.keyport.ide.S8Test#paletteCloseButtonCallsOnClose before=false after=false wall=1798419254344
+KPRUNNER class=app.keyport.ide.S8Test method=compactFindReplaceBarIsTwoTightRows
+KPFLUSH target=app.keyport.ide.S8Test#compactFindReplaceBarIsTwoTightRows before=false after=false wall=1798419254429
+KPRUNNER class=app.keyport.ide.S8Test method=compactFindBarIsOneTightRow
+KPFLUSH target=app.keyport.ide.S8Test#compactFindBarIsOneTightRow before=false after=false wall=1798419254494
+KPRUNNER class=app.keyport.ide.S8Test method=findBarCloseButtonCallsOnCloseAndKeepsCompactHeight
+KPFLUSH target=app.keyport.ide.S8Test#findBarCloseButtonCallsOnCloseAndKeepsCompactHeight before=false after=false wall=1798419254608
+KPRUNNER class=app.keyport.ide.S8Test method=editorHandsKeyboardTextToTheTerminalWhileItOwnsFocus
+KPFLUSH target=app.keyport.ide.S8Test#editorHandsKeyboardTextToTheTerminalWhileItOwnsFocus before=false after=false wall=1798419254917
+KPRUNNER class=app.keyport.ide.S9ShellTest method=tapOnTheEditorReportsATapButADragDoesNot
+KPFLUSH target=app.keyport.ide.S9ShellTest#tapOnTheEditorReportsATapButADragDoesNot before=false after=false wall=1798419255050
+KPRUNNER class=app.keyport.ide.S9ShellTest method=shellTitleAndBannerSayWhichShellRuns
+KPFLUSH target=app.keyport.ide.S9ShellTest#shellTitleAndBannerSayWhichShellRuns before=false after=false wall=1798419255125
+KPRUNNER class=app.keyport.ide.S9ShellTest method=busyboxAshOnAPtyHasAControllingTty
+KPFLUSH target=app.keyport.ide.S9ShellTest#busyboxAshOnAPtyHasAControllingTty before=false after=false wall=1798419255146
+KPRUNNER class=app.keyport.ide.S9Test method=ctrlBacktickMovesFocusToTerminalAndTextFollows
+KPFLUSH target=app.keyport.ide.S9Test#ctrlBacktickMovesFocusToTerminalAndTextFollows before=false after=false wall=1798419270186
+KPRUNNER class=app.keyport.ide.SameLineCaretTest method=aNormalSelectionChangeStillDropsTheExtras
+KPFLUSH target=app.keyport.ide.SameLineCaretTest#aNormalSelectionChangeStillDropsTheExtras before=false after=false wall=1798419270614
+KPRUNNER class=app.keyport.ide.SameLineCaretTest method=addCaretLineAddsAThirdCaretWithoutCollapsingTheTwoOnOneLine
+KPFLUSH target=app.keyport.ide.SameLineCaretTest#addCaretLineAddsAThirdCaretWithoutCollapsingTheTwoOnOneLine before=false after=false wall=1798419270700
+KPRUNNER class=app.keyport.ide.SameLineCaretTest method=arrowsMoveBothCaretsOnOneLineAndKeepThePrimary
+KPFLUSH target=app.keyport.ide.SameLineCaretTest#arrowsMoveBothCaretsOnOneLineAndKeepThePrimary before=false after=false wall=1798419270811
+KPRUNNER class=app.keyport.ide.SameLineCaretTest method=altClickInsideASelectionRefusesAndNamesTheReason
+KPFLUSH target=app.keyport.ide.SameLineCaretTest#altClickInsideASelectionRefusesAndNamesTheReason before=false after=false wall=1798419270915
+KPRUNNER class=app.keyport.ide.SameLineCaretTest method=altClickAddsThenRemovesACaretOnTheSameLineAndNeverMovesThePrimary
+KPFLUSH target=app.keyport.ide.SameLineCaretTest#altClickAddsThenRemovesACaretOnTheSameLineAndNeverMovesThePrimary before=false after=false wall=1798419271020
+KPRUNNER class=app.keyport.ide.SameLineCaretTest method=altDragDoesNotToggleACaret
+KPFLUSH target=app.keyport.ide.SameLineCaretTest#altDragDoesNotToggleACaret before=false after=false wall=1798419271124
+KPRUNNER class=app.keyport.ide.SameLineCaretTest method=anRtlSelectionCollapsesToItsVisualLeftEdgeWhileTheOtherCaretMoves
+KPFLUSH target=app.keyport.ide.SameLineCaretTest#anRtlSelectionCollapsesToItsVisualLeftEdgeWhileTheOtherCaretMoves before=false after=false wall=1798419271210
+KPRUNNER class=app.keyport.ide.SameLineCaretTest method=altClickOnThePrimaryPromotesASurvivingCaret
+KPFLUSH target=app.keyport.ide.SameLineCaretTest#altClickOnThePrimaryPromotesASurvivingCaret before=false after=false wall=1798419271331
+KPRUNNER class=app.keyport.ide.SameLineCaretTest method=altClickOnTheOnlyCaretRefusesAndNamesTheReason
+KPFLUSH target=app.keyport.ide.SameLineCaretTest#altClickOnTheOnlyCaretRefusesAndNamesTheReason before=false after=false wall=1798419271445
+KPRUNNER class=app.keyport.ide.SameLineCaretTest method=shiftArrowThenAPlainArrowCollapsesEachSelectionToItsEdge
+KPFLUSH target=app.keyport.ide.SameLineCaretTest#shiftArrowThenAPlainArrowCollapsesEachSelectionToItsEdge before=false after=false wall=1798419271535
+KPRUNNER class=app.keyport.ide.SameLineCaretTest method=typingWritesAtBothCaretsOnOneLine
+KPFLUSH target=app.keyport.ide.SameLineCaretTest#typingWritesAtBothCaretsOnOneLine before=false after=false wall=1798419271652
+KPRUNNER class=app.keyport.ide.SameXOffsetTest method=anXInsideTheShorterRowStillWinsOverTheCaretsColumn
+KPFLUSH target=app.keyport.ide.SameXOffsetTest#anXInsideTheShorterRowStillWinsOverTheCaretsColumn before=false after=false wall=1798419271734
+KPRUNNER class=app.keyport.ide.SameXOffsetTest method=anXPastTheEndOfAShorterRowKeepsTheCaretsColumnAndIsNotTheRowsEnd
+KPFLUSH target=app.keyport.ide.SameXOffsetTest#anXPastTheEndOfAShorterRowKeepsTheCaretsColumnAndIsNotTheRowsEnd before=false after=false wall=1798419271813
+KPRUNNER class=app.keyport.ide.SameXOffsetTest method=anXAtTheLeadingEdgeOfAShorterRowsFirstCharacterMapsToThatCharacter
+KPFLUSH target=app.keyport.ide.SameXOffsetTest#anXAtTheLeadingEdgeOfAShorterRowsFirstCharacterMapsToThatCharacter before=false after=false wall=1798419271895
+KPRUNNER class=app.keyport.ide.SameXOffsetTest method=aCaretOnAMiddleLineLandsOnTheCharacterItsXIsOver
+KPFLUSH target=app.keyport.ide.SameXOffsetTest#aCaretOnAMiddleLineLandsOnTheCharacterItsXIsOver before=false after=false wall=1798419272010
+KPRUNNER class=app.keyport.ide.SettingsFocusTest method=theEditorDoesNotHoldTheKeyboardUnderTheSettingsPage
+KPFLUSH target=app.keyport.ide.SettingsFocusTest#theEditorDoesNotHoldTheKeyboardUnderTheSettingsPage before=false after=false wall=1798419272135
+KPRUNNER class=io.github.rosemoe.sora.widget.component.CompletionGeometrySelectionTest method=placementWithAMultiLineSelectionBeforeAnyDrawDoesNotThrow
+KPFLUSH target=io.github.rosemoe.sora.widget.component.CompletionGeometrySelectionTest#placementWithAMultiLineSelectionBeforeAnyDrawDoesNotThrow before=false after=false wall=1798419272525
+KPRUNNER class=io.github.rosemoe.sora.widget.component.CompletionGeometrySelectionTest method=insertingWithAMultiLineSelectionBeforeAnyDrawDoesNotThrow
+KPFLUSH target=io.github.rosemoe.sora.widget.component.CompletionGeometrySelectionTest#insertingWithAMultiLineSelectionBeforeAnyDrawDoesNotThrow before=false after=false wall=1798419272585
+KPRUNNER class=io.github.rosemoe.sora.widget.component.CompletionHiddenPlacementTest method=aHiddenCompletionWindowIsNotPlacedOnAnInsertedCharacter
+KPFLUSH target=io.github.rosemoe.sora.widget.component.CompletionHiddenPlacementTest#aHiddenCompletionWindowIsNotPlacedOnAnInsertedCharacter before=false after=false wall=1798419272649
+KPRUNNER class=io.github.rosemoe.sora.widget.component.CompletionNoLayoutTest method=aPlacementWithALayoutRunsAndAsksTheAnchor
+KPFLUSH target=io.github.rosemoe.sora.widget.component.CompletionNoLayoutTest#aPlacementWithALayoutRunsAndAsksTheAnchor before=false after=false wall=1798419272718
+KPRUNNER class=io.github.rosemoe.sora.widget.component.CompletionNoLayoutTest method=aPlacementWithNoLayoutReturnsBeforeItAsksTheAnchor
+KPFLUSH target=io.github.rosemoe.sora.widget.component.CompletionNoLayoutTest#aPlacementWithNoLayoutReturnsBeforeItAsksTheAnchor before=false after=false wall=1798419272780
+KPRUNNER class=io.github.rosemoe.sora.widget.component.PopupPlacementTest method=aChildMoreThanARowFromThePlacementIsNotSettled
+KPFLUSH target=io.github.rosemoe.sora.widget.component.PopupPlacementTest#aChildMoreThanARowFromThePlacementIsNotSettled before=false after=false wall=1798419272855
+KPRUNNER class=io.github.rosemoe.sora.widget.component.PopupPlacementTest method=anUnmeasuredChildIsNotSettled
+KPFLUSH target=io.github.rosemoe.sora.widget.component.PopupPlacementTest#anUnmeasuredChildIsNotSettled before=false after=false wall=1798419272875
+KPRUNNER class=io.github.rosemoe.sora.widget.component.PopupPlacementTest method=theShortListChildIsSettledOnceTheAnchorIsRight
+KPFLUSH target=io.github.rosemoe.sora.widget.component.PopupPlacementTest#theShortListChildIsSettledOnceTheAnchorIsRight before=false after=false wall=1798419272900
+KPRUNNER class=io.github.rosemoe.sora.widget.component.PopupPlacementTest method=aPopupStillUpPublishes
+KPFLUSH target=io.github.rosemoe.sora.widget.component.PopupPlacementTest#aPopupStillUpPublishes before=false after=false wall=1798419272926
+KPRUNNER class=io.github.rosemoe.sora.widget.component.PopupPlacementTest method=aChildAtThePlacementIsSettled
+KPFLUSH target=io.github.rosemoe.sora.widget.component.PopupPlacementTest#aChildAtThePlacementIsSettled before=false after=false wall=1798419272952
+KPRUNNER class=io.github.rosemoe.sora.widget.component.PopupPlacementTest method=thePlacementDoesNotCountTheScrollTwice
+KPFLUSH target=io.github.rosemoe.sora.widget.component.PopupPlacementTest#thePlacementDoesNotCountTheScrollTwice before=false after=false wall=1798419272976
+KPRUNNER class=io.github.rosemoe.sora.widget.component.PopupPlacementTest method=aPopupDismissedWhileTheLineWaitedPublishesNothing
+KPFLUSH target=io.github.rosemoe.sora.widget.component.PopupPlacementTest#aPopupDismissedWhileTheLineWaitedPublishesNothing before=false after=false wall=1798419273010
+KPRUNNER class=io.github.rosemoe.sora.widget.component.PopupPlacementTest method=theLineReportsTheChildWhenItSettles
+KPFLUSH target=io.github.rosemoe.sora.widget.component.PopupPlacementTest#theLineReportsTheChildWhenItSettles before=false after=false wall=1798419273044
+KPRUNNER class=io.github.rosemoe.sora.widget.component.PopupPlacementTest method=aChildWithinOneRowOfThePlacementIsSettled
+KPFLUSH target=io.github.rosemoe.sora.widget.component.PopupPlacementTest#aChildWithinOneRowOfThePlacementIsSettled before=false after=false wall=1798419273065
+KPRUNNER class=io.github.rosemoe.sora.widget.component.PopupPlacementTest method=aPopupPlacedAtTheWindowTopIsSettled
+KPFLUSH target=io.github.rosemoe.sora.widget.component.PopupPlacementTest#aPopupPlacedAtTheWindowTopIsSettled before=false after=false wall=1798419273084
+KPRUNNER class=io.github.rosemoe.sora.widget.component.PopupPlacementTest method=theLineReportsThePlacementWhenTheChildWillNotSettle
+KPFLUSH target=io.github.rosemoe.sora.widget.component.PopupPlacementTest#theLineReportsThePlacementWhenTheChildWillNotSettle before=false after=false wall=1798419273105
+KPRUNNER class=io.github.rosemoe.sora.widget.component.PopupPlacementTest method=aPlacementMadeBeforeTheFirstShowStillPublishes
+KPFLUSH target=io.github.rosemoe.sora.widget.component.PopupPlacementTest#aPlacementMadeBeforeTheFirstShowStillPublishes before=false after=false wall=1798419273124
+KPRUNNER class=io.github.rosemoe.sora.widget.component.PopupPlacementTest method=aChildStillAtTheWindowOriginIsNotSettled
+KPFLUSH target=io.github.rosemoe.sora.widget.component.PopupPlacementTest#aChildStillAtTheWindowOriginIsNotSettled before=false after=false wall=1798419273144
+KPRUNNER class=io.github.rosemoe.sora.widget.component.PublishCurrentTest method=theLiveRequestsPublishApplies
+KPFLUSH target=io.github.rosemoe.sora.widget.component.PublishCurrentTest#theLiveRequestsPublishApplies before=false after=false wall=1798419273169
+KPRUNNER class=io.github.rosemoe.sora.widget.component.PublishCurrentTest method=aPublishWithNoThreadBehindItDoesNotApply
+KPFLUSH target=io.github.rosemoe.sora.widget.component.PublishCurrentTest#aPublishWithNoThreadBehindItDoesNotApply before=false after=false wall=1798419273189
+KPRUNNER class=io.github.rosemoe.sora.widget.component.PublishCurrentTest method=aPublishFromAReplacedRequestDoesNotApply
+KPFLUSH target=io.github.rosemoe.sora.widget.component.PublishCurrentTest#aPublishFromAReplacedRequestDoesNotApply before=false after=false wall=1798419273212
+KPRUNNER class=io.github.rosemoe.sora.widget.component.PublishCurrentTest method=theReplacementRequestsOwnPublishApplies
+KPFLUSH target=io.github.rosemoe.sora.widget.component.PublishCurrentTest#theReplacementRequestsOwnPublishApplies before=false after=false wall=1798419273232

@@ -38,7 +38,11 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St
     /** Why the quick-open list may be incomplete: the 20000 file cap, or folders the provider refused to list. Empty when complete. */
     var scanNote by mutableStateOf("")
     @Volatile private var scanGen = 0
-    @Volatile private var listErrors = 0
+    // COMPOSE STATE, NOT ONLY A VOLATILE COUNTER: the tree draws an empty-folder message from it, and a plain field would
+    // never recompose the sidebar when a listing failed (FO-OPEN, 28 Dec 2026: a failed listing looked exactly like an
+    // empty folder). Writes come from the listing thread; snapshot state is safe there.
+    var listErrors by mutableStateOf(0)
+        private set
     var selected by mutableStateOf(0)
 
     private val skipDirs = setOf(".git", "node_modules", "build", "__pycache__", ".gradle", ".idea", ".venv", "venv")
@@ -201,6 +205,15 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St
     }
 
     companion object {
+        /**
+         * WHAT AN EMPTY TREE SAYS. An empty folder and a listing that failed drew the same screen, which is why FO-OPEN could
+         * not tell them apart (28 Dec 2026). The message names which one it is, and the failure names the count.
+         */
+        fun emptyTreeMessage(listErrors: Int): String = if (listErrors > 0)
+            "Could not list this folder ($listErrors read(s) failed). Ctrl+Shift+O to choose another."
+        else
+            "This folder is empty."
+
         /** Subsequence match; lower score is better. Null when not a match. */
         fun fuzzy(query: String, e: Entry): Int? {
             if (query.isEmpty()) return e.path.length

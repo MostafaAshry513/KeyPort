@@ -2954,6 +2954,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 Text("Ctrl+Shift+O to open a folder", color = Pal.dim, fontSize = 12.sp, modifier = Modifier.padding(8.dp))
                 return
             }
+            // AN EMPTY TREE HAS TO SAY WHICH EMPTY IT IS: a folder with nothing in it, or a listing that failed. Both drew the
+            // same blank panel, which is why FO-OPEN could not tell them apart (28 Dec 2026).
+            if (ws.rows.isEmpty()) {
+                Text(Workspace.emptyTreeMessage(ws.listErrors), color = Pal.dim, fontSize = 12.sp, modifier = Modifier.padding(8.dp))
+                return
+            }
             val state = rememberLazyListState()
             LaunchedEffect(ws.selected) { if (ws.rows.isNotEmpty()) state.animateScrollToItem((ws.selected - 3).coerceAtLeast(0)) }
             LazyColumn(state = state) {
