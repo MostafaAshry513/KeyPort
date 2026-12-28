@@ -69,31 +69,38 @@ def self_test():
         return 1
     print('selftest: a complete tree passes -> ' + summary)
 
-    cases = {
-        'a bound command with no row': full.replace('        Cmd("Row 7", id = "cmd.one7") { run() },\n', ''),
-        'a multi-chord command with no row': full.replace(
-            '        Cmd("View: Cycle Color Theme", id = "view.cycleTheme") { cycleTheme() },\n', ''),
-        'a table that parsed to nothing': 'val DEFAULTS: List<Binding> = listOf(\n).map { it }\n',
-    }
-    for name, text in cases.items():
-        if name == 'a table that parsed to nothing':
-            open(settings, 'w').write(text)
-            open(main, 'w').write(full)
-        else:
-            open(settings, 'w').write(open(tmp + '/Settings.kt').read() if False else '')
-            # rewrite the settings each time from the original
-            open(settings, 'w').write(
-                'val DEFAULTS: List<Binding> = listOf(\n'
-                + ''.join('    "ctrl+%d" to "cmd.one%d",\n' % (i, i) for i in range(25))
-                + '    "ctrl+k ctrl+t" to "view.cycleTheme",\n'
-                + ').map { it }\n')
-            open(main, 'w').write(text)
+    # EACH CASE NAMES ITS OWN FIXTURE AND ITS OWN MESSAGE.
+    #
+    # These cases used to share one branch keyed on the case's own name - `if name == 'a table that parsed to nothing'` -
+    # and every case then asserted only that SOMETHING went red. So the branch could be inverted and all three still
+    # passed: the wrong fixture produced a different problem, and `if not problems` never came true. That is a test
+    # asserting a fixture it built rather than the result it produced. A case now says which file is broken and which
+    # message it must get back, so the branch that picks the fixture cannot be flipped without the message changing.
+    settings_table = ('val DEFAULTS: List<Binding> = listOf(\n'
+                      + ''.join('    "ctrl+%d" to "cmd.one%d",\n' % (i, i) for i in range(25))
+                      + '    "ctrl+k ctrl+t" to "view.cycleTheme",\n'
+                      + ').map { it }\n')
+    cases = [
+        ('a bound command with no row',
+         (settings_table, full.replace('        Cmd("Row 7", id = "cmd.one7") { run() },\n', '')),
+         'cmd.one7 has a default chord and no palette row carrying its id'),
+        ('a multi-chord command with no row',
+         (settings_table,
+          full.replace('        Cmd("View: Cycle Color Theme", id = "view.cycleTheme") { cycleTheme() },\n', '')),
+         'view.cycleTheme has a default chord and no palette row carrying its id'),
+        ('a table that parsed to nothing',
+         ('val DEFAULTS: List<Binding> = listOf(\n).map { it }\n', full),
+         'DEFAULTS parsed to 0 commands, too few to be the shipped table: refusing to pass on it'),
+    ]
+    for name, (settings_text, main_text), want in cases:
+        open(settings, 'w').write(settings_text)
+        open(main, 'w').write(main_text)
         try:
             problems, _ = check(settings, main)
         except SystemExit as e:
             problems = [str(e)]
-        if not problems:
-            print('SELFTEST FAIL: %s went green' % name)
+        if want not in problems:
+            print('SELFTEST FAIL: %s -> %s' % (name, problems))
             return 1
         print('selftest: %s -> red (%s)' % (name, problems[0][:90]))
     return 0
