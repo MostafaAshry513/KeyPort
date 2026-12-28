@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 724 carry a guard, 302 derived, 422 proximity (58%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2209 rows below, 2006 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 203 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2209 rows below, 2021 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 188 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1475,10 +1475,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PY7 | python_lsp_rows.sh | 652 | asserting | - | - | - |
 | PYCTL | python_lsp_rows.sh | 756 | control | - | LSP_OFF | - |
 | QP1 | qa_touch.sh | 1139 | asserting | - | - | F03 |
-| R-ARM | qa_release.sh | 108 | asserting | - | - | - |
-| R-ARM1 | qa_release.sh | 101 | asserting | - | - | - |
-| R-ARM1b | qa_release.sh | 102 | asserting | - | - | - |
-| R-ARM2 | qa_release.sh | 104 | asserting | - | - | - |
+| R-ARM | qa_release.sh | 108 | asserting | - | - | R21 |
+| R-ARM1 | qa_release.sh | 101 | asserting | - | - | R21 |
+| R-ARM1b | qa_release.sh | 102 | asserting | - | - | R21 |
+| R-ARM2 | qa_release.sh | 104 | asserting | - | - | R21 |
 | R-ENC | restore_enc_rows.sh | 313 | manual | - | - | F19 |
 | R-ENC | restore_enc_rows.sh | 315 | manual | - | - | F19 |
 | R-ENC | restore_enc_rows.sh | 317 | manual | - | - | F19 |
@@ -1519,17 +1519,17 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R-ENC-STATUS | restore_enc_rows.sh | 369 | manual | - | RS | F19 |
 | R-ENC-STATUS | restore_enc_rows.sh | 371 | manual | - | RS (proximity) | F19 |
 | R-ENC-STATUS | restore_enc_rows.sh | 373 | asserting | - | RS (proximity) | F19 |
-| R-FRESH | qa_release.sh | 58 | asserting | - | FRESH_OK | - |
-| R-FRESH | qa_release.sh | 63 | asserting | - | FRESH_OK (proximity) | - |
-| R-REL1 | qa_release.sh | 92 | asserting | - | - | - |
-| R-REL1 | qa_release.sh | 96 | asserting | - | - | - |
-| R-REL2 | qa_release.sh | 93 | asserting | - | - | - |
-| R-REL3 | qa_release.sh | 94 | asserting | - | - | - |
-| R-UPG1 | qa_release.sh | 81 | asserting | - | FRESH_OK (proximity) | - |
-| R-UPG1 | qa_release.sh | 85 | asserting | - | - | - |
-| R-UPG1 | qa_release.sh | 87 | asserting | - | - | - |
-| R-UPG2 | qa_release.sh | 82 | asserting | - | FRESH_OK (proximity) | - |
-| R-UPG3 | qa_release.sh | 83 | asserting | - | - | - |
+| R-FRESH | qa_release.sh | 58 | asserting | - | FRESH_OK | R21 |
+| R-FRESH | qa_release.sh | 63 | asserting | - | FRESH_OK (proximity) | R21 |
+| R-REL1 | qa_release.sh | 92 | asserting | - | - | R21 |
+| R-REL1 | qa_release.sh | 96 | asserting | - | - | R21 |
+| R-REL2 | qa_release.sh | 93 | asserting | - | - | R21 |
+| R-REL3 | qa_release.sh | 94 | asserting | - | - | R21 |
+| R-UPG1 | qa_release.sh | 81 | asserting | - | FRESH_OK (proximity) | R21 |
+| R-UPG1 | qa_release.sh | 85 | asserting | - | - | R21 |
+| R-UPG1 | qa_release.sh | 87 | asserting | - | - | R21 |
+| R-UPG2 | qa_release.sh | 82 | asserting | - | FRESH_OK (proximity) | R21 |
+| R-UPG3 | qa_release.sh | 83 | asserting | - | - | R21 |
 | R01-SAF-12MB | run_f01_f22.sh | 1624 | asserting | - | - | R01a |
 | R01-SAF-12MB-TEXT | run_f01_f22.sh | 1630 | manual | - | - | R01a |
 | R01-SAF-12MB-TEXT | run_f01_f22.sh | 1632 | manual | - | - | R01a |
