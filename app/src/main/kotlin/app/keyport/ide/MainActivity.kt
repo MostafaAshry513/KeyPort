@@ -863,6 +863,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Select Line", "Ctrl+L") { editOp { EditOps.selectLine(it) } },
         Cmd("Edit: Select the Paragraph at the Caret", "") { selectParagraph() },
         Cmd("Edit: Select Whole Lines", "") { selectWholeLines() },
+        Cmd("Edit: Extend the Selection by a Line", "") { extendSelectionLine() },
         Cmd("Edit: Duplicate the Paragraph", "") { duplicateParagraph() },
         Cmd("Edit: Delete the Paragraph", "") { deleteParagraph() },
         Cmd("Edit: Move the Paragraph Up", "") { moveParagraph(true) },
@@ -983,7 +984,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.addCursorBelow" to { (editor as? KpEditor)?.addCaretLine(true) },
         "edit.addCursorAbove" to { (editor as? KpEditor)?.addCaretLine(false) },
         "edit.clearCursors" to { (editor as? KpEditor)?.clearExtras() }, "edit.caretPerLine" to { addCaretPerLine() },
-        "edit.selectLine" to { editOp { EditOps.selectLine(it) } }, "edit.selectParagraph" to { selectParagraph() }, "edit.selectWholeLines" to { selectWholeLines() }, "edit.duplicateParagraph" to { duplicateParagraph() }, "edit.deleteParagraph" to { deleteParagraph() }, "edit.moveParagraphUp" to { moveParagraph(true) }, "edit.moveParagraphDown" to { moveParagraph(false) }, "go.nextParagraph" to { stepParagraph(true) }, "go.prevParagraph" to { stepParagraph(false) }, "edit.selectToLineEnd" to { editOp { EditOps.selectToLineEnd(it) } }, "edit.selectToLineStart" to { editOp { EditOps.selectToLineStart(it) } }, "edit.selectToFileEnd" to { editOp { EditOps.selectToFileEnd(it) } }, "edit.selectToFileStart" to { editOp { EditOps.selectToFileStart(it) } }, "go.lineStart" to { editOp { EditOps.moveToLineStart(it) } }, "go.lineEnd" to { editOp { EditOps.moveToLineEnd(it) } }, "edit.complete" to { requestCompletions() },
+        "edit.selectLine" to { editOp { EditOps.selectLine(it) } }, "edit.selectParagraph" to { selectParagraph() }, "edit.selectWholeLines" to { selectWholeLines() }, "edit.extendLine" to { extendSelectionLine() }, "edit.duplicateParagraph" to { duplicateParagraph() }, "edit.deleteParagraph" to { deleteParagraph() }, "edit.moveParagraphUp" to { moveParagraph(true) }, "edit.moveParagraphDown" to { moveParagraph(false) }, "go.nextParagraph" to { stepParagraph(true) }, "go.prevParagraph" to { stepParagraph(false) }, "edit.selectToLineEnd" to { editOp { EditOps.selectToLineEnd(it) } }, "edit.selectToLineStart" to { editOp { EditOps.selectToLineStart(it) } }, "edit.selectToFileEnd" to { editOp { EditOps.selectToFileEnd(it) } }, "edit.selectToFileStart" to { editOp { EditOps.selectToFileStart(it) } }, "go.lineStart" to { editOp { EditOps.moveToLineStart(it) } }, "go.lineEnd" to { editOp { EditOps.moveToLineEnd(it) } }, "edit.complete" to { requestCompletions() },
         "edit.toggleComment" to { toggleCommentHere() },
         "edit.insertSnippet" to { insertSnippetPalette() }, "edit.nextSnippetField" to { snippetFieldStep(false) }, "edit.prevSnippetField" to { snippetFieldStep(true) },
         "edit.toggleBlockComment" to { toggleBlockCommentHere() },
@@ -7543,6 +7544,24 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.setSelectionRegion(p.line, p.column, q.line, q.column)
         ed.ensureSelectionVisible()
         say("edit.selectWholeLines", "Selected " + (q.line - p.line + 1) + " whole line(s)")
+    }
+
+    /**
+     * Edit: Extend the Selection by a Line - grows the selection one line downward per press through
+     * [ExtendLine.grow], the gesture a desktop does with Shift+Down and a phone does by dragging a handle and hoping.
+     * The start never moves, a bare caret grows to its own whole line first, and a selection already reaching the last
+     * line says so instead of doing nothing.
+     */
+    private fun extendSelectionLine() {
+        val ed = editor ?: run { say("edit.extendLine", "No editor to select in"); return }
+        val c = ed.cursor
+        val r = ExtendLine.grow(ed.text.toString(), c.left, c.right)
+        if (r == null) { say("edit.extendLine", "The selection already reaches the last line"); return }
+        val p = ed.text.indexer.getCharPosition(r.first)
+        val q = ed.text.indexer.getCharPosition(r.second)
+        ed.setSelectionRegion(p.line, p.column, q.line, q.column)
+        ed.ensureSelectionVisible()
+        say("edit.extendLine", "Selected " + (q.line - p.line + 1) + " line(s)")
     }
 
     /**
