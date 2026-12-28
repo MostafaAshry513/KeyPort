@@ -2024,8 +2024,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-BAND-STATUS | term_band_rows.sh | 141 | asserting | - | BAND | F06c |
 | TERM-CONTINUES | term_newroot_explicit.sh | 476 | asserting | - | SUB_T (proximity) | R18 |
 | TERM-CONTINUES | term_newroot_explicit.sh | 477 | asserting | - | SUB_T (proximity) | R18 |
-| TERM-CTRLF-BYTES | term_probe_rows.sh | 170 | manual | - | - | - |
-| TERM-CTRLF-BYTES | term_probe_rows.sh | 172 | control | - | - | - |
+| TERM-CTRLF-BYTES | term_probe_rows.sh | 172 | manual | - | - | - |
+| TERM-CTRLF-BYTES | term_probe_rows.sh | 174 | control | - | - | - |
 | TERM-DEATH-CTL | pty_rows.sh | 691 | control | - | - | F06 |
 | TERM-DEATH-DELIBERATE | pty_rows.sh | 662 | manual | - | - | F06 |
 | TERM-DEATH-DELIBERATE | pty_rows.sh | 665 | asserting | - | - | F06 |
@@ -2042,7 +2042,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-DEATH-SPENT | pty_rows.sh | 654 | asserting | - | DMARK (proximity) | F06 |
 | TERM-EXPLICIT | term_newroot_explicit.sh | 444 | asserting | - | KEY_MARK (proximity) | R18 |
 | TERM-F5-LOCAL | term_f5_rows.sh | 127 | asserting | - | - | R10 |
-| TERM-FS-READ | term_probe_rows.sh | 154 | asserting | - | - | - |
+| TERM-FS-READ | term_probe_rows.sh | 156 | asserting | - | - | - |
 | TERM-NEWROOT | term_newroot_explicit.sh | 527 | asserting | - | - | R18 |
 | TERM-NOTICE-UNGRANTED | term_notice_ungranted.sh | 203 | asserting | - | LSP_N (proximity) | F06 |
 | TERM-OPEN-PICKER | term_run_local_rows.sh | 167 | manual | - | - | F06 |
@@ -2060,8 +2060,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-SHELL-TOY-CTL | pty_rows.sh | 748 | manual | - | - | F06 |
 | TERM-SHELL-TOY-CTL | pty_rows.sh | 788 | manual | - | - | F06 |
 | TERM-SHELL-TOY-CTL | pty_rows.sh | 802 | control | - | CTLMARK (proximity) | F06 |
-| TERM-TYPE-INTEGRITY | term_probe_rows.sh | 161 | manual | - | - | - |
-| TERM-TYPE-INTEGRITY | term_probe_rows.sh | 162 | asserting | - | - | - |
+| TERM-TYPE-INTEGRITY | term_probe_rows.sh | 163 | manual | - | - | - |
+| TERM-TYPE-INTEGRITY | term_probe_rows.sh | 164 | asserting | - | - | - |
 | TERM-ZOOM | term_zoom_rows.sh | 74 | asserting | - | - | F06 |
 | TERMCHORD-CTRL | term_chords_rows.sh | 75 | control | - | - | F06 |
 | TERMCHORD-CTRLC | term_chords_rows.sh | 172 | manual | - | BASE (proximity) | F06 |
