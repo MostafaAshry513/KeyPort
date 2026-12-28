@@ -31,7 +31,7 @@
 # VERDICTS. PASS, FAIL, MANUAL - the shapes tools/qa/lib writes. A row whose precondition was never reached is MANUAL
 # with 'NO-SIGNAL:' in front of its evidence, never a PASS.
 
-ROWS="COPY-FILE-FOLDER COPY-FILE-STEM COPY-FILE-STEM-CTL SELECT-WHOLE-LINES JSON-UNWRAP JSON-UNWRAP-CTL"
+ROWS="COPY-FILE-FOLDER COPY-FILE-STEM COPY-FILE-STEM-CTL SELECT-WHOLE-LINES JSON-UNWRAP JSON-UNWRAP-CTL SEARCH-PATTERN"
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
 . "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
@@ -217,6 +217,14 @@ printf 'def beta_helper(x):\n    return x\n\n\nclass BetaBox:\n    pass\n' > "$O
 $ADB shell mkdir -p $DIR
 $ADB push "$OUT/sym_a-orig.py" $DIR/sym_a.py >/dev/null
 $ADB push "$OUT/sym_b-orig.py" $DIR/sym_b.py >/dev/null
+# A TOKEN IN TWO FILE TYPES. The search-pattern row needs a hit the glob keeps and a hit it drops; one file cannot show
+# both, and the QA project carries neither.
+printf 'PATPAT = 1\n' > "$OUT/pat_a-orig.py"
+printf 'the PATPAT line\n' > "$OUT/pat_b-orig.md"
+$ADB push "$OUT/pat_a-orig.py" $DIR/pat_a.py >/dev/null
+$ADB push "$OUT/pat_b-orig.md" $DIR/pat_b.md >/dev/null
+$ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/pat_a.py >/dev/null 2>&1
+$ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/pat_b.md >/dev/null 2>&1
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/sym_a.py >/dev/null 2>&1
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/sym_b.py >/dev/null 2>&1
 
@@ -355,6 +363,38 @@ if [ -z "$JCWHY" ]; then
   res JSON-UNWRAP-CTL "an array of two numbers selected, same command: it refuses with Not a JSON array of strings and the line is left as it was" 1 "toast nodes '$JCT1'; the editor's text nodes are in jctl.xml"
 else
   resn JSON-UNWRAP-CTL "an array of two numbers selected, same command" "$JCWHY"
+fi
+
+# SEARCH-PATTERN: Search: Find in Files Matching a Pattern... runs the project search narrowed to files whose NAME
+# matches a glob. The query comes from the find bar and the glob is asked for. The fixture is two files carrying the same
+# token - pat_a.py and pat_b.md - so the row can tell a filter that worked from a search that simply found one file: the
+# filtered run must list pat_a.py and NOT pat_b.md. The plain Find in Files afterwards clears the filter, so both must
+# appear, which is what proves the first reading came from the filter rather than from a missing file.
+tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 3; park
+ctrl f; sleep 2; txt "PATPAT"; sleep 1
+$ADB shell input keyevent 111; sleep 1                              # Esc: the find bar closes, the query stays
+palcmd "Search: Find in Files Matching a Pattern..."; sleep 2
+texts sprompt >/dev/null 2>&1
+SPHEAD=$(texts sprompt | grep -ci 'file name pattern')
+txt "*.py"; sleep 1; key enter; sleep 6
+texts sfiltered >/dev/null 2>&1
+SPY=$(texts sfiltered | grep -c 'pat_a.py'); SMD=$(texts sfiltered | grep -c 'pat_b.md')
+palcmd "Search: Find in Files"; sleep 6
+texts sunfiltered >/dev/null 2>&1
+APY=$(texts sunfiltered | grep -c 'pat_a.py'); AMD=$(texts sunfiltered | grep -c 'pat_b.md')
+SP_R=0; [ -n "$(texts sfiltered)" ] && SP_R=1
+SP_A=0; [ "$SPHEAD" -ge 1 ] && SP_A=1
+SP_B=0; [ "$SPY" -ge 1 ] && [ "$SMD" -eq 0 ] && SP_B=1
+SP_C=0; [ "$APY" -ge 1 ] && [ "$AMD" -ge 1 ] && SP_C=1
+SPWHY=$(first_failure \
+  "the search palette could not be read, so what the filter listed is unknown" "$SP_R" \
+  "the command never asked for a file name pattern: no prompt heading carrying those words" "$SP_A" \
+  "with the glob *.py the list shows pat_a.py=$SPY and pat_b.md=$SMD: a .md file that carries the token is still listed" "$SP_B" \
+  "plain Find in Files lists pat_a.py=$APY and pat_b.md=$AMD: the second file is missing from the project, so the filtered reading proves nothing" "$SP_C")
+if [ -z "$SPWHY" ]; then
+  res SEARCH-PATTERN "PATPAT in the find bar, Search: Find in Files Matching a Pattern with the glob *.py: the list carries pat_a.py and no pat_b.md, and plain Find in Files afterwards lists both" 1 "filtered: pat_a.py=$SPY pat_b.md=$SMD; unfiltered: pat_a.py=$APY pat_b.md=$AMD; the two palettes' text nodes are in sfiltered.xml and sunfiltered.xml"
+else
+  resn SEARCH-PATTERN "PATPAT in the find bar, Search: Find in Files Matching a Pattern with the glob *.py" "$SPWHY"
 fi
 
 printf '\n' >> "$OUT/results.md"
