@@ -312,7 +312,11 @@ jobs:
               'typedef': ['lsp_typedef_rows.sh'],
               # term_scroll_rows.sh rides with the terminal rows: touch scrolling is a terminal behaviour and it had no row
               # anywhere, so the nightly is the only place it would ever run.
-              'ime': ['stack_restore_rows.sh', 'term_chords_rows.sh', 'term_scroll_rows.sh', 'term_jobs_rows.sh', 'term_applets_rows.sh', 'term_run_local_rows.sh', 'term_zoom_rows.sh', 'ux1_rows.sh', 'pty_resize_rows.sh'],
+                            # f06b_term_font_rows.sh rides with the terminal rows: it reads the terminal's own frame - the font size
+              # the settings name, the glyph grid, the right-edge margin - and a row script no group dispatches is a row
+              # that can never colour a run. The three F06B ids it emits are not yet claimed by a feature row, which the
+              # matrix counts section records; this line is about the runner, not about the claim.
+              'ime': ['stack_restore_rows.sh', 'term_chords_rows.sh', 'term_scroll_rows.sh', 'term_jobs_rows.sh', 'term_applets_rows.sh', 'term_run_local_rows.sh', 'term_zoom_rows.sh', 'ux1_rows.sh', 'pty_resize_rows.sh', 'f06b_term_font_rows.sh'],
               # r11a_newfile_rows.sh and r11a_partial_rows.sh ride with the git group: the same pane, on the file
               # `git diff` answers with nothing at all, and one level finer than a block. Each owns its fixture
               # (/home/qa/r11a-new, /home/qa/r11a-part), so none of them shares state with r11a_hunk_rows.sh's /home/qa/r11a.

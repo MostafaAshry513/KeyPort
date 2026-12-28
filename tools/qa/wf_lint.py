@@ -638,6 +638,42 @@ def main(argv):
               % (len([p for p in pop if p in runs]), len(pop), len([p for p in pop if p not in runs])))
         print('checkers judged by a push-triggered job: %d of %d (the rest are named in %s)'
               % (len([p for p in pop if p in judges]), len(pop), JUDGING_BASELINE))
+        # A CHECK THAT JUDGES WIRING HAS TO BE WIRED ITSELF, AND THE FIRST VERSION OF THIS ASSERTION PROVED WHY THAT
+        # SENTENCE NEEDS A QUALIFIER. It asked whether ANY push-triggered workflow named this file, which was true of a
+        # workflow that triggers only on main - and a step there runs after the landing, so it reds a commit that is
+        # already on main and refuses nothing. On 2026-12-29 that wiring came back green on the deliberate red. So the
+        # question is the one that matters: is this named by a workflow that triggers on gate/*, the namespace
+        # build_gate.sh pushes a candidate to before main moves. That is where a step refuses a landing.
+        def _triggers_on(text, ref_pattern):
+            lines = text.split('\n')
+            for i, ln in enumerate(lines):
+                if ln.strip() == 'on:':
+                    depth = None
+                    for nxt in lines[i + 1:]:
+                        if not nxt.strip() or nxt.strip().startswith('#'):
+                            continue
+                        if not nxt.startswith((' ', '\t')):
+                            return False
+                        if nxt.strip().startswith('push:'):
+                            depth = len(nxt) - len(nxt.lstrip())
+                            continue
+                        if depth is not None:
+                            if len(nxt) - len(nxt.lstrip()) > depth and ref_pattern in nxt:
+                                return True
+                            if len(nxt) - len(nxt.lstrip()) <= depth:
+                                depth = None
+                    return False
+            return False
+        wired = []
+        for p in glob.glob('.github/workflows/*.yml') + glob.glob('.github/workflows/*.yaml'):
+            text = open(p, encoding='utf-8', errors='replace').read()
+            if 'wf_lint.py' in text and _triggers_on(text, 'gate/*'):
+                wired.append(os.path.basename(p))
+        if wired:
+            print('wf_lint runs in the workflow that refuses a landing (triggers on gate/*): %s' % ', '.join(sorted(wired)))
+        else:
+            print('wf_lint is named by no workflow that triggers on gate/*, so nothing a landing reads consults it')
+            bad += 1
     print('%d files, %d with defects' % (len(paths), bad))
     return 0 if bad == 0 else 1
 

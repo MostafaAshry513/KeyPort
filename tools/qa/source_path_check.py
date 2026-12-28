@@ -35,6 +35,35 @@ DIRSELF = [
 ]
 
 
+# THE COMMONEST IDIOM IN THIS TREE, AND THE READER REFUSED TO FOLLOW IT. 136 of the 145 dynamic source paths on
+# 2026-12-29 were `$HERE/lib/*.inc.sh` includes, and HERE is assigned in those very files as `$(dirname "$0")` or
+# `$(cd "$(dirname "$0")" && pwd)` - the same two shapes DIRSELF already knows how to turn into the script's directory
+# when they appear inside the source line itself. Reading the assignment costs one regex per file and turns those 136
+# from "dynamic, not checked" into paths that are actually resolved.
+HERE_ASSIGN = re.compile(r'^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*"?\s*(?:'
+                         r'\$\(cd\s+"?\$\(dirname\s+"?\$(?:\{BASH_SOURCE\[0\]\}|0)"?\s*\)"?\s*&&\s*pwd\)|'
+                         r'\$\(dirname\s+"?\$(?:\{BASH_SOURCE\[0\]\}|0)"?\s*\)'
+                         r')\s*"?')
+
+
+def here_assignments(lines):
+    """The names this file assigns to its own directory, so a `$HERE/...` source line can be resolved."""
+    names = set()
+    for ln in lines:
+        if ln.lstrip().startswith('#'):
+            continue
+        m = HERE_ASSIGN.match(ln)
+        if m:
+            names.add(m.group(1))
+    return names
+
+
+def _expand_here(target, names, script_dir):
+    for n in names:
+        target = re.sub(r'\$\{' + re.escape(n) + r'\}|\$' + re.escape(n) + r'(?![A-Za-z0-9_])', script_dir, target)
+    return target
+
+
 def _cut_comment(t):
     """Drop an unquoted trailing comment. A '#' inside quotes is part of the path, and a comment's own apostrophe must not
     make the line look quoted - which is why this walks the characters instead of counting quote marks."""
@@ -82,7 +111,7 @@ def _resolves(path):
     return os.path.isfile(path)
 
 
-def resolve(line, script_dir):
+def resolve(line, script_dir, here_names=()):
     """(path or None, 'ok'|'dynamic'|'missing') for one source line."""
     m = SRC.match(line)
     if not m:
@@ -90,7 +119,16 @@ def resolve(line, script_dir):
     target = _cut_comment(m.group(1).strip())
     for pat in DIRSELF:
         target = pat.sub(script_dir, target)
+    if here_names:
+        target = _expand_here(target, here_names, script_dir)
     target = target.strip().strip('"').strip("'")
+    # A LINE THAT NAMES TWO PATHS, OR A PATH FOLLOWED BY A REDIRECT, IS NOT ONE PATH. `$HERE/lib/x.inc.sh" 2>/dev/null
+    # || { ... }` and `. "$A/lib/a" "$B/lib/b"` both reach here as one string; before the HERE expansion they carried a
+    # `$` and were counted dynamic, and expanding the variable would have turned them into four false "missing" findings.
+    # Shell syntax left in the target means this reader cannot call it a single path, so it stays dynamic - which is the
+    # honest answer and not a pass.
+    if re.search(r'[\s|;&<>]', target):
+        return target, 'dynamic', None
     if '$' in target:
         return target, 'dynamic', None
     rel = None if target.startswith('/') else target
@@ -126,11 +164,12 @@ def scan(root):
             except OSError:
                 continue
             bodies = _heredoc_bodies(lines)
+            here_names = here_assignments(lines)
             for n, line in enumerate(lines, 1):
                 if line.lstrip().startswith('#') or n in bodies:
                     continue
                 sdir = os.path.dirname(os.path.abspath(path))
-                target, state, rel = resolve(line, sdir)
+                target, state, rel = resolve(line, sdir, here_names)
                 if state == 'missing' and rel:
                     root = repo_root_for(sdir)
                     if root and os.path.isfile(os.path.join(root, rel)):
@@ -157,9 +196,18 @@ def self_test():
             '. "$(dirname "$0")/lib/ok.inc.sh"rds\n'
             '. "$(dirname "$0")/lib/nope.inc.sh"\n'
             '. "lib/nope2.inc.sh"\n')
+        # A FILE THAT ASSIGNS HERE AND SOURCES $HERE/lib/... IS RESOLVED, AND ONE THAT USES A VARIABLE IT NEVER SETS IS
+        # NOT. These two are the whole point of the reader change: 136 of the 145 dynamic paths on 2026-12-29 were the
+        # first shape, and treating it as unreadable was the reader's habit rather than a property of the tree.
+        open(os.path.join(d, 'here.sh'), 'w').write(
+            'HERE=$(cd "$(dirname "$0")" && pwd)\n'
+            '. "$HERE/lib/ok.inc.sh"\n'
+            '. "$HERE/lib/nope3.inc.sh"\n')
+        open(os.path.join(d, 'unset.sh'), 'w').write('. "$WORK/lib/ok.inc.sh"\n')
         scanned, found, dynamic = scan(d)
-        ok = (scanned == 3 and len(found) == 3 and not dynamic
-              and all('nope' in f[2] or 'rds' in f[2] for f in found))
+        ok = (scanned == 5 and len(found) == 4 and len(dynamic) == 1
+              and all('nope' in f[2] or 'rds' in f[2] for f in found)
+              and dynamic[0][0].endswith('unset.sh'))
         print('self-test: scanned %d script(s), %d broken path(s), %d dynamic - %s'
               % (scanned, len(found), len(dynamic), 'ok' if ok else 'FAILED'))
         for f in found:

@@ -1,42 +1,36 @@
-# count: 144
+# count: 12
 #
-# RAISED ON 2026-12-27, AND THE ARITHMETIC IS THE REASON. Measured against the tree at 388b378c, where the count was
-# last set: 28 dynamic paths added and 23 removed, so 139 is a net five and not five new lines. The additions are the
-# `$HERE/lib/*.inc.sh` includes of three scripts that are new or rewritten since - term_newroot_explicit.sh (11),
-# lsp_refs_rows.sh (10, added by 447eec3c on 2026-12-25) and palette_reach_rows.sh (5) - each of which adopts its
-# libraries through a variable this check cannot resolve. The 23 that went are renames and removals, which is why a
-# count that moved by five hid a change of fifty-one lines.
+# WHAT THIS NUMBER IS. A dynamic source path is a `. path` line whose target this reader cannot turn into a file to
+# check: a variable it does not follow, a line naming two paths, or a path followed by shell syntax. The count is a
+# ratchet - more than the baseline reds and prints what grew it, fewer is a note to lower the number - and every line
+# below carries the reason it cannot be resolved, because a baseline of twelve with twelve reasons is a different object
+# from a baseline of a hundred and forty-five with none.
 #
-# IT IS STILL DEBT AND STILL SHOULD COME DOWN. The same lines written as $(cd "$(dirname "$0")" && pwd)/lib/... resolve,
-# and every one converted takes a line off this number; a rough pass over those three files alone would put the tree
-# near 106, which is below this baseline and would make the check red for being better. That is the direction to move in
-# the next time this file is touched, and this note is here so the next reader does not read 139 as a measurement of how
-# much dynamic sourcing is acceptable.
-# 141 minus the ten `$HERE/lib/...` lines terminal_exec_probe.sh carried: a path built from a variable cannot be
-# resolved, and the form every other leg uses - $(cd "$(dirname "$0")" && pwd)/lib/... - is the one this check can read.
-# Source lines that build their path from a variable, so source_path_check.py cannot resolve them.
+# 2026-12-29: 145 -> 12, AND THE NUMBER WAS NEVER THE TREE'S. 136 of the 145 were `$HERE/lib/*.inc.sh` includes, and HERE
+# is assigned in those very files as `$(dirname "$0")` or `$(cd "$(dirname "$0")" && pwd)` - the two shapes DIRSELF
+# already turns into the script's directory when they appear inside the source line. The reader would not read the
+# assignment, so it counted one habit 136 times. It reads it now (here_assignments), those 136 are resolved and checked,
+# and the 12 that remain are below with their reasons. Measured on 6288db7f: 145 dynamic / 0 broken before, 12 dynamic /
+# 0 broken after, 302 scripts scanned, and the four "missing" findings the first attempt produced were lines naming two
+# paths, now counted as dynamic instead of being reported as a broken path that does not exist.
 #
-# THIS IS A RATCHET AND THE NUMBER IS DEBT, NOT A PASS. Each one is a source line nothing checks: the check prints the
-# count on every run so the limit is visible, and it reds when the count grows. Lower the number when the tree gets
-# better; never raise it to make a new dynamic path quiet - resolve the path instead, or say here why it cannot be.
-#
-# WHY 141 IS HONEST RATHER THAN GOOD. The shapes counted are things like `. "$LIB/row_cells.inc.sh"` and
-# `. "$TMP/fixture.sh"`: the first is a real include the check cannot follow without guessing at the variable, the second
-# is a fixture a self-test writes and sources on purpose. A check that guessed at them would be right most of the time
-# and wrong silently the rest, which is the failure mode this file exists to avoid.
-# 2026-12-26, +1 AND WHY IT CANNOT BE RESOLVED: lib/openfile.inc.sh now sources lib/logcount.inc.sh, and a LIBRARY has no
-# static form for its own directory. `$0` is the caller's name when the file is sourced, so the `$(dirname "$0")/lib/...`
-# shape this check reads would resolve to the caller's directory and break for any caller outside tools/qa - and openfile()
-# is sourced from scripts in this tree and from the maestro leg. `${BASH_SOURCE[0]}` is the only correct answer at run time
-# and is exactly what no static reader can follow, which is why the two sources above it in that file are already counted
-# here. The alternative was a second copy of count_read() in the library, which is the defect this tree spent the day
-# removing.
+# THE RULES FOR A LINE HERE: it is a path this reader cannot resolve, it is not a pass, and it goes away when the line is
+# rewritten to a form the reader can follow or when the file is deleted.
 
-# RAISED TO 144 ON 2026-12-28, AND THE FIVE ARE THREE AND TWO. Measured on 6fe4fbfb before this branch: 142 against the 139
-# this file declared, so the baseline was already three behind the tree and the gate was red for it - one of the ten gates
-# that had been red on main with nobody reading them. This branch adds one: $WORK/anr-nostale.inc.sh, the pre-fix library
-# SABOTAGE=1 builds in a temp file, which no reader can resolve by construction - that is the point of it. Its other include
-# was written the resolvable way in the same commit, which is the direction this file is supposed to move.
-#
-# IT COMES DOWN THE SAME WAY THE LAST RAISE DID: `$HERE/lib/x.inc.sh` written as $(cd "$(dirname "$0")" && pwd)/lib/x.inc.sh
-# resolves, and anr_dismiss_selftest.sh's own include is one of those.
+# 1-6: A FIXTURE DIRECTORY THE SCRIPT CREATES AT RUN TIME, so there is no file to check until the case runs.
+tools/qa/anr_dismiss_selftest.sh:46     $WORK/anr-nostale.inc.sh - $WORK is the case's own mktemp directory
+tools/qa/dump_selftest.sh:68            $1 - the path is the first argument of the function under test
+tools/qa/f19_dumpfail_selftest.sh:54    $tmp/consume.sh - written by the case before it is sourced
+tools/qa/fresh_certified_selftest.sh:72 $1/lib/ready.inc.sh - the directory arrives as the case's argument
+tools/qa/landscape_tabstrip_selftest.sh:31 $TMP/nb.sh - the case writes it
+tools/qa/run_f01_f22.sh:2889            $ARM/cell.env - the arm cell's environment file, produced by the run
+
+# 7-11: A LINE THAT NAMES TWO PATHS, OR A PATH FOLLOWED BY SHELL SYNTAX. One string reaches the reader; it is not one path.
+tools/qa/gitcmd_selftest.sh:14          two paths and an argument: the rows script, 'selftest', and an output directory
+tools/qa/input_checked_selftest.sh:56   two libs in one bash -c string: input_checked.inc.sh and row_evidence.inc.sh
+tools/qa/input_checked_selftest.sh:97   the same pair, in the sabotaged case
+tools/qa/pty_vline_selftest.sh:109      the rows script, a placeholder apk and $OUT, in one quoted command
+tools/qa/tapt_effect_selftest.sh:21     the lib, then 2>/dev/null and a failure branch on the same line
+
+# 12: A QUOTED CONCATENATION the reader does not join.
+tools/qa/grant_stop_selftest.sh:25      "$tmp"'/grant_stop_sabotaged.inc.sh - two adjacent quoted parts, joined by the shell

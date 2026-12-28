@@ -3330,3 +3330,86 @@ jobs:
         if: always()
         run: |
           { echo '## Completion: snippets in the popup'; echo; echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; cat mdsnippet-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
+
+  # F22: the release checks ran for the sha the device rows measured. release_rows.sh takes an OUTPUT DIRECTORY as its
+  # only argument and reads the pipeline through the API: it needs no device and no APK, so this producer downloads
+  # nothing. That is also why it cannot ride in a qa-multi group - every group there invokes
+  # `bash tools/qa/<script> apk/app-debug.apk split-out`, which would hand this script the APK path as its output
+  # directory and it would write there. The step after the run asserts the difference, because a wiring mistake here
+  # produces an empty artifact rather than a red one.
+  release:
+    if: ${{ inputs.only == '' || contains(format(',{0},', inputs.only), ',release,') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+
+      # THE SHA COMES FROM THE BUILD RUN, NOT FROM THIS WORKFLOW'S COMMIT. release_rows.sh matches a qa-release run to
+      # QA_PRODUCT_SHA, and a harness sha would match nothing - the row would read NO-RUN for a reason that is about the
+      # job rather than about the release. No artifact is downloaded: this row measures the pipeline, not the APK.
+      - name: The build this row is about, from the run that built it
+        uses: actions/github-script@v7
+        id: dl
+        with:
+          script: |
+            const runId = Number(context.payload.inputs.build_run_id);
+            if (!runId) throw new Error('build_run_id is required');
+            const build = await github.rest.actions.getWorkflowRun({
+              owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+            if (build.data.name !== 'Build debug APK') throw new Error(`run ${runId} is not a Build debug APK run`);
+            if (build.data.status === 'completed' && build.data.conclusion !== 'success') {
+              throw new Error(`build run ${runId} finished ${build.data.conclusion}`);
+            }
+            core.exportVariable('QA_PRODUCT_SHA', build.data.head_sha);
+            core.exportVariable('QA_BUILD_RUN_ID', String(runId));
+            core.setOutput('run', runId);
+
+      - name: "Run release_rows (no device: it reads the pipeline)"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash tools/qa/release_rows.sh release-out
+
+      # WHAT FAILS IF THE WIRING IS WRONG. The script's only argument is an output directory, and this invocation is the
+      # one thing in the job a copy-paste can get wrong. If the argument were an APK path, no ledger would be written at
+      # this path and the upload step's if-no-files-found: warn would turn that into a green job with an empty artifact.
+      # So the three shapes are refused here by name rather than left to the artifact to show.
+      - name: The wiring - an output directory, not an APK path
+        if: always()
+        run: |
+          f=release-out/results.md
+          if [ ! -f "$f" ]; then
+            echo "::error::$f was never written: this job must hand release_rows.sh an output DIRECTORY as its only argument, and every qa-multi group invokes 'bash tools/qa/<script> apk/app-debug.apk split-out' - copying that line here hands this script the APK path instead"; exit 1
+          fi
+          bad=$(find . -maxdepth 3 -name '*.apk' -type d 2>/dev/null || true)
+          if [ -n "$bad" ]; then echo "::error::the script created a directory named after an APK ($bad), so the wiring handed it an APK path where an output directory belongs"; exit 1; fi
+          grep -q 'F22-' "$f" || { echo "::error::$f carries no F22 row, so something other than release_rows.sh wrote the ledger"; exit 1; }
+
+      - name: The row gate - something was measured, and none of it failed (release_rows)
+        if: always()
+        run: python3 tools/qa/row_gate.py --job release release-out/results.md
+
+      - name: The population - every declared row has a row (release_rows)
+        if: always()
+        run: python3 tools/qa/row_population_check.py --index --script tools/qa/release_rows.sh --results release-out/results.md
+
+      - name: Anchor the results to the tested build (release_rows)
+        if: always()
+        run: |
+          f=release-out/results.md
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+          else echo "::error::$f was never written, so the ledger this step anchors does not exist"; exit 1; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-release_rows.sh
+          path: release-out/
+          if-no-files-found: warn
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo '## F22 release rows'; echo; echo "Build run ${{ steps.dl.outputs.run }}"; echo; cat release-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"

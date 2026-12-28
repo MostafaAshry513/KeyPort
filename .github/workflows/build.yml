@@ -36,6 +36,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # A CHECK THAT RUNS NOWHERE IS NOT A CHECK, AND ON MAIN IT RUNS TOO LATE. wf_lint was a host subject that redded
+      # correctly when a person ran it and was named by no workflow: on 2026-12-29 a batch landed f02_theme_rows.sh and
+      # release_rows.sh - two row scripts no group dispatches, which produce no row and therefore read as a clean night -
+      # and the push was green. This job triggers on main, master and gate/*, and gate/* is where a landing is compiled
+      # before main moves, so the step below refuses a landing rather than reporting one after it. First, because it
+      # costs 7.7 seconds and a wiring defect should stop the run before ten minutes of Gradle.
+      - name: Every row script is dispatched by something
+        run: python3 tools/qa/wf_lint.py
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
