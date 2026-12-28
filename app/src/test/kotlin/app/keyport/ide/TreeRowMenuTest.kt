@@ -22,6 +22,27 @@ class TreeRowMenuTest {
         assertFalse("and a folder does not get the file copies", TreeRowMenu.actions(isDir = true).contains("file.copyFileName"))
     }
 
+    @Test fun aFileRowOffersTheStemAndAFolderDoesNot() {
+        assertTrue(TreeRowMenu.actions(isDir = false).contains("file.copyFileStem"))
+        assertEquals("Copy This File's Name Without Extension", TreeRowMenu.label("file.copyFileStem"))
+        assertFalse("a folder has no file name to strip", TreeRowMenu.actions(isDir = true).contains("file.copyFileStem"))
+    }
+
+    @Test fun theStemIsTheRowsOwnNameWithTheLastExtensionDropped() {
+        // the acceptance for the request: sym_a.py -> sym_a, pat_b.md -> pat_b, and no extension means unchanged
+        assertEquals("sym_a", DocPath.fileStem("sym_a.py"))
+        assertEquals("pat_b", DocPath.fileStem("pat_b.md"))
+        assertEquals("README", DocPath.fileStem("README"))
+        assertEquals("archive.tar", DocPath.fileStem("archive.tar.gz"))
+    }
+
+    @Test fun theRowActionCopiesTheRowsStem() {
+        val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        val helper = Regex("private fun runTreeRowAction\\(id: String, i: Int\\) \\{([\\s\\S]{0,1800}?)\\n    }").find(act)?.groupValues?.get(1) ?: ""
+        assertTrue("the stem comes from the row's own name", helper.contains("val stem = DocPath.fileStem(row.entry.name)"))
+        assertTrue(helper.contains("setClipboard(stem)"))
+    }
+
     @Test fun theLongPressIsTheRouteAndItActsOnThePressedRow() {
         val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
         assertTrue("the row is clickable AND long-pressable", act.contains("onLongClick = { ws.selected = i; treeRowMenu(i) }"))
@@ -33,7 +54,7 @@ class TreeRowMenuTest {
 
     @Test fun theCopyReadsTheRowsOwnUriAndNotTheActiveTab() {
         val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
-        val helper = Regex("private fun runTreeRowAction\\(id: String, i: Int\\) \\{([\\s\\S]{0,1400}?)\\n    }").find(act)?.groupValues?.get(1) ?: ""
+        val helper = Regex("private fun runTreeRowAction\\(id: String, i: Int\\) \\{([\\s\\S]{0,2600}?)\\n    }").find(act)?.groupValues?.get(1) ?: ""
         assertTrue("the folder comes from the row's uri", helper.contains("DocPath.folder(row.entry.uri.toString())"))
         assertTrue("an unresolvable uri is refused, not answered with the relative path",
             helper.contains("if (folder == null || folder.isEmpty()) { say(id, \"This row has no device path\"); return }"))

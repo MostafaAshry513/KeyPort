@@ -12,8 +12,11 @@ package app.keyport.ide
  * code; the caller maps an id to its label and its handler.
  */
 object TreeRowMenu {
-    /** A file row: the three copies a reader wants from a file they did not open. */
-    val FILE: List<String> = listOf("file.copyFileFolder", "file.copyPath", "file.copyFileName")
+    /**
+     * A file row: the copies a reader wants from a file they did not open - its folder, its path, its name, and its name
+     * WITHOUT the extension (a note that refers to another file by its stem, or a command built from it).
+     */
+    val FILE: List<String> = listOf("file.copyFileFolder", "file.copyFileStem", "file.copyPath", "file.copyFileName")
 
     /** A folder row: the explorer operations, and NOT the file copies. */
     val FOLDER: List<String> = listOf("file.explorerNewFile", "file.explorerNewFolder", "file.explorerRename", "file.explorerDelete")
@@ -25,6 +28,7 @@ object TreeRowMenu {
         "file.copyFileFolder" -> "Copy This File's Folder"
         "file.copyPath" -> "Copy Path"
         "file.copyFileName" -> "Copy File Name"
+        "file.copyFileStem" -> "Copy This File's Name Without Extension"
         "file.explorerNewFile" -> "New File Here"
         "file.explorerNewFolder" -> "New Folder Here"
         "file.explorerRename" -> "Rename"

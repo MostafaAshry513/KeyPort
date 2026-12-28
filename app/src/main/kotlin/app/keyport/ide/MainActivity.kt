@@ -4607,6 +4607,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 setClipboard(row.entry.name)
                 say(id, "Copied " + row.entry.name)
             }
+            "file.copyFileStem" -> {
+                // THE ROW'S OWN NAME, through the same DocPath.fileStem the palette row uses: `sym_a.py` -> `sym_a`,
+                // `pat_b.md` -> `pat_b`, and a name with no dot (or a dot-name like `.gitignore`) is its own stem.
+                val stem = DocPath.fileStem(row.entry.name)
+                if (stem.isEmpty()) { say(id, "This row has no name"); return }
+                setClipboard(stem)
+                say(id, "Copied " + stem)
+            }
             else -> explorerCommand(id)
         }
     }
@@ -7664,8 +7672,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val doc = docs.getOrNull(active) ?: run { say("edit.jsonArrayToLines", "No file is open"); return }
         val c = ed.cursor
         if (!c.isSelected) { say("edit.jsonArrayToLines", "Select the JSON array first"); return }
-        val out = JsonLines.unwrap(ed.text.substring(c.left, c.right))
-        if (out == null) { say("edit.jsonArrayToLines", "Not a JSON array of strings"); return }
+        val outcome = JsonLines.unwrapOrWhy(ed.text.substring(c.left, c.right))
+        val out = outcome.lines ?: run { say("edit.jsonArrayToLines", "Cannot unwrap: " + (outcome.reason ?: "not a JSON array of strings")); return }
         val t = ed.text
         t.beginBatchEdit()
         try {

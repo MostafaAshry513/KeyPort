@@ -48,6 +48,22 @@ class JsonLinesTest {
         assertNull("broken", JsonLines.unwrap("[\"a\","))
     }
 
+    @Test fun theAcceptanceTwoItemsBecomeTwoLines() {
+        assertEquals("a\nb", JsonLines.unwrap("[\"a\",\"b\"]"))
+        assertEquals("two lines, not one", 1, JsonLines.unwrap("[\"a\",\"b\"]")!!.count { it == '\n' })
+    }
+
+    @Test fun aRefusalSaysWhy() {
+        assertEquals("that is an object, not an array", JsonLines.unwrapOrWhy("{\"a\": 1}").reason)
+        assertEquals("that is not a JSON array", JsonLines.unwrapOrWhy("\"a\"").reason)
+        assertEquals("that is not valid JSON", JsonLines.unwrapOrWhy("[\"a\",").reason)
+        assertEquals("the array is empty", JsonLines.unwrapOrWhy("[]").reason)
+        assertEquals("element 1 is not a string", JsonLines.unwrapOrWhy("[1, 2]").reason)
+        assertEquals("element 2 is not a string", JsonLines.unwrapOrWhy("[\"a\", 2]").reason)
+        assertEquals("nothing is selected", JsonLines.unwrapOrWhy("   ").reason)
+        assertNull("a good array has no reason", JsonLines.unwrapOrWhy("[\"a\"]").reason)
+    }
+
     @Test fun thePaletteRowAndBindableIdExist() {
         val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
         assertTrue(act.contains("Cmd(\"Edit: Wrap the Selected Lines as a JSON Array\", \"\") { linesAsJsonArray() }"))
