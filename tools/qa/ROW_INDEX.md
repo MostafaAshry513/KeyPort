@@ -262,8 +262,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BIG-SCROLL | bigfile_rows.sh | 832 | asserting | - | - | R01a |
 | BIG-SCROLL | bigfile_rows.sh | 837 | asserting | - | - | R01a |
 | BOOT | preview_scale.sh | 205 | asserting | - | - | - |
-| BOOT | r12_rows.sh | 114 | asserting | - | - | - |
-| BOOT | r12_rows.sh | 152 | asserting | - | - | - |
+| BOOT | r12_rows.sh | 116 | asserting | - | - | - |
+| BOOT | r12_rows.sh | 154 | asserting | - | - | - |
 | BRACKET-AUTOCLOSE | bracket_rows.sh | 329 | asserting | - | - | - |
 | BRACKET-ENCLOSE | bracket_rows.sh | 362 | asserting | - | - | - |
 | BRACKET-ENTER | bracket_rows.sh | 343 | asserting | - | - | - |
@@ -1756,14 +1756,14 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R11A-REMOTE | r11a_hunk_rows.sh | 349 | manual | - | - | R11 |
 | R11A-REMOTE | r11a_hunk_rows.sh | 367 | asserting | - | - | R11 |
 | R11A-SSH | r11a_hunk_rows.sh | 255 | asserting | - | - | R11 |
-| R12-COMP | r12_rows.sh | 435 | asserting | - | F1 (proximity) | R12 |
-| R12-DEF | r12_rows.sh | 390 | asserting | - | - | R12 |
-| R12-DIAG | r12_rows.sh | 370 | asserting | - | R_CALL (proximity) | R12 |
-| R12-FORMAT | r12_rows.sh | 419 | manual | - | - | R12 |
-| R12-FORMAT | r12_rows.sh | 421 | asserting | - | F1 | R12 |
-| R12-GO-DEF | r12_rows.sh | 458 | asserting | - | - | R12 |
-| R12-GO-DIAG | r12_rows.sh | 450 | asserting | - | - | R12 |
-| R12-HOVER | r12_rows.sh | 382 | asserting | - | R_CALL (proximity) | R12 |
+| R12-COMP | r12_rows.sh | 437 | asserting | - | F1 (proximity) | R12 |
+| R12-DEF | r12_rows.sh | 392 | asserting | - | - | R12 |
+| R12-DIAG | r12_rows.sh | 372 | asserting | - | R_CALL (proximity) | R12 |
+| R12-FORMAT | r12_rows.sh | 421 | manual | - | - | R12 |
+| R12-FORMAT | r12_rows.sh | 423 | asserting | - | F1 | R12 |
+| R12-GO-DEF | r12_rows.sh | 460 | asserting | - | - | R12 |
+| R12-GO-DIAG | r12_rows.sh | 452 | asserting | - | - | R12 |
+| R12-HOVER | r12_rows.sh | 384 | asserting | - | R_CALL (proximity) | R12 |
 | R12-KT-CTL | r12_kotlin_rows.sh | 165 | control | - | - | R12 |
 | R12-KT-CTL | r12_kotlin_rows.sh | 167 | control | - | - | R12 |
 | R12-KT-DEF | r12_kotlin_rows.sh | 258 | manual | - | - | R12 |
@@ -1786,11 +1786,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R12-KT-PRE | r12_kotlin_rows.sh | 212 | asserting | - | - | R12 |
 | R12-KT-PRE | r12_kotlin_rows.sh | 230 | manual | - | - | R12 |
 | R12-KT-PRE | r12_kotlin_rows.sh | 233 | asserting | - | - | R12 |
-| R12-OUTLINE | r12_rows.sh | 334 | asserting | - | - | R12 |
-| R12-RENAME | r12_rows.sh | 355 | manual | - | - | R12 |
-| R12-RENAME | r12_rows.sh | 357 | asserting | - | R_CALL | R12 |
-| R12INSTALL | r12_rows.sh | 316 | asserting | - | - | R12 |
-| R12PRE | r12_rows.sh | 315 | asserting | - | - | R12 |
+| R12-OUTLINE | r12_rows.sh | 336 | asserting | - | - | R12 |
+| R12-RENAME | r12_rows.sh | 357 | manual | - | - | R12 |
+| R12-RENAME | r12_rows.sh | 359 | asserting | - | R_CALL | R12 |
+| R12INSTALL | r12_rows.sh | 318 | asserting | - | - | R12 |
+| R12PRE | r12_rows.sh | 317 | asserting | - | - | R12 |
 | R15-FIXTURE | tablet_rows.sh | 133 | asserting | - | - | R15 |
 | R15-LAYOUT-LINE | tablet_rows.sh | 178 | manual | - | - | R15 |
 | R15-LAYOUT-LINE | tablet_rows.sh | 180 | asserting | - | - | R15 |
@@ -2221,10 +2221,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | W14-REGRESSION | gate_walk.sh | 353 | asserting | - | - | R20 |
 | WEL1 | qa_touch.sh | 564 | asserting | - | VIEWDOC_OK (proximity) | UX1 |
 | WEL2 | qa_touch.sh | 583 | asserting | - | - | UX1 |
-| WELCOME-TAB | r12_rows.sh | 105 | manual | - | - | - |
-| WELCOME-TAB | r12_rows.sh | 109 | asserting | - | - | - |
-| WELCOME-TAB | r12_rows.sh | 144 | manual | - | BOOT_ROWS (proximity) | - |
-| WELCOME-TAB | r12_rows.sh | 146 | asserting | - | BOOT_ROWS | - |
+| WELCOME-TAB | r12_rows.sh | 107 | manual | - | - | - |
+| WELCOME-TAB | r12_rows.sh | 111 | asserting | - | - | - |
+| WELCOME-TAB | r12_rows.sh | 146 | manual | - | BOOT_ROWS (proximity) | - |
 | WELCOME-TAB | r12_rows.sh | 148 | asserting | - | BOOT_ROWS | - |
-| WELCOME-TAB | r12_rows.sh | 150 | asserting | - | - | - |
+| WELCOME-TAB | r12_rows.sh | 150 | asserting | - | BOOT_ROWS | - |
+| WELCOME-TAB | r12_rows.sh | 152 | asserting | - | - | - |
 | WELROW1 | qa_touch.sh | 1234 | asserting | - | SB1H (proximity) | UX1 |
