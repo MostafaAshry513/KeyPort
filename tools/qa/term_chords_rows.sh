@@ -142,7 +142,12 @@ txt "delta"; key enter; sleep 1; endcat
 F=$(rd tc6.txt); SZ=$(adb shell wc -c /sdcard/Download/tc6.txt 2>/dev/null | awk '{print $1}' | tr -d '\r')
 # A DEAD CAPTURE IS NOT A QUIET UP. Every count above tolerates a missing logcat-full.txt, so a capture that never
 # ran gives ANYRUN=0 and UPKEY=0 - and "the UP reached no handler" would then be measured from a log that never ran.
-if [ ! -s "$OUT/logcat-full.txt" ]; then
+# A DUMP THAT NEVER HAPPENED IS NOT A CLOSED PALETTE. PALUP counts the close-button nodes in tc-up.xml, so a dump the
+# script never wrote gives PALUP=0, and "palette still open: 0" then reads as the palette having closed - the same
+# dead-capture failure the logcat guard below exists for, one file over.
+if [ ! -s "$OUT/tc-up.xml" ]; then
+  resn TERMCHORD-UP "Ctrl+P with the terminal focused: the DOWN runs palette.files once and the UP reaches no handler" "the dump tc-up.xml was never written, so the 'palette still open' half of this row was not measured: ${PALUP:-0} close-button nodes is what a missing file counts as, not what the screen showed"
+elif [ ! -s "$OUT/logcat-full.txt" ]; then
   resn TERMCHORD-UP "Ctrl+P with the terminal focused: the DOWN runs palette.files once and the UP reaches no handler" "the logcat capture wrote nothing to logcat-full.txt, so neither the one-run half nor the no-UP half of this row was measured: the shell file still shows '${F:-nothing}' (${SZ:-0} bytes) after Esc, and that is the chord not leaking, not the UP being swallowed"
 else
 res TERMCHORD-UP "Ctrl+P with the terminal focused: one press is handled once - the DOWN runs palette.files and the UP reaches no palette handler ('${ANYRUN:-0}' keymap run line(s), ${RANUP:-0} of them palette.files; '${UPKEY:-0}' palette key action=1 line(s); palette still open: ${PALUP:-0} close-button nodes; after Esc the shell receives '${F:-nothing}' / ${SZ:-0} bytes, expect delta / 5)" $([ "${ANYRUN:-0}" = 1 ] && [ "${RANUP:-0}" = 1 ] && [ "${UPKEY:-0}" = 0 ] && [ "${PALUP:-0}" -ge 1 ] && [ "$F" = delta ] && [ "${SZ:-0}" = 5 ] && echo 1 || echo 0) "tc-up.xml tc-up-palette.png /sdcard/Download/tc6.txt"
