@@ -269,10 +269,13 @@ object Syntax {
         log("tm: $scope -> resolved")
         if (scope == "source.python") return PythonLanguage(base, filePath, pythonRoot, jediPath)
         if (remoteClient != null && remoteUri != null && remoteSync != null && RemoteLangs.forScope(scope) != null) return RemoteCompletionLanguage(base, remoteClient, remoteUri, remoteSync)
-        // THE SNIPPET PACKS REACH THIS PATH NOW. Only the jedi and tsserver paths published them, so a kotlin, go, rust,
-        // java, c, shell, sql, dockerfile or javascript file had a popup that offered identifiers and never a snippet.
-        // Wrapped only when the file's language actually has a pack, so plain text and markdown keep the bare language.
-        if (Snippets.forLanguage(Snippets.languageForFile(filePath ?: "")).isNotEmpty()) return SnippetLanguage(base, filePath)
+        // THE SNIPPET PACKS REACH THIS PATH, AND SO DO THE SCOPE RULES AND THE KEYWORD TABLES. This used to wrap only
+        // when the file's language had a pack, which was right when the pack was all SnippetLanguage published. When
+        // ScopedWords and KeywordTable were added the condition was left alone, so five scopes with a scope rule never
+        // reached it and a .php or .groovy file kept the whole-buffer list - code with functions in it, offering another
+        // function's locals. CompletionPath owns the question now, and CompletionPathTest walks every scope the editor
+        // can open in both directions.
+        if (CompletionPath.wraps(scope)) return SnippetLanguage(base, filePath)
         return base
     }
 }

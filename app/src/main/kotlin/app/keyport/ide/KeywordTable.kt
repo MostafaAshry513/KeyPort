@@ -92,6 +92,12 @@ object KeywordTable {
         "template", "this", "throw", "try", "typename", "using", "virtual", "wchar_t", "xor",
     )
 
+    /** Every scope this table answers for, so a caller - or a test - can walk the table instead of trusting it. */
+    fun scopes(): Set<String> = setOf(
+        "source.java", "source.kotlin", "source.js", "source.js.jsx", "source.shell",
+        "source.go", "source.rust", "source.c", "source.cpp",
+    )
+
     /**
      * The keywords for a scope, or empty when the language has no table. Empty is the honest answer for yaml, toml,
      * sql, dockerfile, python and every language without a rule: a guessed list is worse than the buffer's words.

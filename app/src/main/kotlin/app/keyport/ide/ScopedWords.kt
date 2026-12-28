@@ -38,6 +38,12 @@ object ScopedWords {
         return dedupe(words(text))
     }
 
+    /** Every scope this object has a rule for, so a caller - or a test - can walk the rule instead of trusting it. */
+    fun rules(): Set<String> = BRACE + setOf("source.shell", "source.yaml")
+
+    /** Whether this scope has a scope rule at all. A scope without one keeps the whole buffer. */
+    fun handles(scope: String?): Boolean = scope != null && scope in rules()
+
     /** One item for the popup: a word, and whether it came from the language's keyword table rather than the buffer. */
     data class Candidate(val word: String, val keyword: Boolean)
 
