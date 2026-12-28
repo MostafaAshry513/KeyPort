@@ -234,7 +234,7 @@ TS_TAGS="R12PRE R12INSTALL R12-DIAG R12-HOVER R12-DEF R12-COMP R12-OUTLINE R12-R
 GO_TAGS="R12-GO-DIAG R12-GO-DEF"
 
 # rfile() and close_tab_except() live above the helpers-only return on purpose: the isolated Kotlin arm sources
-# this file with R12_HELPERS_ONLY=1 and calls rfile(), and a definition after the return is a command-not-found
+# this file with R12_HELPERS_ONLY=1 and calls rfile_body()/rfile_open(), and a definition after the return is a command-not-found
 # that the arm would have reported as the app failing to focus.
 close_tab_except() { # $1 = the tab to keep; close the bootstrap untitled.txt tab so it stops polluting tabtitle
   texts tabx >/dev/null 2>&1
@@ -260,17 +260,21 @@ PYX
 # The palette opens from any focus (v8's logcat: focus=PALETTE, then TERMINAL), and "File: New File" is the same
 # newDoc() that Ctrl+N runs (MainActivity.kt:293), so bootstrap the tab through the palette instead of a chord that
 # the focused surface can eat.
-# THE FOCUS ROW BELONGS TO THE ARM THAT NEEDED IT, NOT TO THE FILE IT OPENED. Six arms open a remote file through this
-# function - four over c.ts, two over main.go - and keying the id on the file name wrote ONE id four times and ONE id twice,
-# so a focus failure in the rename arm was indistinguishable from the same failure in the outline arm and the second reading
-# overwrote the first. The arm is passed in and the id names it; the file is still what the message says was opened.
-rfile() { local rf="${2:-$1}"; palcmd "File: New File"; sleep 2
-  if ! ensure_editor_focus; then
-    res "RFILE-FOCUS-$rf" "editor focus before the gated Ctrl+Shift+R for $1 ($rf arm)" 0 "focus=$FOCUS_SEEN from the app's dpad-key line; the chord would have been swallowed"
-    echo "r12: no editor focus before Ctrl+Shift+R for $1 ($rf arm, focus=$FOCUS_SEEN) - stopping the arm instead of blaming the feature" >&2
-    exit 2
-  fi
-  res "RFILE-FOCUS-$rf" "editor focus before the gated Ctrl+Shift+R for $1 ($rf arm)" 1 "focus=$FOCUS_SEEN from the app's dpad-key line"
+# THE FOCUS ROW BELONGS TO THE ARM THAT NEEDED IT, AND IT IS WRITTEN WHERE THE ARM IS. Six arms in this file open a remote
+# file through rfile_body(), and the Kotlin arm does the same from its own file. Keying the id on the file name wrote ONE id
+# four times over c.ts and ONE id twice over main.go, so a focus failure in the rename arm was indistinguishable from the
+# same failure in the outline arm, and the second reading overwrote the first.
+#
+# The body is shared; the row is not. Each arm writes its own `res` with its own literal id, because an id built from a
+# variable is an id no reader in tools/qa can see - and an id nobody can see is what let four arms share one for months.
+rfile_body() { # $1 = the arm's label, $2 = the file it opens. Sets RF_OK (1 = focus proved) and RF_SEEN.
+  RF_OK=0; RF_SEEN=""
+  palcmd "File: New File"; sleep 2
+  ensure_editor_focus; local rc=$?
+  RF_SEEN="${FOCUS_SEEN:-}"
+  [ "$rc" = 0 ] && RF_OK=1
+  return 0; }
+rfile_open() { # $1 = the file to open over SFTP, once the arm has written its focus row
   cshift r; sleep 4; txt "$1"; sleep 1; key down; key enter; sleep 8
   close_tab_except "$1"
   return 0; }
@@ -332,7 +336,10 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   # row must move the caret to that symbol's line. c.ts declares o on line 3, twice on 4, p on 6; the first row is
   # a line-3 symbol whichever of o/alpha/beta tsserver lists first. =====
   if want R12-OUTLINE; then
-    fresh; rfile c.ts OUTLINE; tapup; goto 6; sleep 1; LB0=$(stlnr r12-ol0)
+    fresh; rfile_body OUTLINE c.ts
+    res RFILE-FOCUS-OUTLINE "editor focus before the gated Ctrl+Shift+R for c.ts (OUTLINE arm)" "$RF_OK" "focus=$RF_SEEN from the app's dpad-key line"
+    [ "$RF_OK" = 1 ] || { echo "r12: no editor focus before Ctrl+Shift+R for c.ts (OUTLINE arm, focus=$RF_SEEN) - stopping the arm instead of blaming the feature" >&2; exit 2; }
+    rfile_open c.ts; tapup; goto 6; sleep 1; LB0=$(stlnr r12-ol0)
     alt o; sleep 5; shot r12-outline
     adb shell input keyevent 66; sleep 2; shot r12-outline-jumped; LJ=$(stlnr r12-olj)
     res R12-OUTLINE "remote c.ts, caret parked at Ln $LB0 -> Alt+O lists the server's document symbols (r12-outline.png: the palette rows are the only text evidence) -> Enter on the selected row jumps the editor to that symbol (status '$LJ', expect Ln 3)" $([ "$LB0" = 6 ] && [ "$LJ" = 3 ] && echo 1 || echo 0) "see r12-outline.png r12-outline-jumped.png"
@@ -341,7 +348,10 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   # ===== R12-RENAME: F2 on twice(3) in c.ts, a symbol used only in that file (cross-file rename is refused by
   # design: 'Rename also touches ...; not applied'), then Save: the server file must hold the new name. =====
   if want R12-RENAME; then
-    fresh; rfile c.ts RENAME; tapup; goto 5; sleep 1
+    fresh; rfile_body RENAME c.ts
+    res RFILE-FOCUS-RENAME "editor focus before the gated Ctrl+Shift+R for c.ts (RENAME arm)" "$RF_OK" "focus=$RF_SEEN from the app's dpad-key line"
+    [ "$RF_OK" = 1 ] || { echo "r12: no editor focus before Ctrl+Shift+R for c.ts (RENAME arm, focus=$RF_SEEN) - stopping the arm instead of blaming the feature" >&2; exit 2; }
+    rfile_open c.ts; tapup; goto 5; sleep 1
     adb shell input keyevent 132; sleep 2; txt "sum2"; key enter; sleep 3
     RN=$(toastpoll r12-ren 'Renamed \(|Rename not|Rename also touches|Failed: '); RM=$(msgof r12-ren 'Renamed \(|Rename not|Rename also touches|Failed: '); shot r12-rename
     DR=$(tabdirty r12-tabd c.ts)                     # expect >=1: the rename changed the buffer
@@ -388,7 +398,10 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   fi
   # ===== R12-DEF: F12 on mul(2, 3) in c.ts opens the OTHER server file b.ts at the definition =====
   if want R12-DEF; then
-    fresh; rfile c.ts DEF; tapup; goto 2; sleep 1; adb shell input keyevent 142; sleep 8; shot r12-def      # F12 = keycode 142 (141 is F11)
+    fresh; rfile_body DEF c.ts
+    res RFILE-FOCUS-DEF "editor focus before the gated Ctrl+Shift+R for c.ts (DEF arm)" "$RF_OK" "focus=$RF_SEEN from the app's dpad-key line"
+    [ "$RF_OK" = 1 ] || { echo "r12: no editor focus before Ctrl+Shift+R for c.ts (DEF arm, focus=$RF_SEEN) - stopping the arm instead of blaming the feature" >&2; exit 2; }
+    rfile_open c.ts; tapup; goto 2; sleep 1; adb shell input keyevent 142; sleep 8; shot r12-def      # F12 = keycode 142 (141 is F11)
     texts r12-def >/dev/null; DT=$(tabtitle r12-def); DL=$(stlnr r12-defl)
     DH=$(grep -cE 'text="(● )?b\.ts"' "$OUT/r12-def.xml")
     res R12-DEF "F12 on mul(2, 3) in c.ts opens b.ts (tabs: '$DT', b.ts tab=$DH) at the definition (status line '$DL', expect 1)" $([ "$DH" -ge 1 ] && [ "$DL" = 1 ] && echo 1 || echo 0) "see r12-def.png"
@@ -396,7 +409,10 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
 
   # ===== R12-FORMAT: Alt+Shift+F on the unformatted f.ts, then Save: the server file is re-indented =====
   if want R12-FORMAT; then
-    fresh; rfile f.ts; tapup; shot r12-fmt-before; D0=$(tabdirty r12-fmt0 f.ts)
+    fresh; rfile_body FORMAT f.ts
+    res RFILE-FOCUS-FORMAT "editor focus before the gated Ctrl+Shift+R for f.ts (FORMAT arm)" "$RF_OK" "focus=$RF_SEEN from the app's dpad-key line"
+    [ "$RF_OK" = 1 ] || { echo "r12: no editor focus before Ctrl+Shift+R for f.ts (FORMAT arm, focus=$RF_SEEN) - stopping the arm instead of blaming the feature" >&2; exit 2; }
+    rfile_open f.ts; tapup; shot r12-fmt-before; D0=$(tabdirty r12-fmt0 f.ts)
     ashift f; sleep 3
     FT=$(toastpoll r12-fmtx 'Formatted|Nothing to format|Format failed|Language features work'); FM=$(msgof r12-fmtx 'Formatted|Nothing to format|Format failed|Language features work'); shot r12-fmt
     DR=$(tabdirty r12-fmtd f.ts)                     # expect >=1: the format produced edits in the buffer
@@ -429,7 +445,10 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   # ===== R12-COMP: member completion for a typed object comes from the server (the same probe accept_rows uses:
   # an Enter that commits keeps the line and moves the column; an Enter that inserts a newline is Ln+1, Col 1) =====
   if want R12-COMP; then
-    fresh; rfile c.ts COMP; tapup
+    fresh; rfile_body COMP c.ts
+    res RFILE-FOCUS-COMP "editor focus before the gated Ctrl+Shift+R for c.ts (COMP arm)" "$RF_OK" "focus=$RF_SEEN from the app's dpad-key line"
+    [ "$RF_OK" = 1 ] || { echo "r12: no editor focus before Ctrl+Shift+R for c.ts (COMP arm, focus=$RF_SEEN) - stopping the arm instead of blaming the feature" >&2; exit 2; }
+    rfile_open c.ts; tapup
     # Prime the server: one throwaway o. on the last (empty) line, wait 5s for a cold tsserver, then delete it.
     adb shell input keycombination $CTRL 123; sleep 1; key enter; key o; adb shell input keyevent 56; sleep 5
     adb shell input keyevent 67; sleep 0.4; adb shell input keyevent 67; sleep 1
@@ -445,7 +464,10 @@ fi
 if [ "$SSHOK" = 0 ] && [ -n "$GOBIN" ]; then
   # R12-GO-DIAG: gopls starts over SSH, didOpen syncs, the deliberate type error lands in Problems.
   if want R12-GO-DIAG; then
-    fresh; rfile main.go GO-DIAG; tapup
+    fresh; rfile_body GO-DIAG main.go
+    res RFILE-FOCUS-GO-DIAG "editor focus before the gated Ctrl+Shift+R for main.go (GO-DIAG arm)" "$RF_OK" "focus=$RF_SEEN from the app's dpad-key line"
+    [ "$RF_OK" = 1 ] || { echo "r12: no editor focus before Ctrl+Shift+R for main.go (GO-DIAG arm, focus=$RF_SEEN) - stopping the arm instead of blaming the feature" >&2; exit 2; }
+    rfile_open main.go; tapup
     GOT=""; for i in $(seq 1 12); do cshift m; sleep 2; texts r12-go >/dev/null
       if grep -qi 'cannot use' "$OUT/r12-go.xml"; then GOT=1; break; fi
       adb shell input keyevent 111; sleep 6; done
@@ -455,7 +477,10 @@ if [ "$SSHOK" = 0 ] && [ -n "$GOBIN" ]; then
   fi
   # R12-GO-DEF: F12 on add(1, 2) in main.go opens util.go at the definition (cross-file, same package).
   if want R12-GO-DEF; then
-    fresh; rfile main.go GO-DEF; tapup; goto 5; rights 10
+    fresh; rfile_body GO-DEF main.go
+    res RFILE-FOCUS-GO-DEF "editor focus before the gated Ctrl+Shift+R for main.go (GO-DEF arm)" "$RF_OK" "focus=$RF_SEEN from the app's dpad-key line"
+    [ "$RF_OK" = 1 ] || { echo "r12: no editor focus before Ctrl+Shift+R for main.go (GO-DEF arm, focus=$RF_SEEN) - stopping the arm instead of blaming the feature" >&2; exit 2; }
+    rfile_open main.go; tapup; goto 5; rights 10
     adb shell input keyevent 142; sleep 10; shot r12-go-def      # F12 = 142
     texts r12-god >/dev/null; GT=$(tabtitle r12-god); GL=$(stlnr r12-godl)
     GH=$(grep -cE 'text="(● )?util\.go"' "$OUT/r12-god.xml")

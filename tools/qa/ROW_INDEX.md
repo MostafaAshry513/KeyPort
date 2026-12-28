@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 718 carry a guard, 301 derived, 417 proximity (58%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 51 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2198 rows below, 1863 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 335 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 719 carry a guard, 301 derived, 418 proximity (58%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 51 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2206 rows below, 1871 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 335 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1746,41 +1746,41 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R11A-REMOTE | r11a_hunk_rows.sh | 353 | manual | - | - | R11 |
 | R11A-REMOTE | r11a_hunk_rows.sh | 371 | asserting | - | - | R11 |
 | R11A-SSH | r11a_hunk_rows.sh | 256 | asserting | - | - | R11 |
-| R12-COMP | r12_rows.sh | 439 | asserting | - | F1 (proximity) | R12 |
-| R12-DEF | r12_rows.sh | 394 | asserting | - | - | R12 |
-| R12-DIAG | r12_rows.sh | 374 | asserting | - | R_CALL (proximity) | R12 |
-| R12-FORMAT | r12_rows.sh | 423 | manual | - | - | R12 |
-| R12-FORMAT | r12_rows.sh | 425 | asserting | - | F1 | R12 |
-| R12-GO-DEF | r12_rows.sh | 462 | asserting | - | - | R12 |
-| R12-GO-DIAG | r12_rows.sh | 454 | asserting | - | - | R12 |
-| R12-HOVER | r12_rows.sh | 386 | asserting | - | R_CALL (proximity) | R12 |
+| R12-COMP | r12_rows.sh | 458 | asserting | - | F1 (proximity) | R12 |
+| R12-DEF | r12_rows.sh | 407 | asserting | - | - | R12 |
+| R12-DIAG | r12_rows.sh | 384 | asserting | - | R_CALL (proximity) | R12 |
+| R12-FORMAT | r12_rows.sh | 439 | manual | - | - | R12 |
+| R12-FORMAT | r12_rows.sh | 441 | asserting | - | F1 | R12 |
+| R12-GO-DEF | r12_rows.sh | 487 | asserting | - | - | R12 |
+| R12-GO-DIAG | r12_rows.sh | 476 | asserting | - | - | R12 |
+| R12-HOVER | r12_rows.sh | 396 | asserting | - | R_CALL (proximity) | R12 |
 | R12-KT-CTL | r12_kotlin_rows.sh | 165 | control | - | - | R12 |
 | R12-KT-CTL | r12_kotlin_rows.sh | 167 | control | - | - | R12 |
-| R12-KT-DEF | r12_kotlin_rows.sh | 258 | manual | - | - | R12 |
-| R12-KT-DEF | r12_kotlin_rows.sh | 260 | asserting | - | - | R12 |
-| R12-KT-DEF | r12_kotlin_rows.sh | 263 | manual | - | - | R12 |
-| R12-KT-DEF | r12_kotlin_rows.sh | 268 | asserting | - | - | R12 |
+| R12-KT-DEF | r12_kotlin_rows.sh | 261 | manual | - | - | R12 |
+| R12-KT-DEF | r12_kotlin_rows.sh | 263 | asserting | - | - | R12 |
+| R12-KT-DEF | r12_kotlin_rows.sh | 266 | manual | - | - | R12 |
 | R12-KT-DEF | r12_kotlin_rows.sh | 271 | asserting | - | - | R12 |
-| R12-KT-DEF | r12_kotlin_rows.sh | 272 | asserting | - | - | R12 |
-| R12-KT-DEF | r12_kotlin_rows.sh | 273 | asserting | - | - | R12 |
 | R12-KT-DEF | r12_kotlin_rows.sh | 274 | asserting | - | - | R12 |
-| R12-KT-DEF | r12_kotlin_rows.sh | 275 | manual | - | - | R12 |
-| R12-KT-DIAG | r12_kotlin_rows.sh | 291 | manual | - | - | R12 |
-| R12-KT-DIAG | r12_kotlin_rows.sh | 293 | asserting | - | - | R12 |
-| R12-KT-DIAG | r12_kotlin_rows.sh | 295 | manual | - | - | R12 |
-| R12-KT-DIAG | r12_kotlin_rows.sh | 297 | asserting | - | - | R12 |
-| R12-KT-DIAG | r12_kotlin_rows.sh | 299 | asserting | - | - | R12 |
+| R12-KT-DEF | r12_kotlin_rows.sh | 275 | asserting | - | - | R12 |
+| R12-KT-DEF | r12_kotlin_rows.sh | 276 | asserting | - | - | R12 |
+| R12-KT-DEF | r12_kotlin_rows.sh | 277 | asserting | - | - | R12 |
+| R12-KT-DEF | r12_kotlin_rows.sh | 278 | manual | - | - | R12 |
+| R12-KT-DIAG | r12_kotlin_rows.sh | 294 | manual | - | - | R12 |
+| R12-KT-DIAG | r12_kotlin_rows.sh | 296 | asserting | - | - | R12 |
+| R12-KT-DIAG | r12_kotlin_rows.sh | 298 | manual | - | - | R12 |
+| R12-KT-DIAG | r12_kotlin_rows.sh | 300 | asserting | - | - | R12 |
+| R12-KT-DIAG | r12_kotlin_rows.sh | 302 | asserting | - | - | R12 |
 | R12-KT-PRE | r12_kotlin_rows.sh | 198 | manual | - | - | R12 |
 | R12-KT-PRE | r12_kotlin_rows.sh | 202 | asserting | - | - | R12 |
 | R12-KT-PRE | r12_kotlin_rows.sh | 204 | asserting | - | - | R12 |
-| R12-KT-PRE | r12_kotlin_rows.sh | 212 | asserting | - | - | R12 |
-| R12-KT-PRE | r12_kotlin_rows.sh | 230 | manual | - | - | R12 |
-| R12-KT-PRE | r12_kotlin_rows.sh | 233 | asserting | - | - | R12 |
-| R12-OUTLINE | r12_rows.sh | 338 | asserting | - | - | R12 |
-| R12-RENAME | r12_rows.sh | 359 | manual | - | - | R12 |
-| R12-RENAME | r12_rows.sh | 361 | asserting | - | R_CALL | R12 |
-| R12INSTALL | r12_rows.sh | 320 | asserting | - | - | R12 |
-| R12PRE | r12_rows.sh | 319 | asserting | - | - | R12 |
+| R12-KT-PRE | r12_kotlin_rows.sh | 214 | asserting | - | - | R12 |
+| R12-KT-PRE | r12_kotlin_rows.sh | 233 | manual | - | - | R12 |
+| R12-KT-PRE | r12_kotlin_rows.sh | 236 | asserting | - | - | R12 |
+| R12-OUTLINE | r12_rows.sh | 345 | asserting | - | - | R12 |
+| R12-RENAME | r12_rows.sh | 369 | manual | - | - | R12 |
+| R12-RENAME | r12_rows.sh | 371 | asserting | - | R_CALL | R12 |
+| R12INSTALL | r12_rows.sh | 324 | asserting | - | - | R12 |
+| R12PRE | r12_rows.sh | 323 | asserting | - | - | R12 |
 | R15-FIXTURE | tablet_rows.sh | 131 | asserting | - | - | R15 |
 | R15-LAYOUT-LINE | tablet_rows.sh | 176 | manual | - | - | R15 |
 | R15-LAYOUT-LINE | tablet_rows.sh | 178 | asserting | - | - | R15 |
@@ -1869,6 +1869,14 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | REVERT-OPEN | revert_rows.sh | 144 | asserting | - | - | F01 |
 | REVERT-REFUSE | revert_rows.sh | 196 | manual | - | - | F01 |
 | REVERT-REFUSE | revert_rows.sh | 202 | asserting | - | - | F01 |
+| RFILE-FOCUS-COMP | r12_rows.sh | 449 | asserting | - | F1 (proximity) | R12 |
+| RFILE-FOCUS-DEF | r12_rows.sh | 402 | asserting | - | - | R12 |
+| RFILE-FOCUS-FORMAT | r12_rows.sh | 413 | asserting | - | - | R12 |
+| RFILE-FOCUS-GO-DEF | r12_rows.sh | 481 | asserting | - | - | R12 |
+| RFILE-FOCUS-GO-DIAG | r12_rows.sh | 468 | asserting | - | - | R12 |
+| RFILE-FOCUS-KT-PRE | r12_kotlin_rows.sh | 212 | asserting | - | - | R12 |
+| RFILE-FOCUS-OUTLINE | r12_rows.sh | 340 | asserting | - | - | R12 |
+| RFILE-FOCUS-RENAME | r12_rows.sh | 352 | asserting | - | - | R12 |
 | ROWHEIGHT | diff_frames.sh | 325 | asserting | - | - | F12 |
 | RT-MC | split_rows.sh | 285 | manual | - | POK4 (proximity) | R07 |
 | RT-MC | split_rows.sh | 292 | manual | - | POK4 (proximity) | R07 |
