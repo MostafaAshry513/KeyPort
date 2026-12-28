@@ -130,6 +130,10 @@ CHECKS = [
     # nobody dispatches produces no row; a checker nobody gates produces no verdict, and reads as one that is there.
     ('gate coverage', [PY, 'tools/qa/gate_coverage_check.py',
                        '--baseline', 'tools/qa/gate_coverage_baseline.txt'], {}),
+    # AND THE DIRECTION NOBODY ASKED: a command with no row. palcmd_check reads a row and asks whether its command exists;
+    # sixteen commands landed in one commit with nothing naming any of them, and no instrument was asking the other way.
+    ('command coverage', [PY, 'tools/qa/cmd_coverage_check.py',
+                          '--baseline', 'tools/qa/cmd_coverage_baseline.txt'], {}),
     # A REVIEW-BY DATE THAT HAS ALREADY PASSED. Twice in one night the gate went red on a tree nobody touched, because a
     # file's dates expired together: node_reader_baseline.txt's fifty on one day, and the conversions GAPS' own expired
     # on 2026-12-22 inside converter_tests.py --self-check, which no gate runs. It reports the dates GROUPED, because
