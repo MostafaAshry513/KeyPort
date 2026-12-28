@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 723 carry a guard, 301 derived, 422 proximity (58%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2208 rows below, 1958 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 250 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2208 rows below, 1965 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 243 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -154,9 +154,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-TAB-LIVE | completion_ime_rows.sh | 260 | manual | - | POPUP_OK (proximity) | R02 |
 | ACCEPT-Z | accept_rows.sh | 202 | asserting | - | - | R02 |
 | ACCEPT-ZZ | accept_rows.sh | 230 | asserting | - | - | R02 |
-| AF-FIRSTOPEN | r03_tab_rows.sh | 152 | asserting | - | - | - |
-| AF-FIRSTOPEN-EXPLAIN | r03_tab_rows.sh | 210 | manual | - | - | - |
-| AF-FIRSTOPEN-EXPLAIN | r03_tab_rows.sh | 213 | asserting | - | - | - |
+| AF-FIRSTOPEN | r03_tab_rows.sh | 152 | asserting | - | - | F03 |
+| AF-FIRSTOPEN-EXPLAIN | r03_tab_rows.sh | 210 | manual | - | - | F03 |
+| AF-FIRSTOPEN-EXPLAIN | r03_tab_rows.sh | 213 | asserting | - | - | F03 |
 | ALL | run_f01_f22.sh | 2642 | manual | - | ANRN (proximity) | - |
 | ALL | run_f01_f22.sh | 2644 | asserting | - | ANRN | - |
 | ALL | run_f01_f22.sh | 2646 | asserting | - | ANRN (proximity) | - |
@@ -1565,11 +1565,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R01B-TRUNC | run_f01_f22.sh | 2051 | manual | - | - | R01b |
 | R01B-TRUNC | run_f01_f22.sh | 2053 | asserting | - | - | R01b |
 | R01a | run_f01_f22.sh | 1665 | asserting | - | - | - |
-| R03-DELOPEN | r03_tab_rows.sh | 285 | asserting | - | - | - |
-| R03-DELOPEN-SAY | r03_tab_rows.sh | 293 | asserting | - | - | - |
-| R03-EXPAND | r03_tab_rows.sh | 250 | asserting | - | - | - |
+| R03-DELOPEN | r03_tab_rows.sh | 285 | asserting | - | - | F01 |
+| R03-DELOPEN-SAY | r03_tab_rows.sh | 293 | asserting | - | - | F01 |
+| R03-EXPAND | r03_tab_rows.sh | 250 | asserting | - | - | F03 |
 | R03-OPEN | r03_tab_rows.sh | 225 | manual | - | - | R03 |
-| R03-TABRENAME | r03_tab_rows.sh | 239 | asserting | - | - | - |
+| R03-TABRENAME | r03_tab_rows.sh | 239 | asserting | - | - | F01 |
 | R04 | run_f01_f22.sh | 1690 | asserting | - | - | - |
 | R05-CLOSE | run_f01_f22.sh | 1248 | asserting | - | - | R05 |
 | R05-COPYMODE | run_f01_f22.sh | 1246 | asserting | - | - | R05 |

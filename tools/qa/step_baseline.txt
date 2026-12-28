@@ -1,7 +1,5 @@
 # ids no feature row claims, as of the tree that wrote this file. A row that arrives unclaimed reds
 # step_map.py --check and has to be either declared in a feature row or added here on purpose.
-AF-FIRSTOPEN
-AF-FIRSTOPEN-EXPLAIN
 ALL
 AR-ARROW-OFFSET
 AR-BACKSPACE-LAND
@@ -119,10 +117,6 @@ R-UPG3
 R01B-FIND-ANSWER
 R01B-FIND-FLOOR
 R01a
-R03-DELOPEN
-R03-DELOPEN-SAY
-R03-EXPAND
-R03-TABRENAME
 R04
 RT5
 RT6
