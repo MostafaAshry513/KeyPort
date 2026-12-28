@@ -865,6 +865,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Find the Next Occurrence of the Selection", "") { findNextOccurrence() },
         Cmd("Edit: Find the Previous Occurrence of the Selection", "") { findPrevOccurrence() },
         Cmd("Edit: Count the Occurrences of the Selection", "") { countOccurrences() },
+        Cmd("Edit: Show the Character Codes of the Selection", "") { showCharCodes() },
         Cmd("Edit: Select Line", "Ctrl+L") { editOp { EditOps.selectLine(it) } },
         Cmd("Edit: Select the Paragraph at the Caret", "") { selectParagraph() },
         Cmd("Edit: Select Whole Lines", "") { selectWholeLines() },
@@ -989,7 +990,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "find.replacePreview" to { replaceAllPreview() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
         "edit.selectAll" to { editor?.selectAll() }, "edit.insertFileName" to { insertFileInfo(false) }, "edit.insertFilePath" to { insertFileInfo(true) }, "edit.insertDate" to { insertStamp(false) }, "edit.insertDateTime" to { insertStamp(true) },
         "edit.selectNext" to { (editor as? KpEditor)?.addNextOccurrence() },
-        "edit.selectAllOccurrences" to { selectAllOccurrences() }, "edit.findNextSelection" to { findNextOccurrence() }, "edit.findPrevSelection" to { findPrevOccurrence() }, "edit.countOccurrences" to { countOccurrences() },
+        "edit.selectAllOccurrences" to { selectAllOccurrences() }, "edit.findNextSelection" to { findNextOccurrence() }, "edit.findPrevSelection" to { findPrevOccurrence() }, "edit.countOccurrences" to { countOccurrences() }, "edit.charCodes" to { showCharCodes() },
         "edit.expandSelection" to { (editor as? KpEditor)?.expandSelection() },
         "edit.shrinkSelection" to { (editor as? KpEditor)?.shrinkSelection() },
         "edit.addNextOccurrence" to { (editor as? KpEditor)?.addNextOccurrence() },
@@ -10427,6 +10428,25 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val hits = MultiOps.allOccurrences(ed.text.toString(), needle, cap)
         if (hits.isEmpty()) { say("edit.countOccurrences", "No occurrence"); return }
         say("edit.countOccurrences", hits.size.toString() + (if (hits.size >= cap) "+" else "") + " occurrence(s)")
+    }
+
+    /**
+     * Edit: Show the Character Codes of the Selection - the code points of the selected text (or the word at the caret)
+     * on the status line, through [CharCodes.describe]. A zero-width space pasted from a web page, a no-break space where
+     * a normal one looks identical, a carriage return left by a Windows file: on a phone they are invisible and the
+     * difference is the whole bug. Nothing is edited, so the document is not marked dirty.
+     */
+    private fun showCharCodes() {
+        val ed = editor ?: run { say("edit.charCodes", "No editor to read"); return }
+        val c = ed.cursor
+        val text = if (c.isSelected) ed.text.substring(c.left, c.right) else {
+            val w = MultiOps.wordAt(ed.text.toString(), c.left)
+            if (w == null) { say("edit.charCodes", "Select the text to inspect first"); return }
+            ed.text.substring(w.first, w.second)
+        }
+        val out = CharCodes.describe(text)
+        if (out == null) { say("edit.charCodes", "Nothing to inspect"); return }
+        say("edit.charCodes", out)
     }
 
     private fun selectAllOccurrences() {
