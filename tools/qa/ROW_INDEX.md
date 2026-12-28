@@ -1924,8 +1924,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SETTINGS-IME-TERM-VIS | stack_restore_rows.sh | 430 | manual | - | TSET (proximity) | F17b |
 | SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 749 | manual | - | PR (proximity) | F17b |
 | SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 751 | asserting | - | PR (proximity) | F17b |
-| SH-1-key | split_rows.sh | 441 | manual | - | - | F06 |
-| SH-1-ssh | split_rows.sh | 438 | asserting | - | - | F06 |
+| SH-1-key | split_rows.sh | 443 | manual | - | - | F06 |
+| SH-1-ssh | split_rows.sh | 441 | asserting | - | - | F06 |
 | SH-2 | split_rows.sh | 435 | asserting | - | - | F06 |
 | SHIM | split_rows.sh | 428 | asserting | - | - | F06 |
 | SNIPPET-YAML-TOML-JSON | md_snippet_rows.sh | 612 | asserting | - | - | F14d |
