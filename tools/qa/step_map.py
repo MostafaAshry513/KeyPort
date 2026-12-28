@@ -559,7 +559,7 @@ def main(argv):
     no_row = sorted(i for i in raw if i not in idx) if idx else []
     print('step map: %d step row(s), %d id(s) claimed, %d with no row in the index, %d criterion-level conflict(s), '
           '%d ambiguous list id(s)' % (len(rows), len(claims), len(no_row), len(conflicts), len(ambiguous)))
-    for i in no_row[:12]:
+    for i in no_row:                      # BY NAME, ALL OF THEM: a count nobody can act on is not a measurement
         print('  NO ROW   %-28s a feature row claims it and ROW_INDEX.md has no row with that id' % i)
     # THE DEBT IS NAMED, NOT HIDDEN AND NOT MADE THE GATE'S PROBLEM ON THE DAY IT IS FOUND. 22 tokens in the matrix have
     # no row in the index on 2026-12-28: some are notation (L1-L9, GT5-GT7), some are prefixes (SH-1), and some look like
