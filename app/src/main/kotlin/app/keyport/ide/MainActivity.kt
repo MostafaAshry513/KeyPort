@@ -7791,20 +7791,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val doc = docs.getOrNull(active) ?: run { say("edit.jsonArrayToLines", "No file is open"); return }
         val c = ed.cursor
         if (!c.isSelected) { say("edit.jsonArrayToLines", "Select the JSON array first"); return }
-        val outcome = JsonLines.unwrapOrWhy(ed.text.substring(c.left, c.right))
-        val out = outcome.lines ?: run { say("edit.jsonArrayToLines", "Cannot unwrap: " + (outcome.reason ?: "not a JSON array of strings")); return }
-        val t = ed.text
-        t.beginBatchEdit()
-        try {
-            t.replace(c.left, c.right, out)
-        } finally {
-            t.endBatchEdit()
-        }
-        val p = t.indexer.getCharPosition(c.left)
-        val q = t.indexer.getCharPosition(c.left + out.length)
-        ed.setSelectionRegion(p.line, p.column, q.line, q.column)
+        val lines = ed.text.substring(c.left, c.right).count { it == '\n' } + 1
+        val reason = EditOps.unwrapJsonArray(ed)
+        if (reason != null) { say("edit.jsonArrayToLines", "Cannot unwrap: " + reason); return }
         doc.dirty = true
-        say("edit.jsonArrayToLines", "Unwrapped " + (out.count { it == '\n' } + 1) + " line(s)")
+        say("edit.jsonArrayToLines", "Unwrapped into " + lines + " line(s)")
     }
 
     /**

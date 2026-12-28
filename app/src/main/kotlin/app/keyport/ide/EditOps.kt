@@ -511,6 +511,44 @@ object EditOps {
         return true
     }
 
+    /**
+     * Edit: Unwrap a JSON Array into Lines - the selected JSON array of strings becomes one item per line, in one batch
+     * edit and one undo, with the result selected.
+     *
+     * RETURNS THE REASON when it refuses, and null when it succeeded: a command that answers only "no" leaves the reader
+     * guessing which of the five rules they broke, and a caller that cannot see the reason cannot say it. The buffer is
+     * not touched on a refusal - the check happens before any edit - so a refusal can never read as a silent no-op.
+     */
+    fun unwrapJsonArray(ed: CodeEditor): String? {
+        val c = ed.cursor
+        if (!c.isSelected) return "select the JSON array first"
+        // THE RANGE IS READ BEFORE THE EDIT, NOT AFTER IT. The editor's cursor follows the replace, so reading c.left
+        // afterwards answers where the caret ENDED UP, not where the selection started - the first cut of this did that
+        // and asked for a line past the end of the document.
+        val start = c.left
+        val end = c.right
+        val outcome = JsonLines.unwrapOrWhy(ed.text.substring(start, end))
+        val out = outcome.lines ?: return outcome.reason ?: "not a JSON array of strings"
+        val t = ed.text
+        t.beginBatchEdit()
+        try {
+            t.replace(start, end, out)
+        } finally {
+            t.endBatchEdit()
+        }
+        // THE END OF THE REPLACEMENT IS COMPUTED FROM THE REPLACEMENT, NOT FROM AN OFFSET INTO THE TEXT. A selection
+        // that ran to the end of the document made `c.left + out.length` equal the text length, and getCharPosition
+        // refuses that index - the command crashed on exactly the case a reader meets most (the array is the last thing
+        // in the file).
+        val p = t.indexer.getCharPosition(start)
+        val parts = out.split('\n')
+        val endLine = p.line + parts.size - 1
+        val endCol = if (parts.size == 1) p.column + out.length else parts.last().length
+        ed.setSelectionRegion(p.line, p.column, endLine, endCol)
+        ed.ensureSelectionVisible()
+        return null
+    }
+
     /** Reversed line order, nothing else changed: what "reverse these lines" means. */
     fun reverseBlock(lines: List<String>): List<String> = lines.reversed()
 
