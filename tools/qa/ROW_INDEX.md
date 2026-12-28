@@ -246,15 +246,15 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BAR-SEL-CTRL-A-TYPE | bar_clipboard_rows.sh | 226 | control | - | - | - |
 | BAR-SEL-DRAWN | bar_clipboard_rows.sh | 74 | manual | - | - | - |
 | BAR-SEL-DRAWN | bar_clipboard_rows.sh | 243 | manual | - | - | - |
-| BC0 | breadcrumb_rows.sh | 188 | manual | - | - | R13 |
-| BC0 | breadcrumb_rows.sh | 200 | asserting | - | - | R13 |
-| BC0 | breadcrumb_rows.sh | 206 | asserting | - | - | R13 |
-| BC1 | breadcrumb_rows.sh | 163 | asserting | - | - | R13 |
-| BC2 | breadcrumb_rows.sh | 168 | asserting | - | - | R13 |
-| BC3 | breadcrumb_rows.sh | 173 | asserting | - | - | R13 |
-| BC4 | breadcrumb_rows.sh | 178 | asserting | - | - | R13 |
-| BC5 | breadcrumb_rows.sh | 213 | asserting | - | - | R13 |
-| BCPRE | breadcrumb_rows.sh | 158 | asserting | - | - | R13 |
+| BC0 | breadcrumb_rows.sh | 191 | manual | - | - | R13 |
+| BC0 | breadcrumb_rows.sh | 203 | asserting | - | - | R13 |
+| BC0 | breadcrumb_rows.sh | 209 | asserting | - | - | R13 |
+| BC1 | breadcrumb_rows.sh | 166 | asserting | - | - | R13 |
+| BC2 | breadcrumb_rows.sh | 171 | asserting | - | - | R13 |
+| BC3 | breadcrumb_rows.sh | 176 | asserting | - | - | R13 |
+| BC4 | breadcrumb_rows.sh | 181 | asserting | - | - | R13 |
+| BC5 | breadcrumb_rows.sh | 216 | asserting | - | - | R13 |
+| BCPRE | breadcrumb_rows.sh | 161 | asserting | - | - | R13 |
 | BIG-CAP | bigfile_rows.sh | 656 | asserting | - | BIG_SIZE | R01a |
 | BIG-CAP-GOTO | bigfile_rows.sh | 1069 | asserting | - | KENTER (proximity; the row reads BIG_SIZE) | R01a |
 | BIG-NO-EDIT | bigfile_rows.sh | 908 | asserting | - | - | R01a |
