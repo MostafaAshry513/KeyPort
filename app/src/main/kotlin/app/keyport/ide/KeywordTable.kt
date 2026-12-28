@@ -1,0 +1,109 @@
+package app.keyport.ide
+
+/**
+ * The words a language reserves, offered next to the buffer's own words.
+ *
+ * WHY THIS EXISTS. Completion in the languages with no language server is the words in the file. That means a keyword
+ * is only ever offered if the user already typed it somewhere in that file: in a 35-line Java class, `switch`,
+ * `synchronized` and `throw` were not in the popup at all, and in a shell script `local` was there only because one
+ * function happened to use it. A keyword is not something the file teaches; it is a fixed part of the language.
+ *
+ * WHERE THE LIST COMES FROM. The highlighting grammar in app/src/main/assets/textmate/ carries the keywords for every
+ * language it covers, split across the keyword, storage and constant scopes - java's grammar even lists the full
+ * reserved set in one alternation. tools/qa/keyword_table_check.py re-reads those grammars and reports, per language,
+ * which of these words the grammar contains and which it does not, so a word here is never invented silently and a
+ * grammar that has moved shows up as a diff.
+ *
+ * WHAT IS DELIBERATELY ABSENT. python has its own completion path (jedi, then PythonLanguage), so a table here would
+ * never be read. yaml, toml, sql and dockerfile grammars carry no keyword scope at all, and their real words are
+ * builtins and clause names rather than reserved identifiers, so they get no table rather than a guessed one.
+ */
+object KeywordTable {
+
+    /** Java 17 reserved words plus the literals and the contextual ones the grammar highlights. */
+    private val JAVA = listOf(
+        "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class", "const", "continue",
+        "default", "do", "double", "else", "enum", "extends", "final", "finally", "float", "for", "goto", "if",
+        "implements", "import", "instanceof", "int", "interface", "long", "native", "new", "package", "permits",
+        "private", "protected", "public", "record", "return", "sealed", "short", "static", "strictfp", "super",
+        "switch", "synchronized", "this", "throw", "throws", "transient", "try", "var", "void", "volatile", "while",
+        "yield", "true", "false", "null",
+        // module-info.java: the module directives are reserved words in the grammar too.
+        "exports", "module", "opens", "provides", "requires", "to", "transitive", "uses", "with",
+    )
+
+    /** Kotlin hard keywords, soft keywords and the modifier words the grammar highlights. */
+    private val KOTLIN = listOf(
+        "abstract", "actual", "annotation", "as", "break", "by", "catch", "class", "companion", "const", "constructor",
+        "continue", "crossinline", "data", "do", "else", "enum", "expect", "external", "false", "field", "final",
+        "finally", "for", "fun", "get", "if", "import", "in", "infix", "init", "inline", "inner", "interface",
+        "internal", "is", "lateinit", "noinline", "null", "object", "open", "operator", "out", "override", "package",
+        "param", "private", "protected", "public", "reified", "return", "sealed", "set", "super", "suspend", "tailrec",
+        "this", "throw", "true", "try", "typealias", "typeof", "val", "value", "var", "vararg", "when", "where",
+        "while", "yield",
+    )
+
+    /** ECMAScript keywords and the reserved words the JavaScript grammar highlights. */
+    private val JAVASCRIPT = listOf(
+        "as", "async", "await", "break", "case", "catch", "class", "const", "continue", "debugger", "default",
+        "delete", "do", "else", "export", "extends", "false", "finally", "for", "from", "function", "get", "if",
+        "import", "in", "instanceof", "let", "new", "null", "of", "return", "set", "static", "super", "switch",
+        "this", "throw", "true", "try", "typeof", "var", "void", "while", "with", "yield",
+    )
+
+    /**
+     * POSIX sh and bash reserved words plus the declaration builtins the shell grammar scopes as keywords. No java or
+     * kotlin word can reach a shell file: a shell user who is offered `static` will try it, and it is not there.
+     */
+    private val SHELL = listOf(
+        "if", "then", "else", "elif", "fi", "for", "while", "until", "do", "done", "case", "esac", "in", "function",
+        "select", "time", "return", "break", "continue", "local", "export", "readonly", "declare", "typeset",
+        "true", "false",
+    )
+
+    private val GO = listOf(
+        "break", "case", "chan", "const", "continue", "default", "defer", "else", "fallthrough", "for", "func", "go",
+        "goto", "if", "import", "interface", "map", "package", "range", "return", "select", "struct", "switch", "type",
+        "var", "nil", "true", "false", "iota",
+    )
+
+    private val RUST = listOf(
+        "as", "async", "await", "box", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern",
+        "false", "fn", "for", "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub", "ref",
+        "return", "self", "static", "struct", "super", "trait", "true", "type", "union", "unsafe", "use", "where",
+        "while", "yield",
+    )
+
+    /** C11 keywords, the sizeof operator and the three constants the grammar highlights. */
+    private val C = listOf(
+        "auto", "break", "case", "char", "const", "continue", "default", "do", "double", "else", "enum", "extern",
+        "float", "for", "goto", "if", "inline", "int", "long", "register", "restrict", "return", "short", "signed",
+        "sizeof", "static", "struct", "switch", "typedef", "union", "unsigned", "void", "volatile", "while",
+        "_Bool", "_Complex", "_Imaginary", "NULL", "true", "false",
+    )
+
+    /** C++ adds the class, template and cast words to the C set. */
+    private val CPP = C + listOf(
+        "alignas", "alignof", "and", "bool", "catch", "class", "const_cast", "constexpr", "decltype", "delete",
+        "dynamic_cast", "explicit", "export", "friend", "mutable", "namespace", "new", "noexcept", "not", "nullptr",
+        "operator", "or", "private", "protected", "public", "reinterpret_cast", "static_assert", "static_cast",
+        "template", "this", "throw", "try", "typename", "using", "virtual", "wchar_t", "xor",
+    )
+
+    /**
+     * The keywords for a scope, or empty when the language has no table. Empty is the honest answer for yaml, toml,
+     * sql, dockerfile, python and every language without a rule: a guessed list is worse than the buffer's words.
+     */
+    fun keywordsFor(scope: String?): List<String> = when (scope) {
+        "source.java" -> JAVA
+        "source.kotlin" -> KOTLIN
+        "source.js" -> JAVASCRIPT
+        "source.js.jsx" -> JAVASCRIPT
+        "source.shell" -> SHELL
+        "source.go" -> GO
+        "source.rust" -> RUST
+        "source.c" -> C
+        "source.cpp" -> CPP
+        else -> emptyList()
+    }
+}

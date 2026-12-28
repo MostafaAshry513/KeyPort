@@ -70,6 +70,17 @@ class SnippetLanguage(private val base: TextMateLanguage, private val filePath: 
             val scope = Syntax.scopeFor(filePath ?: "")
             val typed = prefix.toString()
             val seen = HashSet<String>()
+            // KEYWORDS FIRST, AND NOT COUNTED AGAINST THE CAP. A keyword is not a word the file taught, so it is the
+            // one part of this list that must survive a large buffer: a caret in a 3000-line file still has to be
+            // offered `switch`. Only the buffer's own words are capped, so nothing that was offered before is
+            // pushed out by this loop - the list can grow by keywords and by nothing else.
+            for (w in KeywordTable.keywordsFor(scope)) {
+                if (w == typed || !seen.add(w)) continue
+                if (!w.startsWith(typed, ignoreCase = true) && !isSubsequence(typed, w)) continue
+                publisher.addItem(
+                    SimpleCompletionItem(w, "Keyword", prefix.length, w).kind(CompletionItemKind.Keyword)
+                )
+            }
             var added = 0
             for (w in ScopedWords.inScope(content.reference.toString(), position.line, position.column, scope)) {
                 if (added >= MAX_WORDS) break
