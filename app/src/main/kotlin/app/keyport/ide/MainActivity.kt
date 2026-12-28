@@ -888,6 +888,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("View: Reset Zoom", "") { resetZoom() },
         Cmd("View: Set the Font Size...", "") { setFontSize() },
         Cmd("Settings: Set the Tab Size...", "") { setTabSize() },
+        Cmd("Settings: Set the Autosave Delay...", "") { setAutosaveDelay() },
         Cmd("Edit: Undo", "Ctrl+Z") { editor?.undo() },
         Cmd("Edit: Redo", "Ctrl+Shift+Z") { editor?.redo() },
         Cmd("Edit: Cut", "Ctrl+X") { cutLineOrSelection() },
@@ -1025,7 +1026,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "view.gitPanel" to { showSidePanel(SidePanel.GIT) }, "view.runPanel" to { showSidePanel(SidePanel.RUN) },
         "view.devicesPanel" to { showSidePanel(SidePanel.DEVICES) },
         "view.togglePanel" to { togglePanel() }, "view.toggleWrap" to { toggleWrap() },
-        "view.zoomIn" to { zoom(2f) }, "view.zoomOut" to { zoom(-2f) }, "view.zoomReset" to { resetZoom() }, "view.fontSize" to { setFontSize() }, "settings.tabSize" to { setTabSize() }, "view.cycleTheme" to { cycleTheme() },
+        "view.zoomIn" to { zoom(2f) }, "view.zoomOut" to { zoom(-2f) }, "view.zoomReset" to { resetZoom() }, "view.fontSize" to { setFontSize() }, "settings.tabSize" to { setTabSize() }, "settings.autosaveDelay" to { setAutosaveDelay() }, "view.cycleTheme" to { cycleTheme() },
         "view.split" to { toggleSplit() }, "view.focusLeft" to { focusPane(false) }, "view.focusRight" to { focusPane(true) },
         "view.menuBar" to { openMenuBar() }, "view.nextPart" to { focusNextPart(1) }, "view.prevPart" to { focusNextPart(-1) },
         "view.explorerTree" to { focusTree() },
@@ -5187,6 +5188,25 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             }
             changeSettings { it.copy(tabSize = n) }
             say("settings.tabSize", "Tab size " + n)
+        }
+    }
+
+    /**
+     * Settings: Set the Autosave Delay... - ask for the delay in milliseconds and apply it through [changeSettings], the
+     * same path the settings page uses, clamped to `Settings.DELAY_MIN`..`DELAY_MAX`. The delay only matters when
+     * autosave is on the AFTER_DELAY mode, and the status line says so when it is not, rather than pretending the number
+     * did something. A number it cannot read or one out of range is refused with the accepted range.
+     */
+    private fun setAutosaveDelay() {
+        promptInput("autosave delay in ms (" + Settings.DELAY_MIN + "-" + Settings.DELAY_MAX + ")") { spec ->
+            val n = spec.trim().toIntOrNull()
+            if (n == null || n < Settings.DELAY_MIN || n > Settings.DELAY_MAX) {
+                say("settings.autosaveDelay", "Use a delay from " + Settings.DELAY_MIN + " to " + Settings.DELAY_MAX + " ms")
+                return@promptInput
+            }
+            changeSettings { it.copy(autosaveDelayMs = n) }
+            val seconds = if (n % 1000 == 0) " (" + (n / 1000) + "s)" else ""
+            say("settings.autosaveDelay", "Autosave delay " + n + " ms" + seconds + (if (autosaveMode == AutosaveMode.AFTER_DELAY) "" else " - autosave is off"))
         }
     }
 
