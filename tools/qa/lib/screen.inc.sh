@@ -59,6 +59,34 @@ tapt() { # dumpname, ERE
   _anr_tap_text "$OUT/$1.xml" "$2" || return 1
   sleep 1.5; return 0; }
 
+# A TAP THAT LANDED IS NOT A SCREEN THAT CHANGED. tapt() returns 0 when the node it matched was on screen and the tap was
+# sent - it cannot see whether anything happened. On 2026-12-27 f16_preview_rows' open_md tapped a node that was there
+# (grep -c f16c tree.xml = 1, tapt returned 0) and the screen never moved: ed.xml and tree.xml were the same md5
+# (d2d4e93a...) 25 seconds apart, and the row wrote "did not open as a markdown buffer" - a sentence about the product for
+# something that happened in the tool. Fifteen of seventeen rows in that leg were judged that way.
+#
+# SO THE EFFECT IS THE MEASUREMENT, NOT THE EXIT STATUS: a dump before, the tap, a dump after, and the two compared. The
+# dumps are the certified ones (dump_to deletes the device file and the local copy first), so an unchanged md5 is the
+# screen and not a stale file.
+#
+# 0 the screen changed; 1 it did not (the row must abstain, not judge); 2 a read failed. TAP_EFFECT_WHY carries the
+# sentence either way, and it names the node and both dumps so a reader can open them.
+tapt_effect() { # <dumpname> <ERE>
+  local d=$1 pat=$2 before after
+  TAP_EFFECT_WHY=""
+  tapt "$d" "$pat" || { TAP_EFFECT_WHY="the tap on '$pat' could not be made: the node was not on screen in $d.xml, so nothing was pressed"; return 2; }
+  before=$(md5sum "$OUT/$d.xml" 2>/dev/null | cut -d' ' -f1)
+  [ -n "$before" ] || { TAP_EFFECT_WHY="the screen before the tap on '$pat' could not be read: $OUT/$d.xml is missing or unreadable"; return 2; }
+  texts "$d-after" >/dev/null || { TAP_EFFECT_WHY="the screen after the tap on '$pat' could not be read, so whether it changed is unknown"; return 2; }
+  after=$(md5sum "$OUT/$d-after.xml" 2>/dev/null | cut -d' ' -f1)
+  [ -n "$after" ] || { TAP_EFFECT_WHY="the screen after the tap on '$pat' could not be read: $OUT/$d-after.xml is missing or unreadable"; return 2; }
+  if [ "$before" = "$after" ]; then
+    TAP_EFFECT_WHY="the tap on '$pat' did not change the screen ($before before and after, dumps $d.xml and $d-after.xml) - this is the tool, not the product, so the row has no reading"
+    return 1
+  fi
+  return 0
+}
+
 # How many times a pattern appears in captured dump text. `grep -o | wc -l`, never `grep -c`: a dump is one line, so -c
 # answers 1 for anything it finds at all, and a count that cannot tell 0 from 1 makes every row that uses it unable to
 # fail.
