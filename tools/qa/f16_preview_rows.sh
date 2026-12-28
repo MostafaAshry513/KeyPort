@@ -338,6 +338,10 @@ raw<br>break
 
 [r1]: https://x.io/ref
 F16C
+# THE FIXTURE HAS TO REACH THE DEVICE, AND THIS ONE NEVER DID. Every other fixture above is pushed where it is written;
+# f16c.md was written here and then opened by name, so the six rows that read it opened a file that was not on the device
+# (plan from main, 28 Dec 2026: one fixture_push line for f16c.md, independent of the a11y fix, because it carries six rows).
+fixture_push "$OUT/f16c.md" kpproj/f16c.md "$F16_ROOT" || true
 C16=0; open_md 'f16c\.md' 'Setext Title' && C16=1
 LANG_C16=$(editor_lang ed)
 if [ "$C16" != 1 ] || [ "$LANG_C16" != "Markdown" ]; then
