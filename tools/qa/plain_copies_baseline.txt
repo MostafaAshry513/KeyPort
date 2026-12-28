@@ -4,6 +4,11 @@
 # and they were left to "the deletion batch", which was paused. A paused batch becomes permanent, so the batch is a
 # budget now, checked the same way the node-parse list is:
 #
+# WHAT `copies` COUNTS, because the number on a line counts something else. `copies` is FILES that carry a plain copy - the
+# reader's total is len(found), one per file - and the budget is files/week for the same reason. The number after a file's
+# name is how many helper names that file copies (res, resm, resn), so the line numbers add up to 81 today across 47 files
+# and never had to equal 64. 64 was the file count on 2026-12-16, the day the debt was counted.
+#
 # ratchet: start 2026-12-28 copies 64 budget 6 files/week empty-by 2027-02-28
 #
 # Five scripts a week get their exit tail - the call sites replaced by the library's emitter - and then their own copy
@@ -59,5 +64,5 @@ ts_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it y
 ux1_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 43 of 47 from 2026-12-28 - Allowance until 2027-02-22
 ux2_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 44 of 47 from 2026-12-28 - Allowance until 2027-02-22
 tapt_effect_selftest.sh 2  # REVIEWED 2026-12-28: res and resn are one-line stubs, not copies - the test sources lib/screen.inc.sh, whose text_attrs.inc.sh calls both, and it must run anywhere. Sourcing the libs that own them dragged twenty-eight closure findings in; a body-less stub cannot drift. Goes when the test drives the comparison through a lib that already has them. - Allowance until 2027-01-15
-pty_texts_selftest.sh 2  # REVIEWED 2026-12-28: res and resn are refusing stubs, not copies - the file sources lib/text_attrs.inc.sh, which calls both on the row-writer path this test never takes. Before the stubs the calls had nothing behind them and helper_defs_check read them as borrowed; a stub that prints "this file does not exercise the writer" and returns 2 keeps that honest and cannot drift. Goes when the reader and the writer are split into two libraries. - tracked as todo-01MAXK4WCN7T586P0S7103R9WF - Allowance until 2027-02-28
-text_attrs_selftest.sh 2  # REVIEWED 2026-12-28: the same two refusing stubs for the same reason, in the other selftest that reads the library without writing a row. - tracked as todo-01MAXK4WCN7T586P0S7103R9WF - Allowance until 2027-02-28
+pty_texts_selftest.sh 2  # REVIEWED 2026-12-28: res and resn are refusing stubs, not copies - the file sources lib/text_attrs.inc.sh, which calls both on the row-writer path this test never takes. Before the stubs the calls had nothing behind them and helper_defs_check read them as borrowed; a stub that prints "this file does not exercise the writer" and returns 2 keeps that honest and cannot drift. Goes when the reader and the writer are split into two libraries. - tracked as todo-01MAXK4WCN7T586P0S7103R9WF - newest debt, scheduled last - Allowance until 2027-02-28
+text_attrs_selftest.sh 2  # REVIEWED 2026-12-28: the same two refusing stubs for the same reason, in the other selftest that reads the library without writing a row. - tracked as todo-01MAXK4WCN7T586P0S7103R9WF - newest debt, scheduled last - Allowance until 2027-02-28
