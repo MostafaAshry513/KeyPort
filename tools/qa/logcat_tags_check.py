@@ -76,10 +76,14 @@ def run(root='.', ratchet=None):
             print('LOGCAT TAGS: %s needs ceiling= and measurement=' % ratchet)
             return 1
         print('logcat tags: %d against ceiling %d (measurement: %s)' % (len(findings), ceiling, measurement))
+        # A RATCHET PASSES AT ITS CEILING. `rc` above is "are there findings at all", which is right for the bare
+        # listing and wrong for a gate: this ratchet sits at its ceiling while sites are still to convert, so it red on
+        # every run of every tree, and a gate that is always red is a gate nobody reads. Measured on origin/main
+        # 6fe4fbfb on 2026-12-28: 17 against a ceiling of 18, exit 1 for the count and again for the finding.
+        rc = 0 if len(findings) == ceiling else 1
         if len(findings) != ceiling:
             print('  RED %d != %d - the ceiling may only fall, and only in the commit that lowers it'
                   % (len(findings), ceiling))
-            rc = 1
     return rc
 
 
@@ -103,13 +107,19 @@ def selftest():
         cases.append(('reading the captured file is not a filter', 'tail.sh' not in got))
         cases.append(('a comment is documentation', got == ['own.sh']))
         c = os.path.join(d, 'ceiling.txt')
-        open(c, 'w').write('ceiling=1\nmeasurement=1 (self-test)\n')
+        open(c, 'w').write('ceiling=%d\nmeasurement=1 (self-test)\n' % (len(got) + 1))
         import io
         import contextlib
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             rc = run(d, c)
         cases.append(('the ratchet reds when the count falls without the ceiling moving', rc == 1))
+        # and it must be GREEN at its ceiling, or the gate is red until the item is finished and nobody reads it
+        open(c, 'w').write('ceiling=%d\nmeasurement=1 (self-test)\n' % len(got))
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = run(d, c)
+        cases.append(('the ratchet passes at its ceiling, findings and all', rc == 0))
     bad = 0
     for name, ok in cases:
         print('  %s  %s' % ('ok  ' if ok else 'FAIL', name))
