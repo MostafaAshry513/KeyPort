@@ -824,6 +824,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Search: Find from Clipboard", "") { findFromClipboard() },
         Cmd("Search: Replace with Clipboard", "") { replaceWithClipboard() },
         Cmd("Search: Replace All in Selection", "") { replaceAllInSelection() },
+        Cmd("Search: Replace All in Selection (preview)", "") { replaceInSelectionPreview() },
         Cmd("Search: Find in Files from Clipboard", "") { searchInFilesFromClipboard() },
         Cmd("Search: Find in Files for the Selection", "") { searchInFilesForSelection() },
         Cmd("Search: Find in Files for the Word at the Caret", "") { searchInFilesForWord() },
@@ -994,7 +995,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "tab.close" to { closeActive() }, "tab.next" to { switchBy(1) }, "tab.prev" to { switchBy(-1) },
         "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
         "palette.recent" to { showRecentFiles() }, "palette.problems" to { openPalette(PalMode.PROBLEMS) },
-        "find.open" to { openFind(false) }, "find.replace" to { openFind(true) }, "find.fromClipboard" to { findFromClipboard() }, "find.replaceFromClipboard" to { replaceWithClipboard() }, "find.replaceInSelection" to { replaceAllInSelection() }, "search.fromClipboard" to { searchInFilesFromClipboard() }, "search.forSelection" to { searchInFilesForSelection() }, "search.forWord" to { searchInFilesForWord() }, "search.fileRefs" to { searchFileReferences() }, "search.copyResults" to { copySearchResults() }, "search.again" to { searchAgain() }, "find.inSelection" to { findInSelection() }, "find.inSelectionPrev" to { findInSelectionPrev() }, "find.caseSensitive" to { toggleFindCase() }, "find.regex" to { toggleFindRegex() }, "find.wholeWord" to { toggleFindWholeWord() }, "find.editReplacement" to { editFindReplacement() },
+        "find.open" to { openFind(false) }, "find.replace" to { openFind(true) }, "find.fromClipboard" to { findFromClipboard() }, "find.replaceFromClipboard" to { replaceWithClipboard() }, "find.replaceInSelection" to { replaceAllInSelection() }, "find.replaceInSelectionPreview" to { replaceInSelectionPreview() }, "search.fromClipboard" to { searchInFilesFromClipboard() }, "search.forSelection" to { searchInFilesForSelection() }, "search.forWord" to { searchInFilesForWord() }, "search.fileRefs" to { searchFileReferences() }, "search.copyResults" to { copySearchResults() }, "search.again" to { searchAgain() }, "find.inSelection" to { findInSelection() }, "find.inSelectionPrev" to { findInSelectionPrev() }, "find.caseSensitive" to { toggleFindCase() }, "find.regex" to { toggleFindRegex() }, "find.wholeWord" to { toggleFindWholeWord() }, "find.editReplacement" to { editFindReplacement() },
         "search.project" to { searchScope = null; searchNameFilter = null; openPalette(PalMode.SEARCH) }, "search.inFolder" to { searchInThisFolder() }, "search.inPattern" to { searchInFilesMatching() }, "search.replaceInFolder" to { replaceInThisFolder() }, "run.start" to { runCurrentFile() }, "python.runTestsInFile" to { runTestsInFile() }, "python.runTestClass" to { runTestClassAtCaret() }, "python.insertMainGuard" to { insertMainGuard() }, "python.insertShebang" to { insertShebang() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "problems.next" to { problemStep(true) }, "problems.copy" to { copyProblemsAsText() }, "problems.prev" to { problemStep(false) }, "symbols.project" to { openPalette(PalMode.SYMBOLS) }, "search.replaceInFiles" to { searchScope = null; startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { searchScope = null; startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO }, "goto.lineFromClipboard" to { gotoLineFromClipboard() }, "goto.lineFromSelection" to { gotoLineFromSelection() }, "goto.fileStart" to { editOp { (it as? KpEditor)?.gotoFileStart() } }, "goto.fileEnd" to { editOp { (it as? KpEditor)?.gotoFileEnd() } }, "go.nextBlankLine" to { gotoBlankLine(true) }, "go.prevBlankLine" to { gotoBlankLine(false) },
         "file.reopenUtf8" to { reopenAs("UTF-8") }, "file.reopenUtf16le" to { reopenAs("UTF-16LE") }, "file.reopenUtf16be" to { reopenAs("UTF-16BE") }, "file.reopenUtf32le" to { reopenAs("UTF-32LE") }, "file.reopenUtf32be" to { reopenAs("UTF-32BE") }, "file.reopenWin1252" to { reopenAs("windows-1252") }, "file.reopenLatin1" to { reopenAs("ISO-8859-1") },
         "file.copyPath" to { copyDocPath(false) }, "file.copyShellPath" to { copyShellPath() }, "file.copyMarkdownLink" to { copyMarkdownLink() }, "file.copyFileFolder" to { copyThisFileFolder() }, "file.copyFileUri" to { copyThisFileUri() }, "file.copyTabs" to { copyOpenTabs() }, "file.copyFileStem" to { copyThisFileStem() }, "file.copyRangeRef" to { copySelectionRangeRef() }, "file.copyRelativePath" to { copyDocPath(true) },
@@ -10865,6 +10866,49 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.setSelectionRegion(p.line, p.column, q.line, q.column)
         doc.dirty = true
         say("find.replaceInSelection", "Replaced " + r.second + " in the selection")
+    }
+
+    /**
+     * Search: Replace All in Selection (preview) - the same scoped replace as [replaceAllInSelection], but it COUNTS
+     * first and asks: the count comes from the same engine and the same scope, so the number the reader confirms is the
+     * number of replacements that will happen. Replace All in the whole document already confirms; a replace confined to
+     * a block is no less destructive, and on a phone the selection is easy to get wrong by one line.
+     *
+     * Nothing is written until the confirm row is chosen, and the apply is the same one batch edit and one undo.
+     */
+    private fun replaceInSelectionPreview() {
+        val ed = editor ?: run { say("find.replaceInSelectionPreview", "No editor to change"); return }
+        val c = ed.cursor
+        if (!c.isSelected) { say("find.replaceInSelectionPreview", "Select the text to replace in first"); return }
+        if (findText.isEmpty()) { say("find.replaceInSelectionPreview", "Nothing to find"); return }
+        if (replText.isEmpty()) { say("find.replaceInSelectionPreview", "Nothing to replace with: set the replacement first"); return }
+        val scope = ed.text.substring(c.left, c.right)
+        val o = searchOpts()
+        val re = try { ProjectReplace.compile(findText, o) } catch (e: ProjectReplace.BadPattern) {
+            say("find.replaceInSelectionPreview", "Bad pattern: " + (e.message ?: "?")); return
+        }
+        val r = try { ProjectReplace.replaceAll(scope, re, replText, o) } catch (e: ProjectReplace.BadPattern) {
+            say("find.replaceInSelectionPreview", "Bad replacement: " + (e.message ?: "?")); return
+        }
+        if (r == null) { say("find.replaceInSelectionPreview", "No match in the selection"); return }
+        val count = r.second
+        showList(listOf(
+            PRow(if (count == 1) "Replace 1 match in the selection" else "Replace " + count + " matches in the selection") {
+                val t = ed.text
+                t.beginBatchEdit()
+                try {
+                    t.replace(c.left, c.right, r.first)
+                } finally {
+                    t.endBatchEdit()
+                }
+                val p = t.indexer.getCharPosition(c.left)
+                val q = t.indexer.getCharPosition(c.left + r.first.length)
+                ed.setSelectionRegion(p.line, p.column, q.line, q.column)
+                docs.getOrNull(active)?.dirty = true
+                say("find.replaceInSelectionPreview", "Replaced " + count + " in the selection")
+            },
+            PRow("Cancel") { },
+        ), "replace in selection")
     }
 
     private fun replaceAllPreview() {
