@@ -259,6 +259,29 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
     fun deleteForward() = applyReps { t, sels -> MultiOps.deleteForward(t, sels) }
 
     /**
+     * Edit: Insert Line Above / Below at every caret - [InsertLineAll.plan] opens one line per caret's own line with
+     * that line's indentation and says where each caret ends up; this applies the edits in reverse in one batch (one
+     * undo) and restores the caret set. Returns false when there is nothing to do.
+     */
+    fun insertLineAll(below: Boolean): Boolean {
+        val t = text
+        val plan = InsertLineAll.plan(t.toString(), all(), below)
+        if (plan.reps.isEmpty()) return false
+        guarded {
+            t.beginBatchEdit()
+            try {
+                for (r in plan.reps.asReversed()) t.replace(r.start, r.end, r.text)
+            } finally {
+                t.endBatchEdit()
+            }
+            setPrimary(plan.carets[0])
+            extras = plan.carets.drop(1)
+        }
+        postInvalidate()
+        return true
+    }
+
+    /**
      * Edit: Toggle Line Comment at every caret - [CommentAll.plan] decides the edits over the union of the lines any
      * caret touches (all commented -> uncomment, else comment at the shallowest indentation) and where each caret ends
      * up; this applies them in reverse in one batch, one undo, and restores the caret set. Returns false when there was

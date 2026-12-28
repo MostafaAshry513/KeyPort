@@ -172,6 +172,9 @@ object EditOps {
 
     /** Ctrl+Enter / Ctrl+Shift+Enter: open an empty line below or above, keep indentation. */
     fun insertLine(ed: CodeEditor, below: Boolean) {
+        // SEVERAL CARETS OPEN A LINE UNDER EACH OF THEM, in one batch - the same delegation the case, token, indent and
+        // comment commands use, so the single-caret path below is unchanged.
+        if (ed is KpEditor && ed.extras.isNotEmpty()) { ed.insertLineAll(below); return }
         val (a, b) = ed.range()
         val t = ed.text
         val ref = if (below) b else a
