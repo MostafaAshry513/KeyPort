@@ -870,6 +870,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Reverse Lines", "") { editOp { EditOps.reverseLines(it) } },
         Cmd("Edit: Remove Duplicate Lines", "") { editOp { val n = EditOps.removeDuplicateLines(it); toast(if (n == 0) "No duplicate lines" else "Removed $n duplicate line(s)") } },
         Cmd("Edit: Remove Blank Lines", "") { editOp { val n = EditOps.removeBlankLines(it); toast(if (n == 0) "No blank lines" else "Removed $n blank line(s)") } },
+        Cmd("Edit: Collapse Blank Lines", "") { collapseBlankLines() },
         Cmd("Edit: Transform to Uppercase", "") { editOp { EditOps.changeCase(it, true) } },
         Cmd("Edit: Transform to Lowercase", "") { editOp { EditOps.changeCase(it, false) } },
         Cmd("Edit: Toggle Case", "") { editOp { EditOps.toggleCase(it) } },
@@ -949,7 +950,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.duplicateUp" to { editOp { EditOps.duplicateUp(it) } },
         "edit.insertLineBelow" to { editOp { EditOps.insertLine(it, true) } }, "edit.insertLineAbove" to { editOp { EditOps.insertLine(it, false) } },
         "edit.joinLines" to { editOp { EditOps.joinLines(it) } }, "edit.splitLines" to { splitSelectionIntoLines() }, "edit.numberLines" to { numberSelectedLines() },
-        "edit.sortAsc" to { editOp { EditOps.sortLines(it, false) } }, "edit.sortDesc" to { editOp { EditOps.sortLines(it, true) } }, "edit.sortNumAsc" to { editOp { EditOps.sortLinesNumeric(it, false) } }, "edit.sortNumDesc" to { editOp { EditOps.sortLinesNumeric(it, true) } }, "edit.reverseLines" to { editOp { EditOps.reverseLines(it) } }, "edit.removeDuplicateLines" to { editOp { val n = EditOps.removeDuplicateLines(it); toast(if (n == 0) "No duplicate lines" else "Removed $n duplicate line(s)") } }, "edit.removeBlankLines" to { editOp { val n = EditOps.removeBlankLines(it); toast(if (n == 0) "No blank lines" else "Removed $n blank line(s)") } },
+        "edit.sortAsc" to { editOp { EditOps.sortLines(it, false) } }, "edit.sortDesc" to { editOp { EditOps.sortLines(it, true) } }, "edit.sortNumAsc" to { editOp { EditOps.sortLinesNumeric(it, false) } }, "edit.sortNumDesc" to { editOp { EditOps.sortLinesNumeric(it, true) } }, "edit.reverseLines" to { editOp { EditOps.reverseLines(it) } }, "edit.removeDuplicateLines" to { editOp { val n = EditOps.removeDuplicateLines(it); toast(if (n == 0) "No duplicate lines" else "Removed $n duplicate line(s)") } }, "edit.removeBlankLines" to { editOp { val n = EditOps.removeBlankLines(it); toast(if (n == 0) "No blank lines" else "Removed $n blank line(s)") } }, "edit.collapseBlankLines" to { collapseBlankLines() },
         "edit.upper" to { editOp { EditOps.changeCase(it, true) } }, "edit.lower" to { editOp { EditOps.changeCase(it, false) } }, "edit.toggleCase" to { editOp { EditOps.toggleCase(it) } }, "edit.capitalizeWords" to { editOp { EditOps.capitalizeWords(it) } }, "edit.base64Encode" to { editOp { if (!EditOps.base64Encode(it)) say("edit.base64Encode", "No selection or word to encode") } }, "edit.base64Decode" to { editOp { if (!EditOps.base64Decode(it)) say("edit.base64Decode", "Not valid Base64 text (UTF-8)") } }, "edit.urlEncode" to { editOp { if (!EditOps.urlEncode(it)) say("edit.urlEncode", "No selection or word to encode") } }, "edit.urlDecode" to { editOp { if (!EditOps.urlDecode(it)) say("edit.urlDecode", "Not valid URL percent-encoding (UTF-8)") } }, "edit.jsonEscape" to { editOp { if (!EditOps.jsonEscape(it)) say("edit.jsonEscape", "No selection or word to escape") } }, "edit.jsonUnescape" to { editOp { if (!EditOps.jsonUnescape(it)) say("edit.jsonUnescape", "Not valid JSON string escapes") } }, "edit.stripAnsi" to { editOp { val n = EditOps.stripAnsi(it); toast(if (n == 0) "No ANSI escape codes" else "Removed $n ANSI escape code(s)") } }, "edit.formatJson" to { editOp { if (EditOps.formatJson(it)) toast("Formatted JSON") else say("edit.formatJson", "Invalid JSON") } }, "edit.minifyJson" to { editOp { if (EditOps.minifyJson(it)) toast("Minified JSON") else say("edit.minifyJson", "Invalid JSON") } },
         "edit.detectIndent" to { detectIndentation() },
         "edit.indentToSpaces" to { editOp { convertIndent(it, true) } },
@@ -7230,6 +7231,31 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * only refuses an empty list and reports the count, so a reader can paste the list into a message instead of
      * retyping line numbers by hand.
      */
+    /**
+     * Edit: Collapse Blank Lines - a run of two or more blank lines becomes one, in the selection or the whole
+     * document, through [BlankLines.collapse]. Remove Blank Lines is the other command and does the other thing: it
+     * deletes every blank line, which is right for compacting a list and wrong for prose, where the blank line is the
+     * paragraph break. One edit, one undo, and the count is reported; nothing to collapse is refused.
+     */
+    private fun collapseBlankLines() {
+        val ed = editor ?: run { say("edit.collapseBlankLines", "No editor to change"); return }
+        val doc = docs.getOrNull(active) ?: run { say("edit.collapseBlankLines", "No file is open"); return }
+        val c = ed.cursor
+        val first = if (c.isSelected) minOf(c.leftLine, c.rightLine) else 0
+        val last = if (c.isSelected) maxOf(c.leftLine, c.rightLine) else ed.text.lineCount - 1
+        val r = BlankLines.collapse(ed.text.toString(), first, last)
+        if (r == null) { say("edit.collapseBlankLines", "No run of blank lines to collapse"); return }
+        val t = ed.text
+        t.beginBatchEdit()
+        try {
+            t.replace(r.start, r.end, r.text)
+        } finally {
+            t.endBatchEdit()
+        }
+        doc.dirty = true
+        say("edit.collapseBlankLines", "Collapsed " + r.removed + " blank line(s)")
+    }
+
     private fun copyProblemsAsText() {
         val doc = docs.getOrNull(active) ?: run { say("problems.copy", "No file is open"); return }
         val text = ProblemText.format(doc.name, problems)
