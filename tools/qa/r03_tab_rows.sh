@@ -163,8 +163,11 @@ UID_APP=$(adb shell cmd package list packages -U $PKG 2>/dev/null | sed -n 's/.*
 MARK=$(wc -l < "$OUT/logcat-full.txt")
 FO2OK=0
 for _fo in 1 2 3; do
-  tapt fo1a '^Documents$'; sleep 2; tapt fo1b '^kptree$'; sleep 2; tapt fo1c 'USE THIS FOLDER|Use this folder'; sleep 3
-  tapt fo1d '^ALLOW$|^Allow$'; sleep 4
+  # THE COUNT IS TAKEN HERE, BEFORE THE TAPS: whatever opened the picker for this attempt, a result that arrives after
+  # this point belongs to this grant and to no earlier one.
+  FO_SINCE=$(saf_since)
+  tapt fo1a '^Documents$'; sleep 2; tapt fo1b '^kptree$'; sleep 2
+  saf_finish_grant kptree "$FO_SINCE" safopen || SAF_OPEN_WHY="$SAF_WHY"
   texts fo2 >/dev/null 2>&1
   grep -q 'Allow all files access' "$OUT/fo2.xml" && break
   cshift o; sleep 6

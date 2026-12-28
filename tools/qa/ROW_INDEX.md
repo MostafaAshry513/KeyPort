@@ -154,7 +154,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-Z | accept_rows.sh | 202 | asserting | - | - | R02 |
 | ACCEPT-ZZ | accept_rows.sh | 230 | asserting | - | - | R02 |
 | AF-FIRSTOPEN | r03_tab_rows.sh | 151 | asserting | - | - | - |
-| AF-FIRSTOPEN-EXPLAIN | r03_tab_rows.sh | 197 | asserting | - | - | - |
+| AF-FIRSTOPEN-EXPLAIN | r03_tab_rows.sh | 200 | asserting | - | - | - |
 | ALL | run_f01_f22.sh | 2642 | manual | - | ANRN (proximity) | - |
 | ALL | run_f01_f22.sh | 2644 | asserting | - | ANRN | - |
 | ALL | run_f01_f22.sh | 2646 | asserting | - | ANRN (proximity) | - |
@@ -1560,11 +1560,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R01B-TRUNC | run_f01_f22.sh | 2051 | manual | - | - | R01b |
 | R01B-TRUNC | run_f01_f22.sh | 2053 | asserting | - | - | R01b |
 | R01a | run_f01_f22.sh | 1665 | asserting | - | - | - |
-| R03-DELOPEN | r03_tab_rows.sh | 268 | asserting | - | - | - |
-| R03-DELOPEN-SAY | r03_tab_rows.sh | 276 | asserting | - | - | - |
-| R03-EXPAND | r03_tab_rows.sh | 233 | asserting | - | - | - |
-| R03-OPEN | r03_tab_rows.sh | 208 | manual | - | - | R03 |
-| R03-TABRENAME | r03_tab_rows.sh | 222 | asserting | - | - | - |
+| R03-DELOPEN | r03_tab_rows.sh | 271 | asserting | - | - | - |
+| R03-DELOPEN-SAY | r03_tab_rows.sh | 279 | asserting | - | - | - |
+| R03-EXPAND | r03_tab_rows.sh | 236 | asserting | - | - | - |
+| R03-OPEN | r03_tab_rows.sh | 211 | manual | - | - | R03 |
+| R03-TABRENAME | r03_tab_rows.sh | 225 | asserting | - | - | - |
 | R04 | run_f01_f22.sh | 1690 | asserting | - | - | - |
 | R05-CLOSE | run_f01_f22.sh | 1248 | asserting | - | - | R05 |
 | R05-COPYMODE | run_f01_f22.sh | 1246 | asserting | - | - | R05 |
