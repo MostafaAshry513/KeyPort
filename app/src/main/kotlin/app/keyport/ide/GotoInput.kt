@@ -39,4 +39,28 @@ object GotoInput {
         val col = colText.toIntOrNull()?.takeIf { it > 0 }
         return line to col
     }
+
+    /**
+     * A position from clipboard text: the field grammar first (`42`, `42:10`), then a trailing `:line` or
+     * `:line:col` after a path (`/srv/app/a.py:42:10`, `C:\work\a.py:7:1`, `a.py:42`). The path is not returned -
+     * only the position - and a URL scheme (`://`) is refused so a copied link's port is never read as a line. Zero
+     * or a non-number in either position is refused (null) rather than guessed.
+     */
+    fun parseClipboard(raw: String): Pair<Int, Int?>? {
+        val text = raw.trim()
+        if (text.isEmpty()) return null
+        parse(text)?.let { return it }
+        val both = Regex("^(.*):(\\d+):(\\d+)$").matchEntire(text)
+        if (both != null && !both.groupValues[1].contains("://")) {
+            val line = both.groupValues[2].toIntOrNull()
+            val col = both.groupValues[3].toIntOrNull()
+            return if (line != null && col != null && line > 0 && col > 0) line to col else null
+        }
+        val one = Regex("^(.*):(\\d+)$").matchEntire(text)
+        if (one != null && !one.groupValues[1].contains("://")) {
+            val line = one.groupValues[2].toIntOrNull()
+            return if (line != null && line > 0) line to null else null
+        }
+        return null
+    }
 }

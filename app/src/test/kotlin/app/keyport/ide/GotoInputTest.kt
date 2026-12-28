@@ -62,4 +62,34 @@ class GotoInputTest {
         val ime = File("src/main/kotlin/app/keyport/ide/ImeBridge.kt").readText()
         assertTrue("the IME path uses the same grammar", ime.contains("fun gotoDigits(s: String): String = GotoInput.filter(s)"))
     }
+
+    @Test fun aClipboardPositionCanBeTheFieldFormOrAPathWithLineAndColumn() {
+        assertEquals(42 to 10, GotoInput.parseClipboard("42:10"))
+        assertEquals(42 to null, GotoInput.parseClipboard("42"))
+        assertEquals(42 to 10, GotoInput.parseClipboard("/srv/app/a.py:42:10"))
+        assertEquals(42 to null, GotoInput.parseClipboard("/srv/app/a.py:42"))
+        assertEquals(7 to 1, GotoInput.parseClipboard("C:\\work\\a.py:7:1"))
+        assertEquals(12 to 5, GotoInput.parseClipboard("note 12:5"))
+    }
+
+    @Test fun clipboardTextWithoutAValidPositionOrAUrlIsRefused() {
+        assertNull(GotoInput.parseClipboard(""))
+        assertNull(GotoInput.parseClipboard("no position here"))
+        assertNull(GotoInput.parseClipboard("a.py:0:5"))
+        assertNull(GotoInput.parseClipboard("a.py:5:0"))
+        assertNull(GotoInput.parseClipboard("https://example.com:8080/path"))
+    }
+
+    @Test fun theClipboardJumpRowAndHandlerExist() {
+        val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        assertTrue(act.contains("Cmd(\"Go: Go to Line from Clipboard\", \"\") { gotoLineFromClipboard() }"))
+        assertTrue(act.contains("\"goto.lineFromClipboard\" to { gotoLineFromClipboard() }"))
+        val handler = Regex("private fun gotoLineFromClipboard\\(\\) \\{([\\s\\S]{0,700}?)\\n    }").find(act)?.groupValues?.get(1) ?: ""
+        assertTrue(handler.contains("val clip = clipboardText().trim()"))
+        assertTrue(handler.contains("if (clip.isEmpty()) { say(\"goto.clipboard\", \"The clipboard is empty\"); return }"))
+        assertTrue(handler.contains("val at = GotoInput.parseClipboard(clip)"))
+        assertTrue(handler.contains("say(\"goto.clipboard\", \"No line:column position in the clipboard\")"))
+        assertTrue(handler.contains("gotoLine(at.first, at.second)"))
+    }
+
 }
