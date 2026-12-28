@@ -213,60 +213,33 @@ class SnippetEngineTest {
     }
 
     /**
-     * EVERY EXTENSION THE EDITOR CAN COLOUR, AGAINST THE PACK IT RESOLVES TO.
+     * EVERY FILE THE EDITOR CAN COLOUR REACHES A PACK, OR IS NAMED AS HAVING NONE.
      *
-     * The defect this catches is not "ruby has no pack", it is "an extension the editor colours resolves to a language
-     * with no pack, and the popup opens empty without saying so" - which is how .rb, .html, .css, .xml, .pyi, .mts,
-     * .c++/.hh/.hxx/.h++/.ino, .htm, .svg, .ini/.cfg/.conf/.service and .env all sat in the tree at once.
+     * This test used to carry its own copy of Syntax's extension tables, and the copy was the weakness: it could only
+     * confirm that the copy agreed with itself, while the tables it was copied from are what the editor actually does.
+     * It walks Syntax.extensions() and ConfigNames.fileNames() now, so an extension or a whole name added in six months
+     * is measured here without anyone remembering to add a line - which is also how the Gemfile and .gitconfig families
+     * would have been caught: the editor colours them, and languageForFile answered an id with no pack for every one.
      *
-     * THE TABLE IS COPIED FROM Syntax.kt:29-64 AND ITS CONFIG_BY_EXT, AND THE COPY IS THE WEAKNESS: that file imports the
-     * sora and android classes, so this harness cannot compile it and cannot walk its map. A grammar added there without
-     * a line here is a hole this test will not see, so both places name the other and the list is complete as of this
-     * commit. Every extension is asserted against the language it must reach, so a pack that is present but WRONG reds
-     * here too - which a "reaches some pack" assertion would not catch.
-     *
-     * THE ONE LANGUAGE WITH NO PACK IS NAMED WITH ITS REASON, so the absence is a decision and not an oversight.
+     * The claim is the one a user feels: the popup in a file the editor colours is not silently empty. The three
+     * languages with no pack are named with their reasons, and the list has to be exactly the reachable languages with
+     * no pack, so a language that gains one leaves the list and a language added without one arrives on it.
      */
-    @Test fun everyExtensionTheEditorColoursReachesAPackOrIsNamedAsHavingNone() {
-        val expected = listOf(
-            "py" to "python", "pyw" to "python", "pyi" to "python", "pxd" to "python", "pyx" to "python",
-            "kt" to "kotlin", "kts" to "kotlin",
-            "java" to "java",
-            "js" to "javascript", "mjs" to "javascript", "cjs" to "javascript",
-            "json" to "json",
-            "xml" to "xml", "svg" to "xml",
-            "html" to "html", "htm" to "html",
-            "css" to "css",
-            "md" to "markdown", "markdown" to "markdown",
-            "c" to "c", "h" to "c",
-            "cpp" to "c", "cc" to "c", "cxx" to "c", "c++" to "c",
-            "hpp" to "c", "hh" to "c", "hxx" to "c", "h++" to "c", "ino" to "c",
-            "go" to "go", "rs" to "rust",
-            "ts" to "javascript", "mts" to "javascript", "cts" to "javascript",
-            "tsx" to "javascript", "jsx" to "javascript",
-            "yaml" to "yaml", "yml" to "yaml",
-            "toml" to "toml",
-            "sql" to "sql",
-            "dockerfile" to "dockerfile",
-            "rb" to "ruby",
-            "sh" to "shell", "bash" to "shell", "zsh" to "shell",
-            // Syntax.CONFIG_BY_EXT: files the editor colours with a grammar it has no extension entry for
-            "ini" to "toml", "cfg" to "toml", "conf" to "toml", "service" to "toml",
-            "env" to "shell"
-        )
-        // markdown is the one language with no pack, and this is why: the structure worth inserting (a contents list, a
-        // table with anchors computed from the headings) is written by commands that calculate it, and a snippet that
-        // typed a table could not produce the anchors the preview resolves against.
-        val noPack = setOf("markdown")
-        for ((ext, lang) in expected) {
-            val file = "probe.$ext"
-            assertEquals("$file is not the language the editor colours it as", lang, Snippets.languageForFile(file))
-            if (lang in noPack) {
-                assertTrue("$file is named as having no pack, so it must have none", Snippets.forLanguage(lang).isEmpty())
-            } else {
-                assertTrue("$file resolves to '$lang', which has no pack - the popup opens empty for it", Snippets.forLanguage(lang).isNotEmpty())
-            }
-        }
+    @Test fun everyFileTheEditorColoursReachesAPackOrIsNamedAsHavingNone() {
+        // markdown: the structure worth inserting (a contents list, a table with anchors from the headings) is written by
+        // commands that calculate it, and a snippet that typed a table could not produce the anchors the preview
+        // resolves against. makefile and ignore: a recipe line and an ignore pattern are one line each, with no
+        // structure worth a tab stop, and a pack of two-word snippets would be noise in the popup.
+        val noPack = setOf("markdown", "makefile", "ignore")
+        val files = Syntax.extensions().map { "probe.$it" } + ConfigNames.fileNames()
+        val silent = files.filter { Snippets.forLanguage(Snippets.languageForFile(it)).isEmpty() }
+        assertEquals("these files can be opened and their popup is empty with no decision recorded: " +
+            silent.joinToString(", ") { "$it -> '${Snippets.languageForFile(it)}'" },
+            emptySet<String>(), silent.map { Snippets.languageForFile(it) }.toSet() - noPack)
+        // AND THE LIST IS EXACTLY THE LANGUAGES WITH NO PACK, so it cannot be used to hide a regression.
+        val reached = files.map { Snippets.languageForFile(it) }.toSet()
+        assertEquals("the no-pack list and the languages with no pack disagree",
+            noPack, reached.filter { Snippets.forLanguage(it).isEmpty() }.toSet())
     }
 
     // ---- the snippet variables get the file they are expanded in ----

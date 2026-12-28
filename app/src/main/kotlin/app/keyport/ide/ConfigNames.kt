@@ -78,6 +78,12 @@ object ConfigNames {
      */
     fun scopes(): Set<String> = BY_NAME.values.toSet() + "source.dockerfile" + "source.shell"
 
+    /**
+     * Every whole name this object recognises, lower-cased, for a test that has to hand a real file name to the app
+     * rather than guess one. Like [scopes], it is derived from the tables above so it cannot disagree with them.
+     */
+    fun fileNames(): Set<String> = BY_NAME.keys + SHELL_DOTFILES + setOf("dockerfile", "containerfile")
+
     fun scope(fileName: String): String? {
         val n = fileName.lowercase()
         if (n == "dockerfile" || n == "containerfile" || n.startsWith("dockerfile.")) return "source.dockerfile"

@@ -156,6 +156,13 @@ object Syntax {
     fun scopes(): Set<String> = extToScope.values.toSet()
 
     /**
+     * EVERY EXTENSION THE EDITOR CAN COLOUR, from both extension tables. The snippet coverage test walks this instead of
+     * carrying its own copy of the list: a copy can only confirm that it agrees with itself, and the list it was copied
+     * from is the one that decides what the editor does.
+     */
+    fun extensions(): Set<String> = (extToScope.keys + CONFIG_BY_EXT.keys).toSet()
+
+    /**
      * The bare language id Diagnostics.check dispatches on, derived from [extToScope] rather than kept in a second
      * table. A bare id ("py") passes through, because the existing tests call with one. A TextMate scope resolves to
      * the canonical extension the map already gives it, which is why "source.rust" lands on "rs" and not "rust" -

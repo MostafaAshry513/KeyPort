@@ -880,5 +880,53 @@ object Snippets {
         else -> emptyList()
     }
 
-    fun languageForFile(name: String): String = canonicalLanguage(name.substringAfterLast('/'))
+    /**
+     * THE PACK FOLLOWS THE SCOPE THE EDITOR COLOURS THE FILE WITH, not a second extension table.
+     *
+     * languageForFile used to hand the extension to [canonicalLanguage], which is a third table of extensions beside
+     * Syntax's two, and the two disagreed where it mattered: a Gemfile, Rakefile, Podfile, Vagrantfile, Brewfile,
+     * Guardfile, Capfile, Fastfile or Appraisals is Ruby by NAME, and `.gitconfig` and `.editorconfig` are TOML by
+     * name - the editor coloured every one of them and the popup in them was empty, because "gemfile" is not an
+     * extension canonicalLanguage has a line for. The scope is the thing the app already computed to colour the file,
+     * so it is the thing that decides the pack.
+     *
+     * An empty answer means "no pack for this scope" and is only ever a decision when a test names it: the coverage
+     * test walks every extension and every recognised name and requires each to reach a pack or be on its no-pack list.
+     */
+    private val LANGUAGE_BY_SCOPE: Map<String, String> = mapOf(
+        "source.python" to "python",
+        "source.kotlin" to "kotlin",
+        "source.java" to "java",
+        "source.js" to "javascript",
+        "source.js.jsx" to "javascript",
+        "source.ts" to "javascript",
+        "source.tsx" to "javascript",
+        "source.c" to "c",
+        "source.cpp" to "c",
+        "source.go" to "go",
+        "source.rust" to "rust",
+        "source.groovy" to "groovy",
+        "source.php" to "php",
+        "source.css" to "css",
+        "source.css.scss" to "css",
+        "source.css.less" to "css",
+        "source.json" to "json",
+        "source.json.comments" to "json",
+        "source.yaml" to "yaml",
+        "source.toml" to "toml",
+        "source.sql" to "sql",
+        "source.dockerfile" to "dockerfile",
+        "source.shell" to "shell",
+        "source.ruby" to "ruby",
+        "source.makefile" to "makefile",
+        "source.ignore" to "ignore",
+        "text.html.basic" to "html",
+        "text.xml" to "xml",
+        "text.html.markdown" to "markdown",
+    )
+
+    /** The pack's language for a scope the editor produced, or "" when the scope has none. */
+    fun languageForScope(scope: String?): String = LANGUAGE_BY_SCOPE[scope] ?: ""
+
+    fun languageForFile(name: String): String = languageForScope(Syntax.scopeFor(name.substringAfterLast('/')))
 }
