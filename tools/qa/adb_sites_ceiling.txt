@@ -39,5 +39,10 @@
 # two bare adb calls (the dump and the cat); converting them to dump_to() takes both, so the count falls by sixty. What
 # is left are the sites that are not a copy of one line - rootb() twice, edbounds(), the hand-written probe_dump(),
 # maestro's own dump() and tap_text(), and the two top-level dumps in arabic_ime_probe.sh.
-ceiling=2853
+# 2844, AND THE NUMBER IS MEASURED ON THE TREE IT LANDS ON. Two changes meet here: this batch converts rootb() twice,
+# edbounds() and probe_dump(), which takes eleven bare adb sites with them (2853 -> 2842), and QA's multi-rtl work in
+# arabic_ime_rows.sh arrived between the cut and this base with two more (2842 -> 2844). A ceiling carried from the tree
+# it was cut on would have redded here for a reason that is not a defect, and a ceiling lowered to 2842 without saying why
+# would have been a number nobody re-checked.
+ceiling=2844
 measurement=3 (population: every *.sh under tools/qa, 207 scripts, 107 holding a site - the count is measured on the tree it guards, and install_stop_selftest.sh is the one script the install patch adds; predicate: adb in command position - start of line, ; & | ( { backtick, after time/then/do - with a space after it; $ADB and ${ADB} are not sites; quoted $ADB is a separate finding and is 0)

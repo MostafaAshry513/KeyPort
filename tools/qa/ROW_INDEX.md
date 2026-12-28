@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 753 carry a guard, 324 derived, 429 proximity (57%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2237 rows below, 2044 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 193 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 752 carry a guard, 324 derived, 428 proximity (57%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2241 rows below, 2048 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 193 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -190,30 +190,30 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | APPLET-CORE | term_applets_rows.sh | 79 | asserting | - | - | F06 |
 | APPLET-HASH | term_applets_rows.sh | 88 | asserting | - | - | F06 |
 | APPLET-TEXT | term_applets_rows.sh | 83 | asserting | - | - | F06 |
-| AR-ARROW-OFFSET | arabic_ime_rows.sh | 377 | manual | - | - | - |
-| AR-ARROW-OFFSET | arabic_ime_rows.sh | 385 | manual | - | - | - |
-| AR-ARROW-OFFSET | arabic_ime_rows.sh | 387 | manual | - | ARPRE | - |
-| AR-ARROW-OFFSET | arabic_ime_rows.sh | 389 | asserting | - | ARPRE (proximity) | - |
-| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 436 | manual | - | - | R07 |
-| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 438 | manual | - | - | R07 |
-| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 440 | manual | - | MCPRE | R07 |
-| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 442 | asserting | - | MC_ENX | R07 |
-| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 444 | manual | - | MC_ENX (proximity) | R07 |
-| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 446 | asserting | - | MC_ENX (proximity) | R07 |
-| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 448 | asserting | - | MC_ENX | R07 |
-| AR-BACKSPACE-LAND | arabic_ime_rows.sh | 329 | manual | - | - | - |
-| AR-BACKSPACE-LAND | arabic_ime_rows.sh | 331 | asserting | - | BD3 | - |
-| AR-CARET-LAND | arabic_ime_rows.sh | 271 | manual | - | - | - |
-| AR-CARET-LAND | arabic_ime_rows.sh | 276 | manual | - | - | - |
-| AR-CARET-LAND | arabic_ime_rows.sh | 296 | manual | - | - | - |
-| AR-CARET-LAND | arabic_ime_rows.sh | 298 | asserting | - | ARX | - |
-| AR-FIXTURE | arabic_ime_rows.sh | 207 | asserting | - | ARDEV | - |
-| AR-LAND-VIS | arabic_ime_rows.sh | 463 | manual | - | ARS (proximity) | - |
-| AR-LAND-VIS | arabic_ime_rows.sh | 465 | manual | - | ARS (proximity) | - |
-| AR-LAND-VIS | arabic_ime_rows.sh | 468 | manual | - | ARS (proximity) | - |
-| AR-SAVE-ARABIC | arabic_ime_rows.sh | 450 | asserting | - | ARS | - |
-| AR-SOFTKEY-HAND | arabic_ime_rows.sh | 467 | manual | - | ARS (proximity) | - |
-| AR-SOFTKEY-HAND | arabic_ime_rows.sh | 469 | manual | - | ARS (proximity) | - |
+| AR-ARROW-OFFSET | arabic_ime_rows.sh | 381 | manual | - | - | - |
+| AR-ARROW-OFFSET | arabic_ime_rows.sh | 389 | manual | - | - | - |
+| AR-ARROW-OFFSET | arabic_ime_rows.sh | 391 | manual | - | ARPRE | - |
+| AR-ARROW-OFFSET | arabic_ime_rows.sh | 393 | asserting | - | ARPRE (proximity) | - |
+| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 440 | manual | - | - | R07 |
+| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 442 | manual | - | - | R07 |
+| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 444 | manual | - | MCPRE | R07 |
+| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 446 | asserting | - | MC_ENX | R07 |
+| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 448 | manual | - | MC_ENX (proximity) | R07 |
+| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 450 | asserting | - | MC_ENX (proximity) | R07 |
+| AR-ARROW-OFFSET-MC | arabic_ime_rows.sh | 452 | asserting | - | MC_ENX | R07 |
+| AR-BACKSPACE-LAND | arabic_ime_rows.sh | 333 | manual | - | - | - |
+| AR-BACKSPACE-LAND | arabic_ime_rows.sh | 335 | asserting | - | BD3 | - |
+| AR-CARET-LAND | arabic_ime_rows.sh | 275 | manual | - | - | - |
+| AR-CARET-LAND | arabic_ime_rows.sh | 280 | manual | - | - | - |
+| AR-CARET-LAND | arabic_ime_rows.sh | 300 | manual | - | - | - |
+| AR-CARET-LAND | arabic_ime_rows.sh | 302 | asserting | - | ARX | - |
+| AR-FIXTURE | arabic_ime_rows.sh | 211 | asserting | - | ARDEV | - |
+| AR-LAND-VIS | arabic_ime_rows.sh | 467 | manual | - | ARS (proximity) | - |
+| AR-LAND-VIS | arabic_ime_rows.sh | 469 | manual | - | ARS (proximity) | - |
+| AR-LAND-VIS | arabic_ime_rows.sh | 472 | manual | - | ARS (proximity) | - |
+| AR-SAVE-ARABIC | arabic_ime_rows.sh | 454 | asserting | - | ARS | - |
+| AR-SOFTKEY-HAND | arabic_ime_rows.sh | 471 | manual | - | ARS (proximity) | - |
+| AR-SOFTKEY-HAND | arabic_ime_rows.sh | 473 | manual | - | ARS (proximity) | - |
 | ASP-ESC-GUARD | stack_restore_rows.sh | 332 | manual | - | - | F17b |
 | ASP-ESC-GUARD | stack_restore_rows.sh | 334 | asserting | - | - | F17b |
 | ASP-FILE | stack_restore_rows.sh | 352 | manual | - | PYN2 (proximity) | F17b |
@@ -265,21 +265,21 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BIG-SCROLL | bigfile_rows.sh | 833 | asserting | - | - | R01a |
 | BOOT | r12_rows.sh | 114 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 152 | asserting | - | - | - |
-| BRACKET-AUTOCLOSE | bracket_rows.sh | 325 | asserting | - | - | - |
-| BRACKET-ENCLOSE | bracket_rows.sh | 358 | asserting | - | - | - |
-| BRACKET-ENTER | bracket_rows.sh | 339 | asserting | - | - | - |
-| BRACKET-FIXTURE | bracket_rows.sh | 243 | asserting | - | PRE | - |
-| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 293 | manual | - | CH (proximity) | F18 |
-| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 295 | asserting | - | CH | F18 |
-| BRACKET-JUMP-COMMENT | bracket_rows.sh | 312 | asserting | - | - | F18 |
-| BRACKET-JUMP-NONE | bracket_rows.sh | 316 | asserting | - | - | F18 |
-| BRACKET-JUMP-SAME | bracket_rows.sh | 304 | asserting | - | CH (proximity) | F18 |
-| BRACKET-JUMP-STRING | bracket_rows.sh | 308 | asserting | - | CH (proximity) | F18 |
-| BRACKET-NOSTRING | bracket_rows.sh | 367 | asserting | - | - | - |
-| BRACKET-ONECHAR | bracket_rows.sh | 374 | asserting | - | - | - |
-| BRACKET-PLAINCLOSE | bracket_rows.sh | 380 | asserting | - | - | - |
-| BRACKET-SOFTKEY-HAND | bracket_rows.sh | 382 | manual | - | - | - |
-| BRACKET-SURROUND | bracket_rows.sh | 347 | asserting | - | - | - |
+| BRACKET-AUTOCLOSE | bracket_rows.sh | 329 | asserting | - | - | - |
+| BRACKET-ENCLOSE | bracket_rows.sh | 362 | asserting | - | - | - |
+| BRACKET-ENTER | bracket_rows.sh | 343 | asserting | - | - | - |
+| BRACKET-FIXTURE | bracket_rows.sh | 247 | asserting | - | PRE | - |
+| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 297 | manual | - | CH (proximity) | F18 |
+| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 299 | asserting | - | CH | F18 |
+| BRACKET-JUMP-COMMENT | bracket_rows.sh | 316 | asserting | - | - | F18 |
+| BRACKET-JUMP-NONE | bracket_rows.sh | 320 | asserting | - | - | F18 |
+| BRACKET-JUMP-SAME | bracket_rows.sh | 308 | asserting | - | CH (proximity) | F18 |
+| BRACKET-JUMP-STRING | bracket_rows.sh | 312 | asserting | - | CH (proximity) | F18 |
+| BRACKET-NOSTRING | bracket_rows.sh | 371 | asserting | - | - | - |
+| BRACKET-ONECHAR | bracket_rows.sh | 378 | asserting | - | - | - |
+| BRACKET-PLAINCLOSE | bracket_rows.sh | 384 | asserting | - | - | - |
+| BRACKET-SOFTKEY-HAND | bracket_rows.sh | 386 | manual | - | - | - |
+| BRACKET-SURROUND | bracket_rows.sh | 351 | asserting | - | - | - |
 | CARET-READY | caret_rows.sh | 507 | asserting | - | ED00 (proximity; the row reads ANRROW) | F08 |
 | CLOBBER-CTRL | clobber_rows.sh | 115 | control | - | - | F19 |
 | CLOBBER-CTRL | clobber_rows.sh | 126 | control | - | - | F19 |
@@ -1110,11 +1110,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 329 | asserting | - | - | R08 |
 | KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 331 | asserting | - | - | R08 |
 | KEYMAP-DEFAULTS-ROUTER | keymap_defaults_rows.sh | 333 | asserting | - | - | R08 |
-| KFLOW-GRANT | land_keyboard_flow.sh | 705 | asserting | - | - | F03 |
-| KFLOW-OPEN | land_keyboard_flow.sh | 637 | asserting | - | - | F03 |
-| KFLOW-RETURN | land_keyboard_flow.sh | 683 | asserting | - | - | F03 |
-| KFLOW-SAVE | land_keyboard_flow.sh | 648 | asserting | - | - | F03 |
-| KFLOW-TERM | land_keyboard_flow.sh | 668 | asserting | - | - | F06 |
+| KFLOW-GRANT | land_keyboard_flow.sh | 696 | asserting | - | - | F03 |
+| KFLOW-OPEN | land_keyboard_flow.sh | 628 | asserting | - | - | F03 |
+| KFLOW-RETURN | land_keyboard_flow.sh | 674 | asserting | - | - | F03 |
+| KFLOW-SAVE | land_keyboard_flow.sh | 639 | asserting | - | - | F03 |
+| KFLOW-TERM | land_keyboard_flow.sh | 659 | asserting | - | - | F06 |
 | KPINSET-IME | stack_restore_rows.sh | 305 | manual | - | - | F17b |
 | KPINSET-IME | stack_restore_rows.sh | 307 | manual | - | - | F17b |
 | KPINSET-IME | stack_restore_rows.sh | 309 | asserting | - | - | F17b |
@@ -1307,13 +1307,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-TOC-CTL | md_toc_rows.sh | 133 | manual | - | - | F16 |
 | MD-TOC-CTL | md_toc_rows.sh | 140 | manual | - | - | F16 |
 | MD-TOC-CTL | md_toc_rows.sh | 142 | control | - | - | F16 |
-| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 554 | manual | - | - | F14d |
-| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 556 | asserting | - | - | F14d |
-| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 560 | manual | - | - | F14d |
-| MULTI-RTL-CONTINUATION | arabic_ime_rows.sh | 516 | asserting | - | ALLRC (proximity) | F14e |
-| MULTI-RTL-CONTINUATION | arabic_ime_rows.sh | 518 | manual | - | ALLRC | F14e |
-| MULTI-RTL-CONTINUATION | arabic_ime_rows.sh | 520 | manual | - | ALLRC | F14e |
-| MULTI-RTL-CONTINUATION | arabic_ime_rows.sh | 522 | asserting | - | ALLRC (proximity) | F14e |
+| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 558 | manual | - | - | F14d |
+| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 560 | asserting | - | - | F14d |
+| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 564 | manual | - | - | F14d |
+| MULTI-RTL-CONTINUATION | arabic_ime_rows.sh | 520 | asserting | - | ALLRC (proximity) | F14e |
+| MULTI-RTL-CONTINUATION | arabic_ime_rows.sh | 522 | manual | - | ALLRC | F14e |
+| MULTI-RTL-CONTINUATION | arabic_ime_rows.sh | 524 | manual | - | ALLRC | F14e |
+| MULTI-RTL-CONTINUATION | arabic_ime_rows.sh | 526 | asserting | - | ALLRC (proximity) | F14e |
 | NAV1 | qa_touch.sh | 971 | manual | - | P2 | - |
 | NAV1 | qa_touch.sh | 973 | asserting | - | P3 | - |
 | NAV2 | qa_touch.sh | 1004 | asserting | - | - | - |
@@ -2213,14 +2213,18 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | UX1-WELCOME-UNTITLED | ux1_rows.sh | 256 | asserting | - | - | UX1 |
 | UX1-WELCOME-UNTITLED | ux1_rows.sh | 258 | manual | - | - | UX1 |
 | UX1-WELCOME2 | ux1_rows.sh | 263 | manual | - | - | UX1 |
-| UX2-CHROME | ux2_rows.sh | 210 | asserting | - | - | UX2 |
-| UX2-CLIPARROW | ux2_rows.sh | 262 | manual | - | - | UX2 |
+| UX2-CHROME | ux2_rows.sh | 223 | manual | - | - | UX2 |
+| UX2-CHROME | ux2_rows.sh | 227 | manual | - | - | UX2 |
+| UX2-CHROME | ux2_rows.sh | 237 | asserting | - | - | UX2 |
+| UX2-CLIPARROW | ux2_rows.sh | 291 | manual | - | - | UX2 |
 | UX2-EXITS | ux2_rows.sh | 159 | asserting | - | - | UX2 |
-| UX2-KBSHIFT | ux2_rows.sh | 197 | asserting | - | MOPEN (proximity) | UX2 |
+| UX2-KBSHIFT | ux2_rows.sh | 210 | manual | - | - | UX2 |
+| UX2-KBSHIFT | ux2_rows.sh | 214 | manual | - | - | UX2 |
+| UX2-KBSHIFT | ux2_rows.sh | 216 | asserting | - | - | UX2 |
 | UX2-MENUSCROLL | ux2_rows.sh | 175 | asserting | - | MOPEN | UX2 |
 | UX2-MENUSCROLL | ux2_rows.sh | 177 | manual | - | MOPEN | UX2 |
 | UX2-MENUSCROLL-PRE | ux2_rows.sh | 173 | asserting | - | MOPEN | UX2 |
-| UX2-SETTINGS | ux2_rows.sh | 267 | manual | - | - | UX2 |
+| UX2-SETTINGS | ux2_rows.sh | 296 | manual | - | - | UX2 |
 | W01-NODES | gate_walk.sh | 184 | asserting | - | - | UX1 |
 | W02-NODES | gate_walk.sh | 187 | asserting | - | - | UX1 |
 | W03-NODES | gate_walk.sh | 190 | asserting | - | - | F01 |

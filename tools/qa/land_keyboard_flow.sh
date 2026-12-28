@@ -421,7 +421,7 @@ PY
 # older than the request), and records every attempt and the dumper's own words in <dump>.attempts.txt.
 PROBE_ATTEMPTS=0; PROBE_WHY=""
 probe_dump() { # $1 = dump name : 0 with a certified dump, 1 with PROBE_WHY saying what every attempt hit
-  local name=$1 dev=${FRESH_DEVICE_PATH:-/sdcard/u.xml} t0 t1 msg rc
+  local name=$1
   PROBE_ATTEMPTS=0; PROBE_WHY=""
   while [ "$PROBE_ATTEMPTS" -lt 3 ]; do
     PROBE_ATTEMPTS=$((PROBE_ATTEMPTS + 1))
@@ -432,24 +432,15 @@ probe_dump() { # $1 = dump name : 0 with a certified dump, 1 with PROBE_WHY sayi
     PROBE_WHY="${_FRESH_DUMP_WHY:-no reason recorded}"
     sleep 1
   done
-  rm -f "$OUT/$name.xml"; adb shell rm -f "$dev" >/dev/null 2>&1
-  t0=$(adb shell date +%s 2>/dev/null | tr -d '\r')
-  msg=$(adb shell uiautomator dump --compressed "$dev" 2>&1); rc=$?
-  if [ "$rc" -eq 0 ]; then
-    adb exec-out cat "$dev" > "$OUT/$name.xml" 2>/dev/null
-    if [ -s "$OUT/$name.xml" ] && grep -q '<hierarchy' "$OUT/$name.xml"; then
-      t1=$(adb shell stat -c %Y "$dev" 2>/dev/null | tr -d '\r')
-      if [ -n "$t0" ] && [ -n "$t1" ] && [ "$t1" -ge "$t0" ] 2>/dev/null; then
-        printf 'attempts 1..%d failed (%s); the compressed dump answered\n' "$PROBE_ATTEMPTS" "$PROBE_WHY" > "$OUT/$name.attempts.txt"
-        return 0
-      fi
-      PROBE_WHY="$PROBE_WHY; the compressed dump is older than the request (mtime ${t1:-none} vs ${t0:-none})"
-    else
-      PROBE_WHY="$PROBE_WHY; the compressed dump came back without a hierarchy"
-    fi
-  else
-    PROBE_WHY="$PROBE_WHY; the compressed dump failed (exit $rc): $(printf '%s' "$msg" | tr -d '\r' | head -1)"
+  # THE COMPRESSED FALLBACK IS THE LIBRARY'S READER, NOT A SECOND COPY OF IT. What used to be here was dump_to written out
+  # by hand - delete the device file, ask, check the exit code, the file, the hierarchy and the mtime - and a copy does not
+  # get the fixes: it was the same finding as the thirty tap_text copies, one level up. dump_to certifies the same five
+  # things, asks again with --compressed on its own when the first answer is empty, and records why it refused.
+  if dump_to "$name"; then
+    printf 'attempts 1..%d failed (%s); the library reader answered\n' "$PROBE_ATTEMPTS" "$PROBE_WHY" > "$OUT/$name.attempts.txt"
+    return 0
   fi
+  PROBE_WHY="$PROBE_WHY; the compressed dump failed: $DUMP_REASON"
   printf 'attempts 1..%d failed: %s\n' "$PROBE_ATTEMPTS" "$PROBE_WHY" > "$OUT/$name.attempts.txt"
   return 1
 }

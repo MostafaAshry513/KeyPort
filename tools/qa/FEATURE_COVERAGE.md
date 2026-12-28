@@ -47,8 +47,8 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - ACCEPT-ZZ: accept_rows.sh:230
 - AF-FIRSTOPEN: r03_tab_rows.sh:152
 - AF-FIRSTOPEN-EXPLAIN: r03_tab_rows.sh:210, r03_tab_rows.sh:213
-- AR-BACKSPACE-LAND: arabic_ime_rows.sh:329, arabic_ime_rows.sh:331
-- AR-SOFTKEY-HAND: arabic_ime_rows.sh:467, arabic_ime_rows.sh:469
+- AR-BACKSPACE-LAND: arabic_ime_rows.sh:333, arabic_ime_rows.sh:335
+- AR-SOFTKEY-HAND: arabic_ime_rows.sh:471, arabic_ime_rows.sh:473
 - DISCARD-ROUTE: r11a_hunk_rows.sh:560, r11a_hunk_rows.sh:571
 - E1: NO DECLARATION
 - E2: NO DECLARATION
@@ -123,8 +123,8 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - MD-INSERT-TOC: md_link_rows.sh:193, md_link_rows.sh:196
 - MD-LINK-CHECK: md_link_rows.sh:219, md_link_rows.sh:222
 - MD-RENAME-HEADING: md_link_rows.sh:208, md_link_rows.sh:211
-- MULTI-BACKSPACE-CLUSTER: arabic_ime_rows.sh:554, arabic_ime_rows.sh:556, arabic_ime_rows.sh:560
-- MULTI-RTL-CONTINUATION: arabic_ime_rows.sh:516, arabic_ime_rows.sh:518, arabic_ime_rows.sh:520, arabic_ime_rows.sh:522
+- MULTI-BACKSPACE-CLUSTER: arabic_ime_rows.sh:558, arabic_ime_rows.sh:560, arabic_ime_rows.sh:564
+- MULTI-RTL-CONTINUATION: arabic_ime_rows.sh:520, arabic_ime_rows.sh:522, arabic_ime_rows.sh:524, arabic_ime_rows.sh:526
 - PY-FORMAT-ON-SAVE: python_lsp_rows.sh:742, python_lsp_rows.sh:746
 - PY-INSERT-DOCSTRING: python_lsp_rows.sh:707, python_lsp_rows.sh:710, python_lsp_rows.sh:713
 - PY-ORGANIZE-IMPORTS: python_lsp_rows.sh:688, python_lsp_rows.sh:691, python_lsp_rows.sh:694

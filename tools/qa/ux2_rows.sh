@@ -177,8 +177,11 @@ else
   resn UX2-MENUSCROLL "not reached: the menu never opened, see UX2-MENUSCROLL-PRE" 0 "menu items in the dump: ${MOPEN:-0}"
 fi
 # ---- landscape chrome budget: editor top/height with and without the soft keyboard ----
-edbounds() { # dump name -> "editor-top editor-height screen-bottom"
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+edbounds() { # dump name -> "editor-top editor-height screen-bottom"; 2 when the screen could not be read
+  # THE READ IS THE LIBRARY'S, AND ITS REFUSAL IS THIS FUNCTION'S SECOND ANSWER. The two lines that used to be here read
+  # the device directly, so a dump that failed left the previous screen on it and this function measured a picture of a
+  # state that had already ended - and the caller then did arithmetic on it and wrote a verdict about the chrome.
+  dump_to "$1" || return 2
   # THE SCREEN'S BOTTOM IS THE DEEPEST NODE, NOT THE ROOT'S EDGE. A list can report rows below the display, which is why
   # the old reader took the maximum over every node rather than the root's height; text_attrs_boxes lists the same boxes,
   # so the number keeps that meaning instead of quietly becoming the root node's own bottom.
@@ -190,15 +193,39 @@ edbounds() { # dump name -> "editor-top editor-height screen-bottom"
   read -r l t r bt <<< "$box"
   echo "$t $((bt - t)) ${H:-0}"
 }
+# A FAILED READ IS NOT THREE EMPTY FIELDS. `read PT0 PE0 PH0 <<< "$(edbounds kb0)"` on a refused read leaves all three
+# empty, and `[ "$PT0" -gt 0 ]` on an empty string is a bash error that writes a FAIL about a screen nobody read. ebread
+# answers 2 and the two rows below write NO-SIGNAL instead of a verdict.
+ebread() { # <dump name> <var> <var> <var> : 2 when the screen could not be read, 0 with the three fields set
+  local out rc
+  out=$(edbounds "$1"); rc=$?
+  [ "$rc" = 2 ] && return 2
+  read -r "$2" "$3" "$4" <<< "$out"
+}
+
 # ---- portrait: opening the soft keyboard must not move the editor top (only its bottom may shrink) ----
 port; adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1; want_close; sleep 1
-shot ux2-kb-port-before; read PT0 PE0 PH0 <<< "$(edbounds kb0)"
-adb shell input tap 400 700; sleep 1.5; adb shell input tap 400 700; sleep 2.5; shot ux2-kb-port-after; read PT1 PE1 PH1 <<< "$(edbounds kb1)"
-res UX2-KBSHIFT "portrait: editor top is ${PT0}px before and ${PT1}px after the soft keyboard opens (must be equal; editor height ${PE0} -> ${PE1}px)" $([ "$PT0" -gt 0 ] && [ "$PT0" = "$PT1" ] && echo 1 || echo 0) "see ux2-kb-port-before.png ux2-kb-port-after.png"
+shot ux2-kb-port-before
+if ! ebread kb0 PT0 PE0 PH0; then
+  resn UX2-KBSHIFT "not measured: the screen could not be read before the soft keyboard opened" 0 "the dump failed: ${DUMP_REASON:-see kb0.xml}"
+else
+  adb shell input tap 400 700; sleep 1.5; adb shell input tap 400 700; sleep 2.5; shot ux2-kb-port-after
+  if ! ebread kb1 PT1 PE1 PH1; then
+    resn UX2-KBSHIFT "not measured: the screen could not be read after the soft keyboard opened" 0 "the dump failed: ${DUMP_REASON:-see kb1.xml}"
+  else
+    res UX2-KBSHIFT "portrait: editor top is ${PT0}px before and ${PT1}px after the soft keyboard opens (must be equal; editor height ${PE0} -> ${PE1}px)" $([ "$PT0" -gt 0 ] && [ "$PT0" = "$PT1" ] && echo 1 || echo 0) "see ux2-kb-port-before.png ux2-kb-port-after.png"
+  fi
+fi
 adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1
 land; adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1; want_close; sleep 1
-shot ux2-chrome-land-noime; read T0 EH0 H0 <<< "$(edbounds ch0)"
-adb shell input tap 800 400; sleep 1.5; adb shell input tap 800 400; sleep 2.5; shot ux2-chrome-land-ime; read T1 EH1 H1 <<< "$(edbounds ch1)"
+shot ux2-chrome-land-noime
+if ! ebread ch0 T0 EH0 H0; then
+  resn UX2-CHROME "not measured: the screen could not be read before the soft keyboard opened in landscape" 0 "the dump failed: ${DUMP_REASON:-see ch0.xml}"
+else
+  adb shell input tap 800 400; sleep 1.5; adb shell input tap 800 400; sleep 2.5; shot ux2-chrome-land-ime
+  if ! ebread ch1 T1 EH1 H1; then
+    resn UX2-CHROME "not measured: the screen could not be read with the soft keyboard up in landscape" 0 "the dump failed: ${DUMP_REASON:-see ch1.xml}"
+  else
 # THE BUDGET IS dp, NOT A PERCENTAGE. A percentage of the height measures the screen: the same chrome passes on a
 # taller display and fails on a shorter one, which is the defect the matrix's terminal-open row carried until it was
 # converted. The budget comes from lib/chrome_budget.inc.sh, the same definition the matrix row reads, so the two
@@ -208,6 +235,8 @@ DEN=$(adb shell wm density | grep -o '[0-9]*' | tail -1)
 DENN=$DEN; case $DENN in ''|*[!0-9]*) DENN=160; DPSRC="density ${DEN:-unknown} unreadable, assumed 160" ;; *) DPSRC="density $DEN" ;; esac
 DP0=$(( T0 * 160 / DENN )); DP1=$(( T1 * 160 / DENN ))
 res UX2-CHROME "landscape: chrome above the editor is ${DP0}dp (${T0}px of ${H0}px) without the keyboard and ${DP1}dp (${T1}px of ${H1}px) with it; editor height ${EH0}px / ${EH1}px; $DPSRC; target top chrome <= ${CHROME_BUDGET_DP}dp" $([ "$T0" -gt 0 ] && [ "$DP0" -le "$CHROME_BUDGET_DP" ] && [ "$DP1" -le "$CHROME_BUDGET_DP" ] && echo 1 || echo 0) "see ux2-chrome-land-noime.png ux2-chrome-land-ime.png"
+  fi
+fi
 adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1
 # ---- overlays stay inside the editor: a foldable row half above the top edge must not draw into the menu bar (landscape, keyboard up) ----
 land; adb shell dumpsys input_method | grep -q 'mInputShown=true' || { adb shell input tap 800 300; sleep 1.5; }

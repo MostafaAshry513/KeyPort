@@ -244,14 +244,14 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - R12 LSP over SSH: 28 ids, 50 emissions
 - R13 folding, breadcrumbs: 43 ids, 52 emissions
 - R14 debugging: 18 ids, 55 emissions
-- R15 Arabic, IME, tablet, foldable: 47 ids, 63 emissions
+- R15 Arabic, IME, tablet, foldable: 47 ids, 67 emissions
 - R16 performance and stability: 19 ids, 46 emissions
 - R17 final acceptance: 0 ids, 0 emissions
 - R18 keyboard-first landscape workflow on one build: 9 ids, 11 emissions
 - R19 first authorization by finger, and a physical keyboard: 0 ids, 0 emissions
 - R21 release, upgrade and 32-bit arm builds: 11 ids, 15 emissions
 - UX1 chrome (link, welcome, binary, settings, menu): 19 ids, 28 emissions
-- UX2 bars and menu bar: 7 ids, 8 emissions
+- UX2 bars and menu bar: 7 ids, 12 emissions
 - GAP scroll behaviour (`gap_rows.sh`): 4 ids, 12 emissions
 - R20 the QA instrument proves itself: 3 ids, 5 emissions
 
@@ -365,6 +365,6 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - 4 scripts emit ids no feature row touches at all (15 ids), carried by the index: lib/env_precondition.inc.sh, pal_rail_rows.sh, qa_guest2.sh, viewer_fit.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 57 feature rows naming 1012 ids in 2073 emissions; the scripts emit 1115 ids in 2237 emissions, so 103 of the emitted ids are named by no feature row and are listed by script above.
+Counted at this tree: 57 feature rows naming 1012 ids in 2081 emissions; the scripts emit 1115 ids in 2241 emissions, so 103 of the emitted ids are named by no feature row and are listed by script above.
 The count above is emitted-minus-named over the emitters this reader derives: declarations read the way doc_rows_check reads them, including the ones a sourced library makes. It is NOT the wiring census in tools/qa/manual_guard.py, which walks the top-level scripts and follows wrappers, so the two emitter sets differ in both directions - a library emits ids the census never sees, and a self-test script declares ids this reader treats as fixtures. Neither total is the other's subset: compare them by id.
 <!-- END ROW COUNTS -->

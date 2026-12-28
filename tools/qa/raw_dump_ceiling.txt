@@ -32,11 +32,7 @@
 # rather than swapping a line; that belongs with the ten shadowing files. The rest are rootb() twice, edbounds(), the
 # hand-written probe_dump(), run_maestro's own dump(), and the two top-level dumps in arabic_ime_probe.sh, which pulls
 # rather than cats and is a probe, not a row.
-ceiling=8
+ceiling=4
 measurement=1: tools/qa/*.sh outside tools/qa/lib, comment lines excluded, ${ADB}/$ADB/adb all counted, taken on 0a277756 with dev B's six applied
 arabic_ime_probe.sh: 2
-arabic_ime_rows.sh: 1
-bracket_rows.sh: 1
-land_keyboard_flow.sh: 1
 maestro/run_maestro.sh: 2
-ux2_rows.sh: 1

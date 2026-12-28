@@ -91,7 +91,11 @@ PYR
 imeup()  { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
 curgeom() { adb shell wm size | tr -d '\r' | grep -o '[0-9]\+x[0-9]\+' | tail -1; }
 # the dump is one long line, so -m1 would stop only after the whole line: take the first match explicitly.
-rootb()  { adb shell uiautomator dump /sdcard/rb.xml >/dev/null 2>&1; adb exec-out cat /sdcard/rb.xml 2>/dev/null | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1; }
+# THE READ IS THE LIBRARY'S. dump_to deletes the device file before the dump, so a failed dump cannot hand this function
+# the previous screen's root bounds - which landof() below would then compare against the display size and use to decide
+# the device is in landscape. A refusal prints nothing, and landof's own `[ -n "$rb" ]` already reads that as "no root
+# bounds" rather than as a geometry, so no caller changes what it does.
+rootb()  { dump_to rb || return 1; grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$OUT/rb.xml" 2>/dev/null | head -1; }
 landof() {
   local g w h rb rw rh wmland=0 rootland=none land=0
   g=$(curgeom); w=${g%x*}; h=${g#*x}
