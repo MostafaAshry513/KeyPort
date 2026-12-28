@@ -549,6 +549,28 @@ object EditOps {
         return null
     }
 
+    /**
+     * Edit: Sort Lines Naturally - the alphabetical sort's scope rule (the selection, or the whole document with a final
+     * empty line left alone) with [NaturalSort]'s order, so `item2` comes before `item10`. One batch edit and one undo,
+     * the block stays selected, and a block that is already in that order is left alone.
+     */
+    fun sortLinesNatural(ed: CodeEditor) {
+        val t = ed.text
+        var (a, b) = ed.range()
+        if (!ed.cursor.isSelected) {
+            a = 0; b = t.lineCount - 1
+            if (b > a && t.getLineString(b).isEmpty()) b--
+        }
+        if (b <= a) return
+        val lines = (a..b).map { t.getLineString(it) }
+        val sorted = NaturalSort.sort(lines)
+        if (sorted == lines) return
+        t.beginBatchEdit()
+        t.replace(a, 0, b, ed.len(b), sorted.joinToString("\n"))
+        t.endBatchEdit()
+        ed.setSelectionRegion(a, 0, b, sorted.last().length)
+    }
+
     /** Reversed line order, nothing else changed: what "reverse these lines" means. */
     fun reverseBlock(lines: List<String>): List<String> = lines.reversed()
 
