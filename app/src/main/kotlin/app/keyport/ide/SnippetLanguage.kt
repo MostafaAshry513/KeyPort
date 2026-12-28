@@ -4,6 +4,8 @@ import android.os.Bundle
 import io.github.rosemoe.sora.lang.Language
 import io.github.rosemoe.sora.lang.completion.CompletionHelper
 import io.github.rosemoe.sora.lang.completion.CompletionPublisher
+import io.github.rosemoe.sora.lang.completion.CompletionItemKind
+import io.github.rosemoe.sora.lang.completion.SimpleCompletionItem
 import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
 import io.github.rosemoe.sora.text.CharPosition
 import io.github.rosemoe.sora.text.ContentReference
@@ -25,6 +27,21 @@ import io.github.rosemoe.sora.util.MyCharacter
  */
 class SnippetLanguage(private val base: TextMateLanguage, private val filePath: String?) : Language by base {
 
+    private companion object {
+        /**
+         * How many words this path will offer. The base had no cap of its own, so a large file could put every word it
+         * contains into the popup; a suggestion list is not a search result page.
+         */
+        const val MAX_WORDS = 50
+
+        /** [prefix] as a case-insensitive subsequence of [word], which is the match the base used as its second tier. */
+        fun isSubsequence(prefix: String, word: String): Boolean {
+            var j = 0
+            for (c in word) if (j < prefix.length && c.equals(prefix[j], ignoreCase = true)) j++
+            return j == prefix.length
+        }
+    }
+
     override fun requireAutoComplete(
         content: ContentReference,
         position: CharPosition,
@@ -34,6 +51,35 @@ class SnippetLanguage(private val base: TextMateLanguage, private val filePath: 
         val prefix = CompletionHelper.computePrefix(content, position, MyCharacter::isJavaIdentifierPart)
         val plan = SnippetEngine.publishPlan(prefix.toString(), Snippets.languageForFile(filePath ?: ""), emptyList())
         publishSnippetRows(publisher, prefix.length, plan.rows)
-        base.requireAutoComplete(content, position, publisher, extraArguments)
+        // THE BASE'S WORD LIST IS THE WHOLE BUFFER, AND THAT IS WHAT THIS REPLACES.
+        //
+        // TextMateLanguage's identifier completion collects every word in the file: measured on a 35-line Java file it
+        // offered getName()'s own `name` inside hostCount, and every local of every method everywhere. A completion list
+        // that offers a name which is not in scope at the caret is worse than a shorter list, because the user has to
+        // read it to find out it is wrong. ScopedWords keeps the block a person can see - the innermost brace pair for a
+        // brace language, the enclosing function for shell, the caret's own level for yaml - and returns the whole
+        // buffer for anything it cannot decide, so every language keeps the list it had except the three rules.
+        //
+        // IT CAN ONLY REMOVE WORDS. The scoped list is a subset of the buffer's words by construction, which is the
+        // constraint this change was made under: fewer candidates, never more. The empty prefix keeps the base's answer
+        // (nothing), because after a dot the prefix is empty and the whole-buffer list on every dot is the trap.
+        //
+        // WHAT A DEVICE RUN HAS TO CONFIRM, because this cannot be compiled here: that the popup still opens in a brace,
+        // shell and yaml file, and that the words offered are the buffer's own minus the ones out of scope.
+        if (prefix.isNotEmpty()) {
+            val scope = Syntax.scopeFor(filePath ?: "")
+            val typed = prefix.toString()
+            val seen = HashSet<String>()
+            var added = 0
+            for (w in ScopedWords.inScope(content.reference.toString(), position.line, position.column, scope)) {
+                if (added >= MAX_WORDS) break
+                if (w == typed || !seen.add(w)) continue
+                if (!w.startsWith(typed, ignoreCase = true) && !isSubsequence(typed, w)) continue
+                publisher.addItem(
+                    SimpleCompletionItem(w, "Word", prefix.length, w).kind(CompletionItemKind.Identifier)
+                )
+                added++
+            }
+        }
     }
 }
