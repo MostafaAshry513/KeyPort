@@ -134,6 +134,12 @@ CHECKS = [
     # sixteen commands landed in one commit with nothing naming any of them, and no instrument was asking the other way.
     ('command coverage', [PY, 'tools/qa/cmd_coverage_check.py',
                           '--baseline', 'tools/qa/cmd_coverage_baseline.txt'], {}),
+    # THE GUARD AT THE MOMENT A ROW IS WRITTEN, WHICH IS THE ONLY MOMENT IT IS CHEAP. palcmd_check refuses a query with no
+    # declared target and a target that is not a command, and prepush runs every subject in this list - so a row written
+    # against a feature that does not exist stops the commit that writes it, instead of being found by a report sixteen
+    # commands later. The three queries red on this tree are named in palcmd_baseline.txt with what each one needs.
+    ('palette targets', [PY, 'tools/qa/palcmd_check.py',
+                         '--baseline', 'tools/qa/palcmd_baseline.txt'], {}),
     # A REVIEW-BY DATE THAT HAS ALREADY PASSED. Twice in one night the gate went red on a tree nobody touched, because a
     # file's dates expired together: node_reader_baseline.txt's fifty on one day, and the conversions GAPS' own expired
     # on 2026-12-22 inside converter_tests.py --self-check, which no gate runs. It reports the dates GROUPED, because

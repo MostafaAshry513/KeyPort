@@ -1,0 +1,24 @@
+# Palette queries that are red on this tree, by script and query. A line here says "this query names a command that does
+# not exist, and the repair is a row rewrite that has not landed yet" - it does not say the row is fine.
+#
+# The list may only fall, and a line whose query no longer reds is a red itself (palcmd_check prints it as a target no
+# script types). With this file wired into the host gate, a NEW row that types a command the app does not have stops the
+# commit that writes it, which is the only moment that guard is cheap.
+#
+# WHY THESE THREE AND NOT A DECLARED TARGET: palcmd_targets.tsv says "this command exists". Declaring one of these would make
+# the check green and leave the rows measuring nothing - the instrument refuses that itself ("declares X, which is not a
+# command in MainActivity.kt"). Each of the three needs a path the user can actually walk:
+#   Edit: Copy the Selection as a Code Block  - the FEATURE exists (MdCodeCopy.kt reassembles a fenced block), its path is the
+#                                              markdown preview's own copy button, so the row is rewritten onto that tap.
+#   Edit: Unwrap a JSON Array into Lines      - no path found yet in MainActivity.kt's 175-command table; the row is either
+#                                              rewritten onto a real path or it is a product item like SEARCH-PATTERN was.
+#   File: Copy This File's Folder, File: Copy This File's Name Without Extension, Edit: Select Whole Lines
+#                                             - the same shape, found by wiring this check in: none of the three is in the
+#                                              command table either. Every one of the seven landing rows now needs the same
+#                                              question answered - how does a user reach this? - and none of them can pass
+#                                              until it is.
+symbol_rows.sh	Edit: Copy the Selection as a Code Block
+landing_rows.sh	Edit: Unwrap a JSON Array into Lines
+landing_rows.sh	File: Copy This File's Folder
+landing_rows.sh	File: Copy This File's Name Without Extension
+landing_rows.sh	Edit: Select Whole Lines

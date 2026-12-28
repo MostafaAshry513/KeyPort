@@ -29,7 +29,6 @@ ledger_from_artifacts.py         the host job runs it only as --self-test or --l
 ledger_heartbeat.py              no push-triggered job names it
 lib_src_lines.py                 no push-triggered job names it
 mutation_provenance.py           the host job runs it only as --self-test or --list
-palcmd_check.py                  no push-triggered job names it
 patch_base_check.py             the host job runs it only as --self-test or --list
 patch_discrimination.sh          a developer tool: it takes --patch N against a branch holding a patch series, which no push has
 prepush.py                       the host job runs it only as --self-test or --list

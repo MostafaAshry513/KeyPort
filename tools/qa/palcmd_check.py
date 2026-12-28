@@ -343,11 +343,25 @@ def main():
     ap.add_argument("--root", default=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--self-test", action="store_true")
+    # A BASELINE OF THE QUERIES THAT ARE RED TODAY, SO A NEW ONE CANNOT BE COMMITTED. The check refuses a query with no
+    # declared target and a target that is not a command - which is the guard that stops a row from being written against a
+    # feature that does not exist. Wiring it in without this would block every commit on three rows that are red now and
+    # whose repair is a row rewrite, not a wiring change; with it, the three are named and a FOURTH stops the push at the
+    # moment it is written, which is the only moment the guard is cheap.
+    ap.add_argument("--baseline", help="queries that are red today: script<TAB>query per line")
     a = ap.parse_args()
     if a.self_test:
         return self_test()
     root = a.root
     bad = []
+    base = set()
+    if a.baseline and os.path.exists(a.baseline):
+        for line in open(a.baseline, encoding='utf-8'):
+            line = line.strip()
+            if line and not line.startswith('#'):
+                parts = line.split('\t')
+                if len(parts) >= 2:
+                    base.add((parts[0], parts[1]))
     missing = load_weights(root)
     if missing:
         print("FAIL: FuzzySearch.kt no longer carries %s, so every margin this check prints would be fiction and "
@@ -355,6 +369,8 @@ def main():
         return 2
     names = command_names(root)
     literal, variable = calls(root)
+    if base:
+        literal = [x for x in literal if (x[0], x[1]) not in base]
     tbl, malformed = targets(root)
     if len(names) < 50:
         bad.append("parsed only %d commands out of MainActivity.kt: the command table did not parse" % len(names))
