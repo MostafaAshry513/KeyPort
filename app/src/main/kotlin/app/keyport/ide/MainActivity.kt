@@ -643,6 +643,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Markdown: Toggle Strikethrough", "") { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") },
         Cmd("Markdown: Toggle Heading (H1/H2/H3)", "") { toggleMarkdownHeading() },
         Cmd("Markdown: Toggle List Marker (bullet/number/task)", "") { toggleMarkdownList() },
+        Cmd("Markdown: Toggle Blockquote", "") { toggleMarkdownQuote() },
         Cmd("Markdown: Insert Table...", "") { insertMarkdownTable() },
         Cmd("Markdown: Convert Selection to Table", "") { markdownTableFromSelection() },
         Cmd("Python: Go to Definition", "F12") { lspDefinition() },
@@ -972,7 +973,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "terminal.paste" to { pasteIntoTerminal() },
         "terminal.find" to { findInTerminal() }, "terminal.findPrev" to { findInTerminalPrev() },
         "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") }, "terminal.eof" to { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") }, "terminal.tab" to { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") }, "terminal.esc" to { if (term?.sendEsc() != true) say("terminal.esc", "No terminal to send Escape to") }, "terminal.up" to { terminalCursor('U') }, "terminal.down" to { terminalCursor('D') }, "terminal.left" to { terminalCursor('L') }, "terminal.right" to { terminalCursor('R') }, "terminal.home" to { terminalEdge(false) }, "terminal.end" to { terminalEdge(true) }, "terminal.clear" to { if (term?.sendClear() != true) say("terminal.clear", "No terminal to clear") }, "terminal.killWord" to { if (term?.sendKillWord() != true) say("terminal.killWord", "No terminal to delete a word in") }, "terminal.killLine" to { if (term?.sendKillLine() != true) say("terminal.killLine", "No terminal to clear the input line in") }, "terminal.killToEnd" to { if (term?.sendKillToEnd() != true) say("terminal.killToEnd", "No terminal to delete to the end of the line in") }, "terminal.historySearch" to { if (term?.sendHistorySearch() != true) say("terminal.historySearch", "No terminal to search history in") },
-        "markdown.preview" to { showPreview() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold", "bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic", "italic") }, "markdown.inlineCode" to { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") }, "markdown.strikethrough" to { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") }, "markdown.heading" to { toggleMarkdownHeading() }, "markdown.list" to { toggleMarkdownList() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.insertTable" to { insertMarkdownTable() }, "markdown.tableFromSelection" to { markdownTableFromSelection() },
+        "markdown.preview" to { showPreview() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold", "bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic", "italic") }, "markdown.inlineCode" to { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") }, "markdown.strikethrough" to { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") }, "markdown.heading" to { toggleMarkdownHeading() }, "markdown.list" to { toggleMarkdownList() }, "markdown.quote" to { toggleMarkdownQuote() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.insertTable" to { insertMarkdownTable() }, "markdown.tableFromSelection" to { markdownTableFromSelection() },
     ) }
 
     private fun reloadKeymap() {
@@ -7493,6 +7494,29 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             "task" -> "Task list item"
             else -> "List marker removed"
         })
+    }
+
+    /**
+     * Markdown: Toggle Blockquote - the third column-0 marker: `> ` in front of every selected line, or off again when
+     * the whole block already carries it. [MdQuote.plan] refuses fenced code and blank lines; the edits are applied in
+     * reverse in one batch (one undo), the doc is marked dirty and the result is reported.
+     */
+    private fun toggleMarkdownQuote() {
+        val ed = editor ?: run { say("markdown.quote", "No editor to change"); return }
+        val doc = docs.getOrNull(active) ?: run { say("markdown.quote", "No file is open"); return }
+        val c = ed.cursor
+        val edits = MdQuote.plan(ed.text.toString(), minOf(c.leftLine, c.rightLine), maxOf(c.leftLine, c.rightLine))
+        if (edits.isEmpty()) { say("markdown.quote", "No line here can be quoted"); return }
+        val t = ed.text
+        t.beginBatchEdit()
+        try {
+            for (e in edits.asReversed()) t.replace(e.start, e.end, e.text)
+        } finally {
+            t.endBatchEdit()
+        }
+        doc.dirty = true
+        if (edits.size > 1) say("markdown.quote", if (edits.first().quoted) "Quoted ${edits.size} lines" else "Unquoted ${edits.size} lines")
+        else say("markdown.quote", if (edits.first().quoted) "Quoted" else "Unquoted")
     }
 
     /**
