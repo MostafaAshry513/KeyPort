@@ -149,12 +149,28 @@ def claims_in(lines, first_line):
                     body.append(nxt)
             out.append({'line': first_line + i,
                         'guard': ' '.join(c for _, c in stack),
-                        'body': ' '.join(b.strip() for b in body),
+                        'body': ' '.join(b.strip() for b in body if not is_comment(b)),
                         'keycodes': set(CLAIM.findall(code))})
         depth += opened
         while stack and depth < stack[-1][0]:
             stack.pop()
     return out
+
+
+def is_comment(line):
+    """True for a line that is a comment and nothing else.
+
+    A COMMENT THAT NAMES A MODIFIER MUST NOT ANSWER FOR THE BRANCH. The window is raw .kt text joined into one string, and
+    ten comment lines in this tree match `\\bctrl\\b|isCtrlPressed` - a doc line showing `KeyInput("p", ctrl = true)` is
+    enough. A branch whose window contains one of those passes `_tests` for testing ctrl without testing it, which is the
+    witness-reads-a-comment defect with a different token.
+
+    WHOLE LINES ONLY, and that is deliberate: the window is one joined string, so a `//` inside it would swallow the rest
+    of the branch - including a test that sits below an explanation, which is the shape this reader exists to read
+    correctly (Ctrl+Shift+backtick). Dropping the comment lines leaves every code line, and the search itself unchanged.
+    """
+    c = line.strip()
+    return c.startswith('//') or c.startswith('*') or c.startswith('/*') or c.startswith('*/')
 
 
 def _tests(window, mod):
@@ -329,6 +345,7 @@ SELFTEST_COMMENTED = SELFTEST_HEAD + '''        if (event.keyCode == KeyEvent.KE
 '''
 SELFTEST_COMMENTED_TABLE = '''        Cmd("Terminal: New Terminal", "Ctrl+Shift+`") { newTerminal() },
 '''
+
 
 
 def self_test():
