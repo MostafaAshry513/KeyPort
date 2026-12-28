@@ -53,6 +53,7 @@ provenance_or_abstain || exit 2   # name the build this leg measured, or abstain
 anr_suppress "$OUT" setup || true
 . "$(dirname "$0")/lib/ready.inc.sh"       # fresh(): the cold start, in the one place that owns it
 . "$(dirname "$0")/lib/keycodes.inc.sh"  # keycode_checked(): the checked keycode resolver ctrl() and cshift() send with
+. "$(dirname "$0")/lib/file_open.inc.sh"  # file_open_direct(): the fixture opens in one intent, not three drawer taps
 $ADB wait-for-device
 $ADB logcat -c
 $ADB logcat -v threadtime > "$OUT/logcat-full.txt" &
@@ -62,6 +63,9 @@ CTRL=113; SHIFT=59; ALT=57
 ctrl(){ local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycombination $CTRL "$k"; sleep 1; }
 cshift(){ local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycombination $CTRL $SHIFT "$k"; sleep 1; }
 key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyevent "$k"; sleep 0.6; }
+# THE FIXTURE OPENS BY INTENT. $DIR is the project folder the fixtures are pushed into, so the path is known before the app
+# is asked to open it - three drawer taps were the only thing that could fail here, and on 2026-12-28 they did, eight times.
+open_fixture() { file_open_direct "$DIR/$1" "${2:-text/plain}" "${3:-6}"; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 # A DUMP THAT IS PROVEN TO BE THIS ATTEMPT'S. uiautomator writes /sdcard/u.xml and fails without saying so when it cannot
@@ -272,7 +276,7 @@ else
 fi
 
 # COPY-FILE-STEM: File: Copy This File's Name Without Extension is the name with the extension removed, exactly.
-tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 3; park
+open_fixture sym_a.py text/x-python || { printf "| OPEN | fixture open | NO-SIGNAL | %s |\n" "$FILE_OPEN_WHY" >> "$OUT/results.md"; exit 2; }; sleep 1
 palcmd "File: Copy This File's Name Without Extension"; sleep 2
 STO=$(texts cstem-toast); STO1=$(printf '%s' "$STO" | tr '\n' '|')
 scratch; paste_read cstem
@@ -312,7 +316,7 @@ fi
 # SELECT-WHOLE-LINES: Edit: Select Whole Lines grows a caret or a partial selection to whole lines. Read through the
 # clipboard: the caret is put three characters into the first line of sym_a.py, the command runs, and the copy has to
 # carry the WHOLE line - 'class Alpha:' - not the fragment after the caret.
-tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 3; park
+open_fixture sym_a.py text/x-python || { printf "| OPEN | fixture open | NO-SIGNAL | %s |\n" "$FILE_OPEN_WHY" >> "$OUT/results.md"; exit 2; }; sleep 1
 $ADB shell input keycombination $CTRL $(keycode_of home); sleep 1                 # Ctrl+Home: line 1, column 0
 key dpad_right; key dpad_right; key dpad_right; sleep 1            # three characters in
 S0=$(status wl0)
