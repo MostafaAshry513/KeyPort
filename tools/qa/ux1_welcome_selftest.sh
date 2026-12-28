@@ -73,6 +73,25 @@ run stillopen "welcome_tree_read '$d/before.xml' '$d/after.xml' '$d/log.txt'; ec
 check 'a page still on screen after the chord decides a fail, not a pass on the drawer alone' \
   'grep -q "state=verdict ok=0" <<< "$PRINTED"'
 
+# THE DRAWER LEG ON ITS OWN: the page closed on the chord and the app named the tree, but no tree header was drawn, so
+# the chord reached something and nothing came up to show for it. No other case leaves this leg alone - stillopen reds
+# on the page node and good has all three - which is why deleting the header conjunct from WT_OK left this file green.
+# PAYLOAD kind=synthetic assumption="a screen with no file tree header carries no No-folder node, and a prompt on it is still not a tree"
+d=$tmp/nodrawer; mkdir -p "$d"
+printf '%s\n' "$WEL" > "$d/before.xml"; printf '%s\n' '<hierarchy rotation="0"><node text="Ctrl+Shift+O to open a folder" bounds="[0,0][600,80]"/></hierarchy>' > "$d/after.xml"; printf '%s\n' "$CLOSED" > "$d/log.txt"
+run nodrawer "welcome_tree_read '$d/before.xml' '$d/after.xml' '$d/log.txt'; echo \"state=\$WT_STATE ok=\$WT_OK\""
+check 'a page that closed with no tree drawn decides a fail, not a pass on the close alone' \
+  'grep -q "state=verdict ok=0" <<< "$PRINTED"'
+
+# THE LOG LEG ON ITS OWN: the page closed and the drawer is drawn, but the app's own line attributes the close to another
+# reason. The screen cannot tell that from the repair, which is the whole reason the row reads the log beside it.
+# PAYLOAD kind=synthetic assumption="the app's close line carries its reason, so a close for another reason is the same tag with a different reason"
+d=$tmp/nolog; mkdir -p "$d"
+printf '%s\n' "$WEL" > "$d/before.xml"; printf '%s\n' "$TREE" > "$d/after.xml"; printf '%s\n' '12-12 02:35:00.000  900  900 I KeyPort: welcome.close reason=tab' > "$d/log.txt"
+run nolog "welcome_tree_read '$d/before.xml' '$d/after.xml' '$d/log.txt'; echo \"state=\$WT_STATE ok=\$WT_OK\""
+check 'a close the app attributes to another reason decides a fail, not a pass on the screen' \
+  'grep -q "state=verdict ok=0" <<< "$PRINTED"'
+
 # THE CONTROL'S OWN NEGATIVE: the page stayed, but a tree close the row never caused happened while it ran. The count
 # the control compares against is the one the row read, so a second close line has to red the control and not the row.
 d=$tmp/selfclose; mkdir -p "$d"
