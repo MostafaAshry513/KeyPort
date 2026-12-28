@@ -931,6 +931,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Join Lines", "") { editOp { EditOps.joinLines(it) } },
         Cmd("Edit: Split Selection into Lines...", "") { splitSelectionIntoLines() },
         Cmd("Edit: Join Lines with a Separator...", "") { joinLinesWithSeparator() },
+        Cmd("Edit: Flatten the Selection to One Line", "") { flattenSelection() },
         Cmd("Edit: Number the Selected Lines", "") { numberSelectedLines() },
         Cmd("Edit: Sort Lines Ascending", "") { editOp { EditOps.sortLines(it, false) } },
         Cmd("Edit: Sort Lines Descending", "") { editOp { EditOps.sortLines(it, true) } },
@@ -1026,7 +1027,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.deleteToFileStart" to { editOp { (it as? KpEditor)?.deleteToFileStart() } },
         "edit.duplicateUp" to { editOp { EditOps.duplicateUp(it) } },
         "edit.insertLineBelow" to { editOp { EditOps.insertLine(it, true) } }, "edit.insertLineAbove" to { editOp { EditOps.insertLine(it, false) } },
-        "edit.joinLines" to { editOp { EditOps.joinLines(it) } }, "edit.splitLines" to { splitSelectionIntoLines() }, "edit.joinWith" to { joinLinesWithSeparator() }, "edit.numberLines" to { numberSelectedLines() },
+        "edit.joinLines" to { editOp { EditOps.joinLines(it) } }, "edit.splitLines" to { splitSelectionIntoLines() }, "edit.joinWith" to { joinLinesWithSeparator() }, "edit.flatten" to { flattenSelection() }, "edit.numberLines" to { numberSelectedLines() },
         "edit.sortAsc" to { editOp { EditOps.sortLines(it, false) } }, "edit.sortDesc" to { editOp { EditOps.sortLines(it, true) } }, "edit.sortNumAsc" to { editOp { EditOps.sortLinesNumeric(it, false) } }, "edit.sortNumDesc" to { editOp { EditOps.sortLinesNumeric(it, true) } }, "edit.sortLength" to { editOp { EditOps.sortLinesByLength(it) } }, "edit.reverseLines" to { editOp { EditOps.reverseLines(it) } }, "edit.removeDuplicateLines" to { editOp { val n = EditOps.removeDuplicateLines(it); toast(if (n == 0) "No duplicate lines" else "Removed $n duplicate line(s)") } }, "edit.removeBlankLines" to { editOp { val n = EditOps.removeBlankLines(it); toast(if (n == 0) "No blank lines" else "Removed $n blank line(s)") } }, "edit.collapseBlankLines" to { collapseBlankLines() }, "edit.collapseSpaces" to { collapseSpaces() }, "edit.trimEdges" to { trimEdgeBlankLines() }, "edit.filterLines" to { keepLinesContainingSelection() }, "edit.dropLines" to { dropLinesContainingSelection() }, "edit.countStats" to { countTextStats() },
         "edit.upper" to { editOp { EditOps.changeCase(it, true) } }, "edit.lower" to { editOp { EditOps.changeCase(it, false) } }, "edit.toggleCase" to { editOp { EditOps.toggleCase(it) } }, "edit.capitalizeWords" to { editOp { EditOps.capitalizeWords(it) } }, "edit.base64Encode" to { editOp { if (!EditOps.base64Encode(it)) say("edit.base64Encode", "No selection or word to encode") } }, "edit.base64Decode" to { editOp { if (!EditOps.base64Decode(it)) say("edit.base64Decode", "Not valid Base64 text (UTF-8)") } }, "edit.urlEncode" to { editOp { if (!EditOps.urlEncode(it)) say("edit.urlEncode", "No selection or word to encode") } }, "edit.urlDecode" to { editOp { if (!EditOps.urlDecode(it)) say("edit.urlDecode", "Not valid URL percent-encoding (UTF-8)") } }, "edit.jsonEscape" to { editOp { if (!EditOps.jsonEscape(it)) say("edit.jsonEscape", "No selection or word to escape") } }, "edit.jsonUnescape" to { editOp { if (!EditOps.jsonUnescape(it)) say("edit.jsonUnescape", "Not valid JSON string escapes") } }, "edit.stripAnsi" to { editOp { val n = EditOps.stripAnsi(it); toast(if (n == 0) "No ANSI escape codes" else "Removed $n ANSI escape code(s)") } }, "edit.formatJson" to { editOp { if (EditOps.formatJson(it)) toast("Formatted JSON") else say("edit.formatJson", "Invalid JSON") } }, "edit.linesToJsonArray" to { linesAsJsonArray() }, "edit.jsonArrayToLines" to { jsonArrayToLines() }, "edit.minifyJson" to { editOp { if (EditOps.minifyJson(it)) toast("Minified JSON") else say("edit.minifyJson", "Invalid JSON") } },
         "edit.detectIndent" to { detectIndentation() },
@@ -8235,6 +8236,34 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             doc.dirty = true
             say("edit.joinWith", "Joined into one line")
         }
+    }
+
+    /**
+     * Edit: Flatten the Selection to One Line - every run of whitespace becomes one space and the ends are trimmed, so a
+     * paragraph copied out of a PDF or an email can go into a form field, a chat box or a commit subject. `Join Lines`
+     * joins the lines and keeps the runs inside them; this is the other rule. [Flatten.oneLine] answers null for text
+     * that is already one line with single spaces, and the command says so instead of rewriting the selection with
+     * itself.
+     */
+    private fun flattenSelection() {
+        val ed = editor ?: run { say("edit.flatten", "No editor to change"); return }
+        val doc = docs.getOrNull(active) ?: run { say("edit.flatten", "No file is open"); return }
+        val c = ed.cursor
+        if (!c.isSelected) { say("edit.flatten", "Select the text to flatten first"); return }
+        val out = Flatten.oneLine(ed.text.substring(c.left, c.right))
+        if (out == null) { say("edit.flatten", "Already one line"); return }
+        val t = ed.text
+        t.beginBatchEdit()
+        try {
+            t.replace(c.left, c.right, out)
+        } finally {
+            t.endBatchEdit()
+        }
+        val p = t.indexer.getCharPosition(c.left)
+        val q = t.indexer.getCharPosition(c.left + out.length)
+        ed.setSelectionRegion(p.line, p.column, q.line, q.column)
+        doc.dirty = true
+        say("edit.flatten", "Flattened to one line")
     }
 
     private fun copyMarkdownPlain() {
