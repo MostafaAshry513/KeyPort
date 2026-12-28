@@ -44,6 +44,42 @@ DEF = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)\(\)\s*\{', re.M)
 SOURCE = re.compile(r'lib/([A-Za-z0-9_.-]+\.inc\.sh)')
 
 
+HEREDOC = re.compile(r"<<-?\s*[\'\"]?([A-Za-z_][A-Za-z0-9_]*)[\'\"]?")
+
+
+def strip_heredocs(src):
+    """The source with every heredoc BODY removed.
+
+    A DEFINITION INSIDE A HEREDOC IS NOT A DEFINITION IN THIS SCRIPT. dump_source_selftest.sh writes the old mutual shape
+    into a temporary file and runs it in a separate bash - those two lines are the control that file exists to prove, and
+    reading them as its own definitions made it look like the defect it tests for. The opening line is kept, because that
+    is the statement the script makes; only the body goes.
+    """
+    out, lines, i = [], src.split('\n'), 0
+    while i < len(lines):
+        line = lines[i]
+        out.append(line)
+        m = HEREDOC.search(line)
+        i += 1
+        if not m:
+            continue
+        tag = m.group(1)
+        while i < len(lines) and lines[i].strip() != tag:
+            i += 1
+        i += 1
+    return '\n'.join(out)
+
+
+def strip_comments(src):
+    """The source with `#` comments removed, so a lib named in prose is not a lib this script sources.
+
+    THE SOURCE SCAN IS A CLAIM ABOUT WHAT THE SHELL LOADS. A comment that mentions lib/dump.inc.sh explains the code; it
+    does not source it. Counting it made welcome_selftest.sh look like a shadow of a library it never loads, and that
+    false red would have arrived with the widening rather than with a change to the code it describes.
+    """
+    return '\n'.join(re.sub(r'(?<!\S)#.*$', '', l) for l in src.split('\n'))
+
+
 def body_of(src, name):
     m = re.search(r'^%s\(\)\s*\{' % re.escape(name), src, re.M)
     if not m:
@@ -90,11 +126,12 @@ def sites(root):
         if base in EXEMPT:
             continue
         try:
-            src = open(path, errors='ignore').read()
+            raw = open(path, errors='ignore').read()
         except OSError:
             continue
+        src = raw
         rel = os.path.relpath(path, root)
-        sourced = {os.path.basename(s) for s in SOURCE.findall(src)}
+        sourced = {os.path.basename(s) for s in SOURCE.findall(strip_comments(src))}
         for f in functions(src):
             if f not in libs:
                 continue
@@ -112,6 +149,11 @@ def sites(root):
             # source line, and a census that leaves it out says 31 files are free when the source line would hand each
             # of them four functions it already has.
             if not any(b and b == mine for p2, b in libs[f]):
+                # A STUB IS NOT A VARIANT AND NOT A SHADOW. In a selftest under lib/, a name the library defines and the
+                # file does not source is the fixture standing in for the dependency: the cases must not reach a device
+                # or a reader, so the stand-in is the point. It is a finding until it is declared in the decisions file
+                # with the reason it stands in for, because "it is a stub" is exactly the sentence a real shadow would
+                # also like to use.
                 out.append((rel, f, 'variant', libs[f][0][0],
                             'defines its own %s() and does not source %s, so the two bodies are independent' % (f, libs[f][0][0]),
                             'different'))
@@ -305,6 +347,18 @@ def self_test():
     _rows, new, carried, stale = judge(root, {('tools/qa/copy_rows.sh', 'tools/qa/lib/a.inc.sh'): 'debt'})
     ok(sorted({r[0] for r in new}) == ['tools/qa/new_rows.sh', 'tools/qa/shadow_rows.sh'],
        'an undeclared family is new, in both rules (%r)' % (sorted({r[0] for r in new}),))
+    # A LIB NAMED IN A COMMENT IS NOT A LIB THIS SCRIPT SOURCES. The scan is a claim about what the shell loads, and
+    # fourteen families in the debt file were called shadows only because a comment mentioned the library whose functions
+    # the file defines locally - so the census counted shadows the file never loads.
+    open(os.path.join(qa, 'comment_rows.sh'), 'w').write(
+        '# this row repeats what lib/a.inc.sh does, on purpose\ngreet() {\n  echo something else\n}\n')
+    rows = sites(root)
+    ok(any(r[0].endswith('comment_rows.sh') and r[2] == 'variant' for r in rows),
+       'a lib named only in a comment is not a sourcing, so the definition is a variant')
+    # AND THE OTHER DIRECTION: the real sourcing line in shadow_rows.sh still makes it a shadow, which the first case
+    # above asserts. Without both, "comment" could be implemented by ignoring sourcing altogether.
+    ok(any(r[0].endswith('shadow_rows.sh') and r[2] == 'shadow' for r in rows),
+       'a real sourcing line is still a sourcing (%r)' % ([r[2] for r in rows if r[0].endswith('shadow_rows.sh')],))
     # A LOCAL VARIANT IS COUNTED AND NOT JUDGED: it duplicates nothing, and it is the reason a copy in the same file
     # cannot be closed with one source line.
     open(os.path.join(qa, 'variant_rows.sh'), 'w').write('greet() {\n  echo something else\n}\n')
