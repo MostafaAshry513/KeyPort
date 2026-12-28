@@ -17,8 +17,8 @@ class SearchInFolderTest {
 
     @Test fun thePlainSearchClearsTheScopeAndTheNewOneSetsIt() {
         val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
-        assertTrue("the plain row clears the scope", act.contains("Cmd(\"Search: Find in Files\", \"Ctrl+Shift+F\") { searchScope = null; openPalette(PalMode.SEARCH) }"))
-        assertTrue("and so does the router id", act.contains("\"search.project\" to { searchScope = null; openPalette(PalMode.SEARCH) }"))
+        assertTrue("the plain row clears the scope", act.contains("Cmd(\"Search: Find in Files\", \"Ctrl+Shift+F\") { searchScope = null; searchNameFilter = null; openPalette(PalMode.SEARCH) }"))
+        assertTrue("and so does the router id", act.contains("\"search.project\" to { searchScope = null; searchNameFilter = null; openPalette(PalMode.SEARCH) }"))
         val helper = Regex("private fun searchInThisFolder\\(\\) \\{([\\s\\S]{0,1400}?)\\n    }").find(act)?.groupValues?.get(1) ?: ""
         assertTrue(helper.contains("val path = DocPath.full(doc.uri?.toString(), doc.name)"))
         assertTrue(helper.contains("searchScope = path.substringBeforeLast('/')"))
@@ -30,6 +30,6 @@ class SearchInFolderTest {
     @Test fun theSearchFiltersTheFileListByTheScope() {
         val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
         assertTrue(act.contains("val scope = searchScope"))
-        assertTrue(act.contains("val files = if (scope == null) ws.files else ws.files.filter { it.path.startsWith(scope) }"))
+        assertTrue(act.contains(".filter { scope == null || it.path.startsWith(scope) }"))
     }
 }
