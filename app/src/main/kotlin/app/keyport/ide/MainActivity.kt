@@ -730,6 +730,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Preferences: Open Keyboard Shortcuts (JSON)", "Ctrl+K Ctrl+S") { openKeybindings() },
         Cmd("Preferences: Keyboard Shortcut Command Ids", "") { showKeyList() },
         Cmd("Settings: Copy the Current Settings as Text", "") { copySettingsText() },
+        Cmd("Settings: Copy the Keybindings as Text", "") { copyKeymapText() },
         Cmd("Edit: Add Cursor Below", "Ctrl+Alt+Down") { (editor as? KpEditor)?.addCaretLine(true) },
         Cmd("Edit: Add Cursor Above", "Ctrl+Alt+Up") { (editor as? KpEditor)?.addCaretLine(false) },
         Cmd("Edit: Clear Extra Cursors", "") { (editor as? KpEditor)?.clearExtras() },
@@ -1014,7 +1015,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "view.split" to { toggleSplit() }, "view.focusLeft" to { focusPane(false) }, "view.focusRight" to { focusPane(true) },
         "view.menuBar" to { openMenuBar() }, "view.nextPart" to { focusNextPart(1) }, "view.prevPart" to { focusNextPart(-1) },
         "view.explorerTree" to { focusTree() },
-        "settings.open" to { openSettings() }, "settings.ui" to { showSettingsUi = true }, "settings.keybindings" to { openKeybindings() }, "settings.copyText" to { copySettingsText() },
+        "settings.open" to { openSettings() }, "settings.ui" to { showSettingsUi = true }, "settings.keybindings" to { openKeybindings() }, "settings.copyText" to { copySettingsText() }, "settings.copyKeys" to { copyKeymapText() },
         "settings.defaultKeybindings" to { showKeyList() },
         "lsp.gotoDefinition" to { lspDefinition() }, "lsp.typeDefinition" to { lspTypeDefinition() }, "lsp.references" to { lspReferences() }, "lsp.rename" to { lspRename() }, "lsp.quickfix" to { lspQuickFix() },
         "lsp.format" to { lspFormat() }, "lsp.hover" to { hoverAtCursor() },
@@ -6492,6 +6493,19 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val text = SettingsText.format(settingsFromPrefs())
         setClipboard(text)
         say("settings.copyText", "Copied " + text.count { it == '\n' } + 1 + " setting(s)")
+    }
+
+    /**
+     * Settings: Copy the Keybindings as Text - the chord table the app is actually using (the user's bindings where they
+     * exist, the defaults everywhere else) on the clipboard, one `chord  command` per line sorted by chord, with a
+     * binding's context in brackets and a removal written as it is. [KeymapText] does the formatting; "which chord runs
+     * that?" and "is that key taken?" are the questions this answers without opening the keybindings file.
+     */
+    private fun copyKeymapText() {
+        val text = KeymapText.format(keymap.bindings)
+        if (text.isEmpty()) { say("settings.copyKeys", "The keymap is empty"); return }
+        setClipboard(text)
+        say("settings.copyKeys", "Copied " + (text.count { it == '\n' } + 1) + " binding(s)")
     }
 
     /** Apply a settings change from the GUI: update live state, prefs and settings.json. */
