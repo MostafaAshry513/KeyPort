@@ -387,6 +387,11 @@ object EditOps {
 
     fun base64Decode(ed: CodeEditor): Boolean = transformToken(ed) { Base64Text.decode(it) }
 
+    /** Edit: JSON Escape / Unescape String - the selection (or word at caret) through [JsonText]. */
+    fun jsonEscape(ed: CodeEditor): Boolean = transformToken(ed) { JsonText.escape(it) }
+
+    fun jsonUnescape(ed: CodeEditor): Boolean = transformToken(ed) { JsonText.unescape(it) }
+
     /** Edit: URL Encode / Decode - the selection (or word at caret) through [UrlText]'s RFC 3986 percent-codec. */
     fun urlEncode(ed: CodeEditor): Boolean = transformToken(ed) { UrlText.encode(it) }
 
