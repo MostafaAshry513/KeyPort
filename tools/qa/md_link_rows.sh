@@ -14,6 +14,7 @@
 #
 #   No binary fixture: the markdown is two links and nothing else.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/safpick.inc.sh"   # picker_pick_root(): a picker row, read on both sides
 . "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
 . "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_finish_grant(): the grant's last steps, with the read-back
 . "$(dirname "$0")/lib/logcount.inc.sh"   # dev_bytes(): a device byte count that can say it was not taken
@@ -91,7 +92,7 @@ for try in 1 2 3; do
   PICK_SINCE=$(saf_since)   # taken BEFORE the chord: an earlier open in this run must not answer for this grant
   cshift o; sleep 12
   dismiss_anr anrw 4
-  tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
+  picker_pick_root pk '^Documents$'; picker_pick_root pk '^kpproj$'; sleep 2   # both rows read the picker on either side
   dump picker >/dev/null 2>&1
   # THE PICKER DUMP IS THE INSTRUMENT, AND A MISSING DUMP IS NOT A REFUSAL. Both counts below read $OUT/picker.xml
   # through a command that tolerates a missing file, so a dump that was never written gives 0 for "kpproj" and 0 for
