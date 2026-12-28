@@ -822,7 +822,6 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
         return found.size
     }
 
-    /** Ctrl+D: first press selects the word, later presses add the next occurrence as a new cursor. */    /** Ctrl+D: first press selects the word, later presses add the next occurrence as a new cursor. */
     /** Ctrl+D: first press selects the word, later presses add the next occurrence as a new cursor. */
     fun addNextOccurrence() {
         val c = cursor
