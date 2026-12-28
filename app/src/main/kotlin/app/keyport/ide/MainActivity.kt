@@ -656,6 +656,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Markdown: Wrap in Code Block with Language...", "") { wrapMarkdownCodeBlockWithLanguage() },
         Cmd("Markdown: Toggle Task Checkbox at Caret", "") { toggleTaskAtCaret() },
         Cmd("Markdown: Toggle Every Task in the Selection", "") { toggleTasksInSelection() },
+        Cmd("Markdown: Insert a Task List...", "") { insertMarkdownTasks() },
         Cmd("Markdown: Toggle Bold", "") { toggleMarkdownEmphasis("**", "markdown.bold", "bold") },
         Cmd("Markdown: Toggle Italic", "") { toggleMarkdownEmphasis("_", "markdown.italic", "italic") },
         Cmd("Markdown: Toggle Inline Code", "") { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") },
@@ -1033,7 +1034,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "terminal.paste" to { pasteIntoTerminal() },
         "terminal.find" to { findInTerminal() }, "terminal.findPrev" to { findInTerminalPrev() },
         "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") }, "terminal.eof" to { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") }, "terminal.tab" to { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") }, "terminal.esc" to { if (term?.sendEsc() != true) say("terminal.esc", "No terminal to send Escape to") }, "terminal.up" to { terminalCursor('U') }, "terminal.down" to { terminalCursor('D') }, "terminal.left" to { terminalCursor('L') }, "terminal.right" to { terminalCursor('R') }, "terminal.home" to { terminalEdge(false) }, "terminal.end" to { terminalEdge(true) }, "terminal.clear" to { if (term?.sendClear() != true) say("terminal.clear", "No terminal to clear") }, "terminal.killWord" to { if (term?.sendKillWord() != true) say("terminal.killWord", "No terminal to delete a word in") }, "terminal.killLine" to { if (term?.sendKillLine() != true) say("terminal.killLine", "No terminal to clear the input line in") }, "terminal.killToEnd" to { if (term?.sendKillToEnd() != true) say("terminal.killToEnd", "No terminal to delete to the end of the line in") }, "terminal.yank" to { if (term?.sendYank() != true) say("terminal.yank", "No terminal to yank into") }, "terminal.scrollTop" to { if (term?.scrollToTop() != true) say("terminal.scrollTop", "No terminal to scroll") }, "terminal.scrollBottom" to { if (term?.scrollToBottom() != true) say("terminal.scrollBottom", "No terminal to scroll") }, "terminal.historySearch" to { if (term?.sendHistorySearch() != true) say("terminal.historySearch", "No terminal to search history in") },
-        "markdown.preview" to { showPreview() }, "markdown.copyPlain" to { copyMarkdownPlain() }, "markdown.copyLinks" to { copyMarkdownLinkTargets() }, "markdown.copyHeadings" to { copyMarkdownHeadings() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.toggleTasks" to { toggleTasksInSelection() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold", "bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic", "italic") }, "markdown.inlineCode" to { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") }, "markdown.strikethrough" to { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") }, "markdown.heading" to { toggleMarkdownHeading() }, "markdown.list" to { toggleMarkdownList() }, "markdown.quote" to { toggleMarkdownQuote() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.linkFromClipboard" to { linkSelectionToClipboard() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.footnote" to { insertMarkdownFootnote() }, "markdown.nextHeading" to { stepMarkdownHeading(true) }, "markdown.prevHeading" to { stepMarkdownHeading(false) }, "markdown.selectSection" to { selectMarkdownSection() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.codeBlockLang" to { wrapMarkdownCodeBlockWithLanguage() }, "markdown.insertTable" to { insertMarkdownTable() }, "markdown.tableFromSelection" to { markdownTableFromSelection() },
+        "markdown.preview" to { showPreview() }, "markdown.copyPlain" to { copyMarkdownPlain() }, "markdown.copyLinks" to { copyMarkdownLinkTargets() }, "markdown.copyHeadings" to { copyMarkdownHeadings() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.toggleTasks" to { toggleTasksInSelection() }, "markdown.insertTasks" to { insertMarkdownTasks() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold", "bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic", "italic") }, "markdown.inlineCode" to { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") }, "markdown.strikethrough" to { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") }, "markdown.heading" to { toggleMarkdownHeading() }, "markdown.list" to { toggleMarkdownList() }, "markdown.quote" to { toggleMarkdownQuote() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.linkFromClipboard" to { linkSelectionToClipboard() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.footnote" to { insertMarkdownFootnote() }, "markdown.nextHeading" to { stepMarkdownHeading(true) }, "markdown.prevHeading" to { stepMarkdownHeading(false) }, "markdown.selectSection" to { selectMarkdownSection() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.codeBlockLang" to { wrapMarkdownCodeBlockWithLanguage() }, "markdown.insertTable" to { insertMarkdownTable() }, "markdown.tableFromSelection" to { markdownTableFromSelection() },
     ) }
 
     private fun reloadKeymap() {
@@ -8230,6 +8231,39 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.text.replace(p.line, p.column, p.line, p.column + 1, after.substring(k, k + 1))
         doc.dirty = true
         toast(if (after[k] == 'x') "Task checked" else "Task unchecked")
+    }
+
+    /**
+     * Markdown: Insert a Task List... - ask for how many items and insert that many empty `- [ ] ` lines through
+     * [MdTasks.insert], with the caret after the first marker so the reader types the items in order. A checklist is
+     * what a phone plans with, and typing the marker per line is the tedious part. A count it cannot read or one out of
+     * range is refused with the accepted range.
+     */
+    private fun insertMarkdownTasks() {
+        val doc = docs.getOrNull(active) ?: run { say("markdown.insertTasks", "No file is open"); return }
+        val ed = editor ?: run { say("markdown.insertTasks", "No editor to insert into"); return }
+        promptInput("how many task items? (1-" + MdTasks.MAX_INSERT + ")") { spec ->
+            val n = spec.trim().toIntOrNull()
+            if (n == null || n < 1 || n > MdTasks.MAX_INSERT) {
+                say("markdown.insertTasks", "Use a number from 1 to " + MdTasks.MAX_INSERT)
+                return@promptInput
+            }
+            val block = MdTasks.insert(n)
+            val c = ed.cursor
+            val start = c.left
+            val end = if (c.isSelected) c.right else c.left
+            val t = ed.text
+            t.beginBatchEdit()
+            try {
+                t.replace(start, end, block)
+            } finally {
+                t.endBatchEdit()
+            }
+            val p = t.indexer.getCharPosition(start + 6)
+            ed.setSelectionRegion(p.line, p.column, p.line, p.column)
+            doc.dirty = true
+            say("markdown.insertTasks", "Inserted " + n + " task item(s)")
+        }
     }
 
     /**

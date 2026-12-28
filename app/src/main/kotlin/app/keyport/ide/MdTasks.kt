@@ -20,6 +20,18 @@ object MdTasks {
 
     private val TASK = Regex("^([ \\t]*(?:[-*+]|[0-9]{1,9}[.)])[ \\t]+)\\[([ xX])\\]")
 
+    /** The most items one command will insert, so a mistyped count cannot fill the buffer. */
+    const val MAX_INSERT = 50
+
+    /**
+     * [n] empty task lines, ready to type into: `- [ ] ` on each, separated by newlines and with no trailing one, so the
+     * caller can put the caret after the first marker and the reader types the items in order.
+     */
+    fun insert(n: Int): String {
+        val count = n.coerceIn(1, MAX_INSERT)
+        return (1..count).joinToString("\n") { "- [ ] " }
+    }
+
     fun plan(content: String, firstLine: Int, lastLine: Int): List<Edit>? {
         if (firstLine < 0 || lastLine < firstLine) return null
         val starts = MdLineScan.starts(content)
