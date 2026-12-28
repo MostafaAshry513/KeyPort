@@ -19,6 +19,15 @@ ck() { if [ "$2" = "$3" ]; then echo "  ok   $1"; pass=$((pass+1)); else echo " 
 
 # shellcheck disable=SC1090
 . "$HERE/lib/screen.inc.sh" 2>/dev/null || { echo "FAIL: lib/screen.inc.sh could not be sourced, so nothing was driven"; exit 2; }
+# WHAT THE SOURCED LIB CALLS, DEFINED HERE IN ONE LINE EACH. screen.inc.sh's tapt_effect() calls dump_to(), and its
+# text_attrs.inc.sh calls res() and resn(). None of the three is what these cases are about, and the libs that own them
+# cannot come in either - sourcing them drags their own dependencies, which is how this test went from three findings to
+# twenty-eight. So they are defined here as named stubs: lib_closure_check wants the driver's closure to answer for what its
+# libs call, and plain_copies wants a reviewed line for a file that defines a row writer's name, which is what the line in
+# plain_copies_baseline.txt is. A stub with no body cannot drift from the thing it stands in for.
+dump_to() { :; }   # the certified dump: not driven here, each case writes its own dumps
+res()  { :; }      # a row writer: this test writes no row
+resn() { :; }      # the NO-SIGNAL writer: same
 
 TAP_EFFECT_WHY=""
 MODE=changed

@@ -79,11 +79,38 @@ _anr_dialog_pkg() { # -> the package in an "Application Not Responding: <pkg>" w
 #
 # The dump name is the caller's, because the row that reads the screen afterwards reads that file. The sleep is optional and
 # is the caller's too: some legs need a beat between taps and some do not, and the two spellings differed in exactly that.
-dismiss_anr() { # <dumpname> [sleep after each tap] -> 0 when no Wait/OK dialog is left, 1 when one survived three taps
-  local d=$1 slp=${2:-} i
+# A MIRROR OF dump_to()'s THREE PROPERTIES, AND ONLY THOSE, BECAUSE THE DEPENDENCY RUNS THE OTHER WAY. lib/screen.inc.sh's
+# own header says tapt() uses _anr_tap_text() from this file, so this file cannot source screen.inc.sh - that is a cycle -
+# and a lib that calls a helper has to bring it: when dismiss_anr() called tapt(), lib_closure_check reported tapt() missing
+# from the closure of twenty-six drivers that source this file and not that one. So the dump is taken here, with the three
+# properties that make a failed dump UNREADABLE rather than "the last screen that worked" (the open item
+# todo-01M9BX99KAHNCCNDYNTWYPWAAC): the device file is deleted first, the local target is emptied, and the file that
+# arrives has to be this call's - non-empty and written no earlier than the moment the dump was asked for.
+#
+# IT IS NOT dump_to(). dump() retries, retries again with --compressed, and keeps DUMP_REASON; this takes one dump and says
+# why it failed in ANR_DUMP_WHY. A caller that wants the full reader keeps using tapt()/dump_to() and the libs that own them.
+_anr_dump() { # <dumpname> -> 0 when $OUT/<name>.xml was written by this call, 1 when it was not (ANR_DUMP_WHY says why)
+  local AD=${ADB:-adb} d=$1 f=${OUT:-}/$1.xml dev=${DUMP_DEVICE_PATH:-/sdcard/window_dump.xml} t0 after
+  ANR_DUMP_WHY=""
+  [ -n "${OUT:-}" ] || { ANR_DUMP_WHY='OUT is not set, so there is nowhere to keep the dump'; return 1; }
+  rm -f "$f"                                              # 2. the local target is emptied before the device is asked
+  $AD shell rm -f "$dev" >/dev/null 2>&1                  # 1. the device file goes first, so a dump that writes nothing
+                                                          #    cannot leave the previous screen behind
+  t0=$(date +%s)
+  $AD shell uiautomator dump "$dev" >/dev/null 2>&1 || { ANR_DUMP_WHY="uiautomator dump failed for $dev"; return 1; }
+  $AD exec-out cat "$dev" > "$f" 2>/dev/null || { ANR_DUMP_WHY="the dump could not be read back from $dev"; rm -f "$f"; return 1; }
+  [ -s "$f" ] || { ANR_DUMP_WHY="$f is empty after the dump"; rm -f "$f"; return 1; }
+  after=$(stat -c %Y "$f" 2>/dev/null || echo "$t0")
+  [ "${after:-0}" -ge "$t0" ] || { ANR_DUMP_WHY="$f was written before the dump was asked for, so it is not this screen"; rm -f "$f"; return 1; }
+  return 0
+}
+
+dismiss_anr() { # <dumpname> [sleep after each tap] -> 0 no Wait/OK dialog left, 1 one survived three taps, 2 the screen could not be read
+  local d=$1 slp=${2:-1.5} i
   for i in 1 2 3; do
-    tapt "$d" '^Wait$|^OK$' || return 0
-    [ -n "$slp" ] && sleep "$slp"
+    _anr_dump "$d" || return 2
+    _anr_tap_text "$OUT/$d.xml" '^Wait$|^OK$' || return 0
+    sleep "$slp"
   done
   return 1
 }
