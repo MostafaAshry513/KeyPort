@@ -887,6 +887,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("View: Zoom Out", "Ctrl+-") { zoom(-2f) },
         Cmd("View: Reset Zoom", "") { resetZoom() },
         Cmd("View: Set the Font Size...", "") { setFontSize() },
+        Cmd("Settings: Set the Tab Size...", "") { setTabSize() },
         Cmd("Edit: Undo", "Ctrl+Z") { editor?.undo() },
         Cmd("Edit: Redo", "Ctrl+Shift+Z") { editor?.redo() },
         Cmd("Edit: Cut", "Ctrl+X") { cutLineOrSelection() },
@@ -1024,7 +1025,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "view.gitPanel" to { showSidePanel(SidePanel.GIT) }, "view.runPanel" to { showSidePanel(SidePanel.RUN) },
         "view.devicesPanel" to { showSidePanel(SidePanel.DEVICES) },
         "view.togglePanel" to { togglePanel() }, "view.toggleWrap" to { toggleWrap() },
-        "view.zoomIn" to { zoom(2f) }, "view.zoomOut" to { zoom(-2f) }, "view.zoomReset" to { resetZoom() }, "view.fontSize" to { setFontSize() }, "view.cycleTheme" to { cycleTheme() },
+        "view.zoomIn" to { zoom(2f) }, "view.zoomOut" to { zoom(-2f) }, "view.zoomReset" to { resetZoom() }, "view.fontSize" to { setFontSize() }, "settings.tabSize" to { setTabSize() }, "view.cycleTheme" to { cycleTheme() },
         "view.split" to { toggleSplit() }, "view.focusLeft" to { focusPane(false) }, "view.focusRight" to { focusPane(true) },
         "view.menuBar" to { openMenuBar() }, "view.nextPart" to { focusNextPart(1) }, "view.prevPart" to { focusNextPart(-1) },
         "view.explorerTree" to { focusTree() },
@@ -5167,6 +5168,25 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             terms.forEach { it.setTextSize(LocalShell.sizeSp(fontSize)) }
             prefs.edit().putFloat("font", fontSize).apply()
             say("view.fontSize", "Font size " + (if (fontSize == fontSize.toInt().toFloat()) fontSize.toInt().toString() else fontSize.toString()) + " sp")
+        }
+    }
+
+    /**
+     * Settings: Set the Tab Size... - ask for a width in columns and apply it through [changeSettings], so the setting
+     * goes through the same path the settings page uses (live state, prefs and settings.json) and the indent unit the
+     * Tab key, Ctrl+] and the bracket helpers read is the one that changed. A reader who knows they want two columns does
+     * not want to open the settings page and drag a slider. A number it cannot read or one outside
+     * `Settings.TAB_MIN`..`TAB_MAX` is refused with the accepted range.
+     */
+    private fun setTabSize() {
+        promptInput("tab size in columns (" + Settings.TAB_MIN + "-" + Settings.TAB_MAX + ")") { spec ->
+            val n = spec.trim().toIntOrNull()
+            if (n == null || n < Settings.TAB_MIN || n > Settings.TAB_MAX) {
+                say("settings.tabSize", "Use a size from " + Settings.TAB_MIN + " to " + Settings.TAB_MAX)
+                return@promptInput
+            }
+            changeSettings { it.copy(tabSize = n) }
+            say("settings.tabSize", "Tab size " + n)
         }
     }
 
