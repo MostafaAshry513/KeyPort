@@ -121,7 +121,12 @@ def sites(root):
     """[(file, symbol, rule, why)] for every shadowed and every copied function."""
     libs = lib_table(root)
     out = []
-    for path in sorted(glob.glob(os.path.join(root, 'tools', 'qa', '*.sh'))):
+    # THE POPULATION INCLUDES THE SELFTESTS INSIDE lib/. They were outside the count entirely - the glob stopped at
+    # tools/qa/*.sh - and they are the files most likely to hold this defect, because a selftest is where a fixture stands
+    # in for a library on purpose. A check whose population excludes the likeliest case reads as coverage and is not.
+    population = sorted(glob.glob(os.path.join(root, 'tools', 'qa', '*.sh'))) + \
+                 sorted(glob.glob(os.path.join(root, 'tools', 'qa', 'lib', '*_selftest.sh')))
+    for path in population:
         base = os.path.basename(path)
         if base in EXEMPT:
             continue
@@ -129,7 +134,9 @@ def sites(root):
             raw = open(path, errors='ignore').read()
         except OSError:
             continue
-        src = raw
+        # A DEFINITION INSIDE A HEREDOC IS NOT A DEFINITION IN THIS SCRIPT. dump_source_selftest.sh writes the old mutual
+        # shape into a temporary file and runs it in a separate bash; those lines are the control it exists to prove.
+        src = strip_heredocs(raw)
         rel = os.path.relpath(path, root)
         sourced = {os.path.basename(s) for s in SOURCE.findall(strip_comments(src))}
         for f in functions(src):
@@ -154,9 +161,15 @@ def sites(root):
                 # or a reader, so the stand-in is the point. It is a finding until it is declared in the decisions file
                 # with the reason it stands in for, because "it is a stub" is exactly the sentence a real shadow would
                 # also like to use.
-                out.append((rel, f, 'variant', libs[f][0][0],
-                            'defines its own %s() and does not source %s, so the two bodies are independent' % (f, libs[f][0][0]),
-                            'different'))
+                if rel.startswith('tools/qa/lib/') and base.endswith('_selftest.sh'):
+                    out.append((rel, f, 'stub', libs[f][0][0],
+                                'defines its own %s() and does not source %s: a stand-in for the dependency the cases must '
+                                'not reach, and it needs a reason in %s' % (f, libs[f][0][0], os.path.basename(DECISIONS)),
+                                'different'))
+                else:
+                    out.append((rel, f, 'variant', libs[f][0][0],
+                                'defines its own %s() and does not source %s, so the two bodies are independent' % (f, libs[f][0][0]),
+                                'different'))
                 continue
             same = [l for l in libs[f] if l[1] and l[1] == mine]
             if same:
@@ -273,6 +286,10 @@ def main(argv):
           '%d new, %d stale; %d local variant(s) counted, not judged'
           % (len(rows), len(fams), len(shadow), len(copy), len(group_by_family(carried)), os.path.basename(BASELINE),
              len(new), len(stale), len(variant)))
+    stub = [r for r in rows if r[2] == 'stub']
+    if stub:
+        print('lib shadow: %d stub(s) in selftests, each declared in %s with what it stands in for: %s'
+              % (len(stub), os.path.basename(DECISIONS), ', '.join(sorted({r[0] for r in stub}))))
     print('lib shadow: %d famil(ies) declared in %s as decisions - variants somebody chose, where the count may move'
           % (len(decisions), os.path.basename(DECISIONS)))
     # THE CENSUS SPEAKS IN FILES AND FAMILIES, because that is the unit a person decides in. A site count says how many
@@ -359,6 +376,24 @@ def self_test():
     # above asserts. Without both, "comment" could be implemented by ignoring sourcing altogether.
     ok(any(r[0].endswith('shadow_rows.sh') and r[2] == 'shadow' for r in rows),
        'a real sourcing line is still a sourcing (%r)' % ([r[2] for r in rows if r[0].endswith('shadow_rows.sh')],))
+    # A DEFINITION INSIDE A HEREDOC IS NOT THIS SCRIPT'S DEFINITION, and reading it as one made dump_source_selftest.sh
+    # look like the defect it exists to prove: it writes the old mutual shape into a temporary file and runs that file in
+    # a separate bash.
+    open(os.path.join(qa, 'heredoc_rows.sh'), 'w').write(
+        'cat > "$tmp/h.sh" <<\'EOS\'\ngreet() {\n  echo hi\n}\nEOS\n')
+    rows = sites(root)
+    ok(not any(r[0].endswith('heredoc_rows.sh') for r in rows),
+       'a definition inside a heredoc is not a definition in this script (%r)' % ([r for r in rows if r[0].endswith('heredoc_rows.sh')],))
+    # A STUB IN A LIB SELFTEST IS A FINDING UNTIL IT IS DECLARED. The stand-in is the point, but "it is a stub" is also
+    # the sentence a real shadow would like to use, so the reason is the price of the exemption.
+    open(os.path.join(lib, 'thing_selftest.sh'), 'w').write('greet() {\n  echo stand-in\n}\n')
+    rows = sites(root)
+    ok(any(r[0].endswith('lib/thing_selftest.sh') and r[2] == 'stub' for r in rows),
+       'a lib selftest that stands in for a library function is a stub, and a stub is gated')
+    _rows, new, _c, _s = judge(root, {})
+    ok(any('thing_selftest' in k[0] for k in new), 'an undeclared stub is new')
+    _rows, new, _carried, _s = judge(root, {('tools/qa/lib/thing_selftest.sh', 'tools/qa/lib/a.inc.sh'): 'a stand-in'})
+    ok(not any('thing_selftest' in k[0] for k in new), 'a declared stub with a reason is carried')
     # A LOCAL VARIANT IS COUNTED AND NOT JUDGED: it duplicates nothing, and it is the reason a copy in the same file
     # cannot be closed with one source line.
     open(os.path.join(qa, 'variant_rows.sh'), 'w').write('greet() {\n  echo something else\n}\n')
