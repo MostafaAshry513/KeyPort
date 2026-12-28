@@ -34,6 +34,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # PALETTE-ROUTE green with the full pane in pane2.xml, and the pane header going 2 added/2 removed -> 1 added/1 removed
 # after Enter, i.e. the palette route staging one hunk on the feature build.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/focus_gate.inc.sh"   # focus_gate(): did the key after the focus tap reach the editor
 . "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-r11a-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
 mkdir -p "$OUT"; : > "$OUT/results.md"
@@ -308,6 +309,9 @@ if [ -n "$RMISSING" ]; then
   resn R11A-REMOTE "$REMOTE_FEAT" 0 "$REMOTE_WHY"
 else
   cshift r
+  # THE SAME PROOF AS r04's: the R this chord sent has a dispatch line, and focus=EDITOR on it is the editor having had focus
+  # when the chord went out rather than the terminal swallowing it.
+  FOCUS_OK=1; focus_gate "$(cat "$OUT/logcat-full.txt" 2>/dev/null)" 46 || FOCUS_OK=0
   RHDR0=""; RCONN=0; RREAD=0; RBUD=${R11A_CONNECT_BUDGET:-30}
   for i in $(seq 1 "$RBUD"); do
     # THE READ'S OWN STATUS IS CONSUMED, NOT SWALLOWED: texts returns non-zero when the dump could not be certified, and that
@@ -363,7 +367,7 @@ else
         sleep 1
       done
       shot r11a-sftp-fixture
-      if [ "$RCD" = 1 ]; then REMOTE_OK=1; else REMOTE_WHY="the $RLEAF/ row was selected after $RSCROLL DPAD_DOWN scroll(s) and opened with Enter, and the palette's header still read '${RHDR1:-unreadable}' ${RCDBUD}s later, so the press did not set remoteFs.cwd to $RFIX"; fi
+      if [ "$RCD" = 1 ]; then REMOTE_OK=1; else REMOTE_WHY="the $RLEAF/ row was selected after $RSCROLL DPAD_DOWN scroll(s), editor focus at the chord: $FOCUS_OK, and opened with Enter, and the palette's header still read '${RHDR1:-unreadable}' ${RCDBUD}s later, so the press did not set remoteFs.cwd to $RFIX"; fi
       res R11A-REMOTE "$REMOTE_FEAT" "$REMOTE_OK" "the palette opened at $RBASE (header '${RHDR0:-unreadable}'), $RLEAF/ was reached after $RSCROLL DPAD_DOWN scroll(s) and opened with Enter, and the header after the press read '${RHDR1:-unreadable}': $RFIX in it: $([ "$RCD" = 1 ] && echo yes || echo no) - sftp-scroll.xml, sftp-after.xml, frames r11a-sftp.png r11a-sftp-fixture.png"
     fi
   fi

@@ -4,6 +4,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # Usage: r04_rows.sh app-debug.apk outdir. Runs against the throwaway sshd on the runner (qa@10.0.2.2).
 # Every op is asserted on the runner filesystem and the uiautomator dump.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/focus_gate.inc.sh"   # focus_gate(): did the key after the focus tap reach the editor
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
@@ -105,6 +106,10 @@ waitdump() { local i; for i in $(seq 1 ${2:-15}); do texts "wd$RANDOM" > /tmp/wd
 # T04-OPEN: the remote tree opens over SFTP and lists the test dir (retry the toggle once: the first SFTP connect can outlive one poll)
 adb shell input tap 60 290; sleep 2; shot r04-searchpanel   # start from a NON-Explorer panel (Search rail icon): the remote tree command must switch the sidebar to Explorer
 rtree
+# THE TAP ABOVE RETURNED FOCUS, AND THE NEXT KEY IS WHAT PROVES IT. focus_gate reads the app's own dpad-key line for the P
+# that rtree's chord sent: focus=EDITOR there is the editor having had focus when the chord went out. A chord sent while the
+# terminal had focus goes to the pty and the palette never opens - which reads, three rows later, as the tree failing.
+FOCUS_OK=1; focus_gate "$(cat "$OUT/logcat-full.txt" 2>/dev/null)" 44 || FOCUS_OK=0
 # one toggle only, generous poll: the first SFTP connect took ~60s in v5 and >135s in v6; a blind retry toggle can cancel a connecting tree
 # NO retry: Alt+E / the palette command is a TOGGLE, a second one closes the tree (the v6-v9 failure)
 sudo -u qa bash -c "echo open-marker-r04 > $D/op.txt"      # the only child of .aaa: row 1 once .aaa is expanded
@@ -125,7 +130,7 @@ if [ $PL != 0 ] && [ "$TPANEL" = 1 ]; then
   resn T04-OPEN "Enter on a remote file row opens it as a tab with the server content (attempt $att)" "the terminal panel was still on screen at the end (r04ot.xml, op.txt tab nodes $OPTAB), so the editor content could not be read; sftp log: $SFTL"
 else
 OK=0; [ $PL = 0 ] && OK=1
-res T04-OPEN "Enter on a remote file row opens it as a tab with the server content (attempt $att)" $OK "content 'open-marker-r04' in editor: $([ $PL = 0 ] && echo yes || echo no); sftp log: $SFTL"
+res T04-OPEN "Enter on a remote file row opens it as a tab with the server content (attempt $att)" $OK "content 'open-marker-r04' in editor: $([ $PL = 0 ] && echo yes || echo no); sftp log: $SFTL; editor focus at the chord: $FOCUS_OK"
 fi
 sudo rm -f $D/op.txt
 cshift e; sleep 2; top; key left; sleep 1      # collapse .aaa; the rows below assume it starts collapsed and re-lists on expand
