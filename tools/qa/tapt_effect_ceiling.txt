@@ -8,14 +8,16 @@
 # taps which are tapt_effect now. All of them call lib/anr.inc.sh's dismiss_anr() or lib/screen.inc.sh's tapt_effect().
 # A number that falls without its reason is the defect this suite is about, even when the reason is good.
 #
-# THREE NUMBERS, READ TOGETHER: ceiling 231 . classified 1 . to convert 230. The classified one is r12_rows.sh:91, where
-# the dismissal lives inside a boot wait that cannot hand its dump name to dismiss_anr without rewriting the wait; the
-# exception line names what reads its result.
+# THREE NUMBERS, READ TOGETHER: ceiling 230 . classified 0 . to convert 230. The one site this file used to classify -
+# r12_rows.sh:91, a dismissal inside a boot wait that could not hand its dump name to dismiss_anr - is converted rather
+# than excused: the wait now calls dismiss_anr, which reads the dialog back and ledgers it, so the press is no longer
+# blind and the ceiling falls with it. 231 - 1 = 230, named here because the ratchet may only fall in the commit that
+# lowers it.
 #
 # THE POPULATION GREW WHEN THE RULE WAS FIXED, and that is recorded rather than quietly re-based: `^` alone matched only a
 # tapt at column zero, so every call inside a function body was invisible. With indented calls counted the tree carried 295,
 # not the 244 measured under the broken rule.
 #
 # Measured with: python3 tools/qa/tapt_effect_check.py --ratchet tools/qa/tapt_effect_ceiling.txt
-ceiling=231
+ceiling=230
 measurement=2 (population: every *_rows.sh under tools/qa, 86 scripts; predicate: a tapt call in command position - start of line including indented, ; & | ( {, after then/do/else/||/&& - that is not a tapt_effect or dismiss_anr call; comments excluded. measurement 1 was 244 under a rule that missed indented calls; the same rule measured 295 on the tree before this commit)
