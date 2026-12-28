@@ -11,6 +11,11 @@ package app.keyport.ide
  *
  * The edits are described against the ORIGINAL text, so the caller applies them in one batch (in reverse) and the whole
  * command is one undo.
+ *
+ * [plan]'s [start] is the number the FIRST item gets, and it defaults to 1 because `Number the Selected Lines` is the
+ * common case. `Number the Selected Lines From...` passes the number the reader typed, which is what continuing a list
+ * after a break, or numbering from 0, needs - and the count it returns is still the number of ITEMS, not the last number,
+ * so a caller that reports it says "Numbered 3 line(s)" either way.
  */
 object LineNumbers {
     /** [start,end) replaced by [text]; [count] is how many lines were numbered. */
@@ -20,19 +25,21 @@ object LineNumbers {
 
     private val MARKER = Regex("^([ \\t]*)([0-9]{1,9}[.)][ \\t]+)?")
 
-    fun plan(content: String, firstLine: Int, lastLine: Int): Plan {
+    fun plan(content: String, firstLine: Int, lastLine: Int, start: Int = 1): Plan {
         if (firstLine < 0 || lastLine < firstLine) return Plan(emptyList(), 0)
         val starts = MdLineScan.starts(content)
         val last = starts.size - 1
         if (firstLine > last) return Plan(emptyList(), 0)
         val fenced = MdLineScan.fenced(content, starts)
         val edits = ArrayList<Plan.Edit>()
-        var n = 0
+        var n = start - 1
+        var count = 0
         for (l in firstLine..minOf(lastLine, last)) {
             if (fenced[l]) continue
             val body = MdLineScan.body(content, starts, l)
             if (body.isBlank()) continue
             n++
+            count++
             val s = starts[l]
             val m = MARKER.find(body)!!
             val indent = m.groupValues[1]
@@ -40,6 +47,6 @@ object LineNumbers {
             val end = s + m.value.length
             edits.add(Plan.Edit(at, end, "$n. "))
         }
-        return Plan(edits, n)
+        return Plan(edits, count)
     }
 }

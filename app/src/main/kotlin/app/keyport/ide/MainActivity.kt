@@ -990,6 +990,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Straighten the Selection's Dashes", "") { straightenDashes() },
         Cmd("Edit: Reverse the Order of the Selected Words", "") { reverseSelectedWords() },
         Cmd("Edit: Trim the Selection's Edges", "") { trimSelectionEdges() },
+        Cmd("Edit: Number the Selected Lines From...", "") { numberSelectedLinesFrom() },
         Cmd("Edit: Strip ANSI Escape Codes", "") { editOp { val n = EditOps.stripAnsi(it); toast(if (n == 0) "No ANSI escape codes" else "Removed $n ANSI escape code(s)") } },
         Cmd("Edit: Format JSON", "") { editOp { if (EditOps.formatJson(it)) toast("Formatted JSON") else say("edit.formatJson", "Invalid JSON") } },
         Cmd("Edit: Wrap the Selected Lines as a JSON Array", "") { linesAsJsonArray() },
@@ -1063,7 +1064,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.joinLines" to { editOp { EditOps.joinLines(it) } }, "edit.splitLines" to { splitSelectionIntoLines() }, "edit.joinWith" to { joinLinesWithSeparator() }, "edit.joinQuoted" to { joinLinesAsQuotedList() }, "edit.flatten" to { flattenSelection() }, "edit.dedentCommon" to { removeCommonIndent() }, "edit.wrapQuotes" to { wrapSelectionInQuotes() }, "edit.numberLines" to { numberSelectedLines() },
         "edit.sortWords" to { sortSelectedWords() }, "edit.sortAsc" to { editOp { EditOps.sortLines(it, false) } }, "edit.sortDesc" to { editOp { EditOps.sortLines(it, true) } }, "edit.sortNumAsc" to { editOp { EditOps.sortLinesNumeric(it, false) } }, "edit.sortNumDesc" to { editOp { EditOps.sortLinesNumeric(it, true) } }, "edit.sortLength" to { editOp { EditOps.sortLinesByLength(it) } }, "edit.sortNatural" to { editOp { EditOps.sortLinesNatural(it) } }, "edit.reverseLines" to { editOp { EditOps.reverseLines(it) } }, "edit.removeDuplicateLines" to { editOp { val n = EditOps.removeDuplicateLines(it); toast(if (n == 0) "No duplicate lines" else "Removed $n duplicate line(s)") } }, "edit.removeBlankLines" to { editOp { val n = EditOps.removeBlankLines(it); toast(if (n == 0) "No blank lines" else "Removed $n blank line(s)") } }, "edit.collapseBlankLines" to { collapseBlankLines() }, "edit.collapseSpaces" to { collapseSpaces() }, "edit.trimEdges" to { trimEdgeBlankLines() }, "edit.filterLines" to { keepLinesContainingSelection() }, "edit.dropLines" to { dropLinesContainingSelection() }, "edit.countStats" to { countTextStats() },
         "edit.upper" to { editOp { EditOps.changeCase(it, true) } }, "edit.lower" to { editOp { EditOps.changeCase(it, false) } }, "edit.toggleCase" to { editOp { EditOps.toggleCase(it) } }, "edit.capitalizeWords" to { editOp { EditOps.capitalizeWords(it) } },
-        "edit.toCamel" to { transformCase("edit.toCamel", CaseConvert.Style.CAMEL) }, "edit.toPascal" to { transformCase("edit.toPascal", CaseConvert.Style.PASCAL) }, "edit.toSnake" to { transformCase("edit.toSnake", CaseConvert.Style.SNAKE) }, "edit.toKebab" to { transformCase("edit.toKebab", CaseConvert.Style.KEBAB) }, "edit.toConstant" to { transformCase("edit.toConstant", CaseConvert.Style.CONSTANT) }, "edit.toSentence" to { transformSentenceCase() }, "edit.dedupeWords" to { removeDuplicateWords() }, "edit.tableRowDelete" to { deleteTableRowAtCaret() }, "edit.tableColumnDelete" to { deleteTableColumnAtCaret() }, "edit.straightQuotes" to { straightenQuotes() }, "edit.stripInvisible" to { stripInvisibleChars() }, "edit.straightDashes" to { straightenDashes() }, "edit.reverseWords" to { reverseSelectedWords() }, "edit.trimSelectionEdges" to { trimSelectionEdges() }, "edit.base64Encode" to { editOp { if (!EditOps.base64Encode(it)) say("edit.base64Encode", "No selection or word to encode") } }, "edit.base64Decode" to { editOp { if (!EditOps.base64Decode(it)) say("edit.base64Decode", "Not valid Base64 text (UTF-8)") } }, "edit.urlEncode" to { editOp { if (!EditOps.urlEncode(it)) say("edit.urlEncode", "No selection or word to encode") } }, "edit.urlDecode" to { editOp { if (!EditOps.urlDecode(it)) say("edit.urlDecode", "Not valid URL percent-encoding (UTF-8)") } }, "edit.jsonEscape" to { editOp { if (!EditOps.jsonEscape(it)) say("edit.jsonEscape", "No selection or word to escape") } }, "edit.jsonUnescape" to { editOp { if (!EditOps.jsonUnescape(it)) say("edit.jsonUnescape", "Not valid JSON string escapes") } }, "edit.stripHtml" to { stripHtmlFromSelection() }, "edit.toggleTrailingComma" to { toggleTrailingCommas() }, "edit.wrapBrackets" to { wrapSelectionInBrackets() }, "edit.tableRowBelow" to { insertTableRowBelow() }, "edit.tableColumnRight" to { insertTableColumnRight() }, "edit.stripAnsi" to { editOp { val n = EditOps.stripAnsi(it); toast(if (n == 0) "No ANSI escape codes" else "Removed $n ANSI escape code(s)") } }, "edit.formatJson" to { editOp { if (EditOps.formatJson(it)) toast("Formatted JSON") else say("edit.formatJson", "Invalid JSON") } }, "edit.linesToJsonArray" to { linesAsJsonArray() }, "edit.jsonArrayToLines" to { jsonArrayToLines() }, "edit.minifyJson" to { editOp { if (EditOps.minifyJson(it)) toast("Minified JSON") else say("edit.minifyJson", "Invalid JSON") } },
+        "edit.toCamel" to { transformCase("edit.toCamel", CaseConvert.Style.CAMEL) }, "edit.toPascal" to { transformCase("edit.toPascal", CaseConvert.Style.PASCAL) }, "edit.toSnake" to { transformCase("edit.toSnake", CaseConvert.Style.SNAKE) }, "edit.toKebab" to { transformCase("edit.toKebab", CaseConvert.Style.KEBAB) }, "edit.toConstant" to { transformCase("edit.toConstant", CaseConvert.Style.CONSTANT) }, "edit.toSentence" to { transformSentenceCase() }, "edit.dedupeWords" to { removeDuplicateWords() }, "edit.tableRowDelete" to { deleteTableRowAtCaret() }, "edit.tableColumnDelete" to { deleteTableColumnAtCaret() }, "edit.straightQuotes" to { straightenQuotes() }, "edit.stripInvisible" to { stripInvisibleChars() }, "edit.straightDashes" to { straightenDashes() }, "edit.reverseWords" to { reverseSelectedWords() }, "edit.trimSelectionEdges" to { trimSelectionEdges() }, "edit.numberLinesFrom" to { numberSelectedLinesFrom() }, "edit.base64Encode" to { editOp { if (!EditOps.base64Encode(it)) say("edit.base64Encode", "No selection or word to encode") } }, "edit.base64Decode" to { editOp { if (!EditOps.base64Decode(it)) say("edit.base64Decode", "Not valid Base64 text (UTF-8)") } }, "edit.urlEncode" to { editOp { if (!EditOps.urlEncode(it)) say("edit.urlEncode", "No selection or word to encode") } }, "edit.urlDecode" to { editOp { if (!EditOps.urlDecode(it)) say("edit.urlDecode", "Not valid URL percent-encoding (UTF-8)") } }, "edit.jsonEscape" to { editOp { if (!EditOps.jsonEscape(it)) say("edit.jsonEscape", "No selection or word to escape") } }, "edit.jsonUnescape" to { editOp { if (!EditOps.jsonUnescape(it)) say("edit.jsonUnescape", "Not valid JSON string escapes") } }, "edit.stripHtml" to { stripHtmlFromSelection() }, "edit.toggleTrailingComma" to { toggleTrailingCommas() }, "edit.wrapBrackets" to { wrapSelectionInBrackets() }, "edit.tableRowBelow" to { insertTableRowBelow() }, "edit.tableColumnRight" to { insertTableColumnRight() }, "edit.stripAnsi" to { editOp { val n = EditOps.stripAnsi(it); toast(if (n == 0) "No ANSI escape codes" else "Removed $n ANSI escape code(s)") } }, "edit.formatJson" to { editOp { if (EditOps.formatJson(it)) toast("Formatted JSON") else say("edit.formatJson", "Invalid JSON") } }, "edit.linesToJsonArray" to { linesAsJsonArray() }, "edit.jsonArrayToLines" to { jsonArrayToLines() }, "edit.minifyJson" to { editOp { if (EditOps.minifyJson(it)) toast("Minified JSON") else say("edit.minifyJson", "Invalid JSON") } },
         "edit.detectIndent" to { detectIndentation() },
         "edit.indentToSpaces" to { editOp { convertIndent(it, true) } },
         "edit.indentToTabs" to { editOp { convertIndent(it, false) } },
@@ -8299,6 +8300,36 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         }
         doc.dirty = true
         say("edit.numberLines", "Numbered " + plan.count + " line(s)")
+    }
+
+    /**
+     * Edit: Number the Selected Lines From... - the same numbering as `Number the Selected Lines`, with the number the
+     * FIRST item gets asked for instead of always being 1. That is what continuing a list after a break needs, and what
+     * numbering from 0 needs; the two commands share [LineNumbers.plan], so a marker that is already there is replaced
+     * rather than doubled and blank lines still consume no number. A non-number is refused before anything is edited,
+     * the edits are applied in reverse in one batch edit and one undo, and the count reported is the number of ITEMS.
+     */
+    private fun numberSelectedLinesFrom() {
+        val ed = editor ?: run { say("edit.numberLinesFrom", "No editor to change"); return }
+        val doc = docs.getOrNull(active) ?: run { say("edit.numberLinesFrom", "No file is open"); return }
+        val c = ed.cursor
+        val first = minOf(c.leftLine, c.rightLine)
+        val last = maxOf(c.leftLine, c.rightLine)
+        promptInput("start at (a whole number)") { answer ->
+            val start = answer.trim().toIntOrNull()
+            if (start == null) { say("edit.numberLinesFrom", "Not a number: " + answer.trim()); return@promptInput }
+            val plan = LineNumbers.plan(ed.text.toString(), first, last, start)
+            if (plan.edits.isEmpty()) { say("edit.numberLinesFrom", "No line here to number"); return@promptInput }
+            val t = ed.text
+            t.beginBatchEdit()
+            try {
+                for (e in plan.edits.asReversed()) t.replace(e.start, e.end, e.text)
+            } finally {
+                t.endBatchEdit()
+            }
+            doc.dirty = true
+            say("edit.numberLinesFrom", "Numbered " + plan.count + " line(s) from " + start)
+        }
     }
 
     /**
