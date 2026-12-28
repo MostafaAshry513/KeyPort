@@ -521,6 +521,28 @@ object MultiOps {
         Character.isLetterOrDigit(cp) || cp == '_'.code || isMark(cp)
 
     /** Next occurrence of [needle] after the last selection, wrapping, skipping ones already selected. */
+    /**
+     * The occurrence of [needle] BEFORE the first selection, wrapping to the LAST one when there is none - the backward
+     * half of [nextOccurrence], with the same "skip the one already selected" rule.
+     *
+     * `lastIndexOf` is asked from the selection's start, so a needle that begins exactly where the selection does is
+     * skipped rather than answered twice; the wrap is the last occurrence in the document, which is what a reader
+     * walking backwards expects when they reach the top.
+     */
+    fun prevOccurrence(text: String, sels: List<Sel>, needle: String): Sel? {
+        if (needle.isEmpty()) return null
+        val from = sels.minOf { it.start }
+        var i = text.lastIndexOf(needle, from - 1)
+        if (i < 0) i = text.lastIndexOf(needle)
+        var guard = 0
+        while (i >= 0 && guard++ < sels.size + 2) {
+            val c = i
+            if (sels.none { it.start == c && it.end == c + needle.length }) return Sel(c, c + needle.length)
+            i = text.lastIndexOf(needle, c - 1)
+        }
+        return null
+    }
+
     fun nextOccurrence(text: String, sels: List<Sel>, needle: String): Sel? {
         if (needle.isEmpty()) return null
         val from = sels.maxOf { it.end }

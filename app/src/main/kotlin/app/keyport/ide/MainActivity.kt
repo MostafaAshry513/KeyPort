@@ -858,6 +858,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Select Next Occurrence", "Ctrl+D") { (editor as? KpEditor)?.addNextOccurrence() },
         Cmd("Edit: Select All Occurrences", "") { selectAllOccurrences() },
         Cmd("Edit: Find the Next Occurrence of the Selection", "") { findNextOccurrence() },
+        Cmd("Edit: Find the Previous Occurrence of the Selection", "") { findPrevOccurrence() },
         Cmd("Edit: Select Line", "Ctrl+L") { editOp { EditOps.selectLine(it) } },
         Cmd("Edit: Select the Paragraph at the Caret", "") { selectParagraph() },
         Cmd("Edit: Select Whole Lines", "") { selectWholeLines() },
@@ -974,7 +975,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "find.replacePreview" to { replaceAllPreview() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
         "edit.selectAll" to { editor?.selectAll() }, "edit.insertFileName" to { insertFileInfo(false) }, "edit.insertFilePath" to { insertFileInfo(true) }, "edit.insertDate" to { insertStamp(false) }, "edit.insertDateTime" to { insertStamp(true) },
         "edit.selectNext" to { (editor as? KpEditor)?.addNextOccurrence() },
-        "edit.selectAllOccurrences" to { selectAllOccurrences() }, "edit.findNextSelection" to { findNextOccurrence() },
+        "edit.selectAllOccurrences" to { selectAllOccurrences() }, "edit.findNextSelection" to { findNextOccurrence() }, "edit.findPrevSelection" to { findPrevOccurrence() },
         "edit.expandSelection" to { (editor as? KpEditor)?.expandSelection() },
         "edit.shrinkSelection" to { (editor as? KpEditor)?.shrinkSelection() },
         "edit.addNextOccurrence" to { (editor as? KpEditor)?.addNextOccurrence() },
@@ -10146,6 +10147,26 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.setSelectionRegion(p.line, p.column, q.line, q.column)
         ed.ensureSelectionVisible()
         say("edit.findNextSelection", "Line " + (p.line + 1))
+    }
+
+    /**
+     * Edit: Find the Previous Occurrence of the Selection - the backward half of Find the Next Occurrence: the selection
+     * is the needle, [MultiOps.prevOccurrence] searches before it and wraps to the last occurrence at the top, and the
+     * hit is selected and scrolled into view with its line reported. Same refusals as the forward command.
+     */
+    private fun findPrevOccurrence() {
+        val ed = editor ?: run { say("edit.findPrevSelection", "No editor to search"); return }
+        val c = ed.cursor
+        if (!c.isSelected) { say("edit.findPrevSelection", "Select the text to find first"); return }
+        val needle = ed.text.substring(c.left, c.right)
+        if (needle.isEmpty() || needle.contains('\n')) { say("edit.findPrevSelection", "Select one word or phrase to find"); return }
+        val hit = MultiOps.prevOccurrence(ed.text.toString(), listOf(Sel(c.left, c.right)), needle)
+        if (hit == null) { say("edit.findPrevSelection", "No other occurrence"); return }
+        val p = ed.text.indexer.getCharPosition(hit.start)
+        val q = ed.text.indexer.getCharPosition(hit.end)
+        ed.setSelectionRegion(p.line, p.column, q.line, q.column)
+        ed.ensureSelectionVisible()
+        say("edit.findPrevSelection", "Line " + (p.line + 1))
     }
 
     private fun selectAllOccurrences() {

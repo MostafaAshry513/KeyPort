@@ -29,10 +29,28 @@ class FindNextSelectionTest {
         assertNull(MultiOps.nextOccurrence(doc, listOf(Sel(0, 5)), ""))
     }
 
+    @Test fun thePreviousOccurrenceBeforeTheSelectionIsFound() {
+        val hit = MultiOps.prevOccurrence(doc, listOf(Sel(23, 28)), "alpha")!!
+        assertEquals(11, hit.start)
+        assertEquals(16, hit.end)
+    }
+
+    @Test fun itWrapsToTheLastOccurrenceAtTheTop() {
+        val hit = MultiOps.prevOccurrence(doc, listOf(Sel(0, 5)), "alpha")!!
+        assertEquals("wrapped to the last one", 23, hit.start)
+    }
+
+    @Test fun aNeedleThatStartsWhereTheSelectionDoesIsSkipped() {
+        val hit = MultiOps.prevOccurrence(doc, listOf(Sel(11, 16)), "alpha")!!
+        assertEquals("the one under the selection is not its own previous", 0, hit.start)
+    }
+
     @Test fun thePaletteRowAndBindableIdExist() {
         val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
         assertTrue(act.contains("Cmd(\"Edit: Find the Next Occurrence of the Selection\", \"\") { findNextOccurrence() }"))
         assertTrue(act.contains("\"edit.findNextSelection\" to { findNextOccurrence() }"))
+        assertTrue(act.contains("Cmd(\"Edit: Find the Previous Occurrence of the Selection\", \"\") { findPrevOccurrence() }"))
+        assertTrue(act.contains("\"edit.findPrevSelection\" to { findPrevOccurrence() }"))
         val helper = Regex("private fun findNextOccurrence\\(\\) \\{([\\s\\S]{0,1200}?)\\n    }").find(act)?.groupValues?.get(1) ?: ""
         assertTrue(helper.contains("if (!c.isSelected) { say(\"edit.findNextSelection\", \"Select the text to find first\"); return }"))
         assertTrue(helper.contains("MultiOps.nextOccurrence(ed.text.toString(), listOf(Sel(c.left, c.right)), needle)"))
