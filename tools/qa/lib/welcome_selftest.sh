@@ -11,6 +11,10 @@ adb() { case "$*" in
   *exec-out*) cat "$FIXTURE" ;;
   *keycombination*) KEYCOUNT=$((KEYCOUNT+1)); [ -n "$GONE" ] && FIXTURE=$GONE; return 0 ;;
   *) return 0 ;; esac; }
+. ./welcome.sh
+# THE STUB GOES AFTER THE SOURCE, NOT BEFORE IT. welcome.sh loads lib/dump.inc.sh itself now, so a stub installed before
+# the source would be replaced by the real reader and every case below would be measuring it while claiming to measure the
+# guard. This is the same trap grant_stop_selftest.sh hit with resn, one library over.
 # THE READER IS STUBBED, NOT THE DEVICE. welcome_marker reads through dump_to() (lib/dump.inc.sh), so the fixture stands in
 # for that one call and keeps its own case list: what this proves is the guard's three answers - a marker, no marker, and
 # nothing was read - and not the reader's freshness check, which lib/dump_source_selftest.sh proves against a fake device.
@@ -21,7 +25,6 @@ dump_to() { # NAME : the library reader, stood in for at the one call the guard 
   cp "$FIXTURE" "$OUT/$f.xml" 2>/dev/null || : > "$OUT/$f.xml"
   return 0
 }
-. ./welcome.sh
 pass=0; fail=0
 ok() { if [ "$2" = "$3" ]; then pass=$((pass+1)); printf 'PASS %s\n' "$1"; else fail=$((fail+1)); printf 'FAIL %s (want %s, got %s)\n' "$1" "$3" "$2"; fi; }
 

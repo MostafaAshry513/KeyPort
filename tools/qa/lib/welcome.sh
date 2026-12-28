@@ -9,8 +9,14 @@
 # not assert a status line, an editor, or a focus state. A row that needs an editor asserts the editor itself; making
 # this guard a proxy for that would be claiming something it cannot see.
 #
-# Needs: OUT (the artifact directory) set by the caller, and dump_to (lib/dump.inc.sh). Writes its own dump file so it never overwrites a
+# Needs: OUT (the artifact directory) set by the caller. Writes its own dump file so it never overwrites a
 # caller's dump: a row's evidence must still say what it said when the row read it.
+# THE READER IS LOADED, NOT ASSUMED. The header said "needs dump_to (lib/dump.inc.sh)" and nothing enforced it: a row that
+# sourced this file without the library got `dump_to: command not found`, and the guard answered 2 for every screen it was
+# asked about - an abstention that looks like a device problem and is a missing source line. helper_defs_check now names
+# that shape, and the fix is to load what this file calls.
+. "$(dirname "${BASH_SOURCE[0]}")/dump.inc.sh"
+
 welcome_marker() { # [$1 = dump basename, default welcome] echoes the marker that matched; exit 0 when present
   local f=${1:-welcome}
   # A DUMP THAT WAS NEVER WRITTEN IS NOT "NO WELCOME TAB". Both used to return 1, so a failed cat arrived at every caller as

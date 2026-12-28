@@ -9,7 +9,7 @@
 # These two are idempotent: each reads the screen first and presses Ctrl+J only when the state is wrong, so a dropped chord
 # is recovered at the next check. Both record what they FOUND rather than what they assumed, in $OUT/panel.txt.
 #
-# Needs: OUT, dump and dump_to (lib/dump.inc.sh), pane_state (lib/term_verified.inc.sh), adb.
+# Needs: OUT, pane_state (lib/term_verified.inc.sh), adb. It loads the reader itself, below.
 #
 # CHORDS ARE NAMED, NEVER TYPED. A keycode written as a number is a key nobody can read, and keycode_check counts it
 # against a baseline keyed path:line:code - so a line that moves by seven makes the same chord read as a new finding and
@@ -59,6 +59,11 @@ panel_goto() { # label-substring [max-steps] : 0 when the app says a key acted o
   PANEL_GOTO_WHY="the panel's own log named no row matching '$target' in $max presses; the last line was: $line"
   return 1
 }
+# THE READER IS LOADED, NOT ASSUMED. dump() at line 132 and dump_to() in panel_state3 are both the library's, and this file
+# sourced neither - so a caller that did not source lib/dump.inc.sh first got "command not found" and panel_state3 answered
+# 2 for every screen. A dependency stated in a header is a dependency nothing enforces; this loads it.
+. "$(dirname "${BASH_SOURCE[0]}")/dump.inc.sh"
+
 panel_state3() { # name : 0 the panel is up, 1 it is not, 2 the screen could not be read
   # THREE ANSWERS, BECAUSE TWO MERGE A HOLE INTO A FACT. A dump that failed or was killed leaves no file, and a grep over a
   # missing file answers "no pane" - identical to a genuinely hidden panel. In the ensure_hidden direction that would return
