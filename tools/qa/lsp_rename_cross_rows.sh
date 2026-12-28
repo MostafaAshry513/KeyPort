@@ -533,7 +533,7 @@ OPENED=0; OPEN_WHY=""
 [ "$COLD" = 0 ] && for try in 1 2 3; do
   openfile 'app\.py' kpproj && { OPENED=1; break; }
   OPEN_WHY=${OPENFILE_WHY:-"the open of app.py returned non-zero and gave no reason"}
-  for k in 1 2 3; do tapt "anrw$try$k" '^Wait$' || break; sleep 3; done
+  dismiss_anr "anrw$try" 3   # the library's own loop: dump, tap only when the dialog is there, three tries
 done
 if [ "$COLD" = 1 ] || [ "$OPENED" = 0 ]; then
   WHY="app.py was not opened through the library every other leg opens with, so no file could be renamed: ${OPEN_WHY:-the app never reached the editor} (MANAGE_EXTERNAL_STORAGE read back as ${AFG:-unreadable}, 1 = granted)"

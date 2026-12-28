@@ -40,7 +40,12 @@
 # control_tap and Back fallbacks kept; the eight one-liners are calls to it now. A prompt that stays up reads as a failure
 # instead of as a row that judged the prompt.
 #
-# THREE NUMBERS, READ TOGETHER: ceiling 101 . classified 0 . to convert 101. The one site this file used to classify -
+# THE SEVENTH DROP: 101 - 3 = 98. The three lsp_* scripts carried `for k in 1 2 3; do tapt "anrw$try$k" '^Wait$' || break;
+# sleep 3; done` - a hand-written copy of dismiss_anr, which does the same three tries but dumps first and taps only when the
+# dialog is on screen, and returns 2 when the screen could not be read instead of breaking on a pattern that missed. They
+# call it now: dismiss_anr "anrw$try" 3, which is their own sleep and their own dump name.
+#
+# THREE NUMBERS, READ TOGETHER: ceiling 98 . classified 0 . to convert 98. The one site this file used to classify -
 # r12_rows.sh:91, a dismissal inside a boot wait that could not hand its dump name to dismiss_anr - is converted rather
 # than excused: the wait now calls dismiss_anr, which reads the dialog back and ledgers it, so the press is no longer
 # blind and the ceiling falls with it. 231 - 1 = 230, named here because the ratchet may only fall in the commit that
@@ -59,5 +64,5 @@
 # A site whose pattern names neither is counted as in-app, which is the conservative side - nothing is excused by the split.
 #
 # Measured with: python3 tools/qa/tapt_effect_check.py --ratchet tools/qa/tapt_effect_ceiling.txt
-ceiling=101
+ceiling=98
 measurement=2 (population: every *_rows.sh under tools/qa, 86 scripts; predicate: a tapt call in command position - start of line including indented, ; & | ( {, after then/do/else/||/&& - that is not a tapt_effect or dismiss_anr call; comments excluded. measurement 1 was 244 under a rule that missed indented calls; the same rule measured 295 on the tree before this commit)

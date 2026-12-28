@@ -377,7 +377,7 @@ OPENED=0; OPEN_WHY=""
   OPEN_WHY=${OPENFILE_WHY:-"the open of td.py returned non-zero and gave no reason"}
   # THE PICKER CAN RAISE THE APP'S OWN ANR DIALOG, and a dialog is not a picker: dismiss it and let the retry run the
   # library's sequence from the top rather than pressing on inside a screen that is not the picker.
-  for k in 1 2 3; do tapt "anrw$try$k" '^Wait$' || break; sleep 3; done
+  dismiss_anr "anrw$try" 3   # the library's own loop: dump, tap only when the dialog is there, three tries
 done
 if [ "$COLD" = 1 ] || [ "$OPENED" = 0 ]; then
   WHY="td.py was not opened through the library every other row opens with, so nothing below was measured: ${OPEN_WHY:-the app never reached the editor} (MANAGE_EXTERNAL_STORAGE read back as ${AFG:-unreadable}, 1 = granted)"
