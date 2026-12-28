@@ -25,6 +25,11 @@ run_guard() { # GRANT_OK
     GRANT_OK=$1; PICK_WHY="the picker still holds the screen after USE THIS FOLDER"; WELCOME_UP=1; FOLDER=kp_saf_split
     OUT=$(mktemp -d); LCPID=""
     resn() { echo "$1"; }
+    # THE STOP IS STUBBED HERE AND DRIVEN FOR REAL ELSEWHERE. The guard names the eight rows and stops, so this test
+    # wants the names; the library that writes them, counts the ledger and answers 2 is driven by grant_stop_selftest.sh,
+    # which needs no device. Without this stub the call was "command not found" and the case read as the guard emitting
+    # nothing - a red about the fixture wearing the shape of a red about the leg.
+    grant_stop() { shift 2 2>/dev/null || shift $#; printf "%s\n" "$@"; }
     kill() { :; }
     cat() { :; }
     '"$guard"'
