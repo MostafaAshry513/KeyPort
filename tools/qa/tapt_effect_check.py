@@ -75,10 +75,22 @@ def scan_window(files, window):
         for n, line in enumerate(lines, 1):
             if line.lstrip().startswith('#'):
                 continue
-            for m in CALL.finditer(line):
+            masked = mask(line)
+            for m in CALL.finditer(masked):
                 if reads_within(lines, n, m.end(), window) is None:
                     out.append((os.path.basename(f), n))
     return out
+
+
+# A CALL INSIDE A QUOTED STRING IS NOT A CALL. r11a_newfile_rows.sh writes a row's evidence as a message that contains
+# "; tapt found and tapped a node", and this reader counted it as a press - two sites in the population that are prose. The
+# masking is on double quotes only: the tap patterns in this tree are single-quoted, so a `tapt wr-b0 "Don't show this
+# again"` keeps its call word and loses only the pattern text.
+DQ = re.compile(r'"(?:[^"\\]|\\.)*"')
+
+
+def mask(line):
+    return DQ.sub('""', line)
 
 
 def scan(files):
@@ -91,7 +103,7 @@ def scan(files):
         for n, line in enumerate(lines, 1):
             if line.lstrip().startswith('#'):
                 continue
-            for _ in CALL.finditer(line):
+            for _ in CALL.finditer(mask(line)):
                 out.append((os.path.basename(f), n))
     return out
 
@@ -151,8 +163,8 @@ def split(root=HERE):
         for n, line in enumerate(lines, 1):
             if line.lstrip().startswith('#') or not CALL.search(line):
                 continue
-            ends = [x.start() for x in CALL.finditer(line)]
-            for m in CALL.finditer(line):
+            ends = [x.start() for x in CALL.finditer(mask(line))]
+            for m in CALL.finditer(mask(line)):
                 nxt = next((e for e in ends if e > m.end()), len(line))
                 pat = _pattern_of(line[:nxt], m.end())
                 which = 'in-app'

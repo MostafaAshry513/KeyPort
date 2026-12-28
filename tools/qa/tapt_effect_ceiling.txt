@@ -54,7 +54,14 @@
 # drawer up and the scroll that follows moved the drawer, not the folder. picker_pick_root reads the picker before and after
 # and requires it to have changed; the six sites call it.
 #
-# THREE NUMBERS, READ TOGETHER: ceiling 86 . classified 0 . to convert 86. The one site this file used to classify -
+# A CORRECTION, NOT A CONVERSION: 86 - 2 = 84. Two of the 86 were never presses. r11a_newfile_rows.sh and
+# r11a_partial_rows.sh write a row's evidence as a message containing "; tapt found and tapped a node", and this reader
+# counted the word inside the string as a call - the same shape as the `screen` and `row` nouns helper_defs_check read as
+# helpers. Double-quoted spans are masked before the call is matched; the tap patterns in this tree are single-quoted, so a
+# `tapt wr-b0 "Don't show this again"` keeps its call and loses only the pattern text. The ceiling falls with the population
+# because the population was wrong, and that is said here rather than in a commit message alone.
+#
+# THREE NUMBERS, READ TOGETHER: ceiling 84 . classified 0 . to convert 84. The one site this file used to classify -
 # r12_rows.sh:91, a dismissal inside a boot wait that could not hand its dump name to dismiss_anr - is converted rather
 # than excused: the wait now calls dismiss_anr, which reads the dialog back and ledgers it, so the press is no longer
 # blind and the ceiling falls with it. 231 - 1 = 230, named here because the ratchet may only fall in the commit that
@@ -73,5 +80,5 @@
 # A site whose pattern names neither is counted as in-app, which is the conservative side - nothing is excused by the split.
 #
 # Measured with: python3 tools/qa/tapt_effect_check.py --ratchet tools/qa/tapt_effect_ceiling.txt
-ceiling=86
+ceiling=84
 measurement=2 (population: every *_rows.sh under tools/qa, 86 scripts; predicate: a tapt call in command position - start of line including indented, ; & | ( {, after then/do/else/||/&& - that is not a tapt_effect or dismiss_anr call; comments excluded. measurement 1 was 244 under a rule that missed indented calls; the same rule measured 295 on the tree before this commit)
