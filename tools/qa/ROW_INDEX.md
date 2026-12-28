@@ -2163,25 +2163,25 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TXT4 | term_text_selftest.sh | 121 | asserting | - | - | F06 |
 | TXT5 | term_text_rows.sh | 334 | manual | - | - | F06 |
 | TXT5 | term_text_rows.sh | 335 | asserting | - | - | F06 |
-| UX1-BINARY | ux1_rows.sh | 265 | manual | - | - | UX1 |
-| UX1-LINK | ux1_rows.sh | 268 | manual | - | - | UX1 |
-| UX1-MENU | ux1_rows.sh | 160 | manual | - | - | UX1 |
-| UX1-MENU | ux1_rows.sh | 162 | manual | - | UX1_W | UX1 |
-| UX1-MENU | ux1_rows.sh | 164 | asserting | - | UX1_N | UX1 |
-| UX1-MENU | ux1_rows.sh | 166 | manual | - | UX1_N (proximity) | UX1 |
-| UX1-MENU-BAR | ux1_rows.sh | 122 | asserting | - | MG | UX1 |
-| UX1-SETTINGS | ux1_rows.sh | 171 | manual | - | UX1_N (proximity) | UX1 |
-| UX1-WELCOME | ux1_rows.sh | 238 | manual | - | W0 (proximity) | UX1 |
-| UX1-WELCOME | ux1_rows.sh | 240 | asserting | - | W0 | UX1 |
-| UX1-WELCOME-TREE | ux1_rows.sh | 196 | asserting | - | - | UX1 |
-| UX1-WELCOME-TREE | ux1_rows.sh | 198 | manual | - | - | UX1 |
-| UX1-WELCOME-TREE-CTL | ux1_rows.sh | 199 | manual | - | - | UX1 |
-| UX1-WELCOME-TREE-CTL | ux1_rows.sh | 208 | control | - | - | UX1 |
-| UX1-WELCOME-TREE-CTL | ux1_rows.sh | 210 | manual | - | - | UX1 |
-| UX1-WELCOME-UNTITLED | ux1_rows.sh | 249 | manual | - | - | UX1 |
-| UX1-WELCOME-UNTITLED | ux1_rows.sh | 251 | asserting | - | - | UX1 |
-| UX1-WELCOME-UNTITLED | ux1_rows.sh | 253 | manual | - | - | UX1 |
-| UX1-WELCOME2 | ux1_rows.sh | 258 | manual | - | - | UX1 |
+| UX1-BINARY | ux1_rows.sh | 270 | manual | - | - | UX1 |
+| UX1-LINK | ux1_rows.sh | 273 | manual | - | - | UX1 |
+| UX1-MENU | ux1_rows.sh | 161 | manual | - | - | UX1 |
+| UX1-MENU | ux1_rows.sh | 163 | manual | - | UX1_W | UX1 |
+| UX1-MENU | ux1_rows.sh | 165 | asserting | - | UX1_N | UX1 |
+| UX1-MENU | ux1_rows.sh | 167 | manual | - | UX1_N (proximity) | UX1 |
+| UX1-MENU-BAR | ux1_rows.sh | 123 | asserting | - | MG | UX1 |
+| UX1-SETTINGS | ux1_rows.sh | 176 | manual | - | UX1_N (proximity) | UX1 |
+| UX1-WELCOME | ux1_rows.sh | 243 | manual | - | W0 (proximity) | UX1 |
+| UX1-WELCOME | ux1_rows.sh | 245 | asserting | - | W0 | UX1 |
+| UX1-WELCOME-TREE | ux1_rows.sh | 201 | asserting | - | - | UX1 |
+| UX1-WELCOME-TREE | ux1_rows.sh | 203 | manual | - | - | UX1 |
+| UX1-WELCOME-TREE-CTL | ux1_rows.sh | 204 | manual | - | - | UX1 |
+| UX1-WELCOME-TREE-CTL | ux1_rows.sh | 213 | control | - | - | UX1 |
+| UX1-WELCOME-TREE-CTL | ux1_rows.sh | 215 | manual | - | - | UX1 |
+| UX1-WELCOME-UNTITLED | ux1_rows.sh | 254 | manual | - | - | UX1 |
+| UX1-WELCOME-UNTITLED | ux1_rows.sh | 256 | asserting | - | - | UX1 |
+| UX1-WELCOME-UNTITLED | ux1_rows.sh | 258 | manual | - | - | UX1 |
+| UX1-WELCOME2 | ux1_rows.sh | 263 | manual | - | - | UX1 |
 | UX2-CHROME | ux2_rows.sh | 210 | asserting | - | - | UX2 |
 | UX2-CLIPARROW | ux2_rows.sh | 262 | manual | - | - | UX2 |
 | UX2-EXITS | ux2_rows.sh | 159 | asserting | - | - | UX2 |

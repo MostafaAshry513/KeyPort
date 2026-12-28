@@ -3,6 +3,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # KeyPort code-folding QA rows SPLIT rows SP1-SP5 (adb on an emulator). Usage: run_f01_f22.sh app-debug.apk outdir
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
+. "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
 . "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
@@ -166,9 +167,13 @@ else
   resn UX1-MENU "every menu group in landscape/portrait fits above the nav bar" "no menu-box line in this window - the build does not carry the dropdown bounds line, so this row cannot judge the dropdown position (bar half is UX1-MENU-BAR)"
 fi
 # UX-SETTINGS: theme chip applies live and the editor stays visible
-land; palcmd "Settings: Open Settings"; sleep 2; shot ux1-settings-before; tapt qt 'quietlight'; sleep 2; shot ux1-settings-quietlight
-tapt dk 'darcula'; sleep 2; shot ux1-settings-darcula; adb shell input keyevent 111; sleep 0.6; port
-resm UX1-SETTINGS "landscape: tapping quietlight re-colors the editor behind the panel at once (ux1-settings-*.png)" 1 "see ux1-settings-*.png"
+# THE TAPS ARE READ, NOT ASSUMED. This row asks a person to look at three screenshots and say the editor recoloured; if a
+# tap landed on nothing, the person sees an unchanged editor and has no way to tell "the product ignored the chip" from
+# "the press never happened". tapt_effect dumps before and after each tap and compares, so the machine reading is in the
+# evidence: 0 the screen changed, 1 it did not, 2 it could not be read.
+land; palcmd "Settings: Open Settings"; sleep 2; shot ux1-settings-before; tapt_effect qt 'quietlight'; QTR=$?; sleep 2; shot ux1-settings-quietlight
+tapt_effect dk 'darcula'; DKR=$?; sleep 2; shot ux1-settings-darcula; adb shell input keyevent 111; sleep 0.6; port
+resm UX1-SETTINGS "landscape: tapping quietlight re-colors the editor behind the panel at once (ux1-settings-*.png)" 1 "see ux1-settings-*.png; screen changed by the quietlight tap: rc $QTR, by the darcula tap: rc $DKR (0 changed, 1 did not, 2 unreadable)"
 # ---------- UX1-WELCOME-TREE ----------
 # THE CHORD THE WELCOME PAGE ADVERTISES, ON THE SCREEN IT ADVERTISES IT FROM. MainActivity.kt:3941 states the rule -
 # "Ctrl+B File tree" is printed on the Welcome page itself, so the chord has to work while that page is up - and
