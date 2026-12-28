@@ -59,6 +59,15 @@ class MdEmphasisTest {
         assertNull(MdEmphasis.toggle("x", 0, 1, ""))
     }
 
+    @Test fun strikethroughWrapsAndUnwrapsWithTildes() {
+        val wrapped = MdEmphasis.toggle("old", 0, 3, "~~")!!
+        assertEquals("~~old~~", wrapped.replacement)
+        assertEquals(2, wrapped.selStart)
+        assertEquals(5, wrapped.selEnd)
+        val unwrapped = MdEmphasis.toggle("~~old~~", 0, 7, "~~")!!
+        assertEquals("old", unwrapped.replacement)
+    }
+
     @Test fun inlineCodeWrapsAndUnwrapsWithBackticks() {
         val wrapped = MdEmphasis.toggle("x = 1", 0, 5, "`")!!
         assertEquals("`x = 1`", wrapped.replacement)
@@ -76,6 +85,8 @@ class MdEmphasisTest {
         assertTrue(act.contains("\"markdown.bold\" to { toggleMarkdownEmphasis(\"**\", \"markdown.bold\", \"bold\") }"))
         assertTrue(act.contains("\"markdown.italic\" to { toggleMarkdownEmphasis(\"_\", \"markdown.italic\", \"italic\") }"))
         assertTrue(act.contains("\"markdown.inlineCode\" to { toggleMarkdownEmphasis(\"`\", \"markdown.inlineCode\", \"inline code\") }"))
+        assertTrue(act.contains("Cmd(\"Markdown: Toggle Strikethrough\", \"\") { toggleMarkdownEmphasis(\"~~\", \"markdown.strikethrough\", \"strikethrough\") }"))
+        assertTrue(act.contains("\"markdown.strikethrough\" to { toggleMarkdownEmphasis(\"~~\", \"markdown.strikethrough\", \"strikethrough\") }"))
         val helper = Regex("private fun toggleMarkdownEmphasis\\(marker: String, id: String, label: String\\) \\{([\\s\\S]{0,1300}?)\\n    }").find(act)?.groupValues?.get(1) ?: ""
         assertTrue(helper.contains("MdEmphasis.toggle(ed.text.toString(), c.left, c.right, marker)"))
         assertTrue(helper.contains("t.replace(e.replaceStart, e.replaceEnd, e.replacement)"))
