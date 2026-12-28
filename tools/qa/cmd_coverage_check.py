@@ -53,7 +53,12 @@ def main(argv):
     text = row_text()
     covered = {n for n in names if n in text}
     missing = sorted(names - covered)
-    print('command coverage: %d command(s) in MainActivity.kt, %d named by a row, %d with no row'
+    # THE LIMIT TRAVELS WITH THE NUMBER, ON THE SAME LINE. 106 with its bound written beside it is a different claim from
+    # 106 alone: the first says which population this reader can see, the second reads as "106 unmeasured features" - the
+    # same mistake as reading a zero from a failed read, one step out. A ceiling only stops the number from growing; it does
+    # not stop a reader from misreading it, and this line is the only place every reader of a red will look.
+    print('command coverage: %d command(s) in MainActivity.kt, %d named by a row, %d with no row '
+          '(the reader does not walk the keymap: a command a row exercises by chord counts as unnamed)'
           % (len(names), len(covered), len(missing)))
     for m in missing:
         print('  NO ROW  %-46s no tools/qa script carries this command name' % m)
