@@ -78,7 +78,7 @@ tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $x
 palcmd() { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
 hasc()   { texts "$2" | grep -cF -- "$1"; }        # text nodes containing a literal string
 hasex()  { texts "$2" | grep -cxF -- "$1"; }       # text nodes exactly equal to a literal string
-park()   { $ADB shell input keycombination $CTRL 123; sleep 0.8; key enter; sleep 0.8; }
+park()   { $ADB shell input keycombination $CTRL $(keycode_of end); sleep 0.8; key enter; sleep 0.8; }
 
 # tab_is TAG NAME MARK [SECONDS] [FO0] [switch]: the file this row is about to measure is the file on screen. Prints a
 # sentence and returns 1 when it is not, and writes the signal that answered - and how many dumps it took - to
@@ -334,8 +334,8 @@ res SYMBOL-CTRL "a name the project does not define commits no row and opens no 
 # a build whose tag is a constant pastes a tag this tab does not carry. The fixture is Python on purpose - the claim is
 # that the tag comes from the TAB, and a Python tab is what proves the tag is not a constant.
 tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 4; park
-$ADB shell input keycombination $CTRL 122; sleep 1                 # Ctrl+Home: the caret to the first line
-$ADB shell input keycombination $SHIFT 123; sleep 1                # Shift+End: that whole line, selected
+$ADB shell input keycombination $CTRL $(keycode_of home); sleep 1                 # Ctrl+Home: the caret to the first line
+$ADB shell input keycombination $SHIFT $(keycode_of end); sleep 1                # Shift+End: that whole line, selected
 SEL0=$(status cf0)
 palcmd "Edit: Copy the Selection as a Code Block"; sleep 2
 FTO=$(texts cf-toast); FTO1=$(printf '%s' "$FTO" | tr '\n' '|')
@@ -363,7 +363,7 @@ else
 fi
 # COPY-FENCE-CTL: with nothing selected the same command refuses instead of copying an empty fence, and the clipboard
 # keeps what it held - the control is the fence the row above put there, so it must still be there after the refusal.
-$ADB shell input keycombination $CTRL 122; sleep 1                 # Ctrl+Home collapses the selection
+$ADB shell input keycombination $CTRL $(keycode_of home); sleep 1                 # Ctrl+Home collapses the selection
 palcmd "Edit: Copy the Selection as a Code Block"; sleep 2
 CTO=$(texts cf-ctl-toast); CTO1=$(printf '%s' "$CTO" | tr '\n' '|')
 CREF=$(printf '%s\n' "$CTO" | grep -c 'Select the code to copy first')
@@ -410,7 +410,7 @@ fi
 # on. Stepping past the last symbol must say so and NOT wrap, so the row reads the status line after a step that the
 # toast refused: it may not have moved.
 tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 3; park
-$ADB shell input keycombination $CTRL 122; sleep 1                 # Ctrl+Home: line 1, above every symbol
+$ADB shell input keycombination $CTRL $(keycode_of home); sleep 1                 # Ctrl+Home: line 1, above every symbol
 N0=$(status sn0)
 palcmd "Go: Next Symbol"; sleep 2
 N1=$(status sn1); NTO=$(texts sn-toast); NTO1=$(printf '%s' "$NTO" | tr '\n' '|')

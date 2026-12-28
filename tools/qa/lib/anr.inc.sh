@@ -66,6 +66,13 @@ PYX
 }
 
 ANR_APP_PKG=${ANR_APP_PKG:-app.keyport.ide}
+# THE LIB GUARANTEES THE NAME ITS OWN PATTERN READS, BECAUSE AN EMPTY ONE MATCHES EVERY APP'S ANR LINE. The pattern's whole
+# claim is that the line is about THIS package - the header above says the emitting tag was added for exactly that reason -
+# and `PKG` is a name the CALLER provides: twenty-odd rows set it from lib/doc_open.inc.sh, and a script that sources this
+# file without that one had an empty string in it. `ANR in ` matches the first ANR line in the buffer, from any process,
+# which is the defect the tag requirement was added to stop. So the file that depends on the name defines it, defaulted to
+# the app's own package, and a caller that sets it still wins.
+PKG=${PKG:-$ANR_APP_PKG}
 
 _anr_dialog_pkg() { # -> the package in an "Application Not Responding: <pkg>" window title, empty when it is not there
   local AD=${ADB:-adb}
@@ -204,6 +211,11 @@ anr_suppress() { # <out-dir> [tag]
 # row_window_selftest.sh extracts BOTH this function and crashed() and sources them together, because a reader extracted
 # without the function it calls ran with an empty pattern - which matches every line and reports an ANR on any log at all.
 anr_frame_re() { # the extended regex for THIS app's own ANR line: the framework's tag, then the package, then a boundary
+  # THE PACKAGE FALLS BACK TO THE APP'S OWN, BECAUSE AN EMPTY ONE MATCHES EVERY APP'S ANR LINE. The pattern's whole claim is
+  # that the line is about THIS package - the header above says the tag was added for exactly that reason - and `${PKG}` is
+  # a name the caller provides: twenty-odd rows set it from lib/doc_open.inc.sh, and a script that sources this file without
+  # that one read an empty string here. `ANR in ` matches the first ANR line in the buffer, from any process, which is the
+  # defect the emitting-tag requirement was added to stop. The fallback is the constant this file already carries.
   local esc=${PKG//./\\.}
   printf '(ActivityManager|ActivityTaskManager)[^:]*: ANR in %s([ (:]|$)' "$esc"
 }

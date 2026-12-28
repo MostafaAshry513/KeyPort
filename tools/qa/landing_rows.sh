@@ -79,7 +79,7 @@ palcmd() { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
 line()   { txt "$1"; key enter; }                     # type and submit, for the rows that type their own fixture
 hasc()   { texts "$2" | grep -cF -- "$1"; }        # text nodes containing a literal string
 hasex()  { texts "$2" | grep -cxF -- "$1"; }       # text nodes exactly equal to a literal string
-park()   { $ADB shell input keycombination $CTRL 123; sleep 0.8; key enter; sleep 0.8; }
+park()   { $ADB shell input keycombination $CTRL $(keycode_of end); sleep 0.8; key enter; sleep 0.8; }
 
 # tab_is TAG NAME MARK [SECONDS] [FO0] [switch]: the file this row is about to measure is the file on screen. Prints a
 # sentence and returns 1 when it is not, and writes the signal that answered - and how many dumps it took - to
@@ -313,7 +313,7 @@ fi
 # clipboard: the caret is put three characters into the first line of sym_a.py, the command runs, and the copy has to
 # carry the WHOLE line - 'class Alpha:' - not the fragment after the caret.
 tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 3; park
-$ADB shell input keycombination $CTRL 122; sleep 1                 # Ctrl+Home: line 1, column 0
+$ADB shell input keycombination $CTRL $(keycode_of home); sleep 1                 # Ctrl+Home: line 1, column 0
 key dpad_right; key dpad_right; key dpad_right; sleep 1            # three characters in
 S0=$(status wl0)
 palcmd "Edit: Select Whole Lines"; sleep 2
@@ -336,8 +336,8 @@ fi
 # THE FIXTURE IS ON DISK, NOT TYPED. `input text` rewrites spaces to %s and drops apostrophes, so a typed array is a
 # reading of the typer as much as of the command; json_src.txt line 1 carries the array of strings.
 ctrl p; sleep 2; txt "json_src.txt"; sleep 2; key enter; sleep 4; park
-$ADB shell input keycombination $CTRL 122; sleep 1                  # Ctrl+Home: line 1
-$ADB shell input keycombination $SHIFT 123; sleep 1                 # Shift+End: the array of strings
+$ADB shell input keycombination $CTRL $(keycode_of home); sleep 1                  # Ctrl+Home: line 1
+$ADB shell input keycombination $SHIFT $(keycode_of end); sleep 1                 # Shift+End: the array of strings
 palcmd "Edit: Unwrap a JSON Array into Lines"; sleep 2
 JTO=$(texts jtoast); JTO1=$(printf '%s' "$JTO" | tr '\n' '|')
 texts junwrap >/dev/null 2>&1
@@ -359,9 +359,9 @@ fi
 # JSON-UNWRAP-CTL: an array of NUMBERS is refused rather than half-converted, and the text is left alone. The command is
 # strict on purpose: it is the other direction of Wrap the Selected Lines, which only ever writes strings.
 ctrl p; sleep 2; txt "json_src.txt"; sleep 2; key enter; sleep 4; park
-$ADB shell input keycombination $CTRL 122; sleep 1                  # Ctrl+Home: line 1
+$ADB shell input keycombination $CTRL $(keycode_of home); sleep 1                  # Ctrl+Home: line 1
 key dpad_down; sleep 1                                              # line 2: the array of numbers
-$ADB shell input keycombination $SHIFT 123; sleep 1
+$ADB shell input keycombination $SHIFT $(keycode_of end); sleep 1
 palcmd "Edit: Unwrap a JSON Array into Lines"; sleep 2
 JCT=$(texts jctoast); JCT1=$(printf '%s' "$JCT" | tr '\n' '|')
 JCREF=$(printf '%s\n' "$JCT" | grep -c 'Not a JSON array of strings')

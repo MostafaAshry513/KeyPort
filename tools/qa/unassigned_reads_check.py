@@ -94,9 +94,17 @@ def closure(path):
             # The tree sources in four shapes - "$(dirname "$0")/lib/x", "$(cd ... && pwd)/lib/x",
             # "$(dirname "${BASH_SOURCE[0]}")/lib/x" and "$HERE/lib/x" - and also sources plain .sh files that are
             # not libs. The basename is what they all end in, so that is what is resolved.
-            base = line.split('#', 1)[0].rsplit('/', 1)[-1].strip().strip('"\'')
-            if not base.endswith('.sh'):
+            #
+            # THE NAME IS THE FIRST *.sh TOKEN, NOT WHATEVER FOLLOWS THE LAST SLASH. A source line may pass arguments -
+            # `R12_HELPERS_ONLY=1 source ".../r12_rows.sh" "$APK" "$ROOT/setup"` - and taking the rest of the line turned
+            # the path plus its two arguments into a name that does not end in .sh, so the source was skipped and every
+            # name r12_rows.sh assigns read as unassigned in a script that does source it. A reader that cannot follow a
+            # source reports its own blindness as the file's defect.
+            rest = line.split('#', 1)[0]
+            m2 = re.search(r'([A-Za-z0-9_.-]+\.sh)\b', rest)
+            if not m2:
                 continue
+            base = m2.group(1)
             for cand in (os.path.join(os.path.dirname(p), base),
                          os.path.join(os.path.dirname(p), 'lib', base)):
                 if os.path.exists(cand):
