@@ -4159,7 +4159,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun focusTree() {
         sidebar = true; sidePanel = SidePanel.EXPLORER   // the tree lives in the Explorer panel: another open panel would hide it while keys still reach it
         if (workspace == null && !(showRemoteTree && remoteTree != null)) launchFolderPicker(null)
-        else { clearWelcomeForTree(); goFocus(Focus.TREE) }
+        else {
+            // THE TREE WAS A SNAPSHOT TAKEN WHEN THE PROJECT OPENED, so a file that arrived afterwards - a build's output, a
+            // rename from a terminal, a file pushed by a script - stayed invisible until the folder was reopened (main's
+            // code-only backlog, item 7). Asking for the tree is the moment a person expects to see what is there now, so the
+            // root is listed again here; loadRoot() publishes on its own thread, so the focus below is not held by the read.
+            workspace?.loadRoot()
+            clearWelcomeForTree(); goFocus(Focus.TREE)
+        }
     }
 
     /** Ask for a folder path and open the picker inside it, so the only control left to reach is USE THIS FOLDER. */
