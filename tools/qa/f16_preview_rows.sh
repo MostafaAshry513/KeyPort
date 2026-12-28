@@ -99,7 +99,8 @@ alive() { adb shell pidof $PKG >/dev/null; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_window.inc.sh"  # crashed(): the log window this row owns
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), res(), resm()
 . "$(cd "$(dirname "$0")" && pwd)/lib/rows.inc.sh"        # resn(): NO-SIGNAL with its cause named, for a row that measured nothing
-. "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"       # fresh(): the cold start, bounded by time and able to fail
+. "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/tap_verified.inc.sh"   # tapt(): a tap that says whether the screen changed       # fresh(): the cold start, bounded by time and able to fail
 . "$(cd "$(dirname "$0")" && pwd)/lib/anr.inc.sh"         # crashed(): row_cells calls it on every cell and nothing else defines it
 . "$(cd "$(dirname "$0")" && pwd)/lib/storage.inc.sh"     # the all-files grant the picker needs
 . "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"  # text_attrs_tap(): the node readers
@@ -113,7 +114,6 @@ status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 status_node() { texts "$1" | grep -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 editor_lang() { status_node "$1" | sed -E 's/[[:space:]]*Ln [0-9]+, Col.*$//'; }
 tap_text() { local xy; xy=$(text_attrs_tap "$OUT/$1.xml" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
-tapt() { dump "$1" >/dev/null 2>&1; tap_text "$1" "$2"; }
 # THE RIGHT EDGE OF A NODE, by its exact text. A presence grep cannot see a column that is drawn past the right edge of
 # the screen, and that is exactly the failure this reader exists for: prints the right edge in pixels, or "none".
 right_edge() { # xml word
@@ -213,10 +213,16 @@ open_md() { # $1 = file name as a regex, $2 = text that must appear in the edito
     tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
     for k in 1 2 3; do
       dump tree >/dev/null 2>&1
-      if grep -q "text=\"$1\"" "$OUT/tree.xml"; then tapt tree "^$1\$"; else tapt tree '^kpproj$'; fi
+      local taprc=0
+      if grep -q "text=\"$1\"" "$OUT/tree.xml"; then tapt tree "^$1\$" || taprc=$?; else tapt tree '^kpproj$' || taprc=$?; fi
+      # A TAP THAT DID NOT CHANGE THE SCREEN IS THE TOOL'S FACT, NOT THE PRODUCT'S. tapt returns 1 for it and 2 when it could
+      # not tap at all (lib/tap_verified.inc.sh); both are carried out of here so the row can say what happened instead of
+      # "did not open as a markdown buffer" (28 Dec 2026, 15 rows that night).
+      if [ "$taprc" = 1 ]; then OPEN_MD_WHY="$TAPT_UNCHANGED_WHY"; return 1; fi
+      if [ "$taprc" = 2 ]; then OPEN_MD_WHY="$TAPT_WHY"; return 1; fi
       for j in 1 2 3 4 5 6; do
-        texts ed >/dev/null 2>&1
-        grep -q "text=\"[^\"]*$2" "$OUT/ed.xml" && return 0
+        texts ed-open-$try-$k >/dev/null 2>&1
+        grep -q "text=\"[^\"]*$2" "$OUT/ed-open-$try-$k.xml" && return 0
         sleep 1
       done
     done
@@ -351,7 +357,7 @@ C16=0; open_md 'f16c\.md' 'Setext Title' && C16=1
 LANG_C16=$(editor_lang ed)
 if [ "$C16" != 1 ] || [ "$LANG_C16" != "Markdown" ]; then
   for id in F16-PREVIEW-SETEXT F16-PREVIEW-RULE F16-PREVIEW-FENCE F16-PREVIEW-QUOTE F16-PREVIEW-ORDERED F16-PREVIEW-REFLINK F16-PREVIEW-AUTOLINK F16-PREVIEW-INLINE F16-PREVIEW-HARDBREAK F16-PREVIEW-RAWHTML; do
-    resn $id "the constructs fixture is on screen and its pane drew it" "f16c.md did not open as a markdown buffer (opened=$C16, status line '$LANG_C16'), so no pane was measured. Not a product finding - see F16-PREVIEW-FIXTURE and F16-PREVIEW-FILE"
+    resn $id "the constructs fixture is on screen and its pane drew it" "${OPEN_MD_WHY:+$OPEN_MD_WHY; }f16c.md did not open as a markdown buffer (opened=$C16, status line '$LANG_C16'), so no pane was measured. Not a product finding - see F16-PREVIEW-FIXTURE and F16-PREVIEW-FILE"
   done
 else
   cshift v; sleep 4; shot f16c-preview; texts f16c-preview >/dev/null
@@ -414,7 +420,7 @@ fi
 LONG=0; open_md 'f16long\.md' 'section 1' && LONG=1
 LANG_LONG=$(editor_lang ed)
 if [ "$LONG" != 1 ] || [ "$LANG_LONG" != "Markdown" ]; then
-  resn F16-PREVIEW-SCROLL "the pane reopens where the reader left it" "f16long.md did not open as a markdown buffer (opened=$LONG, status line '$LANG_LONG'), so no pane was measured. Not a product finding - see F16-PREVIEW-FIXTURE and F16-PREVIEW-FILE"
+  resn F16-PREVIEW-SCROLL "the pane reopens where the reader left it" "${OPEN_MD_WHY:+$OPEN_MD_WHY; }f16long.md did not open as a markdown buffer (opened=$LONG, status line '$LANG_LONG'), so no pane was measured. Not a product finding - see F16-PREVIEW-FIXTURE and F16-PREVIEW-FILE"
 else
 cshift v; sleep 4; shot f16-scroll-top; texts f16-scroll-top >/dev/null
 TOP1=$(grep -o 'text="[^"]*section 1' "$OUT/f16-scroll-top.xml" | wc -l)
@@ -471,7 +477,7 @@ if [ "$IB" = 1 ]; then
   res F16-PREVIEW-IMG-BLOCK "a picture that is the whole block draws as the picture and a picture inside a list item is drawn at all: imgblock.md is ${DEV_IB} bytes and the pane carries the heading's image ('logoimg' $IH), the bullet's ('bulletimg' $IBU), the task item's ('taskimg' $IT) and the image-only bullet's ('bulletonly' $IBO), with no 'cannot read' label in the dump ($IBAD, expect 0 - the four pictures are on the device, so a label would mean they were resolved to nothing). Before this, the heading drew an empty heading line above its picture and the list images were dropped entirely" $([ "$DEV_IB" -gt 0 ] 2>/dev/null && [ "${IH:-0}" -ge 1 ] 2>/dev/null && [ "${IBU:-0}" -ge 1 ] 2>/dev/null && [ "${IT:-0}" -ge 1 ] 2>/dev/null && [ "${IBO:-0}" -ge 1 ] 2>/dev/null && [ "${IBAD:-1}" -eq 0 ] 2>/dev/null && echo 1 || echo 0) "see f16-imgblock.png; logoimg ${IH:-0}, bulletimg ${IBU:-0}, taskimg ${IT:-0}, bulletonly ${IBO:-0}, cannot-read ${IBAD:-0}"
   fi
 else
-  resn F16-PREVIEW-IMG-BLOCK "a picture that is the whole block draws as the picture and a picture inside a list item is drawn at all" "imgblock.md did not open as a markdown buffer (status line '$LANG_LONG'), so no pane was measured. Not a product finding"
+  resn F16-PREVIEW-IMG-BLOCK "a picture that is the whole block draws as the picture and a picture inside a list item is drawn at all" "${OPEN_MD_WHY:+$OPEN_MD_WHY; }imgblock.md did not open as a markdown buffer (status line '$LANG_LONG'), so no pane was measured. Not a product finding"
 fi
 
 fi
@@ -485,7 +491,7 @@ fi
 ANCH=0; open_md 'f16anchor\.md' 'jump to twenty' && ANCH=1
 LANG_ANCH=$(editor_lang ed)
 if [ "$ANCH" != 1 ] || [ "$LANG_ANCH" != "Markdown" ]; then
-  resn F16-PREVIEW-ANCHOR "a link to a heading in the same document moves the pane to that heading" "f16anchor.md did not open as a markdown buffer (opened=$ANCH, status line '$LANG_ANCH'), so no pane was measured. Not a product finding - see F16-PREVIEW-FIXTURE and F16-PREVIEW-FILE"
+  resn F16-PREVIEW-ANCHOR "a link to a heading in the same document moves the pane to that heading" "${OPEN_MD_WHY:+$OPEN_MD_WHY; }f16anchor.md did not open as a markdown buffer (opened=$ANCH, status line '$LANG_ANCH'), so no pane was measured. Not a product finding - see F16-PREVIEW-FIXTURE and F16-PREVIEW-FILE"
 else
 cshift v; sleep 4; shot f16-anchor-top; texts f16-anchor-top >/dev/null
 A_TOP1=$(grep -o 'text="[^"]*section 1"' "$OUT/f16-anchor-top.xml" | wc -l)
@@ -513,7 +519,7 @@ fi
 TABW=0; open_md 'f16table\.md' 'charlie' && TABW=1
 LANG_TAB=$(editor_lang ed)
 if [ "$TABW" != 1 ] || [ "$LANG_TAB" != "Markdown" ]; then
-  resn F16-PREVIEW-TABLE-WIDTH "a four-column table is readable inside the pane" "f16table.md did not open as a markdown buffer (opened=$TABW, status line '$LANG_TAB'), so no pane was measured. Not a product finding - see F16-PREVIEW-FIXTURE and F16-PREVIEW-FILE"
+  resn F16-PREVIEW-TABLE-WIDTH "a four-column table is readable inside the pane" "${OPEN_MD_WHY:+$OPEN_MD_WHY; }f16table.md did not open as a markdown buffer (opened=$TABW, status line '$LANG_TAB'), so no pane was measured. Not a product finding - see F16-PREVIEW-FIXTURE and F16-PREVIEW-FILE"
 else
 cshift v; sleep 4; shot f16-table; texts f16-table >/dev/null
 SW=$(adb shell wm size | grep -o -E '[0-9]+x[0-9]+' | head -1 | cut -dx -f1); SW=${SW:-0}
@@ -535,7 +541,7 @@ fi
 CMT=0; open_md 'f16comment\.md' 'boxed item' && CMT=1
 LANG_CMT=$(editor_lang ed)
 if [ "$CMT" != 1 ] || [ "$LANG_CMT" != "Markdown" ]; then
-  resn F16-PREVIEW-COMMENT "an HTML comment is not drawn as a paragraph" "f16comment.md did not open as a markdown buffer (opened=$CMT, status line '$LANG_CMT'), so no pane was measured. Not a product finding - see F16-PREVIEW-FIXTURE and F16-PREVIEW-FILE"
+  resn F16-PREVIEW-COMMENT "an HTML comment is not drawn as a paragraph" "${OPEN_MD_WHY:+$OPEN_MD_WHY; }f16comment.md did not open as a markdown buffer (opened=$CMT, status line '$LANG_CMT'), so no pane was measured. Not a product finding - see F16-PREVIEW-FIXTURE and F16-PREVIEW-FILE"
 else
 cshift v; sleep 4; shot f16-comment; texts f16-comment >/dev/null
 CM=$(grep -o -e '&lt;!--' -e '<!--' "$OUT/f16-comment.xml" | wc -l)
@@ -580,7 +586,7 @@ fi
 EMO=0; open_md 'f16emoji\.md' 'emoji body marker' && EMO=1
 LANG_EMO=$(editor_lang ed)
 if [ "$EMO" != 1 ] || [ "$LANG_EMO" != "Markdown" ]; then
-  resn F16-PREVIEW-ANCHOR-EMOJI "an emoji heading's anchor resolves to that heading and the trimmed spelling does not" "f16emoji.md did not open as a markdown buffer (opened=$EMO, status line '$LANG_EMO'), so no pane was measured. Not a product finding - see F16-PREVIEW-FIXTURE and F16-PREVIEW-FILE"
+  resn F16-PREVIEW-ANCHOR-EMOJI "an emoji heading's anchor resolves to that heading and the trimmed spelling does not" "${OPEN_MD_WHY:+$OPEN_MD_WHY; }f16emoji.md did not open as a markdown buffer (opened=$EMO, status line '$LANG_EMO'), so no pane was measured. Not a product finding - see F16-PREVIEW-FIXTURE and F16-PREVIEW-FILE"
 else
 cshift v; sleep 4; shot f16-emoji-top; texts f16-emoji-top >/dev/null
 E_XY=$(text_attrs_tap "$OUT/f16-emoji-top.xml" 'jump to the emoji heading' || true)
