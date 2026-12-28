@@ -1015,6 +1015,24 @@ CHECKS = [
     # gap_rows routes its cells through the arm at all. Redchecked both ways before it was added (arm removed ->
     # case 2 reds; wrapper stops consulting it -> case 3 reds).
     ('gap evidence arm self-test', bash('bash tools/qa/gap_evidence_selftest.sh'), {}),
+    # A DANGLING GRAMMAR INCLUDE IS SKIPPED, NOT SUBSTITUTED, and that was settled by reading the pinned AAR's
+    # source (the four file:line ranges are in the check's docstring and in THIRD_PARTY.md). What is left is drift: two
+    # of the 48 unresolved pairs came in with the language work and nothing would have noticed a third. The baseline is
+    # keyed on grammar plus target, never on a line, and it reds in both directions - a new dangling pair, and a
+    # baseline pair that now resolves. Its population assertions (6907 entries, 275 external) are exact so a scan that
+    # read nothing is a red rather than a pass.
+    ('a new dangling grammar include reds', [PY, 'tools/qa/grammar_include_check.py'], {}),
+    # AND THE THREE STATES THAT CHECK HAS TO TELL APART: clean, a new dangling pair, a stale baseline pair, a tree
+    # that lost a grammar file, and a scan that read nothing. A check that cannot distinguish those is the family this
+    # whole night was about.
+    ('the dangling-include check tells its states apart', [PY, 'tools/qa/grammar_include_check.py', '--self-test'], {}),
+    # THE COMPLETION KEYWORD TABLE AND THE EIGHT GRAMMARS IT CLAIMS TO COME FROM. The table is hand-built from the
+    # TextMate grammars, so it drifts the moment a grammar moves - and drift here is silent, because a stale keyword
+    # still looks like a keyword. This re-reads every grammar and files each word the table omits as noise,
+    # not-a-keyword, decided-away or undecided, and an undecided word fails: "nobody decided" cannot hide in a report.
+    # Registered here because a check that is not a subject in this table is a check nobody runs - that is what the
+    # 2026-12-28 finding was, one layer up.
+    ('the completion keyword table matches the grammars it cites', [PY, 'tools/qa/keyword_table_check.py'], {}),
     # THE POPUP PREDICATE, HELD ON THE WINDOW IT USED TO ACCEPT. A dot that publishes the snippet pack draws items=12
     # with h>0 and showing=true and jedi=0, and that window satisfied popup_items_probe until 2026-12-26, so two rows
     # judged a commit against a list of snippets. Case 1 is that window; cases 2-4 keep the predicate from passing by

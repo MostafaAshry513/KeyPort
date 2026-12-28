@@ -1,0 +1,66 @@
+# Dangling external includes in the grammar tree, as debt rather than as a surprise.
+#
+# One line per (referencing grammar, include target) that no registered grammar provides. Keyed on those two, never on
+# a line number: a line key would red on every edit that moves a line. grammar_include_check.py reds on a pair that is
+# here and no longer dangles, so this list cannot rot, and on a pair that dangles and is not here.
+#
+# What a dangling include does (pinned language-textmate 0.24.4): the pattern is skipped with a log line and nothing is
+# substituted, so no range takes a wrong colour; the inner highlighting that grammar would have added is absent. When
+# the include was the rule's only pattern the rule is dropped from its parent, so the region loses that rule's scope
+# name. There is no size cost - the missing grammars are not shipped. See THIRD_PARTY.md, "Dangling grammar includes".
+#
+# THE TWO THE LANGUAGE WORK INTRODUCED, named so they stay visible instead of dissolving into a count:
+#   source.css.scss -> source.sassdoc      the scss grammar documents itself with a sassdoc grammar we do not ship
+#   source.groovy   -> text.html.javadoc   the groovy grammar delegates javadoc inside comments to a grammar we do not ship
+# Neither can be fixed by registering something: both targets would have to be added to the tree.
+#
+# The rest are markdown's fenced-code block for 30 languages (lua, perl, swift, scala ...), c and cpp's asm/x86/glsl
+# arms, ruby's haml/slim/graphql/jquery arms, and one scss arm.
+source.c	source.arm
+source.c	source.asm
+source.c	source.x86
+source.c	source.x86_64
+source.cpp	source.arm
+source.cpp	source.asm
+source.cpp	source.cpp.embedded.macro
+source.cpp	source.glsl
+source.cpp	source.regexp.python
+source.cpp	source.x86
+source.cpp	source.x86_64
+source.css.scss	source.sassdoc
+source.groovy	text.html.javadoc
+source.ruby	source.graphql
+source.ruby	source.js.jquery
+source.ruby	source.lua
+source.ruby	text.haml
+source.ruby	text.slim
+text.html.markdown	source.asp.vb.net
+text.html.markdown	source.batchfile
+text.html.markdown	source.clojure
+text.html.markdown	source.coffee
+text.html.markdown	source.cs
+text.html.markdown	source.dart
+text.html.markdown	source.diff
+text.html.markdown	source.elixir
+text.html.markdown	source.erlang
+text.html.markdown	source.fsharp
+text.html.markdown	source.js.regexp
+text.html.markdown	source.julia
+text.html.markdown	source.lua
+text.html.markdown	source.objc
+text.html.markdown	source.perl
+text.html.markdown	source.perl.6
+text.html.markdown	source.powershell
+text.html.markdown	source.r
+text.html.markdown	source.regexp.python
+text.html.markdown	source.scala
+text.html.markdown	source.swift
+text.html.markdown	text.bibtex
+text.html.markdown	text.git-commit
+text.html.markdown	text.git-rebase
+text.html.markdown	text.html.derivative
+text.html.markdown	text.html.handlebars
+text.html.markdown	text.log
+text.html.markdown	text.pug
+text.html.markdown	text.tex.latex
+text.html.markdown	text.xml.xsl

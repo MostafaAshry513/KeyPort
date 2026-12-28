@@ -192,6 +192,40 @@ class SnippetEngineTest {
         }
     }
 
+    /**
+     * ONE PREFIX RULE FOR THE WHOLE POPUP, AND THE CASE-EXACT MATCH STILL WINS ON ORDER.
+     *
+     * The snippet rows were matched case-SENSITIVELY while the server's words beside them were matched with
+     * `startsWith(prefix, ignoreCase = true)`, so typing DEF in a python or kotlin file offered identifiers and no
+     * snippet, while def offered both - one popup with two ideas of what a prefix means. A popup is a suggestion list
+     * and not a search, so the rule is ignoreCase now.
+     *
+     * THE ORDERING IS THE HALF THAT MAKES IT SAFE. Without the case-exact rank first, making the match case-insensitive
+     * turns a precise match into one of several: with both spellings in the pack, "def" has to put `def` above `DEF`.
+     * The rest of the order is the one the pack already had (shortest prefix, then alphabetical), so two runs over the
+     * same pack agree.
+     */
+    @Test fun aCaseInsensitivePrefixStillPutsTheCaseExactRowFirst() {
+        val pack = listOf(
+            Snippet("def", "function", "def x"),
+            Snippet("DEF", "upper", "DEF x"),
+            Snippet("defer", "defer", "defer x"),
+            Snippet("class", "class", "class x"),
+        )
+        assertEquals("an upper-case prefix finds the rows at all", listOf("DEF", "def", "defer"),
+            SnippetEngine.matchRows("DEF", pack).map { it.prefix })
+        // `defer` IS CASE-EXACT TOO - it starts with "def" - so it ranks with `def` and the length order puts it second,
+        // while `DEF` is the one that only matches case-insensitively and comes last. The row that matches its own case
+        // is never pushed below a row that does not.
+        assertEquals("the case-exact rows come first, and only the case-insensitive one falls behind",
+            listOf("def", "defer", "DEF"), SnippetEngine.matchRows("def", pack).map { it.prefix })
+        assertEquals("a prefix nothing has", emptyList<String>(),
+            SnippetEngine.matchRows("zzz", pack).map { it.prefix })
+        // AN EMPTY PREFIX KEEPS EVERY ROW IN THE ORDER IT HAD: nothing to rank, so the length-then-name order stands.
+        assertEquals(listOf("DEF", "def", "class", "defer"),
+            SnippetEngine.matchRows("", pack).map { it.prefix })
+    }
+
     @Test fun extensionsReachTheirPack() {
         val cases = mapOf(
             "deploy.sh" to "shell", "run.bash" to "shell", "q.sql" to "sql", "main.go" to "go",

@@ -21,9 +21,6 @@ data class SignatureParam(val label: String, val documentation: String?)
 data class SignatureInfo(val label: String, val documentation: String?, val params: List<SignatureParam>)
 data class SignatureHelp(val signatures: List<SignatureInfo>, val activeSignature: Int, val activeParameter: Int)
 
-/** Popup rows ready to render: filtered by typed prefix, ranked, snippet markers removed. */
-data class PopupItem(val label: String, val kindName: String, val detail: String?, val doc: String?, val replace: LspRange, val insert: String, val source: CompletionItem)
-
 /**
  * Higher-level features over any [LspRpc]. All suspend functions run the request on a helper thread, never throw
  * (empty/null on error), and use [timeoutMs]. Positions are zero-based, UTF-16 columns.
@@ -164,40 +161,13 @@ class LspFeatures(private val rpc: LspRpc, private val timeoutMs: Long = 5_000) 
             return t
         }
 
-        /**
-         * Builds the popup list. [lineText] is the current line, [line]/[col] the cursor. The typed prefix is the identifier
-         * chars before the cursor. Items are filtered by prefix (case-insensitive subsequence), prefix matches first, then sortText/label.
-         */
-        fun popup(items: List<CompletionItem>, lineText: String, line: Int, col: Int, max: Int = 50): List<PopupItem> {
-            var s = minOf(col, lineText.length)
-            while (s > 0 && (lineText[s - 1].isLetterOrDigit() || lineText[s - 1] == '_')) s--
-            val prefix = lineText.substring(s, minOf(col, lineText.length))
-            val def = LspRange(LspPosition(line, s), LspPosition(line, col))
-            fun score(i: CompletionItem): Int {
-                val f = i.filterText ?: i.label
-                return when {
-                    prefix.isEmpty() -> 2
-                    f.startsWith(prefix) -> 0
-                    f.startsWith(prefix, ignoreCase = true) -> 1
-                    isSubseq(prefix, f) -> 3
-                    else -> -1
-                }
-            }
-            return items.map { it to score(it) }.filter { it.second >= 0 }
-                .sortedWith(compareBy({ it.second }, { it.first.sortText ?: it.first.label }, { it.first.label }))
-                .take(max)
-                .map { (i, _) ->
-                    val te = i.textEdit
-                    val raw = te?.second ?: i.insertText
-                    PopupItem(i.label, i.kindName, i.detail, i.documentation, te?.first ?: def, if (i.isSnippet) stripSnippet(raw) else raw, i)
-                }
-        }
-
-        private fun isSubseq(p: String, s: String): Boolean {
-            var j = 0
-            for (c in s) if (j < p.length && c.equals(p[j], true)) j++
-            return j == p.length
-        }
+        // THE POPUP BUILDER THAT USED TO LIVE HERE IS DELETED, AND IT WAS NEVER REACHABLE. `Completion.popup` and the
+        // PopupItem it returned had one occurrence each in the tree - their own definitions - with no caller in
+        // app/src/main and none in app/src/test. The live LSP completion path is RemoteCompletionLanguage, which carries
+        // its own prefix-then-subsequence filter and publishes through the completion publisher directly. So this was a
+        // full matcher with snippet-marker stripping and ranking that read as the live path and was edited by nobody,
+        // which is a trap rather than a feature: the next reader would have changed it and seen no effect.
+        // stripSnippet stays: LspAuditTest pins it, and RemoteCompletion's own copy points at it as the reference.
 
         /** `foo(${1:a}, $2)$0` -> `foo(a, )`. Placeholders nest, so strip until the string stops changing (innermost out). */
         fun stripSnippet(s: String): String {

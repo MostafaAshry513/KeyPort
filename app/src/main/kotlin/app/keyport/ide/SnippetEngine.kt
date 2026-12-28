@@ -462,8 +462,7 @@ object SnippetEngine {
      */
     fun publishPlan(prefix: String, language: String, serverWords: List<String>, max: Int = 50): PublishPlan {
         val pack = Snippets.forLanguage(language)
-        val rows = pack.filter { it.prefix.startsWith(prefix) && it.prefix.isNotEmpty() }
-            .sortedWith(compareBy({ it.prefix.length }, { it.prefix }))
+        val rows = matchRows(prefix, pack)
             .take(max)
             .map { SnippetRow(it.prefix, it.name, it.body, plainBody(it.body), isSnippet = true) }
         // A WORD THE PACK ALSO HAS IS THE CALLER'S TO DROP, because the caller already holds it and a popup that lists
@@ -476,6 +475,23 @@ object SnippetEngine {
     /** The snippet rows alone, for a caller that does not need the covered-word set. */
     fun completionRows(prefix: String, language: String, serverWords: List<String>, max: Int = 50): List<SnippetRow> =
         publishPlan(prefix, language, serverWords, max).rows
+
+    /**
+     * The pack's rows for [prefix], filtered by ONE rule and ordered so the case-exact match still wins.
+     *
+     * THE POPUP HAD TWO IDEAS OF WHAT A PREFIX MEANS. The snippet rows were matched case-SENSITIVELY while the server's
+     * words beside them were matched with `startsWith(prefix, ignoreCase = true)` (publishPlan, below), so typing DEF in
+     * a python or kotlin file offered identifiers and no snippet, while def offered both. A popup is a suggestion list
+     * and not a search: someone typing DEF wants def.
+     *
+     * THE CASE-EXACT MATCH IS RANKED FIRST, and that ordering is what makes the ignoreCase safe rather than lossy -
+     * without it, making the match case-insensitive turns a precise match into one of several. The rest of the order is
+     * unchanged (shortest prefix, then alphabetical), so two runs over the same pack agree, and an empty prefix keeps
+     * every row with its old order.
+     */
+    internal fun matchRows(prefix: String, pack: List<Snippet>): List<Snippet> =
+        pack.filter { it.prefix.startsWith(prefix, ignoreCase = true) && it.prefix.isNotEmpty() }
+            .sortedWith(compareBy({ if (it.prefix.startsWith(prefix)) 0 else 1 }, { it.prefix.length }, { it.prefix }))
 
     /**
      * The text a snippet body inserts when nothing can start a tab-stop session: placeholders become their
