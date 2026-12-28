@@ -74,8 +74,13 @@ fi
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
 . "$(dirname "$0")/lib/logcount.inc.sh"   # dev_bytes(): a device byte count that can say it was not taken
-APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
-mkdir -p "$OUT"; : > "$OUT/results.md"
+APK=$(apk_arg "$@") || exit 2
+# OUT IS THE SECOND ARGUMENT, AND AN EXPORTED OUT IS THE DEFAULT. It used to be ${2:-qa-out}, so `OUT=/tmp/x bash
+# f16_preview_rows.sh apk` put the results in ./qa-out and said nothing - a parameter that looks like it works and does not
+# (same family as the other defects main named on 28 Dec). Now an exported OUT is honoured when no second argument is given,
+# and the script prints where it is writing so the reader never has to guess.
+OUT=${2:-${OUT:-qa-out}}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"; echo "== writing to $OUT"   # so a reader never has to guess where the ledger went
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
 adb logcat -c

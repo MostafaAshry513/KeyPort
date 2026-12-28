@@ -2596,6 +2596,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 }
             },
             update = { ed ->
+            // THE PREVIEW OWNS THE SCREEN, AND THIS IS THE PLACE THAT SURVIVES A RECOMPOSITION. applyPreviewA11y() sets the
+            // flag when the pane opens, but AndroidView can hand back a *new* KpEditor after a recomposition and a new view
+            // starts at AUTO - which is what the device measured on fc7a37ec: the CodeEditor node was still in the preview
+            // dump with the raw buffer in it (item todo-01MAWXCFK83E00SGMF9N3Q4V5B). The update lambda runs on every
+            // recomposition, so the flag cannot be lost that way.
+            ed.importantForAccessibility = if (preview != null)
+                android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            else
+                android.view.View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
             if (focus == Focus.EDITOR && ed === editor && !ed.hasFocus()) ed.post { if (focus == Focus.EDITOR && ed === editor && !ed.hasFocus()) ed.requestFocus() }
             // A doc-less editor is emptied here, so text typed into it is adopted as a tab on its ContentChange event first (see there).
             if (doc == null && (ed.tag != null || ed.isEditable)) {
