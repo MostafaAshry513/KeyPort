@@ -570,6 +570,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("View: Toggle Terminal", "Ctrl+`") { toggleTerminal() },
         Cmd("View: Show / Hide Terminal Panel", "Ctrl+J") { togglePanel() },
         Cmd("View: Cycle Color Theme", "Ctrl+Alt+T") { cycleTheme() },
+        Cmd("View: Set the Color Theme...", "") { pickTheme() },
         Cmd("Go: Quick Open File", "Ctrl+P") { openPalette(PalMode.FILES) },
         Cmd("Go: Recent Files", "Ctrl+E") { showRecentFiles() },
         Cmd("Go: Command Palette", "Ctrl+Shift+P") { openPalette(PalMode.COMMANDS) },
@@ -1039,7 +1040,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "view.gitPanel" to { showSidePanel(SidePanel.GIT) }, "view.runPanel" to { showSidePanel(SidePanel.RUN) },
         "view.devicesPanel" to { showSidePanel(SidePanel.DEVICES) },
         "view.togglePanel" to { togglePanel() }, "view.toggleWrap" to { toggleWrap() },
-        "view.zoomIn" to { zoom(2f) }, "view.zoomOut" to { zoom(-2f) }, "view.zoomReset" to { resetZoom() }, "view.fontSize" to { setFontSize() }, "settings.tabSize" to { setTabSize() }, "settings.autosaveDelay" to { setAutosaveDelay() }, "settings.toggleInsertSpaces" to { toggleInsertSpaces() }, "view.cycleTheme" to { cycleTheme() },
+        "view.zoomIn" to { zoom(2f) }, "view.zoomOut" to { zoom(-2f) }, "view.zoomReset" to { resetZoom() }, "view.fontSize" to { setFontSize() }, "settings.tabSize" to { setTabSize() }, "settings.autosaveDelay" to { setAutosaveDelay() }, "settings.toggleInsertSpaces" to { toggleInsertSpaces() }, "view.cycleTheme" to { cycleTheme() }, "view.theme" to { pickTheme() },
         "view.split" to { toggleSplit() }, "view.focusLeft" to { focusPane(false) }, "view.focusRight" to { focusPane(true) },
         "view.menuBar" to { openMenuBar() }, "view.nextPart" to { focusNextPart(1) }, "view.prevPart" to { focusNextPart(-1) },
         "view.explorerTree" to { focusTree() },
@@ -10861,6 +10862,32 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             if (doc != null) ed.setEditorLanguage(editorLanguage(doc))
         }
         prefs.edit().putString("theme", next).apply()
+    }
+
+    /**
+     * View: Set the Color Theme... - the theme list with the current one marked, so a reader who wants solarized gets
+     * it in one press instead of cycling past the other three. The choice goes through the SAME path Cycle Color Theme
+     * uses (themeName, Pal.name, Syntax.setTheme, the editor's colour scheme and language, the `theme` preference), so
+     * there is one place a theme is applied and no second path to drift.
+     */
+    private fun pickTheme() {
+        val themes = Syntax.themes
+        if (themes.isEmpty()) { say("view.theme", "No themes are available"); return }
+        showList(themes.map { t -> PRow(if (t == themeName) t + "  (current)" else t) { applyTheme(t) } }, "color theme")
+    }
+
+    /** Apply [next] through the same steps [cycleTheme] uses. */
+    private fun applyTheme(next: String) {
+        themeName = next
+        Pal.name = next
+        Syntax.setTheme(next)
+        editor?.let { ed ->
+            ed.colorScheme = Syntax.colorScheme()
+            val doc = docs.getOrNull(active)
+            if (doc != null) ed.setEditorLanguage(editorLanguage(doc))
+        }
+        prefs.edit().putString("theme", next).apply()
+        say("view.theme", "Theme " + next)
     }
 
     /** The revert arm is per tab and dies with the state it was taken against. */
