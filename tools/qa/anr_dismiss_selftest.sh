@@ -16,7 +16,9 @@ DEV=$WORK/window_dump.xml
 TAPS=$WORK/taps.txt
 . "$HERE/lib/anr.inc.sh"
 
+# PAYLOAD kind=synthetic assumption="an ANR dialog is the framework's own window - the title Application Not Responding: plus the package, and a Wait button with bounds - so the reader finds a pressable Wait node and not the app's own text"
 DIALOG='<hierarchy><node text="Application Not Responding: app.keyport.ide"/><node text="Wait" bounds="[100,200][300,260]"/></hierarchy>'
+# PAYLOAD kind=synthetic assumption="a screen with no dialog carries no Wait or OK node at all, which is what the caller must tell apart from a dump that failed"
 NODIALOG='<hierarchy><node text="Editor" bounds="[0,0][10,10]"/></hierarchy>'
 BODY=""; DUMP_RC=0
 fakeadb() { # the device, with the two things this test cares about: what the dump returns, and every tap that was sent
