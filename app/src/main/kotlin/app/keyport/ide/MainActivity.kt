@@ -886,6 +886,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("View: Zoom In", "Ctrl+=") { zoom(2f) },
         Cmd("View: Zoom Out", "Ctrl+-") { zoom(-2f) },
         Cmd("View: Reset Zoom", "") { resetZoom() },
+        Cmd("View: Set the Font Size...", "") { setFontSize() },
         Cmd("Edit: Undo", "Ctrl+Z") { editor?.undo() },
         Cmd("Edit: Redo", "Ctrl+Shift+Z") { editor?.redo() },
         Cmd("Edit: Cut", "Ctrl+X") { cutLineOrSelection() },
@@ -1023,7 +1024,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "view.gitPanel" to { showSidePanel(SidePanel.GIT) }, "view.runPanel" to { showSidePanel(SidePanel.RUN) },
         "view.devicesPanel" to { showSidePanel(SidePanel.DEVICES) },
         "view.togglePanel" to { togglePanel() }, "view.toggleWrap" to { toggleWrap() },
-        "view.zoomIn" to { zoom(2f) }, "view.zoomOut" to { zoom(-2f) }, "view.zoomReset" to { resetZoom() }, "view.cycleTheme" to { cycleTheme() },
+        "view.zoomIn" to { zoom(2f) }, "view.zoomOut" to { zoom(-2f) }, "view.zoomReset" to { resetZoom() }, "view.fontSize" to { setFontSize() }, "view.cycleTheme" to { cycleTheme() },
         "view.split" to { toggleSplit() }, "view.focusLeft" to { focusPane(false) }, "view.focusRight" to { focusPane(true) },
         "view.menuBar" to { openMenuBar() }, "view.nextPart" to { focusNextPart(1) }, "view.prevPart" to { focusNextPart(-1) },
         "view.explorerTree" to { focusTree() },
@@ -5146,6 +5147,27 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             }
         }
         return true
+    }
+
+    /**
+     * View: Set the Font Size... - ask for a size in sp and apply it through the same path Zoom In/Out use, clamped to
+     * the range the settings page offers. A reader who knows they want 18 does not want to press Zoom In four times, and
+     * the size is the app's (editor AND terminals), so this is the one place it is set. A number it cannot read or one
+     * out of range is refused with the accepted range.
+     */
+    private fun setFontSize() {
+        promptInput("font size in sp (" + Settings.FONT_MIN.toInt() + "-" + Settings.FONT_MAX.toInt() + ")") { spec ->
+            val v = spec.trim().toFloatOrNull()
+            if (v == null || v < Settings.FONT_MIN || v > Settings.FONT_MAX) {
+                say("view.fontSize", "Use a size from " + Settings.FONT_MIN.toInt() + " to " + Settings.FONT_MAX.toInt())
+                return@promptInput
+            }
+            fontSize = v
+            listOf(ed1, ed2).forEach { it?.setTextSize(fontSize) }
+            terms.forEach { it.setTextSize(LocalShell.sizeSp(fontSize)) }
+            prefs.edit().putFloat("font", fontSize).apply()
+            say("view.fontSize", "Font size " + (if (fontSize == fontSize.toInt().toFloat()) fontSize.toInt().toString() else fontSize.toString()) + " sp")
+        }
     }
 
     private fun zoom(d: Float) {
