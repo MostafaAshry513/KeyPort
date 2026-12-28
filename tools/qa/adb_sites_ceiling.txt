@@ -24,5 +24,11 @@
 # lines; they go through lib/download_fixture.inc.sh now, with the root the picker grants, and the ceiling falls with them
 # in the same commit. The back press the refusal walk sends is the shared key map's `key back`, not a new `adb shell input
 # keyevent`, so the count does not rise where the leg grew.
-ceiling=2889
+# 2888, CAUGHT UP AFTER THE FACT, and the fact is stated rather than hidden. The ceiling was lowered to 2889 by
+# 6fe4fbfb, the preview leg's fixture patch. Between that commit and a947d0bb a bare adb call site left the tree without
+# this number leaving with it, so the ratchet redded for the right reason - "the count fell: 2888 < 2889" - on a tree where
+# nothing was wrong except the record. Measured 2888 on a947d0bb and on its parent 9f437fc6, so the drop is older than
+# the last landing and no single patch can be handed it. The rule still stands and this commit is the exception it
+# describes: the next site that goes must lower this line in the commit that removes it.
+ceiling=2888
 measurement=3 (population: every *.sh under tools/qa, 207 scripts, 107 holding a site - the count is measured on the tree it guards, and install_stop_selftest.sh is the one script the install patch adds; predicate: adb in command position - start of line, ; & | ( { backtick, after time/then/do - with a space after it; $ADB and ${ADB} are not sites; quoted $ADB is a separate finding and is 0)
