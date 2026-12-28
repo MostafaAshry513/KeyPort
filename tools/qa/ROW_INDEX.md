@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 721 carry a guard, 301 derived, 420 proximity (58%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 51 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2213 rows below, 1877 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 336 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 722 carry a guard, 301 derived, 421 proximity (58%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2218 rows below, 1882 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 336 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -295,9 +295,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | COLD-TYPE-WAIT | caret_rows.sh | 1232 | asserting | - | - | R06 |
 | COLD-TYPE-WAIT | caret_rows.sh | 1234 | manual | - | - | R06 |
 | COLD-TYPE-WAIT | caret_rows.sh | 1236 | asserting | - | - | R06 |
-| COPY-FENCE | symbol_rows.sh | 346 | asserting | - | POSOF | F03 |
-| COPY-FENCE-CTL | symbol_rows.sh | 356 | control | - | - | F03 |
-| COPY-OUTLINE | symbol_rows.sh | 369 | asserting | - | - | F03 |
+| COPY-FENCE | symbol_rows.sh | 358 | asserting | - | - | F03 |
+| COPY-FENCE | symbol_rows.sh | 360 | manual | - | - | F03 |
+| COPY-FENCE-CTL | symbol_rows.sh | 378 | control | - | - | F03 |
+| COPY-FENCE-CTL | symbol_rows.sh | 380 | manual | - | - | F03 |
+| COPY-OUTLINE | symbol_rows.sh | 401 | asserting | - | OCN | F03 |
+| COPY-OUTLINE | symbol_rows.sh | 403 | manual | - | OCN (proximity) | F03 |
 | COPYCTL | r05_copy_rows.sh | 127 | control | - | COPY_OFF (proximity) | - |
 | COPYCTL | r05_copy_rows.sh | 130 | manual | - | COPY_OFF (proximity) | - |
 | CT-ALL | close_tabs_rows.sh | 144 | asserting | - | - | F01 |
@@ -1960,13 +1963,15 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SYMBOL-CTRL | symbol_rows.sh | 272 | manual | - | TABFO (proximity) | F03 |
 | SYMBOL-CTRL | symbol_rows.sh | 279 | control | - | - | F03 |
 | SYMBOL-CTRL | symbol_rows.sh | 327 | control | - | POSOF | F03 |
-| SYMBOL-NEXT | symbol_rows.sh | 381 | asserting | - | - | F03 |
+| SYMBOL-NEXT | symbol_rows.sh | 423 | asserting | - | - | F03 |
+| SYMBOL-NEXT | symbol_rows.sh | 425 | manual | - | - | F03 |
 | SYMBOL-OPEN | symbol_rows.sh | 244 | manual | - | - | F03 |
 | SYMBOL-OPEN | symbol_rows.sh | 255 | manual | - | TABFO (proximity) | F03 |
 | SYMBOL-OPEN | symbol_rows.sh | 271 | manual | - | TABFO (proximity) | F03 |
 | SYMBOL-OPEN | symbol_rows.sh | 278 | asserting | - | - | F03 |
 | SYMBOL-OPEN | symbol_rows.sh | 297 | asserting | - | - | F03 |
-| SYMBOL-PREV | symbol_rows.sh | 385 | asserting | - | - | F03 |
+| SYMBOL-PREV | symbol_rows.sh | 435 | asserting | - | - | F03 |
+| SYMBOL-PREV | symbol_rows.sh | 437 | manual | - | - | F03 |
 | T03-COLLIDE | tree_rows.sh | 133 | asserting | - | OPKG | R03 |
 | T03-COPY | tree_rows.sh | 160 | asserting | - | - | R03 |
 | T03-DEL | tree_rows.sh | 176 | asserting | - | - | R03 |

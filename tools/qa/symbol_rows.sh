@@ -342,8 +342,23 @@ FTO=$(texts cf-toast); FTO1=$(printf '%s' "$FTO" | tr '\n' '|')
 TOK=$(printf '%s\n' "$FTO" | grep -c 'Copied as a .* code block')
 ctrl n; sleep 2; ctrl v; sleep 2; texts cf-paste >/dev/null
 FH=$(hasc '```' cf-paste); FTAG=$(hasex '```python' cf-paste); FBODY=$(hasc 'def ' cf-paste)
-CFV=0; [ "$FH" -eq 2 ] && [ "$FTAG" -eq 1 ] && [ "$FBODY" -ge 1 ] && [ "$TOK" -ge 1 ] && CFV=1
-res COPY-FENCE "first line of sym_a.py selected, palette Edit: Copy the Selection as a Code Block, pasted into a new tab: the clipboard carries a fenced block whose tag is the tab's own language (fence lines=$FH expect 2, a fence line reading exactly python=$FTAG expect 1, the selection's own text still inside=$FBODY expect at least 1, a toast saying Copied as a ... code block=$TOK expect 1)" $CFV "status before the command '$SEL0'; toast nodes '$FTO1'; the pasted tab's text nodes are in cf-paste.xml"
+FENCE1=$(texts cf-paste | grep -m1 -E '^```' | head -1)
+CF_R=0; [ -n "$(texts cf-paste)" ] && CF_R=1                       # the pasted tab could be read at all
+CF_A=0; [ "$FH" -eq 2 ] && CF_A=1                                   # a fence opened and closed
+CF_B=0; [ "$FTAG" -eq 1 ] && CF_B=1                                 # the opening fence carries the tab's language
+CF_C=0; [ "$FBODY" -ge 1 ] && CF_C=1                                # the selection is inside it
+CF_D=0; [ "$TOK" -ge 1 ] && CF_D=1                                  # the app said it copied a block
+CFWHY=$(first_failure \
+  "the pasted tab could not be read, so what landed on the clipboard is unknown" "$CF_R" \
+  "the fence did not close: $FH fence line(s) on the pasted screen, expected 2 - the clipboard was not wrapped" "$CF_A" \
+  "the opening fence read '${FENCE1:-nothing}' and not a fence tagged python - the tag did not come from the tab" "$CF_B" \
+  "the selection did not survive the wrap: none of its text is inside the fence" "$CF_C" \
+  "the app never said it copied a code block (toast nodes '$FTO1')" "$CF_D")
+if [ -z "$CFWHY" ]; then
+  res COPY-FENCE "first line of sym_a.py selected, palette Edit: Copy the Selection as a Code Block, pasted into a new tab: the clipboard carries a fenced block whose tag is the tab's own language (fence lines=$FH, opening fence '${FENCE1:-?}', the selection's own text inside=$FBODY, toast 'Copied as a ... code block'=$TOK)" 1 "status before the command '$SEL0'; toast nodes '$FTO1'; the pasted tab's text nodes are in cf-paste.xml"
+else
+  resn COPY-FENCE "first line of sym_a.py selected, palette Edit: Copy the Selection as a Code Block, pasted into a new tab" "$CFWHY"
+fi
 # COPY-FENCE-CTL: with nothing selected the same command refuses instead of copying an empty fence, and the clipboard
 # keeps what it held - the control is the fence the row above put there, so it must still be there after the refusal.
 $ADB shell input keycombination $CTRL 122; sleep 1                 # Ctrl+Home collapses the selection
@@ -352,8 +367,18 @@ CTO=$(texts cf-ctl-toast); CTO1=$(printf '%s' "$CTO" | tr '\n' '|')
 CREF=$(printf '%s\n' "$CTO" | grep -c 'Select the code to copy first')
 ctrl n; sleep 2; ctrl v; sleep 2; texts cf-ctl >/dev/null
 CKEEP=$(hasc '```' cf-ctl)
-CCV=0; [ "$CREF" -ge 1 ] && [ "$CKEEP" -eq 2 ] && CCV=1
-res COPY-FENCE-CTL "nothing selected, same command: it refuses and says Select the code to copy first ($CREF expect at least 1) and the clipboard still carries the fence from the row above ($CKEEP expect 2)" $CCV "toast nodes '$CTO1'; the pasted tab's text nodes are in cf-ctl.xml"
+CC_R=0; [ -n "$(texts cf-ctl)" ] && CC_R=1
+CC_A=0; [ "$CREF" -ge 1 ] && CC_A=1
+CC_B=0; [ "$CKEEP" -eq 2 ] && CC_B=1
+CCWHY=$(first_failure \
+  "the pasted tab could not be read, so whether the clipboard changed is unknown" "$CC_R" \
+  "the command did not refuse: no toast saying Select the code to copy first (toast nodes '$CTO1')" "$CC_A" \
+  "the refusal changed the clipboard anyway: $CKEEP fence line(s) where the row above left 2" "$CC_B")
+if [ -z "$CCWHY" ]; then
+  res COPY-FENCE-CTL "nothing selected, same command: it refuses and says Select the code to copy first, and the clipboard still carries the fence from the row above ($CKEEP fence line(s))" 1 "toast nodes '$CTO1'; the pasted tab's text nodes are in cf-ctl.xml"
+else
+  resn COPY-FENCE-CTL "nothing selected, same command" "$CCWHY"
+fi
 #
 # COPY-OUTLINE: "Go: Copy the Outline" puts the file's symbols on the clipboard as one <kind> <name>  :<line> per line,
 # indented by nesting, through the same SymbolOutline.extract the outline list uses. The row reads the clipboard back and
@@ -365,8 +390,18 @@ OTO=$(texts ol-toast); OTO1=$(printf '%s' "$OTO" | tr '\n' '|')
 OCN=$(printf '%s\n' "$OTO" | grep -o -m1 -E 'Copied [0-9]+ symbol' | grep -o -E '[0-9]+' | head -1)
 ctrl n; sleep 2; ctrl v; sleep 2; texts ol-paste >/dev/null
 OLINES=$(texts ol-paste | grep -c -E '^[A-Za-z]+ [A-Za-z0-9_]+  :[0-9]+$')
-OV=0; [ -n "$OCN" ] && [ "$OCN" -ge 1 ] && [ "$OLINES" -eq "$OCN" ] && OV=1
-res COPY-OUTLINE "palette Go: Copy the Outline on sym_a.py, pasted into a new tab: the clipboard carries one kind-name-line per symbol in the form the outline list uses (lines matching kind name and :line=$OLINES, the toast said $([ -n "$OCN" ] && echo "$OCN" || echo 'no number') symbol(s) - the two must be equal)" $OV "toast nodes '$OTO1'; the pasted tab's text nodes are in ol-paste.xml"
+OL_R=0; [ -n "$(texts ol-paste)" ] && OL_R=1
+OL_A=0; [ -n "$OCN" ] && [ "$OCN" -ge 1 ] && OL_A=1
+OL_B=0; [ "$OLINES" -eq "${OCN:-0}" ] && OL_B=1
+OWHY=$(first_failure \
+  "the pasted tab could not be read, so what landed on the clipboard is unknown" "$OL_R" \
+  "the app never named a symbol count (toast nodes '$OTO1') - either it refused or it copied nothing" "$OL_A" \
+  "the clipboard carries $OLINES line(s) in the outline's own form and the app said ${OCN:-?} symbol(s): the copy and the list disagree" "$OL_B")
+if [ -z "$OWHY" ]; then
+  res COPY-OUTLINE "palette Go: Copy the Outline on sym_a.py, pasted into a new tab: the clipboard carries one kind-name-line per symbol in the form the outline list uses ($OLINES line(s), the app said $OCN symbol(s))" 1 "toast nodes '$OTO1'; the pasted tab's text nodes are in ol-paste.xml"
+else
+  resn COPY-OUTLINE "palette Go: Copy the Outline on sym_a.py, pasted into a new tab" "$OWHY"
+fi
 #
 # SYMBOL-NEXT / SYMBOL-PREV: the caret jumps to the next or previous symbol's line, through SymbolNav.step. The reading is
 # the status bar, which is the app's own answer to "where is the caret", and the toast, which names the symbol it landed
@@ -377,12 +412,30 @@ $ADB shell input keycombination $CTRL 122; sleep 1                 # Ctrl+Home: 
 N0=$(status sn0)
 palcmd "Go: Next Symbol"; sleep 2
 N1=$(status sn1); NTO=$(texts sn-toast); NTO1=$(printf '%s' "$NTO" | tr '\n' '|')
-NOK=0; [ -n "$N1" ] && [ "$N1" != "$N0" ] && NOK=1
-res SYMBOL-NEXT "caret on the first line, palette Go: Next Symbol: the caret moves to the next symbol's line (status before '${N0:-unread}', after '${N1:-unread}') and the toast names the symbol it landed on" $NOK "status before '$N0', after '$N1'; toast nodes '$NTO1'"
+N_R=0; [ -n "$N1" ] && N_R=1
+N_A=0; [ -n "$N1" ] && [ "$N1" != "$N0" ] && N_A=1
+N_B=0; [ -n "$(printf '%s' "$NTO" | tr -d '[:space:]')" ] && N_B=1
+NWHY=$(first_failure \
+  "the status bar could not be read after the step, so where the caret is is unknown" "$N_R" \
+  "the caret did not move: status '${N0:-unread}' before and '${N1:-unread}' after" "$N_A" \
+  "no toast named the symbol the caret landed on (toast nodes '$NTO1')" "$N_B")
+if [ -z "$NWHY" ]; then
+  res SYMBOL-NEXT "caret on the first line, palette Go: Next Symbol: the caret moves to the next symbol's line and the toast names it (status '${N0:-unread}' -> '$N1')" 1 "status before '$N0', after '$N1'; toast nodes '$NTO1'"
+else
+  resn SYMBOL-NEXT "caret on the first line, palette Go: Next Symbol" "$NWHY"
+fi
 palcmd "Go: Previous Symbol"; sleep 2
 P1=$(status sp1); PTO=$(texts sp-toast); PTO1=$(printf '%s' "$PTO" | tr '\n' '|')
-POK=0; [ -n "$P1" ] && [ "$P1" != "$N1" ] && POK=1
-res SYMBOL-PREV "from that symbol, palette Go: Previous Symbol: the caret moves back to a different line (status before '${N1:-unread}', after '${P1:-unread}')" $POK "status before '$N1', after '$P1'; toast nodes '$PTO1'"
+P_R=0; [ -n "$P1" ] && P_R=1
+P_A=0; [ -n "$P1" ] && [ "$P1" != "$N1" ] && P_A=1
+PWHY=$(first_failure \
+  "the status bar could not be read after the step, so where the caret is is unknown" "$P_R" \
+  "the caret did not move back: status '${N1:-unread}' before and '${P1:-unread}' after" "$P_A")
+if [ -z "$PWHY" ]; then
+  res SYMBOL-PREV "from that symbol, palette Go: Previous Symbol: the caret moves back to a different line (status '${N1:-unread}' -> '$P1')" 1 "status before '$N1', after '$P1'; toast nodes '$PTO1'"
+else
+  resn SYMBOL-PREV "from that symbol, palette Go: Previous Symbol" "$PWHY"
+fi
 
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null
