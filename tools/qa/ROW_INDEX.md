@@ -299,12 +299,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | COPY-FENCE | symbol_rows.sh | 362 | manual | - | - | F03 |
 | COPY-FENCE-CTL | symbol_rows.sh | 380 | control | - | - | F03 |
 | COPY-FENCE-CTL | symbol_rows.sh | 382 | manual | - | - | F03 |
-| COPY-FILE-FOLDER | landing_rows.sh | 269 | asserting | - | - | F01 |
-| COPY-FILE-FOLDER | landing_rows.sh | 271 | manual | - | - | F01 |
-| COPY-FILE-STEM | landing_rows.sh | 286 | asserting | - | - | F01 |
-| COPY-FILE-STEM | landing_rows.sh | 288 | manual | - | - | F01 |
-| COPY-FILE-STEM-CTL | landing_rows.sh | 307 | control | - | - | F01 |
-| COPY-FILE-STEM-CTL | landing_rows.sh | 309 | manual | - | - | F01 |
+| COPY-FILE-FOLDER | landing_rows.sh | 274 | asserting | - | - | F01 |
+| COPY-FILE-FOLDER | landing_rows.sh | 276 | manual | - | - | F01 |
+| COPY-FILE-STEM | landing_rows.sh | 291 | asserting | - | - | F01 |
+| COPY-FILE-STEM | landing_rows.sh | 293 | manual | - | - | F01 |
+| COPY-FILE-STEM-CTL | landing_rows.sh | 312 | control | - | - | F01 |
+| COPY-FILE-STEM-CTL | landing_rows.sh | 314 | manual | - | - | F01 |
 | COPY-OUTLINE | symbol_rows.sh | 403 | asserting | - | OCN | F03 |
 | COPY-OUTLINE | symbol_rows.sh | 405 | manual | - | OCN (proximity) | F03 |
 | COPYCTL | r05_copy_rows.sh | 127 | control | - | COPY_OFF (proximity) | R05 |
@@ -1082,10 +1082,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | JOBS-BG | term_jobs_rows.sh | 69 | asserting | - | - | F06 |
 | JOBS-BG-RESUME | term_jobs_rows.sh | 80 | asserting | - | - | F06 |
 | JOBS-CTRL-Z | term_jobs_rows.sh | 77 | control | - | - | F06 |
-| JSON-UNWRAP | landing_rows.sh | 354 | asserting | - | - | F01 |
-| JSON-UNWRAP | landing_rows.sh | 356 | manual | - | - | F01 |
-| JSON-UNWRAP-CTL | landing_rows.sh | 378 | control | - | - | F01 |
-| JSON-UNWRAP-CTL | landing_rows.sh | 380 | manual | - | - | F01 |
+| JSON-UNWRAP | landing_rows.sh | 359 | asserting | - | - | F01 |
+| JSON-UNWRAP | landing_rows.sh | 361 | manual | - | - | F01 |
+| JSON-UNWRAP-CTL | landing_rows.sh | 383 | control | - | - | F01 |
+| JSON-UNWRAP-CTL | landing_rows.sh | 385 | manual | - | - | F01 |
 | KB | diff_frames.sh | 493 | asserting | - | - | - |
 | KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 211 | manual | - | - | R08 |
 | KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 228 | manual | - | - | R08 |
@@ -1928,10 +1928,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SB1 | qa_touch.sh | 1219 | manual | - | - | F03 |
 | SB2 | qa_touch.sh | 1226 | asserting | - | SB1H | F03 |
 | SB2 | qa_touch.sh | 1228 | manual | - | SB1H (proximity) | F03 |
-| SEARCH-PATTERN | landing_rows.sh | 417 | asserting | - | - | F01 |
-| SEARCH-PATTERN | landing_rows.sh | 419 | manual | - | - | F01 |
-| SELECT-WHOLE-LINES | landing_rows.sh | 329 | asserting | - | - | F01 |
-| SELECT-WHOLE-LINES | landing_rows.sh | 331 | manual | - | - | F01 |
+| SEARCH-PATTERN | landing_rows.sh | 422 | asserting | - | - | F01 |
+| SEARCH-PATTERN | landing_rows.sh | 424 | manual | - | - | F01 |
+| SELECT-WHOLE-LINES | landing_rows.sh | 334 | asserting | - | - | F01 |
+| SELECT-WHOLE-LINES | landing_rows.sh | 336 | manual | - | - | F01 |
 | SESSION-SAME | term_cwd_identity.sh | 247 | asserting | - | - | F06 |
 | SET1 | qa_touch.sh | 1028 | asserting | - | NAV2NODES (proximity) | UX1 |
 | SET2 | qa_touch.sh | 1033 | asserting | - | - | UX1 |

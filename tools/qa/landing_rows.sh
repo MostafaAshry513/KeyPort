@@ -71,7 +71,12 @@ shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 # and a failed dump therefore yields nothing rather than the last screen that worked.
 . "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
-status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
+# THE NAME IS NOT status(), AND THAT IS THE FIX. This is the lib's one-line formula over THIS script's own texts(),
+# which reads text nodes out of the dump itself instead of through screen() - the same variant r03_tab_rows.sh declares.
+# Calling it status() made it a shadow of lib/screen.inc.sh's status(), a name that lib defines and this script does not
+# source: the two bodies happened to be identical today, so the drift was invisible until the lib's changed. A local
+# reader under a name no lib defines cannot drift from a lib, and the body is unchanged.
+caretpos() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 tap_text() { dump "$1" >/dev/null 2>&1 || return 1
   text_attrs_center "$OUT/$1.xml" "$2"; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
@@ -315,7 +320,7 @@ fi
 tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 3; park
 $ADB shell input keycombination $CTRL $(keycode_of home); sleep 1                 # Ctrl+Home: line 1, column 0
 key dpad_right; key dpad_right; key dpad_right; sleep 1            # three characters in
-S0=$(status wl0)
+S0=$(caretpos wl0)
 palcmd "Edit: Select Whole Lines"; sleep 2
 ctrl c; sleep 1
 scratch; paste_read wlines
