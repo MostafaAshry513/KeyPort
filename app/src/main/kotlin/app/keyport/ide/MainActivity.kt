@@ -966,6 +966,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: JSON Escape String", "") { editOp { if (!EditOps.jsonEscape(it)) say("edit.jsonEscape", "No selection or word to escape") } },
         Cmd("Edit: JSON Unescape String", "") { editOp { if (!EditOps.jsonUnescape(it)) say("edit.jsonUnescape", "Not valid JSON string escapes") } },
         Cmd("Edit: Capitalize Each Word", "") { editOp { EditOps.capitalizeWords(it) } },
+        Cmd("Edit: Transform to camelCase", "") { transformCase("edit.toCamel", CaseConvert.Style.CAMEL) },
+        Cmd("Edit: Transform to PascalCase", "") { transformCase("edit.toPascal", CaseConvert.Style.PASCAL) },
+        Cmd("Edit: Transform to snake_case", "") { transformCase("edit.toSnake", CaseConvert.Style.SNAKE) },
+        Cmd("Edit: Transform to kebab-case", "") { transformCase("edit.toKebab", CaseConvert.Style.KEBAB) },
+        Cmd("Edit: Transform to CONSTANT_CASE", "") { transformCase("edit.toConstant", CaseConvert.Style.CONSTANT) },
         Cmd("Edit: Strip ANSI Escape Codes", "") { editOp { val n = EditOps.stripAnsi(it); toast(if (n == 0) "No ANSI escape codes" else "Removed $n ANSI escape code(s)") } },
         Cmd("Edit: Format JSON", "") { editOp { if (EditOps.formatJson(it)) toast("Formatted JSON") else say("edit.formatJson", "Invalid JSON") } },
         Cmd("Edit: Wrap the Selected Lines as a JSON Array", "") { linesAsJsonArray() },
@@ -1038,7 +1043,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.insertLineBelow" to { editOp { EditOps.insertLine(it, true) } }, "edit.insertLineAbove" to { editOp { EditOps.insertLine(it, false) } },
         "edit.joinLines" to { editOp { EditOps.joinLines(it) } }, "edit.splitLines" to { splitSelectionIntoLines() }, "edit.joinWith" to { joinLinesWithSeparator() }, "edit.flatten" to { flattenSelection() }, "edit.numberLines" to { numberSelectedLines() },
         "edit.sortAsc" to { editOp { EditOps.sortLines(it, false) } }, "edit.sortDesc" to { editOp { EditOps.sortLines(it, true) } }, "edit.sortNumAsc" to { editOp { EditOps.sortLinesNumeric(it, false) } }, "edit.sortNumDesc" to { editOp { EditOps.sortLinesNumeric(it, true) } }, "edit.sortLength" to { editOp { EditOps.sortLinesByLength(it) } }, "edit.sortNatural" to { editOp { EditOps.sortLinesNatural(it) } }, "edit.reverseLines" to { editOp { EditOps.reverseLines(it) } }, "edit.removeDuplicateLines" to { editOp { val n = EditOps.removeDuplicateLines(it); toast(if (n == 0) "No duplicate lines" else "Removed $n duplicate line(s)") } }, "edit.removeBlankLines" to { editOp { val n = EditOps.removeBlankLines(it); toast(if (n == 0) "No blank lines" else "Removed $n blank line(s)") } }, "edit.collapseBlankLines" to { collapseBlankLines() }, "edit.collapseSpaces" to { collapseSpaces() }, "edit.trimEdges" to { trimEdgeBlankLines() }, "edit.filterLines" to { keepLinesContainingSelection() }, "edit.dropLines" to { dropLinesContainingSelection() }, "edit.countStats" to { countTextStats() },
-        "edit.upper" to { editOp { EditOps.changeCase(it, true) } }, "edit.lower" to { editOp { EditOps.changeCase(it, false) } }, "edit.toggleCase" to { editOp { EditOps.toggleCase(it) } }, "edit.capitalizeWords" to { editOp { EditOps.capitalizeWords(it) } }, "edit.base64Encode" to { editOp { if (!EditOps.base64Encode(it)) say("edit.base64Encode", "No selection or word to encode") } }, "edit.base64Decode" to { editOp { if (!EditOps.base64Decode(it)) say("edit.base64Decode", "Not valid Base64 text (UTF-8)") } }, "edit.urlEncode" to { editOp { if (!EditOps.urlEncode(it)) say("edit.urlEncode", "No selection or word to encode") } }, "edit.urlDecode" to { editOp { if (!EditOps.urlDecode(it)) say("edit.urlDecode", "Not valid URL percent-encoding (UTF-8)") } }, "edit.jsonEscape" to { editOp { if (!EditOps.jsonEscape(it)) say("edit.jsonEscape", "No selection or word to escape") } }, "edit.jsonUnescape" to { editOp { if (!EditOps.jsonUnescape(it)) say("edit.jsonUnescape", "Not valid JSON string escapes") } }, "edit.stripAnsi" to { editOp { val n = EditOps.stripAnsi(it); toast(if (n == 0) "No ANSI escape codes" else "Removed $n ANSI escape code(s)") } }, "edit.formatJson" to { editOp { if (EditOps.formatJson(it)) toast("Formatted JSON") else say("edit.formatJson", "Invalid JSON") } }, "edit.linesToJsonArray" to { linesAsJsonArray() }, "edit.jsonArrayToLines" to { jsonArrayToLines() }, "edit.minifyJson" to { editOp { if (EditOps.minifyJson(it)) toast("Minified JSON") else say("edit.minifyJson", "Invalid JSON") } },
+        "edit.upper" to { editOp { EditOps.changeCase(it, true) } }, "edit.lower" to { editOp { EditOps.changeCase(it, false) } }, "edit.toggleCase" to { editOp { EditOps.toggleCase(it) } }, "edit.capitalizeWords" to { editOp { EditOps.capitalizeWords(it) } },
+        "edit.toCamel" to { transformCase("edit.toCamel", CaseConvert.Style.CAMEL) }, "edit.toPascal" to { transformCase("edit.toPascal", CaseConvert.Style.PASCAL) }, "edit.toSnake" to { transformCase("edit.toSnake", CaseConvert.Style.SNAKE) }, "edit.toKebab" to { transformCase("edit.toKebab", CaseConvert.Style.KEBAB) }, "edit.toConstant" to { transformCase("edit.toConstant", CaseConvert.Style.CONSTANT) }, "edit.base64Encode" to { editOp { if (!EditOps.base64Encode(it)) say("edit.base64Encode", "No selection or word to encode") } }, "edit.base64Decode" to { editOp { if (!EditOps.base64Decode(it)) say("edit.base64Decode", "Not valid Base64 text (UTF-8)") } }, "edit.urlEncode" to { editOp { if (!EditOps.urlEncode(it)) say("edit.urlEncode", "No selection or word to encode") } }, "edit.urlDecode" to { editOp { if (!EditOps.urlDecode(it)) say("edit.urlDecode", "Not valid URL percent-encoding (UTF-8)") } }, "edit.jsonEscape" to { editOp { if (!EditOps.jsonEscape(it)) say("edit.jsonEscape", "No selection or word to escape") } }, "edit.jsonUnescape" to { editOp { if (!EditOps.jsonUnescape(it)) say("edit.jsonUnescape", "Not valid JSON string escapes") } }, "edit.stripAnsi" to { editOp { val n = EditOps.stripAnsi(it); toast(if (n == 0) "No ANSI escape codes" else "Removed $n ANSI escape code(s)") } }, "edit.formatJson" to { editOp { if (EditOps.formatJson(it)) toast("Formatted JSON") else say("edit.formatJson", "Invalid JSON") } }, "edit.linesToJsonArray" to { linesAsJsonArray() }, "edit.jsonArrayToLines" to { jsonArrayToLines() }, "edit.minifyJson" to { editOp { if (EditOps.minifyJson(it)) toast("Minified JSON") else say("edit.minifyJson", "Invalid JSON") } },
         "edit.detectIndent" to { detectIndentation() },
         "edit.indentToSpaces" to { editOp { convertIndent(it, true) } },
         "edit.indentToTabs" to { editOp { convertIndent(it, false) } },
@@ -8334,8 +8340,44 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         say("edit.flatten", "Flattened to one line")
     }
 
-    private fun copyMarkdownPlain() {
-        val doc = docs.getOrNull(active) ?: run { say("markdown.copyPlain", "Copy Plain Text: no document open"); return }
+    /**
+     * The case conversions (`edit.toCamel`..`edit.toConstant`): the selection, or the word at the caret when nothing is
+     * selected - the word under the caret is the identifier a reader means when they run this from inside it, and it is
+     * the same widening Upper/Lower/Capitalize already do. One batch edit, one undo, the result left selected so a
+     * second conversion applies to the same text. A conversion that would write the same bytes back says which style
+     * the text is already in instead of doing nothing, and text with no letters or digits says there is nothing to
+     * convert - the two refusals are different sentences because they are different situations.
+     */
+    private fun transformCase(id: String, style: CaseConvert.Style) {
+        val ed = editor ?: run { say(id, "No editor to change"); return }
+        val doc = docs.getOrNull(active) ?: run { say(id, "No file is open"); return }
+        val first = ed.cursor
+        if (!first.isSelected) ed.selectWord(first.leftLine, first.leftColumn)
+        val c = ed.cursor
+        if (!c.isSelected) { say(id, "Select the identifier to convert first"); return }
+        val sel = ed.text.substring(c.left, c.right)
+        val out = CaseConvert.convert(sel, style)
+        if (out == null) {
+            say(id, if (CaseConvert.hasWords(sel)) "Already " + style.label else "Nothing to convert")
+            return
+        }
+        val t = ed.text
+        t.beginBatchEdit()
+        try {
+            t.replace(c.left, c.right, out)
+        } finally {
+            t.endBatchEdit()
+        }
+        val p = t.indexer.getCharPosition(c.left)
+        val q = t.indexer.getCharPosition(c.left + out.length)
+        ed.setSelectionRegion(p.line, p.column, q.line, q.column)
+        doc.dirty = true
+        say(id, "Converted to " + style.label)
+    }
+
+    /**
+     * Edit: Remove the Common Indentation - a block pasted out of a function body arrives with the same indent on every
+ : no document open"); return }
         if (doc.scope != "text.html.markdown") { say("markdown.copyPlain", "Copy Plain Text works on .md files"); return }
         val c = editor?.cursor
         val source = if (c != null && c.isSelected) doc.content.substring(c.left, c.right) else doc.content.toString()
