@@ -31,7 +31,7 @@
 # VERDICTS. PASS, FAIL, MANUAL - the shapes tools/qa/lib writes. A row whose precondition was never reached is MANUAL
 # with 'NO-SIGNAL:' in front of its evidence, never a PASS.
 
-ROWS="SYMBOL-OPEN SYMBOL-CTRL"
+ROWS="SYMBOL-OPEN SYMBOL-CTRL COPY-FENCE COPY-FENCE-CTL COPY-OUTLINE SYMBOL-NEXT SYMBOL-PREV"
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
 . "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
@@ -75,6 +75,10 @@ status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 tap_text() { dump "$1" >/dev/null 2>&1 || return 1
   text_attrs_center "$OUT/$1.xml" "$2"; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
+palcmd() { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
+hasc()   { texts "$2" | grep -cF -- "$1"; }        # text nodes containing a literal string
+hasex()  { texts "$2" | grep -cxF -- "$1"; }       # text nodes exactly equal to a literal string
+park()   { $ADB shell input keycombination $CTRL 123; sleep 0.8; key enter; sleep 0.8; }
 
 # tab_is TAG NAME MARK [SECONDS] [FO0] [switch]: the file this row is about to measure is the file on screen. Prints a
 # sentence and returns 1 when it is not, and writes the signal that answered - and how many dumps it took - to
@@ -321,6 +325,64 @@ WHY=$(first_failure \
   "a symbol was opened for a name the project does not define (opens went from ${N0:-?} to ${N1:-?}, newest '$(last_open)')" "$([ "$N1" = "$N0" ] && echo 1 || echo 0)" \
   "the caret moved on a query that matched nothing (status bar '${AFTER:-nothing}', was '${STAY:-nothing}')" "$([ "$AFTER" = "$STAY" ] && echo 1 || echo 0)")
 res SYMBOL-CTRL "a name the project does not define commits no row and opens no file: with the palette showing the typed query on its own screen, Enter wrote '$NONE', the same session's earlier commit came from a list of ${POSOF:-?} ('${POSCOMMIT:-none}'), no symbols-open line was added (${N0:-?} before, ${N1:-?} after) and the status bar still reads '${AFTER:-nothing}' (was '${STAY:-nothing}')" "$OK2" "the palette's screen before the commit, the exact commit line for the unmatched query, the positive leg's commit line as the list it filtered from, and the open count either side${WHY:+; FIRST FAILURE: $WHY}; symctl-palette.png, symctl-after.png; tab identity: $(tabsig) in $(tabdumps) dump(s)"
+
+# ===== the three features that landed on 2026-12-28, measured as what the user sees =====
+#
+# COPY-FENCE: the palette's "Edit: Copy the Selection as a Code Block" puts the SELECTION on the clipboard inside a fence
+# whose tag is the tab's own language (Syntax.languageName lower-cased, sanitised by MdCodeBlock.infoString). Proven the
+# way a copy is proven here: paste it and read the text. A build that copies the raw selection pastes it with no fence;
+# a build whose tag is a constant pastes a tag this tab does not carry. The fixture is Python on purpose - the claim is
+# that the tag comes from the TAB, and a Python tab is what proves the tag is not a constant.
+tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 4; park
+$ADB shell input keycombination $CTRL 122; sleep 1                 # Ctrl+Home: the caret to the first line
+$ADB shell input keycombination $SHIFT 123; sleep 1                # Shift+End: that whole line, selected
+SEL0=$(status cf0)
+palcmd "Edit: Copy the Selection as a Code Block"; sleep 2
+FTO=$(texts cf-toast); FTO1=$(printf '%s' "$FTO" | tr '\n' '|')
+TOK=$(printf '%s\n' "$FTO" | grep -c 'Copied as a .* code block')
+ctrl n; sleep 2; ctrl v; sleep 2; texts cf-paste >/dev/null
+FH=$(hasc '```' cf-paste); FTAG=$(hasex '```python' cf-paste); FBODY=$(hasc 'def ' cf-paste)
+CFV=0; [ "$FH" -eq 2 ] && [ "$FTAG" -eq 1 ] && [ "$FBODY" -ge 1 ] && [ "$TOK" -ge 1 ] && CFV=1
+res COPY-FENCE "first line of sym_a.py selected, palette Edit: Copy the Selection as a Code Block, pasted into a new tab: the clipboard carries a fenced block whose tag is the tab's own language (fence lines=$FH expect 2, a fence line reading exactly python=$FTAG expect 1, the selection's own text still inside=$FBODY expect at least 1, a toast saying Copied as a ... code block=$TOK expect 1)" $CFV "status before the command '$SEL0'; toast nodes '$FTO1'; the pasted tab's text nodes are in cf-paste.xml"
+# COPY-FENCE-CTL: with nothing selected the same command refuses instead of copying an empty fence, and the clipboard
+# keeps what it held - the control is the fence the row above put there, so it must still be there after the refusal.
+$ADB shell input keycombination $CTRL 122; sleep 1                 # Ctrl+Home collapses the selection
+palcmd "Edit: Copy the Selection as a Code Block"; sleep 2
+CTO=$(texts cf-ctl-toast); CTO1=$(printf '%s' "$CTO" | tr '\n' '|')
+CREF=$(printf '%s\n' "$CTO" | grep -c 'Select the code to copy first')
+ctrl n; sleep 2; ctrl v; sleep 2; texts cf-ctl >/dev/null
+CKEEP=$(hasc '```' cf-ctl)
+CCV=0; [ "$CREF" -ge 1 ] && [ "$CKEEP" -eq 2 ] && CCV=1
+res COPY-FENCE-CTL "nothing selected, same command: it refuses and says Select the code to copy first ($CREF expect at least 1) and the clipboard still carries the fence from the row above ($CKEEP expect 2)" $CCV "toast nodes '$CTO1'; the pasted tab's text nodes are in cf-ctl.xml"
+#
+# COPY-OUTLINE: "Go: Copy the Outline" puts the file's symbols on the clipboard as one <kind> <name>  :<line> per line,
+# indented by nesting, through the same SymbolOutline.extract the outline list uses. The row reads the clipboard back and
+# counts what it can see: lines carrying the "  :<n>" suffix, and whether that count is the number the toast named. The
+# fixture is Python; the claim under test is the copy, not the Go grammar, and the row says so.
+tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 3; park
+palcmd "Go: Copy the Outline"; sleep 2
+OTO=$(texts ol-toast); OTO1=$(printf '%s' "$OTO" | tr '\n' '|')
+OCN=$(printf '%s\n' "$OTO" | grep -o -m1 -E 'Copied [0-9]+ symbol' | grep -o -E '[0-9]+' | head -1)
+ctrl n; sleep 2; ctrl v; sleep 2; texts ol-paste >/dev/null
+OLINES=$(texts ol-paste | grep -c -E '^[A-Za-z]+ [A-Za-z0-9_]+  :[0-9]+$')
+OV=0; [ -n "$OCN" ] && [ "$OCN" -ge 1 ] && [ "$OLINES" -eq "$OCN" ] && OV=1
+res COPY-OUTLINE "palette Go: Copy the Outline on sym_a.py, pasted into a new tab: the clipboard carries one kind-name-line per symbol in the form the outline list uses (lines matching kind name and :line=$OLINES, the toast said $([ -n "$OCN" ] && echo "$OCN" || echo 'no number') symbol(s) - the two must be equal)" $OV "toast nodes '$OTO1'; the pasted tab's text nodes are in ol-paste.xml"
+#
+# SYMBOL-NEXT / SYMBOL-PREV: the caret jumps to the next or previous symbol's line, through SymbolNav.step. The reading is
+# the status bar, which is the app's own answer to "where is the caret", and the toast, which names the symbol it landed
+# on. Stepping past the last symbol must say so and NOT wrap, so the row reads the status line after a step that the
+# toast refused: it may not have moved.
+tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 3; park
+$ADB shell input keycombination $CTRL 122; sleep 1                 # Ctrl+Home: line 1, above every symbol
+N0=$(status sn0)
+palcmd "Go: Next Symbol"; sleep 2
+N1=$(status sn1); NTO=$(texts sn-toast); NTO1=$(printf '%s' "$NTO" | tr '\n' '|')
+NOK=0; [ -n "$N1" ] && [ "$N1" != "$N0" ] && NOK=1
+res SYMBOL-NEXT "caret on the first line, palette Go: Next Symbol: the caret moves to the next symbol's line (status before '${N0:-unread}', after '${N1:-unread}') and the toast names the symbol it landed on" $NOK "status before '$N0', after '$N1'; toast nodes '$NTO1'"
+palcmd "Go: Previous Symbol"; sleep 2
+P1=$(status sp1); PTO=$(texts sp-toast); PTO1=$(printf '%s' "$PTO" | tr '\n' '|')
+POK=0; [ -n "$P1" ] && [ "$P1" != "$N1" ] && POK=1
+res SYMBOL-PREV "from that symbol, palette Go: Previous Symbol: the caret moves back to a different line (status before '${N1:-unread}', after '${P1:-unread}')" $POK "status before '$N1', after '$P1'; toast nodes '$PTO1'"
 
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null
