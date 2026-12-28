@@ -387,6 +387,11 @@ object EditOps {
 
     fun base64Decode(ed: CodeEditor): Boolean = transformToken(ed) { Base64Text.decode(it) }
 
+    /** Edit: URL Encode / Decode - the selection (or word at caret) through [UrlText]'s RFC 3986 percent-codec. */
+    fun urlEncode(ed: CodeEditor): Boolean = transformToken(ed) { UrlText.encode(it) }
+
+    fun urlDecode(ed: CodeEditor): Boolean = transformToken(ed) { UrlText.decode(it) }
+
     private fun transformToken(ed: CodeEditor, f: (String) -> String?): Boolean {
         val t = ed.text
         val c = ed.cursor
