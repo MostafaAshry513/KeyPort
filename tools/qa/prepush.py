@@ -733,6 +733,18 @@ def self_test():
     lock = _lock_path()
     was = os.path.exists(lock)
     saved = open(lock).read() if was else None
+    # A LOCK THAT WAS ALREADY THERE HAS TO COME BACK, AND THE CASE READS IT AFTER THE BLOCK. The self-test ran with no
+    # lock present, so `was` was false and the `saved is not None` half of the restore below was never taken: the
+    # mutation operator inverted it and nothing changed, because both readings fell through to the same unlink. So the
+    # fixture plants a lock of its own first and the case after the finally compares the file with what was planted.
+    # The restore is a side effect that happens after the cases inside the block have finished, which is why the thing
+    # to assert is the file rather than any case's own output.
+    planted = 'a lock that was here before the self-test\n'
+    was_before = was
+    if not was:
+        with open(lock, 'w') as fh:
+            fh.write(planted)
+        was, saved = True, planted
     try:
         with open(lock, 'w') as fh:
             fh.write('%d %s %s\n' % (os.getpid(), 'now', 'here'))
@@ -770,6 +782,15 @@ def self_test():
                 fh.write(saved)
         elif os.path.exists(lock):
             os.unlink(lock)
+    # THE RESTORE, READ BACK. A missing file is not a crash here: it is the finding, and it is what an inverted
+    # `saved is not None` produces.
+    _after = open(lock).read() if os.path.exists(lock) else None
+    cases.append((_after == saved,
+                  'the lock that was already there is put back, not deleted (found %r)' % (_after,)))
+    # AND THE PLANT IS NOT LEFT BEHIND. The lock was this test's own fixture, so a self-test run does not leave a file a
+    # later pass has to notice and clear; one that was there before is restored and kept, which is the case above.
+    if not was_before and os.path.exists(lock):
+        os.unlink(lock)
     # THE SUMMARY IS THE THING THAT REPLACED READING A CHECK'S OUTPUT, so it is held to both directions here: a green
     # run exits 0, a single red exits non-zero and names the subject. A summary that cannot red is the defect it fixes.
     import io as _io
