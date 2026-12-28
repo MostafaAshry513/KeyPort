@@ -789,6 +789,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Search: Replace", "Ctrl+H") { openFind(true) },
         Cmd("Search: Find from Clipboard", "") { findFromClipboard() },
         Cmd("Search: Replace with Clipboard", "") { replaceWithClipboard() },
+        Cmd("Search: Replace All in Selection", "") { replaceAllInSelection() },
         Cmd("Search: Find in Files from Clipboard", "") { searchInFilesFromClipboard() },
         Cmd("Search: Find in Selection...", "") { findInSelection() },
         Cmd("Search: Find Previous in Selection...", "") { findInSelectionPrev() },
@@ -912,7 +913,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "tab.close" to { closeActive() }, "tab.next" to { switchBy(1) }, "tab.prev" to { switchBy(-1) },
         "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
         "palette.recent" to { showRecentFiles() }, "palette.problems" to { openPalette(PalMode.PROBLEMS) },
-        "find.open" to { openFind(false) }, "find.replace" to { openFind(true) }, "find.fromClipboard" to { findFromClipboard() }, "find.replaceFromClipboard" to { replaceWithClipboard() }, "search.fromClipboard" to { searchInFilesFromClipboard() }, "find.inSelection" to { findInSelection() }, "find.inSelectionPrev" to { findInSelectionPrev() }, "find.caseSensitive" to { toggleFindCase() }, "find.regex" to { toggleFindRegex() }, "find.wholeWord" to { toggleFindWholeWord() }, "find.editReplacement" to { editFindReplacement() },
+        "find.open" to { openFind(false) }, "find.replace" to { openFind(true) }, "find.fromClipboard" to { findFromClipboard() }, "find.replaceFromClipboard" to { replaceWithClipboard() }, "find.replaceInSelection" to { replaceAllInSelection() }, "search.fromClipboard" to { searchInFilesFromClipboard() }, "find.inSelection" to { findInSelection() }, "find.inSelectionPrev" to { findInSelectionPrev() }, "find.caseSensitive" to { toggleFindCase() }, "find.regex" to { toggleFindRegex() }, "find.wholeWord" to { toggleFindWholeWord() }, "find.editReplacement" to { editFindReplacement() },
         "search.project" to { openPalette(PalMode.SEARCH) }, "run.start" to { runCurrentFile() }, "python.runTestsInFile" to { runTestsInFile() }, "python.runTestClass" to { runTestClassAtCaret() }, "python.insertMainGuard" to { insertMainGuard() }, "python.insertShebang" to { insertShebang() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "problems.next" to { problemStep(true) }, "problems.copy" to { copyProblemsAsText() }, "problems.prev" to { problemStep(false) }, "symbols.project" to { openPalette(PalMode.SYMBOLS) }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO }, "goto.lineFromClipboard" to { gotoLineFromClipboard() }, "goto.lineFromSelection" to { gotoLineFromSelection() }, "goto.fileStart" to { editOp { (it as? KpEditor)?.gotoFileStart() } }, "goto.fileEnd" to { editOp { (it as? KpEditor)?.gotoFileEnd() } }, "go.nextBlankLine" to { gotoBlankLine(true) }, "go.prevBlankLine" to { gotoBlankLine(false) },
         "file.reopenUtf8" to { reopenAs("UTF-8") }, "file.reopenUtf16le" to { reopenAs("UTF-16LE") }, "file.reopenUtf16be" to { reopenAs("UTF-16BE") }, "file.reopenUtf32le" to { reopenAs("UTF-32LE") }, "file.reopenUtf32be" to { reopenAs("UTF-32BE") }, "file.reopenWin1252" to { reopenAs("windows-1252") }, "file.reopenLatin1" to { reopenAs("ISO-8859-1") },
         "file.copyPath" to { copyDocPath(false) }, "file.copyShellPath" to { copyShellPath() }, "file.copyRelativePath" to { copyDocPath(true) },
@@ -9422,6 +9423,44 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val n = ed.selectAllOccurrences()
         if (n <= 1) return   // the refusal already spoke; one occurrence needs no announcement
         say("edit.selectAllOccurrences", "$n occurrences selected")
+    }
+
+    /**
+     * Search: Replace All in Selection - the find bar's query and replacement applied ONLY inside the selected text.
+     * Replace All (preview) rewrites the whole document, so restricting a replace to one block meant replacing the
+     * document and undoing the rest by hand. The engine is the one the project replace already uses
+     * ([ProjectReplace.compile] + [ProjectReplace.replaceAll], so the case/regex/whole-word flags and `$1` expansion are
+     * the same rules), the scope is the selection, and the result replaces the selection in one edit and one undo.
+     * No selection, no query, no replacement text or no match inside the scope is refused with a message.
+     */
+    private fun replaceAllInSelection() {
+        val ed = editor ?: run { say("find.replaceInSelection", "No editor to change"); return }
+        val doc = docs.getOrNull(active) ?: run { say("find.replaceInSelection", "No file is open"); return }
+        val c = ed.cursor
+        if (!c.isSelected) { say("find.replaceInSelection", "Select the text to replace in first"); return }
+        if (findText.isEmpty()) { say("find.replaceInSelection", "Nothing to find"); return }
+        if (replText.isEmpty()) { say("find.replaceInSelection", "Nothing to replace with: set the replacement first"); return }
+        val scope = ed.text.substring(c.left, c.right)
+        val o = searchOpts()
+        val re = try { ProjectReplace.compile(findText, o) } catch (e: ProjectReplace.BadPattern) {
+            say("find.replaceInSelection", "Bad pattern: " + (e.message ?: "?") + ""); return
+        }
+        val r = try { ProjectReplace.replaceAll(scope, re, replText, o) } catch (e: ProjectReplace.BadPattern) {
+            say("find.replaceInSelection", "Bad replacement: " + (e.message ?: "?") + ""); return
+        }
+        if (r == null) { say("find.replaceInSelection", "No match in the selection"); return }
+        val t = ed.text
+        t.beginBatchEdit()
+        try {
+            t.replace(c.left, c.right, r.first)
+        } finally {
+            t.endBatchEdit()
+        }
+        val p = t.indexer.getCharPosition(c.left)
+        val q = t.indexer.getCharPosition(c.left + r.first.length)
+        ed.setSelectionRegion(p.line, p.column, q.line, q.column)
+        doc.dirty = true
+        say("find.replaceInSelection", "Replaced " + r.second + " in the selection")
     }
 
     private fun replaceAllPreview() {
