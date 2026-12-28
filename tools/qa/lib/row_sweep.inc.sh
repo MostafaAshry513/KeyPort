@@ -22,6 +22,13 @@ row_sweep_pids() {
   ps -ef 2>/dev/null | grep '[r]ows\.sh' | grep -v 'gate_walk' | awk '{print $2}'
 }
 
+# row_sweep_names: the same processes as "pid: argv", so a row can name what it found instead of a bare pid. A pid alone
+# is a number a reader has to go and resolve after the process is gone; the argv is the thing that says which script was
+# pressing the device, and it is what the reader needs while deciding whether the run it is looking at measured the app.
+row_sweep_names() {
+  ps -eo pid=,args= 2>/dev/null | grep '[r]ows\.sh' | grep -v 'gate_walk' | sed 's/^ *\([0-9][0-9]*\) */\1: /'
+}
+
 # row_sweep: stop them. 0 = there was nothing to stop. 1 = something was running and is now gone; ROW_SWEPT names the pids.
 # A process that survives SIGTERM gets SIGKILL after the grace period - a reader blocked on a device read does not always
 # act on TERM, and leaving it running is the contamination this function exists to end.

@@ -337,11 +337,18 @@ for s in $SCRIPTS; do
   case "$WEL" in yes*) ;; *) RB="$RB the app did not come back on the Welcome tab after pm clear ($WTRY attempt(s) in round $ROUND; last dump text: $(texts gwboot | grep -v '^$' | head -6 | tr '\n' '/'))";; esac
   [ -n "$RB0" ] && RB="$RB0 $RB"
   if [ -n "$RB" ]; then RESETBAD=1; RESETSUM="$RESETSUM ${s%.sh}:$RB"; else RESETSUM="$RESETSUM ${s%.sh}:ok($WTRY)$([ "$ROUND" = 2 ] && echo '+2nd-clear')"; fi
-  # A STEP THAT STARTS ON A DEVICE ANOTHER ROW SCRIPT IS STILL DRIVING IS NOT A MEASUREMENT OF THE APP. The scripts fork
-  # readers and nested helpers, and one that ends by timeout or signal does not always take them with it; the leftovers
-  # keep driving the emulator while this script writes its rows. So the leftovers are stopped before the step starts, the
-  # step is named as contaminated when there were any, and the run does not get to call the result a green.
-  if ! row_sweep; then CONTAM=1; CONTSUM="$CONTSUM ${s%.sh}:ran-after-leftover(${ROW_SWEPT})"; fi
+  # A STEP THAT STARTS ON A DEVICE ANOTHER ROW SCRIPT IS STILL DRIVING IS NOT A MEASUREMENT OF THE APP, SO IT IS NOT RUN.
+  # The scripts fork readers and nested helpers, and one that ends by timeout or signal does not always take them with it;
+  # the leftovers keep driving the emulator while this script writes its rows. Recording that as contaminated still leaves
+  # a number in the ledger that somebody will read and subtract, so the walk stops here instead and names the process by
+  # pid and argv. A script that was not run has no rows, and the W14 row says not-run rather than a count of them.
+  FOREIGN=$(row_sweep_names)
+  if [ -n "$FOREIGN" ]; then
+    printf '| GATE-DEVICE | no other row script is driving the device | NO-SIGNAL: %s was not run: another row script was alive on this device when the step started, so a row it wrote would be a reading of that process and not of the app (%s); the regression loop stopped here and the scripts behind it did not run | ps -eo pid=,args= |\n' "$s" "$FOREIGN" >> "$OUT/results.md"
+    echo "FATAL: another row script is alive on this device: $FOREIGN" >&2
+    CONTAM=1; CONTSUM="$CONTSUM ${s%.sh}:not-run(foreign)"
+    break
+  fi
   # AND THE STEP IS BOUNDED. A script that hangs took the whole walk with it four times tonight; the ceiling is per script
   # and the state it ended in is named, so a timeout reads as NO-SIGNAL for that script rather than as a FAIL of its
   # subject - reg_verdict already reds a non-zero status, and CONTSUM says which status and why.

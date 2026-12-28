@@ -74,9 +74,18 @@ case_ 'a hanging script is stopped by the ceiling (124)' 124 "$rc"
 case_ 'and the state is timeout, not a verdict on the script' 'timeout' "$ROW_RUN_STATE"
 case_ 'the log the walk reads is still written' 1 "$([ -f "$d/hang.log" ] && echo 1 || echo 0)"
 
+# 6. the row that stops a step names the process it found, with its argv - a pid alone is resolved after the process is gone.
+mkfake "$d/zz_named_rows.sh"
+bash "$d/zz_named_rows.sh" & NAMED=$!
+sleep 0.5
+case_ 'the sweep names what it found, with the script'"'"'s own name and not only a pid' 1 \
+  "$(row_sweep_names | grep -c "^${NAMED}: .*zz_named_rows\.sh")"
+row_sweep >/dev/null 2>&1 || true
+wait "$NAMED" 2>/dev/null
+
 # NOTHING THIS FILE STARTED OUTLIVES IT. A case that leaves a sleeper behind would make the next run's first case read
 # a machine that is not quiet, and the walk's own guard would have to clear a process a test made.
 row_sweep >/dev/null 2>&1 || true
 
-if [ "$fails" = 0 ]; then printf 'row sweep self-test: %d case(s) passed\n' 11
+if [ "$fails" = 0 ]; then printf 'row sweep self-test: %d case(s) passed\n' 12
 else printf 'row sweep self-test: %d case(s) wrong\n' "$fails"; exit 1; fi
