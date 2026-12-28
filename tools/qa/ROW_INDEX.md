@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 719 carry a guard, 301 derived, 418 proximity (58%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2208 rows below, 1862 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 346 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 714 carry a guard, 298 derived, 416 proximity (58%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 49 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2207 rows below, 1861 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 346 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1141,18 +1141,17 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | LINK8 | qa_touch.sh | 1064 | asserting | - | - | F24 |
 | LINK9 | qa_touch.sh | 1070 | asserting | - | - | F24 |
 | LS-SHOWN | term_pane_facts.sh | 240 | asserting | - | - | F06 |
-| LSP-BEHIND | problems_rows.sh | 299 | manual | lsp-behind-version.patch | - | F14 |
-| LSP-BEHIND | problems_rows.sh | 311 | manual | lsp-behind-version.patch | BEHCRC | F14 |
-| LSP-BEHIND | problems_rows.sh | 313 | manual | lsp-behind-version.patch | BEHCRC | F14 |
-| LSP-BEHIND | problems_rows.sh | 315 | manual | lsp-behind-version.patch | BEHCOUNT | F14 |
-| LSP-BEHIND | problems_rows.sh | 320 | asserting | lsp-behind-version.patch | BEHCOUNT (proximity) | F14 |
-| LSP-BEHIND-SYNC | problems_rows.sh | 336 | manual | lsp-sync-throws.patch | BEHCOUNT (proximity) | F14 |
-| LSP-BEHIND-SYNC | problems_rows.sh | 341 | manual | lsp-sync-throws.patch | SYNCRC | F14 |
-| LSP-BEHIND-SYNC | problems_rows.sh | 347 | manual | lsp-sync-throws.patch | SYNCRC | F14 |
-| LSP-BEHIND-SYNC | problems_rows.sh | 349 | manual | lsp-sync-throws.patch | SYNCRC (proximity) | F14 |
-| LSP-BEHIND-SYNC | problems_rows.sh | 367 | manual | lsp-sync-throws.patch | PUSHCRC | F14 |
-| LSP-BEHIND-SYNC | problems_rows.sh | 369 | manual | lsp-sync-throws.patch | PUSHB | F14 |
-| LSP-BEHIND-SYNC | problems_rows.sh | 374 | asserting | lsp-sync-throws.patch | PUSHB (proximity) | F14 |
+| LSP-BEHIND | problems_rows.sh | 300 | manual | lsp-behind-version.patch | - | F14 |
+| LSP-BEHIND | problems_rows.sh | 311 | asserting | lsp-behind-version.patch | - | F14 |
+| LSP-BEHIND | problems_rows.sh | 312 | asserting | lsp-behind-version.patch | - | F14 |
+| LSP-BEHIND | problems_rows.sh | 313 | manual | lsp-behind-version.patch | - | F14 |
+| LSP-BEHIND-SYNC | problems_rows.sh | 329 | manual | lsp-sync-throws.patch | - | F14 |
+| LSP-BEHIND-SYNC | problems_rows.sh | 334 | manual | lsp-sync-throws.patch | SYNCRC | F14 |
+| LSP-BEHIND-SYNC | problems_rows.sh | 340 | manual | lsp-sync-throws.patch | SYNCRC | F14 |
+| LSP-BEHIND-SYNC | problems_rows.sh | 342 | manual | lsp-sync-throws.patch | SYNCRC (proximity) | F14 |
+| LSP-BEHIND-SYNC | problems_rows.sh | 360 | manual | lsp-sync-throws.patch | PUSHCRC | F14 |
+| LSP-BEHIND-SYNC | problems_rows.sh | 362 | manual | lsp-sync-throws.patch | PUSHB | F14 |
+| LSP-BEHIND-SYNC | problems_rows.sh | 367 | asserting | lsp-sync-throws.patch | PUSHB (proximity) | F14 |
 | LSP-STALE-REFUSE | lsp_rename_cross_rows.sh | 895 | asserting | lsp-answer-window.patch | C0 (proximity) | F14 |
 | LSP-STALE-REFUSE | lsp_rename_cross_rows.sh | 903 | asserting | lsp-answer-window.patch | - | F14 |
 | LSP-STALE-REFUSE | lsp_rename_cross_rows.sh | 911 | asserting | lsp-answer-window.patch | - | F14 |
@@ -1374,20 +1373,20 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PREFLIGHT | preview_scale.sh | 64 | asserting | - | - | - |
 | PREFLIGHT | preview_scale.sh | 66 | asserting | - | - | - |
 | PREREQ-SSH | run_f01_f22.sh | 1652 | asserting | - | - | - |
-| PROBLEM-NEXT | problems_rows.sh | 239 | manual | - | - | F11 |
-| PROBLEM-NEXT | problems_rows.sh | 251 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NEXT | problems_rows.sh | 263 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NEXT | problems_rows.sh | 285 | asserting | - | - | F11 |
-| PROBLEM-NEXT-WRAP | problems_rows.sh | 240 | manual | - | - | F11 |
-| PROBLEM-NEXT-WRAP | problems_rows.sh | 252 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NEXT-WRAP | problems_rows.sh | 264 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NEXT-WRAP | problems_rows.sh | 399 | asserting | lsp-sync-throws.patch | - | F11 |
-| PROBLEM-NONE | problems_rows.sh | 241 | manual | - | - | F11 |
-| PROBLEM-NONE | problems_rows.sh | 253 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NONE | problems_rows.sh | 265 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NONE | problems_rows.sh | 409 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NONE | problems_rows.sh | 418 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NONE | problems_rows.sh | 431 | asserting | - | TABFO (proximity) | F11 |
+| PROBLEM-NEXT | problems_rows.sh | 240 | manual | - | - | F11 |
+| PROBLEM-NEXT | problems_rows.sh | 252 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NEXT | problems_rows.sh | 264 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NEXT | problems_rows.sh | 286 | asserting | - | - | F11 |
+| PROBLEM-NEXT-WRAP | problems_rows.sh | 241 | manual | - | - | F11 |
+| PROBLEM-NEXT-WRAP | problems_rows.sh | 253 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NEXT-WRAP | problems_rows.sh | 265 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NEXT-WRAP | problems_rows.sh | 392 | asserting | lsp-sync-throws.patch | - | F11 |
+| PROBLEM-NONE | problems_rows.sh | 242 | manual | - | - | F11 |
+| PROBLEM-NONE | problems_rows.sh | 254 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NONE | problems_rows.sh | 266 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NONE | problems_rows.sh | 402 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NONE | problems_rows.sh | 411 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NONE | problems_rows.sh | 424 | asserting | - | TABFO (proximity) | F11 |
 | PTY0 | pty_rows.sh | 223 | asserting | - | - | F06 |
 | PTY0a | pty_rows.sh | 264 | manual | - | T0GOK | F06 |
 | PTY0a-hw | pty_rows.sh | 267 | manual | - | T0GOK | F06 |

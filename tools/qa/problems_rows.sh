@@ -28,6 +28,7 @@
 
 ROWS="PROBLEM-NEXT PROBLEM-NEXT-WRAP PROBLEM-NONE LSP-BEHIND LSP-BEHIND-SYNC"
 
+. "$(cd "$(dirname "$0")" && pwd)/lib/lsp_behind.inc.sh"   # lsp_behind_verdict(): the LSP-BEHIND decision, shared with its self-test
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
 . "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
@@ -301,24 +302,16 @@ else
   # grep EXIT 2 IS NOT "NO MATCH": a capture that is there and cannot be read would otherwise read as "the server
   # was never behind", which is the same false abstention the logcap_why guard above exists to prevent - the file has
   # lines, so logcap_why is silent, and only the read's own exit says the read failed.
-  BEHRC=0
-  BEHLINE=$(grep -m1 'op=diags result=' "$OUT/logcat-full.txt" 2>/dev/null) || BEHRC=$?
-  BEHCRC=0
-  BEHCOUNT=$(grep -c 'op=diags result=behind' "$OUT/logcat-full.txt" 2>/dev/null) || BEHCRC=$?
+  # THE DECISION IS THE LIBRARY'S, SO THE ROW AND ITS SELF-TEST CANNOT DRIFT (main's code-only backlog, item 4). lsp_behind_verdict
+  # answers PASS, FAIL <why> or ABSTAIN <why> from the capture and the bar text; the row only maps that onto its emitter.
   shot pbehind
   BARTEXT=$(texts pbehind 2>/dev/null | grep -m1 -E 'problems|server behind' || true)
-  if [ "${BEHRC:-0}" -ge 2 ] || [ "${BEHCRC:-0}" -ge 2 ]; then
-    resn LSP-BEHIND "$BEHCLAIM" "logcat-full.txt is there and the read failed (grep exit ${BEHRC}/${BEHCRC}), so this run cannot say whether the server was behind; the capture being readable is the precondition, not the app's answer"
-  elif [ -z "$BEHLINE" ]; then
-  resn LSP-BEHIND "$BEHCLAIM" "the capture holds no op=diags line at all, so the server published nothing in this run and the marker was never exercised; this is not a verdict on the marker"
-elif [ "${BEHCOUNT:-0}" = 0 ]; then
-  resn LSP-BEHIND "$BEHCLAIM" "the server was never behind in this run - every push was about the current buffer ('$BEHLINE') - so the marker had nothing to say. The state is produced by mutations/lsp-behind-version.patch; a run without it measures the absence of the state, not the marker"
-else
-  OKB=0; printf '%s' "$BARTEXT" | grep -q 'server behind' && OKB=1
-  WHYB=$(first_failure \
-    "the app logged the server behind ('$BEHLINE') and the bar does not say so (bar text: '${BARTEXT:-nothing}'), so the product knows the list is old and does not tell the reader" "$OKB")
-  res LSP-BEHIND "$BEHCLAIM: the app logged '$BEHLINE' and the bar reads '${BARTEXT:-nothing}'" "$OKB" "the op=diags result=behind line with its published and sent versions, and the bar's own text beside it${WHYB:+; FIRST FAILURE: $WHYB}; pbehind.png"
-fi
+  BEHVERDICT=$(lsp_behind_verdict "$OUT/logcat-full.txt" "${BARTEXT:-}")
+  case "$BEHVERDICT" in
+    PASS) res LSP-BEHIND "$BEHCLAIM: the app logged '${LSP_BEHIND_LINE:-}' and the bar reads '${BARTEXT:-nothing}'" 1 "the op=diags result=behind line with its published and sent versions, and the bar text beside it" ;;
+    FAIL*) res LSP-BEHIND "$BEHCLAIM" 0 "${BEHVERDICT#FAIL }" ;;
+    *) resn LSP-BEHIND "$BEHCLAIM" "${BEHVERDICT#ABSTAIN }" ;;
+  esac
 fi
 
 # ===== LSP-BEHIND-SYNC =====
