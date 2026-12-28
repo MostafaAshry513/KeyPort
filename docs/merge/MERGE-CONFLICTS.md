@@ -348,3 +348,33 @@ holds `/root/wt-features-next` on `features/next`).
 Four supervisor messages reached this session that way — the merge rules arrived as three fragments and one complete instruction,
 and one arrived after the merge had already been pushed. The next merge should be typed into the session that owns the worktree, and
 the person running it should check that the whole instruction arrived before acting on it.
+
+## Two gate-reader findings on `fc08b5d8`, classified
+
+### (1) `edit.clearCursors` — **declaration question, declaration stays**
+
+`tools/qa/palette_reach_unreachable.txt:4` declares it unreachable, with its reason: "answered by Escape while multi-caret is
+active (multiKey), and multi-caret is not on main; it gets a palette entry when the feature lands, not before".
+
+Checked at `fc08b5d8`: the only occurrence of `edit.clearCursors` in the app sources is the **router id** at
+`app/src/main/kotlin/app/keyport/ide/MainActivity.kt:1196` — `"edit.clearCursors" to { (editor as? KpEditor)?.clearExtras() }`.
+There is **no `Cmd(...)` palette row** for it anywhere in the tree. So the report that "the palette does have an entry" mistook the
+bindable id in the router map for a palette row; the declaration is accurate and is not stale. **Line: `palette_reach_unreachable.txt:4`.
+Nothing to delete, nothing to add.** (The row itself is a product decision for a later round, not a gate fix.)
+
+### (2) `remote.replaceInFiles` — **reader question, not a product question; the row is correct**
+
+The palette row exists and is legal Kotlin at `app/src/main/kotlin/app/keyport/ide/MainActivity.kt:1005`:
+
+```kotlin
+Cmd("Remote: Replace in Files (server folder)", id = "remote.replaceInFiles", "") { startReplace(true) },
+```
+
+It passes `id` **by name** and then `""` **positionally**, which Kotlin permits because the positional argument is in its own
+position (the third parameter, `keys`). The declaration file has no entry for `remote.replaceInFiles`, and the reader reports it as
+having neither chord nor palette row — so the refusal is about **what the reader can parse**, not about the row: a `Cmd` whose
+arguments mix named and positional is unreadable to it, and since the reader now refuses an unreadable `Cmd` instead of skipping it,
+the row surfaces as a missing palette entry.
+
+**Verdict: do not touch the declaration or the row.** The fix belongs to the gate-fixes lane's reader (it must parse a named
+argument followed by a positional one, or say it cannot and name the line). Line to name: `MainActivity.kt:1005`.
