@@ -99,8 +99,11 @@ alive() { adb shell pidof $PKG >/dev/null; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_window.inc.sh"  # crashed(): the log window this row owns
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), res(), resm()
 . "$(cd "$(dirname "$0")" && pwd)/lib/rows.inc.sh"        # resn(): NO-SIGNAL with its cause named, for a row that measured nothing
-. "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"
-. "$(cd "$(dirname "$0")" && pwd)/lib/tap_verified.inc.sh"   # tapt(): a tap that says whether the screen changed       # fresh(): the cold start, bounded by time and able to fail
+. "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"       # fresh(): the cold start, bounded by time and able to fail
+# tapt_effect(): the tap helper that dumps before, taps, dumps after and compares md5 - 0 changed, 1 unchanged, 2 unreadable,
+# with TAP_EFFECT_WHY separating the tool's failure from the product's. ONE helper, not a second copy: two of them would replace
+# each other on main and whichever landed second would erase the first (main, 28 Dec 2026).
+. "$(cd "$(dirname "$0")" && pwd)/lib/screen.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/anr.inc.sh"         # crashed(): row_cells calls it on every cell and nothing else defines it
 . "$(cd "$(dirname "$0")" && pwd)/lib/storage.inc.sh"     # the all-files grant the picker needs
 . "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"  # text_attrs_tap(): the node readers
@@ -213,13 +216,14 @@ open_md() { # $1 = file name as a regex, $2 = text that must appear in the edito
     tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
     for k in 1 2 3; do
       dump tree >/dev/null 2>&1
-      local taprc=0
-      if grep -q "text=\"$1\"" "$OUT/tree.xml"; then tapt tree "^$1\$" || taprc=$?; else tapt tree '^kpproj$' || taprc=$?; fi
-      # A TAP THAT DID NOT CHANGE THE SCREEN IS THE TOOL'S FACT, NOT THE PRODUCT'S. tapt returns 1 for it and 2 when it could
-      # not tap at all (lib/tap_verified.inc.sh); both are carried out of here so the row can say what happened instead of
-      # "did not open as a markdown buffer" (28 Dec 2026, 15 rows that night).
-      if [ "$taprc" = 1 ]; then OPEN_MD_WHY="$TAPT_UNCHANGED_WHY"; return 1; fi
-      if [ "$taprc" = 2 ]; then OPEN_MD_WHY="$TAPT_WHY"; return 1; fi
+      # A TAP THAT DID NOT CHANGE THE SCREEN IS THE TOOL'S FACT, NOT THE PRODUCT'S. tapt_effect returns 1 for it and 2 when the
+      # screen could not be read, and TAP_EFFECT_WHY separates the two; the reason is carried out of here so the row can say
+      # what happened instead of "did not open as a markdown buffer" (28 Dec 2026, 15 rows that night).
+      if grep -q "text=\"$1\"" "$OUT/tree.xml"; then
+        tapt_effect tree "^$1\$" || { OPEN_MD_WHY="$TAP_EFFECT_WHY"; return 1; }
+      else
+        tapt_effect tree '^kpproj$' || { OPEN_MD_WHY="$TAP_EFFECT_WHY"; return 1; }
+      fi
       for j in 1 2 3 4 5 6; do
         texts ed-open-$try-$k >/dev/null 2>&1
         grep -q "text=\"[^\"]*$2" "$OUT/ed-open-$try-$k.xml" && return 0
