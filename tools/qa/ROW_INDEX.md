@@ -141,7 +141,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-SETTINGS-POPUP-IMEUP | stack_restore_rows.sh | 254 | asserting | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEUP-MID | stack_restore_rows.sh | 265 | manual | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEUP-MID | stack_restore_rows.sh | 267 | asserting | - | - | F17b |
-| ACCEPT-SETTINGS-POPUP-TS | ts_settings_popup.sh | 142 | asserting | - | - | - |
+| ACCEPT-SETTINGS-POPUP-TS | ts_settings_popup.sh | 144 | asserting | - | - | - |
 | ACCEPT-SIDE-BELOW | merged_flip_rows.sh | 406 | asserting | - | - | R02 |
 | ACCEPT-SIDE-RIGHT | merged_flip_rows.sh | 426 | asserting | - | - | R02 |
 | ACCEPT-STICKY-ROWS | merged_flip_rows.sh | 543 | asserting | - | FLOORPX | R02 |
@@ -2093,13 +2093,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TS-RESTART-COMPLETE | ts_rows.sh | 236 | asserting | - | RHIT (proximity) | - |
 | TSPRE | accept_rows.sh | 135 | asserting | - | - | R02 |
 | TSPRE | ts_rows.sh | 136 | asserting | - | - | R02 |
-| TSS-ESC-TAB | ts_settings_popup.sh | 202 | manual | - | - | - |
-| TSS-ESC-TAB | ts_settings_popup.sh | 204 | asserting | - | - | - |
-| TSS-FILE | ts_settings_popup.sh | 211 | asserting | - | - | - |
-| TSS-INSTALL | ts_settings_popup.sh | 128 | asserting | - | - | - |
-| TSS-PRE | ts_settings_popup.sh | 119 | asserting | - | - | - |
-| TSS-WARMUP | ts_settings_popup.sh | 135 | asserting | - | - | - |
-| TSS-WARMUP | ts_settings_popup.sh | 213 | asserting | - | - | - |
+| TSS-ESC-TAB | ts_settings_popup.sh | 204 | manual | - | - | - |
+| TSS-ESC-TAB | ts_settings_popup.sh | 206 | asserting | - | - | - |
+| TSS-FILE | ts_settings_popup.sh | 213 | asserting | - | - | - |
+| TSS-INSTALL | ts_settings_popup.sh | 130 | asserting | - | - | - |
+| TSS-PRE | ts_settings_popup.sh | 121 | asserting | - | - | - |
+| TSS-WARMUP | ts_settings_popup.sh | 137 | asserting | - | - | - |
+| TSS-WARMUP | ts_settings_popup.sh | 215 | asserting | - | - | - |
 | TSW-AFTER | terminal_switch_control.sh | 282 | asserting | - | - | F06 |
 | TSW-BEFORE | terminal_switch_control.sh | 219 | asserting | - | - | F06 |
 | TSW-DRAW | terminal_switch_control.sh | 239 | asserting | - | - | F06 |
