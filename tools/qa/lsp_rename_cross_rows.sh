@@ -306,12 +306,19 @@ tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $x
 tabsig() { cat "$OUT/tab-signal.txt" 2>/dev/null || true; }
 tabdumps() { cat "$OUT/tab-dumps.txt" 2>/dev/null || true; }
 tab_is() {
-  local tag=$1 want=$2 mark=$3 secs=${4:-15} fo0=${5:-0} sw=${6:-0} end node nodetext names shown fcount last n=0
+  local tag=$1 want=$2 mark=$3 secs=${4:-15} fo0=${5:-0} sw=${6:-0} end node nodetext names shown fcount last n=0 unread=0
   : > "$OUT/tab-signal.txt"; : > "$OUT/tab-dumps.txt"
   end=$(( $(date +%s) + secs ))
   while :; do
     n=$((n + 1))
-    texts "$tag" >/dev/null 2>&1
+    # A FAILED READ IS NOT "NO SIGNAL YET". The dump's own status decides whether the file below can be read at all; a
+    # swallowed failure here made the poll read the previous screen and time out against an instrument that never answered
+    # (main's code-only backlog, item 1: the swallowed reads).
+    if ! texts "$tag" >/dev/null 2>&1; then
+      unread=$((unread + 1))
+      [ "$unread" -ge 3 ] && { printf 'the screen could not be read %s times while waiting for the open (dump %s)' "$unread" "$tag"; return 1; }
+      sleep 1; continue
+    fi
     node=$(grep -o '<node[^>]*CodeEditor[^>]*>' "$OUT/$tag.xml" 2>/dev/null | head -1)
     nodetext=$(printf '%s' "$node" | grep -o 'text="[^"]*"' | head -1 | sed 's/^text="//;s/"$//')
     if [ -n "$nodetext" ]; then
@@ -404,7 +411,7 @@ goto_greet() {
 # every run, without ever asking the server for a rename: a row that cannot fire, again.
 caret_is() {   # $1 dump tag, $2 expected caret, $3 expected selection; prints what the status bar said, 1 on mismatch
   local tag=$1 caret sel
-  texts "$tag" >/dev/null 2>&1
+  if ! texts "$tag" >/dev/null 2>&1; then printf 'the status bar dump %s could not be read' "$tag"; return 1; fi
   caret=$(grep -o 'Ln [0-9]*, Col [0-9]*' "$OUT/$tag.xml" 2>/dev/null | head -1)
   sel=$(grep -o '([0-9]* selected)' "$OUT/$tag.xml" 2>/dev/null | head -1)
   if [ "$caret" = "$2" ] && [ "$sel" = "$3" ]; then return 0; fi
@@ -570,7 +577,14 @@ shot f14-cross-caret
 # 1: the screenshot taken after the rename reads "welcomelib import greet" with the status bar at Ln 1, Col 8, because
 # Ctrl+G never opened a go-to-line prompt, the "3" went into the buffer at column 1, and the row pressed on and reported a
 # verdict about a rename nobody had asked for. The status bar is the app's own answer, so the row reads it before it types.
-texts cxcaret >/dev/null 2>&1
+if ! texts cxcaret >/dev/null 2>&1; then
+  WHY="the status bar dump cxcaret could not be read, so the selection this row renames was never measured"
+  resn_sel F14-RENAME-CROSS "renaming a call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone" "$WHY"
+  resn_sel F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all" "$WHY"
+  resn_sel F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$WHY"
+  resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
 # THE SELECTION, NOT ONLY THE LINE, AND READ FROM A FIELD THE STATUS BAR ACTUALLY WRITES. greet_selected() asks the app
 # for 'Ln 3, Col 7' and '(5 selected)': the line, the column and the length of the selection, which together say the
 # caret holds exactly 'greet' on the line this row renames. Asking it for the word itself was the fifth row-side cause
@@ -605,7 +619,14 @@ if [ -n "$CAPWHY" ]; then
   for r in $ROWS; do resn_sel "$r" "the rename this cell asks about" "$CAPWHY"; done
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
-texts cxren >/dev/null 2>&1
+if ! texts cxren >/dev/null 2>&1; then
+  WHY="the rename-prompt dump cxren could not be read, so nothing was typed into a rename and nothing below was measured"
+  resn_sel F14-RENAME-CROSS "renaming a call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone" "$WHY"
+  resn_sel F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all" "$WHY"
+  resn_sel F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$WHY"
+  resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
 if ! grep -q 'Rename to' "$OUT/cxren.xml" 2>/dev/null; then
   WHY="F2 opened no rename prompt (cxren.xml carries no 'Rename to'), so nothing was typed into a rename and nothing below was measured"
   resn_sel F14-RENAME-CROSS "renaming a call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone" "$WHY"
