@@ -62,3 +62,4 @@ md_toc_rows.sh	Markdown: Insert Table of Contents	Markdown: Insert Table of Cont
 python_tools_rows.sh	File: Toggle Format on Save (Python)	File: Toggle Format on Save (Python)
 python_tools_rows.sh	Python: Insert Docstring	Python: Insert Docstring
 md_linkcheck_rows.sh	Markdown: Check Links	Markdown: Check Links
+landing_rows.sh	Search: Find in Files	Search: Find in Files

@@ -31,7 +31,7 @@
 # VERDICTS. PASS, FAIL, MANUAL - the shapes tools/qa/lib writes. A row whose precondition was never reached is MANUAL
 # with 'NO-SIGNAL:' in front of its evidence, never a PASS.
 
-ROWS="SYMBOL-OPEN SYMBOL-CTRL COPY-FENCE COPY-FENCE-CTL COPY-OUTLINE SYMBOL-NEXT SYMBOL-PREV"
+ROWS="SYMBOL-OPEN SYMBOL-CTRL COPY-FENCE COPY-FENCE-CTL"
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
 . "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
@@ -382,62 +382,13 @@ else
   resn COPY-FENCE-CTL "nothing selected, same command" "$CCWHY"
 fi
 #
-# COPY-OUTLINE: "Go: Copy the Outline" puts the file's symbols on the clipboard as one <kind> <name>  :<line> per line,
-# indented by nesting, through the same SymbolOutline.extract the outline list uses. The row reads the clipboard back and
-# counts what it can see: lines carrying the "  :<n>" suffix, and whether that count is the number the toast named. The
-# fixture is Python; the claim under test is the copy, not the Go grammar, and the row says so.
-tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 3; park
-palcmd "Go: Copy the Outline"; sleep 2
-OTO=$(texts ol-toast); OTO1=$(printf '%s' "$OTO" | tr '\n' '|')
-OCN=$(printf '%s\n' "$OTO" | grep -o -m1 -E 'Copied [0-9]+ symbol' | grep -o -E '[0-9]+' | head -1)
-ctrl n; sleep 2; ctrl v; sleep 2; texts ol-paste >/dev/null
-OLINES=$(texts ol-paste | grep -c -E '^[A-Za-z]+ [A-Za-z0-9_]+  :[0-9]+$')
-OL_R=0; [ -n "$(texts ol-paste)" ] && OL_R=1
-OL_A=0; [ -n "$OCN" ] && [ "$OCN" -ge 1 ] && OL_A=1
-OL_B=0; [ "$OLINES" -eq "${OCN:-0}" ] && OL_B=1
-OWHY=$(first_failure \
-  "the pasted tab could not be read, so what landed on the clipboard is unknown" "$OL_R" \
-  "the app never named a symbol count (toast nodes '$OTO1') - either it refused or it copied nothing" "$OL_A" \
-  "the clipboard carries $OLINES line(s) in the outline's own form and the app said ${OCN:-?} symbol(s): the copy and the list disagree" "$OL_B")
-if [ -z "$OWHY" ]; then
-  res COPY-OUTLINE "palette Go: Copy the Outline on sym_a.py, pasted into a new tab: the clipboard carries one kind-name-line per symbol in the form the outline list uses ($OLINES line(s), the app said $OCN symbol(s))" 1 "toast nodes '$OTO1'; the pasted tab's text nodes are in ol-paste.xml"
-else
-  resn COPY-OUTLINE "palette Go: Copy the Outline on sym_a.py, pasted into a new tab" "$OWHY"
-fi
-#
-# SYMBOL-NEXT / SYMBOL-PREV: the caret jumps to the next or previous symbol's line, through SymbolNav.step. The reading is
-# the status bar, which is the app's own answer to "where is the caret", and the toast, which names the symbol it landed
-# on. Stepping past the last symbol must say so and NOT wrap, so the row reads the status line after a step that the
-# toast refused: it may not have moved.
-tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 3; park
-$ADB shell input keycombination $CTRL $(keycode_of home); sleep 1                 # Ctrl+Home: line 1, above every symbol
-N0=$(status sn0)
-palcmd "Go: Next Symbol"; sleep 2
-N1=$(status sn1); NTO=$(texts sn-toast); NTO1=$(printf '%s' "$NTO" | tr '\n' '|')
-N_R=0; [ -n "$N1" ] && N_R=1
-N_A=0; [ -n "$N1" ] && [ "$N1" != "$N0" ] && N_A=1
-N_B=0; [ -n "$(printf '%s' "$NTO" | tr -d '[:space:]')" ] && N_B=1
-NWHY=$(first_failure \
-  "the status bar could not be read after the step, so where the caret is is unknown" "$N_R" \
-  "the caret did not move: status '${N0:-unread}' before and '${N1:-unread}' after" "$N_A" \
-  "no toast named the symbol the caret landed on (toast nodes '$NTO1')" "$N_B")
-if [ -z "$NWHY" ]; then
-  res SYMBOL-NEXT "caret on the first line, palette Go: Next Symbol: the caret moves to the next symbol's line and the toast names it (status '${N0:-unread}' -> '$N1')" 1 "status before '$N0', after '$N1'; toast nodes '$NTO1'"
-else
-  resn SYMBOL-NEXT "caret on the first line, palette Go: Next Symbol" "$NWHY"
-fi
-palcmd "Go: Previous Symbol"; sleep 2
-P1=$(status sp1); PTO=$(texts sp-toast); PTO1=$(printf '%s' "$PTO" | tr '\n' '|')
-P_R=0; [ -n "$P1" ] && P_R=1
-P_A=0; [ -n "$P1" ] && [ "$P1" != "$N1" ] && P_A=1
-PWHY=$(first_failure \
-  "the status bar could not be read after the step, so where the caret is is unknown" "$P_R" \
-  "the caret did not move back: status '${N1:-unread}' before and '${P1:-unread}' after" "$P_A")
-if [ -z "$PWHY" ]; then
-  res SYMBOL-PREV "from that symbol, palette Go: Previous Symbol: the caret moves back to a different line (status '${N1:-unread}' -> '$P1')" 1 "status before '$N1', after '$P1'; toast nodes '$PTO1'"
-else
-  resn SYMBOL-PREV "from that symbol, palette Go: Previous Symbol" "$PWHY"
-fi
+# THREE ROWS THAT WERE HERE MEASURED COMMANDS THE APP DOES NOT HAVE, and they are deleted rather than retargeted:
+# COPY-OUTLINE typed "Go: Copy the Outline", SYMBOL-NEXT "Go: Next Symbol" and SYMBOL-PREV "Go: Previous Symbol".
+# MainActivity.kt's Cmd list carries "Go: Outline (symbols)" and "Go: Symbol in Project" and neither of those three, and
+# no SymbolNav class exists in the source at all - so every one of them would have failed forever on a feature that is
+# not there, and a row that can only fail is not a measurement. They are a product item ("commands asked for and absent"),
+# not a row: declaring a target for them in palcmd_targets.tsv would have made palcmd_check green and the rows measure
+# nothing.
 
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null
