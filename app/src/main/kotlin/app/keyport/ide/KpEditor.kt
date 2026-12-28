@@ -259,6 +259,30 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
     fun deleteForward() = applyReps { t, sels -> MultiOps.deleteForward(t, sels) }
 
     /**
+     * Edit: Indent / Outdent at every caret - [IndentAll.plan] decides the edits for every line any caret touches and
+     * where each caret ends up; this applies them as one batch (one undo) and restores the caret set. The primary stays
+     * the primary, so the single-caret readers in the editor keep working after the batch. Returns false when there was
+     * nothing to do (an empty document, or every line already at column 0 for an outdent).
+     */
+    fun indentAll(out: Boolean): Boolean {
+        val t = text
+        val plan = IndentAll.plan(t.toString(), all(), IndentStyle.unit, out) { IndentStyle.outdentChars(it) }
+        if (plan.reps.isEmpty()) return false
+        guarded {
+            t.beginBatchEdit()
+            try {
+                for (r in plan.reps.asReversed()) t.replace(r.start, r.end, r.text)
+            } finally {
+                t.endBatchEdit()
+            }
+            setPrimary(plan.carets[0])
+            extras = plan.carets.drop(1)
+        }
+        postInvalidate()
+        return true
+    }
+
+    /**
      * Edit: Move Line Up/Down at every caret. [LineMove] decides the ordering (a block of adjacent lines travels as one, runs
      * separated by untouched lines move independently, and the edges refuse); this applies the result as one replacement and puts
      * each caret on the line its text went to.

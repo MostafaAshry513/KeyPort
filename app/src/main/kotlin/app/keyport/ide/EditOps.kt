@@ -751,6 +751,9 @@ object EditOps {
     }
 
     fun indent(ed: CodeEditor, out: Boolean) {
+        // SEVERAL CARETS INDENT EVERY LINE THEY TOUCH, in one batch - the same delegation the case and token transforms
+        // use, so the single-caret path below is unchanged.
+        if (ed is KpEditor && ed.extras.isNotEmpty()) { ed.indentAll(out); return }
         val (a, b) = ed.range()
         val t = ed.text
         t.beginBatchEdit()
