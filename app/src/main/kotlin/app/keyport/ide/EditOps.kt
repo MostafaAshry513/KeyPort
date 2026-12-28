@@ -377,6 +377,40 @@ object EditOps {
         return true
     }
 
+    /**
+     * Edit: Base64 Encode / Decode - apply the transform to the selection, or to the word under the caret when
+     * nothing is selected (MultiOps.wordAt's boundary). The input is read and transformed BEFORE the selection is
+     * changed, so an invalid decode leaves the selection and buffer exactly as they were. One batch replace and one
+     * undo; the result stays selected.
+     */
+    fun base64Encode(ed: CodeEditor): Boolean = transformToken(ed) { Base64Text.encode(it) }
+
+    fun base64Decode(ed: CodeEditor): Boolean = transformToken(ed) { Base64Text.decode(it) }
+
+    private fun transformToken(ed: CodeEditor, f: (String) -> String?): Boolean {
+        val t = ed.text
+        val c = ed.cursor
+        val a: Int
+        val b: Int
+        if (c.isSelected) {
+            a = c.left; b = c.right
+        } else {
+            val r = MultiOps.wordAt(t.toString(), c.left) ?: return false
+            a = r.first; b = r.second
+        }
+        val sel = t.subSequence(a, b).toString()
+        val out = f(sel) ?: return false
+        if (out == sel) return true
+        t.beginBatchEdit()
+        t.replace(a, b, out)
+        t.endBatchEdit()
+        val pa = t.indexer.getCharPosition(a)
+        val pb = t.indexer.getCharPosition(a + out.length)
+        ed.setSelectionRegion(pa.line, pa.column, pb.line, pb.column)
+        ed.ensureSelectionVisible()
+        return true
+    }
+
     /** Reversed line order, nothing else changed: what "reverse these lines" means. */
     fun reverseBlock(lines: List<String>): List<String> = lines.reversed()
 
