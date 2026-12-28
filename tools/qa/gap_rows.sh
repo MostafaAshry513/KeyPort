@@ -572,7 +572,7 @@ adb shell wm size 1080x2400 >/dev/null 2>&1; sleep 4; texts fs-pp >/dev/null; sh
 # bar and the keyboard's inset, so calling this "the window while shot" told a reader the screenshot was smaller than it
 # is. Both numbers are named now: the display override this row set, and the app's own root node as the dump reports it.
 resm GAP-FS-PROMPT-PORT "portrait view of the same prompt after rotating from landscape (display size at shot: $PPSZ, expect Override size: 1080x2400 - this is the display, not the content the shot shows: the app is edge-to-edge, so its window is the full display - the app's own root node reads ${PPWIN:-none} in fs-pp.xml - and the status bar, nav bar and keyboard take their space out of the content inside it; message nodes $PPM, Not now nodes $PPN, Allow nodes $PPA, each expect 1): judge gap-fs-prompt-port.png for title, whole message and both buttons with no clipping or scroll; the dialog is then rotated back to landscape for the Allow tap" 1 "fs-pp.xml gap-fs-prompt-port.png"
-tapt fs-p1 '^[Aa][Ll][Ll][Oo][Ww]$' >/dev/null 2>&1; sleep 3; FSTOP=$(topact); FSSET=$(echo "$FSTOP" | grep -ci 'com\.android\.settings/'); adb shell input keyevent 4; sleep 2; FSBACK=$(topact | grep -c "$PKG")
+tapt_effect fs-p1 '^[Aa][Ll][Ll][Oo][Ww]$' >/dev/null 2>&1; sleep 3; FSTOP=$(topact); FSSET=$(echo "$FSTOP" | grep -ci 'com\.android\.settings/'); adb shell input keyevent 4; sleep 2; FSBACK=$(topact | grep -c "$PKG")
 resg GAP-FS-PROMPT "no grant, folder picked: the dialog 'Allow all files access?' shows (title nodes $FST, expect 1; message says it covers 'read and write files across shared storage': $FSMS, expect 1; decline sentence 'keeps working in the folder you picked': $FSDC, expect 1; old text 'terminal can read and run the files': $FSOLD, expect 0; 'Not now' button: $FSNN, expect 1); tapping Allow opens the system screen (resumed activity matches settings: $FSSET, expect 1; was: $FSTOP); Back returns to KeyPort ($FSBACK, expect 1). Judge gap-fs-prompt.png for layout in landscape" $([ "$FST" = 1 ] && [ "$FSMS" = 1 ] && [ "$FSDC" = 1 ] && [ "$FSOLD" = 0 ] && [ "$FSNN" = 1 ] && [ "$FSSET" = 1 ] && [ "$FSBACK" = 1 ] && echo 1 || echo 0) "fs-p0.xml gap-fs-prompt.png"
 # PROMPT-ONCE: dismiss with Not now, pick the same folder again: no second dialog (pref allfiles_asked).
 fresh clear; sleep 2; pickfolder; tapt_effect fs-o0 '^[Nn][Oo][Tt] [Nn][Oo][Ww]$' >/dev/null 2>&1; sleep 2; FSO0=$(texts fs-o0b | grep -c 'Allow all files access?')
@@ -743,15 +743,15 @@ fi
 # guard 2: landscape, panel and terminal side by side
 adb shell wm size 2400x1080 >/dev/null 2>&1; sleep 4
 texts gl-0 >/dev/null; read LH_C x <<<"$(bx "$OUT/gl-0.xml" "$HDRP")"; [ "$LH_C" = 1 ] || { sleep 4; texts gl-0 >/dev/null; }
-read LK_C x <<<"$(bx "$OUT/gl-0.xml" "^$PROJ")"; [ "$LK_C" = 1 ] || { tapt gl-f '^Files$' >/dev/null 2>&1; sleep 3; texts gl-0 >/dev/null; }
+read LK_C x <<<"$(bx "$OUT/gl-0.xml" "^$PROJ")"; [ "$LK_C" = 1 ] || { tapt_effect gl-f '^Files$' >/dev/null 2>&1; sleep 3; texts gl-0 >/dev/null; }
 read LK_C LK_L LK_T LK_R LK_B <<<"$(bx "$OUT/gl-0.xml" "^$PROJ")"; read LH_C LH_L LH_T LH_R LH_B <<<"$(bx "$OUT/gl-0.xml" "$HDRP")"
 LOK=$([ "$LK_C" = 1 ] && [ "$LH_C" = 1 ] && [ "$LK_R" -le "$LH_L" ] && echo 1 || echo 0)
 resg GAP-FS-LAND-PANES "landscape 2400x1080, explorer and terminal side by side (not a drawer): root row $PROJ bounds [$LK_L,$LK_T][$LK_R,$LK_B], terminal header bounds [$LH_L,$LH_T][$LH_R,$LH_B]; root row $PROJ right <= header left ($LOK, expect 1). QA compares these eight numbers with the ship run, they must match to 0 px" "$LOK" "NO-CONTROL: green on the ship as well; gl-0.xml"
 # drawer behaviour, portrait again: fl.py inside the drawer opens the file and closes the drawer; Files reopens; a tap outside closes
 adb shell wm size 1080x2400 >/dev/null 2>&1; sleep 4
-texts po-r2 >/dev/null; read KC3 x <<<"$(bx "$OUT/po-r2.xml" "^$PROJ")"; [ "$KC3" = 1 ] || { tapt po-f '^Files$' >/dev/null 2>&1; sleep 2; }
+texts po-r2 >/dev/null; read KC3 x <<<"$(bx "$OUT/po-r2.xml" "^$PROJ")"; [ "$KC3" = 1 ] || { tapt_effect po-f '^Files$' >/dev/null 2>&1; sleep 2; }
 TPFL=""; tree_pick fl.py 8 || TPFL="$TREE_WHY"; sleep 3; texts po-o >/dev/null; PO_OPEN=$(dcnt "$OUT/po-o.xml" 'text="fl.py"'); read PKC x <<<"$(bx "$OUT/po-o.xml" "^$PROJ")"
-tapt po-f2 '^Files$' >/dev/null 2>&1; sleep 2; texts po-d >/dev/null; read DK x <<<"$(bx "$OUT/po-d.xml" "^$PROJ")"
+tapt_effect po-f2 '^Files$' >/dev/null 2>&1; sleep 2; texts po-d >/dev/null; read DK x <<<"$(bx "$OUT/po-d.xml" "^$PROJ")"
 adb shell input tap $((SW-30)) $((SH-300)); sleep 2; texts po-c >/dev/null; read CK x <<<"$(bx "$OUT/po-c.xml" "^$PROJ")"
 PO_DRW=$([ -n "$PO_OPEN" ] && [ "$PO_OPEN" -ge 1 ] && [ "$DK" = 1 ] && [ "$CK" = 0 ] && echo 1 || echo 0)
 PO_ALL=$([ "$PO_TOP" = 1 ] && [ "$PO_VIS" = 1 ] && [ "$PO_LNK" = 1 ] && [ "$PO_SET" = 1 ] && [ "$PO_DRW" = 1 ] && echo 1 || echo 0)
@@ -771,7 +771,7 @@ fi
 # font scale 1.3 in portrait: the same chrome must stay whole with the drawer open
 adb shell settings put system font_scale 1.3; fresh; sleep 5
 texts f3-0 >/dev/null; read F3P x <<<"$(bx "$OUT/f3-0.xml" "$HDRP")"; [ "$F3P" = 1 ] || { ctrl j; sleep 4; }
-tapt f3-f '^Files$' >/dev/null 2>&1; sleep 3; texts fs-f13 >/dev/null; shot gap-fs-denied-port-f13
+tapt_effect f3-f '^Files$' >/dev/null 2>&1; sleep 3; texts fs-f13 >/dev/null; shot gap-fs-denied-port-f13
 read F3H1 F3HL F3HT F3HR F3HB <<<"$(bx "$OUT/fs-f13.xml" "$HDRP")"
 read F3B1 F3BL F3BT F3BR F3BB <<<"$(bx "$OUT/fs-f13.xml" '^Folders look empty: allow All files access to read and write shared storage\.$')"
 read F3L1 F3LL F3LT F3LR F3LB <<<"$(bx "$OUT/fs-f13.xml" '^Allow all files access$')"
