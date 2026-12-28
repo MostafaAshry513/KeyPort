@@ -1021,6 +1021,17 @@ CHECKS = [
     # /dev/null`, and bash died of descriptor and stack exhaustion with exit 139 - no case, no verdict, four jobs at once.
     # THE KNOWN PAIR IS THE CONTROL AND IT IS IN THE POPULATION: lib/dump_source_selftest.sh plants the old shape on
     # purpose, so the check must find it, and a run that does not is a red rather than a quiet pass.
+    # A ROW THAT READS THE SCREEN WITH NO GUARD JUDGES A SCREEN THAT IS NOT THERE. lib/dump.inc.sh:157 has dump_to():
+    # it deletes the device file before the dump so a stale copy cannot survive, checks the exit code, checks the file
+    # exists and is non-empty, checks freshness, and records the reason in DUMP_REASON. Thirty-eight sites under
+    # tools/qa walk past it and call `adb shell uiautomator dump` themselves; a failed dump leaves the last good screen
+    # on the device, so the row reports a verdict where it should abstain.
+    # A RATCHET AT 38, NOT A CONVERSION: the existing sites are debt and converting them in one patch is the thing that
+    # makes a patch unverifiable, so the number may only fall and the commit that converts a site lowers it. The
+    # fixture that plants the unguarded shape on purpose is exempted by a rule with a reason, not by a lower number.
+    ('a raw dump has no guard', [PY, 'tools/qa/raw_dump_check.py',
+                                 '--ratchet', 'tools/qa/raw_dump_ceiling.txt'], {}),
+    ('a raw dump has no guard self-test', [PY, 'tools/qa/raw_dump_check.py', '--self-test'], {}),
     ('mutual recursion', [PY, 'tools/qa/mutual_recursion_check.py'], {}),
     ('mutual recursion self-test', [PY, 'tools/qa/mutual_recursion_check.py', '--self-test'], {}),
     # that fails, a restore that fails - and the other failure is a cleanup trap a script sets later, which replaces

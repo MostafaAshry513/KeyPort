@@ -1,0 +1,7 @@
+# Files whose raw uiautomator dump is deliberate, and why. A rule is `<glob>: <reason>`, and a reason under six words is
+# ignored on purpose - a fixture exempted by a flag teaches the next person to add another flag, and then the ratchet is
+# a formality.
+#
+# THIS IS NOT A PLACE FOR A SITE SOMEBODY DID NOT GET TO. A raw dump that reads a screen for a verdict belongs in the
+# ceiling and gets converted; only a site whose whole purpose is to be the broken shape belongs here.
+fresh_certified_selftest.sh: the texts_old() fixture plants the old unguarded dump on purpose, it is the control case that proves the guarded reader refuses a stale screen
