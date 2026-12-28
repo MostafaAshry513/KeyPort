@@ -787,7 +787,7 @@ row is the only place that difference can be recorded.
 - GIT-WRAP-PERF: split_rows.sh:384, split_rows.sh:386
 - PY4: python_lsp_rows.sh:589
 - PY6: python_lsp_rows.sh:626
-- PY6C: python_lsp_rows.sh:643, python_lsp_selftest.sh:150, python_lsp_selftest.sh:154
+- PY6C: python_lsp_rows.sh:643
 - R-ENC-16LE-BOM-AFTER-RESTORE: restore_enc_rows.sh:514, restore_enc_rows.sh:519, restore_enc_rows.sh:525, restore_enc_rows.sh:528, restore_enc_rows.sh:547, restore_enc_rows.sh:550, restore_enc_rows.sh:553, restore_enc_rows.sh:556, restore_enc_rows.sh:607, restore_enc_rows.sh:609, restore_enc_rows.sh:614, restore_enc_rows.sh:616
 - R09-REPLACE: run_f01_f22.sh:2438
 - TREE: run_f01_f22.sh:2525, run_f01_f22.sh:2555
