@@ -317,12 +317,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | D13 | diff_frames.sh | 402 | asserting | - | - | - |
 | D14 | diff_frames.sh | 436 | asserting | - | DJFULL (proximity) | - |
 | D15 | diff_frames.sh | 438 | asserting | - | DJFULL (proximity) | F12 |
-| DBG-IMEUP | ime_dbg.sh | 112 | asserting | - | - | - |
-| DBG-IMEUP | ime_dbg.sh | 124 | manual | - | - | - |
-| DBG-POST-SETTINGS | ime_dbg.sh | 122 | asserting | - | - | - |
-| DBG-POST-SETTINGS | ime_dbg.sh | 126 | manual | - | - | - |
-| DBG-TOGGLE | ime_dbg.sh | 117 | asserting | - | - | - |
-| DBG-TOGGLE | ime_dbg.sh | 125 | manual | - | - | - |
+| DBG-IMEUP | ime_dbg.sh | 113 | asserting | - | - | - |
+| DBG-IMEUP | ime_dbg.sh | 125 | manual | - | - | - |
+| DBG-POST-SETTINGS | ime_dbg.sh | 123 | asserting | - | - | - |
+| DBG-POST-SETTINGS | ime_dbg.sh | 127 | manual | - | - | - |
+| DBG-TOGGLE | ime_dbg.sh | 118 | asserting | - | - | - |
+| DBG-TOGGLE | ime_dbg.sh | 126 | manual | - | - | - |
 | DBG0 | debug_rows.sh | 151 | manual | - | L1 (proximity) | R14 |
 | DBG0 | debug_rows.sh | 205 | asserting | - | - | R14 |
 | DBG1 | debug_rows.sh | 152 | manual | - | L1 (proximity) | R14 |
