@@ -14,6 +14,9 @@
 #
 #   No binary fixture: the markdown is two links and nothing else.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/safpick.inc.sh"   # picker_pick_root(): a picker row, read on both sides
+. "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_finish_grant(): the grant's last steps, with the read-back
 . "$(dirname "$0")/lib/logcount.inc.sh"   # dev_bytes(): a device byte count that can say it was not taken
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
@@ -65,7 +68,7 @@ if [ ! -s "$OUT/notes.md" ]; then
   kill $LCPID 2>/dev/null; exit 1
 fi
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 adb shell mkdir -p /sdcard/Documents/kpproj
 adb push "$OUT/notes.md" /sdcard/Documents/kpproj/notes.md >/dev/null
@@ -86,9 +89,10 @@ fi
 # since run 51053153126 for the same reason; this script is the one that did not.
 PICK_STATE=none
 for try in 1 2 3; do
+  PICK_SINCE=$(saf_since)   # taken BEFORE the chord: an earlier open in this run must not answer for this grant
   cshift o; sleep 12
-  for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done
-  tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
+  dismiss_anr anrw 4
+  picker_pick_root pk '^Documents$'; picker_pick_root pk '^kpproj$'; sleep 2   # both rows read the picker on either side
   dump picker >/dev/null 2>&1
   # THE PICKER DUMP IS THE INSTRUMENT, AND A MISSING DUMP IS NOT A REFUSAL. Both counts below read $OUT/picker.xml
   # through a command that tolerates a missing file, so a dump that was never written gives 0 for "kpproj" and 0 for
@@ -103,7 +107,7 @@ for try in 1 2 3; do
   fi
   if [ "$IN_PICK" -ge 1 ] && [ "$REFUSED" = 0 ]; then
     PICK_STATE=inside
-    tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+    saf_finish_grant kpproj "${PICK_SINCE:-0}" safopen || SAF_OPEN_WHY="$SAF_WHY"
   elif [ "$REFUSED" -ge 1 ]; then
     PICK_STATE=refused
   fi
@@ -124,8 +128,8 @@ if [ "$PICK_STATE" != inside ]; then
   kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 1
 fi
 want_open
-tapt tree '^kpproj$' >/dev/null 2>&1; sleep 1
-tapt tree '^notes\.md$' || tapt tree 'notes'; sleep 3
+tapt_effect tree '^kpproj$' >/dev/null 2>&1; sleep 1
+tapt_effect tree '^notes\.md$'; [ $? = 2 ] && tapt_effect tree 'notes'; sleep 3
 cshift v; sleep 5; shot mdl-preview; texts mdl-preview >/dev/null
 # OCCURRENCE COUNTS, not line counts: a uiautomator dump is ONE line, so `grep -c` here returns 1 for one match and
 # 1 for fifty - a number that can never be anything but 0 or 1. single_line_count_check refused it in the tree it
@@ -137,14 +141,14 @@ res MD-LINK-CONTROL "control: the preview shows both links as their own text - '
 # THE TAP THAT MUST LEAVE THE APP: an http link is handed to the browser, so the resumed activity is no longer
 # KeyPort. That is the surface the app produces when the link worked - not a toast, not a screenshot.
 BEFORE=$(fgsnap focus | grep -m1 -E 'topResumedActivity|mResumedActivity' | tr -d '\r')
-tapt mdl-preview '^example$'; sleep 6
+tapt_effect mdl-preview '^example$'; sleep 6
 AFTER=$(fgsnap focus | grep -m1 -E 'topResumedActivity|mResumedActivity' | tr -d '\r')
 LEFT=$(echo "$AFTER" | grep -q 'app.keyport.ide' && echo 0 || echo 1)
 res MD-LINK-OPENS "tapping the http link leaves the app for a browser: resumed before '$BEFORE', after '$AFTER'. KeyPort still resumed would mean the tap did nothing" $([ "$LEFT" = 1 ] && [ -n "$AFTER" ] && echo 1 || echo 0) "see mdl-preview.png"
 
 # and back, then the link that cannot be opened: the app must stay, say why, and not die
 adb shell input keyevent 4; sleep 3
-tapt mdl-preview '^gone$'; sleep 4
+tapt_effect mdl-preview '^gone$'; sleep 4
 AFTER2=$(fgsnap focus | grep -m1 -E 'topResumedActivity|mResumedActivity' | tr -d '\r')
 STAY=$(echo "$AFTER2" | grep -q 'app.keyport.ide' && echo 1 || echo 0)
 res MD-LINK-UNSUPPORTED "tapping a link the preview cannot open (ftp://) leaves the app where it was ('$AFTER2') and does not kill it - a dead link that looks live must at least say so rather than crash" $([ "$STAY" = 1 ] && echo 1 || echo 0) "see the resumed-activity line above"
@@ -166,7 +170,8 @@ printf '# Title\n\n## First Heading\n\n[jump to first](#first-heading)\n\n[ok](h
 adb push "$OUT/mdrows.md" /sdcard/Documents/kpproj/mdrows.md >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/mdrows.md >/dev/null 2>&1; sleep 2
 want_open
-tapt tree '^mdrows\.md$' >/dev/null 2>&1 || tapt tree 'mdrows'; sleep 3
+# 2 IS "NOTHING WAS PRESSED" AND 1 IS "THE PRESS DID NOTHING": only the first one is the looser pattern's business.
+  tapt_effect tree '^mdrows\.md$' >/dev/null 2>&1; [ $? = 2 ] && tapt_effect tree 'mdrows' >/dev/null 2>&1; sleep 3
 
 # MD-COPY-HTML: palette command on the open markdown document logs the exported document size.
 mdmark
@@ -222,7 +227,7 @@ printf '# Export\n\nJust text and [a site](https://example.com/).\n' > "$OUT/mde
 adb push "$OUT/mdexport.md" /sdcard/Documents/kpproj/mdexport.md >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/mdexport.md >/dev/null 2>&1; sleep 2
 adb shell rm -f /sdcard/Documents/kpproj/mdexport.html
-tapt tree '^mdexport\.md$' >/dev/null 2>&1 || tapt tree 'mdexport'; sleep 3
+tapt_effect tree '^mdexport\.md$' >/dev/null 2>&1; [ $? = 2 ] && tapt_effect tree 'mdexport' >/dev/null 2>&1; sleep 3
 mdmark
 if mdpal mdh5 'Markdown: Export HTML...'; then
   sleep 3; EL=$(mdtail | grep -o "mdhtml.saved to=beside name='[^']*'" | tail -1)

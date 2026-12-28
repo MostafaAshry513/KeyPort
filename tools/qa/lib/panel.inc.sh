@@ -9,7 +9,7 @@
 # These two are idempotent: each reads the screen first and presses Ctrl+J only when the state is wrong, so a dropped chord
 # is recovered at the next check. Both record what they FOUND rather than what they assumed, in $OUT/panel.txt.
 #
-# Needs: OUT, dump (lib/dump.inc.sh), pane_state (lib/term_verified.inc.sh), adb.
+# Needs: OUT, pane_state (lib/term_verified.inc.sh), adb. It loads the reader itself, below.
 #
 # CHORDS ARE NAMED, NEVER TYPED. A keycode written as a number is a key nobody can read, and keycode_check counts it
 # against a baseline keyed path:line:code - so a line that moves by seven makes the same chord read as a new finding and
@@ -59,20 +59,23 @@ panel_goto() { # label-substring [max-steps] : 0 when the app says a key acted o
   PANEL_GOTO_WHY="the panel's own log named no row matching '$target' in $max presses; the last line was: $line"
   return 1
 }
+# THE READER IS LOADED, NOT ASSUMED. dump() at line 132 and dump_to() in panel_state3 are both the library's, and this file
+# sourced neither - so a caller that did not source lib/dump.inc.sh first got "command not found" and panel_state3 answered
+# 2 for every screen. A dependency stated in a header is a dependency nothing enforces; this loads it.
+. "$(dirname "${BASH_SOURCE[0]}")/dump.inc.sh"
+
 panel_state3() { # name : 0 the panel is up, 1 it is not, 2 the screen could not be read
   # THREE ANSWERS, BECAUSE TWO MERGE A HOLE INTO A FACT. A dump that failed or was killed leaves no file, and a grep over a
   # missing file answers "no pane" - identical to a genuinely hidden panel. In the ensure_hidden direction that would return
   # success without having read a screen, and the caller would then drive the picker over a panel that may still be up. This
   # is the same three-answer shape tv_term_idle uses for the shell's input line.
-  if declare -F dump >/dev/null 2>&1; then
-    dump "$1" >/dev/null 2>&1
-  else
-    adb shell rm -f /sdcard/panel.xml >/dev/null 2>&1
-    adb shell uiautomator dump /sdcard/panel.xml >/dev/null 2>&1
-    adb exec-out cat /sdcard/panel.xml > "$OUT/$1.xml" 2>/dev/null
-  fi
-  [ -s "$OUT/$1.xml" ] || return 2
-  grep -q '<hierarchy' "$OUT/$1.xml" 2>/dev/null || return 2
+  # THE READER IS THE LIBRARY'S, AND ITS REFUSAL IS THIS FUNCTION'S THIRD ANSWER. The body that used to be here read the
+  # device itself when dump() was not defined, then asked `[ -s "$OUT/$1.xml" ]` and a `<hierarchy` grep whether the read
+  # had worked. Both are answers about a file, and the file outlives the call: a name reused inside one run finds the
+  # previous screen still on disk, so `-s` passes exactly the case it was meant to catch. dump_to() deletes the device file
+  # before the dump, checks the exit code, the file, its freshness against the device clock, and that what came back is a
+  # hierarchy - so the only thing left here is the mapping from "it refused" to this function's 2.
+  dump_to "$1" || { PANEL_WHY="the screen could not be read: $DUMP_REASON"; return 2; }
   grep -q 'TerminalPane' "$OUT/$1.xml" 2>/dev/null && return 0
   # THE HEADER IS THE SECOND READING, AND ON A SPLIT SCREEN IT IS THE ONLY ONE. 48445505345's 27t.xml carries no TerminalPane
   # node while a terminal is plainly on screen, and a state reader that can only see the node calls that "not up" - in

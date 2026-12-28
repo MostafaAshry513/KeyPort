@@ -23,7 +23,9 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # There is no mutation build for these: tools/qa/mutations/ has nothing that makes tree ops no-ops. The
 # precondition is the control - the same row on a build that does nothing leaves the tab stale (TABRENAME) or
 # the child missing (EXPAND) and goes red.
+. "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-r03-out}; PKG=app.keyport.ide
 C="$(cd "$(dirname "$0")" && pwd)/r03_tab_assert.py"
 mkdir -p "$OUT"; : > "$OUT/results.md"
@@ -39,26 +41,19 @@ adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # keycode_checked(): the one map, instead of a private copy that drifts
-ctrl()  { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL "$k"; sleep 1; }
+ctrl()  { local k; k=$(keycode_checked "$1") || exit 2; ${ADB:-adb} shell input keycombination $CTRL "$k"; sleep 1; }
 cshift(){ local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL $SHIFT "$k"; sleep 1; }
 key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyevent "$k"; sleep 0.6; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; ${ADB:-adb} shell "input text '$t'"; sleep 0.8; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res()/resm(): the row writers, one copy instead of a private copy per script
+. "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the NO-SIGNAL writer, which lives there and not in row_cells - R03-OPEN calls it and this script never sourced it, so bash printed command not found and the run exited 2 with no row saying why
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 alive() { adb shell pidof $PKG >/dev/null; }
 
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
 # see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
-resm() { local r=MANUAL; if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  # A ROW CANNOT STAND ON A FILE THIS RUN NEVER WROTE. Same rule as res() above: a MANUAL row citing a file this run never
-  # wrote is a promise about an artifact nothing opened, so it abstains instead and keeps its own measurement in the cell.
-  if ! row_evidence_missing "$4"; then
-    local measured=MANUAL
-    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
-  fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
-}
 # res wants the string 1 for PASS. A verdict helper's exit status is 0 for ok, so handing $? to res marks every
 # passing row FAIL and every failing row PASS: on 2026-12-07 all three R03 rows read inverted, R03-TABRENAME and
 # R03-EXPAND showing every printed fact satisfied with FAIL beside them. One conversion, named, used by all three.
@@ -71,23 +66,8 @@ okflag() { [ "$1" = 0 ] && echo 1 || echo 0; }
 # run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate
 # lib/row_cells.inc.sh's res and resm already carry. A lost emulator leaves the row's own verdict instead of a FAIL
 # for an app that never died (run 49091197253), and a row written after `am force-stop` records its death (PERSIST-KILL-KIND).
-res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
-  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then
-  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  fi
-  # A ROW CANNOT STAND ON A FILE THIS RUN NEVER WROTE. The evidence cell is a literal this script writes, so without this
-  # the verdict below is a promise about a file nothing opened: measured on this tree, a local writer of this shape wrote
-  # PASS for a row citing gone.xml, gone.raw and gone.txt with none of the three on disk. The shared writer has applied
-  # this rule since 2026-12-13; this copy did not, which is the whole of the defect.
-  if ! row_evidence_missing "$4"; then
-    local measured=$r; [ "$r" = PASS ] && measured="PASS (a row cannot stand on a file that does not exist)"
-    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
-  fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
-}
 tap_text() {
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump_to "$1" || return 1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
@@ -120,7 +100,7 @@ tree_home() { fgapp >/dev/null || true; key home; sleep 1; fgapp >/dev/null || t
 clearq()    { for i in $(seq 1 30); do adb shell input keyevent 67; done; sleep 0.5; }
 ondisk()   { [ -n "$(adb shell "[ -e '$1' ] && echo 1" 2>/dev/null)" ] && echo 1 || echo 0; }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 
 # fixture: one folder with one child, and one file at the root. Rows sort dirs first, then files alphabetically,
@@ -132,7 +112,7 @@ D=/sdcard/Documents/kptree
 
 adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 1
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 18
-for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
+dismiss_anr anr0
 # The all-files prompt on a fresh install can land the runner in Settings' "All files access" page, where Ctrl+Shift+O
 # does nothing and the picker never opens. The first device run of this row failed exactly there: every dump it took
 # was package="com.android.settings" showing "Allow access to manage all files". Dismiss the prompt, and if Settings is
@@ -156,7 +136,7 @@ FGCHK=$(grep -o 'package="[^"]*"' "$OUT/fgchk.xml" 2>/dev/null | sort -u | tr '\
 # manage all files", with nothing from the app in between.
 adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 1
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 18
-for i in 1 2 3; do tapt anr2 'Wait|Close app|OK' || break; sleep 2; done
+dismiss_anr anr2 2
 cshift o; sleep 8
 texts fo1 >/dev/null 2>&1
 FO1=$(grep -o 'package="[^"]*"' "$OUT/fo1.xml" 2>/dev/null | sort -u | tr '\n' ' ')
@@ -182,12 +162,21 @@ res AF-FIRSTOPEN "opening a folder on a fresh install with no all-files access o
 UID_APP=$(adb shell cmd package list packages -U $PKG 2>/dev/null | sed -n 's/.*uid:\([0-9]*\).*/\1/p' | head -1)
 [ -n "$UID_APP" ] || UID_APP=$(adb shell dumpsys package $PKG 2>/dev/null | grep -m1 -o 'userId=[0-9]*' | cut -d= -f2)
 MARK=$(wc -l < "$OUT/logcat-full.txt")
-FO2OK=0
+FO2OK=0; FOMISS=0
 for _fo in 1 2 3; do
-  tapt fo1a '^Documents$'; sleep 2; tapt fo1b '^kptree$'; sleep 2; tapt fo1c 'USE THIS FOLDER|Use this folder'; sleep 3
-  tapt fo1d '^ALLOW$|^Allow$'; sleep 4
+  # THE COUNT IS TAKEN HERE, BEFORE THE TAPS: whatever opened the picker for this attempt, a result that arrives after
+  # this point belongs to this grant and to no earlier one.
+  FO_SINCE=$(saf_since)
+  # BOTH PICKER TAPS ARE READ. saf_finish_grant reads the picker AFTER the walk, so a picker that ignored the press into
+  # Documents and jumped straight to kptree finished the grant identically - the row could not tell the two apart.
+  tapt_effect fo1a '^Documents$'; FOA=$?; sleep 2; tapt_effect fo1b '^kptree$'; FOB=$?; sleep 2
+  # A WALK THAT COULD NOT BE MADE IS NOT THE APP WITHHOLDING ITS EXPLANATION. tapt_effect's 2 is 'no screen to
+  # compare', which is this row's instrument; 1 is 'the press landed and nothing moved', which is a reading about
+  # the app and stays a failure.
+  { [ "$FOA" = 2 ] || [ "$FOB" = 2 ]; } && FOMISS=$((FOMISS+1))
+  saf_finish_grant kptree "$FO_SINCE" safopen || SAF_OPEN_WHY="$SAF_WHY"
   texts fo2 >/dev/null 2>&1
-  grep -q 'Allow all files access' "$OUT/fo2.xml" && break
+  [ "$FOA" = 0 ] && [ "$FOB" = 0 ] && grep -q 'Allow all files access' "$OUT/fo2.xml" && break
   cshift o; sleep 6
 done
 FO2=$(grep -o 'package="[^"]*"' "$OUT/fo2.xml" 2>/dev/null | sort -u | tr '\n' ' ')
@@ -215,7 +204,14 @@ case "$FO2" in
   *com.android.settings*) FO2WHY="a bare jump to Settings with nothing from the app: ${FO2T}" ;;
   *) FO2WHY="$FO2WHY; text: ${FO2T}" ;;
 esac
-res AF-FIRSTOPEN-EXPLAIN "a folder picked with no all-files access gets the app's own explanation and both of its buttons, with no Settings jump it did not explain (${FO2WHY})" $FO2OK "fo2.xml; foreground ${FO2:-none}"
+if [ "$FOMISS" -ge 3 ]; then
+  # EVERY ATTEMPT DIED AT THE TAPS: the picker could not be walked or its screens could not be read, so the
+  # absence of the explanation is unknown rather than the app's answer.
+  resn AF-FIRSTOPEN-EXPLAIN "a folder picked with no all-files access gets the app's own explanation and both of its buttons" \
+    "the picker taps could not be made or their screens could not be read on all 3 attempts (tapt_effect rc 2), so the explanation's absence is unknown; this is not the product's answer"
+else
+  res AF-FIRSTOPEN-EXPLAIN "a folder picked with no all-files access gets the app's own explanation and both of its buttons, with no Settings jump it did not explain (${FO2WHY})" $FO2OK "fo2.xml; foreground ${FO2:-none}"
+fi
 adb shell input keyevent 4 >/dev/null 2>&1; sleep 2
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6
 
@@ -223,12 +219,10 @@ adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
 adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1
 
 for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done
-  tapt a '^Documents$'; sleep 2; tapt b '^kptree$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2
-  tapt d '^ALLOW$|^Allow$'; sleep 5
+  dismiss_anr anrw 4; saf_open_folder kptree safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
   texts openchk >/dev/null 2>&1; grep -q 'kptree' "$OUT/openchk.xml" && break
 done
-grep -q 'kptree' "$OUT/openchk.xml" || { echo "| R03-OPEN | open kptree via SAF picker | FAIL | folder never opened; foreground before the picker steps: ${FGCHK:-no dump}" >> "$OUT/results.md"; kill $LCPID; exit 1; }
+grep -q 'kptree' "$OUT/openchk.xml" || { resn R03-OPEN "open kptree via SAF picker" "the folder was never opened, so this row had no project to open: the picker's own screen never carried the name (foreground before the picker steps: ${FGCHK:-no dump})"; kill $LCPID; exit 2; }
 
 # ===== R03-TABRENAME: F2 on an open file updates the tab =====
 FG1=$(fgapp); focus_tree; tree_home; key j; sleep 1                 # rows: 0 da (dir), 1 fa.txt

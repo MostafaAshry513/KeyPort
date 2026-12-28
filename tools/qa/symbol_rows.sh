@@ -31,9 +31,10 @@
 # VERDICTS. PASS, FAIL, MANUAL - the shapes tools/qa/lib writes. A row whose precondition was never reached is MANUAL
 # with 'NO-SIGNAL:' in front of its evidence, never a PASS.
 
-ROWS="SYMBOL-OPEN SYMBOL-CTRL"
+ROWS="SYMBOL-OPEN SYMBOL-CTRL COPY-FENCE COPY-FENCE-CTL COPY-OUTLINE SYMBOL-NEXT SYMBOL-PREV"
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
 . "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-symbol-out}; PKG=app.keyport.ide
@@ -68,17 +69,16 @@ shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 # screen for every poll of a wait loop. That is how the highlight guard failed on 01937d56 while later dumps in the same run
 # carried the text it was looking for. The device file is removed first, the copy is kept only when it is a real hierarchy,
 # and a failed dump therefore yields nothing rather than the last screen that worked.
-dump()  { local tag=$1; $ADB shell rm -f /sdcard/u.xml >/dev/null 2>&1
-  $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
-  rm -f "$OUT/$tag.xml" 2>/dev/null
-  $ADB exec-out cat /sdcard/u.xml > "$OUT/$tag.xml" 2>/dev/null
-  grep -q '<hierarchy' "$OUT/$tag.xml" 2>/dev/null || { rm -f "$OUT/$tag.xml" 2>/dev/null; return 1; }
-  cat "$OUT/$tag.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 tap_text() { dump "$1" >/dev/null 2>&1 || return 1
   text_attrs_center "$OUT/$1.xml" "$2"; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
+palcmd() { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
+hasc()   { texts "$2" | grep -cF -- "$1"; }        # text nodes containing a literal string
+hasex()  { texts "$2" | grep -cxF -- "$1"; }       # text nodes exactly equal to a literal string
+park()   { $ADB shell input keycombination $CTRL $(keycode_of end); sleep 0.8; key enter; sleep 0.8; }
 
 # tab_is TAG NAME MARK [SECONDS] [FO0] [switch]: the file this row is about to measure is the file on screen. Prints a
 # sentence and returns 1 when it is not, and writes the signal that answered - and how many dumps it took - to
@@ -219,11 +219,11 @@ $ADB push "$OUT/sym_b-orig.py" $DIR/sym_b.py >/dev/null
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/sym_a.py >/dev/null 2>&1
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/sym_b.py >/dev/null 2>&1
 
-$ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 $ADB shell settings put global window_animation_scale 0; $ADB shell settings put global transition_animation_scale 0; $ADB shell settings put global animator_duration_scale 0
 COLD=0
 fresh || COLD=1
-for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
+dismiss_anr anr0
 
 $ADB shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
 $ADB shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1
@@ -231,9 +231,10 @@ AFG=$($ADB shell appops get $PKG MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r
 
 OPENED=0
 [ "$COLD" = 0 ] && for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 3; done
-  tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
-  tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 4
+  # THE GRANT IS THE LIBRARY'S, NOT FOUR PRESSES: saf_open_folder clears the picker's remembered state,
+  # proves the picker is on screen, taps the two rows through the bar guard, taps ALLOW only when the dialog is
+  # there, and returns 0 only when the app logged a path ending in /kpproj.
+  dismiss_anr anrw 3; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
   texts openchk >/dev/null 2>&1
   grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && { OPENED=1; break; }
 done
@@ -324,6 +325,119 @@ WHY=$(first_failure \
   "a symbol was opened for a name the project does not define (opens went from ${N0:-?} to ${N1:-?}, newest '$(last_open)')" "$([ "$N1" = "$N0" ] && echo 1 || echo 0)" \
   "the caret moved on a query that matched nothing (status bar '${AFTER:-nothing}', was '${STAY:-nothing}')" "$([ "$AFTER" = "$STAY" ] && echo 1 || echo 0)")
 res SYMBOL-CTRL "a name the project does not define commits no row and opens no file: with the palette showing the typed query on its own screen, Enter wrote '$NONE', the same session's earlier commit came from a list of ${POSOF:-?} ('${POSCOMMIT:-none}'), no symbols-open line was added (${N0:-?} before, ${N1:-?} after) and the status bar still reads '${AFTER:-nothing}' (was '${STAY:-nothing}')" "$OK2" "the palette's screen before the commit, the exact commit line for the unmatched query, the positive leg's commit line as the list it filtered from, and the open count either side${WHY:+; FIRST FAILURE: $WHY}; symctl-palette.png, symctl-after.png; tab identity: $(tabsig) in $(tabdumps) dump(s)"
+
+# ===== the three features that landed on 2026-12-28, measured as what the user sees =====
+#
+# COPY-FENCE: the palette's "Edit: Copy the Selection as a Code Block" puts the SELECTION on the clipboard inside a fence
+# whose tag is the tab's own language (Syntax.languageName lower-cased, sanitised by MdCodeBlock.infoString). Proven the
+# way a copy is proven here: paste it and read the text. A build that copies the raw selection pastes it with no fence;
+# a build whose tag is a constant pastes a tag this tab does not carry. The fixture is Python on purpose - the claim is
+# that the tag comes from the TAB, and a Python tab is what proves the tag is not a constant.
+tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 4; park
+$ADB shell input keycombination $CTRL $(keycode_of home); sleep 1                 # Ctrl+Home: the caret to the first line
+$ADB shell input keycombination $SHIFT $(keycode_of end); sleep 1                # Shift+End: that whole line, selected
+SEL0=$(status cf0)
+palcmd "Edit: Copy the Selection as a Code Block"; sleep 2
+FTO=$(texts cf-toast); FTO1=$(printf '%s' "$FTO" | tr '\n' '|')
+TOK=$(printf '%s\n' "$FTO" | grep -c 'Copied as a .* code block')
+ctrl n; sleep 2; ctrl v; sleep 2; texts cf-paste >/dev/null
+FH=$(hasc '```' cf-paste); FTAG=$(hasex '```python' cf-paste); FBODY=$(hasc 'def ' cf-paste)
+FENCE1=$(texts cf-paste | grep -m1 -E '^```' | head -1)
+CF_R=0; [ -n "$(texts cf-paste)" ] && CF_R=1                       # the pasted tab could be read at all
+CF_A=0; [ "$FH" -eq 2 ] && CF_A=1                                   # a fence opened and closed
+CF_B=0; [ "$FTAG" -eq 1 ] && CF_B=1                                 # the opening fence carries the tab's language
+CF_C=0; [ "$FBODY" -ge 1 ] && CF_C=1                                # the selection is inside it
+CF_D=0; [ "$TOK" -ge 1 ] && CF_D=1                                  # the app said it copied a block
+CF_NOSEL=$(printf '%s\n' "$FTO" | grep -c 'Select the code to copy first')   # the selection was never made
+CFWHY=$(first_failure \
+  "the pasted tab could not be read, so what landed on the clipboard is unknown" "$CF_R" \
+  "the selection was never made: the app answered Select the code to copy first, so the command was never exercised - this is the row's instrument, not the product" "$([ "$CF_NOSEL" -eq 0 ] && echo 1 || echo 0)" \
+  "the fence did not close: $FH fence line(s) on the pasted screen, expected 2 - the clipboard was not wrapped" "$CF_A" \
+  "the opening fence read '${FENCE1:-nothing}' and not a fence tagged python - the tag did not come from the tab" "$CF_B" \
+  "the selection did not survive the wrap: none of its text is inside the fence" "$CF_C" \
+  "the app never said it copied a code block (toast nodes '$FTO1')" "$CF_D")
+if [ -z "$CFWHY" ]; then
+  res COPY-FENCE "first line of sym_a.py selected, palette Edit: Copy the Selection as a Code Block, pasted into a new tab: the clipboard carries a fenced block whose tag is the tab's own language (fence lines=$FH, opening fence '${FENCE1:-?}', the selection's own text inside=$FBODY, toast 'Copied as a ... code block'=$TOK)" 1 "status before the command '$SEL0'; toast nodes '$FTO1'; the pasted tab's text nodes are in cf-paste.xml"
+else
+  resn COPY-FENCE "first line of sym_a.py selected, palette Edit: Copy the Selection as a Code Block, pasted into a new tab" "$CFWHY"
+fi
+# COPY-FENCE-CTL: with nothing selected the same command refuses instead of copying an empty fence, and the clipboard
+# keeps what it held - the control is the fence the row above put there, so it must still be there after the refusal.
+$ADB shell input keycombination $CTRL $(keycode_of home); sleep 1                 # Ctrl+Home collapses the selection
+palcmd "Edit: Copy the Selection as a Code Block"; sleep 2
+CTO=$(texts cf-ctl-toast); CTO1=$(printf '%s' "$CTO" | tr '\n' '|')
+CREF=$(printf '%s\n' "$CTO" | grep -c 'Select the code to copy first')
+ctrl n; sleep 2; ctrl v; sleep 2; texts cf-ctl >/dev/null
+CKEEP=$(hasc '```' cf-ctl)
+CC_R=0; [ -n "$(texts cf-ctl)" ] && CC_R=1
+CC_A=0; [ "$CREF" -ge 1 ] && CC_A=1
+CC_B=0; [ "$CKEEP" -eq 2 ] && CC_B=1
+CCWHY=$(first_failure \
+  "the pasted tab could not be read, so whether the clipboard changed is unknown" "$CC_R" \
+  "the command did not refuse: no toast saying Select the code to copy first (toast nodes '$CTO1')" "$CC_A" \
+  "the refusal changed the clipboard anyway: $CKEEP fence line(s) where the row above left 2" "$CC_B")
+if [ -z "$CCWHY" ]; then
+  res COPY-FENCE-CTL "nothing selected, same command: it refuses and says Select the code to copy first, and the clipboard still carries the fence from the row above ($CKEEP fence line(s))" 1 "toast nodes '$CTO1'; the pasted tab's text nodes are in cf-ctl.xml"
+else
+  resn COPY-FENCE-CTL "nothing selected, same command" "$CCWHY"
+fi
+#
+# COPY-OUTLINE: "Go: Copy the Outline" puts the file's symbols on the clipboard as one <kind> <name>  :<line> per line,
+# indented by nesting, through the same SymbolOutline.extract the outline list uses. The row reads the clipboard back and
+# counts what it can see: lines carrying the "  :<n>" suffix, and whether that count is the number the toast named. The
+# fixture is Python; the claim under test is the copy, not the Go grammar, and the row says so.
+tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 3; park
+palcmd "Go: Copy the Outline"; sleep 2
+OTO=$(texts ol-toast); OTO1=$(printf '%s' "$OTO" | tr '\n' '|')
+OCN=$(printf '%s\n' "$OTO" | grep -o -m1 -E 'Copied [0-9]+ symbol' | grep -o -E '[0-9]+' | head -1)
+ctrl n; sleep 2; ctrl v; sleep 2; texts ol-paste >/dev/null
+OLINES=$(texts ol-paste | grep -c -E '^[A-Za-z]+ [A-Za-z0-9_]+  :[0-9]+$')
+OL_R=0; [ -n "$(texts ol-paste)" ] && OL_R=1
+OL_A=0; [ -n "$OCN" ] && [ "$OCN" -ge 1 ] && OL_A=1
+OL_B=0; [ "$OLINES" -eq "${OCN:-0}" ] && OL_B=1
+OWHY=$(first_failure \
+  "the pasted tab could not be read, so what landed on the clipboard is unknown" "$OL_R" \
+  "the app never named a symbol count (toast nodes '$OTO1') - either it refused or it copied nothing" "$OL_A" \
+  "the clipboard carries $OLINES line(s) in the outline's own form and the app said ${OCN:-?} symbol(s): the copy and the list disagree" "$OL_B")
+if [ -z "$OWHY" ]; then
+  res COPY-OUTLINE "palette Go: Copy the Outline on sym_a.py, pasted into a new tab: the clipboard carries one kind-name-line per symbol in the form the outline list uses ($OLINES line(s), the app said $OCN symbol(s))" 1 "toast nodes '$OTO1'; the pasted tab's text nodes are in ol-paste.xml"
+else
+  resn COPY-OUTLINE "palette Go: Copy the Outline on sym_a.py, pasted into a new tab" "$OWHY"
+fi
+#
+# SYMBOL-NEXT / SYMBOL-PREV: the caret jumps to the next or previous symbol's line, through SymbolNav.step. The reading is
+# the status bar, which is the app's own answer to "where is the caret", and the toast, which names the symbol it landed
+# on. Stepping past the last symbol must say so and NOT wrap, so the row reads the status line after a step that the
+# toast refused: it may not have moved.
+tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 3; park
+$ADB shell input keycombination $CTRL $(keycode_of home); sleep 1                 # Ctrl+Home: line 1, above every symbol
+N0=$(status sn0)
+palcmd "Go: Next Symbol"; sleep 2
+N1=$(status sn1); NTO=$(texts sn-toast); NTO1=$(printf '%s' "$NTO" | tr '\n' '|')
+N_R=0; [ -n "$N1" ] && N_R=1
+N_A=0; [ -n "$N1" ] && [ "$N1" != "$N0" ] && N_A=1
+N_B=0; [ -n "$(printf '%s' "$NTO" | tr -d '[:space:]')" ] && N_B=1
+NWHY=$(first_failure \
+  "the status bar could not be read after the step, so where the caret is is unknown" "$N_R" \
+  "the caret did not move: status '${N0:-unread}' before and '${N1:-unread}' after" "$N_A" \
+  "no toast named the symbol the caret landed on (toast nodes '$NTO1')" "$N_B")
+if [ -z "$NWHY" ]; then
+  res SYMBOL-NEXT "caret on the first line, palette Go: Next Symbol: the caret moves to the next symbol's line and the toast names it (status '${N0:-unread}' -> '$N1')" 1 "status before '$N0', after '$N1'; toast nodes '$NTO1'"
+else
+  resn SYMBOL-NEXT "caret on the first line, palette Go: Next Symbol" "$NWHY"
+fi
+palcmd "Go: Previous Symbol"; sleep 2
+P1=$(status sp1); PTO=$(texts sp-toast); PTO1=$(printf '%s' "$PTO" | tr '\n' '|')
+P_R=0; [ -n "$P1" ] && P_R=1
+P_A=0; [ -n "$P1" ] && [ "$P1" != "$N1" ] && P_A=1
+PWHY=$(first_failure \
+  "the status bar could not be read after the step, so where the caret is is unknown" "$P_R" \
+  "the caret did not move back: status '${N1:-unread}' before and '${P1:-unread}' after" "$P_A")
+if [ -z "$PWHY" ]; then
+  res SYMBOL-PREV "from that symbol, palette Go: Previous Symbol: the caret moves back to a different line (status '${N1:-unread}' -> '$P1')" 1 "status before '$N1', after '$P1'; toast nodes '$PTO1'"
+else
+  resn SYMBOL-PREV "from that symbol, palette Go: Previous Symbol" "$PWHY"
+fi
 
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null

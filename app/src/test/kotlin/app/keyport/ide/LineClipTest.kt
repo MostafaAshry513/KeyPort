@@ -46,8 +46,8 @@ class LineClipTest {
      */
     @Test fun theKeysAndThePaletteRouteThroughTheLinePath() {
         val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
-        assertTrue(Regex("Cmd\\(\"Edit: Copy\", \"Ctrl\\+C\"\\) \\{ copyLineOrSelection\\(\\) }").containsMatchIn(act))
-        assertTrue(Regex("Cmd\\(\"Edit: Cut\", \"Ctrl\\+X\"\\) \\{ cutLineOrSelection\\(\\) }").containsMatchIn(act))
+        assertTrue(Regex("Cmd\\(\"Edit: Copy\", id = \"edit.copy\", \"Ctrl\\+C\"\\) \\{ copyLineOrSelection\\(\\) }").containsMatchIn(act))
+        assertTrue(Regex("Cmd\\(\"Edit: Cut\", id = \"edit.cut\", \"Ctrl\\+X\"\\) \\{ cutLineOrSelection\\(\\) }").containsMatchIn(act))
         assertTrue(Regex("Cmd\\(\"Edit: Copy Line\", \"\"\\) \\{ copyLineOrSelection\\(\\) }").containsMatchIn(act))
         assertTrue(Regex("Cmd\\(\"Edit: Cut Line\", \"\"\\) \\{ cutLineOrSelection\\(\\) }").containsMatchIn(act))
         assertTrue(act.contains("\"edit.copyLine\" to { copyLineOrSelection() }"))

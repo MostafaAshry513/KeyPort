@@ -40,6 +40,7 @@
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/dump.inc.sh"
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/text_attrs_reader.inc.sh"
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/logcount.inc.sh"   # count_read(): a capture that can say it was not read
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/openfile.inc.sh"   # openfile_read_back(): the one read-back, shared with the file side
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/keycodes.inc.sh"   # K[o]: the chord's own key, named rather than numbered
 
 _saf_xy() { # dumpname ERE -> "x y" on stdout, 1 when the dump could not be read or nothing matched
@@ -53,18 +54,11 @@ _saf_xy() { # dumpname ERE -> "x y" on stdout, 1 when the dump could not be read
 # a picker that never answered. The capture keeps adb's status, and a capture that did not happen is a NO-SIGNAL naming it
 # rather than a count of zero. An empty log is a reading of zero and says so with --empty-is-zero.
 _saf_logcount() { # <pattern> ; sets LC_N and LC_WHY; 1 when the log was not read or the count could not be taken
-  local pat=$1 lc="${OUT:-${TMPDIR:-/tmp}}/saf-folder-logcat.txt"
-  LC_N=0; LC_WHY=""
-  if ! adb logcat -d -s KeyPort > "$lc" 2>/dev/null; then
-    LC_WHY="adb logcat exited non-zero, so the app log was not read"
-    return 1
-  fi
-  count_read --empty-is-zero "$lc" "$pat"
+  # THE COUNT IS openfile.inc.sh's, NOT A SECOND COPY OF IT. The two were the same nine lines with a different temp file
+  # name, and a reader who had checked one had not checked the other. One implementation, reached from both sides.
+  _openfile_logcount "$@"
 }
 
-_saf_last_return() { # the app's last granted-path line, verbatim; empty when it logged none
-  adb logcat -d -s KeyPort 2>/dev/null | grep 'folder.picker return result=path:' | tail -1
-}
 
 # THE BAR SITS ON TOP OF THE LIST, AND A ROW UNDER IT CANNOT BE TAPPED. Measured on emulator-5554 on 2026-12-26:
 # `USE THIS FOLDER` is [37,891][2363,1017] and the `Download` row is [188,977][352,1028] - entirely under the bar - while
@@ -105,34 +99,14 @@ saf_row_tap() { # dumpname ERE [tries] -> 0 when a tap ABOVE the bar was sent; s
 }
 
 saf_read_back() { # FOLDER SINCE -> 0 when a new result=path: ending in /FOLDER appeared; sets SAF_RET, SAF_WHY
-  local folder=${1:-} since=${2:-0} i ret
-  SAF_RET=""; SAF_WHY=""
-  if [ -z "$folder" ]; then SAF_WHY="no folder was named, so there was no path to check the picker's answer against"; return 1; fi
-  for i in $(seq 1 10); do
-    if ! _saf_logcount 'folder.picker return result=path:'; then
-      SAF_WHY="the app log could not be read ($LC_WHY), so whether the picker returned a tree was not measured"
-      return 1
-    fi
-    if [ "$LC_N" -gt "${since:-0}" ]; then
-      ret=$(_saf_last_return)
-      SAF_RET="$ret"
-      # THE PATH IS THE ANSWER. A picker that returned a tree has said WHICH tree, and the only question left is whether
-      # it is the one this grant needed. SABOTAGE accepts any path so the selftest can show this comparison is the refusal.
-      if [ "${SAF_FOLDER_SABOTAGE:-0}" = 1 ]; then return 0; fi
-      case "$ret" in
-        *"/$folder") return 0 ;;
-        *) SAF_WHY="the picker returned a tree, but not the one this grant needs: the app logged '$ret' and the grant needs a path ending in /$folder"
-           return 1 ;;
-      esac
-    fi
-    sleep 1
-  done
-  if _saf_logcount 'folder.picker return result=cancel' && [ "$LC_N" -gt 0 ]; then
-    SAF_WHY="the picker returned no tree ('folder.picker return result=cancel'): USE THIS FOLDER was not the control that finished it, so no folder was granted"
-  else
-    SAF_WHY="USE THIS FOLDER was tapped but the app logged no new 'folder.picker return result=path:' within 10s, so the result never reached it"
-  fi
-  return 1
+  # THE READ-BACK ITSELF LIVES IN openfile.inc.sh NOW. It is one act - "the app said which tree it returned" - and it had
+  # two implementations, one of which (openfile's inline copy) could not tell a log that said nothing from a log that was
+  # never read. The names stay: this file's callers read SAF_RET and SAF_WHY, and renaming them here would be a change to
+  # the callers in the same commit as a change to the library.
+  openfile_read_back "$@"
+  local rc=$?
+  SAF_RET="$OPENFILE_RET"; SAF_WHY="$OPENFILE_WHY"
+  return $rc
 }
 
 saf_open_folder() { # FOLDER [TAG] -> 0 when the app logged a new result=path: ending in /FOLDER
@@ -173,6 +147,30 @@ saf_open_folder() { # FOLDER [TAG] -> 0 when the app logged a new result=path: e
     return 1
   }
   sleep 1
+  saf_finish_grant "$folder" "$returns0" "$tag"
+}
+
+# saf_since: the count a caller takes BEFORE it sends the chord, to hand to saf_finish_grant as SINCE.
+#
+# A caller that opens the picker itself knows when its chord went out and the library does not, so the count has to be the
+# caller's. Passing 0 instead would let an open earlier in the same run answer for this one - the mistake SINCE exists to
+# prevent - and a caller that never takes it has no way to know it got it wrong. One line, named, so the take is visible.
+saf_since() { # -> the number of 'folder.picker return result=path:' lines the app has logged now; 0 when the log was not read
+  if _saf_logcount 'folder.picker return result=path:'; then printf '%s' "${LC_N:-0}"; else printf 0; fi
+}
+
+# saf_finish_grant FOLDER SINCE [TAG] -> 0 when the app logged a new result=path: ending in /FOLDER
+#
+# THE LAST THREE STEPS OF A GRANT, FOR A CALLER THAT ALREADY HAS THE PICKER OPEN. Some scripts open the picker themselves
+# and measure the opening - that is the step they are about - so they cannot hand the whole act to saf_open_folder without
+# losing their own subject. What they were doing instead was pressing USE THIS FOLDER and then `^ALLOW$` blind, with no
+# read-back: the same defect the whole call fixes, in the half of it they kept. This is that half, once.
+#
+# SINCE is the number of result=path: lines taken BEFORE their chord, and it is the caller's to take - passing 0 makes an
+# earlier open in the same run able to answer for this one, which is the mistake saf_read_back's SINCE exists to prevent.
+saf_finish_grant() { # FOLDER SINCE [TAG]
+  local folder=${1:-} since=${2:-0} tag=${3:-safpick} xy
+  SAF_WHY=""
   xy=$(_saf_xy "$tag-inside" 'USE THIS FOLDER|Use this folder') || xy=""
   if [ -z "$xy" ]; then
     SAF_WHY="the picker is on screen but offers no USE THIS FOLDER ($tag-inside dump), so no folder could be chosen"
@@ -182,5 +180,5 @@ saf_open_folder() { # FOLDER [TAG] -> 0 when the app logged a new result=path: e
   # THE GRANT DIALOG IS THE SYSTEM'S SECOND STEP ON SOME IMAGES AND ABSENT ON OTHERS: tapped when it is there, never
   # required, because requiring a step a newer image drops is how a row goes red on a working build.
   xy=$(_saf_xy "$tag-confirm" '^ALLOW$|^Allow$') && [ -n "$xy" ] && { adb shell input tap $xy; sleep 3; }
-  saf_read_back "$folder" "$returns0"
+  saf_read_back "$folder" "$since"
 }

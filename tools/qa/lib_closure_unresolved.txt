@@ -1,0 +1,26 @@
+# Closures this check cannot resolve, one "driver|name|reason" per line. A LINE HERE IS A HOLE, NOT A PASS: the driver
+# sources a file that is not in the tree, so nothing is claimed about what that driver can call - not even that it is fine.
+#
+# WHY THIS FILE EXISTS. The check used to answer the same line by inventing lib/<the driver's own name>, finding a helper
+# missing from that file's closure, and printing a finding about a file that does not exist: on origin/main 6fe4fbfb that
+# was landscape_tabstrip_selftest.sh, red on a tree that is correct. A check that invents a subject is worse than one that
+# says it cannot see, because it turns a gate red for a healthy tree and teaches the reader to ignore the gate. Now the
+# case is named, counted, and capped here - silence would be a check that has stopped checking.
+#
+# THE RULE IS THE SAME AS EVERY RATCHET IN THIS TREE: a case that is not listed reds, and a listed case the tree has
+# outgrown reds too, so this file only ever shrinks. Every line names the mechanism that builds the path, not a wish.
+#
+# NINE CASES, TEN LINES, AND THE DIFFERENCE IS NAMED: row_precondition_selftest.sh sources body.sh twice, in two different
+# cases, so the count of lines is not the count of cases. A reader who counts ten lines and finds ceiling=8 is looking at
+# that file's two cases, not at a missing line.
+#
+# Measured with: python3 tools/qa/lib_closure_check.py --unresolved-ceiling tools/qa/lib_closure_unresolved.txt
+ceiling=8
+anr_dismiss_selftest.sh|anr-nostale.inc.sh|SABOTAGE=1 builds the pre-fix lib in a temp file by deleting the line that empties the local target, and sources that, so the sabotage is of the real code and not of a copy written here
+f19_dumpfail_selftest.sh|consume.sh|the selftest greps the DUMPFAIL consumer case out of the include and writes it to a temp file, so the thing it drives is the case it just extracted - and SABOTAGE=1 empties that file, which is how the case proves it reads it
+landscape_tabstrip_selftest.sh|nb.sh|the selftest extracts nb() out of landscape_rows.sh into a temp file so it drives the same reader the row drives; a copy in the test would be a second definition of the thing under test
+row_precondition_selftest.sh|body.sh|the selftest builds the row body it is about as a string, writes it to a temp file, and sources that, so the body under test is data the test just made
+row_precondition_selftest.sh|body-resn.sh|same body with the resn branch kept, written to a temp file and sourced so the branch is driven in isolation
+row_precondition_selftest.sh|body-resnc.sh|same body with the resn branch removed, written to a temp file and sourced - the pair is what shows the branch is what changed the verdict
+row_window_selftest.sh|crashed.sh|the selftest extracts crashed() out of its driver into a temp file so the reader it exercises is the reader the row runs
+row_window_selftest.sh|crashed_old.sh|the pre-patch reader, kept verbatim in a heredoc and written to a temp file, so the test can show the old one reds and the new one does not

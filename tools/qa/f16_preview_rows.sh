@@ -15,6 +15,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 #
 #   The route is the snippet rows' route, guarded the same way: the picker must be inside kpproj with no "Can't use
 #   this folder" refusal before the grant is pressed (run 51053153126 pressed it at the root and the Files app hung).
+#   kpproj is under DCIM and not under Documents, because Android 11+ refuses Documents and Download as trees: the fixture
+#   has to be somewhere the picker will actually grant.
 #   The code block is indented rather than fenced because backticks in a device shell command are one quoting layer
 #   too many.
 #
@@ -36,6 +38,21 @@ anchor_emoji_ok() { # emoji after emoji tap, plain after emoji tap, plain after 
   [ "$1" -ge 1 ] && [ "$2" -eq 0 ] && [ "$3" -ge 1 ] && [ "$4" -eq 0 ]
 }
 
+sync_wait() { # dump-name pattern-that-must-leave pattern-that-must-arrive -> 0 when it moved, 1 on the cap
+  # WAITING IS ON THE APP'S OWN SCREEN, NOT ON A SLEEP. A fixed sleep is a row that fails when the device is slow and
+  # passes when it is fast, and neither verdict is about the product. The cap is named, the count is kept, and the row
+  # prints how many polls it took - so a slow device shows up as a number instead of as a red.
+  local n=0
+  while [ "$n" -lt 8 ]; do
+    n=$((n + 1)); sleep "${SYNC_NAP:-1}"
+    texts "$1" >/dev/null 2>&1
+    [ "$(grep -o "text=\"[^\"]*$2" "$OUT/$1.xml" 2>/dev/null | wc -l | tr -d ' ')" -eq 0 ] &&
+      [ "$(grep -o "text=\"[^\"]*$3" "$OUT/$1.xml" 2>/dev/null | wc -l | tr -d ' ')" -ge 1 ] &&
+      { SYNC_POLLS=$n; return 0; }
+  done
+  SYNC_POLLS=$n; return 1
+}
+
 # AT FILE SCOPE, NOT INSIDE THE --self-test BRANCH. It was written nested in the branch, which bash accepts and which
 # helper_defs_check cannot see: the checker reads a definition as a name at the start of a line, so a call to it read as
 # a call to nothing and the patch would have landed a script with a dead call in it. One definition, visible to the
@@ -55,6 +72,34 @@ expect_anchor_verdict() { # name expected fn args...
 if [ "${1:-}" = --self-test ]; then
   failed=0
   expect_anchor_verdict 'emoji: both taps reach their own heading' 1 anchor_emoji_ok 1 0 1 0
+  # THE POLL ITSELF IS TESTED, because it is the piece that turns a screen into a verdict: a helper that returned 0 on the
+  # first pass would pass every row that uses it. The dump is faked here and SYNC_NAP=0 keeps it instant; on a device the
+  # same function waits a second a pass.
+  SYNC_NAP=0; SYNC_OUT_SAVE=$OUT; OUT=$(mktemp -d); SYNC_TICKS=0
+  texts() { # a screen that still shows 'section 1' for two passes and then shows a late section instead
+    SYNC_TICKS=$((SYNC_TICKS + 1))
+    case "$SYNC_TICKS" in
+      1|2) printf '<node text="section 1"/>\n' > "$OUT/$1.xml" ;;
+      *)   printf '<node text="section 24"/>\n' > "$OUT/$1.xml" ;;
+    esac
+  }
+  if sync_wait fake 'section 1' 'section 2[0-4]' && [ "$SYNC_POLLS" = 3 ]; then
+    printf 'PASS sync: the poll sees the move on its third pass\n'
+  else
+    printf 'FAIL sync: expected a move on pass 3, got pass %s\n' "$SYNC_POLLS" >&2; failed=1
+  fi
+  SYNC_TICKS=0
+  texts() { # a screen that never changes
+    printf '<node text="section 1"/>\n' > "$OUT/$1.xml"
+  }
+  if sync_wait fake 'section 1' 'section 2[0-4]'; then
+    printf 'FAIL sync: a screen that never moved was read as a move\n' >&2; failed=1
+  elif [ "$SYNC_POLLS" = 8 ]; then
+    printf 'PASS sync: a screen that never moves hits the named cap of 8\n'
+  else
+    printf 'FAIL sync: the cap was %s, expected 8\n' "$SYNC_POLLS" >&2; failed=1
+  fi
+  OUT=$SYNC_OUT_SAVE; unset -f texts 2>/dev/null || true
   expect_anchor_verdict 'emoji: stripped hyphen lands on the plain heading' 0 anchor_emoji_ok 0 1 1 0
   expect_anchor_verdict 'emoji: neither tap moves' 0 anchor_emoji_ok 0 0 0 0
   expect_anchor_verdict 'emoji: both taps land on the emoji heading' 0 anchor_emoji_ok 1 0 0 1
@@ -70,7 +115,9 @@ if [ "${1:-}" = --self-test ]; then
   exit "$failed"
 fi
 
+. "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_finish_grant(): the grant's last steps, with the read-back
 . "$(dirname "$0")/lib/logcount.inc.sh"   # dev_bytes(): a device byte count that can say it was not taken
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
@@ -96,6 +143,8 @@ alive() { adb shell pidof $PKG >/dev/null; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/anr.inc.sh"         # crashed(): row_cells calls it on every cell and nothing else defines it
 . "$(cd "$(dirname "$0")" && pwd)/lib/storage.inc.sh"     # the all-files grant the picker needs
 . "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"  # text_attrs_tap(): the node readers
+. "$(cd "$(dirname "$0")" && pwd)/lib/download_fixture.inc.sh"   # fixture_push(): the fixture leaves when the leg does
+. "$(cd "$(dirname "$0")" && pwd)/lib/saf_picker_state.inc.sh"   # picker_state(): a refusal on screen is not a listing
 
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
@@ -123,7 +172,7 @@ print("none")
 PYX
 }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 fresh
 
@@ -156,17 +205,25 @@ printf '# Anchors\n\n[jump to the emoji heading](#-utilities)\n\n## Utilities\n\
     printf '## section %s\n\nbody of section %s, one line of prose so the heading above it is not the whole screen.\n\n' "$i" "$i"
   done; } > "$OUT/f16anchor.md"
 echo "== fixtures on the host:"; ls -l "$OUT/f16.md" "$OUT/f16long.md" "$OUT/f16anchor.md" "$OUT/f16table.md" "$OUT/f16comment.md" "$OUT/f16emoji.md" 2>&1
-adb shell mkdir -p /sdcard/Documents/kpproj
-adb push "$OUT/f16.md" /sdcard/Documents/kpproj/f16.md >/dev/null
-adb push "$OUT/f16long.md" /sdcard/Documents/kpproj/f16long.md >/dev/null
-adb push "$OUT/f16anchor.md" /sdcard/Documents/kpproj/f16anchor.md >/dev/null
-adb push "$OUT/f16table.md" /sdcard/Documents/kpproj/f16table.md >/dev/null
-adb push "$OUT/f16comment.md" /sdcard/Documents/kpproj/f16comment.md >/dev/null
-adb push "$OUT/f16emoji.md" /sdcard/Documents/kpproj/f16emoji.md >/dev/null
+# THE FIXTURES LIVE IN DCIM, BECAUSE THE ROWS REACH THEM THROUGH THE PICKER. Android 11+ refuses /sdcard/Documents and
+# /sdcard/Download as a tree: the picker draws "Can't use this folder" where kpproj's contents would be, the grant is never
+# pressed, and every row below abstains with opened=0 and an empty status line - which is what happened on 2026-12-28, with
+# the renderer never asked. DCIM is grantable and the provider reads the filesystem directly, so the fixture is a real file
+# in a real tree. The push goes through lib/download_fixture.inc.sh with that root, so it is also removed when the leg exits
+# - a leftover kpproj is the shape that once made the device box read a dialog as a pass.
+F16_ROOT=/sdcard/DCIM
+F16_DIR=$F16_ROOT/kpproj
+adb shell mkdir -p "$F16_DIR"
+fixture_push "$OUT/f16.md" kpproj/f16.md "$F16_ROOT" || true
+fixture_push "$OUT/f16long.md" kpproj/f16long.md "$F16_ROOT" || true
+fixture_push "$OUT/f16anchor.md" kpproj/f16anchor.md "$F16_ROOT" || true
+fixture_push "$OUT/f16table.md" kpproj/f16table.md "$F16_ROOT" || true
+fixture_push "$OUT/f16comment.md" kpproj/f16comment.md "$F16_ROOT" || true
+fixture_push "$OUT/f16emoji.md" kpproj/f16emoji.md "$F16_ROOT" || true
 # THE PRECONDITION IS A MEASUREMENT OR IT IS NOT A PRECONDITION: adb failing, the file being absent, wc failing and a truly
 # empty file all used to reach the row as 0 bytes there, and the row then reds on its own instrument.
-if ! dev_bytes /sdcard/Documents/kpproj/f16.md; then DEV_MD=0; DEV_WHY="$LC_WHY"; else DEV_MD=$LC_N; DEV_WHY=""; fi
-if ! dev_bytes /sdcard/Documents/kpproj/f16long.md; then DEV_LONG=0; DEV_LONG_WHY="$LC_WHY"; else DEV_LONG=$LC_N; DEV_LONG_WHY=""; fi
+if ! dev_bytes "$F16_DIR/f16.md"; then DEV_MD=0; DEV_WHY="$LC_WHY"; else DEV_MD=$LC_N; DEV_WHY=""; fi
+if ! dev_bytes "$F16_DIR/f16long.md"; then DEV_LONG=0; DEV_LONG_WHY="$LC_WHY"; else DEV_LONG=$LC_N; DEV_LONG_WHY=""; fi
 if [ -n "$DEV_WHY$DEV_LONG_WHY" ]; then
   resn F16-PREVIEW-FIXTURE "precondition, read from the device: both fixtures are on the device with bytes in them" "${DEV_WHY:-$DEV_LONG_WHY}"
 else
@@ -175,20 +232,35 @@ fi
 
 # OPEN A .md THROUGH THE TREE, with the folder grant guarded: the picker must be inside kpproj and must not be showing
 # Android's refusal before the grant is pressed, or the Files app hangs and every row after it measures nothing.
+# THE PICKER OPENS WHERE IT LAST WAS, AND THAT CAN BE A LOCATION THE OS REFUSES - a run whose last grant came from
+# Download reopens inside it. So the first screen is backed out of, twice at most, before DCIM is looked for: a refusal the
+# leg can walk out of is a waypoint and never a row, and the guard below still refuses to press USE THIS FOLDER on one.
 open_md() { # $1 = file name as a regex, $2 = text that must appear in the editor once it is open
-  local try k j inp ref
+  local try k j inp ref unread=0
   for try in 1 2 3; do
+    PICK_SINCE=$(saf_since)   # taken BEFORE the chord: an earlier open in this run must not answer for this grant
     cshift o; sleep 12
-    for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done
-    tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
+    dismiss_anr anrw 4
+    for k in 1 2; do
+      dump picker >/dev/null 2>&1
+      [ "$(picker_state "$OUT/picker.xml")" = REFUSED ] || break
+      key back; sleep 2   # the shared key map's [back]=4, so the press is the same one every other row sends
+    done
+    # EACH PICKER TAP IS READ. The dump below proves the picker ENDED on kpproj; it cannot say whether the press into
+    # DCIM did anything, so a picker that ignored the first tap and jumped straight to the second read the same.
+    tapt_effect a '^DCIM$'; TA=$?; sleep 2; tapt_effect b '^kpproj$'; TB=$?; sleep 2
     dump picker >/dev/null 2>&1
     inp=$(grep -o 'text="kpproj"' "$OUT/picker.xml" 2>/dev/null | wc -l)
     ref=$(grep -o 'Can.t use this folder' "$OUT/picker.xml" 2>/dev/null | wc -l)
-    if [ "$inp" -lt 1 ] || [ "$ref" -ne 0 ]; then continue; fi
-    tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+    # A TAP THAT COULD NOT BE MADE OR READ IS NOT THE PRODUCT FAILING TO OPEN THE FILE. tapt_effect's 2 says "there was
+    # no screen to compare"; 1 says "the press landed and nothing moved". The first is this row's own instrument, the
+    # second is a reading about the app - only the first may make the row abstain.
+    if [ "$TA" = 2 ] || [ "$TB" = 2 ]; then unread=1; continue; fi
+    if [ "$inp" -lt 1 ] || [ "$ref" -ne 0 ] || [ "$TA" -ne 0 ] || [ "$TB" -ne 0 ]; then continue; fi
+    saf_finish_grant kpproj "${PICK_SINCE:-0}" safopen || SAF_OPEN_WHY="$SAF_WHY"
     for k in 1 2 3; do
       dump tree >/dev/null 2>&1
-      if grep -q "text=\"$1\"" "$OUT/tree.xml"; then tapt tree "^$1\$"; else tapt tree '^kpproj$'; fi
+      if grep -q "text=\"$1\"" "$OUT/tree.xml"; then tapt_effect tree "^$1\$" >/dev/null 2>&1; else tapt_effect tree '^kpproj$' >/dev/null 2>&1; fi
       for j in 1 2 3 4 5 6; do
         texts ed >/dev/null 2>&1
         grep -q "text=\"[^\"]*$2" "$OUT/ed.xml" && return 0
@@ -196,13 +268,21 @@ open_md() { # $1 = file name as a regex, $2 = text that must appear in the edito
       done
     done
   done
+  [ "$unread" = 1 ] && return 2          # 2 = the instrument failed; 1 = the file never opened
   return 1
 }
 
-OPENED=0; open_md 'f16\.md' 'Heading' && OPENED=1
+OPENED=0; open_md 'f16\.md' 'Heading'; ORC=$?; [ "$ORC" = 0 ] && OPENED=1
 shot f16-before; texts f16-before >/dev/null
 LANG_MD=$(editor_lang f16-before)
-res F16-PREVIEW-FILE "the fixture is open and it is a MARKDOWN buffer before anything is pressed: the editor carries the fixture ($OPENED) and the status line reads '$LANG_MD'. A Ctrl+N buffer is untitled.txt, which showPreview refuses with a toast, so a plain-text buffer has to fail here by name rather than produce four zeros below" $([ "$OPENED" = 1 ] && [ "$LANG_MD" = "Markdown" ] && echo 1 || echo 0) "see f16-before.png; status: $(status_node f16-before)"
+if [ "$ORC" = 2 ]; then
+  # ABSTAIN, AND SAY WHICH FAILURE IT IS: the taps could not be made or their screens could not be read, so
+  # whether the fixture is open is unknown. That is this row's instrument, not the app.
+  resn F16-PREVIEW-FILE "the fixture is open and it is a MARKDOWN buffer before anything is pressed" \
+    "the picker taps could not be made or their screens could not be read (tapt_effect rc 2), so whether the fixture opened is unknown; this is not the product's answer"
+else
+  res F16-PREVIEW-FILE "the fixture is open and it is a MARKDOWN buffer before anything is pressed: the editor carries the fixture ($OPENED) and the status line reads '$LANG_MD'. A Ctrl+N buffer is untitled.txt, which showPreview refuses with a toast, so a plain-text buffer has to fail here by name rather than produce four zeros below" $([ "$OPENED" = 1 ] && [ "$LANG_MD" = "Markdown" ] && echo 1 || echo 0) "see f16-before.png; status: $(status_node f16-before)"
+fi
 # EVERY COUNT BELOW IS AN OCCURRENCE COUNT. A uiautomator dump is ONE LINE, so `grep -c` on it returns 1 for a
 # screen with one match and 1 for a screen with fifty - a number that can only be 0 or 1. `grep -o PAT | wc -l` counts
 # matches. These are presence/absence assertions (-ge 1, -eq 0), so no verdict changes; what changes is that the reader
@@ -244,6 +324,40 @@ BACK_ST=$(status f16-after-esc)
 # editor (MainActivity.kt:2363), so a non-empty status line is what proves that the status bar came back after Esc here. If that
 # behaviour changes, revisit this row; do not "tighten" it into a value comparison on its own.
 res F16-PREVIEW-ESC "Esc returns to the editor: the raw text is back ('|' in the dump $BACK_P, expect >=1) and the status bar with it ('$BACK_ST')" $([ "$BACK_P" -ge 1 ] && [ -n "$BACK_ST" ] && echo 1 || echo 0) "see f16-after-esc.png"
+
+# ---------- F16-PREVIEW-A11Y ----------
+# THE EDITOR MUST LEAVE THE ACCESSIBILITY TREE WHILE THE PREVIEW IS UP, AND COME BACK WHEN IT CLOSES (item
+# todo-01MAWXCFK83E00SGMF9N3Q4V5B). The pane draws the document as its own TextViews, and the sora CodeEditor node behind
+# it carried the whole buffer - heading, bullets, code line, table rows - so a screen reader read the raw markdown behind
+# the rendered preview. MainActivity.applyPaneCoversEditor() sets IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS while
+# preview != null and AUTO in closePreview().
+#
+# A READ THAT FAILED IS NOT A ZERO. grep -c exits 1 when the pattern is absent, which is a reading, and 2 when the file
+# cannot be read, which is not one. A `${n:-0}` would turn both into "no editor node" and this row would then pass on a
+# dump it never read - the defect class this project has already paid for twice. a11y_count keeps the status, and a read
+# that failed abstains with the file named instead of deciding anything.
+#
+# BOTH HALVES ARE ASSERTED, AND THE RESTORE IS THE ONE THAT COSTS MORE. tools/qa/ux2_rows.sh measures the editor's bounds
+# from this same node (edbounds(), content-desc="Code editor"); an editor left hidden makes every later row in the
+# session read "0 0", which is a broken instrument rather than a product finding. So the node has to be gone in the
+# preview dump AND present with real bounds in the dump taken after Esc.
+A11Y_WHY=""
+a11y_count() { # file -> A11Y_N = nodes carrying the editor's label; a read that failed is recorded in A11Y_WHY
+  local rc=0
+  A11Y_N=$(grep -c 'content-desc="Code editor"' "$1") || rc=$?
+  [ "${rc:-0}" -ge 2 ] && A11Y_WHY="$A11Y_WHY; the editor's node could not be read from $1 (grep exit $rc)"
+  return 0
+}
+a11y_count "$OUT/f16-preview.xml"; ED_IN_PREVIEW=$A11Y_N
+a11y_count "$OUT/f16-after-esc.xml"; ED_AFTER=$A11Y_N
+ED_ZERO=$(grep -o 'content-desc="Code editor"[^>]*bounds="\[0,0\]\[0,0\]"' "$OUT/f16-after-esc.xml" 2>/dev/null | wc -l)
+if [ -n "$A11Y_WHY" ]; then
+  resn F16-PREVIEW-A11Y "the editor leaves the accessibility tree while the preview is up, and is back after Esc" "not measured: a read this row judges with failed${A11Y_WHY}"
+elif [ ! -s "$OUT/f16-preview.xml" ] || [ ! -s "$OUT/f16-after-esc.xml" ]; then
+  resn F16-PREVIEW-A11Y "the editor leaves the accessibility tree while the preview is up, and is back after Esc" "not measured: one of this row's two dumps is empty, so the screen it judges was never read"
+else
+  res F16-PREVIEW-A11Y "the editor leaves the accessibility tree while the preview is up (nodes $ED_IN_PREVIEW, expect 0) and is back with real bounds after Esc (nodes $ED_AFTER, expect 1+, zero-sized $ED_ZERO)" $([ "$ED_IN_PREVIEW" -eq 0 ] && [ "$ED_AFTER" -ge 1 ] && [ "$ED_ZERO" -eq 0 ] && echo 1 || echo 0) "see f16-preview.png and f16-after-esc.png; editor nodes in the preview dump $ED_IN_PREVIEW, after Esc $ED_AFTER, zero-sized after Esc $ED_ZERO"
+fi
 
 # TWELVE CONSTRUCTS THE RENDERER HANDLES AND NO ROW NAMED. The renderer parses setext headings, thematic breaks,
 # fenced code, blockquotes, ordered lists, reference links with their definitions, autolinks, bold/italic/strike,
@@ -376,6 +490,38 @@ cshift v; sleep 4; shot f16-scroll-reopen; texts f16-scroll-reopen >/dev/null
 AGAIN1=$(grep -o 'text="[^"]*section 1' "$OUT/f16-scroll-reopen.xml" | wc -l)
 AGAINLATE=$(grep -o -E 'text="[^"]*section (1[0-9]|2[0-4])' "$OUT/f16-scroll-reopen.xml" | wc -l)
 res F16-PREVIEW-SCROLL "the pane reopens where the reader left it: 'section 1' is on screen at the top ($TOP1), gone after three pages ($MID1) with a later heading in its place ($MIDLATE), and still gone after Esc and Ctrl+Shift+V ($AGAIN1) with the later heading still there ($AGAINLATE). The first three numbers are the control: a reader that cannot see a heading, or a pane that did not scroll, cannot satisfy them" $([ "$TOP1" -ge 1 ] && [ "$MID1" -eq 0 ] && [ "$MIDLATE" -ge 1 ] && [ "$AGAIN1" -eq 0 ] && [ "$AGAINLATE" -ge 1 ] && echo 1 || echo 0) "top: f16-scroll-top.png; after three pages: f16-scroll-mid.png; after reopen: f16-scroll-reopen.png"
+
+# THE PANE AND THE CARET MOVE EACH OTHER. Nothing measured this: F16-PREVIEW-SCROLL is about the pane REOPENING where the
+# reader left it, which is a remembered index, not the caret. The wiring is on main (previewCtl.syncToLine from the
+# editor's selection listener, onVisibleLine from the pane, and caretFromPreview so the two do not chase each other), and
+# the JVM proves the mapping both ways on the model. What was never measured is that the wiring runs on a device.
+#
+# WHAT THIS ROW CANNOT MEASURE, AND SAYS SO: with the pane open every hardware key is eaten by the preview block in
+# MainActivity (`if (preview != null) { keyEaten("preview", event); ... return true }`), so the caret cannot be moved from
+# the editor while the pane is up, and the caret -> pane direction is not reachable from the keyboard in this state. This
+# row measures pane -> caret in BOTH directions of travel - the pane driven to the end and then home - because one
+# direction working and the other not is exactly the failure that reads as "it works".
+SYNC_DOWN=0; SYNC_UP=0; SYNC_POLLS=0; SYNC_POLLS_DOWN=0; SYNC_POLLS_UP=0
+SYNC_TOP1=$(grep -o 'text="[^"]*section 1' "$OUT/f16-scroll-top.xml" 2>/dev/null | wc -l | tr -d ' ')
+key end
+if sync_wait f16-sync-down 'section 1' 'section 2[0-4]'; then SYNC_DOWN=1; fi
+SYNC_POLLS_DOWN=$SYNC_POLLS
+key esc; sleep 2; texts f16-sync-down-ed >/dev/null 2>&1
+SYNC_LINE_DOWN=$(status f16-sync-down-ed | sed -n 's/.*Ln \([0-9]*\),.*/\1/p')
+cshift v; sleep 4
+key home
+if sync_wait f16-sync-up 'section 2[0-4]' 'section 1'; then SYNC_UP=1; fi
+SYNC_POLLS_UP=$SYNC_POLLS
+key esc; sleep 2; texts f16-sync-up-ed >/dev/null 2>&1
+SYNC_LINE_UP=$(status f16-sync-up-ed | sed -n 's/.*Ln \([0-9]*\),.*/\1/p')
+if [ "${SYNC_TOP1:-0}" -eq 0 ] || [ -z "${SYNC_LINE_DOWN:-}" ] || [ -z "${SYNC_LINE_UP:-}" ]; then
+  resn F16-PREVIEW-SYNC "the pane and the caret move each other" \
+    "the pane drew no 'section 1' to start from (SYNC_TOP1=${SYNC_TOP1:-0}) or the editor's status line was not readable after closing it (down='${SYNC_LINE_DOWN:-}', up='${SYNC_LINE_UP:-}'), so a caret that did not move is not a reading about the sync - F16-PREVIEW-SCROLL covers the pane opening at all"
+else
+  res F16-PREVIEW-SYNC "the pane drives the caret in both directions of travel: 'section 1' was on screen at the top ($SYNC_TOP1), End moved the pane to a late section ($SYNC_DOWN, ${SYNC_POLLS_DOWN} polls) and the caret followed to line $SYNC_LINE_DOWN (expect >=40), then Home brought 'section 1' back ($SYNC_UP, ${SYNC_POLLS_UP} polls) and the caret followed to line $SYNC_LINE_UP (expect 1). PANE -> CARET ONLY: with the pane open every hardware key is eaten by the preview block, so the caret -> pane direction is not reachable from the keyboard in this state and this row does not claim it" \
+    $([ "$SYNC_DOWN" -eq 1 ] && [ "$SYNC_UP" -eq 1 ] && [ "${SYNC_LINE_DOWN:-0}" -ge 40 ] && [ "${SYNC_LINE_UP:-0}" -eq 1 ] && echo 1 || echo 0) \
+    "see f16-sync-down.png, f16-sync-down-ed.xml, f16-sync-up.png, f16-sync-up-ed.xml; caret line down=$SYNC_LINE_DOWN up=$SYNC_LINE_UP, apk $APK"
+fi
 # A PICTURE IS THE BLOCK WHEN IT IS ALL THERE IS, and a picture inside a list item is drawn at all. Both were wrong: a
 # heading whose only content was an image drew a blank heading line above the picture, and an image in a bullet or a task
 # item was never drawn - the row took the text pieces and the item's own images() call was missing. The alts are distinct
@@ -400,11 +546,11 @@ PYX
 # AN IMAGE-ONLY BULLET IS THE SHAPE A REAL README HAS, not a fixture invention: Best-README-Template flattens to 94 items
 # with 9 of them text-empty, and they are exactly these - a bullet or a paragraph whose whole content is a picture.
 printf -- '## ![logoimg](l.png)\n\n- see ![bulletimg](b.png) here\n\n- [x] done ![taskimg](t.png)\n\n- ![bulletonly](b.png)\n' > "$OUT/imgblock.md"
-adb push "$OUT/l.png" /sdcard/Documents/kpproj/l.png >/dev/null
-adb push "$OUT/l.png" /sdcard/Documents/kpproj/b.png >/dev/null
-adb push "$OUT/l.png" /sdcard/Documents/kpproj/t.png >/dev/null
-adb push "$OUT/imgblock.md" /sdcard/Documents/kpproj/imgblock.md >/dev/null
-if ! dev_bytes '/sdcard/Documents/kpproj/imgblock.md'; then DEV_IB=0; DEV_IB_WHY="$LC_WHY"; else DEV_IB=$LC_N; DEV_IB_WHY=""; fi
+fixture_push "$OUT/l.png" kpproj/l.png "$F16_ROOT" || true
+fixture_push "$OUT/l.png" kpproj/b.png "$F16_ROOT" || true
+fixture_push "$OUT/l.png" kpproj/t.png "$F16_ROOT" || true
+fixture_push "$OUT/imgblock.md" kpproj/imgblock.md "$F16_ROOT" || true
+if ! dev_bytes "$F16_DIR/imgblock.md"; then DEV_IB=0; DEV_IB_WHY="$LC_WHY"; else DEV_IB=$LC_N; DEV_IB_WHY=""; fi
 IB=0; open_md 'imgblock\.md' 'bulletimg' && IB=1
 if [ "$IB" = 1 ]; then
   cshift v; sleep 4; shot f16-imgblock; texts f16-imgblock >/dev/null

@@ -1,0 +1,13 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+index e37c6b5f..87860114 100644
+--- a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
++++ b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+@@ -5345,7 +5345,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+         }
+         val v = (lspVersions[uri] ?: 0) + 1
+         lspVersions[uri] = v
+-        if (lspOpen.add(uri)) c.didOpen(uri, languageId, v, text) else c.didChangeFull(uri, v, text)
++        if (lspOpen.add(uri)) c.didOpen(uri, languageId, v, text) else throw IllegalStateException("QA mutation lsp-sync-throws: didChangeFull is the only thing that moves the server's copy forward, and it did not happen")
+         lspSyncedText[uri] = text
+         noteLspSyncOk(uri)   // it threw or it did not; this is the line that says the server is level with the buffer again
+     }

@@ -1,0 +1,25 @@
+# THE CEILING ON DUPLICATE ROW IDS, AS A NUMBER AND NOT A DATE.
+#
+# A dated allowance gets extended; a number only comes down. This is the count of duplicate rows the device measured across
+# the ledgers of one run, and every patch that fixes a duplicate lowers it. row_ids_check prints `dup=N baseline=M` on every
+# run, reds above the ceiling, and says `baseline can drop to N` below it - it never writes this file, because a gate that
+# updates its own ceiling measures nothing.
+#
+# THE LINE CARRIES WHAT IT MEASURED: the row count, the tree, and the scope. 27 of 36 is not "27 scripts" - a reader a week
+# from now has to know this is not the whole walk, and the tree hash is what stops the number being carried to another tree,
+# which is exactly what happened to dup=2 today when a mid-run ledger counted 6 rows of a script that finished with 13.
+#
+# 4 was measured on 2026-12-28 over 27 scripts: bar_clipboard's BAR-FIXTURE, r12's RFILE-FOCUS-c.ts, and replace_bytes'
+# R09-BYTES-CRLF with R09-NOMATCH. replace_bytes' two are fixed (an abstention and a verdict were two statements in one
+# branch); r12's four arms under one id are not, and lowering this number to 1 is that patch's job.
+#
+# THE CEILING IS dup=2 OVER 27 OF 36 SCRIPTS, AND THE MERGE READS A DIFFERENT POPULATION. A nightly dispatches one to four
+# scripts, so the ledgers it merges are a subset - sometimes of the 27, sometimes not. A ceiling without its population is
+# a number, not a ceiling: 2 is what those 27 measured, and it says nothing about the nine they did not cover.
+#
+# SO A dup ABOVE 2 IS A FINDING, NOT A FALSE RED, EVEN ON A SCRIPT OUTSIDE THE 27. The ceiling is not a budget for
+# duplicates in general; it is the count one measured population produced. A run that exceeds it has found an id written
+# twice in a ledger, which is two claims about one thing whoever wrote it - read the DUPLICATE-ID line, name the script,
+# and fix the row. The repair is to lower this number in the patch that fixes the duplicate, and never to raise it: a
+# ceiling that moves up to admit a run has stopped measuring and started recording.
+dup=2 rows=349 measured_on=2026-12-28 tree=f2c16059f5d1bab1f38c912eb24836220f083a40 scope=27 of 36 scripts

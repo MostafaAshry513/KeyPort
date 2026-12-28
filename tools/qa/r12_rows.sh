@@ -46,7 +46,8 @@ key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
 line()  { txt "$1"; key enter; }                                  # type and submit
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res()/resm(): the row writers, one copy instead of a private copy per script
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 hovertext() { grep -o 'text="[^"]*(Esc closes)"' "$OUT/$1.xml" 2>/dev/null | head -1 | sed 's/^text="//; s/ *(Esc closes)"$//'; }
 pollhover() { for i in $(seq 1 20); do texts "$1" >/dev/null 2>&1; [ -n "$(hovertext "$1")" ] && return 0; sleep 1; done; return 1; }
@@ -59,28 +60,6 @@ alive() { adb shell pidof $PKG >/dev/null; }
 # run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate
 # lib/row_cells.inc.sh's res and resm already carry. A lost emulator leaves the row's own verdict instead of a FAIL
 # for an app that never died (run 49091197253), and a row written after `am force-stop` records its death (PERSIST-KILL-KIND).
-res() { # id feature ok evidence
-  local r=PASS; [ "$3" = 1 ] || r=FAIL
-  # A row whose subject does not need the app says so with APP_DOWN_OK=1. R12-KT-CTL runs the wrapper by hand in the arm
-  # that has just force-stopped and cleared the app, so the app being down is that control's own setup. The liveness
-  # guard turned the one run that proved the counter moves into "app not running" FAIL (48372199307), and the verdict
-  # reading that row then called the counter unproven and downgraded the whole live arm.
-  if [ "${APP_DOWN_OK:-0}" != 1 ]; then
-    if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then
-    alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-    crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-    fi
-  fi
-  # A ROW CANNOT STAND ON A FILE THIS RUN NEVER WROTE. The evidence cell is a literal this script writes, so without this
-  # the verdict below is a promise about a file nothing opened: measured on this tree, a local writer of this shape wrote
-  # PASS for a row citing gone.xml, gone.raw and gone.txt with none of the three on disk. The shared writer has applied
-  # this rule since 2026-12-13; this copy did not, which is the whole of the defect.
-  if ! row_evidence_missing "$4"; then
-    local measured=$r; [ "$r" = PASS ] && measured="PASS (a row cannot stand on a file that does not exist)"
-    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
-  fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
-}
 # resn: a row whose subject was not in this run. MANUAL unless the app died, evidence prefixed NO-SIGNAL, so it is
 # never a PASS and never a verdict on the feature. Four arguments like the r12 driver's own copy, since the caller
 # passes the ok slot the way res does.
@@ -95,20 +74,8 @@ resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL;
     why="$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; not a product finding, so this row is NO-SIGNAL]"
   fi
   echo "| $1 | $2 | $r | NO-SIGNAL: $why |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
-resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; never counts as Verified.
-  local r=MANUAL; if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  # A ROW CANNOT STAND ON A FILE THIS RUN NEVER WROTE. The evidence cell is a literal this script writes, so without this
-  # the verdict below is a promise about a file nothing opened: measured on this tree, a local writer of this shape wrote
-  # PASS for a row citing gone.xml, gone.raw and gone.txt with none of the three on disk. The shared writer has applied
-  # this rule since 2026-12-13; this copy did not, which is the whole of the defect.
-  if ! row_evidence_missing "$4"; then
-    local measured=$r; [ "$r" = PASS ] && measured=MANUAL
-    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
-  fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
-}
 tap_text() { # "x y" of the first node whose text/content-desc matches $2 (ERE) in dump $1; 1 when there is none
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump_to "$1" || return 1
   # THE READER IS THE LIBRARY'S. The copy here was `<node [^>]*>`, which stops at the first '>' inside an attribute - and a
   # terminal screen's content-desc holds shell redirects, so a node parsed as if it carried nothing. text_attrs_tap carries
   # the quote-aware match, compares the label unescaped the way the screen shows it, and answers what this did: the centre
@@ -121,7 +88,7 @@ tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   local ok=1 secs=0
-  for i in $(seq 1 30); do secs=$i; sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && { ok=0; break; }; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done
+  for i in $(seq 1 30); do secs=$i; sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && { ok=0; break; }; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { dismiss_anr anr; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done
   sleep 1
   # THE LINE THE BOOT VERDICT RESTS ON IS READ FROM THE ARTIFACT, not from the loop variable: a wait that broke on a
   # dump it then overwrote would be certifying a screen it no longer holds.
@@ -267,7 +234,7 @@ TS_TAGS="R12PRE R12INSTALL R12-DIAG R12-HOVER R12-DEF R12-COMP R12-OUTLINE R12-R
 GO_TAGS="R12-GO-DIAG R12-GO-DEF"
 
 # rfile() and close_tab_except() live above the helpers-only return on purpose: the isolated Kotlin arm sources
-# this file with R12_HELPERS_ONLY=1 and calls rfile(), and a definition after the return is a command-not-found
+# this file with R12_HELPERS_ONLY=1 and calls rfile_body()/rfile_open(), and a definition after the return is a command-not-found
 # that the arm would have reported as the app failing to focus.
 close_tab_except() { # $1 = the tab to keep; close the bootstrap untitled.txt tab so it stops polluting tabtitle
   texts tabx >/dev/null 2>&1
@@ -293,13 +260,21 @@ PYX
 # The palette opens from any focus (v8's logcat: focus=PALETTE, then TERMINAL), and "File: New File" is the same
 # newDoc() that Ctrl+N runs (MainActivity.kt:293), so bootstrap the tab through the palette instead of a chord that
 # the focused surface can eat.
-rfile() { palcmd "File: New File"; sleep 2
-  if ! ensure_editor_focus; then
-    res "RFILE-FOCUS-$1" "editor focus before the gated Ctrl+Shift+R for $1" 0 "focus=$FOCUS_SEEN from the app's dpad-key line; the chord would have been swallowed"
-    echo "r12: no editor focus before Ctrl+Shift+R for $1 (focus=$FOCUS_SEEN) - stopping the arm instead of blaming the feature" >&2
-    exit 2
-  fi
-  res "RFILE-FOCUS-$1" "editor focus before the gated Ctrl+Shift+R for $1" 1 "focus=$FOCUS_SEEN from the app's dpad-key line"
+# THE FOCUS ROW BELONGS TO THE ARM THAT NEEDED IT, AND IT IS WRITTEN WHERE THE ARM IS. Six arms in this file open a remote
+# file through rfile_body(), and the Kotlin arm does the same from its own file. Keying the id on the file name wrote ONE id
+# four times over c.ts and ONE id twice over main.go, so a focus failure in the rename arm was indistinguishable from the
+# same failure in the outline arm, and the second reading overwrote the first.
+#
+# The body is shared; the row is not. Each arm writes its own `res` with its own literal id, because an id built from a
+# variable is an id no reader in tools/qa can see - and an id nobody can see is what let four arms share one for months.
+rfile_body() { # $1 = the arm's label, $2 = the file it opens. Sets RF_OK (1 = focus proved) and RF_SEEN.
+  RF_OK=0; RF_SEEN=""
+  palcmd "File: New File"; sleep 2
+  ensure_editor_focus; local rc=$?
+  RF_SEEN="${FOCUS_SEEN:-}"
+  [ "$rc" = 0 ] && RF_OK=1
+  return 0; }
+rfile_open() { # $1 = the file to open over SFTP, once the arm has written its focus row
   cshift r; sleep 4; txt "$1"; sleep 1; key down; key enter; sleep 8
   close_tab_except "$1"
   return 0; }
@@ -307,9 +282,9 @@ rfile() { palcmd "File: New File"; sleep 2
 # Shared helpers only, used by the isolated Kotlin red/green/control row.
 [ "${R12_HELPERS_ONLY:-0}" = 1 ] && return 0
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; dismiss_anr anr0; adb shell input keyevent 3; sleep 2
 
 SSHOK=1; TSBIN=""
 if anywant "$TS_TAGS $GO_TAGS"; then
@@ -361,7 +336,10 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   # row must move the caret to that symbol's line. c.ts declares o on line 3, twice on 4, p on 6; the first row is
   # a line-3 symbol whichever of o/alpha/beta tsserver lists first. =====
   if want R12-OUTLINE; then
-    fresh; rfile c.ts; tapup; goto 6; sleep 1; LB0=$(stlnr r12-ol0)
+    fresh; rfile_body OUTLINE c.ts
+    res RFILE-FOCUS-OUTLINE "editor focus before the gated Ctrl+Shift+R for c.ts (OUTLINE arm)" "$RF_OK" "focus=$RF_SEEN from the app's dpad-key line"
+    [ "$RF_OK" = 1 ] || { echo "r12: no editor focus before Ctrl+Shift+R for c.ts (OUTLINE arm, focus=$RF_SEEN) - stopping the arm instead of blaming the feature" >&2; exit 2; }
+    rfile_open c.ts; tapup; goto 6; sleep 1; LB0=$(stlnr r12-ol0)
     alt o; sleep 5; shot r12-outline
     adb shell input keyevent 66; sleep 2; shot r12-outline-jumped; LJ=$(stlnr r12-olj)
     res R12-OUTLINE "remote c.ts, caret parked at Ln $LB0 -> Alt+O lists the server's document symbols (r12-outline.png: the palette rows are the only text evidence) -> Enter on the selected row jumps the editor to that symbol (status '$LJ', expect Ln 3)" $([ "$LB0" = 6 ] && [ "$LJ" = 3 ] && echo 1 || echo 0) "see r12-outline.png r12-outline-jumped.png"
@@ -370,7 +348,10 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   # ===== R12-RENAME: F2 on twice(3) in c.ts, a symbol used only in that file (cross-file rename is refused by
   # design: 'Rename also touches ...; not applied'), then Save: the server file must hold the new name. =====
   if want R12-RENAME; then
-    fresh; rfile c.ts; tapup; goto 5; sleep 1
+    fresh; rfile_body RENAME c.ts
+    res RFILE-FOCUS-RENAME "editor focus before the gated Ctrl+Shift+R for c.ts (RENAME arm)" "$RF_OK" "focus=$RF_SEEN from the app's dpad-key line"
+    [ "$RF_OK" = 1 ] || { echo "r12: no editor focus before Ctrl+Shift+R for c.ts (RENAME arm, focus=$RF_SEEN) - stopping the arm instead of blaming the feature" >&2; exit 2; }
+    rfile_open c.ts; tapup; goto 5; sleep 1
     adb shell input keyevent 132; sleep 2; txt "sum2"; key enter; sleep 3
     RN=$(toastpoll r12-ren 'Renamed \(|Rename not|Rename also touches|Failed: '); RM=$(msgof r12-ren 'Renamed \(|Rename not|Rename also touches|Failed: '); shot r12-rename
     DR=$(tabdirty r12-tabd c.ts)                     # expect >=1: the rename changed the buffer
@@ -417,7 +398,10 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   fi
   # ===== R12-DEF: F12 on mul(2, 3) in c.ts opens the OTHER server file b.ts at the definition =====
   if want R12-DEF; then
-    fresh; rfile c.ts; tapup; goto 2; sleep 1; adb shell input keyevent 142; sleep 8; shot r12-def      # F12 = keycode 142 (141 is F11)
+    fresh; rfile_body DEF c.ts
+    res RFILE-FOCUS-DEF "editor focus before the gated Ctrl+Shift+R for c.ts (DEF arm)" "$RF_OK" "focus=$RF_SEEN from the app's dpad-key line"
+    [ "$RF_OK" = 1 ] || { echo "r12: no editor focus before Ctrl+Shift+R for c.ts (DEF arm, focus=$RF_SEEN) - stopping the arm instead of blaming the feature" >&2; exit 2; }
+    rfile_open c.ts; tapup; goto 2; sleep 1; adb shell input keyevent 142; sleep 8; shot r12-def      # F12 = keycode 142 (141 is F11)
     texts r12-def >/dev/null; DT=$(tabtitle r12-def); DL=$(stlnr r12-defl)
     DH=$(grep -cE 'text="(● )?b\.ts"' "$OUT/r12-def.xml")
     res R12-DEF "F12 on mul(2, 3) in c.ts opens b.ts (tabs: '$DT', b.ts tab=$DH) at the definition (status line '$DL', expect 1)" $([ "$DH" -ge 1 ] && [ "$DL" = 1 ] && echo 1 || echo 0) "see r12-def.png"
@@ -425,7 +409,10 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
 
   # ===== R12-FORMAT: Alt+Shift+F on the unformatted f.ts, then Save: the server file is re-indented =====
   if want R12-FORMAT; then
-    fresh; rfile f.ts; tapup; shot r12-fmt-before; D0=$(tabdirty r12-fmt0 f.ts)
+    fresh; rfile_body FORMAT f.ts
+    res RFILE-FOCUS-FORMAT "editor focus before the gated Ctrl+Shift+R for f.ts (FORMAT arm)" "$RF_OK" "focus=$RF_SEEN from the app's dpad-key line"
+    [ "$RF_OK" = 1 ] || { echo "r12: no editor focus before Ctrl+Shift+R for f.ts (FORMAT arm, focus=$RF_SEEN) - stopping the arm instead of blaming the feature" >&2; exit 2; }
+    rfile_open f.ts; tapup; shot r12-fmt-before; D0=$(tabdirty r12-fmt0 f.ts)
     ashift f; sleep 3
     FT=$(toastpoll r12-fmtx 'Formatted|Nothing to format|Format failed|Language features work'); FM=$(msgof r12-fmtx 'Formatted|Nothing to format|Format failed|Language features work'); shot r12-fmt
     DR=$(tabdirty r12-fmtd f.ts)                     # expect >=1: the format produced edits in the buffer
@@ -458,7 +445,10 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   # ===== R12-COMP: member completion for a typed object comes from the server (the same probe accept_rows uses:
   # an Enter that commits keeps the line and moves the column; an Enter that inserts a newline is Ln+1, Col 1) =====
   if want R12-COMP; then
-    fresh; rfile c.ts; tapup
+    fresh; rfile_body COMP c.ts
+    res RFILE-FOCUS-COMP "editor focus before the gated Ctrl+Shift+R for c.ts (COMP arm)" "$RF_OK" "focus=$RF_SEEN from the app's dpad-key line"
+    [ "$RF_OK" = 1 ] || { echo "r12: no editor focus before Ctrl+Shift+R for c.ts (COMP arm, focus=$RF_SEEN) - stopping the arm instead of blaming the feature" >&2; exit 2; }
+    rfile_open c.ts; tapup
     # Prime the server: one throwaway o. on the last (empty) line, wait 5s for a cold tsserver, then delete it.
     adb shell input keycombination $CTRL 123; sleep 1; key enter; key o; adb shell input keyevent 56; sleep 5
     adb shell input keyevent 67; sleep 0.4; adb shell input keyevent 67; sleep 1
@@ -474,7 +464,10 @@ fi
 if [ "$SSHOK" = 0 ] && [ -n "$GOBIN" ]; then
   # R12-GO-DIAG: gopls starts over SSH, didOpen syncs, the deliberate type error lands in Problems.
   if want R12-GO-DIAG; then
-    fresh; rfile main.go; tapup
+    fresh; rfile_body GO-DIAG main.go
+    res RFILE-FOCUS-GO-DIAG "editor focus before the gated Ctrl+Shift+R for main.go (GO-DIAG arm)" "$RF_OK" "focus=$RF_SEEN from the app's dpad-key line"
+    [ "$RF_OK" = 1 ] || { echo "r12: no editor focus before Ctrl+Shift+R for main.go (GO-DIAG arm, focus=$RF_SEEN) - stopping the arm instead of blaming the feature" >&2; exit 2; }
+    rfile_open main.go; tapup
     GOT=""; for i in $(seq 1 12); do cshift m; sleep 2; texts r12-go >/dev/null
       if grep -qi 'cannot use' "$OUT/r12-go.xml"; then GOT=1; break; fi
       adb shell input keyevent 111; sleep 6; done
@@ -484,7 +477,10 @@ if [ "$SSHOK" = 0 ] && [ -n "$GOBIN" ]; then
   fi
   # R12-GO-DEF: F12 on add(1, 2) in main.go opens util.go at the definition (cross-file, same package).
   if want R12-GO-DEF; then
-    fresh; rfile main.go; tapup; goto 5; rights 10
+    fresh; rfile_body GO-DEF main.go
+    res RFILE-FOCUS-GO-DEF "editor focus before the gated Ctrl+Shift+R for main.go (GO-DEF arm)" "$RF_OK" "focus=$RF_SEEN from the app's dpad-key line"
+    [ "$RF_OK" = 1 ] || { echo "r12: no editor focus before Ctrl+Shift+R for main.go (GO-DEF arm, focus=$RF_SEEN) - stopping the arm instead of blaming the feature" >&2; exit 2; }
+    rfile_open main.go; tapup; goto 5; rights 10
     adb shell input keyevent 142; sleep 10; shot r12-go-def      # F12 = 142
     texts r12-god >/dev/null; GT=$(tabtitle r12-god); GL=$(stlnr r12-godl)
     GH=$(grep -cE 'text="(● )?util\.go"' "$OUT/r12-god.xml")

@@ -35,6 +35,100 @@ class SnippetEngineTest {
         assertNull("def is not a kotlin prefix", SnippetEngine.expandAll("def", 3, "kotlin"))
     }
 
+    // ---- a repeated placeholder follows the first one ----
+    // `${1:name} = ${1:name}` inserted both copies as "name", and TabRange.mirrors - which the session has computed all
+    // along - was read by nothing, so typing over the first copy left the second one stale.
+    @Test fun aRepeatedPlaceholderFollowsTheFirst() {
+        val e = SnippetEngine.expand("\${1:name} = \${1:name}")!!
+        val sess = SnippetSession(e.tabStops)
+        val first = sess.next()!!
+        assertEquals("the second copy is the mirror of the first", listOf(7..11), first.mirrors)
+        val swaps = sess.mirrorSwaps("x")
+        assertEquals("one mirror to rewrite", 1, swaps.size)
+        assertEquals("over the second copy", 7, swaps[0].start)
+        assertEquals("with what the first one holds", "x", swaps[0].text)
+        assertTrue("the mirror is handed back before anything is applied, highest offset first",
+            sess.mirrorSwaps("x").isEmpty())
+        // SABOTAGE=1 ASSERTS THE PRE-FIX READING, and must fail: mirrors were computed and never used, so nothing was
+        // ever handed back to rewrite.
+        if (System.getenv("SABOTAGE") == "1") {
+            val sab = SnippetSession(SnippetEngine.expand("\${1:name} = \${1:name}")!!.tabStops)
+            sab.next()
+            assertTrue("SABOTAGE: no mirror was ever rewritten", sab.mirrorSwaps("x").isEmpty())
+        }
+    }
+
+    // ---- a choice placeholder cycles on Tab instead of forcing a retype ----
+    // `${1|a,b,c|}` inserted "a" and stopped there: the choices were parsed and carried on the stop, and nothing ever
+    // moved off the first one, so the only way to reach "b" was to select the placeholder and type it.
+    @Test fun aChoicePlaceholderCyclesOnTab() {
+        val e = SnippetEngine.expand("x = \${1|alpha,beta,gamma|}")!!
+        val sess = SnippetSession(e.tabStops)
+        sess.next()   // the insert has already selected the first stop; the session starts before it
+        val first = sess.current()!!
+        assertEquals("the placeholder starts on the first choice", "alpha", e.text.substring(first.start, first.end))
+        assertEquals("and it carries all three", listOf("alpha", "beta", "gamma"), first.choices)
+        val swap = sess.cycleChoice("alpha", 1)!!
+        assertEquals("Tab shows the next choice", "beta", swap.text)
+        assertEquals("over the range the placeholder occupies", first.start, swap.start)
+        // SHIFT+TAB GOES BACK, and from the first it wraps to the last rather than sticking.
+        val back = sess.cycleChoice("beta", -1)!!
+        assertEquals("Shift+Tab shows the previous one", "alpha", back.text)
+        val wrap = sess.cycleChoice("alpha", -1)!!
+        assertEquals("and from the first it wraps to the last", "gamma", wrap.text)
+        // A STOP WITH NO CHOICES DOES NOT CYCLE: Tab has to advance there, or every placeholder would swallow it.
+        val plain = SnippetEngine.expand("f(\${1:arg})")!!
+        val plainSess = SnippetSession(plain.tabStops)
+        plainSess.next()
+        assertNull("a plain placeholder has nothing to cycle", plainSess.cycleChoice("arg", 1))
+        // SABOTAGE=1 ASSERTS THE PRE-FIX READING, and must fail: before this, a choice stop had no way off its first
+        // value, so cycling returned nothing at all.
+        if (System.getenv("SABOTAGE") == "1") {
+            // A FRESH SESSION, because the one above has already been cycled and its ranges moved - the sabotage case
+            // has to sit on the state the fix changes, not on whatever state the earlier assertions left behind.
+            val sab = SnippetSession(SnippetEngine.expand("x = \${1|alpha,beta,gamma|}")!!.tabStops)
+            sab.next()
+            assertNull("SABOTAGE: no way off the first choice", sab.cycleChoice("alpha", 1))
+        }
+    }
+
+    // A SWAP THAT MOVES THE LATER STOPS WITH IT. "alpha" -> "gamma" is two characters longer, and the stop after it has
+    // to move by two or the next Tab selects the wrong text.
+    @Test fun aChoiceSwapShiftsTheStopsAfterIt() {
+        val e = SnippetEngine.expand("\${1|a,longer|} = \${2:value}")!!
+        val sess = SnippetSession(e.tabStops)
+        sess.next()
+        val secondBefore = e.tabStops.first { it.index == 2 }
+        sess.cycleChoice("a", 1)!!
+        val after = sess.next()!!
+        assertEquals("the second stop moved by the length change", secondBefore.start + 5, after.start)
+        assertEquals("and still covers exactly its own text", secondBefore.end - secondBefore.start, after.end - after.start)
+    }
+
+    // ---- ${TM_CURRENT_WORD} is the word the caret is in ----
+    // A snippet written `log.info("${TM_CURRENT_WORD}")` printed an empty string, because the context carried the line
+    // but never the word: the variable was missing, and a missing variable renders as nothing rather than as an error.
+    @Test fun currentWordIsTheWordAtTheCaret() {
+        val text = "val fooBar = baz"
+        fun word(cursor: Int) = SnippetEngine.variable("TM_CURRENT_WORD",
+            SnippetEngine.contextFor("/sdcard/proj/a.kt", text, cursor))
+        assertEquals("a caret inside a word names the whole word", "fooBar", word(text.indexOf("fooBar") + 3))
+        assertEquals("a caret at the start of a word names it too", "fooBar", word(text.indexOf("fooBar")))
+        assertEquals("a caret on the space after a word is not in it, so it names nothing", "",
+            word(text.indexOf("fooBar") + 6))
+        assertEquals("and neither is a caret on the space before one", "", word(text.indexOf(" = ")))
+        assertEquals("the line is still what it was", "val fooBar = baz",
+            SnippetEngine.variable("TM_CURRENT_LINE", SnippetEngine.contextFor("/sdcard/proj/a.kt", text, 5)))
+        // SABOTAGE=1 ASSERTS THE PRE-FIX READING, and must fail: before this, the variable did not exist and rendered
+        // as the empty string for every caret position.
+        if (System.getenv("SABOTAGE") == "1") {
+            // The caret is INSIDE fooBar here, the position the case above asserts names a word - a sabotage case on a
+            // position that names no word either way would pass with or without the fix.
+            assertEquals("SABOTAGE: the pre-fix empty word", "",
+                SnippetEngine.variable("TM_CURRENT_WORD", SnippetEngine.contextFor("/sdcard/proj/a.kt", text, text.indexOf("fooBar") + 3)))
+        }
+    }
+
     // ---- Tab / Shift+Tab move between the stops ----
     @Test fun tabWalksForwardAndShiftTabWalksBack() {
         val x = SnippetEngine.expand("def \${1:name}(\${2:args}):\n\t\${3:\"\"\"\${4:doc}\"\"\"}\n\t\${0:pass}")
@@ -103,10 +197,16 @@ class SnippetEngineTest {
             "deploy.sh" to "shell", "run.bash" to "shell", "q.sql" to "sql", "main.go" to "go",
             "lib.rs" to "rust", "App.java" to "java", "x.c" to "c", "x.h" to "c", "x.cpp" to "c",
             "Dockerfile" to "dockerfile", "x.dockerfile" to "dockerfile",
-            "deploy.yml" to "yaml", "x.yaml" to "yaml", "Cargo.toml" to "toml", "package.json" to "json"
+            "deploy.yml" to "yaml", "x.yaml" to "yaml", "Cargo.toml" to "toml", "package.json" to "json",
+            // THE EXTENSIONS THE DELETED ALIAS CASE USED TO NAME, through the path the product takes. They were asserted
+            // against canonicalLanguage, which nothing reaches with an extension; what a user notices is the pack a file
+            // lands on, so that is what is asserted here now.
+            "x.pyw" to "python", "x.kts" to "kotlin", "x.mjs" to "javascript", "build.gradle" to "groovy", "theme.scss" to "css"
         )
         for ((file, lang) in cases) {
-            assertEquals("$file", lang, Snippets.canonicalLanguage(file))
+            // THE PRODUCT'S OWN QUESTION: languageForFile is what a file name goes through, and it is what must land
+            // on the pack. Asserting canonicalLanguage here tested a table the product never reached with an extension.
+            assertEquals("$file", lang, Snippets.languageForFile(file))
             assertTrue("$file reaches a pack", Snippets.forLanguage(Snippets.languageForFile(file)).isNotEmpty())
         }
         // A language with no pack still returns nothing rather than falling back to another language's snippets:
@@ -119,60 +219,33 @@ class SnippetEngineTest {
     }
 
     /**
-     * EVERY EXTENSION THE EDITOR CAN COLOUR, AGAINST THE PACK IT RESOLVES TO.
+     * EVERY FILE THE EDITOR CAN COLOUR REACHES A PACK, OR IS NAMED AS HAVING NONE.
      *
-     * The defect this catches is not "ruby has no pack", it is "an extension the editor colours resolves to a language
-     * with no pack, and the popup opens empty without saying so" - which is how .rb, .html, .css, .xml, .pyi, .mts,
-     * .c++/.hh/.hxx/.h++/.ino, .htm, .svg, .ini/.cfg/.conf/.service and .env all sat in the tree at once.
+     * This test used to carry its own copy of Syntax's extension tables, and the copy was the weakness: it could only
+     * confirm that the copy agreed with itself, while the tables it was copied from are what the editor actually does.
+     * It walks Syntax.extensions() and ConfigNames.fileNames() now, so an extension or a whole name added in six months
+     * is measured here without anyone remembering to add a line - which is also how the Gemfile and .gitconfig families
+     * would have been caught: the editor colours them, and languageForFile answered an id with no pack for every one.
      *
-     * THE TABLE IS COPIED FROM Syntax.kt:29-64 AND ITS CONFIG_BY_EXT, AND THE COPY IS THE WEAKNESS: that file imports the
-     * sora and android classes, so this harness cannot compile it and cannot walk its map. A grammar added there without
-     * a line here is a hole this test will not see, so both places name the other and the list is complete as of this
-     * commit. Every extension is asserted against the language it must reach, so a pack that is present but WRONG reds
-     * here too - which a "reaches some pack" assertion would not catch.
-     *
-     * THE ONE LANGUAGE WITH NO PACK IS NAMED WITH ITS REASON, so the absence is a decision and not an oversight.
+     * The claim is the one a user feels: the popup in a file the editor colours is not silently empty. The three
+     * languages with no pack are named with their reasons, and the list has to be exactly the reachable languages with
+     * no pack, so a language that gains one leaves the list and a language added without one arrives on it.
      */
-    @Test fun everyExtensionTheEditorColoursReachesAPackOrIsNamedAsHavingNone() {
-        val expected = listOf(
-            "py" to "python", "pyw" to "python", "pyi" to "python", "pxd" to "python", "pyx" to "python",
-            "kt" to "kotlin", "kts" to "kotlin",
-            "java" to "java",
-            "js" to "javascript", "mjs" to "javascript", "cjs" to "javascript",
-            "json" to "json",
-            "xml" to "xml", "svg" to "xml",
-            "html" to "html", "htm" to "html",
-            "css" to "css",
-            "md" to "markdown", "markdown" to "markdown",
-            "c" to "c", "h" to "c",
-            "cpp" to "c", "cc" to "c", "cxx" to "c", "c++" to "c",
-            "hpp" to "c", "hh" to "c", "hxx" to "c", "h++" to "c", "ino" to "c",
-            "go" to "go", "rs" to "rust",
-            "ts" to "javascript", "mts" to "javascript", "cts" to "javascript",
-            "tsx" to "javascript", "jsx" to "javascript",
-            "yaml" to "yaml", "yml" to "yaml",
-            "toml" to "toml",
-            "sql" to "sql",
-            "dockerfile" to "dockerfile",
-            "rb" to "ruby",
-            "sh" to "shell", "bash" to "shell", "zsh" to "shell",
-            // Syntax.CONFIG_BY_EXT: files the editor colours with a grammar it has no extension entry for
-            "ini" to "toml", "cfg" to "toml", "conf" to "toml", "service" to "toml",
-            "env" to "shell"
-        )
-        // markdown is the one language with no pack, and this is why: the structure worth inserting (a contents list, a
-        // table with anchors computed from the headings) is written by commands that calculate it, and a snippet that
-        // typed a table could not produce the anchors the preview resolves against.
-        val noPack = setOf("markdown")
-        for ((ext, lang) in expected) {
-            val file = "probe.$ext"
-            assertEquals("$file is not the language the editor colours it as", lang, Snippets.languageForFile(file))
-            if (lang in noPack) {
-                assertTrue("$file is named as having no pack, so it must have none", Snippets.forLanguage(lang).isEmpty())
-            } else {
-                assertTrue("$file resolves to '$lang', which has no pack - the popup opens empty for it", Snippets.forLanguage(lang).isNotEmpty())
-            }
-        }
+    @Test fun everyFileTheEditorColoursReachesAPackOrIsNamedAsHavingNone() {
+        // markdown: the structure worth inserting (a contents list, a table with anchors from the headings) is written by
+        // commands that calculate it, and a snippet that typed a table could not produce the anchors the preview
+        // resolves against. makefile and ignore: a recipe line and an ignore pattern are one line each, with no
+        // structure worth a tab stop, and a pack of two-word snippets would be noise in the popup.
+        val noPack = setOf("markdown", "makefile", "ignore")
+        val files = Syntax.extensions().map { "probe.$it" } + ConfigNames.fileNames()
+        val silent = files.filter { Snippets.forLanguage(Snippets.languageForFile(it)).isEmpty() }
+        assertEquals("these files can be opened and their popup is empty with no decision recorded: " +
+            silent.joinToString(", ") { "$it -> '${Snippets.languageForFile(it)}'" },
+            emptySet<String>(), silent.map { Snippets.languageForFile(it) }.toSet() - noPack)
+        // AND THE LIST IS EXACTLY THE LANGUAGES WITH NO PACK, so it cannot be used to hide a regression.
+        val reached = files.map { Snippets.languageForFile(it) }.toSet()
+        assertEquals("the no-pack list and the languages with no pack disagree",
+            noPack, reached.filter { Snippets.forLanguage(it).isEmpty() }.toSet())
     }
 
     // ---- the snippet variables get the file they are expanded in ----
@@ -221,7 +294,7 @@ class SnippetEngineTest {
             "file:///home/qa/q.sql" to "sql",
             "file:///sdcard/x/main.go" to "go"
         )) {
-            assertEquals(uri, lang, Snippets.canonicalLanguage(uri))
+            assertEquals(uri, lang, Snippets.languageForFile(uri))
             assertEquals("$uri reaches the $lang pack", Snippets.forLanguage(lang), Snippets.forLanguage(Snippets.languageForFile(uri)))
         }
     }

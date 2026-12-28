@@ -1,9 +1,9 @@
 diff --git a/app/src/main/assets/textmate/languages-extra.json b/app/src/main/assets/textmate/languages-extra.json
 deleted file mode 100644
-index c4ede90e..00000000
+index 365658c3..00000000
 --- a/app/src/main/assets/textmate/languages-extra.json
 +++ /dev/null
-@@ -1,94 +0,0 @@
+@@ -1,129 +0,0 @@
 -{
 - "languages": [
 -  {
@@ -95,6 +95,41 @@ index c4ede90e..00000000
 -   "grammar": "textmate/languages-extra/javascriptreact/JavaScriptReact.tmLanguage.json",
 -   "name": "javascriptreact",
 -   "scopeName": "source.js.jsx"
+-  },
+-  {
+-   "grammar": "textmate/languages-extra/groovy/groovy.tmLanguage.json",
+-   "name": "groovy",
+-   "scopeName": "source.groovy"
+-  },
+-  {
+-   "grammar": "textmate/languages-extra/php/php.tmLanguage.json",
+-   "name": "php",
+-   "scopeName": "source.php"
+-  },
+-  {
+-   "grammar": "textmate/languages-extra/ignore/ignore.tmLanguage.json",
+-   "name": "ignore",
+-   "scopeName": "source.ignore"
+-  },
+-  {
+-   "grammar": "textmate/languages-extra/make/make.tmLanguage.json",
+-   "name": "make",
+-   "scopeName": "source.makefile"
+-  },
+-  {
+-   "grammar": "textmate/languages-extra/scss/scss.tmLanguage.json",
+-   "name": "scss",
+-   "scopeName": "source.css.scss"
+-  },
+-  {
+-   "grammar": "textmate/languages-extra/less/less.tmLanguage.json",
+-   "name": "less",
+-   "scopeName": "source.css.less"
+-  },
+-  {
+-   "grammar": "textmate/languages-extra/ini/ini.tmLanguage.json",
+-   "name": "ini",
+-   "scopeName": "source.ini"
 -  }
 - ]
 -}

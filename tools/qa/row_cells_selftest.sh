@@ -165,6 +165,7 @@ cat > "$lostdir/run.sh" <<'EOS'
 set -u
 OUT="$1"
 . "tools/qa/lib/row_cells.inc.sh"
+. "$(dirname "$0")/lib/dump.inc.sh"   # DUMP_REASON: row_cells.inc.sh reads the reason dump() left behind, so the lib that assigns it is sourced here too
 alive() { return 1; }
 crashed() { return 1; }
 adb() { return 1; }        # no device

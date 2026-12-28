@@ -5,6 +5,8 @@
 # the real Gboard path is the MANUAL row BRACKET-SOFTKEY-HAND. Every device row prints geometry and IME state.
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/skipaf.inc.sh"   # skipaf(): the app's all-files prompt, dismissed and read back
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 # QA: leave the runner's geometry as we found it, on exit as well as at the end of the run, so a later script
 # never inherits 2400x1080; the trap and the device guard below are both device WRITES, so library mode arms neither -
@@ -29,7 +31,7 @@ key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
 line()  { txt "$1"; key enter; }                                  # type and submit
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl+Shift+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
 # v5: on phone widths a file opened from the tree closes the floating tree by itself, so Ctrl+B is a plain
@@ -43,7 +45,11 @@ status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # 
 imeup()  { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
 curgeom() { adb shell wm size | tr -d '\r' | grep -o '[0-9]\+x[0-9]\+' | tail -1; }
 # the dump is one long line, so -m1 would stop only after the whole line: take the first match explicitly.
-rootb()  { adb shell uiautomator dump /sdcard/rb.xml >/dev/null 2>&1; adb exec-out cat /sdcard/rb.xml 2>/dev/null | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1; }
+# THE READ IS THE LIBRARY'S. dump_to deletes the device file before the dump, so a failed dump cannot hand this function
+# the previous screen's root bounds - which landof() below would then compare against the display size and use to decide
+# the device is in landscape. A refusal prints nothing, and landof's own `[ -n "$rb" ]` already reads that as "no root
+# bounds" rather than as a geometry, so no caller changes what it does.
+rootb()  { dump_to rb || return 1; grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$OUT/rb.xml" 2>/dev/null | head -1; }
 landof() {
   local g w h rb rw rh wmland=0 rootland=none land=0
   g=$(curgeom); w=${g%x*}; h=${g#*x}
@@ -156,7 +162,7 @@ f18_case() {
   return 0
 }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump_to "$1" || return 1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
@@ -169,7 +175,6 @@ PYX
 }
 # v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
-skipaf() { texts af | grep -q 'Allow all files access?' && { tapt afn '^[Nn][Oo][Tt] [Nn][Oo][Ww]$'; sleep 2; }; return 0; }  # dismiss the app's all-files prompt once, never tap its Allow
 
 # tools/qa/bracket_selftest.sh sources this file with BRACKET_ROWS_LIB=1 to get the helpers and the F18 predicate
 # and checks them against the shapes a passing build, a dead chord and a string-jumping build would produce.
@@ -186,9 +191,9 @@ adb wait-for-device
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; dismiss_anr anr0; adb shell input keyevent 3; sleep 2
 
 U=bk$RANDOM
 imehide()  { local i; for i in 1 2 3; do imeup || return 0; adb shell input keyevent 4; sleep 1; done; return 0; }
@@ -202,7 +207,7 @@ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/br.js >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear; fresh
 for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
+  dismiss_anr anrw 4; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"; skipaf
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
 # THE FILE IS FOUND BY SCROLLING (lib/tree_pick.inc.sh), NOT BY HOPING br.js IS ABOVE THE FOLD. A missed tap here is

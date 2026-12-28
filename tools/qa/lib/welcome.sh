@@ -9,17 +9,34 @@
 # not assert a status line, an editor, or a focus state. A row that needs an editor asserts the editor itself; making
 # this guard a proxy for that would be claiming something it cannot see.
 #
-# Needs: OUT (the artifact directory) set by the caller, and adb. Writes its own dump file so it never overwrites a
+# Needs: OUT (the artifact directory) set by the caller. Writes its own dump file so it never overwrites a
 # caller's dump: a row's evidence must still say what it said when the row read it.
+# THE READER IS LOADED, NOT ASSUMED. The header said "needs dump_to (lib/dump.inc.sh)" and nothing enforced it: a row that
+# sourced this file without the library got `dump_to: command not found`, and the guard answered 2 for every screen it was
+# asked about - an abstention that looks like a device problem and is a missing source line. helper_defs_check now names
+# that shape, and the fix is to load what this file calls.
+. "$(dirname "${BASH_SOURCE[0]}")/dump.inc.sh"
+
 welcome_marker() { # [$1 = dump basename, default welcome] echoes the marker that matched; exit 0 when present
   local f=${1:-welcome}
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
-  adb exec-out cat /sdcard/u.xml > "$OUT/$f.xml" 2>/dev/null
   # A DUMP THAT WAS NEVER WRITTEN IS NOT "NO WELCOME TAB". Both used to return 1, so a failed cat arrived at every caller as
   # the one answer this guard exists to give, and r12's WELCOME-TAB wrote a PASS from it. 2 is the third answer: nothing was
-  # read, so the caller has no reading and says so instead of a verdict. SABOTAGE=1 skips the check so the refusing case in
-  # welcome_selftest.sh can go red on demand.
-  [ "${SABOTAGE:-0}" = 1 ] || [ -s "$OUT/$f.xml" ] || { echo 'the dump was not written'; return 2; }
+  # read, so the caller has no reading and says so instead of a verdict.
+  #
+  # THE READ IS THE LIBRARY'S. dump_to() deletes the device file before the dump so the previous screen cannot survive, and
+  # refuses with the reason in DUMP_REASON when the exit code, the file, its freshness or the hierarchy check fails. What
+  # used to be here asked `[ -s "$OUT/$f.xml" ]`, which is a question about a file that outlives the call: the same name
+  # read twice in one run finds the first screen still on disk and passes. The check that can tell a fresh screen from an
+  # old one lives in one place now, and this function only maps its refusal to 2.
+  if [ "${SABOTAGE:-0}" = 1 ]; then
+    # THE FIXTURE'S OWN SWITCH, AND THE ONLY RAW DUMP LEFT IN THIS FILE: SABOTAGE=1 reads the old way, with no guard at
+    # all, so welcome_selftest.sh can prove the refusing case below goes red when the guard is taken away. It exists to be
+    # wrong, and it is not a call site.
+    adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
+    adb exec-out cat /sdcard/u.xml > "$OUT/$f.xml" 2>/dev/null
+  else
+    dump_to "$f" || { echo "the dump was not written: $DUMP_REASON"; return 2; }
+  fi
   # Any one of these is the start document. Three markers rather than one, because a copy change in the panel would
   # otherwise turn the guard off silently and the next row would fail for a reason that is not its own.
   grep -q 'Close tab Welcome' "$OUT/$f.xml" 2>/dev/null && { echo 'tab strip node "Close tab Welcome"'; return 0; }

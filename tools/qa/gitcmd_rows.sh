@@ -23,6 +23,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # drops the subject field (tools/qa/mutations/git-log-subject.patch): GITCMD-LOG-NEWEST and GITCMD-LOG-ORDER must then
 # red, and the rows that do not read the subject (fixture, key, ssh, the show title) still pass - that is the count
 # the stub entry expects.
+. "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-gitcmd-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
 # THE SERVER ACCOUNT IS A PARAMETER, AND THE OUTPUT NAMES IT. This row's fixture lived on the runner's throwaway sshd at
@@ -159,7 +160,7 @@ res_srv() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 # A row that could not reach its subject says so instead of writing PASS or FAIL about a screen it never read.
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 
 # --- the fixture: two commits whose subjects cannot be confused, in a clean tree, on the runner's own sshd.
@@ -536,8 +537,8 @@ markl; palcmd "Remote: Browse Server Files (SFTP)"; sleep 3
 # node: Ln 1, Col 1 -> Ln 2, Col 1), no palette row was ever tapped - zero `palette tap` lines against 31
 # `palette enter` - and GITCMD-FAILURE-DOC reported MANUAL about a folder the palette was never asked to leave. Anchored
 # and escaped, this taps the "../" row and nothing else.
-dump gbrowse0; tapt gbrowse0 '^\.\./$'; sleep 3; dump gbrowse1
-tapt gbrowse1 "notarepo"; sleep 4
+dump gbrowse0; tapt_effect gbrowse0 '^\.\./$'; sleep 3; dump gbrowse1
+tapt_effect gbrowse1 "notarepo"; sleep 4
 dump gnotrepo; shot gitcmd-notrepo
 CD_OK=$(line_count gnotrepo "$GITCMD_HOME/notarepo")
 txt "plain.txt"; sleep 2; key enter; sleep 7

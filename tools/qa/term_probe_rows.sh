@@ -9,6 +9,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # on the same APK; any FAIL fails the gate.
 # Usage: gate_walk.sh app-debug.apk outdir
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/skipaf.inc.sh"   # skipaf(): the app's all-files prompt, dismissed and read back
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 . "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
 . "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
@@ -41,7 +43,8 @@ key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; echo "$1.png" >> "$OUT/frames.txt"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res()/resm(): the row writers, one copy instead of a private copy per script
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 alive() { adb shell pidof $PKG >/dev/null; }
@@ -50,33 +53,12 @@ alive() { adb shell pidof $PKG >/dev/null; }
 # run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate
 # lib/row_cells.inc.sh's res and resm already carry. A lost emulator leaves the row's own verdict instead of a FAIL
 # for an app that never died (run 49091197253), and a row written after `am force-stop` records its death (PERSIST-KILL-KIND).
-res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
-  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then
-  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  fi
-  # AN INSTRUMENT OWES THE SAME STATEMENT A ROW DOES. This script's evidence cell is read by the same person for the same
-  # reason, and a cell naming an artifact the run never wrote is a promise about a file nothing opened. Where this
-  # instrument's cells cite nothing the guard is inert; where they do, it is the whole of the rule.
-  if ! row_evidence_missing "$4"; then
-    local measured=$r; [ "$r" = PASS ] && measured="PASS (a row cannot stand on a file that does not exist)"
-    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
-  fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
 # see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
-resm() { local r=MANUAL; if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  # AN INSTRUMENT OWES THE SAME STATEMENT A ROW DOES, and for a MANUAL cell the measurement is kept in the evidence so a
-  # reader can see what the instrument would have said.
-  if ! row_evidence_missing "$4"; then
-    local measured=MANUAL
-    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
-  fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 frame() { shot "$1"
   if [ -s "$OUT/$1.png" ]; then resm "$2" "$3 (REQUIRED frame $1.png)" 1 "$1.png"
   else res "$2" "$3 (REQUIRED frame $1.png missing)" 0 "no frame captured"; fi; }
-tap_text() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+tap_text() { dump_to "$1" || return 1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
@@ -88,7 +70,6 @@ sys.exit(1)
 PYX
 }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
-skipaf() { texts af | grep -q 'Allow all files access?' && { tapt afn '^[Nn][Oo][Tt] [Nn][Oo][Ww]$'; sleep 2; }; return 0; }  # dismiss the app's all-files prompt once, never tap its Allow
 imeup() { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
 raw() { adb exec-out screencap > "$OUT/$1.raw"; }
 diffraw() { python3 - "$OUT/$1.raw" "$OUT/$2.raw" <<'PYX'
@@ -103,7 +84,7 @@ print('%.4f' % (d/max(n,1)))
 PYX
 }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 adb shell wm size 2400x1080 >/dev/null 2>&1; adb shell wm density 420 >/dev/null 2>&1; sleep 3
 echo "geometry: $(adb shell wm size | tr -d '\r\n') | $(adb shell wm density | tr -d '\r\n')" >> "$OUT/results.md"
@@ -149,7 +130,7 @@ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:
 fresh clear; fresh
 # open the project folder through the picker (the user's real path), edit and save gate.py THROUGH THE APP so one file is app-written
 for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
+  dismiss_anr anrw 4; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"; skipaf
   texts o$try >/dev/null 2>&1; grep -q 'gate\.py' "$OUT/o$try.xml" && break
 done
 tree_pick gate.py 8; sleep 4; adb shell input tap 1200 400; sleep 1; txt "z"; ctrl s; sleep 2
@@ -185,7 +166,7 @@ line "cat > $PF/kp_ctrlf"; sleep 2
 adb shell input keycombination $CTRL ${K[f]}; sleep 1; txt "gate"; sleep 1
 adb shell input keycombination 113 32; sleep 1; adb shell input keycombination 113 32; sleep 1.5
 CF=$(adb shell "run-as $PKG cat files/kp_ctrlf" 2>/dev/null | tr -d '\r'); printf '%s' "$CF" | od -c > "$OUT/ctrlf-bytes.txt"
-CFN=$(printf '%s' "$CF" | grep -c '^$'); CFG=$(printf '%s' "$CF" | grep -c 'gate')
+CFN=$(printf '%s' "$CF" | grep -c '^$'); CFG=$(printf '%s' "$CF" | grep -c '\bgate\b')   # anchored: 'gate' is a prefix of gate_walk, and an unanchored count reads the script's own name as the typed text
 if [ "$CFG" -lt 1 ]; then
   resn TERM-CTRLF-BYTES "positive control failed: the typed 'gate' never reached cat ($CFG, expect 1+); nothing to say about a stray newline" 0 "ctrlf-bytes.txt"
 else

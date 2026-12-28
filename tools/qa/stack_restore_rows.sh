@@ -5,6 +5,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # THE TOGGLE IS THE SUBJECT HERE: the Ctrl+` presses below are the subject of the IME-restore rows (one of them measures
 # "on the unfixed tree this RE-OPENS the pane"), so they stay as presses and are not migrated to a state helper.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
 . "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
@@ -42,6 +44,7 @@ shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 # defines row_evidence_missing, so the gate in its writers below would be a command not found rather than a
 # refusal. row_evidence.inc.sh defines no writer and no flatten, so nothing it brings can shadow this file.
 . "$(dirname "$0")/lib/row_evidence.inc.sh"   # row_evidence_missing(): the names in a cell this run did not write
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res()/resm(): the row writers, one copy instead of a private copy per script
 declare -F row_evidence_missing >/dev/null || { echo "FATAL: row_evidence_missing is not defined, so a lib was not sourced" >&2; exit 3; }
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
@@ -57,34 +60,8 @@ sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 # run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate
 # lib/row_cells.inc.sh's res and resm already carry. A lost emulator leaves the row's own verdict instead of a FAIL
 # for an app that never died (run 49091197253), and a row written after `am force-stop` records its death (PERSIST-KILL-KIND).
-res() { # id feature ok evidence
-  local r=PASS; [ "$3" = 1 ] || r=FAIL
-  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then
-  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  fi
-  # A ROW MAY NOT STAND ON A FILE THIS RUN NEVER WROTE. row_cells' res applies that rule, but this writer is a
-  # local copy and never called it; the row keeps its reason and gains the names it could not stand on, so the
-  # cell says which file and why the verdict changed. Read at the write, so a rewritten argument is what is read.
-  local why="$4"
-  if ! row_evidence_missing "$4"; then
-    why="$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; not a product finding, so this row is NO-SIGNAL]"
-  fi
-  echo "| $1 | $2 | $r | $why |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
-}
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
 # see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
-resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
-  local r=MANUAL; if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  # A ROW MAY NOT STAND ON A FILE THIS RUN NEVER WROTE. row_cells' res applies that rule, but this writer is a
-  # local copy and never called it; the row keeps its reason and gains the names it could not stand on, so the
-  # cell says which file and why the verdict changed. Read at the write, so a rewritten argument is what is read.
-  local why="$4"
-  if ! row_evidence_missing "$4"; then
-    why="$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; not a product finding, so this row is NO-SIGNAL]"
-  fi
-  echo "| $1 | $2 | $r | $why |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
-}
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
   dump "$1" >/dev/null 2>&1
@@ -116,9 +93,9 @@ print('absent')
 PYX
 }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; dismiss_anr anr0; adb shell input keyevent 3; sleep 2
 
 # helpers
 goto()    { ctrl g; txt "$1"; key enter; sleep 1; }
@@ -141,7 +118,7 @@ dismiss_welcome() { # $1 = dump name
   texts "$1" >/dev/null
   while grep -q "Don.t show this again" "$OUT/$1.xml"; do
     [ $n -ge 3 ] && return 1
-    tapt "${1}_w$n" "Don.t show this again" || return 1
+    tapt_effect "${1}_w$n" "Don.t show this again" || return 1
     sleep 2; n=$((n+1)); texts "$1" >/dev/null
   done
   return 0
@@ -181,7 +158,7 @@ for f in 1 2; do
 done
 open_doc() { # the folder picker -> kpproj -> sp.py, three attempts; leaves sp.py open in the editor
   for try in 1 2 3; do
-    cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+    dismiss_anr anrw 4; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
     texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
   done
   tree_pick sp.py 8; sleep 3; want_close
@@ -408,7 +385,7 @@ LOG0=$(wc -l < "$OUT/logcat-full.txt")                                 # the log
 # there. The palette is tried first - TERMCHORD-P proves in this same run that the chord opens it from the terminal
 # without leaking into the shell - and the rail is the fallback, matched by its own label.
 palcmd "Settings: Open Settings"; sleep 3; texts tis >/dev/null; TSET=$(grep -c 'Close settings' $OUT/tis.xml)
-if [ "${TSET:-0}" -lt 1 ]; then tapt rs '(?i)settings'; sleep 3; texts tis >/dev/null; TSET=$(grep -c 'Close settings' $OUT/tis.xml); fi
+if [ "${TSET:-0}" -lt 1 ]; then tapt_effect rs '(?i)settings'; sleep 3; texts tis >/dev/null; TSET=$(grep -c 'Close settings' $OUT/tis.xml); fi
 SFOC=$(grep 'settings-ime keyboardUp=' "$OUT/logcat-full.txt" | tail -1 | sed -n 's/.*focus=\([A-Za-z]*\).*/\1/p')
 shot term-ime-settings
 LOGESC=$(wc -l < "$OUT/logcat-full.txt")                               # the log position at Esc: leg 5 counts only lines after it
@@ -489,10 +466,10 @@ sr_focus_ok() { # $1 the owner this row is about, $2 prevFocus, $3 restored, $4 
 }
 adb shell input keycombination $CTRL 68; sleep 3                        # a terminal, so the keyboard is up before Settings
 adb shell input tap 400 1300; sleep 1; IMTT0=$(imeup_wait)
-tapt tftrail '(?i)^Files$'; sleep 2; texts tft >/dev/null               # the activity bar focuses the tree (showSidePanel -> goFocus(TREE))
+tapt_effect tftrail '(?i)^Files$'; sleep 2; texts tft >/dev/null               # the activity bar focuses the tree (showSidePanel -> goFocus(TREE))
 TFOC1=$(grep -c "$TMARK" "$OUT/tft.xml")
 TLOG0=$(wc -l < "$OUT/logcat-full.txt")
-tapt tfs '(?i)settings'; sleep 3; texts tfs >/dev/null; TSETT=$(grep -c 'Close settings' $OUT/tfs.xml)
+tapt_effect tfs '(?i)settings'; sleep 3; texts tfs >/dev/null; TSETT=$(grep -c 'Close settings' $OUT/tfs.xml)
 adb shell input keyevent 111; sleep 1; texts tfesc >/dev/null
 TESC=$(grep -c 'Close settings' "$OUT/tfesc.xml"); TFOC2=$(grep -c "$TMARK" "$OUT/tfesc.xml"); IMTT1=$(imeup_wait)
 TLINE=$(awk -v n="$TLOG0" 'NR>n && /settings-return/' "$OUT/logcat-full.txt" | tail -1)
@@ -543,10 +520,10 @@ fi
 adb shell input keycombination $CTRL 68; sleep 3                        # a terminal, so the keyboard is up before Settings
 adb shell input tap 400 1300; sleep 1; IMTP0=$(imeup_wait)
 adb shell rm -f /sdcard/Download/kppanel.txt
-tapt pnrail '(?i)^Search$'; sleep 2; texts pnt >/dev/null               # activity bar: showSidePanel(SEARCH) -> goFocus(PANEL)
+tapt_effect pnrail '(?i)^Search$'; sleep 2; texts pnt >/dev/null               # activity bar: showSidePanel(SEARCH) -> goFocus(PANEL)
 PHDR1=$(grep -o 'text="Search[^"]*"' "$OUT/pnt.xml" | grep -c "$TMARK")
 PLOG0=$(wc -l < "$OUT/logcat-full.txt")
-tapt pns '(?i)settings'; sleep 3; texts pns >/dev/null; PSET=$(grep -c 'Close settings' $OUT/pns.xml)
+tapt_effect pns '(?i)settings'; sleep 3; texts pns >/dev/null; PSET=$(grep -c 'Close settings' $OUT/pns.xml)
 adb shell input keyevent 111; sleep 2; texts pnesc >/dev/null
 PESC=$(grep -c 'Close settings' "$OUT/pnesc.xml"); PHDR2=$(grep -o 'text="Search[^"]*"' "$OUT/pnesc.xml" | grep -c "$TMARK"); PIMT=$(imeup && echo yes || echo no)
 PLINE=$(awk -v n="$PLOG0" 'NR>n && /settings-return/' "$OUT/logcat-full.txt" | tail -1)
@@ -633,7 +610,7 @@ adb shell input keyevent 4; sleep 2; IMTN1=$(imeup && echo yes || echo no)   # t
 texts nkb >/dev/null; NKBTP=$(grep -c 'class="app.keyport.ide.TerminalPane"' "$OUT/nkb.xml")
 adb shell rm -f /sdcard/Download/kpnokb.txt
 NLOG0=$(wc -l < "$OUT/logcat-full.txt")
-tapt nks '(?i)settings'; sleep 3; texts nks >/dev/null; NSET=$(grep -c 'Close settings' $OUT/nks.xml)
+tapt_effect nks '(?i)settings'; sleep 3; texts nks >/dev/null; NSET=$(grep -c 'Close settings' $OUT/nks.xml)
 adb shell input keyevent 111; sleep 2; texts nkesc >/dev/null
 NESC=$(grep -c 'Close settings' "$OUT/nkesc.xml"); NIMT=$(imeup && echo yes || echo no)
 NLINE=$(awk -v n="$NLOG0" 'NR>n && /settings-return/' "$OUT/logcat-full.txt" | tail -1)
@@ -748,7 +725,7 @@ PR=noread
 case "$PP" in
   0) # the palette path did not put the panel on screen, so try the rail before calling it: the icon is located in the
      # dump, never tapped at a pixel.
-     tapt sr '(?i)settings' || true; sleep 3; PR=$(ppal setrail); shot settings-panel-rail
+     tapt_effect sr '(?i)settings' || true; sleep 3; PR=$(ppal setrail); shot settings-panel-rail
      adb shell input keyevent 111; sleep 2 ;;
 esac
 # The palette path decides it when it worked; the rail is only read when the palette left the panel off screen, so a

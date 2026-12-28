@@ -25,7 +25,7 @@ ctrl()  { adb shell input keycombination $CTRL "${K[$1]}"; sleep 1; }
 key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)
 . "$(dirname "$0")/lib/term_jobs.inc.sh"
 # THE WRITER IS NOT COPIED HERE. plain_copies_check counts a local res() against a budget, and this script had one for
 # no reason: lib/row_cells.inc.sh carries the same writer the gate's members share, with the pipe sanitiser and the
@@ -47,7 +47,7 @@ alive() { adb shell pidof $PKG >/dev/null; }
 node_text() { # dump-id -> the TerminalPane node's text
   dump "$1" >/dev/null; text_attrs_node_text "$OUT/$1.xml" "$OUT/$1.textsrc.txt" app.keyport.ide.TerminalPane both; }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0

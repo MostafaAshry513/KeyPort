@@ -14,6 +14,7 @@
 # FOCUS_OFF=1 runs the same steps against a build whose Ctrl+1/Ctrl+2 do not move the focus
 # (tools/qa/mutations/split-focus-off.patch). The row must FAIL there and FOCUSCTL passes only when it does.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/download_fixture.inc.sh"   # fixture_push(): the /sdcard/Download fixture this script plants is removed on every exit path
 . "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-r06-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 mkdir -p "$OUT"; : > "$OUT/results.md"
@@ -33,7 +34,7 @@ ctrl()  { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycomb
 key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyevent "$k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 # THE NODES ARE THE LIBRARY'S, THE NEEDLE IS THIS ROW'S. Both readers here carried `<node [^>]*>`, which stops at the first
@@ -121,7 +122,7 @@ saf_open() { # name : the file is already in /sdcard/Download
   SAF_WHY=
   picker_scroll_to "$1" && return 0
   SAF_WHY="$PICKER_WHY"
-  tapt saf_b 'Show roots|Open drawer|Navigate up'; tapt saf_c '^Download$'; sleep 2
+  picker_open_drawer saf; picker_pick_root saf '^Download$'; sleep 2
   picker_scroll_to "$1" && { SAF_WHY=; return 0; }
   SAF_WHY="$SAF_WHY; after switching to Downloads: $PICKER_WHY"
   echo "  SAF-PICKER NO-SIGNAL: $SAF_WHY" >&2
@@ -129,12 +130,12 @@ saf_open() { # name : the file is already in /sdcard/Download
 catfile() { $ADB exec-out cat "/sdcard/Download/$1" 2>/dev/null; }
 printf 'AAAFILE first line\nshared second line\n' > /tmp/f06a.txt
 printf 'BBBFILE first line\nshared second line\n' > /tmp/f06b.txt
-$ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 $ADB shell settings put global window_animation_scale 0
 $ADB shell settings put global transition_animation_scale 0
 $ADB shell settings put global animator_duration_scale 0
-$ADB push /tmp/f06a.txt /sdcard/Download/f06a.txt >/dev/null
-$ADB push /tmp/f06b.txt /sdcard/Download/f06b.txt >/dev/null
+fixture_push /tmp/f06a.txt f06a.txt
+fixture_push /tmp/f06b.txt f06b.txt
 SIZE=$($ADB shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SIZE%x*}; H=${SIZE#*x}; W=${W:-1080}; H=${H:-1920}; HALF=$((W/2)); HALFH=$((H/2))
 $ADB shell am start -n $PKG/.MainActivity >/dev/null; sleep 15
 

@@ -1,14 +1,17 @@
 # A count that can never be anything else is not a measurement.
 # findings: grep -c (a LINE count) against an .xml dump (a single line). Correct: grep -o PAT | wc -l
-# total 157 across 27 file(s); rewrite only downwards, or when a row lands.
+# total 146 across 24 file(s); rewrite only downwards, or when a row lands.
+# 2026-12-28: the check stopped reading a COMMENT as a call site. lib/screen.inc.sh:64 explains the incident this rule
+# came from - "(grep -c f16c tree.xml = 1, tapt returned 0) and the screen never moved" - and the check was reading that
+# explanation as the defect it explains, which reds a file whose only sin is describing the fix. Three libs whose only
+# mention of the construct was that explanation came off this file (lib/count.inc.sh, lib/dump.inc.sh, lib/logcount.inc.sh),
+# two rows fell by the counts their comments carried (caret_rows.sh 12->9, debug_rows.sh 6->4), and ux1_rows.sh went
+# clean on its own and its entry is gone.
 accept_rows.sh 1
-caret_rows.sh 12
-debug_rows.sh 6
+caret_rows.sh 9
+debug_rows.sh 4
 diff_frames.sh 1
 fling_probe.sh 2
-lib/count.inc.sh 1
-lib/dump.inc.sh 1
-lib/logcount.inc.sh 1
 pal_rail_rows.sh 4
 qa_features.sh 6
 qa_guest2.sh 1
@@ -26,6 +29,5 @@ term_probe_rows.sh 1
 tree_rows.sh 3
 ts_rows.sh 1
 ts_settings_popup.sh 3
-ux1_rows.sh 4
 ux2_rows.sh 2
 viewer_fit.sh 1

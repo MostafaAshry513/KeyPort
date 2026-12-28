@@ -224,6 +224,10 @@ ed_focused() { # $1 = dump name : 1 when an editor node in that dump holds focus
   # THE OTHER HALF OF "DID ANYTHING REACH THE EDITOR". A buffer that never moved has two causes and the dump separates one of
   # them: an editor that was not focused was never offered the keys, while a focused editor that takes them and commits none
   # is the product refusing input. uiautomator writes class before focused inside a node, so the slice below is one node.
+  # A DUMP THAT WAS NEVER WRITTEN IS NOT "NOT FOCUSED". The grep above answers 0 for a file it could not read, and 0 is a
+  # reading about the app - so the row blamed the editor for a dump it never opened. 2 is the third answer, and every caller
+  # treats it as no reading rather than as unfocused.
+  [ -s "$OUT/$1.xml" ] || { echo 2; return 2; }
   grep -o 'class="io\.github\.rosemoe\.sora\.widget\.CodeEditor"[^>]*' "$OUT/$1.xml" 2>/dev/null | grep -q 'focused="true"' && echo 1 || echo 0; }
 
 editor_text() { # $1 = dump name : the text of every CodeEditor node on that screen, nodes separated by " ||| "
@@ -351,7 +355,17 @@ tapt() { local xy; xy=$(tap_text "$1" "$2") || return $?; adb shell input tap $x
 # says a palette is on screen; pal_field is what that prompt currently holds; pal_rows lists the command rows in SCREEN
 # order, because a dump's node order is not the screen's and head -1 over it can hand back a row that is not on top -
 # a verdict about whichever command happened to be serialised first.
-pal_up() { local c; c=$(grep -c 'text="&gt;' "$OUT/$1.xml" 2>/dev/null); echo "${c:-0}"; }
+pal_up() { # dump name -> the '> ' prompt node count, or non-zero when the dump could not be read
+  # ZERO PROMPTS AND NO DUMP ARE NOT THE SAME ANSWER. `grep -c` prints 0 and exits 1 when nothing matches, and prints
+  # nothing and exits 2 when the file cannot be read; the old body echoed ${c:-0}, so the second case arrived at every
+  # caller as "no palette is up". A caller that cannot tell them apart reports the product for a dump it never read, so this
+  # returns non-zero and says nothing in that case, and each caller decides what to say.
+  local f="$OUT/$1.xml" c rc
+  [ -s "$f" ] || return 1
+  c=$(grep -c 'text="&gt;' "$f" 2>/dev/null); rc=$?
+  [ "$rc" -le 1 ] || return 1
+  printf '%s\n' "$c"
+}
 
 pal_field() { grep -o 'text="&gt;[^"]*"' "$OUT/$1.xml" 2>/dev/null | head -1 | sed 's/^text="&gt;//;s/"$//'; }
 
@@ -455,7 +469,7 @@ r06_caret_ok() { # $1 = the caret line, $2 = the left column the settle should r
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 
 # THE ROWS BELOW OPEN A PACKAGE, SO IT HAS TO BE THERE FIRST. A leg whose APK did not install has measured nothing.
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed: the APK was never on the device, so no row below could open it |' >> "$OUT/results.md"; exit 1; }
+install_or_stop "$APK"
 echo '| install | APK install | PASS | adb install -r -t returned 0; every row below ran against this APK |' >> "$OUT/results.md"
 
 # --------------------------------------------------------------------------------------------------------
@@ -480,6 +494,10 @@ for _cw in 1 2 3; do
 # NON-EMPTINESS IS THIS ROW'S SIGNAL, NOT A LAZY TEST. The app clears cursorText to "" on a doc-less
 # editor (MainActivity.kt:2363), so a non-empty status line is what proves that a document is open behind the popup here. If that
 # behaviour changes, revisit this row; do not "tighten" it into a value comparison on its own.
+  # A DUMP THAT WAS NEVER WRITTEN IS NOT "NO EDITOR HELD FOCUS". `grep -c … 2>/dev/null` prints nothing and exits 2 when the
+  # file cannot be read, so both counts arrived as ${...:-0} and this row said the panel closed while no editor was focused -
+  # a reading about the app for a dump it never read. The attempt is named unread instead, and the next one runs.
+  if [ ! -s "$OUT/00ed.xml" ]; then CAREWHY="00ed.xml, the dump taken after Ctrl+N in attempt $_cw, could not be read, so whether the panel closed and a document opened is not measured"; continue; fi
   S00=$(status 00ed); PN00=$(grep -c "Don.t show this again" "$OUT/00ed.xml" 2>/dev/null); ED00=$(grep -c "CodeEditor" "$OUT/00ed.xml" 2>/dev/null)
   if [ "${PN00:-0}" = 0 ] && [ -n "$S00" ] && [ "${ED00:-0}" -ge 1 ]; then
     CAREREADY=1; CAREWHY="the Welcome panel closed, Ctrl+N opened a document, 00ed.xml carries ${ED00} editor node(s) and the status line '${S00}' (attempt $_cw)"; break
@@ -551,26 +569,6 @@ fi
 # read no result, so a palette that ran nothing passed. It now puts a line long enough to wrap into the editor first, so
 # the command it runs has a visible effect: the screen has to change while the buffer stays byte-identical. Keystrokes
 # that land in the document instead of the palette are the other way this row can be wrong, and the buffer catches that.
-# THE PALETTE'S OWN NODES, READ ONE WAY BY EVERY BRANCH BELOW. pal_up counts the '> ' prompt, the one node shape that
-# says a palette is on screen; pal_field is what that prompt currently holds; pal_rows lists the command rows in SCREEN
-# order, because a dump's node order is not the screen's and head -1 over it can hand back a row that is not on top -
-# a verdict about whichever command happened to be serialised first.
-pal_up() { local c; c=$(grep -c 'text="&gt;' "$OUT/$1.xml" 2>/dev/null); echo "${c:-0}"; }
-pal_field() { grep -o 'text="&gt;[^"]*"' "$OUT/$1.xml" 2>/dev/null | head -1 | sed 's/^text="&gt;//;s/"$//'; }
-pal_rows() { python3 - "$OUT/$1.xml" <<'PYR'
-import html,re,sys
-try: x=open(sys.argv[1],errors='ignore').read()
-except OSError: print(''); raise SystemExit(0)
-rows=[]
-for m in re.finditer(r'<node\b[^>]*>',x):
-    t=m.group(0); tx=re.search(r'\btext="([^"]*)"',t); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',t)
-    if not tx or not b: continue
-    v=html.unescape(tx.group(1))
-    if int(b.group(4))>int(b.group(2)) and re.match(r'^[A-Za-z][^:]*: \S',v): rows.append((int(b.group(2)),v))
-rows.sort()
-print('|'.join(v for _,v in rows))
-PYR
-}
 key esc; sleep 1; adb shell input tap 400 600; sleep 1; LW=$(printf 'w%.0s' $(seq 1 200))
 # NO ALLOWANCE FOR F08-RUN ANY MORE, AND THIS IS A DELETION RATHER THAN A RENEWAL. The declaration was dated 2026-12-18 and
 # expired, and an expired declaration reds its leg whether or not the row is exercised - which is how it redded run
@@ -641,7 +639,10 @@ FBEFORE="$TV_SEEN"
 if [ "$FPRERC" = 0 ] && [ -z "$FBEFORE" ]; then
 tv_type "$LW"; FTVRC=$?
 FB0="$TV_LAST"
-FFOCUS=$(ed_focused 05pre)
+FFOCUS=$(ed_focused 05pre); FRD=$?
+# THE CELL SAYS WHICH ANSWER IT GOT: a focus the dump could not be read for is not an unfocused editor, and f08_verdict reads
+# 2 as no reading rather than as a verdict about the app.
+if [ "$FRD" = 2 ]; then FFOCUS_TXT="unread (05pre.xml is absent or unreadable)"; else FFOCUS_TXT="$FFOCUS"; fi
 # THE PLATFORM'S OWN ANSWER ABOUT THE INJECTION. "Dropped event because it is stale" is InputDispatcher saying it threw the
 # event away before the app ever saw it, so a typing window that carries those lines is a lossy injection and nothing the
 # row reads afterwards is a statement about the editor. Counted from this run's own logcat, and from THIS row's window of
@@ -670,7 +671,7 @@ if [ "$FB0" != "$LW" ]; then
   elif [ "${#FB0}" = 0 ]; then FV=2
   else FV=$(f08_verdict "$([ "$FTVRC" = 0 ] && echo 1 || echo 0)" "$FBADINJ" "$FFOCUS"); fi
   if [ "$FV" = 2 ]; then
-    resn F08-RUN "palette runs a command" "the 200-character line never arrived: $TV_ATTEMPT pass(es) of $TV_MAX through lib/type_verified left the buffer at ${#FB0} of 200 characters (05pre.xml), so the palette's 'wrap' was never reached and this row has no reading of it. Editor focused in 05pre.xml: $FFOCUS; the injection side was clean: $([ "$FBADINJ" = 0 ] && echo yes || echo no); delivered ${#FB0} of $FINJ injected, platform stale-drop lines $FDROPS.$FLOG $TV_WHY An injection that did not land is not a measurement of the palette."
+    resn F08-RUN "palette runs a command" "the 200-character line never arrived: $TV_ATTEMPT pass(es) of $TV_MAX through lib/type_verified left the buffer at ${#FB0} of 200 characters (05pre.xml), so the palette's 'wrap' was never reached and this row has no reading of it. Editor focused in 05pre.xml: $FFOCUS_TXT; the injection side was clean: $([ "$FBADINJ" = 0 ] && echo yes || echo no); delivered ${#FB0} of $FINJ injected, platform stale-drop lines $FDROPS.$FLOG $TV_WHY An injection that did not land is not a measurement of the palette."
   else
     res_guarded F08-RUN "palette runs a command" 0 "the 200-character line never arrived across $TV_ATTEMPT pass(es) of $TV_MAX with $FINATT chunk-send(s) attempted (exit $TXT_RC${FERR:+, stderr: $FERR}) while the editor held focus: it holds ${#FB0} of 200 characters (05pre.xml), so the palette's 'wrap' was never reached. Delivered ${#FB0} of $FINJ injected with $FDROPS platform stale-drop line(s). Nothing here shows the characters reaching the editor: adb reporting exit 0 with empty stderr is the transport's claim, not a delivery, so this row reports the buffer and that claim and does not name the editor as the side that lost them.$FLOG $TV_WHY"
   fi
@@ -683,7 +684,11 @@ else
   PCLOSE=""
   for pc in 1 2 3 4; do
     dump 05pc >/dev/null
-    if [ "$(pal_up 05pc)" = 0 ]; then
+    if ! PU=$(pal_up 05pc); then
+      # THE DUMP WAS NOT WRITTEN, SO "NO PALETTE IS UP" IS NOT THIS ROW'S READING. It used to arrive as 0 and the loop went
+      # on to type into a palette it had never seen and then judge the typing.
+      PCLOSE="05pc.xml could not be read, so whether a palette was up before this row typed is not measured"; break
+    elif [ "$PU" = 0 ]; then
       if [ "$pc" = 1 ]; then PCLOSE="no palette was up when this row raised one"; else PCLOSE="closed by $(( pc - 1 )) Esc(s) after the row before it left it open"; fi
       break
     fi
@@ -699,10 +704,20 @@ else
   # Ctrl+Shift+P is bound once in the app (MainActivity.kt:2035, openPalette(PalMode.COMMANDS) with shift), the filter is a
   # subsequence match over the command name, and "wrap" matches exactly "View: Toggle Word Wrap" - so a field holding 'wrap'
   # with that row on top and the terminal opening on Enter is the product's, and an empty field is not.
-  PROMPT=$(grep -c 'text="&gt; ' "$OUT/05pal.xml" 2>/dev/null); PROMPT=${PROMPT:-0}
-  ROWS0=$(grep -c 'text="[^"]*: [^"]*"' "$OUT/05pal.xml" 2>/dev/null); ROWS0=${ROWS0:-0}
+  # A DUMP THAT WAS NOT WRITTEN IS NOT "THE CHORD RAISED NO PALETTE". `${PROMPT:-0}` turned an unreadable 05pal.xml into a 0,
+  # so the res_guarded below reported the product for a dump it never read - the same shape as F08-PALETTE's PAL_UNREAD,
+  # which is why it takes the same answer: the dump is checked once, and an unread one abstains instead of accusing.
+  if [ -s "$OUT/05pal.xml" ]; then
+    PROMPT=$(grep -c 'text="&gt; ' "$OUT/05pal.xml" 2>/dev/null); PROMPT=${PROMPT:-0}
+    ROWS0=$(grep -c 'text="[^"]*: [^"]*"' "$OUT/05pal.xml" 2>/dev/null); ROWS0=${ROWS0:-0}
+    PALQ_UNREAD=0
+  else
+    PROMPT=0; ROWS0=0; PALQ_UNREAD=1
+  fi
   FW1=$(grep -o 'package="[^"]*"' "$OUT/05pal.xml" 2>/dev/null | sort -u | tr '\n' ' ')
-  if [ $(( PROMPT + ROWS0 )) = 0 ]; then
+  if [ "$PALQ_UNREAD" = 1 ]; then
+    resn F08-RUN "palette runs a command" "05pal.xml, the dump taken after Ctrl+Shift+P and before anything was typed, could not be read, so whether the chord raised a palette is not measured and the query this row types has no field to land in"
+  elif [ $(( PROMPT + ROWS0 )) = 0 ]; then
     res_guarded F08-RUN "palette runs a command" 0 "Ctrl+Shift+P raised no palette: 05pal.xml, the dump taken after the chord and before anything was typed, carries neither a '> ' prompt node nor a single 'Command: Name' row (windows in it: ${FW1:-none}), so the query and the Enter went to whatever the chord did open. This row measures the chord here, not the palette's filtering"
   else
   # THE FIELD IS THIS ROW'S BEFORE IT TYPES INTO IT. A palette that reopens holding the previous query turns 'wrap' into
@@ -715,9 +730,13 @@ else
     PCLOSE="$PCLOSE; the field opened holding '$PALINH' and was cleared, it now holds '$(pal_field 05pal | sed 's/^ //')'"
   fi
   txt "wrap"; sleep 1; dump 05palq >/dev/null
-  QF=$(grep -c 'text="wrap"' "$OUT/05palq.xml" 2>/dev/null); QF=${QF:-0}
+  # AND THE SAME FOR THE DUMP AFTER THE TYPING: ${QF:-0} made an unreadable 05palq.xml say "the query never reached the
+  # palette's field", which is a statement about the fixture's typing for a file that was never read.
+  if [ -s "$OUT/05palq.xml" ]; then QF=$(grep -c 'text="wrap"' "$OUT/05palq.xml" 2>/dev/null); QF=${QF:-0}; else QF=unread; fi
   ROWS1A=$(pal_rows 05palq); ROW1=${ROWS1A%%|*}
-  if [ "$QF" = 0 ]; then
+  if [ "$QF" = unread ]; then
+    resn F08-RUN "palette runs a command" "05palq.xml, the dump taken after typing 'wrap' and before Enter, could not be read, so whether the query reached the palette's field is not measured"
+  elif [ "$QF" = 0 ]; then
     resn F08-RUN "palette runs a command" "the query never reached the palette's field: 05palq.xml, the dump taken after typing 'wrap' and before Enter, carries no 'wrap' text node, so whatever Enter did next says nothing about the palette's filtering (rows in it: ${ROW1:-none})"
   elif ! printf '%s' "$ROW1" | grep -q 'Word Wrap'; then
     # A LIST THAT DOES NOT CARRY THE COMMAND IS A READING OF THE FILTER, NOT A MISSING READING. This branch wrote
@@ -859,7 +878,13 @@ TPRE=$(status s06tpre); TSPRE=$(f4tabs s06tpre)
 if [ "$TW" -lt 2 ]; then
   resn F04-GOTO-TAB "Ctrl+G with no document open must not lose the text the row typed, and must not open one" "the typed lines are not in the buffer ($TW of 2 words in s06tpre, status '${TPRE:-none}'), so this row has no text whose survival it could judge"
 else
-  ctrl f; sleep 1; texts s06tfind >/dev/null; TFB=$(grep -c 'Enter next' "$OUT/s06tfind.xml" 2>/dev/null) || TFB=0
+  ctrl f; sleep 1; texts s06tfind >/dev/null
+  # THE BAR COUNT IS THE ONE FIELD THAT TELLS "the chord fired" FROM "it did not", so it cannot answer 0 for a file that was
+  # never read: `|| TFB=0` did exactly that and the row then said "Ctrl+F raised no find bar", a reading about the app for a
+  # dump nobody opened. unread is a third value, and the branch below abstains on it instead of reading it as zero.
+  # THE FILE IS CHECKED FIRST, SO THE COUNT NEEDS NO 2>/dev/null AND NO DEFAULT: grep -c prints 0 and exits 1 when nothing
+  # matches, which is the answer this row wants, and an unreadable file never reaches it.
+  if [ -s "$OUT/s06tfind.xml" ]; then TFB=$(grep -c 'Enter next' "$OUT/s06tfind.xml"); else TFB=unread; fi
   txt "alpha"; sleep 1; key esc; sleep 1
   ctrl g; txt "2"; key enter; sleep 2; shot 06t-goto-tab; texts s06t >/dev/null
   TPOST=$(status s06t); TSPOST=$(f4tabs s06t)
@@ -869,7 +894,9 @@ else
   # so the cell says which field moves between the two worlds and that it is the only one - otherwise a reader has to work
   # out for himself whether this cell could have been written by a build that did nothing.
   F4BAR="find bar on screen after Ctrl+F: 'Enter next' nodes $TFB in s06tfind.xml - the field that would differ if the chord had not fired, and the only one in this cell that does"
-  if [ "$F4V" = 2 ] && [ "${TFB:-0}" -lt 1 ]; then
+  if [ "$TFB" = unread ]; then
+    resn F04-GOTO-TAB "Ctrl+G with no document open must not lose the text the row typed, and must not open one" "s06tfind.xml, the dump taken after Ctrl+F, could not be read, so whether the find bar was on screen is not measured and nothing after the chord is a reading of it (words before $TW of 2, status before '${TPRE:-none}')"
+  elif [ "$F4V" = 2 ] && [ "${TFB:-0}" -lt 1 ]; then
     resn F04-GOTO-TAB "Ctrl+G with no document open must not lose the text the row typed, and must not open one" "Ctrl+F raised no find bar: $TFB nodes carrying the bar's own 'Enter next' hint in s06tfind.xml, taken after the chord, so the query and the Ctrl+G that follow went to a state this row cannot name and nothing here is a reading of the chord (words before $TW of 2, status before '${TPRE:-none}')"
   elif [ "$F4V" = 2 ]; then
     resn F04-GOTO-TAB "Ctrl+G with no document open must not lose the text the row typed, and must not open one" "the typed lines are not in the buffer ($TW of 2 words in s06tpre, status '${TPRE:-none}'), so this row has no text whose survival it could judge ($F4BAR)"
@@ -1021,7 +1048,10 @@ else
   # record: doc_rows_check read the default as this row's GUARD, and R06-CARET-PANES, its asserting legs and its control
   # listed CAREN - a count of log lines taken for display - as the condition they hang on. The row hangs on the caret
   # line; CAREN is what it says about the window.
-  CAREN=$(grep -c 'caret pane=' "$OUT/logcat-full.txt" 2>/dev/null) || CAREN=0
+  # THE COMMENT ABOVE SAYS NO DEFAULTS IN THIS ROW'S EVIDENCE, AND `|| CAREN=0` WAS ONE: an unreadable logcat-full.txt printed
+  # "0 in the file", which is the same number a log with no caret line prints. unread is its own answer and the cells below
+  # carry it as written.
+  if [ -s "$OUT/logcat-full.txt" ]; then CAREN=$(grep -c 'caret pane=' "$OUT/logcat-full.txt"); else CAREN="unread (logcat-full.txt is absent or unreadable)"; fi
   CAREW=$(tlines | grep -c 'caret pane=')
   if [ "$CPV" = 2 ]; then
     resn R06-CARET-PANES "the app's per-pane caret read reports each pane's own caret while split, not one caret for both views" "no caret line after the left typing: the window opened at logcat-full.txt line ${TMARK:-?} and holds ${CAREW} caret line(s), while the file holds ${CAREN} in all, so the read is not a line this row can judge. caretRead() writes both panes in one Log.i call, so a line carries both or the read did not run; the split was up (R06-SPLIT-MIRROR counted the text twice in s19.xml) and the typing moved the caret, so this is the app's read not reporting that settle rather than a line split across two writes"
@@ -1323,7 +1353,9 @@ adb shell "echo '# two' > $RECF/two.md"
 adb shell "echo '# never' > $RECF/never.md"
 cshift p; sleep 1; dump 08rpal >/dev/null
 RECWHY=""
-if [ "$(pal_up 08rpal)" -lt 1 ]; then
+if ! PU=$(pal_up 08rpal); then
+  RECWHY="08rpal.xml, the dump taken after Ctrl+Shift+P, could not be read, so whether a palette opened is not measured and the folder this row needs was never reached"
+elif [ "${PU:-0}" -lt 1 ]; then
   RECWHY="Ctrl+Shift+P raised no palette (08rpal.xml carries no '> ' prompt node), so the folder this row needs was never opened and the recent list is empty for that reason"
 else
   line "Open Folder at Path"; sleep 2; dump 08rpath >/dev/null

@@ -56,6 +56,30 @@ class KpCompletionWindow(editor: CodeEditor) : EditorAutoCompletion(editor) {
     }
 
     /**
+     * AN ANSWER OF NOTHING CLOSES THE LIST; IT DOES NOT LEAVE THE LAST ONE UP.
+     *
+     * sora's CompletionThread.run() shows the list only when publisher.hasData(), and when a request produces nothing it
+     * does nothing at all - the adapter still holds the previous request's items and the window is still on screen. The
+     * shape measured on 2026-12-28 (ACCEPT-PY-MEMBER-DOT): typing "A" puts 11 globals up, the "." that follows
+     * publishes 0 items, and the reader is left looking at class A and class ArithmeticError after a dot - a list that
+     * belongs to the character before the one just typed. Showing nothing is the honest answer to "what are A's
+     * members"; showing the previous answer is worse than showing nothing, because it looks like an answer.
+     *
+     * setLoading(false) is where sora's thread has finished with the publisher, so hasData() is final there. The
+     * isCompletionInProgress() guard keeps a superseded request from closing a list a newer one is about to fill, and
+     * the line is written before the hide so a row can read that the list closed BECAUSE the answer was empty rather
+     * than because a key or a scroll moved it.
+     */
+    override fun setLoading(loading: Boolean) {
+        super.setLoading(loading)
+        if (loading || isCompletionInProgress() || !isShowing) return
+        val had = runCatching { publisher?.hasData() ?: true }.getOrDefault(true)
+        if (had) return
+        android.util.Log.i("KeyPort", "popup-empty showing=true items=0 - the request answered nothing, so the previous list is dismissed")
+        hide("empty")
+    }
+
+    /**
      * THE LAST REASON THE WINDOW WENT AWAY. hide(reason) logs every dismissal, but nothing carried the reason forward to
      * the next key, so a commit-key line could say showing=false and leave a reader to guess whether the popup was
      * never up, was dismissed by a focus change, or was replaced by an empty later request. The commit-key line prints

@@ -17,6 +17,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 #   The fixture is generated on the device's host by this script rather than shipped as a binary: a 64x64 PNG
 #   is nine lines of zlib and struct, and a generated file cannot be a stale copy of something else.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 . "$(dirname "$0")/lib/logcount.inc.sh"   # dev_bytes(): a device byte count that can say it was not taken
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
@@ -114,7 +116,7 @@ cat > "$OUT/notes.md" <<'MDIMG'
 ![space shot](shot%20two.png)
 MDIMG
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 adb shell mkdir -p /sdcard/Documents/kpproj
 # THE PUSH NAMES ITS OWN FILE BEFORE IT SENDS IT. A fixture that is not there fails the push, and every row
@@ -164,10 +166,7 @@ fi
 # Open the folder, then the markdown file from the tree. Same picker path the other rows use, because a .md
 # has to be a real file for the preview to be allowed at all.
 for try in 1 2 3; do
-  cshift o; sleep 12
-  for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done
-  tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
-  tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+  dismiss_anr anrw 4; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
 want_open
@@ -179,7 +178,7 @@ texts tree_before >/dev/null 2>&1
 TREE_LISTED=$(grep -o 'notes\.md' "$OUT/tree_before.xml" | wc -l)
 TREE_SAMPLE=$(texts tree_before 2>/dev/null | head -12 | tr '\n' '|')
 NODES_BEFORE=$(grep -o '<node' "$OUT/tree_before.xml" 2>/dev/null | wc -l)
-tapt tree '^kpproj$' >/dev/null 2>&1; sleep 1        # a collapsed folder node has to be opened first
+tapt_effect tree '^kpproj$' >/dev/null 2>&1; sleep 1        # a collapsed folder node has to be opened first
 texts tree_after >/dev/null 2>&1
 TREE_LISTED2=$(grep -o 'notes\.md' "$OUT/tree_after.xml" | wc -l)
 NODES_AFTER=$(grep -o '<node' "$OUT/tree_after.xml" 2>/dev/null | wc -l)
@@ -204,7 +203,7 @@ print('no notes.md node with bounds in the dump')
 PYB
 )
 LOGMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
-TAP_OK=0; { tapt tree '^notes\.md$' || tapt tree 'notes'; } && TAP_OK=1; sleep 3
+TAP_OK=0; { tapt_effect tree '^notes\.md$' || [ $? = 2 ] && tapt_effect tree 'notes'; } && TAP_OK=1; sleep 3
 shot mdi-before; texts mdi-before >/dev/null; descs mdi-before >/dev/null
 NODES_SCREEN=$(grep -o '<node' "$OUT/mdi-before.xml" 2>/dev/null | wc -l)
 OPEN_LOG=$(tail -n +$((LOGMARK+1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -iE 'open|preview|markdown|\.md' | grep -v 'KeyPort : ssh' | head -3 | cut -c1-90 | tr '\n' ';')

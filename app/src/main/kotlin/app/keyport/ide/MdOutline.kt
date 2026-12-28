@@ -1,17 +1,20 @@
 package app.keyport.ide
 
 /**
- * The headings of a note as an indented outline, for a commit message, a summary or a message to a colleague.
+ * TWO QUESTIONS ABOUT A NOTE'S HEADINGS, both answered here because both are the same parse: what to COPY out of the
+ * document, and where in the PANE each heading sits so a row can jump there. The merge kept both, because each side had
+ * landed one of them.
  *
- * The headings are already in the file, but getting them OUT of it on a phone means scrolling and retyping each one.
- * The outline keeps the document's own order and indents by level (two spaces per level below the first), so the shape
- * of the note survives the copy without the `#` markers getting in the way of what a reader will paste it into.
+ * COPYING. The headings are already in the file, but getting them OUT of it on a phone means scrolling and retyping each
+ * one. ATX headings only, a heading inside a fenced code block is not a heading (the shared [MdLineScan] fence scan), and
+ * a note with no headings answers null so the caller can say there is nothing to copy.
  *
- * ATX headings only (`#` through `######`, up to three leading spaces), and a heading inside a fenced code block is not
- * a heading - the fence scan is the shared [MdLineScan], the same one the heading cycle and the heading navigation read.
- * A note with no headings answers null so the caller can say there is nothing to copy.
+ * JUMPING. `Go: Outline` used to jump the EDITOR: with the preview open the editor is behind the pane. There the unit is
+ * the PANE'S ITEM INDEX, not the source line - a code block before a heading is one item and several lines - so handing
+ * `jumpTo` a line number would land on a heading that is not the one the row named.
  */
 object MdOutline {
+
     private val ATX = Regex("^([ \\t]{0,3})(#{1,6})[ \\t]+(.*)$")
 
     /** [level] is 1-6; [text] is the heading's own text with the marker and any closing hashes removed. */
@@ -36,4 +39,20 @@ object MdOutline {
         val base = list.minOf { it.level }
         return list.joinToString("\n") { h -> "  ".repeat((h.level - base).coerceAtLeast(0)) + h.text }
     }
+
+
+
+    /** One heading: the pane item it is drawn as, its level, and its text with the inline marks flattened out. */
+    data class Entry(val index: Int, val level: Int, val text: String)
+
+    /** The headings in document order, each with the index `MdPreviewView.Controller.jumpTo` expects. */
+    fun entries(items: List<MdItem>): List<Entry> = items.mapIndexedNotNull { i, item ->
+        if (item is MdItem.Heading) Entry(i, item.level, text(item.pieces)) else null
+    }
+
+    /** A heading's pieces as one line: the marks are how it is drawn, not part of what it says. */
+    fun text(pieces: List<MdPiece>): String = pieces.joinToString("") { it.text }.trim()
+
+    /** Indentation for a level, so `##` sits under `#`. A level below one cannot indent backwards. */
+    fun indent(level: Int): Int = (level - 1).coerceAtLeast(0)
 }

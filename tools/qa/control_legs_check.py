@@ -58,7 +58,12 @@ def check(entries, exists, declared, applies=None, rules=None):
     """Defects as sentences. exists(path)->bool, declared(script)->set of ids that script declares,
     applies(path)->None when the patch still applies to this tree, or the reason it does not."""
     bad = []
-    for s, p, g, w, r, x in entries:
+    for _e in entries:
+        # THE ENTRY GREW A KIND COLUMN, AND A CONSUMER THAT UNPACKS A FIXED WIDTH BREAKS ON IT. The matrix's own
+        # entries() pads to seven now; this pads whatever it is handed, so a six-tuple from an older caller still reads and
+        # a seven-tuple does not raise. A checker that reads a callee's shape has to know that shape - the same lesson as
+        # emitter_args_check and the resn arity shim.
+        s, p, g, w, r, x = tuple(list(_e) + [''] * (6 - len(_e)))[:6]
         leg = '%s (%s%s)' % (s, p or 'no mutation', ', instance %s' % r if r else '')
         # A UNIT-TEST LEG'S SUBJECT IS A CLASS, NOT A ROW SCRIPT. unit:<fully.qualified.Class> is run by
         # unit_test_rule_leg.py, which asserts both directions on that one class in a single run, so the population is the
@@ -120,7 +125,8 @@ def rule_defects(rules, entries):
     """
     bad = []
     applied = set()
-    for _s, p, _g, _w, _r, _x in entries:
+    for _e in entries:
+        _s, p = tuple(list(_e) + [''] * (6 - len(_e)))[:2]
         if p.startswith('rule:'):
             applied.add(p[5:])
     for name, (pattern, _replacement, root) in sorted(rules.items()):
@@ -195,6 +201,16 @@ def self_test():
        len(rule_defects({'synth': (real, 'x', 'tools/qa')}, [('a.sh', 'patch:x.patch', '', '', '', 'red:1')])))
     ck('both requirements fire on one rule', 2,
        len(rule_defects({'synth': (empty, 'x', 'tools/qa')}, [])))
+    # THE SUMMARY IS TESTED ON THE CASE THAT PRODUCED IT: the leg pass reds, the sweep reds four times, and the line has
+    # to say both - a total that counted only the first pass is the defect this line exists to prevent.
+    ck('the summary names every pass and its population',
+       'control legs: 1 defect(s) in 54 leg entries, 0 in the mutation rules, 5 in the 44 patch(es) swept; a stale patch '
+       'a leg names is reported by both passes, so these are reports, not distinct findings',
+       summary(1, 54, 0, 5, 44))
+    ck('and a clean sweep still states its own count',
+       'control legs: 0 defect(s) in 54 leg entries, 2 in the mutation rules, 0 in the 44 patch(es) swept; a stale patch '
+       'a leg names is reported by both passes, so these are reports, not distinct findings',
+       summary(0, 54, 2, 0, 44))
     print('self-test: %d passed, %d failed' % (ok, fail))
     return 0 if fail == 0 else 1
 
@@ -228,10 +244,10 @@ def main():
     for b in bad:
         print('  ' + b)
     if bad:
-        print('control legs: %d defect(s) in %d entries' % (len(bad), len(cm.entries())))
-        return 1
-    print('control legs: %d entries, every subject present, every named row declared by it, and every named patch still '
-          'applies' % len(cm.entries()))
+        print('control legs: %d defect(s) in %d leg entries' % (len(bad), len(cm.entries())))
+    else:
+        print('control legs: %d entries, every subject present, every named row declared by it, and every named patch still '
+              'applies' % len(cm.entries()))
     # AND EVERY DECLARED RULE HAS A POPULATION AND A CONSUMER. A rule is cheaper to declare than a patch, so the thing
     # that keeps it honest is not its own file but these two sentences.
     rbad = rule_defects(rm.load_rules(), cm.entries())
@@ -239,8 +255,8 @@ def main():
         print('  ' + b)
     if rbad:
         print('control legs: %d defect(s) in the mutation rules' % len(rbad))
-        return 1
-    print('control legs: %d declared rule(s), each matching the tree and applied by a leg' % len(rm.load_rules()))
+    else:
+        print('control legs: %d declared rule(s), each matching the tree and applied by a leg' % len(rm.load_rules()))
     # AND THE PATCHES NO LEG NAMES, BECAUSE ROT DOES NOT NEED A LEG TO HAPPEN. The rule above only reaches the patches an
     # entry names, and on 2026-12-16 that was 10 of 29: measuring the other 19 by hand found SEVEN that no longer apply
     # (esc-keeps-cursors, f9-off, logtag-off, split-focus-off, view-log-off against lines that moved, and go-scope-wrong
@@ -270,9 +286,28 @@ def main():
     for msg in defects:
         print('  RED ' + msg)
     if defects:
-        print('control legs: %d defect(s) in the mutation patches' % len(defects))
+        print('control legs: %d defect(s) in the %d patch(es) swept' % (len(defects), len(on_disk)))
+    if bad or rbad or defects:
+        print(summary(len(bad), len(cm.entries()), len(rbad), len(defects), len(on_disk)))
         return 1
     return 0
+
+
+def summary(legs, leg_entries, rules, patches, patch_count):
+    """ONE LINE THAT SAYS WHAT EACH PASS COVERED, because a count printed alone is read as the total.
+
+    On 2026-12-27 the leg pass redded on one stale mutation patch and the run stopped there, so the last thing on screen
+    was "1 defect(s) in 54 entries" while the patch sweep - which never ran - had four more. The number was true about
+    the pass that printed it and false about the check, and the only way to tell the difference was to read the source.
+
+    THERE IS NO TOTAL, AND THAT IS DELIBERATE. The two passes overlap: a patch a leg names and which no longer applies is
+    a defect in the leg pass and again in the sweep, so the sum of the counts is not a number of distinct findings. A
+    total would be the same defect in a new place, so the line gives each pass its population and says why they overlap.
+    Pure, so the wording and the arithmetic can both be tested without a tree.
+    """
+    return ('control legs: %d defect(s) in %d leg entries, %d in the mutation rules, %d in the %d patch(es) swept; '
+            'a stale patch a leg names is reported by both passes, so these are reports, not distinct findings'
+            % (legs, leg_entries, rules, patches, patch_count))
 
 
 def baseline_defects(on_disk, stale, known):

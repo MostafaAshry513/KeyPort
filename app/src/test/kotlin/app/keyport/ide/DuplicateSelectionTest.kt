@@ -107,7 +107,7 @@ class DuplicateSelectionTest {
         val src = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
         assertTrue(
             "the palette exposes Edit: Duplicate Selection with Shift+Alt+D and wires it to EditOps.duplicateSelection",
-            Regex("Cmd\\(\"Edit: Duplicate Selection\", \"Shift\\+Alt\\+D\".*EditOps\\.duplicateSelection\\(it\\)").containsMatchIn(src),
+            Regex("Cmd\\(\"Edit: Duplicate Selection\", id = \"edit.duplicateSelection\", \"Shift\\+Alt\\+D\".*EditOps\\.duplicateSelection\\(it\\)").containsMatchIn(src),
         )
     }
 

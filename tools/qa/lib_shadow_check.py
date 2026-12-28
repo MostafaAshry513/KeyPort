@@ -33,9 +33,51 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 BASELINE = os.path.join(HERE, 'lib_shadow_baseline.txt')
+# DEBT AND DECISIONS ARE TWO KINDS AND LIVE IN TWO FILES. The debt file's rule is that it may only shrink: a family that
+# is closed makes its line stale and reds, and a new line is a red. The decisions file's rule is the opposite one - every
+# line carries a reason, and the count is allowed to move, because a variant somebody chose is a declaration about code
+# that is meant to differ rather than a debt waiting to be paid. One file holding both could not say which of the two a
+# new line was, and its header then read as a rule that was true of half its contents.
+DECISIONS = os.path.join(HERE, 'lib_shadow_decisions.txt')
 EXEMPT = {'row_cells_selftest.sh', 'row_precondition_selftest.sh'}
 DEF = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)\(\)\s*\{', re.M)
 SOURCE = re.compile(r'lib/([A-Za-z0-9_.-]+\.inc\.sh)')
+
+
+HEREDOC = re.compile(r"<<-?\s*[\'\"]?([A-Za-z_][A-Za-z0-9_]*)[\'\"]?")
+
+
+def strip_heredocs(src):
+    """The source with every heredoc BODY removed.
+
+    A DEFINITION INSIDE A HEREDOC IS NOT A DEFINITION IN THIS SCRIPT. dump_source_selftest.sh writes the old mutual shape
+    into a temporary file and runs it in a separate bash - those two lines are the control that file exists to prove, and
+    reading them as its own definitions made it look like the defect it tests for. The opening line is kept, because that
+    is the statement the script makes; only the body goes.
+    """
+    out, lines, i = [], src.split('\n'), 0
+    while i < len(lines):
+        line = lines[i]
+        out.append(line)
+        m = HEREDOC.search(line)
+        i += 1
+        if not m:
+            continue
+        tag = m.group(1)
+        while i < len(lines) and lines[i].strip() != tag:
+            i += 1
+        i += 1
+    return '\n'.join(out)
+
+
+def strip_comments(src):
+    """The source with `#` comments removed, so a lib named in prose is not a lib this script sources.
+
+    THE SOURCE SCAN IS A CLAIM ABOUT WHAT THE SHELL LOADS. A comment that mentions lib/dump.inc.sh explains the code; it
+    does not source it. Counting it made welcome_selftest.sh look like a shadow of a library it never loads, and that
+    false red would have arrived with the widening rather than with a change to the code it describes.
+    """
+    return '\n'.join(re.sub(r'(?<!\S)#.*$', '', l) for l in src.split('\n'))
 
 
 def body_of(src, name):
@@ -79,16 +121,24 @@ def sites(root):
     """[(file, symbol, rule, why)] for every shadowed and every copied function."""
     libs = lib_table(root)
     out = []
-    for path in sorted(glob.glob(os.path.join(root, 'tools', 'qa', '*.sh'))):
+    # THE POPULATION INCLUDES THE SELFTESTS INSIDE lib/. They were outside the count entirely - the glob stopped at
+    # tools/qa/*.sh - and they are the files most likely to hold this defect, because a selftest is where a fixture stands
+    # in for a library on purpose. A check whose population excludes the likeliest case reads as coverage and is not.
+    population = sorted(glob.glob(os.path.join(root, 'tools', 'qa', '*.sh'))) + \
+                 sorted(glob.glob(os.path.join(root, 'tools', 'qa', 'lib', '*_selftest.sh')))
+    for path in population:
         base = os.path.basename(path)
         if base in EXEMPT:
             continue
         try:
-            src = open(path, errors='ignore').read()
+            raw = open(path, errors='ignore').read()
         except OSError:
             continue
+        # A DEFINITION INSIDE A HEREDOC IS NOT A DEFINITION IN THIS SCRIPT. dump_source_selftest.sh writes the old mutual
+        # shape into a temporary file and runs it in a separate bash; those lines are the control it exists to prove.
+        src = strip_heredocs(raw)
         rel = os.path.relpath(path, root)
-        sourced = {os.path.basename(s) for s in SOURCE.findall(src)}
+        sourced = {os.path.basename(s) for s in SOURCE.findall(strip_comments(src))}
         for f in functions(src):
             if f not in libs:
                 continue
@@ -106,9 +156,20 @@ def sites(root):
             # source line, and a census that leaves it out says 31 files are free when the source line would hand each
             # of them four functions it already has.
             if not any(b and b == mine for p2, b in libs[f]):
-                out.append((rel, f, 'variant', libs[f][0][0],
-                            'defines its own %s() and does not source %s, so the two bodies are independent' % (f, libs[f][0][0]),
-                            'different'))
+                # A STUB IS NOT A VARIANT AND NOT A SHADOW. In a selftest under lib/, a name the library defines and the
+                # file does not source is the fixture standing in for the dependency: the cases must not reach a device
+                # or a reader, so the stand-in is the point. It is a finding until it is declared in the decisions file
+                # with the reason it stands in for, because "it is a stub" is exactly the sentence a real shadow would
+                # also like to use.
+                if rel.startswith('tools/qa/lib/') and base.endswith('_selftest.sh'):
+                    out.append((rel, f, 'stub', libs[f][0][0],
+                                'defines its own %s() and does not source %s: a stand-in for the dependency the cases must '
+                                'not reach, and it needs a reason in %s' % (f, libs[f][0][0], os.path.basename(DECISIONS)),
+                                'different'))
+                else:
+                    out.append((rel, f, 'variant', libs[f][0][0],
+                                'defines its own %s() and does not source %s, so the two bodies are independent' % (f, libs[f][0][0]),
+                                'different'))
                 continue
             same = [l for l in libs[f] if l[1] and l[1] == mine]
             if same:
@@ -162,7 +223,16 @@ def group_by_family(rows):
     return out
 
 
-def judge(root, base):
+def reasonless(decisions):
+    """Keys in the decisions file with no reason, in order.
+
+    THE REASON IS THE WHOLE DIFFERENCE between this file and the debt file. A variant somebody chose says what it is for;
+    a fixture stub says what it stands in for. A line with neither is a baseline entry wearing a declaration's header.
+    """
+    return sorted(k for k, why in decisions.items() if not why.strip())
+
+
+def judge(root, base, debt_keys=None, decision_keys=None):
     rows = sites(root)
     # A VARIANT IS NOT A FINDING. It is counted, and it is what a copy in the same file would collide with.
     gate = [r for r in rows if r[2] != 'variant']
@@ -189,7 +259,17 @@ def main(argv):
                                                '; '.join(sorted({r[4] for r in group}))[:240]))
         print('lib shadow: wrote %d site(s) to %s' % (len(rows), os.path.basename(BASELINE)))
         return 0
-    rows, new, carried, stale = judge(root, read_baseline())
+    debt = read_baseline()
+    decisions = read_baseline(DECISIONS)
+    # A DECISION WITH NO REASON IS A BASELINE LINE WEARING A DECLARATION. The reason column is the whole difference between
+    # the two files, so an empty one is a red rather than a shrug.
+    unreasoned = reasonless(decisions)
+    for k in unreasoned:
+        print('  NO-REASON %s  %s  is in %s with no reason; a declaration has to say what the variant is for'
+              % (k[0], k[1], os.path.basename(DECISIONS)))
+    merged = dict(decisions)
+    merged.update(debt)
+    rows, new, carried, stale = judge(root, merged)
     shadow = [r for r in rows if r[2] == 'shadow']
     copy = [r for r in rows if r[2] == 'copy']
     variant = [r for r in rows if r[2] == 'variant']
@@ -206,6 +286,12 @@ def main(argv):
           '%d new, %d stale; %d local variant(s) counted, not judged'
           % (len(rows), len(fams), len(shadow), len(copy), len(group_by_family(carried)), os.path.basename(BASELINE),
              len(new), len(stale), len(variant)))
+    stub = [r for r in rows if r[2] == 'stub']
+    if stub:
+        print('lib shadow: %d stub(s) in selftests, each declared in %s with what it stands in for: %s'
+              % (len(stub), os.path.basename(DECISIONS), ', '.join(sorted({r[0] for r in stub}))))
+    print('lib shadow: %d famil(ies) declared in %s as decisions - variants somebody chose, where the count may move'
+          % (len(decisions), os.path.basename(DECISIONS)))
     # THE CENSUS SPEAKS IN FILES AND FAMILIES, because that is the unit a person decides in. A site count says how many
     # lines are duplicated; a file count says how many files have to be looked at, and how many of those would close with
     # one source line against how many need a reconciliation first.
@@ -227,7 +313,7 @@ def main(argv):
     print('lib shadow census: %d of the %d shadows hold a body identical to the lib they shadow (dead copies, deletable '
           'without a decision), %d hold a different body (a local variant somebody chose)'
           % (len(dead), len(shadow), len(shadow) - len(dead)))
-    return 1 if (new or stale) else 0
+    return 1 if (new or stale or unreasoned) else 0
 
 
 def self_test():
@@ -278,6 +364,36 @@ def self_test():
     _rows, new, carried, stale = judge(root, {('tools/qa/copy_rows.sh', 'tools/qa/lib/a.inc.sh'): 'debt'})
     ok(sorted({r[0] for r in new}) == ['tools/qa/new_rows.sh', 'tools/qa/shadow_rows.sh'],
        'an undeclared family is new, in both rules (%r)' % (sorted({r[0] for r in new}),))
+    # A LIB NAMED IN A COMMENT IS NOT A LIB THIS SCRIPT SOURCES. The scan is a claim about what the shell loads, and
+    # fourteen families in the debt file were called shadows only because a comment mentioned the library whose functions
+    # the file defines locally - so the census counted shadows the file never loads.
+    open(os.path.join(qa, 'comment_rows.sh'), 'w').write(
+        '# this row repeats what lib/a.inc.sh does, on purpose\ngreet() {\n  echo something else\n}\n')
+    rows = sites(root)
+    ok(any(r[0].endswith('comment_rows.sh') and r[2] == 'variant' for r in rows),
+       'a lib named only in a comment is not a sourcing, so the definition is a variant')
+    # AND THE OTHER DIRECTION: the real sourcing line in shadow_rows.sh still makes it a shadow, which the first case
+    # above asserts. Without both, "comment" could be implemented by ignoring sourcing altogether.
+    ok(any(r[0].endswith('shadow_rows.sh') and r[2] == 'shadow' for r in rows),
+       'a real sourcing line is still a sourcing (%r)' % ([r[2] for r in rows if r[0].endswith('shadow_rows.sh')],))
+    # A DEFINITION INSIDE A HEREDOC IS NOT THIS SCRIPT'S DEFINITION, and reading it as one made dump_source_selftest.sh
+    # look like the defect it exists to prove: it writes the old mutual shape into a temporary file and runs that file in
+    # a separate bash.
+    open(os.path.join(qa, 'heredoc_rows.sh'), 'w').write(
+        'cat > "$tmp/h.sh" <<\'EOS\'\ngreet() {\n  echo hi\n}\nEOS\n')
+    rows = sites(root)
+    ok(not any(r[0].endswith('heredoc_rows.sh') for r in rows),
+       'a definition inside a heredoc is not a definition in this script (%r)' % ([r for r in rows if r[0].endswith('heredoc_rows.sh')],))
+    # A STUB IN A LIB SELFTEST IS A FINDING UNTIL IT IS DECLARED. The stand-in is the point, but "it is a stub" is also
+    # the sentence a real shadow would like to use, so the reason is the price of the exemption.
+    open(os.path.join(lib, 'thing_selftest.sh'), 'w').write('greet() {\n  echo stand-in\n}\n')
+    rows = sites(root)
+    ok(any(r[0].endswith('lib/thing_selftest.sh') and r[2] == 'stub' for r in rows),
+       'a lib selftest that stands in for a library function is a stub, and a stub is gated')
+    _rows, new, _c, _s = judge(root, {})
+    ok(any('thing_selftest' in k[0] for k in new), 'an undeclared stub is new')
+    _rows, new, _carried, _s = judge(root, {('tools/qa/lib/thing_selftest.sh', 'tools/qa/lib/a.inc.sh'): 'a stand-in'})
+    ok(not any('thing_selftest' in k[0] for k in new), 'a declared stub with a reason is carried')
     # A LOCAL VARIANT IS COUNTED AND NOT JUDGED: it duplicates nothing, and it is the reason a copy in the same file
     # cannot be closed with one source line.
     open(os.path.join(qa, 'variant_rows.sh'), 'w').write('greet() {\n  echo something else\n}\n')
@@ -286,6 +402,12 @@ def self_test():
        'a name the lib defines, defined locally with a different body, is a variant')
     _rows, new, _c, _s = judge(root, {('tools/qa/copy_rows.sh', 'tools/qa/lib/a.inc.sh'): 'debt'})
     ok(not any('variant_rows' in r[0] for r in new), 'and a variant is never a finding')
+    # THE DECISIONS FILE'S OWN RULE, BOTH DIRECTIONS. A declaration carries a reason and the count may move; a line with
+    # no reason is a debt entry wearing a declaration's header.
+    ok(reasonless({('tools/qa/r.sh', 'tools/qa/lib/a.inc.sh'): 'a variant the row chose on purpose'}) == [],
+       'a decision with a reason is not a finding')
+    ok(reasonless({('tools/qa/r.sh', 'tools/qa/lib/a.inc.sh'): '   '}) == [('tools/qa/r.sh', 'tools/qa/lib/a.inc.sh')],
+       'a decision with no reason reds, in both directions')
     if '--sabotage' in sys.argv[1:]:
         cases.append((False, 'sabotage: this case is deliberately false'))
     for good, label in cases:

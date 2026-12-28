@@ -33,8 +33,47 @@ class SyntaxScopeForTest {
         assertEquals("source.toml", Syntax.scopeFor("Cargo.lock"))
     }
 
+    @Test fun theCssPreprocessorsTakeTheirOwnGrammars() {
+        assertEquals("source.css.scss", Syntax.scopeFor("theme.scss"))
+        assertEquals("source.css.less", Syntax.scopeFor("theme.less"))
+        assertEquals("plain css keeps the css grammar", "source.css", Syntax.scopeFor("theme.css"))
+    }
+
+    @Test fun makeFragmentsTakeTheMakeGrammarByExtension() {
+        // .mk and .make are what a project calls an included fragment of its Makefile; the file named Makefile itself has
+        // no extension and is answered by ConfigNames, which the config-name test holds.
+        assertEquals("source.makefile", Syntax.scopeFor("rules.mk"))
+        assertEquals("source.makefile", Syntax.scopeFor("common.make"))
+    }
+
+    @Test fun ignoreFilesTakeTheIgnoreGrammarByName() {
+        // NO EXTENSION TO MATCH: .gitignore is a name, so the extension table cannot answer it and ConfigNames must.
+        // Before this it came back null, which is why a .gitignore was grey and its Ctrl+/ did nothing.
+        assertEquals("source.ignore", Syntax.scopeFor(".gitignore"))
+        assertEquals("source.ignore", Syntax.scopeFor(".dockerignore"))
+        assertEquals("source.ignore", Syntax.scopeFor(".npmignore"))
+        assertEquals("source.ignore", Syntax.scopeFor(".eslintignore"))
+        // a file that merely starts the same way is not one
+        assertNull(Syntax.scopeFor(".gitignore.bak"))
+    }
+
+    @Test fun gradleBuildScriptsAndGroovyScriptsTakeTheGroovyGrammar() {
+        assertEquals("source.groovy", Syntax.scopeFor("build.gradle"))
+        assertEquals("source.groovy", Syntax.scopeFor("settings.gradle"))
+        assertEquals("source.groovy", Syntax.scopeFor("deploy.groovy"))
+        assertEquals("source.groovy", Syntax.scopeFor("x.gvy"))
+        // the Kotlin DSL is not Groovy: build.gradle.kts keeps the Kotlin grammar it already had
+        assertEquals("source.kotlin", Syntax.scopeFor("build.gradle.kts"))
+    }
+
+    @Test fun phpFilesAndTemplatesTakeThePhpGrammar() {
+        assertEquals("source.php", Syntax.scopeFor("index.php"))
+        assertEquals("source.php", Syntax.scopeFor("template.phtml"))
+        assertEquals("source.php", Syntax.scopeFor("INDEX.PHP"))
+    }
+
     @Test fun aFileWithNoLanguageStaysWithoutOne() {
         assertNull("a file the table does not name must not be given a language", Syntax.scopeFor("notes.zzz"))
-        assertNull("a dotfile is a name, not an extension", Syntax.scopeFor(".gitignore"))
+        assertNull("a dotfile is a name, not an extension", Syntax.scopeFor(".prettierrc"))
     }
 }

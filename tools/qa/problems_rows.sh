@@ -26,9 +26,10 @@
 # VERDICTS. PASS, FAIL, MANUAL - the shapes tools/qa/lib writes. A row whose precondition was never reached is MANUAL
 # with 'NO-SIGNAL:' in front of its evidence, never a PASS.
 
-ROWS="PROBLEM-NEXT PROBLEM-NEXT-WRAP PROBLEM-NONE LSP-BEHIND"
+ROWS="PROBLEM-NEXT PROBLEM-NEXT-WRAP PROBLEM-NONE LSP-BEHIND LSP-BEHIND-SYNC"
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
 . "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-problems-out}; PKG=app.keyport.ide
@@ -62,12 +63,7 @@ shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 # screen for every poll of a wait loop. That is how the highlight guard failed on 01937d56 while later dumps in the same run
 # carried the text it was looking for. The device file is removed first, the copy is kept only when it is a real hierarchy,
 # and a failed dump therefore yields nothing rather than the last screen that worked.
-dump()  { local tag=$1; $ADB shell rm -f /sdcard/u.xml >/dev/null 2>&1
-  $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
-  rm -f "$OUT/$tag.xml" 2>/dev/null
-  $ADB exec-out cat /sdcard/u.xml > "$OUT/$tag.xml" 2>/dev/null
-  grep -q '<hierarchy' "$OUT/$tag.xml" 2>/dev/null || { rm -f "$OUT/$tag.xml" 2>/dev/null; return 1; }
-  cat "$OUT/$tag.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 tap_text() { dump "$1" >/dev/null 2>&1 || return 1
@@ -220,11 +216,11 @@ $ADB push "$OUT/pclean-orig.py" $DIR/pclean.py >/dev/null
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/pstep.py >/dev/null 2>&1
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/pclean.py >/dev/null 2>&1
 
-$ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 $ADB shell settings put global window_animation_scale 0; $ADB shell settings put global transition_animation_scale 0; $ADB shell settings put global animator_duration_scale 0
 COLD=0
 fresh || COLD=1
-for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
+dismiss_anr anr0
 
 $ADB shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
 $ADB shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1
@@ -232,9 +228,10 @@ AFG=$($ADB shell appops get $PKG MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r
 
 OPENED=0
 [ "$COLD" = 0 ] && for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 3; done
-  tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
-  tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 4
+  # THE GRANT IS THE LIBRARY'S, NOT FOUR PRESSES: saf_open_folder clears the picker's remembered state,
+  # proves the picker is on screen, taps the two rows through the bar guard, taps ALLOW only when the dialog is
+  # there, and returns 0 only when the app logged a path ending in /kpproj.
+  dismiss_anr anrw 3; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
   texts openchk >/dev/null 2>&1
   grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && { OPENED=1; break; }
 done
@@ -324,6 +321,61 @@ else
     "the app logged the server behind ('$BEHLINE') and the bar does not say so (bar text: '${BARTEXT:-nothing}'), so the product knows the list is old and does not tell the reader" "$OKB")
   res LSP-BEHIND "$BEHCLAIM: the app logged '$BEHLINE' and the bar reads '${BARTEXT:-nothing}'" "$OKB" "the op=diags result=behind line with its published and sent versions, and the bar's own text beside it${WHYB:+; FIRST FAILURE: $WHYB}; pbehind.png"
 fi
+fi
+
+# ===== LSP-BEHIND-SYNC =====
+# THE SAME SENTENCE, FROM THE OTHER CAUSE. A sync that throws leaves the server on the text it last received, and no push
+# follows it - so the version it published still looks level with the one that was sent, and the comparison behind
+# LSP-BEHIND cannot see it at all. The bar must still say the server is behind, and this row reads the two channels that
+# carry that: the app's own lsp.sync failed line naming server-holds-older-copy, and the bar's text beside it.
+# THE STATE IS PRODUCED, NOT WAITED FOR: mutations/lsp-sync-throws.patch makes didChangeFull throw, so the first change to
+# an open document leaves the server behind by construction. A run without that mutation never reaches this subject.
+# AND IT CANNOT PASS ON THE OTHER CAUSE: if the capture also holds op=diags result=behind, the sentence on screen could be
+# the push marker's, so this row abstains instead of claiming it.
+SYNCCLAIM="when a sync throws the bar says the server is behind with no push behind it: the app logs lsp.sync failed with state=server-holds-older-copy and the bar reads 'server behind' or '<n> problems (server behind)', while the capture holds no op=diags result=behind, so the sentence cannot be the push marker's own"
+SYNCWHY=$(logcap_why)
+if [ -n "$SYNCWHY" ]; then
+  resn LSP-BEHIND-SYNC "$SYNCCLAIM" "$SYNCWHY"
+else
+  sync_line() { grep -m1 'lsp.sync failed .*state=server-holds-older-copy' "$OUT/logcat-full.txt" 2>/dev/null; }
+  SYNCRC=0; SYNCLINE=$(sync_line) || SYNCRC=$?
+  if [ "${SYNCRC:-0}" -ge 2 ]; then
+    resn LSP-BEHIND-SYNC "$SYNCCLAIM" "logcat-full.txt is there and the read failed (grep exit ${SYNCRC}), so this run cannot say whether a sync threw. The capture being readable is the precondition for reading it, not a verdict"
+  elif [ -z "$SYNCLINE" ]; then
+    # THE TRIGGER IS A CHANGE TO AN OPEN DOCUMENT, so the row makes one rather than assuming the run already typed.
+    ksend 1 text x; sleep 3
+    SYNCRC=0; SYNCLINE=$(sync_line) || SYNCRC=$?
+    if [ "${SYNCRC:-0}" -ge 2 ]; then
+      resn LSP-BEHIND-SYNC "$SYNCCLAIM" "logcat-full.txt is there and the read failed after the keystroke (grep exit ${SYNCRC}), so this run cannot say whether a sync threw"
+    elif [ -z "$SYNCLINE" ]; then
+      resn LSP-BEHIND-SYNC "$SYNCCLAIM" "no 'lsp.sync failed ... state=server-holds-older-copy' line in the capture, even after a keystroke in the open file. The state is produced by mutations/lsp-sync-throws.patch, so a run without it never reaches this row's subject, and a keystroke that never reached the buffer looks exactly the same - this is not a verdict on the bar"
+    fi
+  fi
+  if [ -n "$SYNCLINE" ]; then
+    # THE PUSH-BEHIND COUNT IS FOR THIS FILE, NOT FOR THE CAPTURE. A push that stated an older version for ANOTHER
+    # document says nothing about which cause put the sentence on screen for this one - and counting the whole capture
+    # made the row abstain on any run where a second file happened to be behind, which is the abstention that never ends.
+    # The uri comes from the failure line itself, so the row attributes the sentence to the file it is about.
+    SYNCURI=$(printf '%s' "$SYNCLINE" | sed -n 's/.*uri=\([^ ]*\).*/\1/p')
+    PUSHCRC=0
+    if [ -z "$SYNCURI" ]; then
+      PUSHB=0; PUSHCRC=3
+    else
+      PUSHB=$(awk -v u="uri=$SYNCURI" '$0 ~ /op=diags result=behind/ && $0 ~ (" " u "$")' "$OUT/logcat-full.txt" 2>/dev/null | wc -l | tr -d ' ') || PUSHCRC=$?
+    fi
+    shot pbehindsync
+    BAR2=$(texts pbehindsync 2>/dev/null | grep -m1 -E 'problems|server behind' || true)
+    if [ "${PUSHCRC:-0}" -ge 2 ]; then
+      resn LSP-BEHIND-SYNC "$SYNCCLAIM" "the capture holds a failed sync ('$SYNCLINE') but the push-behind read for that file failed (exit ${PUSHCRC}), so this run cannot tell which cause the bar's sentence belongs to"
+    elif [ "${PUSHB:-0}" != 0 ]; then
+      resn LSP-BEHIND-SYNC "$SYNCCLAIM" "the capture holds both causes for this file - a failed sync ('$SYNCLINE') and ${PUSHB} op=diags result=behind push(es) for the same uri - so the sentence on screen cannot be attributed to the sync failure. Run this row under mutations/lsp-sync-throws.patch alone"
+    else
+      OKS=0; printf '%s' "$BAR2" | grep -q 'server behind' && OKS=1
+      WHYS=$(first_failure \
+        "the app logged a failed sync ('$SYNCLINE') and the bar does not say the server is behind (bar text: '${BAR2:-nothing}'), so the list describes older text and the reader is not told" "$OKS")
+      res LSP-BEHIND-SYNC "$SYNCCLAIM: the app logged '$SYNCLINE' and the bar reads '${BAR2:-nothing}', with no op=diags result=behind for that uri" "$OKS" "the lsp.sync failed line naming server-holds-older-copy, the absence of any push-behind line, and the bar's own text beside them${WHYS:+; FIRST FAILURE: $WHYS}; pbehindsync.png; mutations/lsp-sync-throws.patch"
+    fi
+  fi
 fi
 
 # ===== PROBLEM-NEXT-WRAP =====

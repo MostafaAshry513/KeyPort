@@ -59,7 +59,11 @@ hwkeyboard() { # -> the running AVD's hw.keyboard (yes|no|absent), or why it can
     # refuses, and that sentence is what the row's NO-SIGNAL carries instead of a keyboard it guessed at.
     local cfgs=("$HOME"/.android/avd/*.avd/config.ini)
     [ -e "${cfgs[0]}" ] || { echo "unreadable"; return; }
-    f=$(pick_one "the AVD config on this box" "${cfgs[@]}" 2>&1) || { echo "unreadable: $f"; return; }
+    f=$(pick_one "the AVD config on this box" "${cfgs[@]}" 2>&1) || { _prc=$?
+      # A REFUSAL IS NOT AN UNREADABLE BOX. 3 means two AVDs were found and this reader will not choose between them - the
+      # row says so with the sentence that names both, instead of reporting a box it could not read.
+      [ "$_prc" = 3 ] && { echo "refused: $f"; return; }
+      echo "unreadable: $f"; return; }
   fi
   [ -n "$f" ] && [ -f "$f" ] || { echo "unreadable"; return; }
   # A TOLERANT KEY, because the line's spelling is not ours to choose: avdmanager writes "hw.keyboard = no" with spaces around
@@ -144,7 +148,7 @@ resn() { # id feature why : the row could not reach its subject; never a PASS, n
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echoes "x y" if found
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump_to "$1" || return 1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
@@ -177,7 +181,7 @@ rmf()   { for f in "$@"; do adb shell rm -f "/sdcard/Download/$f"; done; }
 # instead of a copy of it that could pass while the file was broken.
 [ "${PTY_HELPERS_ONLY:-0}" = 1 ] && return 0
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
@@ -203,7 +207,7 @@ fresh clear
 fgapp() {
   local i p
   for i in $(seq 1 12); do
-    tapt anr1 'Wait|Close app|OK' >/dev/null 2>&1 || true
+    dismiss_anr anr1 >/dev/null 2>&1 || true   # the dismissal is the library's; a dialog that survives three taps is not this row's verdict
     adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1
     sleep 2
     texts pre0 >/dev/null 2>&1

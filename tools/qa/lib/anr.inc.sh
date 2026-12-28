@@ -66,10 +66,65 @@ PYX
 }
 
 ANR_APP_PKG=${ANR_APP_PKG:-app.keyport.ide}
+# THE LIB GUARANTEES THE NAME ITS OWN PATTERN READS, BECAUSE AN EMPTY ONE MATCHES EVERY APP'S ANR LINE. The pattern's whole
+# claim is that the line is about THIS package - the header above says the emitting tag was added for exactly that reason -
+# and `PKG` is a name the CALLER provides: twenty-odd rows set it from lib/doc_open.inc.sh, and a script that sources this
+# file without that one had an empty string in it. `ANR in ` matches the first ANR line in the buffer, from any process,
+# which is the defect the tag requirement was added to stop. So the file that depends on the name defines it, defaulted to
+# the app's own package, and a caller that sets it still wins.
+PKG=${PKG:-$ANR_APP_PKG}
 
 _anr_dialog_pkg() { # -> the package in an "Application Not Responding: <pkg>" window title, empty when it is not there
   local AD=${ADB:-adb}
   $AD shell dumpsys window windows 2>/dev/null | grep -m1 -o 'Application Not Responding: [A-Za-z0-9_.]*' | sed 's/.*: //'
+}
+
+# DISMISSING THE ANR DIALOG IS ONE CALL, NOT A LINE COPIED INTO TWENTY-SEVEN SCRIPTS. Two spellings of the same press were
+# written by hand across the row scripts - `for i in 1 2 3; do tapt anr0 '^Wait$|^OK$' || break; done` and the same loop
+# around `tapt anrw '^Wait$'` with a sleep inside - fifty-four call sites doing one thing in two ways. anr_suppress()
+# dismisses a dialog as part of device setup; this is the dismissal on its own, for the scripts that meet one mid-run.
+#
+# The dump name is the caller's, because the row that reads the screen afterwards reads that file. The sleep is optional and
+# is the caller's too: some legs need a beat between taps and some do not, and the two spellings differed in exactly that.
+# A MIRROR OF dump_to()'s THREE PROPERTIES, AND ONLY THOSE, BECAUSE THE DEPENDENCY RUNS THE OTHER WAY. lib/screen.inc.sh's
+# own header says tapt() uses _anr_tap_text() from this file, so this file cannot source screen.inc.sh - that is a cycle -
+# and a lib that calls a helper has to bring it: when dismiss_anr() called tapt(), lib_closure_check reported tapt() missing
+# from the closure of twenty-six drivers that source this file and not that one. So the dump is taken here, with the three
+# properties that make a failed dump UNREADABLE rather than "the last screen that worked" (the open item
+# todo-01M9BX99KAHNCCNDYNTWYPWAAC): the device file is deleted first, the local target is emptied, and the file that
+# arrives has to be this call's - non-empty and written no earlier than the moment the dump was asked for.
+#
+# IT IS NOT dump_to(). dump() retries, retries again with --compressed, and keeps DUMP_REASON; this takes one dump and says
+# why it failed in ANR_DUMP_WHY. A caller that wants the full reader keeps using tapt()/dump_to() and the libs that own them.
+_anr_dump() { # <dumpname> -> 0 when $OUT/<name>.xml was written by this call, 1 when it was not (ANR_DUMP_WHY says why)
+  local AD=${ADB:-adb} d=$1 f=${OUT:-}/$1.xml dev=${DUMP_DEVICE_PATH:-/sdcard/window_dump.xml} t0 after
+  ANR_DUMP_WHY=""
+  [ -n "${OUT:-}" ] || { ANR_DUMP_WHY='OUT is not set, so there is nowhere to keep the dump'; return 1; }
+  rm -f "$f"                                              # 2. the local target is emptied before the device is asked
+  $AD shell rm -f "$dev" >/dev/null 2>&1                  # 1. the device file goes first, so a dump that writes nothing
+                                                          #    cannot leave the previous screen behind
+  t0=$(date +%s)
+  $AD shell uiautomator dump "$dev" >/dev/null 2>&1 || { ANR_DUMP_WHY="uiautomator dump failed for $dev"; return 1; }
+  $AD exec-out cat "$dev" > "$f" 2>/dev/null || { ANR_DUMP_WHY="the dump could not be read back from $dev"; rm -f "$f"; return 1; }
+  [ -s "$f" ] || { ANR_DUMP_WHY="$f is empty after the dump"; rm -f "$f"; return 1; }
+  # A STAT THAT FAILS MUST NOT READ AS A FRESH FILE. The fallback used to be `|| echo "$t0"`, which turned a failed stat
+  # into exactly the value the freshness test below wants - the guard passed because it had nothing to compare, not because
+  # the file was new. A refused read is a refusal here, with its own reason, like every other exit above.
+  if ! after=$(stat -c %Y "$f" 2>/dev/null); then
+    ANR_DUMP_WHY="$f has no readable modification time, so there is no way to tell whether it is this screen"; rm -f "$f"; return 1
+  fi
+  [ "${after:-0}" -ge "$t0" ] || { ANR_DUMP_WHY="$f was written before the dump was asked for, so it is not this screen"; rm -f "$f"; return 1; }
+  return 0
+}
+
+dismiss_anr() { # <dumpname> [sleep after each tap] -> 0 no Wait/OK dialog left, 1 one survived three taps, 2 the screen could not be read
+  local d=$1 slp=${2:-1.5} i
+  for i in 1 2 3; do
+    _anr_dump "$d" || return 2
+    _anr_tap_text "$OUT/$d.xml" '^Wait$|^OK$' || return 0
+    sleep "$slp"
+  done
+  return 1
 }
 
 anr_suppress() { # <out-dir> [tag]
@@ -161,6 +216,11 @@ anr_suppress() { # <out-dir> [tag]
 # row_window_selftest.sh extracts BOTH this function and crashed() and sources them together, because a reader extracted
 # without the function it calls ran with an empty pattern - which matches every line and reports an ANR on any log at all.
 anr_frame_re() { # the extended regex for THIS app's own ANR line: the framework's tag, then the package, then a boundary
+  # THE PACKAGE FALLS BACK TO THE APP'S OWN, BECAUSE AN EMPTY ONE MATCHES EVERY APP'S ANR LINE. The pattern's whole claim is
+  # that the line is about THIS package - the header above says the tag was added for exactly that reason - and `${PKG}` is
+  # a name the caller provides: twenty-odd rows set it from lib/doc_open.inc.sh, and a script that sources this file without
+  # that one read an empty string here. `ANR in ` matches the first ANR line in the buffer, from any process, which is the
+  # defect the emitting-tag requirement was added to stop. The fallback is the constant this file already carries.
   local esc=${PKG//./\\.}
   printf '(ActivityManager|ActivityTaskManager)[^:]*: ANR in %s([ (:]|$)' "$esc"
 }

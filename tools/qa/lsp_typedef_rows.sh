@@ -77,6 +77,7 @@ if [ "${1:-}" = --selftest ]; then
   selftest; exit $?
 fi
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/adb_argv.inc.sh"   # adb_argv(): ADB is a command AND its arguments, never one quoted word
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
 . "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-lsp-typedef-out}; PKG=app.keyport.ide
@@ -159,7 +160,8 @@ adb_input() { # adb_input <label> <input words...>
     printf "harness: the input call for '%s' has an empty argument - argv was: adb shell %s - a key name the map cannot resolve becomes an empty word, and adb refuses the whole call rather than pressing nothing; this leg stops instead of judging a screen it never drove\n" "$label" "$*" >&2
     exit 2
   fi
-  out=$("$ADB" shell "$@" 2>&1); st=$?
+  local -a adbv; adb_argv adbv   # the serial is an argument of the command, not part of its name
+  out=$("${adbv[@]}" shell "$@" 2>&1); st=$?
   if [ "$st" -ne 0 ]; then
     printf "harness: the input call for '%s' failed - argv was: adb shell %s - adb exited %s and said: %s\n" "$label" "$*" "$st" "$(printf '%s' "$out" | tr '\n' '|')" >&2
     exit 2
@@ -180,12 +182,7 @@ shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 # screen for every poll of a wait loop. That is how the highlight guard failed on 01937d56 while later dumps in the same run
 # carried the text it was looking for. The device file is removed first, the copy is kept only when it is a real hierarchy,
 # and a failed dump therefore yields nothing rather than the last screen that worked.
-dump()  { local tag=$1; $ADB shell rm -f /sdcard/u.xml >/dev/null 2>&1
-  $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
-  rm -f "$OUT/$tag.xml" 2>/dev/null
-  $ADB exec-out cat /sdcard/u.xml > "$OUT/$tag.xml" 2>/dev/null
-  grep -q '<hierarchy' "$OUT/$tag.xml" 2>/dev/null || { rm -f "$OUT/$tag.xml" 2>/dev/null; return 1; }
-  cat "$OUT/$tag.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 # ready.inc.sh's col() asks the calling script for status(): the dump's own "Ln N, Col M". This driver reads the status
 # bar through caret_is() below, but the helper it sources needs the name to exist, so it is defined here as it is in the
@@ -355,11 +352,11 @@ if [ -n "$FIXSTATE" ]; then
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 
-$ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 $ADB shell settings put global window_animation_scale 0; $ADB shell settings put global transition_animation_scale 0; $ADB shell settings put global animator_duration_scale 0
 COLD=0
 fresh || COLD=1
-for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
+dismiss_anr anr0
 
 # The all-files grant, as setup and read back: fresh() starts the app on a cleared profile, which revokes
 # MANAGE_EXTERNAL_STORAGE, and a build without it opens Settings' "All files access" page instead of the picker.
@@ -380,7 +377,7 @@ OPENED=0; OPEN_WHY=""
   OPEN_WHY=${OPENFILE_WHY:-"the open of td.py returned non-zero and gave no reason"}
   # THE PICKER CAN RAISE THE APP'S OWN ANR DIALOG, and a dialog is not a picker: dismiss it and let the retry run the
   # library's sequence from the top rather than pressing on inside a screen that is not the picker.
-  for k in 1 2 3; do tapt "anrw$try$k" '^Wait$' || break; sleep 3; done
+  dismiss_anr "anrw$try" 3   # the library's own loop: dump, tap only when the dialog is there, three tries
 done
 if [ "$COLD" = 1 ] || [ "$OPENED" = 0 ]; then
   WHY="td.py was not opened through the library every other row opens with, so nothing below was measured: ${OPEN_WHY:-the app never reached the editor} (MANAGE_EXTERNAL_STORAGE read back as ${AFG:-unreadable}, 1 = granted)"

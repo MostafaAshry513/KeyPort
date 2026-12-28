@@ -58,6 +58,11 @@ class DiagnosticsDispatchTest {
      */
     @Test fun everyScopeResolvesToACheckerOrIsOnTheCheckerlessList() {
         val checkerless = setOf(
+            // MAIN'S NEW SCOPE, KEPT: a Makefile's recipe lines are shell and its $(...) is expansion, so a bracket
+            // diagnostic would be about a language the checker does not parse.
+            "source.makefile",
+            // THIS BRANCH'S CHECKERS COVER THESE, so they are not on the list: text.xml, text.html.markdown, source.yaml,
+            // source.toml and source.dockerfile each resolve to a checker now (see checkerFor).
             "text.html.basic", "source.css",
             "source.sql", "source.shell",
         )

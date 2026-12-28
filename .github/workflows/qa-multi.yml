@@ -28,7 +28,7 @@ on:
         # EVERY GROUP IN THE PREP TABLE IS LISTED HERE. A choice input rejects a value it does not list, so a group the
         # table knows and this list does not is a group no dispatch can name - the same unreachable-script shape wf_lint
         # exists to catch, one layer out. The two lists are one edit.
-        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'r07', 'replace', 'rename', 'refs', 'highlight', 'typedef', 'problems', 'symbols', 'parsenotice', 'files', 'cert', 'cert2', 'term', 'termb', 'probe', 'picker', 'persist', 'bigfile', 'remote', 'rotate', 'anrcell', 'docintent', 'f5', 'keymap', 'clobber']
+        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'r07', 'replace', 'rename', 'refs', 'highlight', 'typedef', 'problems', 'landings', 'parsenotice', 'files', 'cert', 'cert2', 'term', 'termb', 'probe', 'picker', 'persist', 'bigfile', 'remote', 'rotate', 'anrcell', 'docintent', 'f5', 'keymap', 'clobber']
       scripts:
         description: Space-separated QA scripts under tools/qa, each runs in its own parallel job (max 4); ignored when group is not none
         required: true
@@ -352,7 +352,12 @@ jobs:
               # CTRL+T'S PROJECT-SYMBOL ROWS. Their own group because they need one folder holding two files and
               # nothing else: the indexer reads every file the folder scan lists, so the fixture has to be the only
               # thing in the project for the timing to mean anything.
-              'symbols': ['symbol_rows.sh'],
+              # THE LANDINGS GROUP IS ITS OWN NAME, AND IT IS THE ONLY NAME. The twelve rows for the features that shipped
+              # on 2026-12-28 live in two scripts and are one unit: a landing that crashes one of them must not be reported
+              # as "symbols failed", so the group is the name of what ran. 'symbols' held symbol_rows.sh alone and is
+              # deleted: a script in two groups is the same rows measured twice on one emulator, and the two runs write the
+              # same rows to two ledgers. One group, one dispatch, one reading.
+              'landings': ['landing_rows.sh', 'symbol_rows.sh'],
               # THE EMPTY-ANSWER WORDING. PARSE-NOTICE needs a file that does not parse and PARSE-NOTICE-CTRL a file
               # that parses with an ordinary problem, so neither needs a language server: the app's own checker
               # produces the diagnostic both rows read.
@@ -803,7 +808,12 @@ jobs:
           # inside its first leg read as "2 row lines, 0 FAIL" and went on to the population check, which then named
           # declared ids as the thing the run never reached (run 48427528884). A ledger with no row in it is a red here,
           # where the job that wrote it can say so, and its own words are the arm's, not a guess about which ids it missed.
-          total=$(grep -v -e '^| Step |' -e '^| --- |' "$f" | grep -c '^| ' || true)
+          # ROWS BY STRUCTURE, NOT BY EXCLUDING A HEADER STRING. The old form excluded '^| Step |' and '^| --- |'
+          # literally, so the 22 scripts whose header reads '| Row | What it proves |' counted their header as a data row
+          # and read "of M+1" every run, and the '|---|' separator spelling was never excluded at all. Every ledger opens
+          # with a title row and a separator row, so the rows are the table lines minus those two.
+          total=$(grep -c '^|' "$f" || true); total=${total:-0}
+          [ "$total" -ge 2 ] && total=$((total - 2)) || total=0
           fails=$(grep -c '| FAIL |' "$f" || true)
           echo "$f: $total row(s) written, $fails FAIL"
           if [ "$total" = 0 ]; then
@@ -1061,6 +1071,25 @@ jobs:
             python3 tools/qa/row_population_check.py --index --script "tools/qa/$s" --results "$f" || { echo "RED $s wrote fewer rows than the index declares, so a row was never reached"; bad=1; }
           done
           exit $bad
+
+      # A DUPLICATE ID IS TWO CLAIMS ABOUT ONE THING, AND THIS IS THE ONLY JOB THAT SEES THEM ALL AT ONCE. The rows job
+      # checks a population per script; nothing compared the ids across the ledgers of one run, so a script that wrote one
+      # id for four arms read green here. row_ids_check.py reads the ledgers this run just wrote - the job that produces a
+      # checker's subject is where the checker belongs, which is why it is here and not on a push, where no ledger exists
+      # to read. It is a measurement and not a baseline entry: the ceiling it compares against is a number that only falls.
+      - name: No ledger repeats an id, and every NO-SIGNAL row is in one bucket
+        if: always() && needs.build-guard.outputs.verdict != 'no-signal'
+        run: |
+          set -uo pipefail
+          shopt -s nullglob
+          files=(parts/multi-*/results.md)
+          # A RUN THAT COLLECTED NOTHING HAS MEASURED NOTHING. The checker exits 2 when it was pointed at no file, and a
+          # 2 that reads as "no duplicates" is the shape this whole night is about; the sentence says which one happened.
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "::error::no ledger was collected, so the duplicate-id check read nothing - exit 2 from the checker is a measurement of nothing, not a run with no duplicates"
+            exit 1
+          fi
+          python3 tools/qa/row_ids_check.py --check "${files[@]}" --baseline tools/qa/row_ids_baseline.txt
 
       - name: No rows job was cancelled or failed
         if: always() && needs.build-guard.outputs.verdict != 'no-signal'

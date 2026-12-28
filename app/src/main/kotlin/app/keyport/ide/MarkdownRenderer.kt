@@ -32,24 +32,48 @@ enum class MdAlign { NONE, LEFT, CENTER, RIGHT }
 data class MdListItem(val blocks: List<MdBlock>, val checked: Boolean? = null, val line: Int = -1)
 
 sealed class MdBlock {
-    data class Heading(val level: Int, val spans: List<MdSpan>) : MdBlock()
-    data class Paragraph(val spans: List<MdSpan>) : MdBlock()
-    data class CodeBlock(val language: String?, val code: String, val fenced: Boolean) : MdBlock()
-    data class BlockQuote(val blocks: List<MdBlock>) : MdBlock()
+    data class Heading(val level: Int, val spans: List<MdSpan>, val line: Int = -1) : MdBlock()
+    data class Paragraph(val spans: List<MdSpan>, val line: Int = -1) : MdBlock()
+    data class CodeBlock(val language: String?, val code: String, val fenced: Boolean, val line: Int = -1) : MdBlock()
+    data class BlockQuote(val blocks: List<MdBlock>, val line: Int = -1) : MdBlock()
     data class ListBlock(
         val ordered: Boolean,
         val start: Int,
         val tight: Boolean,
-        val items: List<MdListItem>
+        val items: List<MdListItem>,
+        val line: Int = -1,
+        /**
+         * True for the list of footnote notes the parser appends to the end of the document.
+         *
+         * IT IS NOT A LIST THE AUTHOR WROTE: it is printed where the notes are read, not where they were written, and a
+         * `[^1]` reference has to be able to find it. Without this flag the pane sees an ordinary ordered list and the
+         * reference is a link to nothing.
+         */
+        val footnotes: Boolean = false
     ) : MdBlock()
     data class Table(
         val header: List<List<MdSpan>>,
         val align: List<MdAlign>,
-        val rows: List<List<List<MdSpan>>>
+        val rows: List<List<List<MdSpan>>>,
+        val line: Int = -1,
+        /**
+         * THE LINE EACH BODY ROW WAS WRITTEN ON, one per entry in [rows].
+         *
+         * A table used to hand every row the line its header was on, so the pane could not tell row 1 from row 40: the
+         * scroll could not reach a row and a caret on the tenth row named the top of the table. The lines travel beside
+         * the rows rather than inside them because the row is the cells the parser already splits, and wrapping it in a
+         * type would change every reader of [rows] for a number only the pane wants.
+         */
+        val rowLines: List<Int> = emptyList()
     ) : MdBlock()
-    object ThematicBreak : MdBlock() {
-        override fun toString() = "ThematicBreak"
-    }
+    /**
+     * A thematic break, on the line the author drew it.
+     *
+     * IT WAS AN OBJECT, and that made it the one block with no line to give: the pane drew the rule and could not be
+     * told where it sits, so a scroll or a contents link that landed on `---` answered -1 and left the reader where
+     * they were. -1 still means "no line", for a rule parsed inside a block whose own offset was unknown.
+     */
+    data class ThematicBreak(val line: Int = -1) : MdBlock()
 }
 
 object Markdown {
@@ -79,18 +103,53 @@ class MarkdownParser {
     private val refs = HashMap<String, Pair<String, String?>>()
 
     fun parse(src: String): List<MdBlock> {
-        val lines = src.replace("\r\n", "\n").replace('\r', '\n').split('\n').map { expandTabs(it) }
+        val all = src.replace("\r\n", "\n").replace('\r', '\n').split('\n').map { expandTabs(it) }
+        // FRONT MATTER IS NOT THE DOCUMENT, so it does not reach the blocks, the reference table, the footnote table, the
+        // contents writer or the anchor table. See MdFrontMatter for what counts and what is refused.
+        val skip = MdFrontMatter.count(all)
+        val lines = if (skip == 0) all else all.drop(skip)
         refs.clear()
+        footnotes.clear()
+        footnoteNumbers.clear()
         var inFence = false
         for (l in lines) {
             if (reFence.matches(l)) { inFence = !inFence; continue }
             if (inFence) continue
+            val fn = reFootnoteDef.find(l)
+            if (fn != null) {
+                val key = fn.groupValues[1].lowercase()
+                if (!footnotes.containsKey(key)) footnotes[key] = fn.groupValues[2].trim()
+                continue
+            }
             val d = reRefDef.find(l) ?: continue
             val title = listOf(3, 4, 5).map { d.groupValues[it] }.firstOrNull { it.isNotEmpty() }
             val key = d.groupValues[1].lowercase()
             if (!refs.containsKey(key)) refs[key] = d.groupValues[2] to title
         }
-        return parseBlocks(lines)
+        // [skip] IS THE LINE NUMBERING, NOT A TRIM. Items carry the line they sit on so a task toggle edits the file where
+        // it was drawn; dropping the block without passing the offset would move every checkbox in a note with front
+        // matter up by the size of the block, and the toggle would write to the wrong line of a document nobody is
+        // looking at.
+        val blocks = parseBlocks(lines, skip)
+        val notes = footnoteBlocks()
+        return if (notes == null) blocks else blocks + notes
+    }
+
+    /** The notes, as an ordered list, in the order they were first cited. Null when nothing was cited. */
+    private fun footnoteBlocks(): MdBlock? {
+        if (footnoteNumbers.isEmpty()) return null
+        val items = ArrayList<MdListItem>()
+        var done = 0
+        // A note may itself cite another note, so the list is drained rather than snapshotted: a key added while an item
+        // is parsed is printed after it, and the loop ends when no cited key is left.
+        while (true) {
+            val key = footnoteNumbers.keys.elementAtOrNull(done) ?: break
+            done++
+            val body = footnotes[key] ?: continue
+            items.add(MdListItem(listOf(MdBlock.Paragraph(parseInline(body)))))
+        }
+        if (items.isEmpty()) return null
+        return MdBlock.ListBlock(ordered = true, start = 1, tight = true, items = items, footnotes = true)
     }
 
     // ---------------------------------------------------------------- blocks
@@ -119,6 +178,15 @@ class MarkdownParser {
     private val reSetext = Regex("^ {0,3}(=+|-+)[ \\t]*$")
     private val reTableDelim = Regex("^ {0,3}\\|?[ \\t]*:?-+:?[ \\t]*(\\|[ \\t]*:?-+:?[ \\t]*)*\\|?[ \\t]*$")
     private val reRefDef = Regex("^ {0,3}\\[([^\\]]+)\\]:[ \\t]*<?([^\\s>]+)>?(?:[ \\t]+(?:\"([^\"]*)\"|'([^']*)'|\\(([^)]*)\\)))?[ \\t]*$")
+    /* A FOOTNOTE DEFINITION IS NOT A LINK DEFINITION. `[^1]: the note` matches reRefDef - the label reads "^1" and the
+     * note's own words become the URL - so the note was silently turned into a link target and its reference printed as
+     * raw `[^1]`. The `^` is the whole difference between the two forms, so this is tested first and the line is kept out
+     * of refs. */
+    private val reFootnoteDef = Regex("^ {0,3}\\[\\^([^\\]]+)\\]:[ \\t]*(.*)$")
+    /** Definitions in document order; the first one wins, the way refs does. */
+    private val footnotes = LinkedHashMap<String, String>()
+    /** Number assigned at the FIRST reference, so the notes are ordered by where they are cited, not where they are written. */
+    private val footnoteNumbers = LinkedHashMap<String, Int>()
 
     private fun expandTabs(l: String): String {
         if (!l.contains('\t')) return l
@@ -187,7 +255,14 @@ class MarkdownParser {
         var i = 0
         while (i < lines.size) {
             val line = lines[i]
+            // THE DOCUMENT LINE THIS BLOCK STARTS ON, before anything below advances i. A block carries it so the pane can
+            // be told a line and answer which item holds it; -1 means the offset was lost and nothing may place it.
+            val at = if (base < 0) -1 else base + i
             if (isBlank(line)) { i++; continue }
+
+            // A footnote definition is stored by parse()'s pre-pass and printed at the end of the document, so it is not
+            // a block here - and it is not a paragraph either, which is what it used to become.
+            if (reFootnoteDef.matches(line)) { i++; continue }
 
             // fenced code
             val f = reFence.find(line)
@@ -205,7 +280,7 @@ class MarkdownParser {
                     code.add(if (indentOf(l) >= indent) l.substring(indent) else l.trimStart())
                     i++
                 }
-                out.add(MdBlock.CodeBlock(lang, code.joinToString("\n"), true))
+                out.add(MdBlock.CodeBlock(lang, code.joinToString("\n"), true, at))
                 continue
             }
 
@@ -217,7 +292,7 @@ class MarkdownParser {
                     i++
                 }
                 while (code.isNotEmpty() && code.last().isEmpty()) code.removeAt(code.size - 1)
-                out.add(MdBlock.CodeBlock(null, code.joinToString("\n"), false))
+                out.add(MdBlock.CodeBlock(null, code.joinToString("\n"), false, at))
                 continue
             }
 
@@ -225,13 +300,13 @@ class MarkdownParser {
             val h = reAtx.find(line)
             if (h != null) {
                 val text = h.groupValues[2]
-                out.add(MdBlock.Heading(h.groupValues[1].length, parseInline(text.trim())))
+                out.add(MdBlock.Heading(h.groupValues[1].length, parseInline(text.trim()), at))
                 i++
                 continue
             }
 
             // hr
-            if (reHr.matches(line)) { out.add(MdBlock.ThematicBreak); i++; continue }
+            if (reHr.matches(line)) { out.add(MdBlock.ThematicBreak(at)); i++; continue }
 
             // block quote
             if (line.trimStart().startsWith(">") && indentOf(line) < 4) {
@@ -250,7 +325,7 @@ class MarkdownParser {
                     } else break
                     i++
                 }
-                out.add(MdBlock.BlockQuote(parseBlocks(inner, if (base < 0) -1 else base + q0)))
+                out.add(MdBlock.BlockQuote(parseBlocks(inner, if (base < 0) -1 else base + q0), at))
                 continue
             }
 
@@ -276,14 +351,18 @@ class MarkdownParser {
                         }
                     }
                     val rows = ArrayList<List<List<MdSpan>>>()
+                    // THE ROW'S OWN LINE, taken from the same `base` every other block uses, so a table below front
+                    // matter numbers its rows from the file and not from the trimmed document.
+                    val rowLines = ArrayList<Int>()
                     var j = i + 2
                     while (j < lines.size && !isBlank(lines[j]) && !startsBlock(lines[j], null)) {
                         val cells = splitRow(lines[j]).toMutableList()
                         while (cells.size < head.size) cells.add("")
                         rows.add(cells.take(head.size).map { parseInline(it) })
+                        rowLines.add(if (base < 0) -1 else base + j)
                         j++
                     }
-                    out.add(MdBlock.Table(head.map { parseInline(it) }, aligns, rows))
+                    out.add(MdBlock.Table(head.map { parseInline(it) }, aligns, rows, at, rowLines))
                     i = j
                     continue
                 }
@@ -316,8 +395,9 @@ class MarkdownParser {
             if (para.isEmpty()) continue
             // trim only the end of the paragraph, so inner lines keep the spaces that mean a break
             val text = para.joinToString("\n").trimEnd()
-            if (setext > 0) out.add(MdBlock.Heading(setext, parseInline(text)))
-            else out.add(MdBlock.Paragraph(parseInline(text)))
+            // THE PARAGRAPH'S LINE IS WHERE IT STARTED, not where the setext underline or its last line sits.
+            if (setext > 0) out.add(MdBlock.Heading(setext, parseInline(text), at))
+            else out.add(MdBlock.Paragraph(parseInline(text), at))
         }
         return out
     }
@@ -387,7 +467,7 @@ class MarkdownParser {
                 }
             }
         }
-        out.add(MdBlock.ListBlock(ordered, startNum, !(loose || sawBlankBetween), items))
+        out.add(MdBlock.ListBlock(ordered, startNum, !(loose || sawBlankBetween), items, if (base < 0) -1 else base + start))
         return i
     }
 
@@ -488,6 +568,19 @@ class MarkdownParser {
                         flush()
                         out.add(MdSpan.Image(Markdown.plainText(inline(r.text, depth + 1)), r.url, r.title))
                         i = r.end
+                    } else { buf.append(c); i++ }
+                }
+                c == '[' && i + 1 < n && s[i + 1] == '^' -> {
+                    /* A REFERENCE IS ITS NUMBER, NOT THE MARKER. An id with no definition is left exactly as written:
+                     * dropping it would lose text the author typed, and printing a number that points at nothing would
+                     * be a link to nowhere. */
+                    val close = s.indexOf(']', i + 2)
+                    val key = if (close > i + 2) s.substring(i + 2, close).lowercase() else null
+                    if (close > 0 && key != null && footnotes.containsKey(key)) {
+                        val num = footnoteNumbers.getOrPut(key) { footnoteNumbers.size + 1 }
+                        flush()
+                        out.add(MdSpan.Link(listOf(MdSpan.Text(num.toString())), "#fn-$num"))
+                        i = close + 1
                     } else { buf.append(c); i++ }
                 }
                 c == '[' -> {

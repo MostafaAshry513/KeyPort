@@ -4,6 +4,9 @@
 # red today is the reproduction of his report, not a harness fault. Frames are required evidence for each row.
 # Usage: gap_rows.sh app-debug.apk outdir
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
+. "$(dirname "$0")/lib/skipaf.inc.sh"   # skipaf(): the app's all-files prompt, dismissed and read back
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 . "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 . "$(dirname "$0")/lib/logcount.inc.sh"   # count_read(): the capture's status decides whether there was a read
 . "$(dirname "$0")/lib/count.inc.sh"   # dcnt(): occurrence count, or nothing when the file was not written
@@ -122,7 +125,6 @@ sys.exit(1)
 PYX
 }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
-skipaf() { texts af | grep -q 'Allow all files access?' && { tapt afn '^[Nn][Oo][Tt] [Nn][Oo][Ww]$'; sleep 2; }; return 0; }  # non-FS setups: dismiss the app's all-files prompt once, never tap its Allow
 palcmd()  { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
 imeup() { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
@@ -151,7 +153,7 @@ print('%.4f' % (d/max(n,1)))
 PYX
 }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 adb shell wm size 2400x1080 >/dev/null 2>&1; adb shell wm density 420 >/dev/null 2>&1; sleep 3
 geo start
@@ -247,7 +249,7 @@ fresh clear
 # its own tap. openfile.inc.sh takes the same count for the same reason (:69, :128).
 PO_RET0=$(adb logcat -d -s KeyPort 2>/dev/null | grep -c 'folder.picker return result=path:' || true)
 for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b "^$PROJ$"; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
+  dismiss_anr anrw 4; saf_open_folder "$PROJ" safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
   texts o$try >/dev/null 2>&1; grep -q 'fl\.py' "$OUT/o$try.xml" && break
 done
 # THE FILE IS FOUND BY SCROLLING (lib/tree_pick.inc.sh), NOT BY HOPING fl.py IS ABOVE THE FOLD: on 2026-12-25 the
@@ -485,7 +487,7 @@ wnodes() { texts $1 >/dev/null; dcnt "$OUT/$1.xml" 'text="Welcome"'; }
 fresh clear; sleep 2; WA0=$(wnodes wr-a0); ctrl w; sleep 2; relaunch; WA1=$(wnodes wr-a1); shot gap-welcome-relaunch-a
 if [ "${WA0:-0}" -lt 1 ]; then resn GAP-WELCOME-RELAUNCH-CLOSED "fresh install showed no Welcome tab (nodes $WA0, expect 1+): setup failed" 0 "wr-a0.xml"
 else res GAP-WELCOME-RELAUNCH-CLOSED "case 1: Welcome shown on first launch (nodes $WA0), closed with Ctrl+W WITHOUT 'Don't show this again', app force-stopped and relaunched with data kept: Welcome nodes $WA1, expect 1+ (nothing in this case persists anything: only 'Don't show this again' writes showWelcome=false, MainActivity.kt:1446, and while showWelcome is true the Welcome tab is the first tab of a start with nothing to restore, 4630-4634)" $([ "${WA1:-0}" -ge 1 ] && echo 1 || echo 0) "wr-a0.xml wr-a1.xml gap-welcome-relaunch-a.png"; fi
-fresh clear; sleep 2; tapt wr-b0 "Don't show this again"; sleep 1.5; relaunch; WB1=$(wnodes wr-b1)
+fresh clear; sleep 2; tapt_effect wr-b0 "Don't show this again"; sleep 1.5; relaunch; WB1=$(wnodes wr-b1)
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; WB2=$(wnodes wr-b2); shot gap-welcome-relaunch-b
 resg GAP-WELCOME-RELAUNCH-NEVER "case 2: 'Don't show this again' tapped on a fresh install, then two relaunches with data kept: Welcome nodes $WB1 and $WB2, expect 0 and 0, app alive" $([ "$WB1" = 0 ] && [ "$WB2" = 0 ] && alive && echo 1 || echo 0) "wr-b1.xml wr-b2.xml gap-welcome-relaunch-b.png"
 # THE COMMAND IS NAMED IN FULL, AND ITS EFFECT IS READ BACK BEFORE THE RELAUNCH. The query used to be 'Show Welcome',
@@ -561,7 +563,7 @@ fi
 # terminal panel until granted: "Folders look empty: the terminal needs All files access (permission)." with a tappable
 # "Allow all files access". Palette: "Settings: Grant all-files access (terminal reads /sdcard)".
 topact() { fgsnap focus | grep -m1 -E 'mResumedActivity|topResumedActivity' | tr -d '\r'; }
-pickfolder() { cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b "^$PROJ$"; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 3; tapt d '^ALLOW$|^Allow$'; sleep 4; }
+dismiss_anr anrw 4; saf_open_folder "$PROJ" safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE deny >/dev/null 2>&1
 fresh clear; sleep 2; pickfolder; texts fs-p0 >/dev/null
 FST=$(dcnt "$OUT/fs-p0.xml" 'Allow all files access?'); FSMS=$(dcnt "$OUT/fs-p0.xml" 'read and write files across shared storage' i); FSDC=$(dcnt "$OUT/fs-p0.xml" 'keeps working in the folder you picked' i); FSOLD=$(dcnt "$OUT/fs-p0.xml" 'terminal can read and run the files'); FSNN=$(dcnt "$OUT/fs-p0.xml" 'Not now' i); shot gap-fs-prompt
@@ -570,10 +572,10 @@ adb shell wm size 1080x2400 >/dev/null 2>&1; sleep 4; texts fs-pp >/dev/null; sh
 # bar and the keyboard's inset, so calling this "the window while shot" told a reader the screenshot was smaller than it
 # is. Both numbers are named now: the display override this row set, and the app's own root node as the dump reports it.
 resm GAP-FS-PROMPT-PORT "portrait view of the same prompt after rotating from landscape (display size at shot: $PPSZ, expect Override size: 1080x2400 - this is the display, not the content the shot shows: the app is edge-to-edge, so its window is the full display - the app's own root node reads ${PPWIN:-none} in fs-pp.xml - and the status bar, nav bar and keyboard take their space out of the content inside it; message nodes $PPM, Not now nodes $PPN, Allow nodes $PPA, each expect 1): judge gap-fs-prompt-port.png for title, whole message and both buttons with no clipping or scroll; the dialog is then rotated back to landscape for the Allow tap" 1 "fs-pp.xml gap-fs-prompt-port.png"
-tapt fs-p1 '^[Aa][Ll][Ll][Oo][Ww]$' >/dev/null 2>&1; sleep 3; FSTOP=$(topact); FSSET=$(echo "$FSTOP" | grep -ci 'com\.android\.settings/'); adb shell input keyevent 4; sleep 2; FSBACK=$(topact | grep -c "$PKG")
+tapt_effect fs-p1 '^[Aa][Ll][Ll][Oo][Ww]$' >/dev/null 2>&1; sleep 3; FSTOP=$(topact); FSSET=$(echo "$FSTOP" | grep -ci 'com\.android\.settings/'); adb shell input keyevent 4; sleep 2; FSBACK=$(topact | grep -c "$PKG")
 resg GAP-FS-PROMPT "no grant, folder picked: the dialog 'Allow all files access?' shows (title nodes $FST, expect 1; message says it covers 'read and write files across shared storage': $FSMS, expect 1; decline sentence 'keeps working in the folder you picked': $FSDC, expect 1; old text 'terminal can read and run the files': $FSOLD, expect 0; 'Not now' button: $FSNN, expect 1); tapping Allow opens the system screen (resumed activity matches settings: $FSSET, expect 1; was: $FSTOP); Back returns to KeyPort ($FSBACK, expect 1). Judge gap-fs-prompt.png for layout in landscape" $([ "$FST" = 1 ] && [ "$FSMS" = 1 ] && [ "$FSDC" = 1 ] && [ "$FSOLD" = 0 ] && [ "$FSNN" = 1 ] && [ "$FSSET" = 1 ] && [ "$FSBACK" = 1 ] && echo 1 || echo 0) "fs-p0.xml gap-fs-prompt.png"
 # PROMPT-ONCE: dismiss with Not now, pick the same folder again: no second dialog (pref allfiles_asked).
-fresh clear; sleep 2; pickfolder; tapt fs-o0 '^[Nn][Oo][Tt] [Nn][Oo][Ww]$' >/dev/null 2>&1; sleep 2; FSO0=$(texts fs-o0b | grep -c 'Allow all files access?')
+fresh clear; sleep 2; pickfolder; tapt_effect fs-o0 '^[Nn][Oo][Tt] [Nn][Oo][Ww]$' >/dev/null 2>&1; sleep 2; FSO0=$(texts fs-o0b | grep -c 'Allow all files access?')
 pickfolder; texts fs-o1 >/dev/null; FSO1=$(dcnt "$OUT/fs-o1.xml" 'Allow all files access?')
 resg GAP-FS-PROMPT-ONCE "first pick showed no leftover dialog after Not now ($FSO0, expect 0); picking the folder again shows no second dialog (title nodes $FSO1, expect 0, the app asks once)" $([ "$FSO0" = 0 ] && [ "$FSO1" = 0 ] && echo 1 || echo 0) "fs-o0.xml fs-o1.xml"
 # 4 DENIED: Not now was chosen above, so there is no grant. The terminal opens and the banner explains the empty folder.
@@ -589,7 +591,7 @@ ensure_panel gap-fs-denied 4 || {
 }
 texts fs-d0 >/dev/null
 FSALIVE=$(alive && echo 1 || echo 0); FSTERM=$(dcnt "$OUT/fs-d0.xml" 'Terminal [0-9]/[0-9]'); FSBAN=$(dcnt "$OUT/fs-d0.xml" 'read and write shared storage'); FSBOLD=$(dcnt "$OUT/fs-d0.xml" 'the terminal needs All files access (permission)'); FSLNK=$(dcnt "$OUT/fs-d0.xml" 'text="Allow all files access"'); shot gap-fs-denied
-tapt fs-d1 '^Allow all files access$' >/dev/null 2>&1; sleep 3; FSDS=$(topact | grep -ci settings); adb shell input keyevent 4; sleep 2
+tapt_effect fs-d1 '^Allow all files access$' >/dev/null 2>&1; sleep 3; FSDS=$(topact | grep -ci settings); adb shell input keyevent 4; sleep 2
 # A FAILED READ IS NOT A MEASUREMENT: the counts this row compares are empty, not zero, when their dump did not land.
 if [ -z "FSTERM" ]; then
   resn GAP-FS-DENIED "without the all-files grant the terminal opens, the banner shows and the app stays alive" 0 "not measured: fs-d0.xml was not written by the dump this row reads, so the header, banner and link counts are empty and the screen was never read"
@@ -695,7 +697,7 @@ DRW_NOTE="the explorer drawer was never proven open in portrait: Ctrl+B is View:
 PO_TOP=$([ "$PO_PRE" = 1 ] && [ "$KT" -ge "$HB" ] && [ "$KT" -ge "$BB" ] && echo 1 || echo 0)
 PO_VIS=$([ "$PO_PRE" = 1 ] && [ "$BL" -ge 0 ] && [ "$BR" -le "$SW" ] && [ "$HL" -ge 0 ] && [ "$HR" -le "$SW" ] && echo 1 || echo 0)
 PO_LNK=$([ "$PO_PRE" = 1 ] && [ "$LB" -le "$KT" ] && [ "$LL" -ge 0 ] && [ "$LR" -le "$SW" ] && echo 1 || echo 0)
-tapt po-l '^Allow all files access$' >/dev/null 2>&1; sleep 3; PO_SET=$(topact | grep -ci settings); adb shell input keyevent 4; sleep 3
+tapt_effect po-l '^Allow all files access$' >/dev/null 2>&1; sleep 3; PO_SET=$(topact | grep -ci settings); adb shell input keyevent 4; sleep 3
 read LBC LBL LBT LBR LBB <<<"$(bx "$OUT/fs-d0.xml" '^Folders look empty: allow All files access to read and write shared storage\.$')"
 # THE STATE IS PROVEN BEFORE THE VERDICT, AND THE TWO OUTCOMES ARE TOLD APART. On 82c9ccfe the gate came out 0 because the
 # dump held no banner node at all, and PO_WRAP carried that 0 into the verdict column: the row wrote a FAIL whose prose
@@ -741,15 +743,15 @@ fi
 # guard 2: landscape, panel and terminal side by side
 adb shell wm size 2400x1080 >/dev/null 2>&1; sleep 4
 texts gl-0 >/dev/null; read LH_C x <<<"$(bx "$OUT/gl-0.xml" "$HDRP")"; [ "$LH_C" = 1 ] || { sleep 4; texts gl-0 >/dev/null; }
-read LK_C x <<<"$(bx "$OUT/gl-0.xml" "^$PROJ")"; [ "$LK_C" = 1 ] || { tapt gl-f '^Files$' >/dev/null 2>&1; sleep 3; texts gl-0 >/dev/null; }
+read LK_C x <<<"$(bx "$OUT/gl-0.xml" "^$PROJ")"; [ "$LK_C" = 1 ] || { tapt_effect gl-f '^Files$' >/dev/null 2>&1; sleep 3; texts gl-0 >/dev/null; }
 read LK_C LK_L LK_T LK_R LK_B <<<"$(bx "$OUT/gl-0.xml" "^$PROJ")"; read LH_C LH_L LH_T LH_R LH_B <<<"$(bx "$OUT/gl-0.xml" "$HDRP")"
 LOK=$([ "$LK_C" = 1 ] && [ "$LH_C" = 1 ] && [ "$LK_R" -le "$LH_L" ] && echo 1 || echo 0)
 resg GAP-FS-LAND-PANES "landscape 2400x1080, explorer and terminal side by side (not a drawer): root row $PROJ bounds [$LK_L,$LK_T][$LK_R,$LK_B], terminal header bounds [$LH_L,$LH_T][$LH_R,$LH_B]; root row $PROJ right <= header left ($LOK, expect 1). QA compares these eight numbers with the ship run, they must match to 0 px" "$LOK" "NO-CONTROL: green on the ship as well; gl-0.xml"
 # drawer behaviour, portrait again: fl.py inside the drawer opens the file and closes the drawer; Files reopens; a tap outside closes
 adb shell wm size 1080x2400 >/dev/null 2>&1; sleep 4
-texts po-r2 >/dev/null; read KC3 x <<<"$(bx "$OUT/po-r2.xml" "^$PROJ")"; [ "$KC3" = 1 ] || { tapt po-f '^Files$' >/dev/null 2>&1; sleep 2; }
+texts po-r2 >/dev/null; read KC3 x <<<"$(bx "$OUT/po-r2.xml" "^$PROJ")"; [ "$KC3" = 1 ] || { tapt_effect po-f '^Files$' >/dev/null 2>&1; sleep 2; }
 TPFL=""; tree_pick fl.py 8 || TPFL="$TREE_WHY"; sleep 3; texts po-o >/dev/null; PO_OPEN=$(dcnt "$OUT/po-o.xml" 'text="fl.py"'); read PKC x <<<"$(bx "$OUT/po-o.xml" "^$PROJ")"
-tapt po-f2 '^Files$' >/dev/null 2>&1; sleep 2; texts po-d >/dev/null; read DK x <<<"$(bx "$OUT/po-d.xml" "^$PROJ")"
+tapt_effect po-f2 '^Files$' >/dev/null 2>&1; sleep 2; texts po-d >/dev/null; read DK x <<<"$(bx "$OUT/po-d.xml" "^$PROJ")"
 adb shell input tap $((SW-30)) $((SH-300)); sleep 2; texts po-c >/dev/null; read CK x <<<"$(bx "$OUT/po-c.xml" "^$PROJ")"
 PO_DRW=$([ -n "$PO_OPEN" ] && [ "$PO_OPEN" -ge 1 ] && [ "$DK" = 1 ] && [ "$CK" = 0 ] && echo 1 || echo 0)
 PO_ALL=$([ "$PO_TOP" = 1 ] && [ "$PO_VIS" = 1 ] && [ "$PO_LNK" = 1 ] && [ "$PO_SET" = 1 ] && [ "$PO_DRW" = 1 ] && echo 1 || echo 0)
@@ -769,7 +771,7 @@ fi
 # font scale 1.3 in portrait: the same chrome must stay whole with the drawer open
 adb shell settings put system font_scale 1.3; fresh; sleep 5
 texts f3-0 >/dev/null; read F3P x <<<"$(bx "$OUT/f3-0.xml" "$HDRP")"; [ "$F3P" = 1 ] || { ctrl j; sleep 4; }
-tapt f3-f '^Files$' >/dev/null 2>&1; sleep 3; texts fs-f13 >/dev/null; shot gap-fs-denied-port-f13
+tapt_effect f3-f '^Files$' >/dev/null 2>&1; sleep 3; texts fs-f13 >/dev/null; shot gap-fs-denied-port-f13
 read F3H1 F3HL F3HT F3HR F3HB <<<"$(bx "$OUT/fs-f13.xml" "$HDRP")"
 read F3B1 F3BL F3BT F3BR F3BB <<<"$(bx "$OUT/fs-f13.xml" '^Folders look empty: allow All files access to read and write shared storage\.$')"
 read F3L1 F3LL F3LT F3LR F3LB <<<"$(bx "$OUT/fs-f13.xml" '^Allow all files access$')"

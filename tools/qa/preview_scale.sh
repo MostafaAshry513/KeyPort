@@ -32,6 +32,7 @@ SIDES=${SIDES:-after}; SPECS=${SPECS:-small:1}; POLLS=${POLLS:-240}   # probe de
 . "$(dirname "$0")/lib_cell.sh"
 mkdir -p "$OUT"; : > "$OUT/results.md"; : > "$OUT/samples.tsv"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/download_fixture.inc.sh"   # fixture_push(): the /sdcard/Download fixture this script plants is removed on every exit path
 anr_suppress "$OUT" setup || true
 printf '| Step | What it shows | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 CTRL=113; SHIFT=59
@@ -39,7 +40,7 @@ declare -A K=([v]=50 [esc]=111 [end]=123)
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; }
 key()   { adb shell input keyevent "${K[$1]}"; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 pane()  { texts "$1" | grep -qx "$2"; }
 alive() { adb shell pidof $PKG >/dev/null; }
@@ -75,7 +76,7 @@ adb wait-for-device
 adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
 ms()  { python3 -c "print(int(round(($2-$1)*1000)))"; }
 tap_text() {
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump_to "$1" || return 1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
@@ -108,7 +109,7 @@ open('/tmp/scale_large.md','w').write(doc('Scale Large Title', 4500000, 'SCALE-L
 PYX
 SMALL_B=$(stat -c%s /tmp/scale_small.md); LARGE_B=$(stat -c%s /tmp/scale_large.md)
 row DOC "the two fixtures as generated: $SMALL_B bytes and $LARGE_B bytes" INFO "/tmp/scale_small.md /tmp/scale_large.md"
-for f in scale_small.md scale_large.md; do adb push /tmp/$f /sdcard/Download/$f >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/$f >/dev/null 2>&1; done
+for f in scale_small.md scale_large.md; do fixture_push /tmp/$f $f; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/$f >/dev/null 2>&1; done
 sleep 3
 
 # One open: press Ctrl+Shift+V, poll until the rendered title is on screen, then END until the end marker is.

@@ -70,6 +70,24 @@ popup_items_probe() { # logfile fromline
 #   carrying the adapter's own fields decides, and its own words go into the row's evidence.
 #   Sets PI_STATE (that line's showing=/sel= pair, or "no line carrying sel=" when the window has none).
 #   Returns 0 only when it says showing=true and sel>=0.
+# THE COUNT AND THE BOOLEAN COME FROM ONE READER. Two rows publish "how many popup-pos lines carried items>=1" in their
+# cell, and they wrote the grep themselves: the same expression as this file's, so the first time this file's predicate
+# changes, those cells keep printing a number computed by a rule nothing maintains - wrong, and silently so. The count
+# still travels; it just travels from the reader that answers the question.
+#
+# A FILE THAT COULD NOT BE READ IS NOT A COUNT OF ZERO. grep -c exits 1 when the pattern is simply absent, which is a
+# reading, and 2 when the file could not be opened, which is not one. This returns 2 for the second and prints nothing,
+# so a caller that wants to abstain can; a caller that prints the number never prints a zero it did not measure.
+popup_items_lines() { # <logfile> -> count of popup-pos lines carrying items>=1 on stdout; 2 when the file was not read
+  [ -r "$1" ] || return 2
+  local n rc
+  n=$(grep -c 'popup-pos .*items=[1-9]' "$1" 2>/dev/null); rc=$?
+  case $rc in
+    0|1) printf '%s' "${n:-0}"; return 0 ;;
+    *) return 2 ;;
+  esac
+}
+
 popup_commit_state() { # logfile fromline
   local f=$1 from=$2 win
   win=$(tail -n +$((from + 1)) "$f" 2>/dev/null)

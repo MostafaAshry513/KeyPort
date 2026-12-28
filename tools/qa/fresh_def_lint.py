@@ -64,6 +64,25 @@ QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
 HELPER = re.compile(r'\b([a-z_][a-z0-9_]*)\(\)')
 NAMEDEF = re.compile(r'^\s*([a-z_][a-z0-9_]*)\s*\(\)\s*\{')
 
+# THE NARROWING IS A SWITCH SO THE SELF-TEST CAN TURN IT OFF. A case that only passes with the rule in place proves
+# nothing about the rule; the control below flips this and requires the same fixture to red again.
+NARROW_CLAIMS = True
+
+
+def claim_names(clause):
+    """The names in a clause that is a CLAIM, or [] when the clause is prose.
+
+    A claim is names and commas: "row_flatten(), res(), resm()". A sentence is not a claim even when it has name()s in it -
+    "row_cells.inc.sh's tapt_effect() calls dump_to(), and its text_attrs.inc.sh calls res()" says what the lib calls, not
+    what the include provides - and reading it as a claim reds a file that describes itself correctly, which is the failure
+    this file's docstring names: a check that reds on an explanation teaches people to delete the explanation.
+    """
+    found = HELPER.findall(clause)
+    if not found or not NARROW_CLAIMS:
+        return found
+    rest = re.sub(r'[\s,]', '', HELPER.sub('', clause))
+    return found if rest == '' else []
+
 
 def read(p):
     try:
@@ -254,12 +273,19 @@ def scan(root):
                 def first_clause(t):
                     return re.split(r'[:;]', t, 1)[0]
 
+                # A CLAIM IS NAMES AND COMMAS, AND NOTHING ELSE. "row_flatten(), res(), resm()" is a claim about what
+                # the include provides. "screen.inc.sh's tapt_effect() calls dump_to()" is a sentence about what the lib
+                # calls, and reading it as a claim reds a file that describes itself correctly - the failure this file's
+                # docstring names: a check that reds on an explanation teaches people to delete the explanation. So the
+                # clause counts only when removing every name() leaves nothing but commas and spaces; a clause carrying a
+                # verb, a connective or a possessive is prose, and this rule stays quiet about prose rather than guessing.
                 def names(t):
-                    return HELPER.findall(first_clause(t.split('#', 1)[1])) if '#' in t else []
+                    if '#' not in t:
+                        return []
+                    return claim_names(first_clause(t.split('#', 1)[1]))
                 claimed = names(tail)
                 if not claimed and n < len(lines) and lines[n].lstrip().startswith('#'):
-                    nxt = lines[n]
-                    claimed = HELPER.findall(first_clause(nxt.split('#', 1)[1] if '#' in nxt else nxt))
+                    claimed = names(lines[n])
                 for name in claimed:
                     if name in d and d[name] > n:
                         bad.append('%s:%d: the comment says %s comes from %s, but the file defines %s() itself at %d, '
@@ -371,7 +397,34 @@ def self_test():
         'res() { :; }\n')
     bad, _ = scan(d)
     cases.append(('CONTROL: the same claim with no disclaimer clause still reds',
-                  any('describes a file that does not exist' in b for b in bad)))
+                  'describes a file that does not exist' in '\n'.join(bad)))
+    # 6d. A SENTENCE IS NOT A CLAIM. The line after the include names two members, but as prose about what the lib calls,
+    #     not as a list of what the include provides - and the file then defines both. Reading that as a claim reds a file
+    #     that is correct, which is how people learn to delete the explanation instead of the defect.
+    open(os.path.join(d, 'tools/qa/m_rows.sh'), 'w').write(
+        '. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"\n'
+        "# WHAT THE SOURCED LIB CALLS, DEFINED HERE IN ONE LINE EACH. row_cells.inc.sh's tapt_effect() calls dump_to(),"
+        ' and its text_attrs.inc.sh calls res() and resm()\n'
+        'dump_to() { :; }\n')
+    bad, _ = scan(d)
+    cases.append(('a prose sentence naming members is not read as a claim',
+                  not any('describes a file that does not exist' in b for b in bad)))
+    # 6e. CONTROL: with the narrowing off, the same fixture reds. Without this the case above is a sentence about a rule
+    #     nobody has seen it apply.
+    globals()['NARROW_CLAIMS'] = False
+    bad, _ = scan(d)
+    # JOINED, LIKE THE CASE ABOVE IT. `any(... in b for b in bad)` is a form whose inversion the case cannot see, so the
+    # harness counted it as a flip that changed nothing; reading the joined text makes the membership the value.
+    cases.append(('CONTROL: without the narrowing the same sentence reds',
+                  'describes a file that does not exist' in '\n'.join(bad)))
+    globals()['NARROW_CLAIMS'] = True
+    # 6f. AND A CLAIM IS STILL A CLAIM: a comma-separated list whose names the file defines reds with the narrowing on.
+    open(os.path.join(d, 'tools/qa/m_rows.sh'), 'w').write(
+        '. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), resm()\n'
+        'resm() { :; }\n')
+    bad, _ = scan(d)
+    cases.append(('a names-only list the file defines still reds with the narrowing on',
+                  'describes a file that does not exist' in '\n'.join(bad)))
     # 7. a stub is not a cold start: a fixture's `fresh() { :; }` runs nothing, so it cannot return a wrong 0.
     d = fixture({'lib/ready.inc.sh': lib, 'stub_rows.sh': 'fresh()       { :; }\n'})
     bad, stale = scan(d)

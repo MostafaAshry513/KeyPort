@@ -29,6 +29,20 @@ class SnippetPackSelectionTest {
         }
     }
 
+    @Test fun theCssPreprocessorsTakeTheCssPack() {
+        // They are CSS with nesting on top, and every row in the css pack is valid in both. Before this line a .scss file
+        // answered "scss" to languageForFile and forLanguage answered an empty list - coloured, and with no snippets.
+        for (n in listOf("theme.scss", "theme.less", "theme.css")) {
+            assertEquals("wrong language for $n", "css", Snippets.languageForFile(n))
+            assertTrue("no pack for $n", Snippets.forLanguage(Snippets.languageForFile(n)).isNotEmpty())
+        }
+        // ASKED WITH A PREFIX THE PACK ITSELF CARRIES, so the case cannot pass by matching nothing and cannot fail
+        // because a row was renamed: what it proves is that a .scss file reaches the same pack a .css file does.
+        val pack = Snippets.forLanguage(Snippets.languageForFile("theme.scss"))
+        val plan = SnippetEngine.publishPlan(pack.first().prefix, Snippets.languageForFile("theme.scss"), emptyList())
+        assertEquals("the first css row is the one a .scss file finds", listOf(pack.first().prefix), plan.rows.map { it.label })
+    }
+
     @Test fun theTypedPrefixFunFindsTheKotlinSnippet() {
         val plan = SnippetEngine.publishPlan("fun", Snippets.languageForFile("probe.kt"), emptyList())
         assertEquals(listOf("fun"), plan.rows.map { it.label })

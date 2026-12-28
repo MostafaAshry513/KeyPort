@@ -5,6 +5,8 @@
 # and adb cannot inject non-ASCII, so no device row may claim the soft keyboard produced the text.
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/skipaf.inc.sh"   # skipaf(): the app's all-files prompt, dismissed and read back
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
@@ -44,7 +46,7 @@ key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
 line()  { txt "$1"; key enter; }                                  # type and submit
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl+Shift+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
 # v5: on phone widths a file opened from the tree closes the floating tree by itself, so Ctrl+B is a plain
@@ -89,7 +91,11 @@ PYR
 imeup()  { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
 curgeom() { adb shell wm size | tr -d '\r' | grep -o '[0-9]\+x[0-9]\+' | tail -1; }
 # the dump is one long line, so -m1 would stop only after the whole line: take the first match explicitly.
-rootb()  { adb shell uiautomator dump /sdcard/rb.xml >/dev/null 2>&1; adb exec-out cat /sdcard/rb.xml 2>/dev/null | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1; }
+# THE READ IS THE LIBRARY'S. dump_to deletes the device file before the dump, so a failed dump cannot hand this function
+# the previous screen's root bounds - which landof() below would then compare against the display size and use to decide
+# the device is in landscape. A refusal prints nothing, and landof's own `[ -n "$rb" ]` already reads that as "no root
+# bounds" rather than as a geometry, so no caller changes what it does.
+rootb()  { dump_to rb || return 1; grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$OUT/rb.xml" 2>/dev/null | head -1; }
 landof() {
   local g w h rb rw rh wmland=0 rootland=none land=0
   g=$(curgeom); w=${g%x*}; h=${g#*x}
@@ -113,7 +119,7 @@ sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump_to "$1" || return 1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
@@ -126,11 +132,10 @@ PYX
 }
 # v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
-skipaf() { texts af | grep -q 'Allow all files access?' && { tapt afn '^[Nn][Oo][Tt] [Nn][Oo][Ww]$'; sleep 2; }; return 0; }  # dismiss the app's all-files prompt once, never tap its Allow
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; dismiss_anr anr0; adb shell input keyevent 3; sleep 2
 
 # helpers
 goto()    { ctrl g; txt "$1"; key enter; sleep 1; }
@@ -147,7 +152,7 @@ adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/sp.py /sdcard/Documen
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sp.py >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear; fresh
 for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
+  dismiss_anr anrw 4; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"; skipaf
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
 # THE OPEN'S OWN FAILURE, IN THE OPEN'S OWN WORDS. Three attempts that leave the app's tree without the project folder
@@ -470,14 +475,37 @@ resm AR-SOFTKEY-HAND "THE SOFT-KEYBOARD PATH, HIS HAND TEST: Arabic typed on his
 # The bar is drawn on the canvas, so the row reads the app's own statement of the decision: KpEditor logs
 # `rtl-cont side=rtl|ltr line=N len=M` when the side changes. A selection that passes THROUGH an Arabic line draws the bar
 # on that line, and the same shape through English lines draws it on theirs - the two readings together are the claim.
+#
+# THE LOG FIRES ON A CHANGE AND NOT ON A STATE, AND THE STATE OUTLIVES THE TAB. KpEditor.kt:1206 writes the line only when
+# the side differs from lastContSide, and lastContSide is a field on the editor, not on the document - so the rows above this
+# one, which draw bars on RTL lines, can leave it at rtl, and an Arabic selection made here then changes nothing and logs
+# nothing. On 948d3cd9 this row's cell carried two empty strings, which is what both "the selection never formed" and "the
+# side never changed" look like. So the row now PRIMES the other side first: an English selection in a scratch tab, which
+# logs ltr from whatever the field held, and the Arabic half is then a change back. It also reads the editor's own key line
+# to say whether the chords reached it at all, and it reports which of the three states it found instead of one blank.
 rcmark() { RCMK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0); }
 rctail() { tail -n +$((RCMK + 1)) "$OUT/logcat-full.txt" 2>/dev/null; }
+# THE EDITOR'S OWN STATEMENT THAT THE CHORD ARRIVED: KpEditor.kt:990 logs one of these per key it receives, with its focus
+# and the line its primary caret was on. A chord that never reached the editor cannot have made a selection, and that is a
+# fact about the harness rather than about the product.
+rclastkey() { rctail | grep -o 'ed-key code=[0-9]* hasFocus=[a-z]* line=[0-9]*' | tail -1; }
+rcmark
+# prime the English side in a scratch tab, then close it: whatever lastContSide held, it holds ltr afterwards
+# a new tab, NOT a cold start: fresh() would restart the app and take the fixture tab with it, and this row's Arabic half
+# needs the tab the rows above opened. The scratch tab is closed again so the row leaves the screen as it found it.
+ctrl n; sleep 1; adb shell input tap 400 600; sleep 2
+line "alpha"; line "beta"; line "gamma"
+adb shell input keycombination $CTRL $(keycode_of home); sleep 1
+calt down; sleep 1; calt down; sleep 1; sleep 1
+PRIMED=$(rctail | grep -o 'rtl-cont side=ltr' | tail -1)
+ctrl w; sleep 2
 rcmark
 goto "$ARLN"; sleep 1; key end; key enter; sleep 1      # a line after the Arabic line, so the Arabic line is a middle line
 goto $((ARLN - 1)); sleep 1                              # the long English line above it
 calt down; sleep 1; calt down; sleep 1                   # three carets: English, Arabic, the new line
 sleep 2
-RTL=$(rctail | grep -o 'rtl-cont side=rtl' | tail -1)
+RTL=$(rctail | grep -o "rtl-cont side=rtl line=$ARLN[^ ]*" | tail -1)
+ARKEY=$(rclastkey)
 # and the same shape on English lines: three carets in a fresh tab, the bar on the middle line
 fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2
 line "alpha"; line "beta"; line "gamma"
@@ -485,8 +513,18 @@ adb shell input keycombination $CTRL $(keycode_of home); sleep 1
 calt down; sleep 1; calt down; sleep 1
 sleep 2
 LTR=$(rctail | grep -o 'rtl-cont side=ltr' | tail -1)
-res MULTI-RTL-CONTINUATION "the continuation bar sits on the side the line ends on: a selection through the Arabic line logs '$RTL' and the same shape through English lines logs '$LTR'" \
-  $([ -n "$RTL" ] && [ -n "$LTR" ] && echo 1 || echo 0) "logcat-full.txt rtl-cont lines; fixture sp.py line $ARLN"
+ENKEY=$(rclastkey)
+# HOW MANY SIDE LINES THE WHOLE RUN HAS, so "this window saw none" and "the app never wrote one" stop reading the same.
+ALLRC=$(grep -c 'rtl-cont side=' "$OUT/logcat-full.txt" 2>/dev/null); ALLRC=${ALLRC:-0}
+if [ -n "$RTL" ] && [ -n "$LTR" ]; then
+  res MULTI-RTL-CONTINUATION "the continuation bar sits on the side the line ends on: a selection through the Arabic line logs '$RTL' and the same shape through English lines logs '$LTR'" 1 "logcat-full.txt rtl-cont lines; fixture sp.py line $ARLN; primed with '$PRIMED'; editor key lines: arabic '$ARKEY', english '$ENKEY'"
+elif [ "$ALLRC" -eq 0 ]; then
+  resn MULTI-RTL-CONTINUATION "the continuation bar sits on the side the line ends on" "NOTHING TO READ: no rtl-cont line anywhere in this run's log ($ALLRC), so the app never wrote a side decision. That is either a selection that never formed or a bar that was never drawn, and the two are told apart by the editor's own key line: arabic '$ARKEY', english '$ENKEY' - hasFocus=false means the chord never reached the editor and this row measured the harness"
+elif [ -z "$RTL" ] || [ -z "$LTR" ]; then
+  resn MULTI-RTL-CONTINUATION "the continuation bar sits on the side the line ends on" "READ NOTHING IN THIS WINDOW: the run has $ALLRC rtl-cont line(s) in all, but this row's own tail carried rtl='$RTL' ltr='$LTR'. A line written before the mark is a window this row cannot see into, not a side the app got wrong; the primed read was '$PRIMED' and the editor key lines were arabic '$ARKEY', english '$ENKEY'"
+else
+  res MULTI-RTL-CONTINUATION "the continuation bar sits on the side the line ends on: a selection through the Arabic line logs '$RTL' and the same shape through English lines logs '$LTR'" 0 "a side line was written for each half and one of them names the wrong side; logcat-full.txt rtl-cont lines, arabic '$RTL', english '$LTR', primed '$PRIMED'"
+fi
 
 # ===== MULTI-BACKSPACE-CLUSTER: two carets remove the same grapheme cluster as one (2026-12-26 feature) =====
 # The fixture is two lines of base letter + combining fatha (U+0628 U+064E), pushed as bytes because adb cannot type a

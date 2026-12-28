@@ -13,3 +13,11 @@ backtick     # the same key as grave, which call sites pass; the alias is kept f
 plus         # call sites pass the literal '+' and keycode_of answers it as its own arm; the word form is unused
 q            # not pressed by any row today
 u            # not pressed by any row today
+\            # the app's own chord string for KEYCODE_BACKSLASH is one backslash; the row reads it from the generated table, so no call site spells it as a word
+]            # the app's own chord string for KEYCODE_RIGHT_BRACKET is one bracket; the row reads it from the generated table, so no call site spells it as a word
+dpad_left    # the Android name for the key `left` already answers. Kept rather than deleted because the four dpad names
+             # are what a person writes, and dpad_right stopped a device leg three rows into landing_rows.sh with "has no
+             # keycode for 'dpad_right'" while `right` sat in the same map. The day a row spells the left arrow as dpad_left
+             # it must not stop for a reason that is only a spelling.
+dpad_up      # the same for `up`: the pair is kept whole so the map answers all four arrows under both names, and no row
+             # presses this one today.

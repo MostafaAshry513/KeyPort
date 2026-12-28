@@ -857,14 +857,14 @@ edit_reached() { # $1 = dump name, $2 = the typed word, $3 = the caret column it
 # side of this change is compared against a stated number and not an implied one.
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
 
 # F01/F21: clean start, editor status bar visible, KeyPort tag appears
 # v4.6 warm-up: first emulator boot often shows a launcher ANR over the app
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 '^Wait$|^OK$' || break; done; adb shell input keyevent 3; sleep 2
 fresh clear; FRESH_RC=$?; shot 01-launch
 S=$(status s01); ok=0; [ -n "$S" ] && ok=1
 if [ "${FRESH_RC:-0}" != 0 ]; then

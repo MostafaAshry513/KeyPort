@@ -6,6 +6,7 @@
 # (line endings, encoding, trailing bytes), or a replace that matches nothing and writes the file anyway. Both are
 # judged here by reading the file off the device and comparing it with the exact bytes it should hold.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
 . "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
@@ -35,11 +36,12 @@ alt(){ local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycombina
 key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyevent "$k"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }   # what lib/ready.inc.sh's fresh() waits on
 tap_text() {
-  $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  # THE TAP READS THE SCREEN THROUGH THE HELPER, OR IT TAPS A NODE FROM A SCREEN THAT IS NO LONGER THERE.
+  dump_to "$1" || return 2
   text_attrs_center "$OUT/$1.xml" "$2"; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
 alive() { $ADB shell pidof $PKG >/dev/null; }
@@ -94,21 +96,22 @@ printf 'QQQ = 1\nb = 2\n' > "$OUT/again1-expect.py"
 printf 'u = AAA\nv = 2\n' > "$OUT/undo1-expect1.py"
 printf 'u = BBB\nv = 2\n' > "$OUT/undo1-expect2.py"
 
-$ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 $ADB shell settings put global window_animation_scale 0; $ADB shell settings put global transition_animation_scale 0; $ADB shell settings put global animator_duration_scale 0
 # THE COLD START IS THE LIBRARY'S, AND ITS FAILURE IS THIS SCRIPT'S TO REPORT. fresh() returns 1 when the editor never
 # arrived and leaves FRESH_FAILED in the dump's own words; a run that went on to the picker anyway would report the
 # picker's absence as the product's answer, which is the shape every NO-SIGNAL here is meant to avoid.
 COLD=0
 fresh || COLD=1
-for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
+dismiss_anr anr0
 
 # ---- the folder, through the picker, exactly as the other local rows do it ----
 OPENED=0
 [ "$COLD" = 0 ] && for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 3; done
-  tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
-  tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 4
+  # THE GRANT IS THE LIBRARY'S, NOT FOUR PRESSES: saf_open_folder clears the picker's remembered state,
+  # proves the picker is on screen, taps the two rows through the bar guard, taps ALLOW only when the dialog is
+  # there, and returns 0 only when the app logged a path ending in /kpproj.
+  dismiss_anr anrw 3; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
   texts openchk >/dev/null 2>&1
   grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && { OPENED=1; break; }
 done
@@ -217,7 +220,12 @@ else
 # that was open, or this row says nothing".
 if [ -n "$OPEN_CRLF" ]; then
   resn R09-BYTES-CRLF "a replace on a CRLF file changes the token and nothing else" "not measured: the CRLF file this row replaces in (crlf.py) was never opened, so the bytes this row would read belong to whatever was in front ($OPEN_CRLF)"
+# AN ABSTENTION IS NOT FOLLOWED BY A VERDICT UNDER THE SAME ID. Both lines used to sit inside this branch, so a run
+# where the file never opened wrote NO-SIGNAL and then PASS for R09-BYTES-CRLF - two rows, one id, and a reader counting
+# PASS and FAIL got one more row than the script declares. Measured on the device as dup=1 in reg-replace_bytes_rows.
+else
   res R09-BYTES-CRLF "a replace on a CRLF file changes the token and nothing else: the file on disk is byte-for-byte the original with hello->HOLA applied (opened as the fixture: $B expect 1; bytes match the expected file: $EX expect 1; lines $NL, of them CRLF $CR expect equal, so no line ending was rewritten)" $([ "$B" = 1 ] && [ "$EX" = 1 ] && [ "$NL" = "$CR" ] && echo 1 || echo 0) "cmp of the pulled file against the original and against the expected transform; r09-crlf-open.png r09-crlf-find.png r09-crlf-plan.png r09-crlf-applied.png"
+
 fi
 fi
 
@@ -235,7 +243,10 @@ S1=$(sha256sum "$OUT/nm-after.py" | cut -d' ' -f1)
 # that was open, or this row says nothing".
 if [ -n "$OPEN_NM" ]; then
   resn R09-NOMATCH "a replace whose search text appears nowhere writes nothing at all" "not measured: the file this row replaces in (nomatch.py) was never opened, so the bytes this row would read belong to whatever was in front ($OPEN_NM)"
+  # same shape, same defect, same fix: the abstention and the verdict are two branches, not two statements.
+else
   res R09-NOMATCH "a replace whose search text appears nowhere writes nothing at all: the file's sha256 is unchanged after APPLY (before $S0, after $S1)" $([ -n "$S0" ] && [ "$S0" = "$S1" ] && echo 1 || echo 0) "sha256 of the pulled file before and after; r09-nm-open.png r09-nm-plan.png r09-nm-applied.png"
+
 fi
 
 # ===== R09-MULTI =====
@@ -273,6 +284,9 @@ CS=$(cmp -s "$OUT/case2-expect.py" "$OUT/c2-after.py" && echo 1 || echo 0)
 # that was open, or this row says nothing".
 if [ -n "$OPEN_C1" ]; then
   resn R09-CASE "the case toggle decides which casings a replace touches" "not measured: the case fixtures this row replaces in (case1.py case2.py) were not both opened, so the bytes this row would read belong to whatever was in front ($OPEN_C1)"
+  # AN ABSTENTION IS NOT FOLLOWED BY A VERDICT UNDER THE SAME ID: two branches, not two
+  # statements. Same defect as BYTES-CRLF and NOMATCH above, same fix.
+  else
   res R09-CASE "the case toggle decides which casings a replace touches: [aa] default changed all three casings $CI (expect 1), [Aa] after Alt+C changed only the exact one $CS (expect 1 - the two sides cannot both pass on one output)" $([ "$CI" = 1 ] && [ "$CS" = 1 ] && echo 1 || echo 0) "cmp of each pulled file against its expected transform, with r09-case2-flags.png showing the [Aa] label before the find text was typed; r09-case1-open.png r09-case1-plan.png r09-case1-applied.png r09-case2-open.png r09-case2-plan.png r09-case2-applied.png"
 fi
 
@@ -360,6 +374,9 @@ else
 # that was open, or this row says nothing".
 if [ -n "$OPEN_SKIP" ]; then
   resn R09-SKIP-NAMED "a file the replace left alone is named in the log with its reason" "not measured: the file this row skips (skipme.py) was never opened, so the bytes this row would read belong to whatever was in front ($OPEN_SKIP)"
+    # AN ABSTENTION IS NOT FOLLOWED BY A VERDICT UNDER THE SAME ID: two branches, not two
+    # statements. Same defect as BYTES-CRLF and NOMATCH above, same fix.
+    else
     res R09-SKIP-NAMED "a file the replace left alone is named in the log with its reason: the unsaved tab produced replace.skip 'skipme.py reason=unsaved' ($LME) and the file on disk was not written (sha before $S0 after $S1, expect equal)" $([ "${K1:-0}" -gt "${K0:-0}" ] && echo "$LME" | grep -q 'skipme.py reason=unsaved' && [ -n "$S0" ] && [ "$S0" = "$S1" ] && echo 1 || echo 0) "the id=replace.skip line from logcat-full.txt, and the file's sha256 before and after the run; r09-skip-open.png r09-skip-plan.png r09-skip-applied.png"
 fi
 fi

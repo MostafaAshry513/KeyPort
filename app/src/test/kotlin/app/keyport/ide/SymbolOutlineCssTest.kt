@@ -6,6 +6,15 @@ import org.junit.Test
 
 /** A stylesheet is navigated by its selectors, and a .css file was coloured with no breadcrumb at all. */
 class SymbolOutlineCssTest {
+    @Test fun theTwoPreprocessorsTakeTheCssOutline() {
+        // They are the same language with nesting on top, and the selector rule is what a reader navigates both by. The
+        // alternative - no outline for the file most projects actually keep - is the state they were in.
+        assertEquals("css", SymbolOutline.languageFor("theme.scss"))
+        assertEquals("css", SymbolOutline.languageFor("theme.less"))
+        val syms = SymbolOutline.extract(".card {\n  color: red;\n}\n", "theme.scss")
+        assertEquals(listOf(".card"), syms.map { it.name })
+    }
+
     private val sheet = """/* a comment */
 .card {
   color: red;

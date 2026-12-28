@@ -37,7 +37,7 @@ anr_suppress "$OUT" setup || true
 printf 'Tested build: run %s\n\n' "$BUILD" >> "$OUT/results.md"
 printf '| Case | State | Result | Findings | Screenshot |\n| --- | --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
-adb install -r -t "$APK" >/dev/null || { echo "| install | APK install | FAIL | adb install failed | |" >> "$OUT/results.md"; exit 1; }
+install_or_stop "$APK"
 adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
 adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" & LCPID=$!
 CTRL=113; SHIFT=59; ALT=57; GRAVE=68; BSLASH=73; LBR=71; RBR=72; MHOME=122
@@ -45,7 +45,7 @@ kc() { adb shell input keycombination "$@"; sleep 0.9; }
 key() { adb shell input keyevent "$1"; sleep 0.6; }
 txt() { local t="${1// /%s}"; adb shell "input text '$t'"; sleep 0.8; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
 alive() { adb shell pidof $PKG >/dev/null; }
 pngwh() { python3 - "$1" <<'PYX'
 import struct,sys
@@ -244,10 +244,10 @@ done 3< "$OUT/cases.txt"
 
 # SB1 (phone widths only): the sidebar floats over the editor; tapping the editor area outside the panel must dismiss it.
 case $SCREEN in phone360|narrow270|portrait411)
-  fresh clear; kc $CTRL 30; sleep 2; dump SB1a; shot SB1a-open   # clear kept, as above
+  fresh clear; kc $CTRL 30; sleep 2; dump SB1a >/dev/null; shot SB1a-open   # clear kept, as above
   if grep -q 'No folder\|Ctrl+Shift+O to open a folder' "$OUT/SB1a.xml"; then
     W=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f1); H=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f2)
-    adb shell input tap $((W*85/100)) $((H/2)); sleep 2; dump SB1b; shot SB1b-after-tap
+    adb shell input tap $((W*85/100)) $((H/2)); sleep 2; dump SB1b >/dev/null; shot SB1b-after-tap
     if ! grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/SB1b.xml"; then r=FAIL; f="SB1b dump has no editor status bar (empty dump or editor still covered): a missing sidebar header proves nothing"; elif grep -q 'No folder\|Ctrl+Shift+O to open a folder' "$OUT/SB1b.xml"; then r=FAIL; f="sidebar still open after tapping the editor area (no outside-tap dismiss)"; else r=PASS; f=clean; fi
   else r=FAIL; f="sidebar did not open with Ctrl+B"; fi
   [ "$r" = FAIL ] && fails=$((fails+1))

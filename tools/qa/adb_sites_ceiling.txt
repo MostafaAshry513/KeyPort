@@ -1,0 +1,48 @@
+# A RATCHET, NOT A BASELINE. The number of bare adb call sites - adb in command position, unquoted, in a script under
+# tools/qa - recorded so the gate reds when it rises. It may only shrink: a file that is touched for another reason has
+# its sites converted in the same commit and lowers this number with it. A whole-tree conversion of 119 files is not the
+# plan and would open every patch in flight; the count falls a file at a time.
+#
+# WHY THE SITES ARE COUNTED AND NOT CONVERTED. A bare adb is not a defect - it runs the adb on PATH and works. It is the
+# call site that cannot name the device the leg measured, which is what device_select.inc.sh exists for. Converting them
+# all at once buys nothing the ratchet does not buy, and risks 119 files in one night.
+#
+# THE MEASUREMENT LINE IS PART OF THE NUMBER. measurement= is bumped for any change to what is counted - the position
+# rule, the population, or the definition of a call site - and carries the reason on the same line.
+#
+# 3054 ON MAIN, NOT 3041: the first count was taken on the branch this check was written on, and main carries thirteen more
+# bare sites than that branch did. The number is measured where it lands - a ceiling carried across trees is a number
+# nobody re-checked, and this one would have redded the moment it was applied.
+#
+# Measured with: python3 tools/qa/adb_shape_check.py --ratchet tools/qa/adb_sites_ceiling.txt
+# 2899, LOWERED BY THE INSTALL STOP'S OWN PATCH. 81 legs carried `adb install` as their own bare call site and their
+# cell text carried "adb install failed" beside it, so each of those lines was two sites. Moving the install into
+# lib/apk_arg.inc.sh's install_or_stop() took both with it, and the ceiling falls with the count in the same commit -
+# which is the rule, and which also clears a red that was already here: on f5f01809 the count was 3046 against this
+# 3054 ceiling and the ratchet refused it before this patch touched anything.
+# 2889, LOWERED BY THE PREVIEW LEG'S OWN FIXTURE PATCH. f16_preview_rows.sh pushed ten fixtures with ten bare `adb push`
+# lines; they go through lib/download_fixture.inc.sh now, with the root the picker grants, and the ceiling falls with them
+# in the same commit. The back press the refusal walk sends is the shared key map's `key back`, not a new `adb shell input
+# keyevent`, so the count does not rise where the leg grew.
+# 2888, CAUGHT UP AFTER THE FACT, and the fact is stated rather than hidden. The ceiling was lowered to 2889 by
+# 6fe4fbfb, the preview leg's fixture patch. Between that commit and a947d0bb a bare adb call site left the tree without
+# this number leaving with it, so the ratchet redded for the right reason - "the count fell: 2888 < 2889" - on a tree where
+# nothing was wrong except the record. Measured 2888 on a947d0bb and on its parent 9f437fc6, so the drop is older than
+# the last landing and no single patch can be handed it. The rule still stands and this commit is the exception it
+# describes: the next site that goes must lower this line in the commit that removes it.
+# 2886, LOWERED BY THE TWO LIB CONVERSIONS. lib/panel.inc.sh's panel_state3 read the device itself in a branch and
+# lib/welcome.sh's welcome_marker read it on every call; both now call dump_to(), which owns the one raw dump, so the bare
+# sites they held go with them. The two that remain in welcome.sh are the SABOTAGE branch, which exists to be the old
+# unguarded read so its fixture can prove the refusal reds - they are sites, and they are counted, and they are the reason
+# this number is 2886 rather than 2884.
+# 2853, LOWERED BY THE tap_text BATCH. Thirty of the thirty-eight raw dump sites were the same helper and each one held
+# two bare adb calls (the dump and the cat); converting them to dump_to() takes both, so the count falls by sixty. What
+# is left are the sites that are not a copy of one line - rootb() twice, edbounds(), the hand-written probe_dump(),
+# maestro's own dump() and tap_text(), and the two top-level dumps in arabic_ime_probe.sh.
+# 2844, AND THE NUMBER IS MEASURED ON THE TREE IT LANDS ON. Two changes meet here: this batch converts rootb() twice,
+# edbounds() and probe_dump(), which takes eleven bare adb sites with them (2853 -> 2842), and QA's multi-rtl work in
+# arabic_ime_rows.sh arrived between the cut and this base with two more (2842 -> 2844). A ceiling carried from the tree
+# it was cut on would have redded here for a reason that is not a defect, and a ceiling lowered to 2842 without saying why
+# would have been a number nobody re-checked.
+ceiling=2844
+measurement=3 (population: every *.sh under tools/qa, 207 scripts, 107 holding a site - the count is measured on the tree it guards, and install_stop_selftest.sh is the one script the install patch adds; predicate: adb in command position - start of line, ; & | ( { backtick, after time/then/do - with a space after it; $ADB and ${ADB} are not sites; quoted $ADB is a separate finding and is 0)

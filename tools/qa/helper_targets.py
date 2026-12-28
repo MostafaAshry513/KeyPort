@@ -63,6 +63,13 @@ TARGETS = {
     # `if not missing` for a branch that does not test a modifier the chord carries. Flipping either makes the
     # subject red on the tree, which is what the walk requires. Four call sites, all in self_test().
     'chord_check.py':               ('chord_problems', 4),
+    # read_doc() HOLDS THE ONLY INVERTIBLE COMPARISON IN THIS SUBJECT. The decision table's rows are read here and the
+    # reason rule is `len(reason) < MIN_REASON` - a comparison. check() is set arithmetic (`unbound - set(rows)`) and
+    # chordless() is a regex harvest, so neither offers the walk anything to flip; inverting the reason rule makes the
+    # self-test's short-reason case disagree with its expectation, which is the walk reaching the decision rather than a
+    # line near it. Two calls, both through check() from self_test().
+    'row_ids_check.py':             ('check', 5),
+    'keymap_decisions_check.py':    ('read_doc', 2),
     # ---- python: the helper its self_test calls most, and how many times the self_test calls it
     # body_span() IS WHERE A CLASS'S BODY ENDS, and every fixture in this subject's self-test turns on it: the span it
     # returns is the population the member set is read from, so inverting its `depth == 0` makes a class's body end in
@@ -77,6 +84,11 @@ TARGETS = {
     # Breaking it makes every refusal case in the self-test disagree with its expectation, which is the walk reaching the
     # decision rather than the thing nearest to it. Five calls from self_test().
     'apk_guard_check.py':           ('refused', 5),
+    # findings_in() IS THE WHOLE DECISION: it locates the throttle branch and reports which of its three parts is gone.
+    # The anchor comparison (`i < 0`) and the post comparison (`end < 0`) are both invertible, and inverting either makes
+    # the clean-source case disagree with its expectation, which is the harness reaching the decision rather than the
+    # print beside it. Five calls from self_test(): the shipped source, the three removed facts, and the missing anchor.
+    'throttle_source_check.py':     ('findings_in', 5),
     # judge() IS THE DECISION ITSELF. The harness enumerates SIX comparisons inside it that can be flipped: in caret-bar
     # the two early
     # exits (`c['diff'] == 0` and the control's `k['diff'] == 0`), the bar's shape (`cb[3] >= 15`, `cb[2] <= 80`), and
@@ -357,6 +369,9 @@ TARGETS = {
     # body_of() is the parser both rules rest on: with its `depth == 0` inverted it never returns a body, every copy
     # becomes invisible, and the self-test's copy case reds.
     'lib_shadow_check.py':          ('body_of', 1),
+    # classify() is where the rule lives: with its `len(args) < slot + 1` inverted, every well-formed call reads as
+    # short, every finding becomes unjudged, and the self-test's both-directions case reds.
+    'emitter_slot_shape_check.py':  ('classify', 1),
     # It declares lib/consume.inc.sh, which is not on the tree: the pair the fixture actually drives is f19_pair.inc.sh,
     # extracted from it by the test. A declaration naming a file that does not exist is a leg that cannot fire, which is
     # what the harness now reds on.
@@ -474,9 +489,19 @@ TARGETS = {
     # is `[ "$1" = yes ]` - a tap that missed is NO-SIGNAL - so inverting that one comparison turns a landed tap into
     # nosignal and the self-test's second and third cases disagree with their expectations.
     'esctap_verdict_selftest.sh':   ('merged_flip_rows.sh', 'esctap_ok: the missed-tap verdict the fixture extracts and drives, whose `[ "$1" = yes ]` is the decision'),
+    # rtverdict() IS THE VERDICT: the empty read outranks the missing trigger, the missing trigger outranks the deltas.
+    # Invert either `= no` and a trigger that never landed stops abstaining, so the fixture's phase-1 and phase-2 cases
+    # disagree with their expectations.
+    'rt_verdict_selftest.sh':       ('merged_flip_rows.sh', 'rtverdict: the read-then-trigger-then-deltas verdict the fixture extracts and drives, whose `[ "$2" = no ] || [ "$3" = no ]` is the trigger decision'),
     # THE GRANT GUARD IS ONE `if [ "$GRANT_OK" != 1 ]` AND EIGHT ABSTENTIONS BEHIND IT. Inverted, the guard emits every
     # tree-dependent NO-SIGNAL when the grant DID land, so the case asserting an empty `got1` reds.
     'folder_grant_guard_selftest.sh': ('folder_open_rows.sh', 'the GRANT_OK guard block the fixture extracts and drives: no grant means the eight tree rows abstain'),
+    # FIVE SUBJECTS THAT HAD NO DECLARATION, EACH VERIFIED BY RUNNING THE OPERATOR RATHER THAN BY READING THE NAME:
+    # `mutation_harness.py --helper --only <subject>` and the flip it printed.
+    'anr_dismiss_selftest.sh':      ('lib/anr.inc.sh', 'dismiss_anr and the dump reader it calls: every case plants a dump and asks the lib what it makes of it'),
+    'install_stop_selftest.sh':     ('lib/apk_arg.inc.sh', 'install_or_stop, which the fixture drives by sourcing the lib and calling it with a fake adb on PATH'),
+    'saf_picker_state_selftest.sh': ('lib/saf_picker_state.inc.sh', 'picker_state and the PICKER_STATE_WHY it writes: every case reads the state and the sentence it leaves'),
+    'tapt_effect_selftest.sh':      ('lib/screen.inc.sh', 'tapt_effect: whether a tap that returned 0 actually changed the screen, which is the decision every case here turns on'),
     # throttle_burst_line_selftest.sh IS NOT HERE AND IS IN THE BASELINE INSTEAD. It reads a BLOCK, not a library:
     # PYT0..PYT_POP out of completion_ime_rows.sh, and the block is a sequence of commands with no comparison in it for
     # the shell operator to invert. Declaring the row script does not help - the operator tried all 76 comparisons in it

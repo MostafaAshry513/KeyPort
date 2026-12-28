@@ -28,7 +28,7 @@ class SearchInPatternTest {
 
     @Test fun thePlainSearchClearsTheFilterToo() {
         val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
-        assertTrue(act.contains("Cmd(\"Search: Find in Files\", \"Ctrl+Shift+F\") { searchScope = null; searchNameFilter = null; openPalette(PalMode.SEARCH) }"))
+        assertTrue(act.contains("Cmd(\"Search: Find in Files\", id = \"search.project\", \"Ctrl+Shift+F\") { searchScope = null; searchNameFilter = null; openPalette(PalMode.SEARCH) }"))
         assertTrue(act.contains("\"search.project\" to { searchScope = null; searchNameFilter = null; openPalette(PalMode.SEARCH) }"))
     }
 

@@ -2,6 +2,8 @@
 # KeyPort bar-field clipboard/selection rows (kp-bar-clipboard). Usage: bar_clipboard_rows.sh app-debug.apk outdir
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/skipaf.inc.sh"   # skipaf(): the app's all-files prompt, dismissed and read back
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
@@ -26,7 +28,7 @@ key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
 line()  { txt "$1"; key enter; }                                  # type and submit
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl+Shift+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
 # v5: on phone widths a file opened from the tree closes the floating tree by itself, so Ctrl+B is a plain
@@ -43,7 +45,7 @@ sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump_to "$1" || return 1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
@@ -56,7 +58,6 @@ PYX
 }
 # v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
-skipaf() { texts af | grep -q 'Allow all files access?' && { tapt afn '^[Nn][Oo][Tt] [Nn][Oo][Ww]$'; sleep 2; }; return 0; }  # dismiss the app's all-files prompt once, never tap its Allow
 
 # A SETUP FAILURE IS NOT A PRODUCT VERDICT, AND AN ID NO READER DECLARES IS NOT A ROW. This path used to write
 # `| install | ... | FAIL |` - an id the population reader cannot see, so the ledger carried a FAIL nobody declared and
@@ -65,7 +66,10 @@ skipaf() { texts af | grep -q 'Allow all files access?' && { tapt afn '^[Nn][Oo]
 # stop_nosig writes every declared row as NO-SIGNAL with the reason and exits 2, which means "measured nothing" (the
 # same reading land_keyboard_flow.sh:93-95 records for its own five rows).
 stop_nosig() { # $1 the reason, in the ledger's own words
-  resn BAR-FIXTURE "sp.py open in the editor" "$1"
+  # THE GATE THAT OPENS THE FIXTURE IS NOT THE ROW THAT READS IT. Both used to write BAR-FIXTURE, so the ledger held a
+  # manual row and an asserting row under one id: a reader could not tell "the fixture never opened" from "it opened at
+  # the wrong line". The gate names itself; BAR-FIXTURE below stays the reading it always was.
+  resn BAR-FIXTURE-OPEN "sp.py opened in the editor at the expected last line" "$1"
   resn BAR-SEL-CTRL-A-TYPE "palette field: Ctrl+A then typing replaces the selection" "$1"
   resn BAR-SEL-CTRL-A-BACKSPACE "palette field: Ctrl+A then Backspace clears the selection" "$1"
   resn BAR-SEL-DRAWN "the palette selection is drawn: a highlight behind the query and the caret outside it" "$1"
@@ -80,7 +84,7 @@ stop_nosig() { # $1 the reason, in the ledger's own words
 }
 adb install -r -t "$APK" >/dev/null 2>"$OUT/install.err" || stop_nosig "adb install -r -t $APK failed, so nothing below this line ran: $(tail -3 "$OUT/install.err" 2>/dev/null | tr '\n' ' ')"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; dismiss_anr anr0; adb shell input keyevent 3; sleep 2
 
 # helpers
 goto()    { ctrl g; txt "$1"; key enter; sleep 1; }
@@ -97,7 +101,7 @@ adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/sp.py /sdcard/Documen
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sp.py >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear; fresh
 for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
+  dismiss_anr anrw 4; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"; skipaf
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
 # THE OPEN IS FOUND BY SCROLLING, NOT BY HOPING IT IS ABOVE THE FOLD (lib/tree_pick.inc.sh): a bare tapt measured
@@ -203,8 +207,7 @@ for try in 1 2 3; do
   adb shell input keycombination $CTRL 123; sleep 1               # Ctrl+End
   FL=$(stlnr fix$try)
   [ -n "$FL" ] && [ "$FL" -ge $((WANT - 3)) ] && { FIX=1; break; }
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
-  tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
+  dismiss_anr anrw 4; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
 done
 res BAR-FIXTURE "sp.py open in the editor: the last line after Ctrl+End is '$FL' (the fixture is $WANT lines, so the last line is $WANT or $WANT+1; a blank document reads Ln 1) - every editor row below needs this" $FIX "setup: tree tap on sp.py, SAF open retried up to 3 times (fix$try.xml: the dump of the last open attempt, the one whose last line is above. An attempt that was not needed wrote nothing, so the cell names one file and it is the file this row read)"
 [ "$FIX" = 1 ] || stop_nosig "sp.py never opened in the editor (tree tap: $([ -n "$TPWHY" ] && echo "$TPWHY" || echo "found after $TPICKS swipe(s)")), so every row below would have judged a blank document: $(tail -2 "$OUT/fix"*.xml 2>/dev/null | tr '\n' ' ')"

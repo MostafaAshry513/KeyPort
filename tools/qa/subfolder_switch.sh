@@ -237,12 +237,12 @@ run_flow() {
   if ! xml_has picker-open 'KpFlow'; then
     control_tap picker-doc Documents || { blocked picker "the tap on Documents did not land (reader: $PROBE_WHY; see picker-doc.xml)"; return 1; }; sleep 1
   fi
-  control_tap picker-folder KpFlow || { blocked picker 'the tap on KpFlow did not land'; return 1; }; sleep 1
-  control_tap picker-use 'USE THIS FOLDER' || { blocked picker 'the tap on USE THIS FOLDER did not land'; return 1; }; sleep 2
+  control_tap picker-folder KpFlow || { _ct=$?; blocked picker "the tap on KpFlow did not land (control_tap exit $_ct; probe said: ${PROBE_WHY:-no reason})"; return 1; }; sleep 1
+  control_tap picker-use 'USE THIS FOLDER' || { _ct=$?; blocked picker "the tap on USE THIS FOLDER did not land (control_tap exit $_ct; probe said: ${PROBE_WHY:-no reason})"; return 1; }; sleep 2
   probe picker-confirm || { blocked picker-confirm "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
   # Same rule as the picker-open needle above: the confirmation is DocumentsUI's own window, so the guard names its package
   # and the tap stays on the exact label.
-  if xml_has picker-confirm 'package="com.google.android.documentsui"'; then control_tap picker-allow 'ALLOW' || { blocked picker-confirm 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
+  if xml_has picker-confirm 'package="com.google.android.documentsui"'; then control_tap picker-allow 'ALLOW' || { _ct=$?; blocked picker-confirm "the tap on ALLOW did not land (control_tap exit $_ct; probe said: ${PROBE_WHY:-no reason})"; return 1; }; sleep 3; fi
   probe opened || { blocked project "no readable hierarchy after the grant: $PROBE_WHY"; return 1; }
   xml_has opened 'flow.py' || { blocked project 'flow.py did not appear in the tree after the grant (see opened.xml)' fail; return 1; }
   frame opened

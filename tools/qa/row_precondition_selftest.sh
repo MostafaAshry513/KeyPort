@@ -50,6 +50,12 @@ crashed() { return 1; }
 DOCW="${DOCW_SABOTAGE:-the project did not open}"
 res SP15 "a feature" 1 "see sp15.png"
 EOS
+# THE EVIDENCE FILE THE ROW NAMES EXISTS, so the case tests the sentence and not the missing-evidence marker:
+# precondition_row appends that marker to any reason naming a file this run never wrote, and sp15.png is the
+# artifact this case cites, and it is a real PNG because the evidence check reads the signature, the IHDR and
+# the trailing IEND before it calls a file written. Without it the row is the right shape with a marker on it, and the assertion below
+# would be measuring the marker instead of the caller's sentence.
+printf %s "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==" | base64 -d > "$d/sp15.png"
 bash "$d/run.sh" >/dev/null 2>&1
 fold_row=$(grep '^| SP15 ' "$d/results.md" 2>/dev/null | head -1)
 check "fold_mc_rows writes MANUAL NO-SIGNAL with its own sentence (row: ${fold_row:-missing})" \

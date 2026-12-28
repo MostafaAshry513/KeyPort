@@ -25,6 +25,7 @@
 
 set -u
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/adb_argv.inc.sh"   # adb_argv(): ADB is a command AND its arguments, never one quoted word
 OUT=${2:-lsp-refs-out}
 PKG=app.keyport.ide
 ADB=${ADB:-adb}
@@ -248,6 +249,12 @@ trap 'exit 130' INT
 trap 'abstain_the_rest $?' EXIT
 # ORDER MATTERS: the trap is installed BEFORE anything that can exit, because a check that exits first would leave the
 # header-only ledger the trap exists to prevent.
+# THE LEDGER EXISTS BEFORE THE BUILD LINE IS STAMPED. provenance_or_abstain writes the Tested build line into
+# $OUT/results.md and refuses when there is no ledger to append to - so a script that stamps first and creates the ledger
+# later exits 2 before its first row, which is what this script did on the device box. lsp_rename_cross_rows.sh has always
+# created it with its header first; this is the same two lines.
+: > "$OUT/results.md"
+printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 provenance_or_abstain || exit 2
 
 # THE DEVICE HAS TO BE THERE BEFORE ANY OF THIS IS JUDGED. A device that drops between two calls answers the next one with
@@ -282,7 +289,8 @@ adb_input() { # adb_input <label> <input words...>
     printf "harness: the input call for '%s' has an empty argument - argv was: adb shell %s - a key name the map cannot resolve becomes an empty word, and adb refuses the whole call rather than pressing nothing; this leg stops instead of judging a screen it never drove\n" "$label" "$*" >&2
     exit 2
   fi
-  out=$("$ADB" shell "$@" 2>&1); st=$?
+  local -a adbv; adb_argv adbv   # the serial is an argument of the command, not part of its name
+  out=$("${adbv[@]}" shell "$@" 2>&1); st=$?
   if [ "$st" -ne 0 ]; then
     printf "harness: the input call for '%s' failed - argv was: adb shell %s - adb exited %s and said: %s\n" "$label" "$*" "$st" "$(printf '%s' "$out" | tr '\n' '|')" >&2
     exit 2
@@ -305,7 +313,11 @@ DIR=/sdcard/Documents/kpproj
 # THE FIXTURE. greet() is defined once in lib.py, imported once and called twice in app.py, so a correct answer is 4
 # locations in 2 files: the definition, the import line (app.py:1:17, a place the name is written) and the two calls. The
 # old note said 3, which is what made CROSS red on a correct server answer.
-# OLD NOTE, KEPT FOR THE RECORD. greet() is defined once in lib.py and called twice in app.py, so a correct answer is 3 locations in 2
+# OLD NOTE, KEPT FOR THE RECORD, WITH ITS ARITHMETIC CORRECTED. greet() is defined once in lib.py and called twice in
+# app.py, AND app.py imports it, so a correct answer is 4 locations in 2 files - the definition, the import, and the two
+# calls. This note said 3 and the matrix clause was written from it, until a device run at 3de8c648 answered 4 and the row
+# passed: the count was wrong in the note, not in the app. A number written from memory of the fixture is a claim about
+# the fixture; only the answer does not need a source. A correct answer is 4 locations in 2
 # files; once_only() is defined and never used, so a correct answer for it is empty. Both files carry the same line shape
 # the other LSP fixtures use, so the palette's file list and the tree's rows look the same as theirs.
 mkdir -p "$OUT/kp-refs"
@@ -317,7 +329,7 @@ $ADB push "$OUT/kp-refs/app.py" $DIR/app.py >/dev/null
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/lib.py >/dev/null 2>&1
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/app.py >/dev/null 2>&1
 
-$ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; exit 1; }
+install_or_stop "$APK"
 $ADB shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
 $ADB shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1
 $ADB logcat -c
@@ -359,7 +371,7 @@ for i in 1 2 3 4; do key right; done
 # THE FRAME WRITER, ABOVE THE FIRST CAPTURE RATHER THAN BESIDE THE SECOND. It was defined after the chord, so the frame
 # the chord is sent from could not have been taken by it - the call would have been command-not-found and the row's own
 # evidence file would have been missing.
-shot() { "$ADB" exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; }
+shot() { local -a adbv; adb_argv adbv; "${adbv[@]}" exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; }
 key escape; sleep 1
 dump f14-refs-pre >/dev/null 2>&1
 PRE_ROWS=$(texts f14-refs-pre 2>/dev/null | grep -cE '^[0-9]+:[0-9]+[[:space:]]')

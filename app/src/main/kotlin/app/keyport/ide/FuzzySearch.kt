@@ -41,6 +41,21 @@ object FuzzySearch {
     fun score(query: String, candidate: String): Int? = match(query, candidate)?.first
 
     /**
+     * WHICH MATCHER A PALETTE LIST GETS, decided by how much of it a reader can see at once.
+     *
+     * A short list - a device picker, a folder's children, a handful of quick fixes - is entirely on screen: `contains`
+     * is faster and exact, and a fuzzy match there invents near-misses because every row is close to every query. A long
+     * list - a file's symbols, a project's references - is one the reader has to search, and `contains` makes them type
+     * the name exactly, which is the thing the scorer exists to stop.
+     *
+     * The floor is a property of the list, not of the query, so it is one function a test can pin instead of a branch
+     * buried in the palette.
+     */
+    const val LIST_FUZZY_FLOOR = 20
+
+    fun usesFuzzyForList(size: Int): Boolean = size > LIST_FUZZY_FLOOR
+
+    /**
      * The order quick-open starts in when nothing has been typed yet: the files this session has been in, most recent
      * first, then the rest of the folder in the order the scan published them.
      *

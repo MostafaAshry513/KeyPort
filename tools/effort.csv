@@ -1,26 +1,26 @@
 id,impl_days,risk,test,reason
 F01,6,3,3,"Editor widget integration, SAF persistence, tab lifecycle, undo stacks; everything depends on it"
-F02,4,2,2,"TextMate grammars + theme mapping; visual checking per language"
+F02,4,2,2,TextMate grammars + theme mapping; visual checking per language
 F03,4,2,2,"Tree UI, keyboard nav, fuzzy ranker, large folders"
-F04,3,2,2,"Search UI over Sora searcher; regex and undo semantics"
+F04,3,2,2,Search UI over Sora searcher; regex and undo semantics
 F05,6,3,3,"Embedded Python runtime (Chaquopy) packaging, jedi, threading, startup cost"
-F06,9.5,3,3,"Terminal emulator + SSH channel + Keystore key vault + host pinning + IME/key mapping; security-sensitive"
+F06,9.5,3,3,Terminal emulator + SSH channel + Keystore key vault + host pinning + IME/key mapping; security-sensitive
 F06b,0.5,1,1,"The frame judgements on F06's terminal rows - today only GT8 (font and size readable). Split off so a required judgement cannot make the measurable part of F06 uncountable: a step carrying one manual clause is mixed, and a mixed step earns nothing under the rule that the bar counts only what a row asserted."
 F07,5,2,2,"SFTP browse/edit/save, conflict detection, error paths"
-F08,2,1,1,"Palette list over existing commands"
+F08,2,1,1,Palette list over existing commands
 F09,3,2,2,"Folder walk + remote grep, result navigation"
-F10,3,2,2,"Many small edit commands; each must be one undo step"
+F10,3,2,2,Many small edit commands; each must be one undo step
 F11,3,2,2,"Background linting, squiggles, problem list"
-F12,3,1,2,"Wraps git over exec; output display only"
-F13,2,1,1,"Add grammar files + registration"
+F12,3,1,2,Wraps git over exec; output display only
+F13,2,1,1,Add grammar files + registration
 F14,10,3,3,"LSP client over stdio in embedded Python: init, sync, hover, rename, refs, restart"
-F15,3,2,2,"Tab-stop session state machine bound to editor"
-F16,3,1,1,"Markdown renderer view"
-F17,2,1,1,"JSON settings store + live apply"
-F18,2,1,1,"Bracket matcher + regex outlines"
-F19,3,2,3,"Charset/BOM/EOL detection and byte-exact round trips"
-F20,2,2,2,"Lifecycle save/restore of dirty and untitled tabs"
-F21,1,1,1,"ABI + log lines"
+F15,3,2,2,Tab-stop session state machine bound to editor
+F16,3,1,1,Markdown renderer view
+F17,2,1,1,JSON settings store + live apply
+F18,2,1,1,Bracket matcher + regex outlines
+F19,3,2,3,Charset/BOM/EOL detection and byte-exact round trips
+F20,2,2,2,Lifecycle save/restore of dirty and untitled tabs
+F21,1,1,1,ABI + log lines
 F22,4,2,1,"CI workflow, release flow, docs"
 R01a,2,2,2,"Size policy, light mode, 2 MB read-only preview for huge files, remote encoding/CRLF byte-exact"
 R01b,3,2,3,"Windowed read-only viewer over a sparse line index: scroll, go to line, find, tail; no whole-file load"
@@ -30,7 +30,7 @@ R04,4,2,2,"Second tree backend (SFTP), shared UI, lazy loading"
 R05,7,3,3,"Multiple emulator sessions, selection model, scrollback search, reconnect state machine"
 R06,10,3,3,"Two editor instances, shared documents, focus model, layout and session restore"
 R07,14,3,3,"Sora has no multi-cursor: needs input pipeline, selection model, undo; maybe fork"
-R08,6,3,3,"Re-route every shortcut through one table; any slip regresses existing keys"
+R08,6,3,3,Re-route every shortcut through one table; any slip regresses existing keys
 R09,3,2,2,"Preview list, multi-file edit with undo safety, local and remote"
 R10,4,2,2,"Task definitions, terminal integration, error link parsing"
 R11,8,2,3,"Index/staging over exec, diff gutter, blame, branches; many repo states to test"
@@ -46,3 +46,6 @@ UX1,4.5,2,3,"App chrome: the open-link screen, the welcome tab and its untitled 
 UX2,2.5,2,3,"Status bar and menu bar: the on-screen Close, menu group scrolling, the keyboard-shift indicator, the fold arrow in the menu bar band, and chrome height with and without the keyboard"
 F23,3,3,3,"All-files access: the prompt, the denial banner, the grant and its revoke, the manifest permission, and the portrait and landscape layouts around them"
 F24,6,3,3,"Link, room and guest pairing: the code flow, mode selection, the protected transport with its attempt limit, USB mode, and project mode streaming a window to a guest with touch and key frames"
+F06c,1.5,2,3,"The landscape band: the editor and the terminal share the column, the status line survives, ctrl+f5 reaches the debugger from the terminal whether it is a band or the full column, and the full-screen toggle gives the column back. The composition was met on device on 22 December; this step is the rows that hold it there."
+F17b,2,2,2,"The Settings panel and the keyboard handover: opening it from the palette or the rail, closing it and getting input back to whatever owned it before - tree, editor or terminal - and the IME restore every row above depends on."
+R20,3,2,3,"The harness proving itself, not the app: the screen is drawn, the device is the one the row thinks it is, the preconditions held. A row that cannot tell two states apart is not a measurement, so the instrument's own rows carry weight."

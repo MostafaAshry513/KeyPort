@@ -1,0 +1,9 @@
+{
+	"name": "INI",
+	"scopeName": "source.ini",
+	"patterns": [
+		{
+			"include": "source.toml"
+		}
+	]
+}

@@ -94,7 +94,7 @@ object Diagnostics {
             "xml", "svg" -> "xml"
             "kt", "kts", "kotlin", "java", "js", "jsx", "ts", "tsx",
             "c", "h", "cpp", "cc", "hpp", "cs", "go", "rs", "swift",
-            "php", "rb", "scala", "groovy", "dart" -> "brackets"
+            "php", "rb", "scala", "groovy", "dart", "scss", "less" -> "brackets"
             else -> null
         }
     }

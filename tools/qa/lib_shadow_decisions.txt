@@ -1,0 +1,19 @@
+# Functions a row script defines that a library also defines and that are DECLARATIONS, not debt.
+# <file>|<family>|<functions and rules>|<why>
+#
+# THE RULE HERE IS THE OPPOSITE OF THE DEBT FILE'S. Every line carries a reason, and the count is allowed to move: a
+# variant somebody chose is code that is meant to differ, and a fixture stub is code that stands in for a device on
+# purpose. Neither is a debt waiting to be paid, and neither can be "closed" the way a dead copy can.
+#
+# A LINE WITH NO REASON REDS. Without that, this file is a second baseline with a friendlier header.
+tools/qa/r03_tab_rows.sh|tools/qa/lib/screen.inc.sh|shadow ctrl|a variant that was chosen: it refuses with exit 2 through keycode_checked() where the lib returns 1 through keycode_of(), and the row's callers are written for that refusal. The device half is fixed in the same commit - it now runs ${ADB:-adb}, not a bare adb
+tools/qa/r03_tab_rows.sh|tools/qa/lib/screen.inc.sh|shadow tapt|a variant that was chosen: it taps what tap_text() resolves and reads the screen with its own input tap, where the lib goes through _anr_tap_text(); reconciling it is a device change, not a cleanup
+tools/qa/r03_tab_rows.sh|tools/qa/lib/screen.inc.sh|shadow texts|a variant that was chosen: it reads text nodes out of the dump itself rather than through screen(), and this script keeps screen() for the status line only
+tools/qa/r03_tab_rows.sh|tools/qa/lib/screen.inc.sh|shadow txt|a variant that was chosen, and the same one the lib had: the body differs from the lib's only in the device prefix, which is fixed in the same commit
+tools/qa/tapt_effect_selftest.sh|tools/qa/lib/screen.inc.sh|shadow tapt|a fixture stub, not a copy: the cases drive tapt_effect() against dumps they write themselves, so the tap is one line that cannot reach a device
+tools/qa/tapt_effect_selftest.sh|tools/qa/lib/screen.inc.sh|shadow texts|a fixture stub: texts() writes the dumps the cases read, switched by $MODE, so deleting it would delete the fixture it exists to feed
+tools/qa/exit_chain_selftest.sh|tools/qa/lib/exit_chain.inc.sh|shadow exit_chain_restore|a fixture stub: the restore is replaced by ':' so the cases never touch the device geometry
+tools/qa/lib/dump_abstain_selftest.sh|tools/qa/lib/input_checked.inc.sh|stub adb|a stand-in for the device: the cases drive the abstention against dumps they write themselves, so adb must never reach a phone here, and the real wrapper is proven in dump_source_selftest against a fake device
+tools/qa/lib/dump_abstain_selftest.sh|tools/qa/lib/anr.inc.sh|stub crashed|a stand-in for the row window's crashed(): each case chooses whether the app is dead without a logcat to read, so the answer is a constant in the fixture rather than a measurement
+tools/qa/lib/welcome_selftest.sh|tools/qa/lib/input_checked.inc.sh|stub adb|a stand-in for the device: welcome_marker's three answers are what these cases measure, and a real tap or key combination would need a phone to answer them
+tools/qa/lib/welcome_selftest.sh|tools/qa/lib/dump.inc.sh|stub dump_to|the guard's dependency: the cases must produce a refused read on demand, which the real reader only does when a device fails; the reader's own refusals are proven by the four cases in dump_source_selftest

@@ -26,6 +26,7 @@
 # Usage: bigfile_rows.sh app-debug.apk outdir
 set -u
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/skipaf.inc.sh"   # skipaf(): the app's all-files prompt, dismissed and read back
 . "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-bigfile-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; OUT=$(realpath "$OUT")
@@ -226,11 +227,6 @@ PYC
   [ -n "$xy" ] || return 1
   adb shell input tap $xy; sleep 1.5; return 0
 }
-skipaf() { probe af 2>/dev/null || return 0; xml_has af 'Allow all files access' || return 0
-  if control_tap afn 'NOT NOW'; then sleep 2; else adb shell input keyevent 4; sleep 2; fi
-  probe af2 2>/dev/null || return 0
-  xml_has af2 'Allow all files access' && { SKIPAF_WHY="the all-files dialog is still up after NOT NOW and Back"; return 1; }
-  return 0; }
 
 # ---- WHAT THE APP RENDERS, READ FROM THE DUMP -----------------------------------------------------------------------------
 # THE STATUS LINE IS THE WITNESS, AND IT IS A STRING. status_line() returns the TextView that carries " Ln <n>, Col <n>"; the
@@ -467,14 +463,14 @@ run_flow() {
   skipaf || { blocked_all "the all-files dialog could not be dismissed: ${SKIPAF_WHY:-no reason recorded}"; return 1; }
   cshift o; sleep 3
   probe picker-open || { blocked_all "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
-  if ! xml_has picker-open 'KpFlow'; then control_tap picker-doc Documents || { blocked_all 'the tap on Documents did not land'; return 1; }; sleep 1; fi
-  control_tap picker-folder KpFlow || { blocked_all 'the tap on KpFlow did not land'; return 1; }; sleep 1
-  control_tap picker-use 'USE THIS FOLDER' || { blocked_all 'the tap on USE THIS FOLDER did not land'; return 1; }; sleep 2
+  if ! xml_has picker-open 'KpFlow'; then control_tap picker-doc Documents || { _ct=$?; blocked_all "the tap on Documents did not land (control_tap exit $_ct; probe said: ${PROBE_WHY:-no reason})"; return 1; }; sleep 1; fi
+  control_tap picker-folder KpFlow || { _ct=$?; blocked_all "the tap on KpFlow did not land (control_tap exit $_ct; probe said: ${PROBE_WHY:-no reason})"; return 1; }; sleep 1
+  control_tap picker-use 'USE THIS FOLDER' || { _ct=$?; blocked_all "the tap on USE THIS FOLDER did not land (control_tap exit $_ct; probe said: ${PROBE_WHY:-no reason})"; return 1; }; sleep 2
   probe picker-confirm || { blocked_all "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
   # THE GRANT DIALOG IS DOCUMENTSUI'S, SO THE NEEDLE NAMES IT. 'ALLOW' is a bare word that exists in other windows too; a
   # guard that asserts what is on screen names whose UI it means. The tap still matches the button's own text.
   if xml_has picker-confirm 'package="com.google.android.documentsui"'; then
-    control_tap picker-allow 'ALLOW' || { blocked_all 'the tap on ALLOW did not land'; return 1; }; sleep 3
+    control_tap picker-allow 'ALLOW' || { _ct=$?; blocked_all "the tap on ALLOW did not land (control_tap exit $_ct; probe said: ${PROBE_WHY:-no reason})"; return 1; }; sleep 3
   fi
 
   # ---- BIG-CAP -------------------------------------------------------------------------------------------

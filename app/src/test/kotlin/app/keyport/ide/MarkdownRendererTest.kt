@@ -1,17 +1,55 @@
 package app.keyport.ide
 
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
 /** Plain-JVM tests, no junit. Run: MarkdownRendererTest.main */
 object MarkdownRendererTest {
     private var pass = 0
     private var fail = 0
+
+    /**
+     * HOW MANY CASES THIS FILE ACTUALLY RAN.
+     *
+     * The JUnit class above asserts that the failures are zero, and that alone cannot tell a suite that passed from a
+     * suite whose cases stopped being called: a `run()` that returns 0 after three cases is a green build. This counts
+     * the calls, so a case deleted, commented out or skipped by an early `return` moves a number that is asserted
+     * against a literal - which is the only way a count can notice its own population shrinking.
+     */
+    var ran = 0
+        private set
     private fun check(name: String, cond: Boolean, info: () -> String = { "" }) {
+        ran++
         if (cond) pass++ else { fail++; println("FAIL: $name ${info()}") }
     }
-    private fun eq(name: String, a: Any?, b: Any?) = check(name, a == b) { "\n  got:      $a\n  expected: $b" }
+    private fun eq(name: String, a: Any?, b: Any?) = check(name, noLines(a) == noLines(b)) { "\n  got:      $a\n  expected: $b" }
+
+    /**
+     * THE STRUCTURE A CASE IS ABOUT, WITH THE SOURCE LINES TAKEN OUT.
+     *
+     * Every block now carries the document line it came from, so a case written before that field existed would compare
+     * a line against -1 and red on a value it was never about. The line has its own cases in MdSourceLinesTest; these
+     * compare shape.
+     */
+    private fun noLines(v: Any?): Any? = when (v) {
+        is List<*> -> v.map { noLines(it) }
+        is MdBlock.Heading -> v.copy(line = -1)
+        is MdBlock.Paragraph -> v.copy(line = -1)
+        is MdBlock.CodeBlock -> v.copy(line = -1)
+        is MdBlock.BlockQuote -> v.copy(blocks = noLines(v.blocks) as List<MdBlock>, line = -1)
+        is MdBlock.ListBlock -> v.copy(items = noLines(v.items) as List<MdListItem>, line = -1, footnotes = false)
+        is MdBlock.Table -> v.copy(line = -1, rowLines = emptyList())
+        is MdBlock.ThematicBreak -> v.copy(line = -1)
+        is MdListItem -> v.copy(blocks = noLines(v.blocks) as List<MdBlock>)
+        else -> v
+    }
     private fun t(s: String) = MdSpan.Text(s)
 
-    @JvmStatic
-    fun main(args: Array<String>) {
+    /** Every case, returning the number that failed. main exits on it; the JUnit class below fails on it. */
+    fun run(): Int {
+        pass = 0
+        fail = 0
+        ran = 0
         // headings
         eq("atx", Markdown.parse("# Hi\n## Two ##\n###### Six"),
             listOf(MdBlock.Heading(1, listOf(t("Hi"))), MdBlock.Heading(2, listOf(t("Two"))), MdBlock.Heading(6, listOf(t("Six")))))
@@ -69,7 +107,7 @@ object MarkdownRendererTest {
         val ps = Markdown.parse("one\ntwo\n\nthree")
         eq("2 paragraphs", ps.size, 2)
         eq("hr", Markdown.parse("a\n\n***\n\n---\n\n___"),
-            listOf(MdBlock.Paragraph(listOf(t("a"))), MdBlock.ThematicBreak, MdBlock.ThematicBreak, MdBlock.ThematicBreak))
+            listOf(MdBlock.Paragraph(listOf(t("a"))), MdBlock.ThematicBreak(), MdBlock.ThematicBreak(), MdBlock.ThematicBreak()))
 
         // quotes
         eq("quote", Markdown.parse("> a\n> b\n>\n> # H"),
@@ -99,7 +137,7 @@ object MarkdownRendererTest {
         val l8 = Markdown.parse("1. a\n   lazy\n2. b")[0] as MdBlock.ListBlock
         eq("lazy item", l8.items[0].blocks, listOf(MdBlock.Paragraph(listOf(t("a"), MdSpan.LineBreak(false), t("lazy")))))
         eq("para then list", Markdown.parse("text\n- a").size, 2)
-        eq("hr not list", Markdown.parse("- - -"), listOf(MdBlock.ThematicBreak))
+        eq("hr not list", Markdown.parse("- - -"), listOf(MdBlock.ThematicBreak()))
         eq("number text not list", Markdown.parse("text\n2. x").size, 1)
 
         // tables
@@ -127,11 +165,45 @@ object MarkdownRendererTest {
             listOf(MdBlock.Paragraph(listOf(t("a"), MdSpan.LineBreak(true), t("b")))))
         eq("trailing spaces at paragraph end are dropped", Markdown.parse("a  \n\nb  \n"),
             listOf(MdBlock.Paragraph(listOf(t("a"))), MdBlock.Paragraph(listOf(t("b")))))
+        // THE ITEM CARRIES ITS OWN DOCUMENT LINE, and this case predated that: -1 is the default for "the parser could
+        // not place it", and a real item on the first line of the document is line 0. MdTaskToggle.toggle() reads that
+        // number as a 0-based line index, so a -1 here would have asserted that a task box cannot be ticked at all.
         eq("hard break in a list item", Markdown.parse("- a  \n  b"),
             listOf(MdBlock.ListBlock(false, 1, true, listOf(MdListItem(listOf(
-                MdBlock.Paragraph(listOf(t("a"), MdSpan.LineBreak(true), t("b")))))))))
+                MdBlock.Paragraph(listOf(t("a"), MdSpan.LineBreak(true), t("b")))), line = 0)))))
         eq("reference definition with trailing spaces", Markdown.parse("[x]: http://e.com  \n\n[x]"),
             listOf(MdBlock.Paragraph(listOf(MdSpan.Link(listOf(t("x")), "http://e.com", null)))))
+
+        // footnotes: a reference is its number, the notes print at the end in citation order, and a reference with no
+        // definition is left as the author wrote it rather than becoming a link to nowhere
+        eq("footnote ref and note", Markdown.parse("See[^1].\n\n[^1]: the note"),
+            listOf(MdBlock.Paragraph(listOf(t("See"), MdSpan.Link(listOf(t("1")), "#fn-1"), t("."))),
+                MdBlock.ListBlock(true, 1, true, listOf(MdListItem(listOf(MdBlock.Paragraph(listOf(t("the note")))))))))
+        eq("a footnote definition is not a link definition", Markdown.parse("[^1]: not a url\n\n[^1]"),
+            listOf(MdBlock.Paragraph(listOf(MdSpan.Link(listOf(t("1")), "#fn-1"))),
+                MdBlock.ListBlock(true, 1, true, listOf(MdListItem(listOf(MdBlock.Paragraph(listOf(t("not a url")))))))))
+        eq("notes print in citation order, not definition order",
+            Markdown.parse("b[^b] then a[^a]\n\n[^a]: first written\n[^b]: second written"),
+            listOf(MdBlock.Paragraph(listOf(t("b"), MdSpan.Link(listOf(t("1")), "#fn-1"), t(" then a"),
+                MdSpan.Link(listOf(t("2")), "#fn-2"))),
+                MdBlock.ListBlock(true, 1, true, listOf(
+                    MdListItem(listOf(MdBlock.Paragraph(listOf(t("second written"))))),
+                    MdListItem(listOf(MdBlock.Paragraph(listOf(t("first written")))))))))
+        eq("a reference with no definition is left as written", Markdown.parse("See[^nope]."),
+            listOf(MdBlock.Paragraph(listOf(t("See[^nope].")))))
+        eq("a link definition still works beside a footnote", Markdown.parse("[x]: http://e.com\n\n[x] and [^1]\n\n[^1]: n"),
+            listOf(MdBlock.Paragraph(listOf(MdSpan.Link(listOf(t("x")), "http://e.com", null), t(" and "),
+                MdSpan.Link(listOf(t("1")), "#fn-1"))),
+                MdBlock.ListBlock(true, 1, true, listOf(MdListItem(listOf(MdBlock.Paragraph(listOf(t("n")))))))))
+        // SABOTAGE=1 ASSERTS THE PRE-FIX RENDERING, and must fail. Before this change `[^1]: the note` was a link
+        // DEFINITION whose URL was the note's own words, and the reference printed as a link labelled `^1` pointing at
+        // them. Asserting that here is what proves the assertions above are coupled to the behaviour rather than to a
+        // shape that would hold either way.
+        if (System.getenv("SABOTAGE") == "1") {
+            eq("SABOTAGE: the pre-fix misparse",
+                Markdown.parse("[^1]: the note\n\n[^1]"),
+                listOf(MdBlock.Paragraph(listOf(MdSpan.Link(listOf(t("^1")), "the note", null)))))
+        }
 
         // robustness
         check("empty", Markdown.parse("").isEmpty())
@@ -145,6 +217,32 @@ object MarkdownRendererTest {
         check("weird brackets", Markdown.parseInline("[[[[[[a](b)").isNotEmpty())
 
         println("MarkdownRendererTest: $pass passed, $fail failed")
-        if (fail > 0) System.exit(1)
+        return fail
+    }
+
+    @JvmStatic
+    fun main(args: Array<String>) { if (run() > 0) System.exit(1) }
+}
+
+/**
+ * THE SAME CASES, UNDER THE GATE. MarkdownRendererTest is an object with a main, and `gradle :app:testDebugUnitTest` runs
+ * JUnit classes only - so its assertions ran on a developer's machine and never in CI, while the census counted the
+ * @Test methods it can see and reported a whole suite. This class is what makes those assertions part of the build.
+ */
+class MarkdownRendererJUnitTest {
+    @Test fun everyRendererCasePasses() {
+        assertEquals("MarkdownRendererTest failures", 0, MarkdownRendererTest.run())
+    }
+
+    /**
+     * THE OTHER HALF: the cases this file is supposed to have are the cases it ran.
+     *
+     * A zero from run() means nothing failed, and it is also what a file returns when its cases stop being called -
+     * a deleted line, a `return` above them, a list of checks that is no longer walked. The number below is the count
+     * measured on the tree this landed on, so a case that goes missing moves it.
+     */
+    @Test fun everyCaseIsStillCalled() {
+        MarkdownRendererTest.run()
+        assertEquals("MarkdownRendererTest ran a different number of cases", 75, MarkdownRendererTest.ran)
     }
 }

@@ -1,0 +1,38 @@
+# A RATCHET, NOT A CONVERSION. Raw `adb shell uiautomator dump` sites under tools/qa outside tools/qa/lib, recorded
+# so the gate reds when one appears. It may only fall: the commit that converts a site to dump_to() lowers this number in
+# the same commit, and a ceiling carried across a tree is a number nobody re-checked.
+#
+# WHY THIS EXISTS. lib/dump.inc.sh:157 has dump_to(): it deletes the device file before the dump so a stale copy cannot
+# survive, checks the exit code, checks the file exists and is non-empty, checks freshness, and records the reason in
+# DUMP_REASON. A site that calls the device directly skips all of that, and a failed dump leaves the last good screen on
+# the device - so the reader that follows judges a picture of a state that had already ended and the row reports a
+# verdict where it should abstain.
+#
+# WHY 38 AND NOT 39. The tree holds 39 raw sites. One of them, fresh_certified_selftest.sh:107, is the fixture's
+# CONTROL - it plants the old unguarded shape on purpose so the selftest can prove the guarded reader refuses it. It is
+# named in raw_dump_subject_rules.txt with its reason instead of counted here, so the exemption is a rule a reader can
+# check rather than a number that is one lower than the tree.
+#
+# PER FILE, NOT PER TREE. A tree total of 39 says a site appeared somewhere; a per-file line says which file grew, and
+# only the second one can be acted on. The sum of the lines below is the ceiling, and raw_dump_check.py reds if they
+# disagree.
+#
+# THE MEASUREMENT LINE IS PART OF THE NUMBER. measurement= is bumped for any change to what is counted - the population,
+# the comment rule, or the definition of a site - and carries the reason on the same line.
+#
+# Measured with: python3 tools/qa/raw_dump_check.py --ratchet tools/qa/raw_dump_ceiling.txt
+# 11, LOWERED BY THE tap_text BATCH. Twenty-seven of the thirty-eight were the same helper - tap_text(), copied into
+# twenty-seven scripts - and each now reads through dump_to() with its exit codes unchanged: 0 tapped, 1 not tapped. The
+# codes are deliberately not 2. Of the 106 call sites of tap_text, 70 use `||` and 16 use `&&`, so a 2 - which is truthy in
+# bash - would be read as success by sixteen of them and would skip the failure branch at seventy. A third state here is
+# its own item with its own audit of those call sites.
+#
+# WHAT IS LEFT IS NOT THIRTY-EIGHT MINUS TWENTY-SEVEN SITES OF THE SAME KIND. tap_text survives in maestro/run_maestro.sh
+# because that file defines its own dump() and does not source the library, so converting it means removing the shadow
+# rather than swapping a line; that belongs with the ten shadowing files. The rest are rootb() twice, edbounds(), the
+# hand-written probe_dump(), run_maestro's own dump(), and the two top-level dumps in arabic_ime_probe.sh, which pulls
+# rather than cats and is a probe, not a row.
+ceiling=4
+measurement=1: tools/qa/*.sh outside tools/qa/lib, comment lines excluded, ${ADB}/$ADB/adb all counted, taken on 0a277756 with dev B's six applied
+arabic_ime_probe.sh: 2
+maestro/run_maestro.sh: 2

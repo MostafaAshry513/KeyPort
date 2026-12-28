@@ -46,6 +46,12 @@ def findings_in(path):
     for n, line in enumerate(text.split('\n'), 1):
         if EXEMPT in line:
             continue
+        # A COMMENT IS NOT A CALL SITE. lib/screen.inc.sh:64 explains the incident that produced this rule - "(grep -c f16c
+        # tree.xml = 1, tapt returned 0) and the screen never moved" - and the check was reading that explanation as the
+        # defect it explains, which reds a file whose only sin is describing the fix. The same shape as a witness read out
+        # of a comment: the text is right there and it is not a measurement.
+        if line.lstrip().startswith('#'):
+            continue
         for m in GREP_C.finditer(line):
             rest = line[m.end():]
             # the file argument: the first token that ends in .xml, before any pipe
@@ -105,6 +111,7 @@ def self_test():
     good = 'C=$(grep -o \'<node\' "$OUT/d.xml" | wc -l)\n'
     ok = 'C=$(grep -c \'ERROR\' /tmp/log.txt)\n'
     exempt = 'C=$(grep -c \'x\' "$OUT/d.xml")  # count-lines-ok: this file is one node per line\n'
+    comment = '# (grep -c f16c tree.xml = 1, tapt returned 0) - the incident this rule came from\n'
     d = tempfile.mkdtemp()
     def run(txt):
         p = os.path.join(d, 'x.sh')
@@ -113,7 +120,8 @@ def self_test():
     cases = [('line count on a dump reds', len(run(bad)) == 1),
              ('occurrence count passes', len(run(good)) == 0),
              ('a real line count on a log passes', len(run(ok)) == 0),
-             ('the exemption is honoured', len(run(exempt)) == 0)]
+             ('the exemption is honoured', len(run(exempt)) == 0),
+             ('a comment that names the construct is not a call site', len(run(comment)) == 0)]
     for name, good_ in cases:
         print(('ok   ' if good_ else 'FAIL ') + name)
     return 0 if all(g for _, g in cases) else 1

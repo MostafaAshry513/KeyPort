@@ -22,11 +22,12 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 # THE COLD START IS THE LIBRARY'S NOW (kp-185), AND TWO THINGS ABOUT THIS FILE CHANGED WITH IT. Its clear pause was 0.3s
 # and is now one second, and its wait was sixty dumps at 0.5s - returning 0 even when the editor never arrived - and is
-# now bounded by the clock, returning 1 when the editor never arrived so the rows after it read NO-SIGNAL. Its ANR
-# dismissal was tap_text '^Wait$' and is now tapt 'Wait|Close app|OK': a dialog offering only Close app or OK is
-# dismissed where this file used to leave it on screen. THAT IS THE ONE WAY A VERDICT COULD MOVE, and if a row below
-# changes across this commit the question is whether the old verdict was the dialog and not the app - which this comment
-# cannot answer and a run can. Runtimes either side of this commit are not comparable: the clear pause and the wait bound
+# now bounded by the clock, returning 1 when the editor never arrived so the rows after it read NO-SIGNAL. THE ANR
+# DISMISSAL IS fresh()'S AND THIS FILE CARRIES NONE OF ITS OWN: an earlier note here said this file's dismissal "is now
+# tapt 'Wait|Close app|OK'", and that was already untrue of the file - it has no tap of its own - and is now untrue of the
+# library too, which dismisses by Wait with OK as the non-killing fallback and never by Close app. THAT IS THE ONE WAY A
+# VERDICT COULD MOVE, and if a row below changes across this commit the question is whether the old verdict was the dialog
+# and not the app - which this comment cannot answer and a run can. Runtimes either side of this commit are not comparable: the clear pause and the wait bound
 # both changed.
 . "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the one cold start (kp-185)
 anr_suppress "$OUT" setup || true
@@ -45,7 +46,7 @@ cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; }
 key()   { adb shell input keyevent "${K[$1]}"; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)
 # THE STATUS LINE IS READ THROUGH lib/text_attrs.inc.sh, NOT WITH A GREP OVER text="...". uiautomator writes the dump as
 # XML, so a crumb the screen shows as "Alpha > Beta" arrives as "Alpha &gt; Beta" - and the grep this file carried printed
 # the escaped form, so BC1/BC2/BC3/BC5 compared 'Alpha > Beta' against 'Alpha &gt; Beta' and redded on a build whose
@@ -60,6 +61,7 @@ dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out
 # driver"), so the driver brings the emitter its library reaches for. Nothing here calls text_attrs_row(); this is the
 # closure, not a row.
 . "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the emitter lib/text_attrs.inc.sh's row helper calls
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res()/resm(): the row writers, one copy instead of a private copy per script
 texts() { dump "$1" >/dev/null; text_attrs_read "$OUT/$1.xml" "$OUT/$1.textsrc.txt" text; }
 alive() { adb shell pidof $PKG >/dev/null; }
 
@@ -67,21 +69,7 @@ alive() { adb shell pidof $PKG >/dev/null; }
 # run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate
 # lib/row_cells.inc.sh's res and resm already carry. A lost emulator leaves the row's own verdict instead of a FAIL
 # for an app that never died (run 49091197253), and a row written after `am force-stop` records its death (PERSIST-KILL-KIND).
-res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
-  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then
-  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  fi
-  # A ROW CANNOT STAND ON A FILE THIS RUN NEVER WROTE. The evidence cell is a literal this script writes, so without this
-  # the verdict below is a promise about a file nothing opened: measured on this tree, a local writer of this shape wrote
-  # PASS for a row citing gone.xml, gone.raw and gone.txt with none of the three on disk. The shared writer has applied
-  # this rule since 2026-12-13; this copy did not, which is the whole of the defect.
-  if ! row_evidence_missing "$4"; then
-    local measured=$r; [ "$r" = PASS ] && measured="PASS (a row cannot stand on a file that does not exist)"
-    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
-  fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
-tap_text() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+tap_text() { dump_to "$1" || return 1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
@@ -118,7 +106,7 @@ crumb_absent() { # $1 dump name, $2 substring: echo the status line once it is s
     prev="$t"; sleep 0.6; done; echo "$t"; return 1; }
 want() { [ -z "${SHARD_ROWS:-}" ] && return 0; case " $SHARD_ROWS " in *" $1 "*) return 0;; *) return 1;; esac; }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 
@@ -197,7 +185,7 @@ CTL_WHY=""
 openfile 'notes\.txt' || CTL_WHY=${OPENFILE_WHY:-"the open of notes.txt returned non-zero and gave no reason"}
 if [ -n "$CTL_WHY" ]; then
   crumb_wait bc0 'Plain text' >/dev/null
-  resn BC0 "$C_BC0" 0 "notes.txt was never opened, so the control had no subject: $CTL_WHY; evidence: bc0.xml"
+  resn BC0 "$C_BC0" 0 "the notes file was never opened, so the control had no subject: $CTL_WHY; evidence: bc0.xml"
 else
   # THE OPEN BEING PROVED IS NOT THE SAME FACT AS THE CONTROL FILE BEING ON SCREEN, AND THIS BLOCK USED TO TREAT IT AS ONE.
   # openfile returns 0 only after the app wrote its own 'file.open name=notes.txt' (lib/openfile.inc.sh), so the app did take

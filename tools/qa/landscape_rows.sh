@@ -4,6 +4,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
 . "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
@@ -43,7 +44,7 @@ key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
 line()  { txt "$1"; key enter; }                                  # type and submit
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl+Shift+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
 # v5: on phone widths a file opened from the tree closes the floating tree by itself, so Ctrl+B is a plain
@@ -55,7 +56,7 @@ alive() { adb shell pidof $PKG >/dev/null; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump_to "$1" || return 1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
@@ -69,7 +70,7 @@ PYX
 # v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 # THE GEOMETRY IS AN INPUT THIS SCRIPT SETS, the way step 1's four scripts do, not a property it inherits from whatever the workflow
 # left behind. Pass A used to inherit the dispatch geometry and then rotate it, which is how a portrait screen came to be labelled
 # landscape. Set, record, refuse if the override did not apply - and only then let land() verify the turn from the dump.
@@ -77,7 +78,7 @@ adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sle
 { adb shell wm size; adb shell wm density; } > "$OUT/geometry.txt" 2>&1
 grep -q 'Override size: 2400x1080' "$OUT/geometry.txt" || { echo "geometry not applied: $OUT/geometry.txt does not carry Override size: 2400x1080" >&2; exit 3; }
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; dismiss_anr anr0; adb shell input keyevent 3; sleep 2
 
 # helpers (keycodes: [ 71, ] 72, Home 122, End 123, Tab 61, Esc 111)
 foldk()   { adb shell input keycombination $CTRL $SHIFT 71; sleep 1; }       # Ctrl+Shift+[
@@ -98,7 +99,7 @@ adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/fold.py /sdcard/Docum
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/fold.py >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear; fresh
 for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt fo_a '^Documents$'; sleep 2; tapt fo_b '^kpproj$'; sleep 2; tapt fo_c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt fo_d '^ALLOW$|^Allow$'; sleep 5
+  dismiss_anr anrw 4; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
 TAPWHY=""; tree_pick fold.py 8 || TAPWHY="$TREE_WHY"; sleep 3; want_close   # open the file, hide the tree so gutter/marker taps have fixed coordinates
@@ -337,12 +338,22 @@ landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
   adb shell input keyevent 111; sleep 1
   # L1 editor with gutter, tabs and status bar: chrome must leave most of the height to the editor
   dump L1$T >/dev/null; shot L1$T-editor
-  read W H <<<"$(screenwh L1$T)"; read tl tt tr tb <<<"$(nb L1$T 'fold.py')"; read sl st sr sb <<<"$(nb L1$T 'Ln [0-9]+, Col')"
+  # THE TAB STRIP IS SELECTED BY ITS CLOSE BUTTON, NOT BY THE FILE NAME. `nb L1$T 'fold.py'` matched the first node whose
+  # text OR content-desc says fold.py, and in a dump that node is the FILE TREE ROW at y 439..470, not the tab: tb became a
+  # tree row's bottom edge and chrome came out 77% of the height for a layout whose own editor node spans y 84..630. The
+  # strip's close button carries content-desc="Close tab fold.py" and its bounds are y 0..84, which is the strip's own
+  # height; the tab label inside it spans 23..63 and a dirty file prefixes it with a bullet, so the close button is both
+  # the more reliable edge and the one a rename cannot break.
+  read W H <<<"$(screenwh L1$T)"; read tl tt tr tb <<<"$(nb L1$T 'Close tab fold\.py')"; read sl st sr sb <<<"$(nb L1$T 'Ln [0-9]+, Col')"
   local chrome=$(( (tb) + (H - st) )); local pct=$(( H>0 ? chrome*100/H : 100 ))
   # THE ROW'S OWN CELL SAID EVERY CONDITION WAS MET AND THE ROW SAID FAIL, because the boolean carried a landscape precondition the
   # cell never mentioned: [ "$W" -gt "$H" ]. In 49127970465 arm A read 1080x2400 - portrait - so the rotate had not landed and the row
   # measured a portrait screen under a landscape label. That is a precondition, and it is its own NO-SIGNAL.
-  if [ "${H:-0}" -eq 0 ] || [ "$W" -le "$H" ]; then
+  # AN ABSENT ANCHOR IS NOT A SMALL CHROME. nb() prints 0 0 0 0 when nothing matched, and a zero edge makes chrome read
+  # 12% - a pass on a measurement that was never taken. The three anchors are named in the abstention instead.
+  if [ "${tb:-0}" -le 0 ] || [ "${st:-0}" -le 0 ]; then
+    resn L1$T "landscape ${W}x${H}: the tab strip or the status line was not on screen (tab strip bottom y=${tb:-0}, status top y=${st:-0}), so the chrome between them has no reading - an anchor that is absent is not a chrome of zero" "L1$T-editor.png (the dump is $OUT/L1$T.xml; the strip is matched by content-desc 'Close tab <file>')"
+  elif [ "${H:-0}" -eq 0 ] || [ "$W" -le "$H" ]; then
     resn L1$T "landscape ${W}x${H}: the screen is not in landscape, so this row has no landscape layout to read (tab bar bottom y=$tb, status top y=$st)" "L1$T-editor.png (the dump reads ${W}x${H}; a rotate that did not land is a precondition, not a layout finding)"
   else
   res L1$T "landscape ${W}x${H} (land_rotation=${LAND_ROT:-unrecorded}, the value the dump confirmed): tab bar bottom y=$tb, status bar top y=$st, chrome takes $pct% of the height (target <= 32%; the top menu bar and the 40dp tab close target are deliberate chrome); status bar and tab visible, nothing off-screen (status bottom $sb <= $H)" $([ "$H" -gt 0 ] && [ "$W" -gt "$H" ] && [ "$st" -gt 0 ] && [ "$sb" -le "$H" ] && [ "$pct" -le 32 ] && echo 1 || echo 0) "L1$T-editor.png (judge gutter/line numbers, tab strip, breadcrumb, wasted space)"

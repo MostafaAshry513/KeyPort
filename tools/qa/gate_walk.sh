@@ -7,7 +7,13 @@
 # on the same APK; any FAIL fails the gate.
 # Usage: gate_walk.sh app-debug.apk outdir
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
-. "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
+. "$(dirname "$0")/lib/exit_chain.inc.sh"
+. "$(dirname "$0")/lib/row_sweep.inc.sh"   # row_sweep(): stop what a previous step left running; row_run_bounded(): the ceiling on each nested script   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
+# A CANCELLED JOB SENDS TERM BEFORE IT SENDS KILL, AND THIS IS WHERE THAT TERM IS USED. Without it, stopping the walk kills
+# the shell and leaves the row script it was waiting on reparented to init with nothing holding its ceiling - 24 minutes of
+# tablet_rows.sh pressing the device after a leg released its slot. The handler KILLs the group row_run_bounded started and
+# then exits 143, which runs the EXIT chain, so the ledger is still flushed and the geometry still restored.
+trap 'row_kill_child; exit 143' TERM INT HUP
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-gate-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"; : > "$OUT/frames.txt"
 # EVERY adb CALL IN THIS SCRIPT IS BOUNDED, BY ONE FUNCTION, SO THERE IS NO NEXT HANG TO FIND BY EXPERIMENT.
@@ -132,7 +138,7 @@ print('%.4f' % (d/max(n,1)))
 PYX
 }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 adb shell wm size 2400x1080 >/dev/null 2>&1; adb shell wm density 420 >/dev/null 2>&1; sleep 3
 echo "geometry: $(adb shell wm size | tr -d '\r\n') | $(adb shell wm density | tr -d '\r\n')" >> "$OUT/results.md"
@@ -315,7 +321,7 @@ welpoll() { WTRY=0; for i in 1 2 3 4 5 6 7 8; do WTRY=$i
     if [ "$wrc" = 2 ]; then WEL="unread ($WM) on attempt $WTRY"; return 2; fi
     if [ "$wrc" = 0 ]; then WEL="yes ($WM) after $WTRY attempt(s)"; return 0; fi
     sleep 1; done; WEL=no; return 1; }
-REGRC=0; REGSUM=""; REGPOP=""; RESETBAD=0; RESETSUM=""
+REGRC=0; REGSUM=""; REGPOP=""; RESETBAD=0; RESETSUM=""; CONTAM=0; CONTSUM=""
 for s in $SCRIPTS; do
   [ -f "$(dirname "$0")/$s" ] || { REGSUM="$REGSUM $s:MISSING"; REGPOP="$REGPOP ${s%.sh}:NO-SCRIPT"; REGRC=1; continue; }
   adb shell wm size reset >/dev/null 2>&1; adb shell wm density reset >/dev/null 2>&1; sleep 2
@@ -336,7 +342,26 @@ for s in $SCRIPTS; do
   case "$WEL" in yes*) ;; *) RB="$RB the app did not come back on the Welcome tab after pm clear ($WTRY attempt(s) in round $ROUND; last dump text: $(texts gwboot | grep -v '^$' | head -6 | tr '\n' '/'))";; esac
   [ -n "$RB0" ] && RB="$RB0 $RB"
   if [ -n "$RB" ]; then RESETBAD=1; RESETSUM="$RESETSUM ${s%.sh}:$RB"; else RESETSUM="$RESETSUM ${s%.sh}:ok($WTRY)$([ "$ROUND" = 2 ] && echo '+2nd-clear')"; fi
-  bash "$(dirname "$0")/$s" "$APK" "$OUT/reg-${s%.sh}" > "$OUT/reg-${s%.sh}.log" 2>&1; rc=$?
+  # A STEP THAT STARTS ON A DEVICE ANOTHER ROW SCRIPT IS STILL DRIVING IS NOT A MEASUREMENT OF THE APP, SO IT IS NOT RUN.
+  # The scripts fork readers and nested helpers, and one that ends by timeout or signal does not always take them with it;
+  # the leftovers keep driving the emulator while this script writes its rows. Recording that as contaminated still leaves
+  # a number in the ledger that somebody will read and subtract, so the walk stops here instead and names the process by
+  # pid and argv. A script that was not run has no rows, and the W14 row says not-run rather than a count of them.
+  FOREIGN=$(row_sweep_names)
+  if [ -n "$FOREIGN" ]; then
+    printf '| GATE-DEVICE | no other row script is driving the device | NO-SIGNAL: %s was not run: another row script was alive on this device when the step started, so a row it wrote would be a reading of that process and not of the app (%s); the regression loop stopped here and the scripts behind it did not run | ps -eo pid=,args= |\n' "$s" "$FOREIGN" >> "$OUT/results.md"
+    echo "FATAL: another row script is alive on this device: $FOREIGN" >&2
+    CONTAM=1; CONTSUM="$CONTSUM ${s%.sh}:not-run(foreign)"
+    break
+  fi
+  # AND THE STEP IS BOUNDED. A script that hangs took the whole walk with it four times tonight; the ceiling is per script
+  # and the state it ended in is named, so a timeout reads as NO-SIGNAL for that script rather than as a FAIL of its
+  # subject - reg_verdict already reds a non-zero status, and CONTSUM says which status and why.
+  row_run_bounded "$(dirname "$0")/$s" "$APK" "$OUT/reg-${s%.sh}"; rc=$?
+  case "$ROW_RUN_STATE" in
+    ok) ;;
+    *) CONTAM=1; CONTSUM="$CONTSUM ${s%.sh}:${ROW_RUN_STATE}-after-${ROW_RUN_T}s" ;;
+  esac
   P=$(grep -c '| PASS |' "$OUT/reg-${s%.sh}/results.md" 2>/dev/null); F=$(grep -c '| FAIL |' "$OUT/reg-${s%.sh}/results.md" 2>/dev/null)
   REGSUM="$REGSUM ${s%.sh}:${P:-0}/${F:-0}"
   # A NESTED RUN IS A SECOND POPULATION, and this is the same comparison every runner now makes for itself: a nested
@@ -350,10 +375,14 @@ for s in $SCRIPTS; do
   fi
   reg_verdict "${F:-0}" "$rc" || REGRC=1
 done
-res W14-REGRESSION "every prior feature's row script runs on this same build and none reports a FAIL (PASS/FAIL per script:$REGSUM), every nested ledger carries every row its script declares (nested population:$REGPOP), and each one started from the emulator's own geometry with a cleared app on the Welcome tab (reset per script:$RESETSUM)" $([ "$REGRC" = 0 ] && [ "$RESETBAD" = 0 ] && echo 1 || echo 0) "reg-*/results.md reg-*.log population-short.log gwboot.xml"
+res W14-REGRESSION "every prior feature's row script runs on this same build and none reports a FAIL (PASS/FAIL per script:$REGSUM), every nested ledger carries every row its script declares (nested population:$REGPOP), each one started from the emulator's own geometry with a cleared app on the Welcome tab (reset per script:$RESETSUM), and no step ran on a device a previous step was still driving or past its own ceiling (contamination:${CONTSUM:-none})" $([ "$REGRC" = 0 ] && [ "$RESETBAD" = 0 ] && [ "$CONTAM" = 0 ] && echo 1 || echo 0) "reg-*/results.md reg-*.log population-short.log gwboot.xml"
 
 if [ -f "$(dirname "$0")/gap_rows.sh" ]; then
-  bash "$(dirname "$0")/gap_rows.sh" "$APK" "$OUT/gap" > "$OUT/gap.log" 2>&1; GRC=$?
+  # THE GAP RUN IS BOUNDED TOO, AND ITS OWN ROW CARRIES THE STATE. W14 above has already been written by the time this
+  # runs, so a contamination flag raised here would reach no row - the state is folded into GAPSTATE instead, which W13
+  # names in its evidence and in its verdict.
+  row_run_bounded "$(dirname "$0")/gap_rows.sh" "$APK" "$OUT/gap"; GRC=$?
+  GAPSTATE="$ROW_RUN_STATE"
   GF=$(grep -c '| FAIL |' "$OUT/gap/results.md" 2>/dev/null); GP=$(grep -c '| PASS |' "$OUT/gap/results.md" 2>/dev/null); GM=$(grep -c '| MANUAL |' "$OUT/gap/results.md" 2>/dev/null)
   # gap_rows' last act is the revoke, and a revoke can restart the process, so the app is put back on its feet before
   # this row is judged: restore the grant, relaunch, wait for it. Without this the row called a green nested run
@@ -369,7 +398,7 @@ if [ -f "$(dirname "$0")/gap_rows.sh" ]; then
   if [ ! -s "$OUT/gap/results.md" ]; then
     resn W13-GAP-ROWS "the five real-device findings (Welcome close, settings full screen, theme app-wide, fling rebound, terminal IME newline, split on a non-text tab) all pass: gap_rows exit $GRC" 0 "not measured: gap_rows wrote no ledger at gap/results.md (nested exit $GRC), so the FAIL count this row judges would be a file that was never written; gap.log tail: $(tail -3 "$OUT/gap.log" 2>/dev/null | tr '\n' '|')"
   else
-  res W13-GAP-ROWS "the five real-device findings (Welcome close, settings full screen, theme app-wide, fling rebound, terminal IME newline, split on a non-text tab) all pass: gap_rows exit $GRC, $GP PASS / $GM MANUAL / $GF FAIL; the grant its last row revoked is restored and the app relaunched before this row was judged (alive=$AL)" $([ "${GF:-1}" = 0 ] && echo 1 || echo 0) "gap/results.md gap.log"
+  res W13-GAP-ROWS "the five real-device findings (Welcome close, settings full screen, theme app-wide, fling rebound, terminal IME newline, split on a non-text tab) all pass: gap_rows exit $GRC, $GP PASS / $GM MANUAL / $GF FAIL; the grant its last row revoked is restored and the app relaunched before this row was judged (alive=$AL; how it ended: ${GAPSTATE:-ok} against a ${ROW_RUN_T}s ceiling)" $([ "${GF:-1}" = 0 ] && [ "${GAPSTATE:-ok}" = ok ] && echo 1 || echo 0) "gap/results.md gap.log"
   fi
 else
   res W13-GAP-ROWS "gap_rows.sh must sit beside gate_walk.sh; it was not found" 0 "missing gap_rows.sh"

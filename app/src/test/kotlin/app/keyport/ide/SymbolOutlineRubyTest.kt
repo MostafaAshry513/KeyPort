@@ -18,6 +18,10 @@ class SymbolOutlineRubyTest {
     @Test fun rubyIsALanguageTheOutlineKnows() {
         assertEquals("ruby", SymbolOutline.languageFor("app.rb"))
         assertEquals("ruby", SymbolOutline.languageFor("lib/shop/cart.rb"))
+        // THE RUBY-NOSCRIPT FILES ARE RUBY BY NAME, and the name rule answers a scope the outline's own switch does not
+        // list: without a case for source.ruby there, a Gemfile was coloured and its breadcrumb was empty.
+        assertEquals("ruby", SymbolOutline.languageFor("Gemfile"))
+        assertEquals("ruby", SymbolOutline.languageFor("Rakefile"))
     }
 
     @Test fun classesModulesAndMethodsAreFoundWithTheirNesting() {

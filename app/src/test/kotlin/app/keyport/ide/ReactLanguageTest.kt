@@ -37,7 +37,9 @@ class ReactLanguageTest {
 
     @Test fun anUnknownExtensionStillResolvesToNothing() {
         assertNull(Syntax.scopeFor("notes.txt"))
-        assertNull(Syntax.scopeFor("Makefile"))
+        // A MAKEFILE WAS THE SECOND CASE HERE and it is not an unknown name any more: it is a language by its name now
+        // (source.makefile, answered in ConfigNames), which is what that commit was for. Asserting null on it here would
+        // make this test demand that the app forget something it learned.
     }
 
     @Test fun theStatusLineNamesTheReactLanguage() {

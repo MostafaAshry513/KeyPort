@@ -1,0 +1,5 @@
+# Scripts in tools/qa that no group in .github/workflows/qa-multi.yml dispatches, as of the tree that wrote this
+# file. A script nobody dispatches produces no row at all, which reads like a night where everything passed.
+# The count may only fall; a new script reds until a group names it.
+# Measured with: python3 tools/qa/group_coverage_check.py --baseline tools/qa/group_coverage_baseline.txt
+ungrouped=46 measured_on=2026-12-28

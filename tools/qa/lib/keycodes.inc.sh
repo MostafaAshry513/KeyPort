@@ -9,7 +9,11 @@
 #
 # THE NUMBERS ARE ANDROID'S KeyEvent codes. A chord's FINAL key is one of these; the modifiers are named separately
 # (ctrl 113, shift 59, alt 57) because `input keycombination` takes them as arguments, not as parts of the code.
-declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [back]=4 [equals]=70 [minus]=69 [bsl]=73 [0]=7 [1]=8 [2]=9 [end]=123 [home]=122 [left]=21 [right]=22 [rb]=72 [rbracket]=72 [lbracket]=71 [fdel]=112 [pagedown]=93 [space]=62 [3]=10 [4]=11 [5]=12 [6]=13 [7]=14 [8]=15 [9]=16 [up]=19 [down]=20)
+# THE FOUR NAMES ANDROID GIVES THE ARROWS ARE IN THE MAP, because they are the names a person writes. `dpad_right` stopped a
+# device leg three rows into landing_rows.sh with "has no keycode for 'dpad_right'" while `right` sat in this same map: the
+# row wrote KEYCODE_DPAD_RIGHT's own name, the map knew only the abbreviation, and the leg stopped. The abbreviation stays
+# and the Android name joins it - a map that answers both cannot refuse the spelling the platform prints.
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [back]=4 [equals]=70 [minus]=69 [bsl]=73 [0]=7 [1]=8 [2]=9 [end]=123 [home]=122 [left]=21 [right]=22 [rb]=72 [rbracket]=72 [lbracket]=71 [fdel]=112 [pagedown]=93 [space]=62 [3]=10 [4]=11 [5]=12 [6]=13 [7]=14 [8]=15 [9]=16 [up]=19 [down]=20 [dpad_up]=19 [dpad_down]=20 [dpad_left]=21 [dpad_right]=22)
 
 # keycode_of: the final key of a chord -> its keyevent code, or nothing (and a non-zero return) when this map cannot
 # name it. Letters are KEYCODE_A..Z (29..54), function keys KEYCODE_F1..F12 (131..142), and the rest are spelled out.
@@ -58,6 +62,16 @@ keycode_of() { # final key of a chord -> the keyevent code, or nothing
     minus) printf '69' ;;
     comma) printf '55' ;;
     plus) printf '81' ;;
+    # THE KEY A CHORD ENDS WITH WHEN IT IS SPELLED THE WAY THE APP SPELLS IT. KeyChord.toString() renders the backslash
+    # key as a single \, so ctrl+backslash reaches the table - and this row - as `ctrl+\`, and the map answered every
+    # name for that key except the one the app prints: [bsl] is in K, `backslash` is in K, and `\` was in neither. A
+    # chord this map cannot send is a refusal, and it would have refused the whole leg for two bindings that work.
+    '\') printf '73' ;;   # KEYCODE_BACKSLASH
+    # THE KEY A CHORD ENDS WITH WHEN IT IS SPELLED THE WAY THE APP SPELLS IT. KeyChord.toString() prints the right
+    # bracket as `]`, so the select-enclosing-brackets chord reaches the table - and this row - as `ctrl+alt+]`. The map
+    # answered `rb` and `rbracket` and not the character the table prints, and a chord this map cannot send is a
+    # refusal: it would have refused the whole leg for a binding that works.
+    ']') printf '72' ;;   # KEYCODE_RIGHT_BRACKET
     '+') printf '81' ;;
     '-') printf '69' ;;
     ',') printf '55' ;;
@@ -78,8 +92,65 @@ keycode_of() { # final key of a chord -> the keyevent code, or nothing
 # `adb_input "right" input keyevent "$(keycode_of right)"` discards the resolver's exit status and its emptiness, so an
 # unknown name reaches adb as an empty word and adb refuses the whole call; that is a harness fault reported as adb's.
 # keycode_checked refuses here instead, with the name in the sentence, and never lets an empty word out.
+# _keycode_names - every name this map answers, one per line. Both halves are read: the case's own arms and the map's
+# keys, so a name added to either one is a name the refusal can name back.
+_keycode_names() {
+  # QUOTED, BECAUSE THESE ARE NAMES AND NOT CALLS. helper_defs_check reads a bare word followed by an argument as a call to a
+  # helper, and an unquoted list of names is exactly that shape: it read `grave` here as a call to a function nothing defines.
+  # The quotes say what the line means - a list of the names the map answers - instead of adding the list to a baseline.
+  { printf '%s\n' 'left' 'right' 'up' 'down' 'home' 'escape' 'esc' 'space' 'enter' 'end' 'tab' 'fdel' 'pagedown' 'rb' \
+      'lbracket' 'rbracket' 'slash' 'grave' 'backtick' 'minus' 'comma' 'plus';
+    printf '%s\n' ']' '+' '-' ',' '/' '`' '\';
+    printf '%s\n' "${!K[@]}"; } | sort -u
+}
+
+_lev() { # <a> <b> -> the edit distance between them, as a number
+  local a=$1 b=$2 i j cost m d1 d2 d3 la=${#1} lb=${#2}
+  local -a prev cur
+  for ((j=0; j<=lb; j++)); do prev[j]=$j; done
+  for ((i=1; i<=la; i++)); do
+    cur[0]=$i
+    for ((j=1; j<=lb; j++)); do
+      cost=1; [ "${a:i-1:1}" = "${b:j-1:1}" ] && cost=0
+      d1=$((prev[j] + 1)); d2=$((cur[j-1] + 1)); d3=$((prev[j-1] + cost))
+      m=$d1; [ "$d2" -lt "$m" ] && m=$d2; [ "$d3" -lt "$m" ] && m=$d3
+      cur[j]=$m
+    done
+    prev=("${cur[@]}")
+  done
+  printf '%s' "${prev[lb]}"
+}
+
+_keycode_suggestion() { # an unknown name -> the closest name this map answers, or nothing
+  local k=$1 stripped cand d best="" bestd=99
+  # A PREFIX IS THE COMMONEST WAY TO SPELL A KEY WE ALREADY KNOW - dpad_right, key_esc, keycode_home. Strip the prefix the
+  # platform puts in front and ask again before measuring any distance.
+  stripped=$(printf '%s' "$k" | sed -E 's/^(dpad|keycode|key)[_-]//')
+  if [ "$stripped" != "$k" ] && keycode_of "$stripped" >/dev/null 2>&1; then printf '%s' "$stripped"; return 0; fi
+  while IFS= read -r cand; do
+    [ -n "$cand" ] || continue
+    d=$(_lev "$k" "$cand")
+    if [ "$d" -lt "$bestd" ]; then bestd=$d; best=$cand; fi
+  done <<< "$(_keycode_names)"
+  # A SUGGESTION THAT IS NOT CLOSE IS NOISE. Two edits is a typo; five is a different word, and naming it would teach a
+  # reader to trust a guess.
+  [ "$bestd" -le 2 ] && printf '%s' "$best"
+  return 0
+}
+
 keycode_checked() {
-  local c
-  c=$(keycode_of "$1") || { echo "harness: keycode_checked has no keycode for '$1' - the map in lib/keycodes.inc.sh answers ${#K[@]} names and none of them is that; an empty keycode is a word that presses nothing, not a key that did nothing" >&2; exit 2; }
+  local c sug
+  # A REFUSAL THAT SAYS ONLY "NO" MAKES THE READER SEARCH. dpad_right stopped a device leg three rows in while `right` sat
+  # in the same map: the name was one line away and the sentence did not say so. The suggestion closes the gap in a second
+  # instead of in a run, and the two sentences differ so a reader knows whether there is a candidate at all.
+  if ! c=$(keycode_of "$1"); then
+    sug=$(_keycode_suggestion "$1")
+    if [ -n "$sug" ]; then
+      echo "harness: keycode_checked has no keycode for '$1' - the map in lib/keycodes.inc.sh answers ${#K[@]} names and none of them is that; did you mean '$sug'? an empty keycode is a word that presses nothing, not a key that did nothing" >&2
+    else
+      echo "harness: keycode_checked has no keycode for '$1' - the map in lib/keycodes.inc.sh answers ${#K[@]} names and none of them is that, and no name in it is within two edits; an empty keycode is a word that presses nothing, not a key that did nothing" >&2
+    fi
+    exit 2
+  fi
   printf '%s' "$c"
 }

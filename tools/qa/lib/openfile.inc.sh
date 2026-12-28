@@ -48,6 +48,54 @@ _openfile_logcount() { # <pattern> ; sets LC_N and LC_WHY; 1 when the log was no
   count_read --empty-is-zero "$lc" "$pat"
 }
 
+_openfile_last_return() { # the app's last granted-path line, verbatim; empty when it logged none
+  adb logcat -d -s KeyPort 2>/dev/null | grep 'folder.picker return result=path:' | tail -1
+}
+
+# openfile_read_back FOLDER SINCE -> 0 only when the app logged a NEW result=path: line ending in /FOLDER.
+#
+# THE READ-BACK MOVED HERE FROM lib/saf_folder.inc.sh, AND IT REPLACES A WEAKER ONE IN THIS FILE. The check openfile() used
+# to run inline counted the app's return lines with `adb logcat -d ... | grep -c`, which cannot tell "the app logged
+# nothing" from "logcat never answered": both are 0, and a logcat that failed made a returned tree read as a picker that
+# never answered. The folder side had already solved that with count_read --empty-is-zero (logcount.inc.sh) and proved it
+# with a refusing case; the file side was still counting the old way. One act, one verification: this is it, and openfile()
+# calls it instead of its own copy.
+#
+# SINCE is the number of result=path: lines taken BEFORE the tap, so an open earlier in the same run cannot answer for
+# this one. Sets OPENFILE_RET (the app's line, verbatim) and OPENFILE_WHY (which step failed, or the path that came back
+# instead of the one this grant needed).
+openfile_read_back() { # FOLDER SINCE
+  local folder=${1:-} since=${2:-0} i ret
+  OPENFILE_RET=""; OPENFILE_WHY=""
+  if [ -z "$folder" ]; then OPENFILE_WHY="no folder was named, so there was no path to check the picker's answer against"; return 1; fi
+  for i in $(seq 1 10); do
+    if ! _openfile_logcount 'folder.picker return result=path:'; then
+      OPENFILE_WHY="the app log could not be read ($LC_WHY), so whether the picker returned a tree was not measured"
+      return 1
+    fi
+    if [ "$LC_N" -gt "${since:-0}" ]; then
+      ret=$(_openfile_last_return)
+      OPENFILE_RET="$ret"
+      # THE PATH IS THE ANSWER. A picker that returned a tree has said WHICH tree, and the only question left is whether it
+      # is the one this grant needed. SABOTAGE accepts any path so the selftests can show this comparison is the refusal;
+      # both names are honoured because the folder-side selftest still sets the older one.
+      if [ "${OPENFILE_READ_BACK_SABOTAGE:-${SAF_FOLDER_SABOTAGE:-0}}" = 1 ]; then return 0; fi
+      case "$ret" in
+        *"/$folder") return 0 ;;
+        *) OPENFILE_WHY="the picker returned a tree, but not the one this grant needs: the app logged '$ret' and the grant needs a path ending in /$folder"
+           return 1 ;;
+      esac
+    fi
+    sleep 1
+  done
+  if _openfile_logcount 'folder.picker return result=cancel' && [ "$LC_N" -gt 0 ]; then
+    OPENFILE_WHY="the picker returned no tree ('folder.picker return result=cancel'): USE THIS FOLDER was not the control that finished it, so no folder was granted"
+  else
+    OPENFILE_WHY="USE THIS FOLDER was tapped but the app logged no new 'folder.picker return result=path:' within 10s, so the result never reached it"
+  fi
+  return 1
+}
+
 openfile() { # $1 = file name pattern, $2 = the folder the project must be (default kpproj)
   local f="$1" folder="${2:-kpproj}" i xy xy2 name before after hit tries ret now
   OPENFILE_WHY=""   # the caller prints this when the function returns 1: which assertion failed, in the row's own words
@@ -92,6 +140,14 @@ openfile() { # $1 = file name pattern, $2 = the folder the project must be (defa
     fi
     return 1
   fi
+  # A PICKER THAT CANNOT GRANT WHERE IT LANDED IS NOT A PICKER THAT LACKS THE FOLDER. The device box's run showed the
+  # restriction dialog ("Can't use this folder", with CREATE NEW FOLDER offered where USE THIS FOLDER should be) and no
+  # kpproj row anywhere, and the sentence below then said the folder row was missing - naming the wrong cause for nine
+  # rows. The dialog is read here, before any tap, so the row says what the screen said.
+  if [ "${SABOTAGE_OPENFILE_RESTRICTED:-0}" != 1 ] && grep -q "Can't use this folder" "$OUT/openfile-picker.xml" 2>/dev/null; then
+    OPENFILE_WHY="the picker opened on a location it cannot grant ('Can't use this folder', offering CREATE NEW FOLDER where USE THIS FOLDER belongs), so no folder row was reachable: nothing was opened and the app refused nothing"
+    return 1
+  fi
   # NAVIGATE FROM A KNOWN ROOT, THEN REQUIRE THE FOLDER. The tap this replaces was `&& [ -n "$xy" ] && { tap; }`, which
   # skipped silently when the row was not on screen: the picker then had nothing selected, USE THIS FOLDER was disabled,
   # and the open returned nothing with no line anywhere saying the folder was never reached.
@@ -104,14 +160,18 @@ openfile() { # $1 = file name pattern, $2 = the folder the project must be (defa
     return 1
   fi
   xy=$(_openfile_xy "oopen1a$RANDOM" '^Documents$') && [ -n "$xy" ] && { adb shell input tap $xy; sleep 2; }
-  hit=0
+  hit=0; last=""
   for tries in 1 2 3; do
-    xy=$(_openfile_xy "oopen1b$RANDOM" "^ *$folder\$") || xy=""
+    last="oopen1b$RANDOM"
+    xy=$(_openfile_xy "$last" "^ *$folder\$") || xy=""
     [ -n "$xy" ] && { hit=1; break; }
     sleep 1
   done
   if [ "$hit" != 1 ]; then
-    OPENFILE_WHY="the picker is on screen but carries no '$folder' row after tapping Documents (oopen1b dump), so the folder this open needs was never reached and USE THIS FOLDER would have granted whatever was already selected"
+    # THE CELL NAMES THE FILE THE RUN WROTE. The message said "(oopen1b dump)" while the dump on disk is oopen1b<random>.xml,
+    # so a reader who went looking for it found nothing - the same shape as a row citing a name it never wrote. The last
+    # attempt's name is carried into the sentence instead, so the citation resolves.
+    OPENFILE_WHY="the picker is on screen but carries no '$folder' row after tapping Documents (dump: $last.xml), so the folder this open needs was never reached and USE THIS FOLDER would have granted whatever was already selected"
     return 1
   fi
   adb shell input tap $xy; sleep 2
@@ -130,29 +190,15 @@ openfile() { # $1 = file name pattern, $2 = the folder the project must be (defa
   # THE APP'S OWN LINE THAT SAYS THE PICKER CAME BACK WITH A TREE, read as an increase over the count taken before the chord
   # so a previous open in the same run cannot answer for this one. result=cancel is a different fact from a picker that
   # never opened, and both are the harness's.
-  local back=0
-  ret=""
-  for t in $(seq 1 10); do
-    if [ "$(adb logcat -d -s KeyPort 2>/dev/null | grep -c 'folder.picker return result=path:')" -gt "${returns0:-0}" ]; then
-      back=1; ret=$(adb logcat -d -s KeyPort 2>/dev/null | grep 'folder.picker return result=path:' | tail -1); break
-    fi
-    sleep 1
-  done
-  if [ "$back" != 1 ]; then
-    if adb logcat -d -s KeyPort 2>/dev/null | grep -q 'folder.picker return result=cancel'; then
-      OPENFILE_WHY="the picker returned no tree ('folder.picker return result=cancel'): USE THIS FOLDER was not the control that finished it, so no folder was granted and no file could be opened"
-    else
-      OPENFILE_WHY="the picker was on screen and USE THIS FOLDER was tapped, but the app logged no 'folder.picker return result=path:' within 10s, so the result never reached it"
-    fi
+  # THE VERIFICATION IS THE FOLDER SIDE'S, ONCE. openfile_read_back counts the app's return lines through count_read
+  # --empty-is-zero, so a logcat that never answered is a NO-SIGNAL naming it rather than a count of zero that reads as a
+  # picker that never returned a tree; and it requires the path the app logged to end in /$folder, which is the difference
+  # between "the picker came back" and "it came back with the folder this row needed".
+  if ! openfile_read_back "$folder" "${returns0:-0}"; then
+    OPENFILE_WHY="$OPENFILE_WHY"
     return 1
   fi
-  # THE APP NAMES THE PATH IT GRANTED, SO THE ROW CAN PROVE IT IS THE FOLDER IT WANTED. Without this, a picker that
-  # returned some other remembered folder read exactly like one that returned the fixture's.
-  case "$ret" in
-    *"/$folder") : ;;
-    *) OPENFILE_WHY="the picker returned a tree, but not the one this open needs: the app logged '$ret' and the row needs a path ending in /$folder"
-       return 1 ;;
-  esac
+  ret="$OPENFILE_RET"
   if [ "${OPENFILE_RECORD_TREE:-0}" = 1 ] && [ "${DOPEN_WRITTEN:-0}" != 1 ]; then
     DOPEN_WRITTEN=1
     if adb logcat -d -s KeyPort 2>/dev/null | grep -q 'welcome.close reason=tree'; then

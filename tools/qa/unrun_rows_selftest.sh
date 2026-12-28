@@ -20,8 +20,13 @@ if [ "${SABOTAGE:-0}" = 1 ]; then
     done < <(python3 "$(dirname "${BASH_SOURCE[0]}")/../unrun_rows.py" --script "${UNRUN_SCRIPT:-$0}" --results "$OUT/results.md" 2>/dev/null)
   }'
 fi
-cd "$(dirname "$0")/../.." || exit 1
-cd "$(dirname "$0")/../.." || exit 1
+# THE SCRIPT'S OWN DIRECTORY, NOT $0's. Invoked as `bash unrun_rows_selftest.sh` from tools/qa, $0 carries no path, so
+# dirname is '.' and `cd ./../..` lands ABOVE the repository: the test then reads files that are not there and reports
+# nine failures that belong to the caller's shell rather than to the library. Measured 2026-12-27: 13 passed from the
+# repo root, 4 passed / 9 failed from tools/qa, identically on main and on a patched tree - so it was never the patch.
+# BASH_SOURCE names the file this test lives in, and the python call twenty lines above already relies on it.
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || exit 1
+cd "$HERE/../.." || exit 1
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 pass=0; fail=0
 check() { if eval "$2"; then echo "  ok   $1"; pass=$((pass+1)); else echo "  FAIL $1"; fail=$((fail+1)); fi; }
@@ -60,8 +65,19 @@ run_flush() { # $1 = results path, $2 = script path -> writes to $1, stdout/stde
 ledger_rows() { # $1 = a results.md : prints its row count, or fails saying which file could not be read
   local f=$1 n
   [ -s "$f" ] || { echo "results.md was never written: $f is missing or empty, so a row count taken from it would be the silence of a file that was not there"; return 1; }
-  n=$(wc -l < "$f") || { echo "results.md could not be read: wc failed on $f"; return 1; }
-  [ "$n" -ge 2 ] || { echo "results.md holds $n line(s), fewer than the header every ledger carries, so it was not written by the flush"; return 1; }
+  # TABLE ROWS, NOT LINES. The flush now writes a `UNRUN <id>` machine line per unwritten id outside the table, so a
+  # line count would report the machine lines as rows - the same "table lines are not rows" mistake the arm summary made.
+  # `^|` NOT `^| `: the separator row is written both ways in this tree (`| --- | --- |` and `|---|`), and a pattern that
+  # needs the space counts the second spelling as a data row. Header + separator are the two lines subtracted.
+    # GREP 1 IS A LEGITIMATE ZERO AND GREP 2 IS A REFUSAL, and this is the selftest's own reader: an unreadable
+  # file has to red here, not read as a ledger with no rows.
+  n=$(grep -c '^|' "$f" 2>/dev/null); rc=$?
+  case $rc in
+    0) ;;
+    1) n=0 ;;
+    *) printf 'results.md could not be read (%s, grep exit %s)\n' "$f" "$rc" >&2; return 1 ;;
+  esac
+  [ "$n" -ge 2 ] || { echo "results.md holds $n table line(s), fewer than the header every ledger carries, so it was not written by the flush"; return 1; }
   printf '%d' $((n - 2))
 }
 
@@ -113,6 +129,37 @@ check 'a ledger that was never written fails the read and says so' \
       '! ledger_rows "$tmp/missing.md" >/dev/null 2>&1 && ledger_rows "$tmp/missing.md" 2>&1 | grep -q "results.md was never written"'
 check 'and an empty file is refused as not written, not counted as zero rows' \
       '! ledger_rows "$tmp/empty.md" >/dev/null 2>&1'
+
+# A ROW THE SCRIPT ITSELF DECLARES CONDITIONAL IS NOT ONE THIS RUN OWED. r11a_hunk_rows.sh marks its two control rows
+# `# conditional row: ... written only on the control build`, row_population_check honours that marker, and this flush did
+# not - so on every fix build the trap invented both and told the ledger the script had "stopped before this row ran"
+# when it had run to its end. Two readers of one declaration, disagreeing; the script's own marker is the rule.
+cat > "$tmp/cond_rows.sh" <<'FIX'
+emit_row() { echo "| $1 | $2 | PASS | $3 |" >> "$OUT/results.md"; }
+# conditional row: CCC-COND - written only on the control build (EXPECT=stub), where the control asserts it
+emit_row CCC-KEEP "a row every build writes" ev1
+emit_row CCC-COND "a row only the control build writes" ev2
+FIX
+mkdir -p "$tmp/t3"; printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$tmp/t3/results.md"
+OUT="$tmp/t3" UNRUN_SCRIPT="$tmp/cond_rows.sh" bash -c '
+  set -u
+  . tools/qa/lib/unrun_rows.inc.sh
+  unrun_rows_flush "the fixture never opened"
+' >/dev/null 2>&1
+check 'a row the script declares conditional is not invented by the flush' "! grep -q 'CCC-COND' \"$tmp/t3/results.md\""
+check 'and the row it does declare is still written' "grep -q '| CCC-KEEP |' \"$tmp/t3/results.md\""
+
+# A SCRIPT THAT FINISHED DID NOT STOP. The cell used to say "the script stopped before this row ran (exit status 0)" - a
+# contradiction that reads as a crash when what happened is that the script ran to its end without writing an id.
+mkdir -p "$tmp/t4"; printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$tmp/t4/results.md"
+OUT="$tmp/t4" UNRUN_SCRIPT="$tmp/fixture_rows.sh" bash -c '
+  set -u
+  . tools/qa/lib/unrun_rows.inc.sh
+  trap "unrun_rows_on_exit \"\$?\"" EXIT
+  exit 0
+' >/dev/null 2>&1
+check 'a clean exit says the script finished without writing the row' "grep -q 'finished without writing this row' \"$tmp/t4/results.md\""
+check 'and it does not claim the script stopped' "! grep -q 'stopped before this row ran' \"$tmp/t4/results.md\""
 
 echo "unrun_rows selftest: $pass passed, $fail failed"
 [ "$fail" = 0 ]

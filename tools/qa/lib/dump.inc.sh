@@ -154,7 +154,13 @@ dump_why() { # NAME -> the first reason this dump name failed, or nothing when i
   return 0
 }
 
-dump() { # NAME [DEVICE_PATH]
+dump_to() { # NAME [DEVICE_PATH] : the screen into $OUT/NAME.xml, with nothing on stdout
+  # ONE READER, TWO NAMES, AND THE IMPLEMENTATION IS THE QUIET ONE. This body used to be dump(), with dump_to() written as
+  # `dump "$@" >/dev/null` underneath it - and a DUMP_SOURCE=file switch that called dump_to from inside dump. That is a
+  # mutual recursion with no base case: six scripts set DUMP_SOURCE=file, so the first dump of each recursed until the
+  # shell died of stack exhaustion (exit 139, "Segmentation fault (core dumped)", no case, no verdict) and the pairwise
+  # matrix job read as a red test for six days. The switch is gone; the implementation lives here and dump() is the
+  # wrapper that prints, which is what the 144 other callers already expected of it.
   local name=$1 dev=${2:-$DUMP_DEVICE_PATH} f=${OUT:-}/$1.xml attempt=0 t0 t1 msg rc=0 COMP="" t0s=$SECONDS
   local A=${DUMP_ADB:-${ADB:-adb}}
   DUMP_REASON=
@@ -218,7 +224,6 @@ dump() { # NAME [DEVICE_PATH]
     _dump_log "$name" ok "$attempt"
     _dump_mark "$name" ok ""
     rm -f "${OUT:-}/dumpfail-$name.txt" 2>/dev/null || true
-    cat "$f"
     return 0
   done
   : > "$f"
@@ -228,4 +233,7 @@ dump() { # NAME [DEVICE_PATH]
   return 1
 }
 
-dump_to() { dump "$@" >/dev/null; }
+dump() { # NAME [DEVICE_PATH] : the same read, with the file on stdout
+  dump_to "$@" || return 1
+  cat "${OUT:-}/$1.xml"
+}

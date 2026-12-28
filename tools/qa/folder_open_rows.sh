@@ -31,10 +31,18 @@
 #
 # NO ROW HERE JUDGES A FAIL. The verdict of the run is the ledger's and control_assert.py's; lib/exit_tail.inc.sh ends
 # the run on what it measured, so a mutation leg can ask these rows to go red without the script killing its own job.
+. "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK this leg was invoked with, refusing a flag there
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-folder-open-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 FOLDER=kp_saf_split           # the folder the picker is sent to, and the name the sidebar has to carry
-PARENT_ONLY=kp_saf_parent.py  # a file in Downloads beside the folder, never inside it
+# THE FIXTURE LIVES IN DCIM, AND THE REASON IS THE OS. Android 11+ refuses Download, Documents and the root of internal
+# storage as a tree: the picker draws "Can't use this folder / To protect your privacy, choose another folder" where the
+# contents would have been, and never lists them. On 2026-12-28 the leg read that screen three times, called it "a
+# Downloads listing without the folder", and the diagnosis spent twenty minutes in MediaStore for a folder the OS had
+# refused to show. DCIM is grantable and ExternalStorageProvider reads the filesystem directly, so no media rescan is
+# needed and `cmd media` (absent on this image anyway) is not used.
+FIXTURE_DIR=/sdcard/DCIM
+PARENT_ONLY=kp_saf_parent.py  # a file in DCIM beside the folder, never inside it
 mkdir -p "$OUT"; : > "$OUT/results.md"
 UNRUN_WHY="the script exited before this row ran"
 # EVERY DECLARED ID GETS A ROW, EVEN WHEN THE SCRIPT STOPS: run 51894428011 counted 13 declared ids this script never
@@ -43,6 +51,8 @@ UNRUN_WHY="the script exited before this row ran"
 trap 'unrun_rows_on_exit "$?" "row_evidence_sweep"' EXIT
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 . "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_read_back(): the grant is the path the app logged, not the tap that was sent
+. "$(dirname "$0")/lib/saf_picker_state.inc.sh"   # picker_state(): the picker's screen is a refusal, a listing, or unreadable - three facts
+. "$(dirname "$0")/lib/grant_stop.inc.sh"   # grant_stop(): the run that never got its grant, counted and answered 2
 . "$(dirname "$0")/lib/anr.inc.sh"          # anr_suppress: the ANR dialog would cover the screen a row reads
 . "$(dirname "$0")/lib/device_select.inc.sh"   # device_select_require(): one device, or this leg measures nothing
 device_select_require
@@ -129,7 +139,7 @@ tree_has_file() { # xml-path  name -> prints 1 when a node's own text is exactly
   # IT PRINTS AND IT RETURNS, AND BOTH SAY THE SAME THING. It used to print 1/0 and exit 0 either way, so the two call
   # sites that wrote `if ! tree_has ...` were testing the echo's status and not the answer: both branches were dead, the
   # picker was never taken off its root listing, and the row tapped a screen that had no folder row in it while its
-  # evidence said the row had been there (run on fb431055: attempt 1 byte-identical to picker-downloads.xml, 167 nodes
+  # evidence said the row had been there (run on fb431055: attempt 1 byte-identical to picker-dcim.xml, 167 nodes
   # against 167 boxes, 0 occurrences of the folder name, yet tree_has answered "present"). A reader whose answer is read
   # as a status is the same defect as a reader that answers about a file it never read.
   local side="$OUT/tree-$(basename "$1" .xml).textsrc.txt"
@@ -162,8 +172,14 @@ app_start() { # a cold app with no remembered root: pm clear takes the grant and
 # THE PICKER PASS. Each step either lands or leaves PICK_WHY naming the screen it saw, so the two measured rows write
 # NO-SIGNAL with that reason instead of redding a build the harness never reached. The taps are by text, not by
 # coordinates: the picker's layout is the system's and it changes between images.
-saf_pick_folder() { # -> 0 when the picker finished on $FOLDER, 1 with PICK_WHY
-  PICK_WHY=
+saf_pick_folder() { # -> 0 when the picker finished on $FOLDER, 1 with PICK_WHY and PICK_STATE
+  PICK_WHY=""
+  # THE THREE STATES ARE NOT ONE, and the caller decides what each costs: REFUSED is the OS declining the location the
+  # picker is standing on, ABSENT is a listing that was read and does not carry the folder, NOT-READ is a screen this leg
+  # could not read at all. A row that said "never showed a row named $FOLDER" about a refusal sent its author looking for a
+  # folder the OS had refused to list.
+  PICK_STATE=""        # REFUSED | ABSENT | NOT-READ, set on every path that returns 1
+  PICK_BACKED=0
   # THE PICKER REMEMBERS WHERE IT WAS, SO A ROW THAT ASSUMES A VIRGIN DEVICE ABSTAINS ON ANY RUNNER THAT HAS TOUCHED IT.
   # Measured on a6724940: the system picker opened inside Documents/kpproj from a previous session, the Download row the
   # step below looks for was not in the listing, and the row came back NO-SIGNAL on a build where the behaviour it
@@ -185,34 +201,56 @@ saf_pick_folder() { # -> 0 when the picker finished on $FOLDER, 1 with PICK_WHY
   done
   if ! xml_has picker-open 'package="com.google.android.documentsui"'; then
     PICK_WHY="the folder picker did not come up: picker-open.xml is not package=\"com.google.android.documentsui\" after 25s, so the chord opened nothing"
+    PICK_STATE=NOT-READ
     return 1
   fi
-  # Downloads is where the fixture is. The drawer may already show it as a root; if it does not, open the roots list and
-  # take it from there. Either way the next dump has to carry the folder row itself.
+  # THE PICKER OPENS WHERE IT LAST WAS, AND THAT IS NOT A DETERMINISTIC START. On a device whose last grant came from
+  # Download it reopens inside it and draws "Can't use this folder" where the contents would be; on one whose last session
+  # sat in Documents/kpproj it reopens there (measured on a6724940). Either way the opening screen may carry neither DCIM
+  # nor the folder, so the row walks up to a screen that carries one of them - two presses at most - before it reads
+  # anything as a listing. That bound is the decision: a refusal the row can walk out of is a waypoint and never a row, and
+  # only a refusal it cannot leave is the precondition below.
+  while [ "$PICK_BACKED" -lt 2 ] \
+        && [ "$(tree_has picker-open DCIM)" != 1 ] \
+        && [ "$(tree_has picker-open "$FOLDER")" != 1 ]; do
+    PICK_BACKED=$((PICK_BACKED + 1))
+    $ADB shell input keyevent 4; sleep 2; dump picker-open >/dev/null
+  done
+  if [ "$(tree_has picker-open DCIM)" != 1 ] && [ "$(tree_has picker-open "$FOLDER")" != 1 ] \
+     && [ "$(picker_state "$OUT/picker-open.xml")" = REFUSED ]; then
+    PICK_STATE=REFUSED
+    PICK_WHY="the picker is standing on a location Android 11+ will not grant, $PICK_BACKED back press(es) did not leave it, and no screen it reached carries a DCIM row: $(picker_refusal_text "$OUT/picker-open.xml") (picker-open.xml)"
+    return 1
+  fi
+  # DCIM is where the fixture is, because Download is a location Android 11+ refuses as a tree. The picker's own root
+  # listing carries DCIM beside Documents and Download; the dump below has to carry the folder row itself.
   if [ "$(tree_has picker-open "$FOLDER")" != 1 ]; then
     # ENTER THE FOLDER'S PARENT, FROM THE DUMP THAT IS ON DISK. The picker opens on a root listing that carries the
-    # parent as its own row ("Download"), so the row taps that row in picker-open.xml. The old code tapped
-    # "Show roots" and "Downloads" against picker-roots.xml, a file nothing ever dumped - a tap aimed at a screen nobody
-    # had read - and it ran only when this branch was entered, which it never was while tree_has's answer was read as a
-    # status. On fb431055 that left the picker on its root listing and the row looking for the folder among the roots.
-    if ! tapt picker-open '^Download$'; then
-      PICK_WHY="the picker opened on a listing with no $FOLDER row and no Download row to enter (picker-open.xml; it carries: $(texts picker-open | tr '\n' '|' | cut -c1-200))"
+    # parent as its own row, so the row taps that row in picker-open.xml - "DCIM" now, because the fixture lives where the
+    # OS will grant a tree. The old code tapped "Show roots" and "Downloads" against picker-roots.xml, a file nothing ever
+    # dumped - a tap aimed at a screen nobody had read - and it ran only when this branch was entered, which it never was
+    # while tree_has's answer was read as a status. On fb431055 that left the picker on its root listing and the row
+    # looking for the folder among the roots.
+    if ! tapt picker-open '^DCIM$'; then
+      PICK_STATE=ABSENT
+      PICK_WHY="the picker carries no $FOLDER row and no DCIM row to enter after $PICK_BACKED back press(es) (picker-open.xml; it carries: $(texts picker-open | tr '\n' '|' | cut -c1-200))"
       return 1
     fi
-    sleep 2; dump picker-downloads >/dev/null
+    sleep 2; dump picker-dcim >/dev/null
   else
-    cp "$OUT/picker-open.xml" "$OUT/picker-downloads.xml"
+    cp "$OUT/picker-open.xml" "$OUT/picker-dcim.xml"
   fi
-  # THE PICKER'S LISTING CAN LAG THE MKDIR. DocumentsUI indexes Downloads when it opens; a folder created seconds earlier
-  # under a loaded emulator can be absent from the first listing and present in the next. Gate run 50619265878 redded both
-  # rows here with no FIXTURE row at all - the push had landed and `ls` on the device showed both files - while the same
-  # script passed solo twelve minutes earlier. Three reads, three seconds apart, and the last one is the one cited.
+  # THE SCREEN CAN LAG THE TAP. The loop was written for DocumentsUI's Downloads index, and DCIM is not indexed - the
+  # provider lists the directory straight off the filesystem, so the mkdir lag that redded gate run 50619265878 here is
+  # gone. The loop stays because a tap on DCIM can land before its listing is drawn: three reads, three seconds apart, and
+  # the last one is the one cited.
   tries=0
-  while [ "$(tree_has picker-downloads "$FOLDER")" != 1 ] && [ "$tries" -lt 2 ]; do
-    tries=$((tries+1)); sleep 3; dump "picker-downloads-$tries" >/dev/null 2>&1; cp "$OUT/picker-downloads-$tries.xml" "$OUT/picker-downloads.xml" 2>/dev/null
+  while [ "$(tree_has picker-dcim "$FOLDER")" != 1 ] && [ "$tries" -lt 2 ]; do
+    tries=$((tries+1)); sleep 3; dump "picker-dcim-$tries" >/dev/null 2>&1; cp "$OUT/picker-dcim-$tries.xml" "$OUT/picker-dcim.xml" 2>/dev/null
   done
-  if [ "$(tree_has picker-downloads "$FOLDER")" != 1 ]; then
-    PICK_WHY="the picker never showed a row named $FOLDER after $((tries+1)) reads of its Downloads listing, $((tries*3))s apart (picker-downloads.xml; the roots list carries: $(texts picker-downloads | tr '\n' '|' | cut -c1-200))"
+  if [ "$(tree_has picker-dcim "$FOLDER")" != 1 ]; then
+    PICK_STATE=ABSENT
+    PICK_WHY="the picker showed a DCIM listing without a row named $FOLDER, over $((tries+1)) reads $((tries*3))s apart (picker-dcim.xml; it carries: $(texts picker-dcim | tr '\n' '|' | cut -c1-200))"
     return 1
   fi
   # THE DUMP THAT CARRIED THE ROW IS THE ONE JUDGED AND THE ONE CITED, AND THE WINDOW IS NAMED. This loop used to re-dump
@@ -222,8 +260,9 @@ saf_pick_folder() { # -> 0 when the picker finished on $FOLDER, 1 with PICK_WHY
   # another one looks exactly like an unaddressable row (every node boxed, none carrying the label). Each attempt now keeps
   # its own dump, every number in the reason is read from that attempt's own file, and the focused window is captured when
   # all three fail.
-  if ! grep -q 'package="com.google.android.documentsui"' "$OUT/picker-downloads.xml" 2>/dev/null; then
-    PICK_WHY="picker-downloads.xml is not the picker's window (package=$(grep -o 'package="[^"]*"' "$OUT/picker-downloads.xml" 2>/dev/null | head -1 | sed 's/package="//;s/"$//'), not com.google.android.documentsui), so the row the tap would aim at is not in it - the roots taps above may have taken the screen elsewhere"
+  if ! grep -q 'package="com.google.android.documentsui"' "$OUT/picker-dcim.xml" 2>/dev/null; then
+    PICK_STATE=NOT-READ
+    PICK_WHY="picker-dcim.xml is not the picker's window (package=$(grep -o 'package="[^"]*"' "$OUT/picker-dcim.xml" 2>/dev/null | head -1 | sed 's/package="//;s/"$//'), not com.google.android.documentsui), so the row the tap would aim at is not in it - the roots taps above may have taken the screen elsewhere"
     return 1
   fi
   local try d xy pat
@@ -232,10 +271,10 @@ saf_pick_folder() { # -> 0 when the picker finished on $FOLDER, 1 with PICK_WHY
   TAP_TRY=
   TAP_NOTE=
   for try in 1 2 3; do
-    d="picker-downloads-$try"
+    d="picker-dcim-$try"
     # ATTEMPT 1 IS THE DUMP tree_has JUST READ, byte for byte: the question "did the row it saw have a box" is a question
     # about that file, not about a fresh one taken after the answer changed.
-    if [ "$try" = 1 ]; then cp "$OUT/picker-downloads.xml" "$OUT/$d.xml" 2>/dev/null
+    if [ "$try" = 1 ]; then cp "$OUT/picker-dcim.xml" "$OUT/$d.xml" 2>/dev/null
     else sleep 2; dump "$d" >/dev/null; fi
     ATTPKG[$try]=$(grep -o 'package="[^"]*"' "$OUT/$d.xml" 2>/dev/null | head -1 | sed 's/package="//;s/"$//')
     ATTNODES[$try]=$(grep -o '<node' "$OUT/$d.xml" 2>/dev/null | wc -l)
@@ -264,7 +303,7 @@ saf_pick_folder() { # -> 0 when the picker finished on $FOLDER, 1 with PICK_WHY
   if [ -z "$TAP_TRY" ]; then
     local i att="" verdict focus
     for i in 1 2 3; do
-      att="$att$([ "$i" -gt 1 ] && printf '; ')attempt $i ($OUT/picker-downloads-$i.xml): package=${ATTPKG[$i]:-none}, ${ATTNODES[$i]:-0} node(s) against ${ATTBOXES[$i]:-0} box(es), ${ATTLABELS[$i]:-0} node(s) carry that exact text, tap point ${ATTPOINT[$i]:-none}"
+      att="$att$([ "$i" -gt 1 ] && printf '; ')attempt $i ($OUT/picker-dcim-$i.xml): package=${ATTPKG[$i]:-none}, ${ATTNODES[$i]:-0} node(s) against ${ATTBOXES[$i]:-0} box(es), ${ATTLABELS[$i]:-0} node(s) carry that exact text, tap point ${ATTPOINT[$i]:-none}"
     done
     # THE FOCUSED WINDOW IS IN THE EVIDENCE, because the next reader must not have to guess between "wrong window" and "a row
     # this reader cannot address": dumpsys names what had focus while the picker was up.
@@ -300,7 +339,7 @@ saf_pick_folder() { # -> 0 when the picker finished on $FOLDER, 1 with PICK_WHY
   # The grant dialog is the system's second step on some images and absent on others: tap it when it is there, and do not
   # require it, because requiring a step that a newer image drops is how a row goes red on a working build.
   if grep -qE 'text="(ALLOW|Allow)"' "$OUT/picker-confirm.xml" 2>/dev/null; then
-    tapt picker-confirm '^(ALLOW|Allow)$' || true; sleep 2
+    tapt_effect picker-confirm '^(ALLOW|Allow)$' || true; sleep 2
   fi
   dump picker-done >/dev/null
   if xml_has picker-done 'package="com.google.android.documentsui"'; then
@@ -319,30 +358,37 @@ saf_pick_folder() { # -> 0 when the picker finished on $FOLDER, 1 with PICK_WHY
   return 0
 }
 
-$ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 $ADB shell settings put global window_animation_scale 0
 $ADB shell settings put global transition_animation_scale 0
 $ADB shell settings put global animator_duration_scale 0
 # THE FIXTURE IS BUILT ON THE DEVICE AND READ BACK. A push that landed nothing would make every row below a statement
 # about an empty folder, so the folder's own listing is the precondition and the file beside it is the parent marker.
-$ADB shell rm -rf "/sdcard/Download/$FOLDER" >/dev/null 2>&1
-$ADB shell mkdir -p "/sdcard/Download/$FOLDER/sub" >/dev/null 2>&1
+# THE OLD LOCATION IS CLEARED TOO. A previous run left the fixture in Download; a tree rooted at DCIM would never list
+# it, but a leg that read the wrong directory would, and the cleanup is one line against a stale answer.
+$ADB shell rm -rf "/sdcard/Download/$FOLDER" "/sdcard/Download/$PARENT_ONLY" >/dev/null 2>&1
+$ADB shell rm -rf "$FIXTURE_DIR/$FOLDER" "$FIXTURE_DIR/$PARENT_ONLY" >/dev/null 2>&1
+$ADB shell mkdir -p "$FIXTURE_DIR/$FOLDER/sub" >/dev/null 2>&1
 printf 'value = 1\n' > "$OUT/a.py"; printf 'value = 2\n' > "$OUT/b.py"; printf 'value = 3\n' > "$OUT/c.py"; printf 'parent = 1\n' > "$OUT/$PARENT_ONLY"
-$ADB push "$OUT/a.py" "/sdcard/Download/$FOLDER/a.py" >/dev/null 2>&1
-$ADB push "$OUT/b.py" "/sdcard/Download/$FOLDER/b.py" >/dev/null 2>&1
-$ADB push "$OUT/c.py" "/sdcard/Download/$FOLDER/sub/c.py" >/dev/null 2>&1
-$ADB push "$OUT/$PARENT_ONLY" "/sdcard/Download/$PARENT_ONLY" >/dev/null 2>&1
-FIXLIST=$($ADB shell ls "/sdcard/Download/$FOLDER" 2>/dev/null | tr -d '\r' | tr '\n' ' ')
+$ADB push "$OUT/a.py" "$FIXTURE_DIR/$FOLDER/a.py" >/dev/null 2>&1
+$ADB push "$OUT/b.py" "$FIXTURE_DIR/$FOLDER/b.py" >/dev/null 2>&1
+$ADB push "$OUT/c.py" "$FIXTURE_DIR/$FOLDER/sub/c.py" >/dev/null 2>&1
+$ADB push "$OUT/$PARENT_ONLY" "$FIXTURE_DIR/$PARENT_ONLY" >/dev/null 2>&1
+FIXLIST=$($ADB shell ls "$FIXTURE_DIR/$FOLDER" 2>/dev/null | tr -d '\r' | tr '\n' ' ')
 # A FIXTURE THAT CANNOT BE BUILT IS THE FIXTURE, NOT THE ROWS. This path used to write a NO-SIGNAL row and exit 2, so the
 # gate read "the row set failed" and the ledger read "nothing was measured" - both true and neither actionable. The row
 # is named FO-FIXTURE and it is a FAIL with the listing that produced it, so the verdict says which layer broke.
-case "$FIXLIST" in *a.py*b.py*) echo "| FO-FIXTURE | the fixture folder carries a.py and b.py | PASS | ls /sdcard/Download/$FOLDER read '$FIXLIST' |" >> "$OUT/results.md"
-  ;; *) echo "| FO-FIXTURE | the fixture folder carries a.py and b.py | FAIL | the push did not land: ls /sdcard/Download/$FOLDER read '$FIXLIST'; no row below had a subject |" >> "$OUT/results.md"; kill $LCPID; exit 0 ;; esac
+case "$FIXLIST" in *a.py*b.py*) echo "| FO-FIXTURE | the fixture folder carries a.py and b.py | PASS | ls $FIXTURE_DIR/$FOLDER read '$FIXLIST' |" >> "$OUT/results.md"
+  # A FIXTURE THAT DID NOT LAND IS NOT A PRODUCT FAIL, AND IT IS NOT AN EXIT 0 EITHER. It used to write FAIL and exit 0:
+  # the reader got a red for the harness's own push, and the job got a green for a leg that had measured nothing. It is a
+  # precondition - the row names what the device read - and the exit is 2, which is what exit_tail says about a run that
+  # could not judge the build.
+  ;; *) precondition_row FO-FIXTURE "the fixture folder carries a.py and b.py" "the push did not land: ls $FIXTURE_DIR/$FOLDER read '$FIXLIST', so no row below had a subject"; kill $LCPID; exit 2 ;; esac
 
 # ===== FO-OPEN and FO-FILE: ONE PICKER PASS, TWO ROWS. A second pass would double the cost and the risk of a picker
 # that does not come up, and the second row reads the screen the first one left: the tree it just opened. =====
-# THE PARENT MARKER IS THE POINT of FO-OPEN. Downloads holds the file beside the folder; a tree that lists it is rooted
-# at Downloads, which is what a dropped or misdelivered picker result looks like from the screen.
+# THE PARENT MARKER IS THE POINT of FO-OPEN. DCIM holds the file beside the folder; a tree that lists it is rooted at
+# DCIM, which is what a dropped or misdelivered picker result looks like from the screen.
 # THE APP'S OWN LINE IS THE WITNESS THE DUMP CANNOT GIVE. A dump can carry a sidebar and tree rows and still not say
 # whether the app received the tree the picker returned - and the whole folder-open family of harness bugs reads exactly
 # that way, a screen that looks right for the wrong reason. The app says it in one line when it does: openFolder's
@@ -422,7 +468,7 @@ elif saf_pick_folder; then
   else
     res FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project, and the open takes the Welcome page down with it: the app's own line says it received the tree ('welcome.close reason=tree' $TREE_LOG time(s) after line $FO_LOG0 of this run's log, MainActivity.kt:3965), the sidebar names '${FOLDER}' ($SIDE), the tree lists a.py ($A) and b.py ($B) and not the parent's own $PARENT_ONLY ($P), and the page was up in boot.xml and is gone from fo-open.xml: 'Don't show this again' nodes $WELCOME_UP -> $WELCOME_LEFT$TAP_NOTE" \
       $([ "$SIDE" = 1 ] && [ "$A" = 1 ] && [ "$B" = 1 ] && [ "$P" = 0 ] && [ "$TREE_LOG" -ge 1 ] && echo 1 || echo 0) \
-      "picker-open.xml picker-downloads.xml picker-downloads-$TAP_TRY.xml picker-inside.xml picker-done.xml fo-open.xml fo-open.png logcat-full.txt; picker state before the chord: $PICKER_STATE"
+      "picker-open.xml picker-dcim.xml picker-dcim-$TAP_TRY.xml picker-inside.xml picker-done.xml fo-open.xml fo-open.png logcat-full.txt; picker state before the chord: $PICKER_STATE"
   fi
   # FO-FILE IS A VERDICT ONCE THE PICKER HAS FINISHED. The folder was chosen and the app came back to its own screen, so
   # a tree with no a.py row in it is the product not listing the folder it was given - not a harness gap. That is the
@@ -454,6 +500,17 @@ elif saf_pick_folder; then
   fi
   fi
 else
+  # A REFUSAL THE ROW COULD NOT WALK OUT OF IS A PRECONDITION, NOT A NO-SIGNAL AND NOT A PRODUCT FAIL. The picker pass
+  # backed out twice before this branch, so the screen still carrying the OS refusal is the OS declining every location the
+  # row could reach: nothing was listed, no folder was chosen, and no row below had a subject. The exit is 2 for the reason
+  # exit_tail gives - the code reports whether the run measured, not what it found - and the cell names the screen it
+  # stuck on, because "the OS refused" without the sentence and the dump is the twenty-minute search this state replaced.
+  if [ "${PICK_STATE:-}" = REFUSED ]; then
+    precondition_row FO-OPEN "Ctrl+Shift+O opens the system tree picker and the folder chosen there becomes the project" "$PICK_WHY; the app named $(panel_named "$OUT/logcat-full.txt") when its window last took focus; evidence: picker-open.xml"
+    resn FO-FILE "the tree row for a.py opens it in the editor with the fixture's own bytes" "not run: $PICK_WHY; evidence: picker-open.xml"
+    kill $LCPID 2>/dev/null
+    exit 2
+  fi
   # THE SECTION IS NAMED HERE TOO, because this is the path the run that raised this question took: a picker that did not
   # come up while the app sat on its first screen reads the same as one that came up and lost the result unless the cell
   # says which section the app was on.
@@ -581,11 +638,22 @@ tk_leg() { # dump-name  downs  ups : HOME, that many DOWNs, that many UPs, Enter
 # never got the folder, and every tree row came back FAIL with rows '' - a screen the harness never reached reported as
 # a product finding. When the grant did not land, these rows abstain naming the picker's own reason.
 if [ "$GRANT_OK" != 1 ]; then
-  _GRANT_WHY="${PICK_WHY:-the folder picker pass did not finish on ${FOLDER} (Welcome page up: ${WELCOME_UP:-0})}"
-  for _r in F03-TREE-KB-SHOW F03-TREE-KB-MOVE F03-TREE-KB-FOCUS F03-TREE-KB-HIDE F03-TREE-KB-ENTER F03-TREE-KB-EXPAND F03-RESTART-WELCOME-DOOR F03-RESTART-WELCOME-NEVER; do
-    resn "$_r" "the claim this cell makes about the product" "not run: the project folder was never granted, so no tree was on screen: $_GRANT_WHY"
-  done
-  kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 0
+  # THE STOP IS A LIBRARY CALL, SO A HOST TEST CAN DRIVE IT. It writes the eight rows below, counts every NO-SIGNAL row in
+  # the ledger, prints the sentence with that count and the reason, and answers 2 - and grant_stop_selftest.sh runs the same
+  # function against a ledger it writes, because this leg cannot be run without a device and a fixture that runs once by
+  # hand is not a test.
+  # A REASON THAT IS EMPTY IS NOT A REASON, and the pass that returned without one is named rather than left blank: a cell
+  # ending in "no tree was on screen: " reads as a cell that was cut off, and a reader of a log with no reason wants to know
+  # which step to look at.
+  # THE EXIT IS 2, AND IT USED TO BE 0. A run that wrote ten NO-SIGNAL rows and no PASS row exited 0, which skips
+  # lib/exit_tail.inc.sh entirely - so the leg that measured nothing was the one leg whose code said it was fine, and a
+  # caller reading the exit could not tell it from a run that measured. The 127 case on 2026-12-26 was bad and honest: it
+  # exited 2 and said adb could not be run. This one wrote the same kind of ledger and said the opposite of it.
+  grant_stop "${PICK_WHY:-}" saf_pick_folder \
+    F03-TREE-KB-SHOW F03-TREE-KB-MOVE F03-TREE-KB-FOCUS F03-TREE-KB-HIDE F03-TREE-KB-ENTER F03-TREE-KB-EXPAND \
+    F03-RESTART-WELCOME-DOOR F03-RESTART-WELCOME-NEVER
+  _grant_rc=$?
+  kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit "$_grant_rc"
 fi
 
 # ---------- F03-TREE-KB-SHOW ----------

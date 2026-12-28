@@ -16,13 +16,36 @@ set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 2
 . tools/qa/lib/text_attrs.inc.sh
 
+# THE ROW WRITER IS NOT UNDER TEST HERE, AND THE STUB SAYS SO. text_attrs.inc.sh writes a row through res/resn, which
+# belong to the driver; this file reads a dump and never writes one, so it defined neither and helper_defs_check read
+# two calls with nothing in the file behind them. The stub refuses rather than returning zero: a case that ever does
+# reach the writer path gets "this file does not exercise the writer" instead of a row written by a function that
+# does nothing.
+res()  { echo "text_attrs_selftest: reached the row writer (res), which this file does not exercise" >&2; return 2; }
+resn() { echo "text_attrs_selftest: reached the row writer (resn), which this file does not exercise" >&2; return 2; }
+
 fails=0
 case_() { # name expected actual
   if [ "$2" = "$3" ]; then printf '  PASS  %s\n' "$1"
   else printf '  FAIL  %s   expected %s, got %s\n' "$1" "$2" "$3"; fails=$((fails + 1)); fi
 }
 
-d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
+# NOWHERE TO WRITE IS NOT THREE WRONG CASES. In a real prepush the temp dir was gone, mktemp failed, `d` was empty, and
+# every fixture below became an absolute path at the filesystem root - /one.xml, /two.xml, /redirect.xml - which the
+# sandbox refused, so the reader read nothing and this script reported "3 case(s) wrong" with exit 1. A verdict on the
+# subject produced by a failure of the apparatus, in the same family as the zero-from-a-failed-read all day.
+#
+# exit 2 is "not measured" and exit 1 is "measured and wrong". This now says the first when the first is true.
+if [ "${MKTEMP_SABOTAGE:-0}" = 1 ]; then
+  d=""
+else
+  d=$(mktemp -d 2>/dev/null) || d=""
+fi
+if [ -z "$d" ] || [ ! -d "$d" ]; then
+  echo "text_attrs_selftest: no temporary directory could be created (mktemp -d failed or returned nothing), so this run had nowhere to write its fixtures and measured nothing - the environment was not ready; the cases were not judged" >&2
+  exit 2
+fi
+trap 'rm -rf "$d"' EXIT
 # PAYLOAD kind=synthetic assumption="a uiautomator dump where a Button labelled Close palette sits inside a LinearLayout that is the palette's header; the box the reader must answer is the header's, not the button's"
 cat > "$d/one.xml" <<'XML'
 <?xml version='1.0' encoding='UTF-8' standalone='yes' ?>

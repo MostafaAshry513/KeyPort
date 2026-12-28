@@ -1,0 +1,11 @@
+# THE DYNAMIC-ID POPULATION, MEASURED ONCE SO IT CAN ONLY FALL.
+# dup counts ids the SAME kind writes twice in different places - the shape that hid RFILE-FOCUS for months.
+# unresolved counts sites this reader cannot compute an id for at all. Both may only fall.
+# Measured with: python3 tools/qa/row_ids_dynamic.py . --baseline tools/qa/row_ids_dynamic_baseline.txt
+dup=2 unresolved=52 measured_on=2026-12-28 tree=688479bc5d8c65071c9161ad75c74b70adc319f4
+# READ ON 2026-12-28: both of the two are exclusive branches of ONE row, not collisions.
+#   F08-RUN       caret_rows.sh 668 / 674 / 676 - resn for "the log window was not read", resn for "the line never
+#                 arrived", res_guarded for the verdict. One if/elif/else, three exits.
+#   R06-TERMINAL  caret_rows.sh 1157 / 1172 / 1176 - the same shape over the split terminal's three readings.
+# They stay in the count because the tool cannot tell an if/elif chain that long from two arms, and a number that was
+# talked down to zero by hand is worth less than one that says what is left.

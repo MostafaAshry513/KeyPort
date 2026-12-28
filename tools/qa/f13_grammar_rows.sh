@@ -63,7 +63,7 @@ declare -A K=([o]=43 [enter]=66 [s]=47 [slash]=76)
 ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 tap_text() { dump "$1" >/dev/null
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
@@ -104,6 +104,7 @@ f13gone_ok() { # unreadable-lines  count-lines  alive  python-resolved
 # dumps are identical (a list that ended), and tells that apart from a scroll that ran out - with the count, the
 # movement and the bounds in PICKER_WHY, which every F13 row already carries in its cell.
 . "$(cd "$(dirname "$0")" && pwd)/lib/safpick.inc.sh"
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res()/resm(): the row writers, one copy instead of a private copy per script
 if [ "${F13_PREDICATES_ONLY:-0}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
 HERE=$(cd "$(dirname "$0")" && pwd)
 # the index the count is measured against: read from the tree this script ships in, never written here
@@ -114,20 +115,6 @@ ENTRIES=$(python3 -c "import json,sys;print(len(json.load(open(sys.argv[1]))['la
 # run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate
 # lib/row_cells.inc.sh's res and resm already carry. A lost emulator leaves the row's own verdict instead of a FAIL
 # for an app that never died (run 49091197253), and a row written after `am force-stop` records its death (PERSIST-KILL-KIND).
-res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
-  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif ADB get-state >/dev/null 2>&1; then
-  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  fi
-  # A ROW CANNOT STAND ON A FILE THIS RUN NEVER WROTE. The evidence cell is a literal this script writes, so without this
-  # the verdict below is a promise about a file nothing opened: measured on this tree, a local writer of this shape wrote
-  # PASS for a row citing gone.xml, gone.raw and gone.txt with none of the three on disk. The shared writer has applied
-  # this rule since 2026-12-13; this copy did not, which is the whole of the defect.
-  if ! row_evidence_missing "$4"; then
-    local measured=$r; [ "$r" = PASS ] && measured="PASS (a row cannot stand on a file that does not exist)"
-    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
-  fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 ROWN=0; ROWPASS=0
 row() { ROWN=$((ROWN+1)); [ "$3" = 1 ] && ROWPASS=$((ROWPASS+1))
   if [ "${GRAMMAR_OFF:-0}" = 1 ]; then
@@ -166,7 +153,7 @@ openfile_download() { # name  (fixture already in /tmp/f13in/)
   $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/$1" >/dev/null 2>&1; sleep 2
   $ADB shell am force-stop com.google.android.documentsui; fresh; ctrl o; sleep 4
   picker_scroll_to "$1" && return 0
-  tapt saf_b 'Show roots|Open drawer|Navigate up'; tapt saf_c '^Download$'
+  picker_open_drawer saf; picker_pick_root saf '^Download$'
   picker_scroll_to "$1" && return 0
   return 1; }
 mkdir -p /tmp/f13in
@@ -195,7 +182,7 @@ printf 'FROM alpine:3.19\nRUN apk add --no-cache curl\n' > /tmp/f13in/Dockerfile
 # THEY MUST NOT MOVE ANY OTHER ROW. Nothing in this script counts the folder's files, and the rows below open their own
 # file by name, so the only thing the fillers change is how far the picker has to scroll - which is the point.
 for i in $(seq -w 1 28); do printf 'filler %s\n' "$i" > "/tmp/f13in/0-filler-$i.txt"; done
-$ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 # PUSHED ONCE, BEFORE THE FIRST ROW, and they stay for the run. The count is checked, because a fixture that did not land
 # would put every target back above the fold and produce eleven green cells that prove nothing.
 # THE NAMESPACE IS CLEARED BEFORE IT IS PLANTED, AND THE COUNT IS OF WHAT THIS RUN PLANTED. The count below was a glob

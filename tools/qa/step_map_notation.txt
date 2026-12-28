@@ -1,0 +1,12 @@
+# TOKENS IN A CHECKS CELL THAT ARE NOT ROW IDS, EACH WITH THE REASON. A written rule, not a tolerance: the count of ids
+# the index has no row for is 0 only when everything excluded from it is named here and can be argued with.
+#
+# A RANGE is a shorthand for a family the index lists one row at a time, so it is notation by construction.
+GT5-GT7 :: a range: GT5 through GT7, each of which the index lists on its own
+L1-L9 :: a range: L1 through L9
+TT0-TT6 :: a range: TT0 through TT6
+TV1-TV3 :: a range: TV1 through TV3
+TXT0-TXT5 :: a range: TXT0 through TXT5
+# A HYPHENATED WORD is prose that happens to look like an id. These two are the only ones the reader finds.
+Files-app :: prose: the words "Files app" hyphenated in a sentence, not a row
+GT8-font :: prose: a sentence about the GT8 font, not a row

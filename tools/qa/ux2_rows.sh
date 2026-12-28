@@ -4,6 +4,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 . "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
 . "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
@@ -36,7 +37,7 @@ key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
 line()  { txt "$1"; key enter; }                                  # type and submit
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl+Shift+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
 # v5: on phone widths a file opened from the tree closes the floating tree by itself, so Ctrl+B is a plain
@@ -89,7 +90,7 @@ resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL;
 . "$(dirname "$0")/ux2_menuscroll_pred.sh"   # the UX2-MENUSCROLL verdict, tested in ux2_menuscroll_selftest.sh
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # "x y" of the first node whose text/content-desc matches $2 (ERE) in dump $1; 1 when there is none
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump_to "$1" || return 1
   # THE READER IS THE LIBRARY'S. The copy here was `<node [^>]*>`, which stops at the first '>' inside an attribute - and a
   # terminal screen's content-desc holds shell redirects, so a node parsed as if it carried nothing. text_attrs_tap carries
   # the quote-aware match, compares the label unescaped the way the screen shows it (a dump writes '>' as '-&gt;'), and
@@ -110,9 +111,9 @@ onscreen() { # dump-name exact-text -> 1 when a node with that text has bounds i
 }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; dismiss_anr anr0; adb shell input keyevent 3; sleep 2
 
 # helpers
 goto()    { ctrl g; txt "$1"; key enter; sleep 1; }
@@ -130,7 +131,7 @@ adb push /tmp/sp.py /sdcard/Documents/kpproj/sp.py >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sp.py >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear; fresh
 for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+  dismiss_anr anrw 4; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
 tree_pick sp.py 8; sleep 3; want_close
@@ -176,8 +177,11 @@ else
   resn UX2-MENUSCROLL "not reached: the menu never opened, see UX2-MENUSCROLL-PRE" 0 "menu items in the dump: ${MOPEN:-0}"
 fi
 # ---- landscape chrome budget: editor top/height with and without the soft keyboard ----
-edbounds() { # dump name -> "editor-top editor-height screen-bottom"
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+edbounds() { # dump name -> "editor-top editor-height screen-bottom"; 2 when the screen could not be read
+  # THE READ IS THE LIBRARY'S, AND ITS REFUSAL IS THIS FUNCTION'S SECOND ANSWER. The two lines that used to be here read
+  # the device directly, so a dump that failed left the previous screen on it and this function measured a picture of a
+  # state that had already ended - and the caller then did arithmetic on it and wrote a verdict about the chrome.
+  dump_to "$1" || return 2
   # THE SCREEN'S BOTTOM IS THE DEEPEST NODE, NOT THE ROOT'S EDGE. A list can report rows below the display, which is why
   # the old reader took the maximum over every node rather than the root's height; text_attrs_boxes lists the same boxes,
   # so the number keeps that meaning instead of quietly becoming the root node's own bottom.
@@ -189,15 +193,39 @@ edbounds() { # dump name -> "editor-top editor-height screen-bottom"
   read -r l t r bt <<< "$box"
   echo "$t $((bt - t)) ${H:-0}"
 }
+# A FAILED READ IS NOT THREE EMPTY FIELDS. `read PT0 PE0 PH0 <<< "$(edbounds kb0)"` on a refused read leaves all three
+# empty, and `[ "$PT0" -gt 0 ]` on an empty string is a bash error that writes a FAIL about a screen nobody read. ebread
+# answers 2 and the two rows below write NO-SIGNAL instead of a verdict.
+ebread() { # <dump name> <var> <var> <var> : 2 when the screen could not be read, 0 with the three fields set
+  local out rc
+  out=$(edbounds "$1"); rc=$?
+  [ "$rc" = 2 ] && return 2
+  read -r "$2" "$3" "$4" <<< "$out"
+}
+
 # ---- portrait: opening the soft keyboard must not move the editor top (only its bottom may shrink) ----
 port; adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1; want_close; sleep 1
-shot ux2-kb-port-before; read PT0 PE0 PH0 <<< "$(edbounds kb0)"
-adb shell input tap 400 700; sleep 1.5; adb shell input tap 400 700; sleep 2.5; shot ux2-kb-port-after; read PT1 PE1 PH1 <<< "$(edbounds kb1)"
-res UX2-KBSHIFT "portrait: editor top is ${PT0}px before and ${PT1}px after the soft keyboard opens (must be equal; editor height ${PE0} -> ${PE1}px)" $([ "$PT0" -gt 0 ] && [ "$PT0" = "$PT1" ] && echo 1 || echo 0) "see ux2-kb-port-before.png ux2-kb-port-after.png"
+shot ux2-kb-port-before
+if ! ebread kb0 PT0 PE0 PH0; then
+  resn UX2-KBSHIFT "not measured: the screen could not be read before the soft keyboard opened" 0 "the dump failed: ${DUMP_REASON:-see kb0.xml}"
+else
+  adb shell input tap 400 700; sleep 1.5; adb shell input tap 400 700; sleep 2.5; shot ux2-kb-port-after
+  if ! ebread kb1 PT1 PE1 PH1; then
+    resn UX2-KBSHIFT "not measured: the screen could not be read after the soft keyboard opened" 0 "the dump failed: ${DUMP_REASON:-see kb1.xml}"
+  else
+    res UX2-KBSHIFT "portrait: editor top is ${PT0}px before and ${PT1}px after the soft keyboard opens (must be equal; editor height ${PE0} -> ${PE1}px)" $([ "$PT0" -gt 0 ] && [ "$PT0" = "$PT1" ] && echo 1 || echo 0) "see ux2-kb-port-before.png ux2-kb-port-after.png"
+  fi
+fi
 adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1
 land; adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1; want_close; sleep 1
-shot ux2-chrome-land-noime; read T0 EH0 H0 <<< "$(edbounds ch0)"
-adb shell input tap 800 400; sleep 1.5; adb shell input tap 800 400; sleep 2.5; shot ux2-chrome-land-ime; read T1 EH1 H1 <<< "$(edbounds ch1)"
+shot ux2-chrome-land-noime
+if ! ebread ch0 T0 EH0 H0; then
+  resn UX2-CHROME "not measured: the screen could not be read before the soft keyboard opened in landscape" 0 "the dump failed: ${DUMP_REASON:-see ch0.xml}"
+else
+  adb shell input tap 800 400; sleep 1.5; adb shell input tap 800 400; sleep 2.5; shot ux2-chrome-land-ime
+  if ! ebread ch1 T1 EH1 H1; then
+    resn UX2-CHROME "not measured: the screen could not be read with the soft keyboard up in landscape" 0 "the dump failed: ${DUMP_REASON:-see ch1.xml}"
+  else
 # THE BUDGET IS dp, NOT A PERCENTAGE. A percentage of the height measures the screen: the same chrome passes on a
 # taller display and fails on a shorter one, which is the defect the matrix's terminal-open row carried until it was
 # converted. The budget comes from lib/chrome_budget.inc.sh, the same definition the matrix row reads, so the two
@@ -207,6 +235,8 @@ DEN=$(adb shell wm density | grep -o '[0-9]*' | tail -1)
 DENN=$DEN; case $DENN in ''|*[!0-9]*) DENN=160; DPSRC="density ${DEN:-unknown} unreadable, assumed 160" ;; *) DPSRC="density $DEN" ;; esac
 DP0=$(( T0 * 160 / DENN )); DP1=$(( T1 * 160 / DENN ))
 res UX2-CHROME "landscape: chrome above the editor is ${DP0}dp (${T0}px of ${H0}px) without the keyboard and ${DP1}dp (${T1}px of ${H1}px) with it; editor height ${EH0}px / ${EH1}px; $DPSRC; target top chrome <= ${CHROME_BUDGET_DP}dp" $([ "$T0" -gt 0 ] && [ "$DP0" -le "$CHROME_BUDGET_DP" ] && [ "$DP1" -le "$CHROME_BUDGET_DP" ] && echo 1 || echo 0) "see ux2-chrome-land-noime.png ux2-chrome-land-ime.png"
+  fi
+fi
 adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1
 # ---- overlays stay inside the editor: a foldable row half above the top edge must not draw into the menu bar (landscape, keyboard up) ----
 land; adb shell dumpsys input_method | grep -q 'mInputShown=true' || { adb shell input tap 800 300; sleep 1.5; }

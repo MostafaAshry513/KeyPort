@@ -29,7 +29,20 @@
 # because that sentence is the precondition; the status and the script are appended to it.
 unrun_rows_on_exit() { # $1 = the exit status; $2 = the script's own trap commands, run after the flush
   local st=${1:-0} chain=${2:-}
-  local why="${UNRUN_WHY:-the script stopped before this row ran} (exit status $st, from the EXIT trap in $(basename "${UNRUN_SCRIPT:-$0}"))"
+  # A SCRIPT THAT FINISHED DID NOT STOP, AND THE CELL MUST NOT SAY IT DID. The old sentence was
+  # "the script stopped before this row ran (exit status 0)" - a contradiction that reads to anyone scanning the ledger
+  # as a crash, when what happened is that the script ran to its end and never wrote an id its own call sites declare.
+  # The two are different facts and the reader of a cell needs to be told which one it has.
+  local why
+  if [ -n "${UNRUN_WHY:-}" ]; then
+    # THE DEFAULT STAYS ON THE READ: a script that never sets UNRUN_WHY must not abort under set -u, and
+    # unassigned_reads_check reds a bare $UNRUN_WHY in a library every row script sources. It did, on this line.
+    why="${UNRUN_WHY:-} (exit status $st, from the EXIT trap in $(basename "${UNRUN_SCRIPT:-$0}"))"
+  elif [ "$st" = 0 ]; then
+    why="the script finished without writing this row: the id is declared at a call site this build did not reach, and the script names no condition for it (exit status 0, from the EXIT trap in $(basename "${UNRUN_SCRIPT:-$0}"))"
+  else
+    why="the script stopped before this row ran (exit status $st, from the EXIT trap in $(basename "${UNRUN_SCRIPT:-$0}"))"
+  fi
   unrun_rows_flush "$why"
   [ -n "$chain" ] && eval "$chain"
   return 0
@@ -42,6 +55,12 @@ unrun_rows_flush() {
   while IFS=$'\t' read -r id feat; do
     [ -n "$id" ] || continue
     precondition_row "$id" "${feat:-${fallback:-$id}}" "not run: $why"
+    # A MACHINE LINE PER UNRUN ID, BECAUSE A READER THAT MATCHES A SENTENCE IS READING PROSE. The arm summary used to
+    # look for "exited before this row ran" and the ledger that opened this item says "ended (exit 2) before this cell
+    # ran" - two sentences for one fact, so the summary counted zero on the very run that motivated it. The sentence
+    # stays for the person reading the cell; this line is the field they read. Outside the table on purpose, so a
+    # markdown renderer ignores it and a concatenated aggregate keeps it.
+    printf 'UNRUN %s\n' "$id" >> "$OUT/results.md"
     n=$((n + 1))
   done < <(python3 "$reader" --script "${UNRUN_SCRIPT:-$0}" --results "$OUT/results.md" 2>"$OUT/unrun-rows.err")
   rc=$?

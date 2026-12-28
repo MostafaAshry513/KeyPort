@@ -83,7 +83,7 @@ class DuplicateLineMultiTest {
         // The single-caret path is unchanged: the copy is selected, so the command can be repeated. The routing is read from the
         // source rather than driven through the activity, which needs an Intent and a document.
         val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
-        assertTrue(Regex("Cmd\\(\"Edit: Duplicate Line\", \"Shift\\+Alt\\+Down\"\\) \\{ duplicateLine\\(\\) }").containsMatchIn(act))
+        assertTrue(Regex("Cmd\\(\"Edit: Duplicate Line\", id = \"edit.duplicateLine\", \"Shift\\+Alt\\+Down\"\\) \\{ duplicateLine\\(\\) }").containsMatchIn(act))
         assertTrue(act.contains("\"edit.duplicateLine\" to { duplicateLine() }"))
         assertTrue(
             "several carets take the multi-caret path, one caret keeps EditOps.duplicate",

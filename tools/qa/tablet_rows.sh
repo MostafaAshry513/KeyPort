@@ -3,6 +3,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # KeyPort bar-field clipboard/selection rows (kp-bar-clipboard). Usage: bar_clipboard_rows.sh app-debug.apk outdir
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/skipaf.inc.sh"   # skipaf(): the app's all-files prompt, dismissed and read back
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 . "$(dirname "$0")/lib/logcount.inc.sh"   # logcount_capture(): a count that can say the read failed
 . "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the shared no-signal writer the layout-line precondition uses
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
@@ -29,7 +31,7 @@ key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
 line()  { txt "$1"; key enter; }                                  # type and submit
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl+Shift+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
 # v5: on phone widths a file opened from the tree closes the floating tree by itself, so Ctrl+B is a plain
@@ -46,7 +48,7 @@ device_select_require
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump_to "$1" || return 1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
@@ -59,7 +61,6 @@ PYX
 }
 # v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
-skipaf() { texts af | grep -q 'Allow all files access?' && { tapt afn '^[Nn][Oo][Tt] [Nn][Oo][Ww]$'; sleep 2; }; return 0; }  # dismiss the app's all-files prompt once, never tap its Allow
 
 # ---------------------------------------------------------------------------------------------
 # tablet_rows.sh - R15 tablet width and split-screen rows (kp-tablet).
@@ -99,43 +100,54 @@ hasex() { texts "hx$RANDOM" >/dev/null 2>&1; ls -t "$OUT"/hx*.xml 2>/dev/null | 
 tree_open() { texts tq >/dev/null 2>&1; grep -qE 'text="(kpproj|No folder)' "$OUT/tq.xml"; }
 want_open() { tree_open || { ctrl b; sleep 1; }; }
 want_close() { tree_open && { ctrl b; sleep 1; }; return 0; }
-openf() { want_open; sleep 1; tree_pick lt.py 8; sleep 3
-  for i in $(seq 1 6); do texts "of$i" >/dev/null 2>&1; grep -q 'lt\.py' "$OUT/of$i.xml" && return 0; sleep 1; done
+openf() { want_open; sleep 1; tree_pick lt.py 8 || return 1; sleep 3
+  # THE FILE'S OWN FIRST LINE, NOT ITS NAME. A grep for "lt.py" is satisfied by the tree row that was just tapped, so a
+  # tap that missed read as an open file; the editor is the only place "def one()" comes from.
+  for i in $(seq 1 6); do texts "of$i" >/dev/null 2>&1; grep -q 'def one()' "$OUT/of$i.xml" && return 0; sleep 1; done
   return 1; }
-safopen() { cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
-  tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf; }
 splitkey() { adb shell input keycombination $CTRL 73; sleep 2; }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
+# THE FIXTURE IS BUILT BEFORE ANY GRANT, AND THE INSTALL COMES BEFORE BOTH. The grant used to run at the top of this file,
+# before mkdir and before the push - so the picker was asked for a folder that did not exist yet - and install_or_stop then
+# reinstalled the app, which is the one act that discards a grant the app already holds. A folder the app cannot list is a
+# fixture that never landed, and it used to cost the seven tablet rows their subject without saying so.
 D=/sdcard/Documents/kpproj; adb shell mkdir -p $D
 printf 'def one():\n    return 1\n\ndef two():\n    return 2\n\nclass A:\n    def m(self):\n        return 3\n' > /tmp/lt.py
 for i in $(seq 1 30); do echo "# line $i" >> /tmp/lt.py; done
 adb push /tmp/lt.py $D/lt.py >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$D/lt.py >/dev/null 2>&1
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 15; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 15; dismiss_anr anr0
 # the app must be in front before any key: no HOME here
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
 GRANT=0; GSEEN=
 for try in 1 2 3; do
-  safopen; texts g$try >/dev/null 2>&1; grep -q 'lt\.py' "$OUT/g$try.xml" && { GRANT=1; break; }
+  # THE GRANT IS THE FUNCTION, NOT THE TAG. This loop used to call `safopen`, which is the dump tag saf_open_folder writes,
+  # not a command: bash answered "command not found" on stderr and the loop dumped the same un-granted screen three times,
+  # so the fixture reported "not granted" without ever asking a second time. One attempt was all it ever made, and that one
+  # ran before the folder existed.
+  if ! saf_open_folder kpproj "safopen$try"; then
+    GSEEN="$GSEEN; attempt $try: the grant failed - $SAF_WHY"
+    adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3; continue
+  fi
+  if openf; then GRANT=1; break; fi
   # WHAT THE ATTEMPT ACTUALLY SHOWED, so the row at the top carries the cause and the block under it carries the reason.
-  # Without this the fixture says "not granted" and every reader has to open a dump to learn whether the picker never came
-  # up, the folder was never chosen, or the tree listed the folder without lt.py in it - three different defects.
-  GSEEN="$GSEEN; attempt $try: $(grep -o 'text="[^"]*"' "$OUT/g$try.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -E 'kpproj|No folder|lt\.py|USE THIS FOLDER' | tr '\n' '/')"
+  # The grant is proven by then - the app logged a path ending in /kpproj - so what is left is the listing or the open.
+  GSEEN="$GSEEN; attempt $try: granted ($SAF_RET) but lt.py did not open - ${TREE_WHY:-the tree row was tapped and the editor never carried the first line of the file}; the tree showed: $(grep -o 'text="[^"]*"' "$OUT/of1.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -E 'kpproj|lt\.py|No folder|Ctrl\+Shift\+O' | tr '\n' '/')"
   adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
 done
 # A DEFAULT IN WORDS, ASSIGNED RATHER THAN NESTED: `${GSEEN:- ...}` inside the row's own double quotes is a second parse of
 # the same line, and a bare apostrophe in the fallback text made bash look for a closing brace to the end of the file.
 [ -n "$GSEEN" ] || GSEEN="nothing matching a folder, the pickers own button or a tree row"
-res R15-FIXTURE "the project folder is granted and lt.py is listed in the tree (SAF open retried up to 3 times)" $GRANT "tree dump g$try.xml: the last open attempt, the one this verdict came from. An attempt that was not needed wrote nothing, so the cell names the file that exists. What the attempts showed: $GSEEN"
+res R15-FIXTURE "the project folder is granted and lt.py is open in the editor, proven by the file's own first line (SAF open retried up to 3 times)" $GRANT "the last attempt's tree dump and editor dump: an attempt that was not needed wrote nothing, so the cell names the files that exist. What the attempts showed: $GSEEN"
 
 # A FIXTURE THAT FAILED ENDS THE SCRIPT. On the box's twelve-script run R15-FIXTURE failed - the folder was
 # granted but lt.py was not listed in the tree - and the ten rows behind it ran anyway, each reporting the state it
 # could not see as a product FAIL: six of them reading "editor 0, tree 0, split 0". That is one cause buried under ten
 # symptoms. The fixture row stays above as its own verdict, so the block never reads as "nothing to report".
 if [ "${GRANT:-0}" != 1 ]; then
-  _WHY="not run: R15-FIXTURE failed - the project folder was never granted or lt.py was not listed in the tree, so this row's subject was not on screen"
+  _WHY="not run: R15-FIXTURE failed - the project folder was never granted or lt.py never opened in the editor, so this row's subject was not on screen. The attempts showed: $GSEEN"
   precondition_row "R15-LAYOUT-LINE" "the app writes the layout line at all" "$_WHY"
   precondition_row "R15TAB-DOCK" "tablet 1067dp: the sidebar docks beside the editor" "$_WHY"
   precondition_row "R15TAB-SPLIT" "tablet 1067dp: Ctrl+backslash splits side by side" "$_WHY"
@@ -153,8 +165,8 @@ fi
 adb shell wm size 1600x2560 >/dev/null 2>&1; adb shell wm density 240 >/dev/null 2>&1; sleep 4
 adb shell am force-stop $PKG; sleep 1
 geo tablet
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; for i in 1 2 3; do tapt anr1 'Wait|Close app|OK' || break; done
-openf || { safopen; openf; }
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; dismiss_anr anr1
+openf || { saf_open_folder kpproj safretry && openf; }
 sleep 2; shot 400-tablet-editor; C1=$(stcount s400)
 want_open; sleep 2; shot 401-tablet-tree; C2=$(stcount s401)
 # The layout line is written when the app lays out, so a buffer read taken too early is empty and the row below judged
@@ -186,8 +198,8 @@ resm R15TAB-LAYOUT "tablet width: the editor keeps most of the width beside a do
 adb shell wm size 1080x1100 >/dev/null 2>&1; adb shell wm density 420 >/dev/null 2>&1; sleep 4
 adb shell am force-stop $PKG; sleep 1
 geo split-like
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; for i in 1 2 3; do tapt anr2 'Wait|Close app|OK' || break; done
-openf || { safopen; openf; }
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; dismiss_anr anr2
+openf || { saf_open_folder kpproj safretry2 && openf; }
 sleep 2; shot 410-short-editor; C4=$(stcount s410); L3=$(lastlay); layres short-editor
 want_open; sleep 2; shot 411-short-tree; C5=$(stcount s411); layres short-tree
 cshift p; sleep 2; shot 412-short-palette; key esc; sleep 1
@@ -209,8 +221,8 @@ resm R15SHORT-LAYOUT "short window: menu bar and tab strip readable without eati
 adb shell wm size 2400x1080 >/dev/null 2>&1; adb shell wm density 420 >/dev/null 2>&1; sleep 4
 adb shell am force-stop $PKG; sleep 1
 geo landscape-914x411
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; for i in 1 2 3; do tapt anr3 'Wait|Close app|OK' || break; done
-openf || { safopen; openf; }
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; dismiss_anr anr3
+openf || { saf_open_folder kpproj safretry3 && openf; }
 # The sidebar must be CLOSED here: docked at 914dp it takes 914*0.28 = 255dp, the editor column drops to 613dp and
 # the row overflows by design, which would hide the very band this frame exists to catch. Closed, the cap is
 # 632dp against about 507dp of groups, so the row fits and the tab strip follows Remote.
@@ -240,7 +252,7 @@ adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 5
 shot 420-reset; C7=$(stcount s420); layres reset
 res R15TAB-RESTORE "after wm size/density reset the app still draws the editor (status nodes $C7) and is alive" $([ "$C7" -ge 1 ] && echo 1 || echo 0) "420-reset.png"
 # portrait at the runner's own 411x866dp: eleven groups do not fit in the row, so the row scrolls and must say so
-openf || { safopen; openf; }
+openf || { saf_open_folder kpproj safretry4 && openf; }
 sleep 2; M2=$(lastmenu); shot 440-portrait-menu
 alt f; sleep 1
 for i in $(seq 1 10); do adb shell input keyevent 22; sleep 0.4; done

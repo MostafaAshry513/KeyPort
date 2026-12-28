@@ -1,0 +1,5 @@
+# Tokens a feature row declares that ROW_INDEX.md has no row for. ZERO IS THE CEILING AND IT IS REACHED: every token
+# that is not a row is named in step_map_notation.txt with its reason, so the count only carries real drift. A token
+# here that is not notation is an id the matrix claims and the tree does not emit.
+# Measured with: python3 tools/qa/step_map.py
+no_row=0 tree=240cb01df5b04c095af20b0ebacfc8a897b13e7e measured_on=2026-12-28

@@ -89,3 +89,64 @@ once in `r11a_hunk_rows.sh` (146, 151) against the test server. Both pairs carry
 ledger could count one id where two rows were claimed, and a PASS from the demo-server row could be read as the
 test-server row's. They are now `DF-KEY`/`DF-SSH` and `R11A-KEY`/`R11A-SSH`, each sentence keeping its own server,
 and `r11a_hunk_rows.sh:303` greps for its own two ids when it counts FAIL rows in a shard.
+
+## The sentence, not only the id
+
+Splitting an id fixes the case where two assertions hide under one name. The same problem reaches the sentence a row
+writes, and a report names the id and nothing else, so the sentence is what a reader has to tell arms apart by.
+
+`MD-SNIPPET-WORD-PY` carried one sentence, "the reader can see a DRAWN popup at all, measured in a python file", on all
+five of its emissions: a WRONG FILE refusal, a pass, two fails with different causes, and a `resn`. A reader who saw
+that id red could not tell a file-routing defect from a counted list with no window from a prefix with no placement
+line. Fixed 2026-12-27: each arm now states its own assertion, and the id did not change.
+
+The rule: where two emissions under one id can disagree, their sentences must differ, unless the shared sentence IS the
+assertion and the evidence carries the finding (a pass and a fail of one assertion legitimately share their text). A
+sentence generic enough to describe any arm is not that case.
+
+## A name that resembles a clause is not coverage
+
+A matrix clause is covered by an id only when that id's sentence names the clause's subject. `MD-SNIPPET-WORD`,
+`-CTRL` and `-PY` read like `${TM_CURRENT_WORD}` coverage and are not: they type a prefix and judge whether a completion
+popup was drawn, which is completion, not snippet-variable expansion. `grep TM_CURRENT_WORD tools/qa` is empty. So a
+clause about that expansion stays undeclared until a row measures it, and an author who reads the ids as coverage has
+been told the opposite of the truth. Recorded here rather than in `QA_MATRIX.md`, whose cells are parsed.
+
+## A pipe in a cell, and the temporary answer
+
+`row_flatten` replaces `|` with `/`, so a cell that quotes `a|b` is written `a/b`. That loses the literal character, and it
+is a deliberate temporary answer rather than the best one. Measured 2026-12-27 on the same input with and without it: the
+unflattened row splits into six cells with the verdict in the fourth, the flattened one stays four. A broken table is worse
+than a lost character, so the substitution stays for now.
+
+The better answer is `\|`, and it is not taken yet because it is only better if every reader that splits a row respects the
+escape. Three do that splitting - `row_dup_check.py`, `row_evidence_sweep.py`, `matrix_counts.py` - and none of them has
+been measured against an escaped pipe. Converting 59 files to `\|` before that measurement would trade a table that reads
+wrong for a table that counts wrong, which is the worse of the two. Order: measure the three readers, fix any that split
+blind, then convert.
+
+## A number in a cell, and the comment it came from
+
+`F14-REFS-CROSS`'s matrix clause said "the app answered 3 locations in 2 files". A device run at `3de8c648` answered 4 -
+the definition in `lib.py`, the import in `app.py`, and the two calls - and the row, which asserts the answer, passed. The
+matrix was the thing that was wrong, and a reader checking the clause against a passing row would have concluded the row
+measured something else.
+
+The 3 came from `lsp_refs_rows.sh`'s own note, which counted the definition and the two calls and forgot the import. A
+number in a comment looks like a fact about the fixture and is really somebody's memory of it. The rule: a number in a
+comment or a cell says what measured it, or it is not written. "The answer" is the one number that needs no source,
+because the row reads it at run time.
+
+Measured across the matrix for the same shape - a count of locations, rows, files, cells, lines, bytes, problems, ids,
+scripts or entries in a cell with no `measured on`, no run id and no sha - that was the only cell. `R16`'s "5000 files,
+30 min" is the other number-bearing cell and it is a fixture size the tree carries, not a reading.
+
+## The semicolon is the parser's separator, not punctuation
+
+A clause in `QA_MATRIX.md` ends at `;`. A cell that uses a semicolon inside a sentence is read as two clauses, and the one
+before the separator ends with no id - which the checkers report as "a clause names no id", or as a clause carrying two
+bracketed groups when the new sentence is glued onto the previous one. Both were measured on the night of 2026-12-27, in
+different files, from the same habit.
+
+The rule: one clause, one sentence, one bracketed id group at its end, and `;` only between clauses.
+

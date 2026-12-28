@@ -253,11 +253,11 @@ run_flow() {
   STAGE=0
   cshift o; sleep 3
   probe picker-open || { blocked picker "no readable hierarchy after Ctrl+Shift+O: $PROBE_WHY"; return 1; }
-  if ! xml_has picker-open 'KpFlow'; then control_tap picker-doc Documents || { blocked picker 'the tap on Documents did not land'; return 1; }; sleep 1; fi
-  control_tap picker-folder KpFlow || { blocked picker 'the tap on KpFlow did not land'; return 1; }; sleep 1
-  control_tap picker-use 'USE THIS FOLDER' || { blocked picker 'the tap on USE THIS FOLDER did not land'; return 1; }; sleep 2
+  if ! xml_has picker-open 'KpFlow'; then control_tap picker-doc Documents || { _ct=$?; blocked picker "the tap on Documents did not land (control_tap exit $_ct; probe said: ${PROBE_WHY:-no reason})"; return 1; }; sleep 1; fi
+  control_tap picker-folder KpFlow || { _ct=$?; blocked picker "the tap on KpFlow did not land (control_tap exit $_ct; probe said: ${PROBE_WHY:-no reason})"; return 1; }; sleep 1
+  control_tap picker-use 'USE THIS FOLDER' || { _ct=$?; blocked picker "the tap on USE THIS FOLDER did not land (control_tap exit $_ct; probe said: ${PROBE_WHY:-no reason})"; return 1; }; sleep 2
   probe picker-confirm || { blocked picker "no readable hierarchy after USE THIS FOLDER: $PROBE_WHY"; return 1; }
-  if xml_has picker-confirm 'ALLOW'; then control_tap picker-allow 'ALLOW' || { blocked picker 'the tap on ALLOW did not land'; return 1; }; sleep 3; fi
+  if xml_has picker-confirm 'ALLOW'; then control_tap picker-allow 'ALLOW' || { _ct=$?; blocked picker "the tap on ALLOW did not land (control_tap exit $_ct; probe said: ${PROBE_WHY:-no reason})"; return 1; }; sleep 3; fi
   # THE APP HAS NO "Open File by Name" COMMAND, AND THIS STEP USED TO TYPE ONE. Its quick open is Ctrl+P -> Go: Quick Open File
   # (PalMode.FILES, MainActivity.kt:363 and :2079). Typing a command that does not exist matched nothing, Enter ran nothing, the
   # palette closed and the filename went into the editor buffer instead: run 49099944682's opened.xml carries

@@ -4,7 +4,12 @@
 # and they were left to "the deletion batch", which was paused. A paused batch becomes permanent, so the batch is a
 # budget now, checked the same way the node-parse list is:
 #
-# ratchet: start 2026-12-16 copies 64 budget 5 files/week empty-by 2027-02-28
+# WHAT `copies` COUNTS, because the number on a line counts something else. `copies` is FILES that carry a plain copy - the
+# reader's total is len(found), one per file - and the budget is files/week for the same reason. The number after a file's
+# name is how many helper names that file copies (res, resm, resn), so the line numbers add up to 81 today across 47 files
+# and never had to equal 64. 64 was the file count on 2026-12-16, the day the debt was counted.
+#
+# ratchet: start 2026-12-28 copies 64 budget 6 files/week empty-by 2027-02-28
 #
 # Five scripts a week get their exit tail - the call sites replaced by the library's emitter - and then their own copy
 # goes. THE COUNT IS PER FILE, because a script is the unit of work: a file with three copies still leaves the list once.
@@ -14,64 +19,50 @@
 # write one that reds on the budget and on the date, the way window_lint.py reads the node-parse ratchet. Until then this
 # is the number on the wall, not a check.
 #
-accept_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
-bigfile_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-bracket_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-breadcrumb_rows.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
-capture_features.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
-debug_rows.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
-diff_frames.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
-f13_grammar_rows.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
-f19_pair_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
-fling_probe.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
-fold_mc_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
-fold_open_probe.sh 2  # plain copies of res, resn - the batch has not reached it yet - Allowance until 2026-12-30
-gap_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-gate_walk.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-host_gate_selftest.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
-ime_dbg.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
-land_keyboard_flow.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-maestro/run_maestro.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
-merged_flip_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-pal_rail_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-paste_rows.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
-persist_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-popup_themes.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
-pty_resize_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
-pty_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-python_lsp_rows.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
-qa_touch.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-r03_tab_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
-r04_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
-r05_copy_rows.sh 2  # plain copies of res, resn - the batch has not reached it yet - Allowance until 2026-12-30
-r06_focus_rows.sh 2  # plain copies of res, resn - the batch has not reached it yet - Allowance until 2026-12-30
-r11a_hunk_rows.sh 2  # plain copies of res, resn - the batch has not reached it yet - Allowance until 2026-12-30
-r12_kotlin_rows.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-r12_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
-r15a_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
-r16_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
-remote_open_probe.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-restore_enc_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
-row_window_selftest.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
-run_f01_f22.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
-split_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
-stack_restore_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
-subfolder_back_to_root.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-subfolder_restart_dirty.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-subfolder_switch.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-table_selftest.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
-term_chords_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
-term_cwd_identity.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-term_newroot_explicit.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-term_notice_ungranted.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-term_pane_facts.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-term_probe_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
-term_text_rows.sh 2  # plain copies of res, resn - the batch has not reached it yet - Allowance until 2026-12-30
-terminal_exec_probe.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-terminal_switch_control.sh 1  # plain copies of resn - the batch has not reached it yet - Allowance until 2026-12-30
-tree_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
-ts_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
-ts_settings_popup.sh 2  # plain copies of res, resm - the batch has not reached it yet - Allowance until 2026-12-30
-ux1_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
-ux2_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - Allowance until 2026-12-30
-viewer_fit.sh 1  # plain copies of res - the batch has not reached it yet - Allowance until 2026-12-30
+accept_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 1 of 47 from 2026-12-28 - Allowance until 2027-01-04
+bigfile_rows.sh 1  # plain copies of resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 2 of 47 from 2026-12-28 - Allowance until 2027-01-04
+bracket_rows.sh 1  # plain copies of resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 3 of 47 from 2026-12-28 - Allowance until 2027-01-04
+f19_pair_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 4 of 47 from 2026-12-28 - Allowance until 2027-01-04
+fold_mc_rows.sh 2  # plain copies of res, resm - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 5 of 47 from 2026-12-28 - Allowance until 2027-01-04
+fold_open_probe.sh 2  # plain copies of res, resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 6 of 47 from 2026-12-28 - Allowance until 2027-01-04
+gap_rows.sh 1  # plain copies of resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 7 of 47 from 2026-12-28 - Allowance until 2027-01-11
+gate_walk.sh 1  # plain copies of resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 8 of 47 from 2026-12-28 - Allowance until 2027-01-11
+host_gate_selftest.sh 1  # plain copies of res - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 9 of 47 from 2026-12-28 - Allowance until 2027-01-11
+land_keyboard_flow.sh 1  # plain copies of resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 10 of 47 from 2026-12-28 - Allowance until 2027-01-11
+maestro/run_maestro.sh 2  # plain copies of res, resm - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 11 of 47 from 2026-12-28 - Allowance until 2027-01-11
+merged_flip_rows.sh 1  # plain copies of resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 12 of 47 from 2026-12-28 - Allowance until 2027-01-11
+pal_rail_rows.sh 1  # plain copies of resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 13 of 47 from 2026-12-28 - Allowance until 2027-01-18
+persist_rows.sh 1  # plain copies of resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 14 of 47 from 2026-12-28 - Allowance until 2027-01-18
+pty_resize_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 15 of 47 from 2026-12-28 - Allowance until 2027-01-18
+pty_rows.sh 1  # plain copies of resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 16 of 47 from 2026-12-28 - Allowance until 2027-01-18
+python_lsp_rows.sh 1  # plain copies of res - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 17 of 47 from 2026-12-28 - Allowance until 2027-01-18
+qa_touch.sh 1  # plain copies of resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 18 of 47 from 2026-12-28 - Allowance until 2027-01-18
+r06_focus_rows.sh 2  # plain copies of res, resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 19 of 47 from 2026-12-28 - Allowance until 2027-01-25
+r11a_hunk_rows.sh 2  # plain copies of res, resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 20 of 47 from 2026-12-28 - Allowance until 2027-01-25
+r12_kotlin_rows.sh 1  # plain copies of resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 21 of 47 from 2026-12-28 - Allowance until 2027-01-25
+r12_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 22 of 47 from 2026-12-28 - Allowance until 2027-01-25
+r16_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 23 of 47 from 2026-12-28 - Allowance until 2027-01-25
+remote_open_probe.sh 1  # plain copies of resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 24 of 47 from 2026-12-28 - Allowance until 2027-01-25
+restore_enc_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 25 of 47 from 2026-12-28 - Allowance until 2027-02-01
+row_window_selftest.sh 1  # plain copies of res - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 26 of 47 from 2026-12-28 - Allowance until 2027-02-01
+run_f01_f22.sh 2  # plain copies of res, resm - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 27 of 47 from 2026-12-28 - Allowance until 2027-02-01
+split_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 28 of 47 from 2026-12-28 - Allowance until 2027-02-01
+stack_restore_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 29 of 47 from 2026-12-28 - Allowance until 2027-02-01
+subfolder_back_to_root.sh 1  # plain copies of resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 30 of 47 from 2026-12-28 - Allowance until 2027-02-01
+subfolder_restart_dirty.sh 1  # plain copies of resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 31 of 47 from 2026-12-28 - Allowance until 2027-02-08
+subfolder_switch.sh 1  # plain copies of resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 32 of 47 from 2026-12-28 - Allowance until 2027-02-08
+table_selftest.sh 1  # plain copies of res - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 33 of 47 from 2026-12-28 - Allowance until 2027-02-08
+term_cwd_identity.sh 1  # plain copies of resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 34 of 47 from 2026-12-28 - Allowance until 2027-02-08
+term_newroot_explicit.sh 1  # plain copies of resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 35 of 47 from 2026-12-28 - Allowance until 2027-02-08
+term_notice_ungranted.sh 1  # plain copies of resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 36 of 47 from 2026-12-28 - Allowance until 2027-02-08
+term_pane_facts.sh 1  # plain copies of resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 37 of 47 from 2026-12-28 - Allowance until 2027-02-15
+term_probe_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 38 of 47 from 2026-12-28 - Allowance until 2027-02-15
+term_text_rows.sh 2  # plain copies of res, resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 39 of 47 from 2026-12-28 - Allowance until 2027-02-15
+terminal_exec_probe.sh 1  # plain copies of resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 40 of 47 from 2026-12-28 - Allowance until 2027-02-15
+terminal_switch_control.sh 1  # plain copies of resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 41 of 47 from 2026-12-28 - Allowance until 2027-02-15
+ts_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 42 of 47 from 2026-12-28 - Allowance until 2027-02-15
+ux1_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 43 of 47 from 2026-12-28 - Allowance until 2027-02-22
+ux2_rows.sh 3  # plain copies of res, resm, resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 44 of 47 from 2026-12-28 - Allowance until 2027-02-22
+tapt_effect_selftest.sh 2  # REVIEWED 2026-12-28: res and resn are one-line stubs, not copies - the test sources lib/screen.inc.sh, whose text_attrs.inc.sh calls both, and it must run anywhere. Sourcing the libs that own them dragged twenty-eight closure findings in; a body-less stub cannot drift. Goes when the test drives the comparison through a lib that already has them. - Allowance until 2027-01-15
+pty_texts_selftest.sh 2  # REVIEWED 2026-12-28: res and resn are refusing stubs, not copies - the file sources lib/text_attrs.inc.sh, which calls both on the row-writer path this test never takes. Before the stubs the calls had nothing behind them and helper_defs_check read them as borrowed; a stub that prints "this file does not exercise the writer" and returns 2 keeps that honest and cannot drift. Goes when the reader and the writer are split into two libraries. - tracked as todo-01MAXK4WCN7T586P0S7103R9WF - newest debt, scheduled last - Allowance until 2027-02-28
+text_attrs_selftest.sh 2  # REVIEWED 2026-12-28: the same two refusing stubs for the same reason, in the other selftest that reads the library without writing a row. - tracked as todo-01MAXK4WCN7T586P0S7103R9WF - newest debt, scheduled last - Allowance until 2027-02-28

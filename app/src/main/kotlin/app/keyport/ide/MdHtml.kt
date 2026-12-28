@@ -93,7 +93,7 @@ object MdHtml {
             }
             out.append(indent).append("</table>\n").toString()
         }
-        MdBlock.ThematicBreak -> "$indent<hr>\n"
+        is MdBlock.ThematicBreak -> "$indent<hr>\n"
     }
 
     /** What an export produced, and what it could not carry over. A note is a fact the reader has to know. */

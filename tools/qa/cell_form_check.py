@@ -161,7 +161,7 @@ def self_test():
         ('a word in a plain list stays quiet', sum(1 for r, t, _ in got if t.lower() in ('the', 'a', 'palette')), 0),
         ('a range whose endpoints are not ids stays quiet', sum(1 for r, t, _ in got if t == 'AA1-BB2'), 0),
         ('a cell with clauses is not read at all', sum(1 for r, t, _ in got if r.startswith('F94')), 0),
-        ('a parenthetical note in a list is not read as an id', sum(1 for r, t, _ in got if r.startswith('F93') and t == 'TT0'), 0),
+        ('a parenthetical note in a list is not read as an id', [t for r, t, _ in got if r.startswith('F93')], []),
         ('a listed id that looks like a range stays quiet', sum(1 for r, t, _ in got if t == 'GT5-GT7'), 0),
         ('the fixture yields exactly the three it should', len(got), 3),
     ]

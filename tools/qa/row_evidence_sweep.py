@@ -119,13 +119,17 @@ def self_test():
         # writer_population(), which is a different function: the mutation harness flipped a comparison inside main() and
         # every one of them left this self-test green, which is what "the comparison exists and the fixture does not depend
         # on it" looks like. These drive the sweep itself on a ledger it writes.
-        def sweep(rows, files, check_only=False):
+        def sweep(rows, files, check_only=False, bare_root=False):
             d = tempfile.mkdtemp()
             try:
                 out = os.path.join(d, 'out')
                 os.makedirs(out)
                 repo = os.path.join(d, 'repo')
                 os.makedirs(repo)
+                # THE FIXTURE PASSES A ROOT A CALLER COULD PASS: a repository has tools/qa in it. The case below passes
+                # a bare root on purpose, which is the shape the wrong `dirname/../..` produced.
+                if not bare_root:
+                    os.makedirs(os.path.join(repo, 'tools', 'qa'))
                 for name, body in files.items():
                     with open(os.path.join(out, name), 'w') as f:
                         f.write(body)
@@ -157,6 +161,11 @@ def self_test():
         check('--check reports a rewrite and exits 1 without writing it', rc == 1 and 'NO-SIGNAL' not in txt)
         rc, txt = sweep(HDR + '| R-E | something | PASS | saw wrote2.png |\n', {'wrote2.png': 'x'}, check_only=True)
         check('--check exits 0 when nothing would be rewritten', rc == 0)
+        # A ROOT WITH NO tools/qa IS REFUSED, NOT SWEPT. This is the shape that made a real run print "0 script(s) under
+        # tools/qa" about a tree with 206: the sweep read a directory that was not the repository, counted nothing, and
+        # printed the nothing as a population.
+        rc, txt = sweep(HDR + '| R-F | something | PASS | saw gone2.png |\n', {}, bare_root=True)
+        check('a root with no tools/qa is refused and no row is judged', rc == 2 and 'PASS | saw gone2.png' in txt)
         print('row evidence sweep self-test: %d case(s), %d failed' % (cases, fails))
         return 1 if fails else 0
     finally:
@@ -186,6 +195,16 @@ def main(argv):
                 produced.add(f)
         except OSError:
             continue
+    # A ROOT WITH NO tools/qa IS NOT A TREE WITH NO SCRIPTS. The population line exists so a zero cannot be read as a
+    # clean tree; a wrong root makes that line itself the lie, because it prints the zero with the same confidence as a
+    # real count - measured on f5f01809 at `--repo-root tools`, where this sweep said 0 script(s) and 0 write rows about
+    # a tree that has 206 and 131. It also shrank the source-file set to tools/, so a row citing a real file outside it
+    # was rewritten to NO-SIGNAL. So the sweep refuses before it reads a row, and says which root it could not use.
+    if not os.path.isdir(os.path.join(a.repo_root, 'tools', 'qa')):
+        print('row evidence sweep: NOT RUN - there is no tools/qa under the repository root it was given (%s), so no '
+              'script was read and no row was checked; a population of zero printed from here would be a zero it never '
+              'measured, not a tree without scripts' % os.path.abspath(a.repo_root), file=sys.stderr)
+        return 2
     in_repo = repo_names(a.repo_root)
     scripts, shared, local, local_defs, mixed = writer_population(a.repo_root)
     lines = open(a.results, encoding='utf-8', errors='ignore').read().split('\n')

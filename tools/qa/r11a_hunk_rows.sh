@@ -34,6 +34,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # PALETTE-ROUTE green with the full pane in pane2.xml, and the pane header going 2 added/2 removed -> 1 added/1 removed
 # after Enter, i.e. the palette route staging one hunk on the feature build.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/focus_gate.inc.sh"   # focus_gate(): did the key after the focus tap reach the editor
 . "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-r11a-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
 mkdir -p "$OUT"; : > "$OUT/results.md"
@@ -64,6 +65,7 @@ LCPID=$!
 CTRL=113; SHIFT=59; ALT=57
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # keycode_checked(): the one map, instead of a private copy that drifts
 . "$(dirname "$0")/lib/screen.inc.sh"   # texts(): the dump as text, the reader this file called without sourcing it
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res()/resm(): the row writers, one copy instead of a private copy per script
 ctrl()  { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL "$k"; sleep 1; }
 cshift(){ local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL $SHIFT "$k"; sleep 1; }
 key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyevent "$k"; sleep 0.6; }
@@ -164,20 +166,6 @@ alive() { adb shell pidof $PKG >/dev/null; }
 # run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate
 # lib/row_cells.inc.sh's res and resm already carry. A lost emulator leaves the row's own verdict instead of a FAIL
 # for an app that never died (run 49091197253), and a row written after `am force-stop` records its death (PERSIST-KILL-KIND).
-res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
-  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then
-  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  fi
-  # A ROW CANNOT STAND ON A FILE THIS RUN NEVER WROTE. The evidence cell is a literal this script writes, so without this
-  # the verdict below is a promise about a file nothing opened: measured on this tree, a local writer of this shape wrote
-  # PASS for a row citing gone.xml, gone.raw and gone.txt with none of the three on disk. The shared writer has applied
-  # this rule since 2026-12-13; this copy did not, which is the whole of the defect.
-  if ! row_evidence_missing "$4"; then
-    local measured=$r; [ "$r" = PASS ] && measured="PASS (a row cannot stand on a file that does not exist)"
-    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
-  fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 # A row whose evidence lives on the server cannot be failed for something it never touched: FIXTURE runs before the
 # app is even started, and gating it on pidof reported "app not running" for a row whose own condition had passed.
 res_srv() { local r=PASS; [ "$3" = 1 ] || r=FAIL
@@ -193,7 +181,7 @@ resn() { # id feature ok evidence
   fi
   echo "| $1 | $2 | MANUAL | NO-SIGNAL: $why |" >> "$OUT/results.md"; echo "$1 MANUAL NO-SIGNAL"; row_window_close; }
 tap_text() {
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump_to "$1" || return 1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
@@ -209,7 +197,7 @@ markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 logwait_new() { for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
 palcmd()  { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 
 # --- the fixture: one file, two changes far enough apart to be two hunks (line 3 and line 25 of a 30-line file).
@@ -321,6 +309,9 @@ if [ -n "$RMISSING" ]; then
   resn R11A-REMOTE "$REMOTE_FEAT" 0 "$REMOTE_WHY"
 else
   cshift r
+  # THE SAME PROOF AS r04's: the R this chord sent has a dispatch line, and focus=EDITOR on it is the editor having had focus
+  # when the chord went out rather than the terminal swallowing it.
+  FOCUS_OK=1; focus_gate "$(cat "$OUT/logcat-full.txt" 2>/dev/null)" 46 || FOCUS_OK=0
   RHDR0=""; RCONN=0; RREAD=0; RBUD=${R11A_CONNECT_BUDGET:-30}
   for i in $(seq 1 "$RBUD"); do
     # THE READ'S OWN STATUS IS CONSUMED, NOT SWALLOWED: texts returns non-zero when the dump could not be certified, and that
@@ -376,7 +367,7 @@ else
         sleep 1
       done
       shot r11a-sftp-fixture
-      if [ "$RCD" = 1 ]; then REMOTE_OK=1; else REMOTE_WHY="the $RLEAF/ row was selected after $RSCROLL DPAD_DOWN scroll(s) and opened with Enter, and the palette's header still read '${RHDR1:-unreadable}' ${RCDBUD}s later, so the press did not set remoteFs.cwd to $RFIX"; fi
+      if [ "$RCD" = 1 ]; then REMOTE_OK=1; else REMOTE_WHY="the $RLEAF/ row was selected after $RSCROLL DPAD_DOWN scroll(s), editor focus at the chord: $FOCUS_OK, and opened with Enter, and the palette's header still read '${RHDR1:-unreadable}' ${RCDBUD}s later, so the press did not set remoteFs.cwd to $RFIX"; fi
       res R11A-REMOTE "$REMOTE_FEAT" "$REMOTE_OK" "the palette opened at $RBASE (header '${RHDR0:-unreadable}'), $RLEAF/ was reached after $RSCROLL DPAD_DOWN scroll(s) and opened with Enter, and the header after the press read '${RHDR1:-unreadable}': $RFIX in it: $([ "$RCD" = 1 ] && echo yes || echo no) - sftp-scroll.xml, sftp-after.xml, frames r11a-sftp.png r11a-sftp-fixture.png"
     fi
   fi

@@ -22,7 +22,10 @@
 #   AND THE FIXTURE MUST BE ON SCREEN BEFORE ANYTHING IS READ. MD-TASK learned it the hard way on run 50672212786: a
 #   row that reads a screen the fixture never reached reports on nothing, and a FAIL then says the product is broken.
 #   MD-SNIPPET-OPEN asserts the precondition, and the two rows below are NO-SIGNAL with that cause when it fails.
+. "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/safpick.inc.sh"   # picker_pick_root(): a picker row, read on both sides
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_finish_grant(): the grant's last steps, with the read-back
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -135,7 +138,7 @@ if [ ! -s "$OUT/probe.kt" ] || [ ! -s "$OUT/ctrl.zzz" ] || [ ! -s "$OUT/probe.py
   kill $LCPID 2>/dev/null; exit 1
 fi
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 adb shell mkdir -p /sdcard/Documents/kpproj
 adb push "$OUT/probe.kt" /sdcard/Documents/kpproj/probe.kt >/dev/null
@@ -178,15 +181,16 @@ fi
 # be guessed from what the arms did not measure.
 PICK_STATE=none
 for try in 1 2 3; do
+  PICK_SINCE=$(saf_since)   # taken BEFORE the chord: an earlier open in this run must not answer for this grant
   cshift o; sleep 12
-  for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done
-  tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
+  dismiss_anr anrw 4
+  picker_pick_root pk '^Documents$'; picker_pick_root pk '^kpproj$'; sleep 2   # both rows read the picker on either side
   dump picker >/dev/null 2>&1
   IN_PICK=$(grep -o 'text="kpproj"' "$OUT/picker.xml" 2>/dev/null | wc -l)
   REFUSED=$(grep -o 'Can.t use this folder' "$OUT/picker.xml" 2>/dev/null | wc -l)
   if [ "$IN_PICK" -ge 1 ] && [ "$REFUSED" = 0 ]; then
     PICK_STATE=inside
-    tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+    saf_finish_grant kpproj "${PICK_SINCE:-0}" safopen || SAF_OPEN_WHY="$SAF_WHY"
   elif [ "$REFUSED" -ge 1 ]; then
     PICK_STATE=refused
   fi
@@ -200,8 +204,8 @@ open_fixture() { # $1 = file name as the tree shows it, $2 = text that must appe
   local i k
   for i in 1 2 3; do
     want_open; dump tree >/dev/null 2>&1
-    if grep -q "text=\"$1\"" "$OUT/tree.xml"; then tapt tree "^$1\$" >/dev/null 2>&1
-    else tapt tree '^kpproj$' >/dev/null 2>&1; fi
+    if grep -q "text=\"$1\"" "$OUT/tree.xml"; then tapt_effect tree "^$1\$" >/dev/null 2>&1
+    else tapt_effect tree '^kpproj$' >/dev/null 2>&1; fi
     for k in 1 2 3 4 5 6; do
       texts ed >/dev/null 2>&1
       grep -q "text=\"[^\"]*$2" "$OUT/ed.xml" && return 0
@@ -305,6 +309,46 @@ else
   resn MD-SNIPPET-TABSTOP "a snippet picked from the popup leaves its placeholders live" "probe.kt could not be opened (the tree route did not reach it), so nothing was typed into a .kt file and nothing was measured. Not a product finding"
 fi
 
+# THE TAB WALK: a snippet with more than one stop is a SESSION, and the session ENDING is the part no caret read can
+# prove. Tab moves to the next stop, Shift+Tab back to the previous one, and after the last stop the session is dropped
+# (MainActivity.kt:7003-7005, `if (r.index == 0) snippetSession = null`). A caret that lands somewhere plausible looks the
+# same whether the session moved it or the editor did, so the ending is read the only way it can be: after the last stop a
+# Tab must INSERT AN INDENT, which a live session would have swallowed. The editor's own character count is the witness,
+# and it is read from the same dump the status line comes from.
+W1=0; open_fixture 'probe\.kt' 'class Probe' && W1=1
+if [ "$W1" = 1 ]; then
+  key enter; txt "fun"; sleep 1; texts md-walk-before >/dev/null
+  LANG_WALK=$(editor_lang md-walk-before)
+  if [ "$LANG_WALK" != "$KOTLIN_EXPECT" ]; then
+    res MD-SNIPPET-TABWALK "Tab walks a snippet's stops, Shift+Tab walks back, and the session ends after the last one" 0 "WRONG FILE: the status line reads '$LANG_WALK' where this row means '$KOTLIN_EXPECT', so nothing here is claimed about the tab walk"
+  else
+    ctrl space; sleep 2; key enter; sleep 1
+    S1=$(status md-walk-1); texts md-walk-1 >/dev/null 2>&1
+    read -r N1 _ <<< "$(ed_end_read "$OUT/md-walk-1.xml")"
+    key tab; sleep 1
+    S2=$(status md-walk-2); texts md-walk-2 >/dev/null 2>&1
+    read -r N2 _ <<< "$(ed_end_read "$OUT/md-walk-2.xml")"
+    adb shell input keycombination $SHIFT $(keycode_checked tab); sleep 1
+    S3=$(status md-walk-3)
+    # past the last stop: Tab reaches the final (index 0) stop, which drops the session; the next Tab must indent
+    key tab; sleep 1; key tab; sleep 1
+    texts md-walk-4 >/dev/null 2>&1
+    read -r N4 _ <<< "$(ed_end_read "$OUT/md-walk-4.xml")"
+    key tab; sleep 1
+    texts md-walk-5 >/dev/null 2>&1
+    read -r N5 _ <<< "$(ed_end_read "$OUT/md-walk-5.xml")"
+    N1=${N1:-0}; N2=${N2:-0}; N4=${N4:-0}; N5=${N5:-0}
+    # THE THREE CLAIMS, EACH ITS OWN CONDITION: a stop move changes no text, the way back returns to the same place, and the
+    # Tab after the last stop adds characters. A session that never ended swallows that Tab and N5 stays equal to N4.
+    WALK_MOVED=0; [ -n "$S1" ] && [ -n "$S2" ] && [ "$S1" != "$S2" ] && WALK_MOVED=1
+    WALK_BACK=0; [ -n "$S1" ] && [ "$S3" = "$S1" ] && WALK_BACK=1
+    WALK_ENDED=0; [ "$N5" -gt "$N4" ] 2>/dev/null && WALK_ENDED=1
+    res MD-SNIPPET-TABWALK "Tab walks a snippet's stops, Shift+Tab walks back, and the session ends after the last one: the caret reads '$S1' at the first stop, '$S2' after Tab, and '$S3' after Shift+Tab (equal to the first means it walked back). Past the last stop a Tab adds $((N5 - N4)) character(s) to the editor ($N4 -> $N5), which a live session would have swallowed - that is the session ending, read rather than assumed" $([ "$WALK_MOVED" = 1 ] && [ "$WALK_BACK" = 1 ] && [ "$WALK_ENDED" = 1 ] && echo 1 || echo 0) "status reads: stop1 '$S1', after Tab '$S2', after Shift+Tab '$S3'; editor chars at the last stop $N4, after one more Tab $N5; file $LANG_WALK; see md-walk-1..5 dumps"
+  fi
+else
+  resn MD-SNIPPET-TABWALK "Tab walks a snippet's stops, Shift+Tab walks back, and the session ends after the last one" "probe.kt could not be opened (the tree route did not reach it), so no snippet was inserted and nothing was measured. Not a product finding"
+fi
+
 # THE READER'S OWN POSITIVE CONTROL, BEFORE ANY READING OF .kt. Run 50895300957 came back "log line: none" for WORD and for
 # WORD-CTRL with two byte-identical screenshots, so the control passed for the wrong reason; run 50899229527 then gave the
 # python arm items=1 with h=0 and no child, while its own screenshot showed a drawn popup with one row ("all", "def all").
@@ -320,7 +364,7 @@ if [ "$P2" = 1 ]; then
   key enter; txt "al"; sleep 2; shot md-py-before; texts md-py-before >/dev/null
   LANG_PY=$(editor_lang md-py-before); TYPED_PY=$(grep -o 'text="[^"]*al[^"]*"' "$OUT/md-py-before.xml" | head -1)
   if [ "$LANG_PY" != "$PYTHON_EXPECT" ]; then
-    res MD-SNIPPET-WORD-PY "the reader can see a DRAWN popup at all, measured in a python file" 0 "WRONG FILE: the status line reads '$LANG_PY' where this arm means '$PYTHON_EXPECT', so this is not the python editor and nothing here is a control for anything"
+    res MD-SNIPPET-WORD-PY "the python arm runs in a python file: the status line reads the python language before a keystroke goes in" 0 "WRONG FILE: the status line reads '$LANG_PY' where this arm means '$PYTHON_EXPECT', so this is not the python editor and nothing here is a control for anything"
   else
     MKP=$(log_mark); ctrl space; sleep 1
     PY_DRAWN=$(popup_drawn_since "$MKP" 8) || true
@@ -333,13 +377,13 @@ if [ "$P2" = 1 ]; then
     if [ "$PY_OK" = 1 ]; then
       res MD-SNIPPET-WORD-PY "the reader can see a DRAWN popup at all: in probe.py (status line '$LANG_PY', prefix '$TYPED_PY' in the dump), where completion has had a caller all along, Ctrl+Space produces a window on screen - ${PY_DRAWN:-no placement line with a height}${PY_HIDE:+ / '$PY_HIDE'}. The second carrier is what run 50899229527 needed: its placement line said h=0 while its own screenshot showed a drawn popup" 1 "see md-py-before.png md-py-popup.png md-py-after.png; $ART_PY; file: $LANG_PY; drawn: ${PY_DRAWN:-none}; hide: ${PY_HIDE:-none}"
     elif [ -n "${PY_ITEMS:-}" ] && [ "${PY_ITEMS:-0}" -gt 0 ] 2>/dev/null; then
-      res MD-SNIPPET-WORD-PY "the reader can see a DRAWN popup at all, measured in a python file" 0 "the list was counted and neither carrier saw a window: items=$PY_ITEMS with '${PY_LINE:-no line}', and no popup-hide line either. This arm is not a usable control in this state. $ART_PY"
+      res MD-SNIPPET-WORD-PY "a completion list that was counted is also a window on screen (the item count and a placement line agree)" 0 "the list was counted and neither carrier saw a window: items=$PY_ITEMS with '${PY_LINE:-no line}', and no popup-hide line either. This arm is not a usable control in this state. $ART_PY"
     else
-      res MD-SNIPPET-WORD-PY "the reader can see a DRAWN popup at all, measured in a python file" 0 "no placement line at all after the prefix was confirmed in the dump ('${PY_LINE:-none}') and no popup-hide line, so this arm cannot show the reader a popup and is not a usable control. $ART_PY"
+      res MD-SNIPPET-WORD-PY "a prefix confirmed in the dump is followed by a placement line for the window" 0 "no placement line at all after the prefix was confirmed in the dump ('${PY_LINE:-none}') and no popup-hide line, so this arm cannot show the reader a popup and is not a usable control. $ART_PY"
     fi
   fi
 else
-  resn MD-SNIPPET-WORD-PY "the reader can see a DRAWN popup at all, measured in a python file" "probe.py could not be opened (the tree route did not reach it), so the positive control was not run. Not a product finding"
+  resn MD-SNIPPET-WORD-PY "the python control runs through the tree route, so probe.py must be open in it first" "probe.py could not be opened (the tree route did not reach it), so the positive control was not run. Not a product finding"
 fi
 
 # WHICH OF THE TWO IT WAS, IN THE FILE IT MEANS. MD-SNIPPET-KT's empty list cannot say whether identifier completion works

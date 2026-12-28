@@ -39,7 +39,7 @@
 # inline arms rather than a loop, so this list is read in three places: the validation below, want(), and the partial-run
 # line at the end. AN UNKNOWN ID IS A RED NAMING IT - a selector is exactly where a cell can vanish quietly, and a run that
 # silently skips what was asked for reads as a complete ledger.
-ALL_ROWS="F14-RENAME-CROSS F14-RENAME-CROSS-CONTROL F14-RENAME-TAB F14-RENAME-TAB-CONTROL"
+ALL_ROWS="F14-RENAME-CROSS F14-RENAME-CROSS-CONTROL F14-RENAME-TAB F14-RENAME-TAB-CONTROL LSP-STALE-REFUSE"
 ROWS=${ROWS:-$ALL_ROWS}
 want() {   # $1 id: 0 when this run measures it
   case " $ROWS " in *" $1 "*) return 0 ;; esac
@@ -160,6 +160,7 @@ if [ "${1:-}" = --selftest ]; then
 fi
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/adb_argv.inc.sh"   # adb_argv(): ADB is a command AND its arguments, never one quoted word
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
 . "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-lsp-rename-out}; PKG=app.keyport.ide
@@ -250,7 +251,8 @@ adb_input() { # adb_input <label> <input words...>
     printf "harness: the input call for '%s' has an empty argument - argv was: adb shell %s - a key name the map cannot resolve becomes an empty word, and adb refuses the whole call rather than pressing nothing; this leg stops instead of judging a screen it never drove\n" "$label" "$*" >&2
     exit 2
   fi
-  out=$("$ADB" shell "$@" 2>&1); st=$?
+  local -a adbv; adb_argv adbv   # the serial is an argument of the command, not part of its name
+  out=$("${adbv[@]}" shell "$@" 2>&1); st=$?
   if [ "$st" -ne 0 ]; then
     printf "harness: the input call for '%s' failed - argv was: adb shell %s - adb exited %s and said: %s\n" "$label" "$*" "$st" "$(printf '%s' "$out" | tr '\n' '|')" >&2
     exit 2
@@ -271,12 +273,7 @@ shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 # screen for every poll of a wait loop. That is how the highlight guard failed on 01937d56 while later dumps in the same run
 # carried the text it was looking for. The device file is removed first, the copy is kept only when it is a real hierarchy,
 # and a failed dump therefore yields nothing rather than the last screen that worked.
-dump()  { local tag=$1; $ADB shell rm -f /sdcard/u.xml >/dev/null 2>&1
-  $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
-  rm -f "$OUT/$tag.xml" 2>/dev/null
-  $ADB exec-out cat /sdcard/u.xml > "$OUT/$tag.xml" 2>/dev/null
-  grep -q '<hierarchy' "$OUT/$tag.xml" 2>/dev/null || { rm -f "$OUT/$tag.xml" 2>/dev/null; return 1; }
-  cat "$OUT/$tag.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 tap_text() { dump "$1" >/dev/null 2>&1 || return 1
@@ -306,8 +303,6 @@ tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $x
 # count of dumps it took, and which one answered, is printed in the cell.
 #
 # The mark is grepped out of the raw dump, so it must carry no character the XML escapes: a quote arrives as &quot;.
-tabsig() { cat "$OUT/tab-signal.txt" 2>/dev/null || true; }
-tabdumps() { cat "$OUT/tab-dumps.txt" 2>/dev/null || true; }
 tab_is() {
   local tag=$1 want=$2 mark=$3 secs=${4:-15} fo0=${5:-0} sw=${6:-0} end node nodetext names shown fcount last n=0
   : > "$OUT/tab-signal.txt"; : > "$OUT/tab-dumps.txt"
@@ -507,11 +502,11 @@ $ADB push "$OUT/other-orig.py" $DIR/other.py >/dev/null
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/lib.py >/dev/null 2>&1
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/app.py >/dev/null 2>&1
 
-$ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 $ADB shell settings put global window_animation_scale 0; $ADB shell settings put global transition_animation_scale 0; $ADB shell settings put global animator_duration_scale 0
 COLD=0
 fresh || COLD=1
-for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
+dismiss_anr anr0
 
 # THE ALL-FILES GRANT, AS SETUP, AND READ BACK BEFORE A KEY IS SENT. `fresh` starts the app on a cleared profile, which
 # revokes MANAGE_EXTERNAL_STORAGE; on a build without it the app opens Settings' "All files access" page instead of the
@@ -531,12 +526,25 @@ AFG=$($ADB shell appops get $PKG MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r
 # sequence, taps app.py in the app's own sidebar, and returns 0 only when the app logged file.open name=app.py.
 # THE INPUT-CALL FAULT IN THIS LEG IS NOT TOUCHED HERE: its 'right' exits 255 on a map that had lost the arm, and the
 # arrows patch restores right 22 and makes the resolver refuse an unknown name instead.
-TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
+TABFORC=0; TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null) || TABFORC=$?
+if [ "${TABFORC:-0}" -ge 2 ]; then
+  # A FAILED READ IS NOT "THE APP NEVER OPENED app.py". This is the cold-open count the tab_is below compares against,
+  # so a zero would let an open from an earlier run stand as this one, and every cell below would grade a screen the
+  # harness never read. The read's exit is taken first, and the leg stops above the open loop rather than under the
+  # branch that already writes these four rows.
+  TABREAD="logcat-full.txt could not be read (grep exit ${TABFORC}), so this run cannot say whether the app opened app.py"
+  resn_sel F14-RENAME-CROSS "renaming a call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone" "$TABREAD"
+  resn_sel F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all" "$TABREAD"
+  resn_sel F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$TABREAD"
+  resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$TABREAD"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+TABFO=${TABFO:-0}
 OPENED=0; OPEN_WHY=""
 [ "$COLD" = 0 ] && for try in 1 2 3; do
   openfile 'app\.py' kpproj && { OPENED=1; break; }
   OPEN_WHY=${OPENFILE_WHY:-"the open of app.py returned non-zero and gave no reason"}
-  for k in 1 2 3; do tapt "anrw$try$k" '^Wait$' || break; sleep 3; done
+  dismiss_anr "anrw$try" 3   # the library's own loop: dump, tap only when the dialog is there, three tries
 done
 if [ "$COLD" = 1 ] || [ "$OPENED" = 0 ]; then
   WHY="app.py was not opened through the library every other leg opens with, so no file could be renamed: ${OPEN_WHY:-the app never reached the editor} (MANAGE_EXTERNAL_STORAGE read back as ${AFG:-unreadable}, 1 = granted)"
@@ -617,7 +625,19 @@ if ! grep -q 'Rename to' "$OUT/cxren.xml" 2>/dev/null; then
   resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$WHY"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
-R0=$(grep -c 'op=rename result=' "$OUT/logcat-full.txt" || true)
+R0RC=0; R0=$(grep -c 'op=rename result=' "$OUT/logcat-full.txt") || R0RC=$?
+if [ "${R0RC:-0}" -ge 2 ]; then
+  # A FAILED BASELINE READ IS NOT A ZERO. This count is what `wait_new` is handed, and a zero makes every old
+  # line look new: the leg would then report an op=rename line from an earlier run as this run's answer, which
+  # is a verdict about a screen nobody read. The read's exit is taken first and the leg stops before wait_new
+  # is called at all, so nothing is compared and no row below can be graded from a baseline of 0.
+  # A NO-SIGNAL IS NOT A PASS: resn_sel writes an abstention, matrix_counts does not count it as a pass, and this
+  # branch sits ABOVE the leg rather than under a branch that already wrote a graded row.
+  R0READ="logcat-full.txt could not be read (grep exit ${R0RC}), so this run cannot tell which op=rename line is new"
+  resn_sel F14-RENAME-CROSS "renaming a call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone" "$R0READ"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+R0=${R0:-0}
 txt "welcome"; key enter; sleep 2
 # THE RENAME THAT HAPPENED IS THE RENAME THIS ROW ASKS ABOUT. op=rename carries the word the app took under the caret,
 # and a run that renamed 'print' logs word=print with result=ok and no other file mentioned - which is why the byte
@@ -653,7 +673,19 @@ if want F14-RENAME-CROSS-CONTROL; then
 clear_hot F14-RENAME-CROSS-CONTROL other.py
 # A name that lives in one file only. The open file is renamed in its buffer, which is not a disk write, so NO fixture
 # may change: a build that rewrote every file in the project whenever a rename ran would fail here and pass the row above.
-TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
+TABFORC=0; TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null) || TABFORC=$?
+if [ "${TABFORC:-0}" -ge 2 ]; then
+  # A FAILED READ IS NOT "THE APP NEVER OPENED other.py". `|| true` here turned an unreadable dump into a red against the
+  # product, and every row below then graded a screen the harness never read. The read's own exit is checked first,
+  # and a read that failed says so instead of counting as an absence. Above the abstention branch, not below it:
+  # a guard under a branch that already wrote a row is a line that looks like protection and protects nothing.
+  TABREAD="logcat-full.txt could not be read (grep exit ${TABFORC}), so this run cannot say whether the app opened other.py"
+  resn_sel F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all" "$TABREAD"
+  resn_sel F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$TABREAD"
+  resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$TABREAD"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+TABFO=${TABFO:-0}
 TP1=""; tree_pick other.py 8 || TP1="$TREE_WHY"; sleep 5; shot f14-cross-ctl-open
 TABWHY=$(tab_is tabchk-other other.py 'x = 1' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
@@ -678,7 +710,19 @@ fi
 $ADB shell input keyevent 132; sleep 6                      # F2: rename (KEYCODE_F1 is 131, F2 is 132)
 # THIS ROW PASSES WHEN NOTHING HAPPENED, so it has to know a rename was attempted: a build that never answered the rename
 # writes no file either, and without this wait the control would go green on no answer at all.
-R1=$(grep -c 'op=rename result=' "$OUT/logcat-full.txt" || true)
+R1RC=0; R1=$(grep -c 'op=rename result=' "$OUT/logcat-full.txt") || R1RC=$?
+if [ "${R1RC:-0}" -ge 2 ]; then
+  # A FAILED BASELINE READ IS NOT A ZERO. This count is what `wait_new` is handed, and a zero makes every old
+  # line look new: the leg would then report an op=rename line from an earlier run as this run's answer, which
+  # is a verdict about a screen nobody read. The read's exit is taken first and the leg stops before wait_new
+  # is called at all, so nothing is compared and no row below can be graded from a baseline of 0.
+  # A NO-SIGNAL IS NOT A PASS: resn_sel writes an abstention, matrix_counts does not count it as a pass, and this
+  # branch sits ABOVE the leg rather than under a branch that already wrote a graded row.
+  R1READ="logcat-full.txt could not be read (grep exit ${R1RC}), so this run cannot tell which op=rename line is new"
+  resn_sel F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all" "$R1READ"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+R1=${R1:-0}
 txt "y"; key enter; sleep 2
 CTL_REN=$(wait_new 'op=rename result=' "${R1:-0}" 25) || CTL_REN=""
 shot f14-cross-ctl-renamed
@@ -718,7 +762,18 @@ if [ -n "$TBSTATE" ]; then
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 ctrl p; sleep 2
-TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
+TABFORC=0; TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null) || TABFORC=$?
+if [ "${TABFORC:-0}" -ge 2 ]; then
+  # A FAILED READ IS NOT "THE APP NEVER OPENED lib.py". `|| true` here turned an unreadable dump into a red against the
+  # product, and every row below then graded a screen the harness never read. The read's own exit is checked first,
+  # and a read that failed says so instead of counting as an absence. Above the abstention branch, not below it:
+  # a guard under a branch that already wrote a row is a line that looks like protection and protects nothing.
+  TABREAD="logcat-full.txt could not be read (grep exit ${TABFORC}), so this run cannot say whether the app opened lib.py"
+  resn_sel F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$TABREAD"
+  resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$TABREAD"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+TABFO=${TABFO:-0}
 TP2=""; tree_pick lib.py 8 || TP2="$TREE_WHY"; sleep 5; shot f14-tab-lib-open
 TABWHY=$(tab_is tabchk-lib1 lib.py '    return' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
@@ -728,7 +783,18 @@ if [ -n "$TABWHY" ]; then
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 ctrl p; sleep 2
-TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
+TABFORC=0; TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null) || TABFORC=$?
+if [ "${TABFORC:-0}" -ge 2 ]; then
+  # A FAILED READ IS NOT "THE APP NEVER OPENED app.py". `|| true` here turned an unreadable dump into a red against the
+  # product, and every row below then graded a screen the harness never read. The read's own exit is checked first,
+  # and a read that failed says so instead of counting as an absence. Above the abstention branch, not below it:
+  # a guard under a branch that already wrote a row is a line that looks like protection and protects nothing.
+  TABREAD="logcat-full.txt could not be read (grep exit ${TABFORC}), so this run cannot say whether the app opened app.py"
+  resn_sel F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$TABREAD"
+  resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$TABREAD"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+TABFO=${TABFO:-0}
 TP3=""; tree_pick app.py 8 || TP3="$TREE_WHY"; sleep 5; shot f14-tab-app-open
 TABWHY=$(tab_is tabchk-app2 app.py 'from lib import greet' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
@@ -749,8 +815,32 @@ if [ -n "$SELWHY" ]; then
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 $ADB shell input keyevent 132; sleep 6                      # F2: rename (KEYCODE_F1 is 131, F2 is 132)
-R2=$(grep -c 'op=rename result=' "$OUT/logcat-full.txt" || true)
-TB0=$(grep -c 'id=rename.tabs' "$OUT/logcat-full.txt" || true)
+R2RC=0; R2=$(grep -c 'op=rename result=' "$OUT/logcat-full.txt") || R2RC=$?
+if [ "${R2RC:-0}" -ge 2 ]; then
+  # A FAILED BASELINE READ IS NOT A ZERO. This count is what `wait_new` is handed, and a zero makes every old
+  # line look new: the leg would then report an op=rename line from an earlier run as this run's answer, which
+  # is a verdict about a screen nobody read. The read's exit is taken first and the leg stops before wait_new
+  # is called at all, so nothing is compared and no row below can be graded from a baseline of 0.
+  # A NO-SIGNAL IS NOT A PASS: resn_sel writes an abstention, matrix_counts does not count it as a pass, and this
+  # branch sits ABOVE the leg rather than under a branch that already wrote a graded row.
+  R2READ="logcat-full.txt could not be read (grep exit ${R2RC}), so this run cannot tell which op=rename line is new"
+  resn_sel F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$R2READ"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+R2=${R2:-0}
+TB0RC=0; TB0=$(grep -c 'id=rename.tabs' "$OUT/logcat-full.txt") || TB0RC=$?
+if [ "${TB0RC:-0}" -ge 2 ]; then
+  # A FAILED BASELINE READ IS NOT A ZERO. This count is what `wait_new` is handed, and a zero makes every old
+  # line look new: the leg would then report an op=rename line from an earlier run as this run's answer, which
+  # is a verdict about a screen nobody read. The read's exit is taken first and the leg stops before wait_new
+  # is called at all, so nothing is compared and no row below can be graded from a baseline of 0.
+  # A NO-SIGNAL IS NOT A PASS: resn_sel writes an abstention, matrix_counts does not count it as a pass, and this
+  # branch sits ABOVE the leg rather than under a branch that already wrote a graded row.
+  TB0READ="logcat-full.txt could not be read (grep exit ${TB0RC}), so this run cannot tell which op=rename line is new"
+  resn_sel F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$TB0READ"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+TB0=${TB0:-0}
 txt "welcome"; key enter; sleep 2
 REN=$(wait_new 'op=rename result=' "${R2:-0}" 25) || REN=""
 WORD=$(word_of "$REN")
@@ -799,7 +889,17 @@ if [ -n "$TCSTATE" ]; then
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 ctrl p; sleep 2
-TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
+TABFORC=0; TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null) || TABFORC=$?
+if [ "${TABFORC:-0}" -ge 2 ]; then
+  # A FAILED READ IS NOT "THE APP NEVER OPENED lib.py". `|| true` here turned an unreadable dump into a red against the
+  # product, and every row below then graded a screen the harness never read. The read's own exit is checked first,
+  # and a read that failed says so instead of counting as an absence. Above the abstention branch, not below it:
+  # a guard under a branch that already wrote a row is a line that looks like protection and protects nothing.
+  TABREAD="logcat-full.txt could not be read (grep exit ${TABFORC}), so this run cannot say whether the app opened lib.py"
+  resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$TABREAD"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+TABFO=${TABFO:-0}
 TP4=""; tree_pick lib.py 8 || TP4="$TREE_WHY"; sleep 5; shot f14-tabc-lib-open
 TABWHY=$(tab_is tabchk-lib2 lib.py '    return' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
@@ -809,7 +909,17 @@ if [ -n "$TABWHY" ]; then
 fi
 txt "x"; sleep 2                                            # an unsaved edit: this tab is dirty
 ctrl p; sleep 2
-TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
+TABFORC=0; TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null) || TABFORC=$?
+if [ "${TABFORC:-0}" -ge 2 ]; then
+  # A FAILED READ IS NOT "THE APP NEVER OPENED app.py". `|| true` here turned an unreadable dump into a red against the
+  # product, and every row below then graded a screen the harness never read. The read's own exit is checked first,
+  # and a read that failed says so instead of counting as an absence. Above the abstention branch, not below it:
+  # a guard under a branch that already wrote a row is a line that looks like protection and protects nothing.
+  TABREAD="logcat-full.txt could not be read (grep exit ${TABFORC}), so this run cannot say whether the app opened app.py"
+  resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$TABREAD"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+TABFO=${TABFO:-0}
 TP5=""; tree_pick app.py 8 || TP5="$TREE_WHY"; sleep 5; shot f14-tabc-app-open
 TABWHY=$(tab_is tabchk-app3 app.py 'from lib import greet' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
@@ -861,6 +971,72 @@ fi
 fi
 # A PARTIAL LEDGER SAYS SO, in its own output and in a file beside the results, so nothing downstream can read two cells as
 # a complete run.
+# ===== LSP-STALE-REFUSE =====
+# THE FILE KEEPS ITS BYTES WHEN THE BUFFER MOVED UNDER THE ANSWER. A rename answer describes the text the server was asked
+# about; if the buffer changed while that answer was on its way, folding it in writes the wrong lines - and the product
+# refuses instead, on disk, with a sentence. This row reads the refusal token, the bytes on disk, and the sentence.
+# THE WINDOW IS CREATED, NOT TIMED. mutations/lsp-answer-window.patch sleeps 1.5s on the request's own thread after the
+# answer arrives, so the keystroke below lands in the gap the refusal exists for; on a clean build that gap is milliseconds
+# and this row abstains. THAT MAKES THIS A MUTATED-BUILD ROW and its evidence says so: the harness pairs it as
+# fixture:LSP-STALE-REFUSE=PASS against a clean half that must name the same row NO-SIGNAL.
+# "NO WRITE" IS NOT MEASURED BY ABSENCE: app.py's md5 is read before and after and must be the same string.
+STALECLAIM="a rename whose answer describes text the buffer has left is refused and the file keeps its bytes: the app logs op=rename result=stale, app.py's md5 is unchanged, and the status line says the file changed meanwhile"
+if want LSP-STALE-REFUSE; then
+clear_hot LSP-STALE-REFUSE app.py
+if ! openfile 'app\.py' kpproj; then
+  resn_sel LSP-STALE-REFUSE "$STALECLAIM" "the harness could not open app.py from the app's own tree, so no rename was asked for and the refusal was never reached"
+else
+  sleep 2
+  $ADB shell input keyevent 122; sleep 1                     # Home
+  goto_greet
+  shot stale-caret
+  SELW=$(greet_selected stale-caret)
+  if [ -n "$SELW" ]; then
+    resn_sel LSP-STALE-REFUSE "$STALECLAIM" "the caret is not on the word this row renames: ${SELW} - no rename was asked for and nothing below was measured"
+  else
+    pull app.py stale-app-before.py
+    A0S=$(md5 "stale-app-before.py")
+    R0S=0; R0S=$(grep -c 'op=rename result=' "$OUT/logcat-full.txt" 2>/dev/null) || R0S=0
+    $ADB shell input keyevent 132; sleep 2                   # F2: rename
+    shot stale-prompt
+    if ! grep -q 'Rename to' "$OUT/stale-prompt.xml" 2>/dev/null; then
+      resn_sel LSP-STALE-REFUSE "$STALECLAIM" "F2 opened no rename prompt (stale-prompt.xml carries no 'Rename to'), so no rename was asked for"
+    else
+      txt "welcome"; key enter
+      # THE KEYSTROKE INSIDE THE WINDOW, made by this row rather than left to whatever else ran: the mutation sleeps 1.5s
+      # on the request's own thread after the answer arrives, so this lands between the answer and the write.
+      $ADB shell input text "x"; sleep 3
+      RENS=$(wait_new 'op=rename result=' "${R0S:-0}" 25) || RENS=""
+      shot stale-after
+      pull app.py stale-app-after.py
+      A1S=$(md5 "stale-app-after.py")
+      OKTOK=0; printf '%s' "$RENS" | grep -q 'op=rename result=stale' && OKTOK=1
+      OKBYTES=0; [ -n "$A0S" ] && [ "$A0S" = "$A1S" ] && OKBYTES=1
+      # A FAILED READ IS NOT "THE SENTENCE IS MISSING". `|| true` here turned an unreadable dump into a red against the
+      # product, which is a verdict built from a fact about the harness - the defect class this suite named. The read's
+      # own exit is checked first, and a read that failed says so instead of counting as an absence.
+      SAYRC=0; SAYS=$(texts stale-after 2>/dev/null | grep -m1 -i 'file changed meanwhile') || SAYRC=$?
+      if [ "${SAYRC:-0}" -ge 2 ]; then
+        resn LSP-STALE-REFUSE "$STALECLAIM" "stale-after could not be read (grep exit ${SAYRC}), so this run cannot say whether the status line carried the sentence - an unreadable screen is not an empty one"
+        SAYS=""; OKSAY=-1
+      else
+        OKSAY=0; [ -n "$SAYS" ] && OKSAY=1
+      fi
+      WHYS=$(first_failure \
+        "no op=rename line came back for the rename this row asked for (newest: '${RENS:-none}'), so nothing was refused and nothing below was measured" "$([ -n "$RENS" ] && echo 1 || echo 0)" \
+        "the rename was not refused as stale (line: '${RENS:-none}') - the keystroke did not land inside the window, or the window is not there, which is what mutations/lsp-answer-window.patch creates" "$OKTOK" \
+        "app.py changed on disk (md5 $A0S -> $A1S), so a refusal that said no still wrote the file" "$OKBYTES" \
+        "the status line does not say the file changed meanwhile (screen text: '${SAYS:-nothing}'), so the refusal never reached the reader" "$OKSAY")
+      OKALL=0; [ "$OKTOK" = 1 ] && [ "$OKBYTES" = 1 ] && [ "$OKSAY" = 1 ] && OKALL=1
+      # ONE CELL, ONE ROW: when the screen could not be read the NO-SIGNAL above is this row's answer, and a second row
+      # here would be a verdict about a sentence nobody could see.
+      if [ "${OKSAY:-0}" -lt 0 ]; then OKALL=-1; fi
+      [ "${OKALL:-0}" -lt 0 ] || res_sel LSP-STALE-REFUSE "$STALECLAIM: the app logged '${RENS:-none}', app.py kept md5 $A0S, and the status line reads '${SAYS:-nothing}' - MEASURED ON A MUTATED BUILD (mutations/lsp-answer-window.patch), not on main" "$OKALL" "the op=rename line naming result=stale, app.py's md5 before and after, the status-line sentence read from stale-after.png, and the mutation that created the window${WHYS:+; FIRST FAILURE: $WHYS}; mutations/lsp-answer-window.patch"
+    fi
+  fi
+fi
+fi
+
 # THE SELECTION COUNT IS A READ, AND A FAILED ONE IS NOT A PARTIAL RUN. `|| true` hid grep's exit 2, so a reader that could
 # not count reported the run as partial - a statement about the run taken from an instrument that did not answer.
 SELN=0; SELN_WHY=""
@@ -871,10 +1047,10 @@ fi
 if [ -n "$SELN_WHY" ]; then
   echo "rows: UNREAD - $SELN_WHY; this ledger is not a complete one and nothing downstream may read it as one" | tee -a "$OUT/rows-selected.txt"
   exit 2
-elif [ "${SELN:-0}" -lt 4 ]; then
-  echo "rows: PARTIAL RUN - $SELN of 4 cells selected ($ROWS); the others were NOT attempted and this ledger is not a complete one" | tee -a "$OUT/rows-selected.txt"
+elif [ "${SELN:-0}" -lt 5 ]; then
+  echo "rows: PARTIAL RUN - $SELN of 5 cells selected ($ROWS); the others were NOT attempted and this ledger is not a complete one" | tee -a "$OUT/rows-selected.txt"
 else
-  echo "rows: complete run - all 4 cells selected" | tee -a "$OUT/rows-selected.txt"
+  echo "rows: complete run - all 5 cells selected" | tee -a "$OUT/rows-selected.txt"
 fi
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null

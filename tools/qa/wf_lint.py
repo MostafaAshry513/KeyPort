@@ -394,7 +394,11 @@ def _host_entries(root):
     out = {}
     if not os.path.exists(runner):
         return out
-    text = open(runner, encoding='utf-8', errors='replace').read()
+    # A NAME IN A COMMENT INSIDE THE BLOCK IS NOT A SUBJECT, by the same rule the workflow reader already applies: the
+    # block's own prose names checkers it does not run - this file's comments point at the checkers they explain - and
+    # reading those as entries made a checker look gated because a comment beside it mentioned its name. gate_coverage
+    # compares this list to the tree, so a comment counted here hides an ungated checker in both instruments at once.
+    text = _without_comments(open(runner, encoding='utf-8', errors='replace').read())
     blk = text[text.index('CHECKS = ['):] if 'CHECKS = [' in text else text
     hits = [(m.start(), m.group(1)) for m in re.finditer(r'tools/qa/([A-Za-z0-9_.-]+\.(?:py|sh))', blk)]
     for i, (pos, name) in enumerate(hits):
@@ -405,30 +409,48 @@ def _host_entries(root):
 
 
 def _judging(root):
-    """(population, judges, why) - the checkers a PUSH-triggered job runs in a mode that judges the tree.
+    """(population, judges, runs, why) - and the two questions are asked separately on purpose.
 
-    Two routes, both read structurally. A workflow that triggers on push or pull_request and whose run block names the
-    checker without a self-test/list flag; and the host runner, which qa-host.yml runs on push, where an entry counts
-    when any of its commands invokes the checker bare. A name in a comment does not count - _without_comments() is
-    applied first, the same rule the reachability pass already learned.
+    WHO RUNS IT AT ALL, and WHO JUDGES IT ON A PUSH. `runs` is the first: any job on this tree, any trigger, any mode.
+    An empty answer there is the defect judging_defects reds on - a checker no job runs can be wrong for months and stop
+    nothing, which is what row_population_check.py and row_dup_check.py were until 2026-12-21. `judges` is the second: a
+    push-triggered job running it in a mode that returns a verdict on the tree. That answer is where a checker CAN be
+    stopped, and a checker whose subject does not exist on a push is not debt and does not belong in a baseline -
+    row_ids_check.py reads the ledgers a device run writes and this tree commits none, so its home is the job that
+    produces them, and the push answer about it is information rather than a fault in the file.
+
+    Two routes to `judges`, both read structurally. A workflow that triggers on push or pull_request and whose run
+    block names the checker without a self-test/list flag; and the host runner, which qa-host.yml runs on push, where an
+    entry counts when any of its commands invokes the checker bare. A name in a comment counts for neither -
+    _without_comments() is applied first, the same rule the reachability pass already learned.
     """
     qa = os.path.join(root, 'tools', 'qa')
     pop = _checkers(root)
-    judges, why = set(), {}
+    judges, runs, why = set(), set(), {}
     push_wf = set()
     for p in glob.glob(os.path.join(root, '.github', 'workflows', '*.yml')):
         text = open(p, encoding='utf-8', errors='replace').read()
-        if not ({'push', 'pull_request'} & _triggers(text)):
-            continue
-        push_wf.add(os.path.basename(p))
+        # EVERY WORKFLOW ANSWERS `runs`; ONLY A PUSH ONE ANSWERS `judges`. A schedule or a dispatch is a job that runs a
+        # checker - row_ids_check.py in the nightly merge is the case that made the two questions different.
+        push = bool({'push', 'pull_request'} & _triggers(text))
+        if push:
+            push_wf.add(os.path.basename(p))
         body = _without_comments(text)
         for line in body.splitlines():
             for m in re.finditer(r'tools/qa/([A-Za-z0-9_.-]+\.(?:py|sh))([^\n]*)', line):
-                if m.group(1) in pop and not NON_JUDGING_FLAG.search(m.group(2)):
+                if m.group(1) not in pop:
+                    continue
+                runs.add(m.group(1))
+                if push and not NON_JUDGING_FLAG.search(m.group(2)):
                     judges.add(m.group(1))
     entries = _host_entries(root)
     for name, modes in entries.items():
-        if name in pop and 'judge' in modes:
+        if name not in pop:
+            continue
+        # A HOST ENTRY RUNS THE CHECKER WHATEVER THE MODE. `--self-test` is not a verdict on the tree, so it answers
+        # `runs` and not `judges` - and that difference is now the whole distinction between debt and a wrong home.
+        runs.add(name)
+        if 'judge' in modes:
             judges.add(name)
     for name in pop:
         if name in judges:
@@ -441,22 +463,27 @@ def _judging(root):
                                                                           encoding='utf-8', errors='replace').read()))]
             why[name] = ('named in %s, but only in a mode that does not judge' % ', '.join(named)) if named else \
                 'no push-triggered job names it'
-    return pop, judges, why
+    return pop, judges, runs, why
 
 
 def judging_defects(root='.'):
-    """A checker that no push-triggered job runs in a judging mode is a defect unless the baseline names it.
+    """A checker that NO JOB ON THIS TREE RUNS is a defect unless the baseline names it.
 
-    THE SAME DEFECT AS A ROW THAT MEASURES NOTHING, ONE LEVEL UP. 133 files on this tree are checkers or carry a
-    self-test; the ones that can stop a push are the ones a push-triggered job runs in a mode that returns a verdict on
-    the tree. A checker whose only route is its own self-test can be red for months and stop nothing, which is exactly
-    what happened to row_population_check.py and row_dup_check.py until 2026-12-21, both of which had caught real defects
-    from a position where they could not stop a run.
+    THE SAME DEFECT AS A ROW THAT MEASURES NOTHING, ONE LEVEL UP. A checker nothing runs can be red for months and stop
+    nothing, which is what row_population_check.py and row_dup_check.py were until 2026-12-21, both of which had caught
+    real defects from a position where they could not stop a run.
+
+    THE QUESTION WAS ONE AND IS NOW TWO. "No push-triggered job judges it" is a true statement about most of this tree
+    and is not a fault in any of it: 57 files are named in the baseline for exactly that, and the answer to it is where a
+    checker can be stopped, not whether it should exist. "No job runs it at all" is the fault. Asking only the first
+    taught the tree to answer a red by adding a line, which is how a baseline becomes a place for special cases: a
+    checker whose subject does not exist on a push - row_ids_check.py reads the ledgers a device run writes, and this
+    tree commits none - was being recorded as debt when the fault was the missing job, not the file.
 
     The baseline is debt with a name and a reason. It may only shrink: an entry that now judges, or that no longer names
     a checker, is a defect too, so the list cannot rot into a permanent excuse.
     """
-    pop, judges, why = _judging(root)
+    pop, judges, runs, why = _judging(root)
     path = os.path.join(root, JUDGING_BASELINE)
     base = set()
     if os.path.exists(path):
@@ -465,10 +492,10 @@ def judging_defects(root='.'):
             if line and not line.startswith('#'):
                 base.add(line.split()[0])
     bad = []
-    for f in sorted(set(pop) - judges):
+    for f in sorted(set(pop) - runs):
         if f not in base:
-            bad.append('tools/qa/%s: %s, so a push cannot stop on it, and it is not in %s'
-                       % (f, why.get(f, 'no push-triggered job runs it in a judging mode'), JUDGING_BASELINE))
+            bad.append('tools/qa/%s: %s, so nothing on this tree can stop on it, and it is not in %s'
+                       % (f, why.get(f, 'no job on this tree runs it'), JUDGING_BASELINE))
     for f in sorted(base):
         if f not in pop:
             bad.append('%s: names %s, which is not a checker on this tree' % (JUDGING_BASELINE, f))
@@ -500,12 +527,18 @@ def _judging_self_test():
             "    ('one', [PY, 'tools/qa/bare_check.py'], {}),\n"
             "    ('two', [PY, 'tools/qa/selftest_check.py', '--self-test'], {}),\n"
             ']\n')
-        pop, judges, why = _judging(root)
+        pop, judges, runs, why = _judging(root)
+        # THE TWO SETS ARE ASSERTED SEPARATELY, because the whole change is that they answer different questions: a
+        # dispatch-only job RUNS a checker and does not judge it, and the fixture would pass either way if only the
+        # judging set were read.
         cases = [
             ('a bare invocation in a push workflow judges', 'bare_check.py' in judges, True),
             ('a self-test in a push workflow does not judge', 'selftest_check.py' in judges, False),
             ('a dispatch-only workflow does not judge', 'dispatch_check.py' in judges, False),
             ('a name in a comment is not a route', 'orphan_check.py' in judges, False),
+            ('a self-test in a push workflow still RUNS it', 'selftest_check.py' in runs, True),
+            ('a dispatch-only workflow RUNS it without judging it', 'dispatch_check.py' in runs, True),
+            ('a name in a comment runs nothing', 'orphan_check.py' in runs, False),
             ('a file that is not a checker is not in the population', 'not_a_checker.py' in pop, False),
             ('the population is the checkers', len([p for p in pop if p.endswith('_check.py')]), 4),
         ]
@@ -514,14 +547,16 @@ def _judging_self_test():
             ok = got == want
             print('%-58s %s' % (label, 'ok' if ok else 'FAIL (got %r want %r)' % (got, want)))
             failed += 0 if ok else 1
-        # the red, and the two ways the baseline must not rot. The expected set is FOUR, not two: host_all.py itself
-        # carries the literal --self-test in its entries, so it is in the population by the same rule as everything
-        # else, and runner.py does too. A fixture that expected two would be a fixture written to suit the reader.
+        # THE RED IS NOW "NO JOB RUNS IT", AND THE EXPECTED SET IS TWO. host_all.py and runner.py are checkers no
+        # fixture job names - host_all.py is the runner this fixture stands in for, and runner.py is named by nothing -
+        # so they are the population the red is for. selftest_check.py and dispatch_check.py are RUN by a job and not
+        # judged by a push, which is the pair this change exists to stop redding: a fixture that still expected four
+        # would be the old question written down as an expectation.
         open(os.path.join(root, JUDGING_BASELINE), 'w').write('orphan_check.py\n')
         bad = judging_defects(root)
         reds = {b.split(':')[0].split('/')[-1] for b in bad}
-        ok = reds == {'dispatch_check.py', 'selftest_check.py', 'host_all.py', 'runner.py'}
-        print('%-58s %s' % ('an unbaselined checker reds, the baselined one does not', 'ok' if ok else 'FAIL %r' % bad))
+        ok = reds == {'host_all.py', 'runner.py'}
+        print('%-58s %s' % ('a checker no job runs reds, the run-but-not-judged one does not', 'ok' if ok else 'FAIL %r' % bad))
         failed += 0 if ok else 1
         open(os.path.join(root, JUDGING_BASELINE), 'w').write('orphan_check.py\nbare_check.py\n')
         bad = judging_defects(root)
@@ -589,12 +624,18 @@ def main(argv):
         if pairing:
             bad += 1
         print('workflow group pairing: %d defect(s)' % len(pairing))
-        pop, judges, _why = _judging('.')
+        pop, judges, runs, _why = _judging('.')
         judging = judging_defects('.')
         for d in judging:
             print(d)
         if judging:
             bad += 1
+        # TWO NUMBERS, BECAUSE THEY ANSWER TWO QUESTIONS. The first is where a push can stop on a checker; the second is
+        # the one that reds when it is short of the population, and it prints beside it so a reader never reads the first
+        # as the defect. The gap between them is the set of checkers whose subject is not a push: they are counted, named
+        # in the baseline where they are debt, and green because they measure where their subject lives.
+        print('checkers run by some job on this tree: %d of %d (run by nothing: %d)'
+              % (len([p for p in pop if p in runs]), len(pop), len([p for p in pop if p not in runs])))
         print('checkers judged by a push-triggered job: %d of %d (the rest are named in %s)'
               % (len([p for p in pop if p in judges]), len(pop), JUDGING_BASELINE))
     print('%d files, %d with defects' % (len(paths), bad))

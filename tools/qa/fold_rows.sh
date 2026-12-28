@@ -5,6 +5,7 @@
 # v5.0: fixed sleeps replaced with adaptive polling (input helpers send keys with no sleep; every read
 # waits for the condition it asserts). A row now costs the time the app actually needs, not a guess.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
@@ -13,6 +14,11 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb()   { command adb "$@"; }
+sleep() { command sleep "$@"; }
+# THE WRAPPERS SIT ABOVE THE FIRST CALL, not below it. Defined at :27 they left three top-level adb calls above this
+# line resolving to PATH instead of through the wrapper - the same binary, so the leg never noticed, and a wrapper that
+# ever grows a device selector or a timeout would have been bypassed by exactly the three calls it was added for.
 adb wait-for-device
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
@@ -24,8 +30,6 @@ CTRL=113; SHIFT=59; ALT=57
 # READY_PATTERN IS THIS FILE'S OWN READINESS TEST, not the library's wider one: every row here starts from `fresh clear`, and
 # a cleared app sits on Welcome, so the library's `Ln [0-9]+, Col|Welcome` would call that screen ready where this file's
 # copy kept waiting for the status line. The conversion keeps the member's behaviour; it does not inherit the library's.
-adb()   { command adb "$@"; }
-sleep() { command sleep "$@"; }
 . "$(dirname "$0")/lib/keycodes.inc.sh"   # K[] and keycode_of(): the one keycode map, not a copy
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; }
@@ -35,7 +39,7 @@ key()   { adb shell input keyevent "${K[$1]}"; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; }   # single-quoted for the device shell: ( ) & ; < > are literal
 line()  { txt "$1"; key enter; }                                  # type and submit
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl\+Shift\+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
 # v5 (from kp-qa-work): on phone widths a file opened from the tree closes the floating tree by itself, so
@@ -47,7 +51,7 @@ alive() { adb shell pidof $PKG >/dev/null; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 logwait() { local n=$(( ${2:-40} * 3 )); for i in $(seq 1 $n); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 0.3; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump_to "$1" || return 1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
@@ -108,7 +112,7 @@ READY_PATTERN='Ln [0-9]+, Col'
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds, not a fixed swipe
 . "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 # THE LAUNCHER'S ANR DIALOG CANNOT STEAL THE FOREGROUND. pty_rows.sh:55-58 sets this for the same dialog on this image
@@ -166,7 +170,7 @@ open_fixture() {
   texts "$p-pre" >/dev/null 2>&1
   if grep -q 'package="com.android.settings"' "$OUT/$p-pre.xml" 2>/dev/null; then adb shell input keyevent 4; sleep 2; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; fi
   for try in 1 2 3; do
-    cshift o; sleep 12; for k in 1 2 3; do tapt "$p-anrw" '^Wait$' || break; sleep 4; done; tapt "$p-a" '^Documents$'; sleep 2; tapt "$p-b" '^kpproj$'; sleep 2; tapt "$p-c" 'USE THIS FOLDER|Use this folder'; sleep 2; tapt "$p-d" '^ALLOW$|^Allow$'; sleep 5
+    dismiss_anr anrw 4; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
     texts "$p-chk" >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/$p-chk.xml" && grep -q 'kpproj' "$OUT/$p-chk.xml" && break
   done
   # THE OPEN IS FOUND BY SCROLLING (lib/tree_pick.inc.sh), NOT BY HOPING fold.py IS ABOVE THE FOLD: on 2026-12-25 the

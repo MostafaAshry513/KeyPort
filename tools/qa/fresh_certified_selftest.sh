@@ -60,6 +60,26 @@ FAKE
 
 fails=0; checks=0
 check() { checks=$((checks+1)); if [ "$2" = 1 ]; then printf '  PASS  %s\n' "$1"; else printf '  FAIL  %s   [%s]\n' "$1" "${3:-}"; fails=$((fails+1)); fi; }
+
+# A STEP THAT KILLS THE SHELL STILL NAMES ITSELF. run 51932400213's land_keyboard_flow.sh job died with SIGSEGV
+# between the fixture push and the first boot.xml: the artifact holds fixture-on-device.txt and no boot.xml, results.md
+# has only its header, and the log says nothing between "1 file pushed" and "Segmentation fault (core dumped)". Four
+# silent adb calls and a dump read identically from outside, so the run could not say which step it died in. The trace
+# is printed BEFORE the step for exactly this case: a step that kills the shell never prints after it, and the last line
+# of a dead run has to be the name of the step it was inside.
+crash_out=$(bash -c '
+set -u
+. "$1/lib/ready.inc.sh"
+PKG=app.keyport.ide
+OUT=$(mktemp -d)
+adb() { kill -SEGV $$; }
+fresh clear
+' _ "$HERE" 2>&1 || true)
+case "$crash_out" in
+  *"fresh: force-stop ..."*) check 'a cold start that dies names the step it died in' 1 ;;
+  *) check 'a cold start that dies names the step it died in' 0 "the trace did not survive the step: ${crash_out:-no output}" ;;
+esac
+
 sab() { [ "${SABOTAGE:-0}" = 1 ] && echo 0 || echo "$1"; }
 
 # the previous screen, on disk before anything starts: the editor's status line from before the restart

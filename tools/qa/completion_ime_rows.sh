@@ -3,6 +3,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # KeyPort completion-popup contrast frames: one popup frame per theme (selected + unselected rows) for QA
 # to judge the selected-row contrast (kp-popup-contrast). Usage: popup_themes.sh app-debug.apk outdir
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/skipaf.inc.sh"   # skipaf(): the app's all-files prompt, dismissed and read back
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 UNRUN_WHY="the script exited before this row ran"
@@ -26,7 +27,13 @@ key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
 line()  { txt "$1"; key enter; }                                  # type and submit
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+# THE SCREEN READ IS THE HELPER'S, NOT THIS SCRIPT'S. The local body ran `uiautomator dump` and `exec-out cat` with their
+# statuses discarded, so a dump that failed left /sdcard/u.xml holding the previous screen and every row below judged an
+# image of the past (lib/dump.inc.sh's header carries the measurement: r16r.xml byte-identical to r16pre.xml). The helper
+# returns non-zero and sets DUMP_REASON instead, and lib/row_cells.inc.sh's res() abstains on it - so the rows here did not
+# change and none of them can now report the product from a screen nobody read.
+. "$(dirname "$0")/lib/dump.inc.sh"
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the picker, driven once, with its remembered folder cleared first   # dump(): the screen, or nothing with a reason
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl+Shift+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
 # v5: on phone widths a file opened from the tree closes the floating tree by itself, so Ctrl+B is a plain
@@ -60,7 +67,10 @@ trap 'unrun_rows_on_exit "$?" "row_evidence_sweep"' EXIT
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  # THE TAP READS THE SCREEN THROUGH THE HELPER TOO. Its own two commands discarded their statuses, so a failed dump left the
+  # previous screen in $OUT/$1.xml and this function tapped a node that was no longer there - the caller then judged where the
+  # tap landed. 2 is "the screen could not be read", which the callers already tell apart from 1 "the node is not in it".
+  dump_to "$1" || return 2
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
@@ -73,11 +83,10 @@ PYX
 }
 # v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
-skipaf() { texts af | grep -q 'Allow all files access?' && { tapt afn '^[Nn][Oo][Tt] [Nn][Oo][Ww]$'; sleep 2; }; return 0; }  # dismiss the app's all-files prompt once, never tap its Allow
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; dismiss_anr anr0; adb shell input keyevent 3; sleep 2
 
 # helpers
 goto()    { ctrl g; txt "$1"; key enter; sleep 1; }
@@ -93,25 +102,18 @@ python3 -c "print(' '.join(['\u0645\u0631\u062d\u0628\u0627 \u0628\u0643\u0645 \
 adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/sp.py /sdcard/Documents/kpproj/sp.py >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sp.py >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear; fresh
-for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
-  texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
-done
-# THE OPEN'S OWN FAILURE, IN THE OPEN'S OWN WORDS. Three attempts that leave the app's tree without the project folder
-# have a cause, and on 2026-12-26 it was the picker returning a different tree (result=path:primary:Download/kp_saf_split)
-# while the taps aimed at kpproj. The rows below then abstained naming the tree - "sp.py not found" - which is the symptom
-# and points the next reader at the wrong thing. The app logs the path it granted, so the reason names that path.
-OPEN_RET=$(adb logcat -d -s KeyPort 2>/dev/null | grep 'folder.picker return result=path:' | tail -1)
-OPEN_OK=0
-grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" 2>/dev/null && grep -q 'kpproj' "$OUT/openchk.xml" 2>/dev/null && OPEN_OK=1
-OPEN_WHY=""
-if [ "$OPEN_OK" != 1 ]; then
-  case "$OPEN_RET" in
-    "") OPEN_WHY="the picker logged no 'folder.picker return result=path:' in three attempts, so no folder was granted and no document was opened" ;;
-    *"/kpproj") OPEN_WHY="the picker returned '$OPEN_RET' but the app's own tree never showed kpproj (openchk.xml), so the open did not land" ;;
-    *) OPEN_WHY="the picker returned '$OPEN_RET' and not a path ending in /kpproj, so the app opened a different folder and every row below would measure that instead" ;;
-  esac
-fi
+# THE PICKER IS DRIVEN BY THE LIBRARY, NOT BY A PRIVATE COPY. This block used to open the chord, tap Documents, tap
+# kpproj and tap USE THIS FOLDER itself, three times, and then read the log to explain a failure. lib/saf_folder.inc.sh
+# does the same steps through the bar guard and adds the one thing the private copy lacked: it clears the picker's
+# remembered folder first, so a grant cannot inherit the tree the previous script left selected. That inheritance is
+# exactly how kp_saf_split was granted on a run that meant kpproj, and no amount of retrying fixes it.
+#
+# THE BEHAVIOUR CHANGE, NAMED: saf_open_folder clears the picker state (pm clear) where this copy did not. On a device
+# whose picker already remembers the right folder that is a no-op; where it remembers a different one, the old copy
+# granted the wrong folder and this one grants the right one. That is the difference the conversion was for, not a
+# side effect of it.
+if saf_open_folder kpproj openchk; then OPEN_OK=1; OPEN_WHY=""; else OPEN_OK=0; OPEN_WHY="$SAF_WHY"; fi
+OPEN_RET="$SAF_RET"
 # completion_ime_rows: permanent completion rows with the soft keyboard UP (QA permanent set).
 # The popup must work with the IME visible: mid-file (room below), at EOF (flips above the caret when the
 # editor cannot scroll), landscape EOF, the undefined-name negative, and Enter/Esc/Tab through the flipped
@@ -569,9 +571,14 @@ for pyt_try in 1 2 3; do
   done
   [ -n "$PYT_THR" ] && break
 done
+# THE WAIT ASKS THE LIBRARY, NOT A PRIVATE GREP. This line used to wait on `grep -q 'popup-pos .*items=[1-9]'`, which
+# is a local copy of one third of the question popup_items_probe() answers: items alone says a list existed in the adapter,
+# and run 50899229527 read items=1 with h=0 - a list that never reached the screen. A pre-filter that says "no popup" here
+# makes the row abstain on something the library would have seen, which is the row going blind in its own copy rather than
+# in the product. Same 16 x 0.25 s, same place, one source.
 PYT_POP=""
 for i in $(seq 1 16); do
-  if tail -n +$((PYT0 + 1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -q 'popup-pos .*items=[1-9]'; then PYT_POP=1; break; fi
+  if popup_items_probe "$OUT/logcat-full.txt" "$PYT0"; then PYT_POP=1; break; fi
   sleep 0.25
 done
 shot accept-py-throttle
@@ -588,8 +595,27 @@ if [ -n "$PYT_POP" ]; then
   if [ "$PYT_OK" = 1 ]; then adb shell input keyevent 61; sleep 2; else PYT_POP=""; fi
 fi
 tail -n +$((PYT0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-throttle-window.txt" 2>/dev/null || : > "$OUT/accept-py-throttle-window.txt"
-PYT_N=$(wc -l < "$OUT/accept-py-throttle-window.txt" 2>/dev/null || true); PYT_N=${PYT_N:-0}
-PYT_KP=$(grep -c 'KeyPort *:' "$OUT/accept-py-throttle-window.txt" 2>/dev/null || true); PYT_KP=${PYT_KP:-0}
+# A ZERO FROM A FAILED READ IS NOT A ZERO. These two counts used to end in ${X:-0}, so a window that could not be read
+# became 0 KeyPort lines and the row below reported "no KeyPort line in the window" - a verdict on the product produced
+# by a failure of the instrument. It is loud and it points the wrong way, which is worse than silence: the reader of a
+# FAIL goes looking in the product. A failed read is named here and the rows abstain on it; a read that succeeded and
+# found nothing is still a statement about the product and still reds.
+PYT_KP_WHY=""
+if [ ! -s "$OUT/accept-py-throttle-window.txt" ]; then
+  PYT_KP_WHY="the throttle window $OUT/accept-py-throttle-window.txt is empty or absent, so the KeyPort lines in it were never counted"
+  PYT_N=""; PYT_KP=""
+else
+  PYT_N=$(wc -l < "$OUT/accept-py-throttle-window.txt" 2>/dev/null)
+  case "${PYT_N:-}" in
+    ''|*[!0-9]*) PYT_KP_WHY="the line count of the throttle window came back as '${PYT_N:-nothing}', so it was not read" ;;
+  esac
+  if [ -z "$PYT_KP_WHY" ]; then
+    PYT_KP=$(grep -c 'KeyPort *:' "$OUT/accept-py-throttle-window.txt" 2>/dev/null)
+    case "${PYT_KP:-}" in
+      ''|*[!0-9]*) PYT_KP_WHY="the count of KeyPort lines came back as '${PYT_KP:-nothing}', so the window was not read" ;;
+    esac
+  fi
+fi
 PYT_FIRST=$(head -1 "$OUT/accept-py-throttle-window.txt" 2>/dev/null | cut -c1-18)
 PYT_LAST=$(tail -1 "$OUT/accept-py-throttle-window.txt" 2>/dev/null | cut -c1-18)
 TK=$(grep -o 'commit-key k=61.*' "$OUT/accept-py-throttle-window.txt" 2>/dev/null | tail -1)
@@ -607,11 +633,24 @@ TKH=$(grep -c 'reason=commit' "$OUT/accept-py-throttle-window.txt" 2>/dev/null |
 TPUB=$(grep -o "py-complete published jedi=[0-9]* snippets=[0-9]* prefix='pr'" "$OUT/accept-py-throttle-window.txt" 2>/dev/null | tail -1)
 TPUB_J=$(printf '%s' "$TPUB" | sed -n 's/.*jedi=\([0-9]*\).*/\1/p'); TPUB_S=$(printf '%s' "$TPUB" | sed -n 's/.*snippets=\([0-9]*\).*/\1/p')
 PYT_EV=$(grep -E 'py-complete (jedi items|published)' "$OUT/accept-py-throttle-window.txt" 2>/dev/null | tail -3 | cut -c1-18 | tr '\n' ' ')
-if [ "${PYT_KP:-0}" -eq 0 ]; then
+# HOW FAR APART THE KEYSTROKES ACTUALLY WERE. The throttle compares request starts against cancelCompletionNs, and the
+# publish line now carries gapMs, which is that same interval. Without it the "could not make a burst" verdict could
+# only say the characters arrived "further apart", which is an inference from logcat timestamps - emission times, not
+# request starts. PYT_WIN is the window the app compares against (DirectAccessProps.java:180, 70 ms) and is written
+# here rather than read, because the row's job is to say which window it was measuring against.
+PYT_WIN=70
+PYT_GAPS=$(grep -o 'gapMs=[0-9-]*' "$OUT/accept-py-throttle-window.txt" 2>/dev/null | tail -3 | tr '\n' ' ')
+PYT_GAPS=${PYT_GAPS:-none}
+if [ -n "$PYT_KP_WHY" ]; then
+  # THE WINDOW WAS NOT READ, SO NOTHING IN IT WAS MEASURED. This arm exists so the two failures never share a sentence:
+  # "the window was read and held no KeyPort line" is a verdict on the product, and "the window was not read" is not.
+  resn ACCEPT-PY-THROTTLE "$PYT_SUBJ" "not measured: $PYT_KP_WHY"
+  resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "not measured: $PYT_KP_WHY"
+elif [ "${PYT_KP:-0}" -eq 0 ]; then
   res ACCEPT-PY-THROTTLE "$PYT_SUBJ" 0 "THE WINDOW IS THE FAILURE, NOT THE BURST: $OUT/accept-py-throttle-window.txt carries $PYT_N line(s) from ${PYT_FIRST:-?} to ${PYT_LAST:-?} and not one of them is a KeyPort line, so nothing in it is the app's own statement about anything. The row typed into a window the app never logged into - the app was not running or not in front, or the capture was not the app's - and no verdict about the completion can be read from it"
   resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "the window carried no app line at all ($PYT_N line(s), ${PYT_FIRST:-?} to ${PYT_LAST:-?}), so there was no deferred popup to commit from"
 elif [ -z "$PYT_THR" ]; then
-  res ACCEPT-PY-THROTTLE "$PYT_SUBJ" 0 "THE ROW COULD NOT MAKE A BURST, so the product path it names was never measured: $PYT_TRY attempt(s) of one 'input text pr' produced no 'reason=require-throttle' line, while the window does carry $PYT_KP KeyPort line(s) from ${PYT_FIRST:-?} to ${PYT_LAST:-?} - so the app was logging and the two characters reached it further apart than cancelCompletionNs. The last three py-complete timestamps in that window are ${PYT_EV:-none}. This is a failure of the input, not a verdict about the completion"
+  res ACCEPT-PY-THROTTLE "$PYT_SUBJ" 0 "THE ROW COULD NOT MAKE A BURST, so the product path it names was never measured: $PYT_TRY attempt(s) of one 'input text pr' produced no 'reason=require-throttle' line, while the window does carry $PYT_KP KeyPort line(s) from ${PYT_FIRST:-?} to ${PYT_LAST:-?} - so the app was logging and the two characters reached it further apart than cancelCompletionNs. The last three py-complete timestamps in that window are ${PYT_EV:-none}, and the gaps the publish lines report are ${PYT_GAPS} against a throttle window of ${PYT_WIN} ms - so the two keys of the burst were that far apart when the app measured them, and no verdict about the completion can be read from a burst that never happened. This is a failure of the input, not a verdict about the completion"
   resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "the row could not make a burst in $PYT_TRY attempt(s), so there was no deferred popup to commit from"
 elif [ -z "$PYT_POP" ]; then
   res ACCEPT-PY-THROTTLE "$PYT_SUBJ" 0 "the throttle ran and no popup-pos line with items >= 1 followed it: the keystroke was dropped, which is the defect this row exists for; accept-py-throttle.png"
@@ -647,8 +686,20 @@ tail -n +$((MDT_W0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-dot-window.txt
 MDT_KP=$(grep -c -w 'KeyPort' "$OUT/accept-py-dot-window.txt" 2>/dev/null || true)
 [ -n "$MDT_KP" ] || MDT_KP=0   # a count that could not be read is zero here, and zero is this row's abstention, not a verdict
 MDT_PUB=$(grep -o "py-complete published jedi=[0-9]* snippets=[0-9]* prefix=''" "$OUT/accept-py-dot-window.txt" 2>/dev/null | tail -1)
+# THE POSITION AND THE SOURCE, BECAUSE A COUNT ALONE CANNOT NAME ITS INPUT. jedi 0.19.2 answers 41 members for this
+# row's fixture at line 13 col 2 and 11 globals at col 1 (measured in the sandbox on 2026-12-28), so "jedi=0" names a
+# position only when the line, the column, the source's line count and the character at the caret are beside it.
+MDT_FULL=$(grep -o "py-complete published jedi=[0-9]* snippets=[0-9]* prefix=''.*line=[0-9]* col=[0-9]* lines=[0-9]* at='[^']*' member=[a-z]*" "$OUT/accept-py-dot-window.txt" 2>/dev/null | tail -1)
+MDT_POS=$(printf '%s' "$MDT_FULL" | sed -n 's/.*\(line=[0-9]* col=[0-9]* lines=[0-9]* at=.\{0,6\}.*\)/\1/p')
 MDT_S=$(printf '%s' "$MDT_PUB" | sed -n 's/.*snippets=\([0-9]*\).*/\1/p')
-MDT_POP=$(grep -c 'popup-pos .*items=[1-9]' "$OUT/accept-py-dot-window.txt" 2>/dev/null || true); MDT_POP=${MDT_POP:-0}
+MDT_J0=$(printf '%s' "$MDT_PUB" | sed -n 's/.*jedi=\([0-9]*\).*/\1/p')
+# THE LIST HAS TO CLOSE, AND THE ROW HAS TO BE ABLE TO SEE IT CLOSE. An answer of nothing used to leave the previous
+# keystroke's list on screen - 11 globals still up after a dot - so "no items" is not the same reading as "no list".
+# The app writes popup-empty when it dismisses a list because the request answered nothing; a build that predates that
+# line is NO-SIGNAL here, not a pass, because a popup that closed for some other reason reads the same without it.
+MDT_EMPTY=$(grep -c 'popup-empty' "$OUT/accept-py-dot-window.txt" 2>/dev/null || true)
+[ -n "$MDT_EMPTY" ] || MDT_EMPTY=0
+MDT_POP=$(popup_items_lines "$OUT/accept-py-dot-window.txt"); MDT_POP_RC=$?   # the count from the reader that answers the boolean
 # the other half, from a fresh line so the prefix is the member name and not the dot line's tail
 MDT_W1=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
 key enter; sleep 1
@@ -657,17 +708,27 @@ tail -n +$((MDT_W1 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-member-window.
 MDT_KP1=$(grep -c -w 'KeyPort' "$OUT/accept-py-member-window.txt" 2>/dev/null || true)
 [ -n "$MDT_KP1" ] || MDT_KP1=0   # a count that could not be read is zero here, and zero is this row's abstention, not a verdict
 MDT_PUB1=$(grep -o "py-complete published jedi=[0-9]* snippets=[0-9]* prefix='A'" "$OUT/accept-py-member-window.txt" 2>/dev/null | tail -1)
+MDT_FULL1=$(grep -o "py-complete published jedi=[0-9]* snippets=[0-9]* prefix='A'.*line=[0-9]* col=[0-9]* lines=[0-9]* at='[^']*' member=[a-z]*" "$OUT/accept-py-member-window.txt" 2>/dev/null | tail -1)
+MDT_POS1=$(printf '%s' "$MDT_FULL1" | sed -n 's/.*\(line=[0-9]* col=[0-9]* lines=[0-9]* at=.\{0,6\}.*\)/\1/p')
 MDT_J1=$(printf '%s' "$MDT_PUB1" | sed -n 's/.*jedi=\([0-9]*\).*/\1/p')
-MDT_POP1=$(grep -c 'popup-pos .*items=[1-9]' "$OUT/accept-py-member-window.txt" 2>/dev/null || true); MDT_POP1=${MDT_POP1:-0}
+MDT_POP1=$(popup_items_lines "$OUT/accept-py-member-window.txt"); MDT_POP1_RC=$?
 shot accept-py-member-dot
-if [ "$MDT_KP" -eq 0 ] || [ ! -s "$OUT/accept-py-dot-window.txt" ] || [ "$MDT_KP1" -eq 0 ] || [ ! -s "$OUT/accept-py-member-window.txt" ]; then
+if [ "$MDT_KP" -eq 0 ] || [ ! -s "$OUT/accept-py-dot-window.txt" ] || [ "$MDT_KP1" -eq 0 ] || [ ! -s "$OUT/accept-py-member-window.txt" ] || [ "${MDT_POP_RC:-0}" != 0 ] || [ "${MDT_POP1_RC:-0}" != 0 ]; then
   resn ACCEPT-PY-MEMBER-DOT "$MDT_SUBJ" "THE WINDOW IS THE FAILURE, NOT THE DOT: accept-py-dot-window.txt carries $MDT_KP KeyPort line(s) and accept-py-member-window.txt carries $MDT_KP1, so one of the two windows holds no statement by the app at all - the typing did not reach it, or the capture was not the app's, and nothing about the dot can be read from here (dot window: $(wc -l < "$OUT/accept-py-dot-window.txt" 2>/dev/null || echo 0) line(s); member window: $(wc -l < "$OUT/accept-py-member-window.txt" 2>/dev/null || echo 0) line(s))"
+elif [ -z "$MDT_POS" ] || [ -z "$MDT_POS1" ]; then
+  # A COUNT THAT CANNOT NAME ITS INPUT IS NOT A VERDICT ABOUT THE DOT. Both publish lines are here and neither carries
+  # the position the request was made at, so "jedi=0" could be a wrong column, a source that lost the class, or a
+  # query jedi does not answer - and this row would be reporting one of the three as if it were the other two.
+  resn ACCEPT-PY-MEMBER-DOT "$MDT_SUBJ" "the publish lines carry no position, so a count cannot be attributed to an input: the dot line is '${MDT_PUB:-none}' and the member line is '${MDT_PUB1:-none}'. This build predates the position fields (line= col= lines= at= member=), and a count of 0 without them is the same reading as a request that never ran (accept-py-dot-window.txt, accept-py-member-window.txt)"
 elif [ -z "$MDT_PUB" ] || [ -z "$MDT_PUB1" ]; then
   resn ACCEPT-PY-MEMBER-DOT "$MDT_SUBJ" "no publish line for one of the two requests: the dot window's prefix='' line is '${MDT_PUB:-none}' and the member window's prefix='A' line is '${MDT_PUB1:-none}'. A build without the publish line and a request that never ran read the same here, so this is NO-SIGNAL and not a verdict about what a dot offers (accept-py-dot-window.txt, accept-py-member-window.txt)"
 else
   MDT_OK=0
   [ "$MDT_S" = 0 ] && [ "$MDT_POP" = 0 ] && [ "${MDT_J1:-0}" -gt 0 ] && [ "$MDT_POP1" -ge 1 ] && MDT_OK=1
-  res ACCEPT-PY-MEMBER-DOT "$MDT_SUBJ: the dot publishes snippets=$MDT_S (asserted 0) with $MDT_POP popup-pos line(s) carrying items>=1 (asserted 0), and the member prefix publishes jedi=$MDT_J1 (asserted > 0) with $MDT_POP1 such line(s) (asserted >= 1), both in the same document" "$MDT_OK" "dot: $MDT_PUB; member: $MDT_PUB1; accept-py-dot-window.txt accept-py-member-window.txt accept-py-member-dot.png"
+  # AN EMPTY ANSWER MUST BE A CLOSED LIST, not a stale one. Only required when the dot request really answered nothing;
+  # a build whose dot request answers members does not need this line at all.
+  if [ "${MDT_J0:-1}" = 0 ] && [ "$MDT_EMPTY" -lt 1 ]; then MDT_OK=0; MDT_NOEMPTY=1; fi
+  res ACCEPT-PY-MEMBER-DOT "$MDT_SUBJ: the dot publishes snippets=$MDT_S (asserted 0) with $MDT_POP popup-pos line(s) carrying items>=1 (asserted 0), and the member prefix publishes jedi=$MDT_J1 (asserted > 0) with $MDT_POP1 such line(s) (asserted >= 1), both in the same document" "$MDT_OK" "dot: $MDT_FULL (popup-empty lines: $MDT_EMPTY); member: $MDT_FULL1;${MDT_NOEMPTY:+ the dot request answered nothing and no popup-empty line says the list closed, so the previous keystroke list may still be up;} accept-py-dot-window.txt accept-py-member-window.txt accept-py-member-dot.png"
 fi
 
 # ---- ACCEPT-PY-OVER-CAP: THE ONE FALLBACK THAT USED TO SAY NOTHING ----

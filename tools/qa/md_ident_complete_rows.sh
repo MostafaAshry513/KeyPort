@@ -17,6 +17,8 @@
 #   column 16" proves nothing: a build with a hardcoded list, or a popup that commits the typed word itself, could
 #   satisfy the positive and mean nothing. The control requires the committed line NOT to be the full name.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 . "$(dirname "$0")/lib/logcount.inc.sh"   # dev_bytes(): a device byte count that can say it was not taken
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
@@ -68,7 +70,7 @@ if [ ! -s "$OUT/probe.kt" ] || [ ! -s "$OUT/ctrl.kt" ]; then
   kill $LCPID 2>/dev/null; exit 1
 fi
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 adb shell mkdir -p /sdcard/Documents/kpproj
 adb push "$OUT/probe.kt" /sdcard/Documents/kpproj/probe.kt >/dev/null
@@ -83,15 +85,16 @@ else
 fi
 
 for try in 1 2 3; do
-  cshift o; sleep 12
-  for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done
-  tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
-  tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+  dismiss_anr anrw 4; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
 want_open
-tapt tree '^kpproj$' >/dev/null 2>&1; sleep 1
-tapt tree '^probe\.kt$' || tapt tree 'probe'; sleep 3
+# THE TAP THAT OPENS THE FOLDER HAS TO CHANGE THE SCREEN. tapt_effect taps and then reads the screen again; a picker
+  # that stayed put is a folder that never opened, and the row below it would judge an editor that was never reached.
+  tapt_effect tree '^kpproj$' >/dev/null 2>&1 || true; sleep 1
+# THE FALLBACK IS FOR A NODE THAT WAS NOT THERE, NOT FOR A SCREEN THAT DID NOT CHANGE: 2 is "nothing was pressed", 1 is
+  # "the press did nothing", and only the first one is the looser pattern's business.
+  tapt_effect tree '^probe\.kt$'; [ $? = 2 ] && tapt_effect tree 'probe'; sleep 3
 
 # WHICH PATH THE FILE TOOK. The app logs every grammar resolution; "tm: source.kotlin -> resolved" is the TextMate
 # language, which is the one that owns the completer this row is measuring. "not found" or a missing line would mean
@@ -111,7 +114,9 @@ res IDENT-COMPLETE-NAME "Ctrl+Space offers the identifier the buffer holds: with
 
 # THE CONTROL: identical keystrokes in a file where the name was never typed. The committed line must NOT be the full
 # name - if it is, the positive above proves nothing, because something other than the buffer produced it.
-want_open; tapt tree '^ctrl\.kt$' || tapt tree 'ctrl'; sleep 3
+# 2 IS "NOTHING WAS PRESSED" AND 1 IS "THE PRESS DID NOTHING": the fallback is for the first, and the effect check is
+# what tells them apart.
+want_open; tapt_effect tree '^ctrl\.kt$'; [ $? = 2 ] && tapt_effect tree 'ctrl'; sleep 3
 key enter; key enter; txt "kpq_un"; sleep 1
 shot ident-ctrl-before; texts ident-ctrl-before >/dev/null
 C1=$(status ident-ctrl-before)

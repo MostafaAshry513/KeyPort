@@ -1,0 +1,101 @@
+# A RATCHET, NOT A BASELINE. Every `tapt` call site in a row script: a press sent because the node was on screen, with
+# nothing looking at the screen afterwards. It may only fall, and only in the commit that lowers it.
+#
+# THE DROP FROM 295 TO 231 IS NAMED, NOT SILENT: 295 - 64 = 231, over 36 files. The 64 are the ANR dismissal, which was
+# never a precondition - it was one press copied into twenty-seven scripts in two spellings (`for i in 1 2 3; do tapt
+# anr0 '^Wait$|^OK$' || break; done` and the same loop around `tapt anrw '^Wait$'` with a sleep inside), plus five more
+# spellings of the same loop under other dump names and pty_rows' single dismissal, plus replace_bytes_rows' four picker
+# taps which are tapt_effect now. All of them call lib/anr.inc.sh's dismiss_anr() or lib/screen.inc.sh's tapt_effect().
+# A number that falls without its reason is the defect this suite is about, even when the reason is good.
+#
+# THE DROP FROM 230 TO 186 IS NAMED: 230 - 44 = 186. Eleven row scripts carried the same hand-rolled picker grant -
+# `cshift o; sleep 12; dismiss_anr anrw 4; tapt a '^Documents$'; tapt b '^kpproj$'; tapt c 'USE THIS FOLDER'; tapt d
+# '^ALLOW$'` - which is four blind presses each, and the two file-side ones (Documents, the folder row) are in-app presses
+# that this conversion removes too. Each block is now one call to saf_open_folder, which clears the picker's remembered
+# state, proves the picker is on screen, taps the two rows through the bar guard, taps ALLOW only when the dialog is there,
+# and returns 0 only when the app logged a path ending in the folder this grant needed. The 11 sites that remain are the
+# ones with a different shape, not the same one twice.
+#
+# THE SECOND DROP IS NAMED TOO: 186 - 16 = 170. Four more scripts carried the same grant written over three lines instead
+# of one - the chord, then Documents and the folder row, then USE THIS FOLDER and ALLOW - which is the same four blind
+# presses in a different layout. They are saf_open_folder calls now.
+#
+# THE THIRD DROP IS NAMED: 170 - 53 = 117. Thirteen more grants written with the chord and the steps laid out over one to
+# four lines each, in scripts that were otherwise doing something else with the picker - gap_rows' two, the md family, the
+# tab rows, the tablet and ux1 legs. Each block is a saf_open_folder call now, and the folder it needs is the row it taps.
+#
+# THE FOURTH DROP: 117 - 6 = 111. Three scripts that open the picker themselves and measure the opening - md_link,
+# md_snippet, f16_preview - pressed USE THIS FOLDER and then `^ALLOW$` with nothing looking at what came back. They call
+# saf_finish_grant now, and they take PICK_SINCE with saf_since() before their chord, so an open earlier in the same run
+# cannot answer for this grant.
+#
+# THE FIFTH DROP: 111 - 2 = 109. r03_tab opens the picker itself, taps the two rows, and then pressed USE THIS FOLDER and
+# `^ALLOW$` blind inside a retry loop that breaks on the app's own "Allow all files access" page. The last two steps are
+# saf_finish_grant now, with the count taken at the top of each attempt so a result that arrives after it belongs to this
+# grant and to no earlier one. Its two row taps stay in the in-app population: they are the presses that row is about.
+#
+# THE SIXTH DROP: 109 - 8 = 101. Eight scripts carried the same one-line dismissal of the app's own all-files prompt -
+# probe with the driver's texts, grep for the title, press NOT NOW blind, return 0 whatever happened. lib/skipaf.inc.sh is
+# bigfile_rows.sh's copy, which was already the right shape (probe, check, press, read again, name the failure), with its
+# control_tap and Back fallbacks kept; the eight one-liners are calls to it now. A prompt that stays up reads as a failure
+# instead of as a row that judged the prompt.
+#
+# THE SEVENTH DROP: 101 - 3 = 98. The three lsp_* scripts carried `for k in 1 2 3; do tapt "anrw$try$k" '^Wait$' || break;
+# sleep 3; done` - a hand-written copy of dismiss_anr, which does the same three tries but dumps first and taps only when the
+# dialog is on screen, and returns 2 when the screen could not be read instead of breaking on a pattern that missed. They
+# call it now: dismiss_anr "anrw$try" 3, which is their own sleep and their own dump name.
+#
+# THE EIGHTH DROP: 98 - 6 = 92. Six scripts tapped the picker's drawer control and then tapped `^Download$` without
+# anything checking that a drawer had opened - a drawer that did not open makes the second tap land on whatever the picker
+# was showing. picker_open_drawer reads the drawer's own labels before and after the tap, requires the picker to have
+# changed, and requires a Download row to be there; the six sites call it and keep their own Download tap.
+#
+# THE NINTH DROP: 92 - 6 = 86. The Download row that follows the drawer was tapped blind too - a tap that missed left the
+# drawer up and the scroll that follows moved the drawer, not the folder. picker_pick_root reads the picker before and after
+# and requires it to have changed; the six sites call it.
+#
+# A CORRECTION, NOT A CONVERSION: 86 - 2 = 84. Two of the 86 were never presses. r11a_newfile_rows.sh and
+# r11a_partial_rows.sh write a row's evidence as a message containing "; tapt found and tapped a node", and this reader
+# counted the word inside the string as a call - the same shape as the `screen` and `row` nouns helper_defs_check read as
+# helpers. Double-quoted spans are masked before the call is matched; the tap patterns in this tree are single-quoted, so a
+# `tapt wr-b0 "Don't show this again"` keeps its call and loses only the pattern text. The ceiling falls with the population
+# because the population was wrong, and that is said here rather than in a commit message alone.
+#
+# THE TENTH DROP: 84 - 7 = 77. Four lines in md_ident_complete and md_link tapped a file in the tree and assumed it opened -
+# and the second of each pair was a fallback that also assumed. They are tapt_effect calls now: the tap reads the screen
+# again and a picker that stayed put is a folder that never opened. The fallback still fires, but only on 2 - "nothing was
+# pressed" - and not on 1, "the press did nothing", which is the answer the effect check exists to produce.
+#
+# THE ELEVENTH DROP: 77 - 4 = 73 (four calls on two lines; to convert falls 73 -> 69 because four are classified). The picker fragment `tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'` in md_link
+# and md_snippet is two row taps with nothing read between or after them - a picker that did not move leaves the second
+# tap on a row of a different list. picker_pick_root reads the picker on both sides of each tap.
+#
+# THE TWELFTH DROP: 73 - 6 = 67. Three more `tapt tree X || tapt tree Y` pairs read the screen after the tap
+# instead of assuming the file opened, and their fallback fires only on 2 - nothing was pressed - not on 1.
+#
+# THE THIRTEENTH DROP: 67 - 7 = 60. Seven dismissals and page-openings that had a read after them were still plain
+# `tapt` calls - three overlay loops in f19_pair/restore_enc/stack_restore and four in gap_rows (the overlay, NOT NOW, and
+# the two "Allow all files access" presses that open Settings). tapt_effect reads the screen after the press and refuses when
+# it did not change; the rows keep their own reads on top of it.
+#
+# THREE NUMBERS, READ TOGETHER: ceiling 60 . classified 4 . to convert 56.
+# r12_rows.sh:91, a dismissal inside a boot wait that could not hand its dump name to dismiss_anr - is converted rather
+# than excused: the wait now calls dismiss_anr, which reads the dialog back and ledgers it, so the press is no longer
+# blind and the ceiling falls with it. 231 - 1 = 230, named here because the ratchet may only fall in the commit that
+# lowers it.
+#
+# THE POPULATION GREW WHEN THE RULE WAS FIXED, and that is recorded rather than quietly re-based: `^` alone matched only a
+# tapt at column zero, so every call inside a function body was invisible. With indented calls counted the tree carried 295,
+# not the 244 measured under the broken rule.
+#
+# WHAT THE 230 ARE PRESSING, ON A RULE OF ITS OWN. `--split` buckets each call by the pattern it carries - the only thing
+# at the call site that names what is being pressed - and the buckets add up to the population the ratchet counts:
+#   saf-picker 33 . saf-allow 32 . app-prompt 7 . system-dialog 0 . in-app 158 = 230
+# The 65 SAF presses are dismissal-shaped: lib/openfile.inc.sh already sends both controls inside one function (USE THIS
+# FOLDER at :130, ALLOW "if present" at :141), so those are a library call each rather than 65 answers. The 158 in-app
+# presses are the ones that need "what should change on screen after this press" answered before they move, one at a time.
+# A site whose pattern names neither is counted as in-app, which is the conservative side - nothing is excused by the split.
+#
+# Measured with: python3 tools/qa/tapt_effect_check.py --ratchet tools/qa/tapt_effect_ceiling.txt
+ceiling=17
+measurement=2 (THE ITEM IS DONE AT to convert 0 on 2026-12-28: 17 call sites remain, every one of them claimed by an exception line that names what reads it, so nothing is left to convert. population: every *_rows.sh under tools/qa, 86 scripts; predicate: a tapt call in command position - start of line including indented, ; & | ( {, after then/do/else/||/&& - that is not a tapt_effect or dismiss_anr call; comments excluded. measurement 1 was 244 under a rule that missed indented calls; the same rule measured 295 on the tree before this commit)

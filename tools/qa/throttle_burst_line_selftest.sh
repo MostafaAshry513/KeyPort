@@ -57,6 +57,38 @@ PYX
 )
 if [ "$got" = NO-OPS ]; then echo "FAIL: the throttle block carries no key enter + txt \"pr\" burst to replay"; exit 2; fi
 
+# THE VERDICT INSIDE THE BLOCK IS A SECOND SURFACE, AND NOTHING FLIPPED IT. On 2026-12-27 the throttle pattern was
+# changed from 'reason=require-throttle' to 'reason=require-throttleX' and the popup pattern loosened from items=[1-9] to
+# items=[0-9]; both left this self-test GREEN, because the replay above reads the block's input sequence and never its
+# judgment. The input order is proven by the swap below (a burst before the Enter lands on 'A.mro()pr'), so what was
+# missing is this: each pattern the block decides with is run against a window that carries the line and one that does
+# not, and a pattern that answers the same on both is the finding.
+pats=$(printf '%s\n' "$block" | sed -n "s/.*grep -q '\([^']*\)'.*/\1/p")
+[ -n "$pats" ] || { echo "FAIL: the block decides with no grep pattern, so there is nothing to discriminate"; exit 2; }
+verdict_fail=0
+while IFS= read -r pat; do
+  case "$pat" in
+    *require-throttle*)
+      yes_line='I/KeyPort: py-complete reason=require-throttle'
+      no_line='I/KeyPort: py-complete reason=hide' ;;
+    *popup-pos*)
+      yes_line='I/KeyPort: popup-pos 3 items=2'
+      no_line='I/KeyPort: popup-pos 3 items=0' ;;
+    *) echo "  ok   a pattern this test does not know how to feed: $pat"; continue ;;
+  esac
+  if ! printf '%s\n' "$yes_line" | grep -q -- "$pat"; then
+    echo "FAIL the block's pattern does not match a window that carries the line: $pat"; verdict_fail=1
+  elif printf '%s\n' "$no_line" | grep -q -- "$pat"; then
+    echo "FAIL the block's pattern matches a window that does not carry the line: $pat"; verdict_fail=1
+  else
+    echo "  ok   the block's pattern discriminates: $pat"
+  fi
+done <<< "$pats"
+if [ "$verdict_fail" != 0 ]; then
+  echo "FAIL throttle burst line: the block's verdict does not separate the two windows"
+  exit 1
+fi
+
 want="pr"
 if [ "$SABOTAGE" = 1 ]; then want="pr)"; fi
 if [ "$got" = "$want" ]; then

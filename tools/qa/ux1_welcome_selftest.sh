@@ -73,6 +73,25 @@ run stillopen "welcome_tree_read '$d/before.xml' '$d/after.xml' '$d/log.txt'; ec
 check 'a page still on screen after the chord decides a fail, not a pass on the drawer alone' \
   'grep -q "state=verdict ok=0" <<< "$PRINTED"'
 
+# THE DRAWER LEG ON ITS OWN: the page closed on the chord and the app named the tree, but no tree header was drawn, so
+# the chord reached something and nothing came up to show for it. No other case leaves this leg alone - stillopen reds
+# on the page node and good has all three - which is why deleting the header conjunct from WT_OK left this file green.
+# PAYLOAD kind=synthetic assumption="a screen with no file tree header carries no No-folder node, and a prompt on it is still not a tree"
+d=$tmp/nodrawer; mkdir -p "$d"
+printf '%s\n' "$WEL" > "$d/before.xml"; printf '%s\n' '<hierarchy rotation="0"><node text="Ctrl+Shift+O to open a folder" bounds="[0,0][600,80]"/></hierarchy>' > "$d/after.xml"; printf '%s\n' "$CLOSED" > "$d/log.txt"
+run nodrawer "welcome_tree_read '$d/before.xml' '$d/after.xml' '$d/log.txt'; echo \"state=\$WT_STATE ok=\$WT_OK\""
+check 'a page that closed with no tree drawn decides a fail, not a pass on the close alone' \
+  'grep -q "state=verdict ok=0" <<< "$PRINTED"'
+
+# THE LOG LEG ON ITS OWN: the page closed and the drawer is drawn, but the app's own line attributes the close to another
+# reason. The screen cannot tell that from the repair, which is the whole reason the row reads the log beside it.
+# PAYLOAD kind=synthetic assumption="the app's close line carries its reason, so a close for another reason is the same tag with a different reason"
+d=$tmp/nolog; mkdir -p "$d"
+printf '%s\n' "$WEL" > "$d/before.xml"; printf '%s\n' "$TREE" > "$d/after.xml"; printf '%s\n' '12-12 02:35:00.000  900  900 I KeyPort: welcome.close reason=tab' > "$d/log.txt"
+run nolog "welcome_tree_read '$d/before.xml' '$d/after.xml' '$d/log.txt'; echo \"state=\$WT_STATE ok=\$WT_OK\""
+check 'a close the app attributes to another reason decides a fail, not a pass on the screen' \
+  'grep -q "state=verdict ok=0" <<< "$PRINTED"'
+
 # THE CONTROL'S OWN NEGATIVE: the page stayed, but a tree close the row never caused happened while it ran. The count
 # the control compares against is the one the row read, so a second close line has to red the control and not the row.
 d=$tmp/selfclose; mkdir -p "$d"
@@ -111,6 +130,38 @@ printf '%s\n' "$TREE" > "$d/before.xml"; printf '%s\n' "$TREE" > "$d/after.xml";
 run nopage "welcome_tree_read '$d/before.xml' '$d/after.xml' '$d/log.txt'; echo \"state=\$WT_STATE\"; echo \"why=\$WT_WHY\""
 check 'a start screen with no Welcome page abstains instead of passing a chord that closed nothing' \
   'grep -q "state=abstain" <<< "$PRINTED" && grep -q "was not on screen before the chord" <<< "$PRINTED"'
+
+# THE WELCOME ROW'S OWN SIX COUNTS, WHICH HAD THE SAME DEFECT. welcome_counts() reads the four dumps the row takes and
+# keeps each grep's status, so a dump this run never wrote abstains the row instead of counting as a screen with no
+# Welcome tab.
+d=$tmp/counts; mkdir -p "$d"
+# PAYLOAD kind=synthetic assumption="the second of the four dumps the Welcome row takes is the same window with a single Editor node, which is what a launch after the Welcome tab has closed draws"
+printf '%s\n' "$WEL" > "$d/uw0.xml"; printf '%s\n' '<hierarchy><node text="Editor"/></hierarchy>' > "$d/uw1.xml"
+# PAYLOAD kind=synthetic assumption="the third dump is that Editor-only window again and the fourth is the Welcome page back, so the four counts read one launch that lost the tab and one that still has it"
+printf '%s\n' '<hierarchy><node text="Editor"/></hierarchy>' > "$d/uw2.xml"; printf '%s\n' "$WEL" > "$d/uw3.xml"
+run counts "welcome_counts '$d/uw0.xml' '$d/uw1.xml' '$d/uw2.xml' '$d/uw3.xml'; echo \"state=\$WC_STATE w0=\$WC_W0 t1=\$WC_T1 u1=\$WC_U1 t2=\$WC_T2 t3=\$WC_T3\""
+check 'four readable dumps decide a verdict, and the counts are the nodes in them' \
+  '[ "${SABOTAGE:-0}" != 1 ] && grep -q "state=verdict w0=1 t1=0 u1=0 t2=0 t3=1" <<< "$PRINTED"'
+
+# A DUMP THIS RUN NEVER WROTE. grep exits 2, and that is not "the second launch showed no Welcome tab".
+d=$tmp/nodump; mkdir -p "$d"
+printf '%s\n' "$WEL" > "$d/uw0.xml"; printf '%s\n' "$WEL" > "$d/uw1.xml"; printf '%s\n' "$WEL" > "$d/uw3.xml"
+run nodump "welcome_counts '$d/uw0.xml' '$d/uw1.xml' '$d/uw2.xml' '$d/uw3.xml'; echo \"state=\$WC_STATE\"; echo \"why=\$WC_WHY\""
+check 'a dump that was never written abstains naming it, not zero Welcome tabs on the second launch' \
+  'grep -q "state=abstain" <<< "$PRINTED" && grep -q "could not be read from $d/uw2.xml" <<< "$PRINTED"'
+
+# THE CASE THE DEFECT LIVED IN: the dump exists and is not empty, so the empty-dump branch cannot stand in for this, but
+# grep cannot read it. SABOTAGE=1 puts the default back, the read becomes a zero, and this case reds.
+d=$tmp/countdir; mkdir -p "$d/uw2.xml"
+printf '%s\n' "$WEL" > "$d/uw0.xml"; printf '%s\n' "$WEL" > "$d/uw1.xml"; printf '%s\n' "$WEL" > "$d/uw3.xml"
+run countdir "welcome_counts '$d/uw0.xml' '$d/uw1.xml' '$d/uw2.xml' '$d/uw3.xml'; echo \"state=\$WC_STATE\"; echo \"why=\$WC_WHY\""
+check 'a count the row could not read abstains naming the file, never a zero it then judges' \
+  '[ "${SABOTAGE:-0}" != 1 ] && grep -q "state=abstain" <<< "$PRINTED" && grep -q "could not be read from $d/uw2.xml" <<< "$PRINTED"'
+
+# CODE LINES ONLY: the row's own comment quotes the defect (`${W0:-0}`, `${T1:-1}`) to explain it, and a check that read
+# comments would red on the explanation of the bug rather than on the bug.
+check 'the Welcome row takes its six counts from welcome_counts and keeps no defaulted value' \
+  'grep -q "welcome_counts" "$ROW" && ! grep -v "^[[:space:]]*#" "$ROW" | grep -q -e "\${W0:-0}" -e "\${T1:-1}" -e "\${T3:-0}" -e "\${U1:-0}"'
 
 # THE ROW RUNS THIS FILE, NOT A COPY OF IT, and it keeps its own ids: a library the row stops sourcing is a test of code
 # nobody runs, a second rd() in the row is the drift this file exists to prevent, and an id that moves into a library

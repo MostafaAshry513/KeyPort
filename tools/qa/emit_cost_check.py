@@ -20,6 +20,19 @@ THE ROW COUNT IS PRINTED WITH EVERY DURATION. A time without its population is t
 a bigger tree is slower for a reason that is not a regression, and the accepted line carries the row count it was
 measured at.
 
+THE ROW COUNT IS NOT IN THE BUDGET, AND THAT IS A KNOWN GAP RATHER THAN AN OVERSIGHT. The budget is the accepted
+seconds scaled by the control and by nothing else, so a tree with more rows reads a higher ratio for a reason that is
+not a regression: on 2026-12-28 a tree of 1118 rows measured 6.17s against an accepted 3.85s at 1095 rows, ratio 1.55.
+Twenty-three rows at the accepted per-row cost is about 80 ms, a twentieth of that ratio, so the rows explain almost
+none of it and the rest is the emitter's own work. Scaling the budget by rows was considered and rejected for now: it
+would hide a real per-row regression behind a bigger tree, which is the failure this file exists to catch.
+
+WHAT THE FACTOR CAN AND CANNOT CATCH. It catches the 13x this file was written for. It cannot catch anything under
+3x - a 2.9x regression is a pass, and before the watch word it was a silent one. The size of the band belongs to
+whoever owns the number, not to this file; what this file guarantees is that the ratio is printed on every run,
+pass or fail, with the distance to the band when it is inside it, so nobody has to recompute the figure to see how
+close a run came.
+
 THE CONTROL READS THE SAME FILES FROM THE SAME TREE, AND THAT IS THE 2026-12-26 FIX. The control used to be 400k rows
 of string arithmetic in memory: no file opened, no subprocess started. The emitter walks tools/qa and reads every .sh
 in the tree. So the factor between them was a factor between a CPU and a filesystem, and it moved with the mount rather
@@ -149,12 +162,48 @@ def scaled_budget(base, control_now, control_base):
 
 
 def verdict(measured, budget, factor=FACTOR):
-    """'ok' when [measured] is within [factor] of the budget, 'red' when it exceeds it, 'no-baseline' when nothing has
-    been accepted for this emitter - which is a red too, because an emitter with no accepted duration is an emitter
-    nobody is watching."""
+    """Three words, not two, because the band is 3x and most of it is a place regressions can hide.
+
+    'ok' at or under the budget, 'watch' over the budget but still inside the factor, 'red' over it, 'no-baseline'
+    when nothing has been accepted for this emitter - which is a red too, because an emitter with no accepted
+    duration is an emitter nobody is watching.
+
+    THE WATCH ZONE IS NOT A NEW THRESHOLD, IT IS THE OLD ONE SAID OUT LOUD. The boundary between ok and watch is the
+    accepted figure itself, scaled for the machine: no number was invented for it. A run at 1.55x the budget used to
+    print OK and nothing else, and the only way anyone learned the emitter had got half again slower was to read the
+    ratio while investigating something else."""
     if budget is None:
         return 'no-baseline'
-    return 'red' if measured > budget * factor else 'ok'
+    if measured > budget * factor:
+        return 'red'
+    return 'watch' if measured > budget else 'ok'
+
+
+def measured_verdict(rc, dt, budget):
+    """'red' when the emitter exited non-zero, whatever it took.
+
+    THE EXIT CODE WAS READ AND NEVER USED. An emitter that refuses, crashes or is not there finishes in hundredths of
+    a second, and the check printed OK with a ratio of x0.01 - a green verdict about an emitter that never ran. That
+    is the same defect as a read whose failure becomes a zero: the number is real, the thing it describes is not.
+    """
+    if rc:
+        return 'red'
+    return verdict(dt, budget)
+
+
+def report_line(name, dt, iqr, rows, was, budget, ratio, v):
+    """The one line a reader sees for an emitter. A FUNCTION, SO THE SELF-TEST CAN RUN IT.
+
+    It was an inline print until a NameError in it - a name that does not exist in main()'s scope - shipped green:
+    the self-test exercised verdict() and never this line, so the arithmetic was tested and the path a person
+    actually reads was not. The test asserted the calculation; the check itself was dead.
+    """
+    return ('%-16s %6.2fs (IQR %.2fs)  %4d rows  accepted %s  budget %s  ratio %s  %s'
+            % (name, dt, iqr, rows, ('%.2fs' % was) if was is not None else 'none',
+               ('%.2fs' % budget) if budget is not None else 'none',
+               ('x%.2f' % ratio) if ratio is not None else 'none',
+               v.upper() + ((' - %.2fx under the %.1fx band, so it passes and it is not free'
+                             % (FACTOR - ratio, FACTOR)) if v == 'watch' and ratio is not None else '')))
 
 
 def read_base(path):
@@ -276,18 +325,18 @@ def main():
             dt, iqr, rows, rc, runs = measure(argv, tree)
             was = base.get(name)
             budget = scaled_budget(was, ctrl, ctrl_base)
-            v = verdict(dt, budget)
+            v = measured_verdict(rc, dt, budget)
             ratio = (dt / budget) if budget else None
-            print('%-16s %6.2fs (IQR %.2fs)  %4d rows  accepted %s  budget %s  ratio %s  %s'
-                  % (name, dt, iqr, rows, ('%.2fs' % was) if was is not None else 'none',
-                     ('%.2fs' % budget) if budget is not None else 'none',
-                     ('x%.2f' % ratio) if ratio is not None else 'none', v.upper()))
+            print(report_line(name, dt, iqr, rows, was, budget, ratio, v))
             print('  samples: %s (median %.2fs, IQR %.2fs)'
                   % (', '.join('%.2fs' % r for r in runs), dt, iqr))
-            if v != 'ok':
+            if v in ('red', 'no-baseline'):
                 bad = 1
                 if v == 'no-baseline':
                     print('  no accepted duration for %r: run --accept and say in the commit why' % name)
+                elif rc:
+                    print('  the emitter exited %d, so its %.2fs is not a measurement of it and nothing below is'
+                          ' a statement about its cost' % (rc, dt))
                 else:
                     print('  %.2fs is x%.2f the budget of %.2fs (accepted %.2fs, control x%.2f on %s) - a regression,'
                           ' not a slower mount: the control reads the same files on the same mount' %
@@ -315,8 +364,24 @@ def self_test():
             return 'ok'                                   # the sabotage: everything is within the factor
         return verdict(measured, base)
 
-    ck('inside the factor', 'ok', v(1.5, 1.0))
-    ck('exactly at the factor', 'ok', v(3.0, 1.0))
+    # THE THREE WORDS, AND THE BOUNDARY THAT COST NOTHING TO DEFINE: ok is at or under the budget, watch is over it
+    # and inside the factor, red is over it. The 1.55 case is in here because it is the reading that found this.
+    ck('at the budget is ok', 'ok', v(1.0, 1.0))
+    ck('under the budget is ok', 'ok', v(0.9, 1.0))
+    ck('inside the factor but over the budget is a watch, not an ok', 'watch', v(1.5, 1.0))
+    ck('the 1.55 that started this is a watch', 'watch', v(6.17, 3.99))
+    ck('exactly at the factor is still a watch, not a red', 'watch', v(3.0, 1.0))
+    # THE REPORTING PATH, WHICH IS THE ONE A PERSON READS. It was untested and a NameError in it shipped green.
+    line = report_line('index emission', 6.17, 0.02, 1118, 3.85, 3.99, 6.17 / 3.99, v(6.17, 3.99))
+    ck('a watch line says WATCH', True, ' WATCH' in line)
+    ck('and how far under the band it is', True, 'under the 3.0x band' in line)
+    ck('and the ratio it saw', True, 'x1.55' in line)
+    ok_line = report_line('index emission', 3.80, 0.02, 1118, 3.85, 3.85, 3.80 / 3.85, v(3.80, 3.85))
+    ck('an ok line says OK and no distance', True, ok_line.rstrip().endswith('OK'))
+    red_line = report_line('index emission', 12.0, 0.02, 1118, 3.85, 3.85, 12.0 / 3.85, v(12.0, 3.85))
+    ck('a red line says RED', True, ' RED' in red_line)
+    ck('an emitter that exited non-zero is red however fast it was', 'red', measured_verdict(2, 0.02, 3.99))
+    ck('and an emitter that exited 0 is judged on its time', 'watch', measured_verdict(0, 6.17, 3.99))
     ck('just over the factor', 'red', v(3.1, 1.0))
     ck('the 13x that started this', 'red', v(19.84, 0.74))
     ck('an emitter nobody accepted', 'no-baseline', v(1.0, None))

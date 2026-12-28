@@ -6,6 +6,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # THE TOGGLE IS THE SUBJECT HERE: the Ctrl+` press in the SH1 block is part of the split/focus row it belongs to, not a way
 # of reaching a state; the same script also uses ensure_panel/ensure_hidden where a state is all it needs.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
 . "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
@@ -45,7 +46,7 @@ key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
 line()  { txt "$1"; key enter; }                                  # type and submit
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl+Shift+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
 # v5: on phone widths a file opened from the tree closes the floating tree by itself, so Ctrl+B is a plain
@@ -112,7 +113,7 @@ yn() { if "$@"; then echo 1; else echo 0; fi; }
 . "$(dirname "$0")/rt_mc_status_pred.sh"   # the RT-MC status-line verdict, tested in rt_mc_status_selftest.sh
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump_to "$1" || return 1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
@@ -126,9 +127,9 @@ PYX
 # v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; dismiss_anr anr0; adb shell input keyevent 3; sleep 2
 
 # helpers
 goto()    { ctrl g; txt "$1"; key enter; sleep 1; }
@@ -153,7 +154,7 @@ fresh clear; fresh
 # document was open. It now reads the app's own state, and a failure is said once and carried by every row below.
 open_doc() { # the folder picker -> kpproj -> sp.py, three attempts; leaves sp.py open in the editor
   for try in 1 2 3; do
-    cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+    dismiss_anr anrw 4; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
     texts openchk >/dev/null 2>&1
     [ -n "$(status openchk)" ] && grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && break
   done
@@ -432,10 +433,12 @@ if [ "$SSHOK" = 0 ]; then
   fresh; ctrl j; sleep 4; line "cat /data/local/tmp/attack.txt"; sleep 3; shot sh2; texts sh2t >/dev/null
   A=$(grep -c 'shell (ash)' $OUT/sh2t.xml)
   res SH-2 "a forged OSC title without the session token must not start ssh or leave ash (still 'shell (ash)' tabs: $A, expect >=1)" $([ "$A" -ge 1 ] && echo 1 || echo 0) "see sh2.png"
-  for i in 1 2; do
-    fresh; ctrl j; sleep 4; markl; line "ssh qa@10.0.2.2"; logwait_new "KeyPort : ssh: shell open" 30; R=$?; shot sh1-ssh$i; line "exit"; sleep 2
-    res SH-1-ssh$i "ssh qa@10.0.2.2 typed in a fresh ash tab opens a shell (round $i, log rc $R)" $([ "$R" = 0 ] && echo 1 || echo 0) "see sh1-ssh$i.png"
-  done
+  # ONE ROUND, NOT TWO. This was a loop over i=1,2 that typed the same command into the same fresh tab, waited on the same
+  # log line and asserted the same thing twice, with only the round number and the screenshot name different: two rows for
+  # one reading, and a second id (SH-1-ssh2) that said nothing SH-1-ssh1 had not already said. The row is the assertion;
+  # running it twice does not make it a second one.
+  fresh; ctrl j; sleep 4; markl; line "ssh qa@10.0.2.2"; logwait_new "KeyPort : ssh: shell open" 30; R=$?; shot sh1-ssh; line "exit"; sleep 2
+  res SH-1-ssh "ssh qa@10.0.2.2 typed in a fresh ash tab opens a shell (log rc $R)" $([ "$R" = 0 ] && echo 1 || echo 0) "see sh1-ssh.png"
   fresh; ctrl j; sleep 4; line "key"; sleep 3; shot sh1-key1; adb shell input keycombination $CTRL $SHIFT 68; sleep 4; line "key"; sleep 3; shot sh1-key2
   resm SH-1-key "key in ash tab 1 and again in a second ash tab: both print the public key (sh1-key1.png, sh1-key2.png)" 1 "see sh1-key*.png"
 fi

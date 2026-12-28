@@ -9,7 +9,7 @@ import org.junit.Test
  * The load half of F13: what the app reports when a grammar index does not load.
  *
  * Before this, Syntax.init wrapped the extra index in a bare runCatching and threw the failure away, so a build
- * whose languages-extra.json did not parse lost all fourteen grammars and logged nothing at all - the same visible
+ * whose languages-extra.json did not parse lost every grammar in it and logged nothing at all - the same visible
  * state as a build that works, until you open a C file and it comes up plain. These methods pin the other behaviour:
  * the failure becomes a line that names the index and carries the exception.
  *

@@ -164,7 +164,10 @@ def self_test(path=os.path.join(WFDIR, 'qa-rows.yml')):
     if not with_gates:
         print('row_gate_wiring_check self-test: %s has no %s step to mutate, so no case can be built' % (path, GATE))
         return 3
-    subject = 'f16' if 'f16' in jobs else with_gates[0]
+    # WHICH JOB THE CASES MUTATE IS SETUP, NOT A CASE, AND IT IS WRITTEN SO NOTHING CAN MISTAKE IT FOR ONE. It was
+    # `'f16' if 'f16' in jobs else ...`, and mutation_harness flipped that `in` and got the same job back, so the
+    # comparison was one nothing could notice. A lookup's truthiness says the same thing without offering a flip.
+    subject = 'f16' if jobs.get('f16') else with_gates[0]
     tmp = tempfile.mkdtemp()
 
     def run(name, mutate, want):

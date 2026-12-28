@@ -13,6 +13,14 @@ A helper that is called but never defined does not produce a FAIL: the shell pri
 wrong. Nothing else in the tree can see a row that was never written, which is why this
 is a static check over the scripts rather than a row of its own.
 
+WHAT A SELF-TEST MAY ASK, AND WHAT IT MAY NOT. A case that asks the machine a question - which binary is installed, what
+a device answers, what the locale or the umask is - is measuring the machine, and it passes or fails for reasons that
+have nothing to do with the code under test. The case below for one entry per name used `screen` as a word "nothing
+defines"; on a host with GNU screen installed the word resolves to a program, is_helper_name() says it is not a helper,
+and the second entry never appears - 25 passed here, 24 passed and 1 failed on the landing box. The fixture now uses names
+no package installs and pins PATH to its own directory for the duration of the case. Either pin the answer or choose an
+input nothing can resolve; an unpinned question is a test that reports on the host.
+
 Usage: helper_defs_check.py [--scripts tools/qa] [--self-test]
 """
 import argparse
@@ -217,7 +225,14 @@ def calls_of(text):
             while prev != seg:
                 prev, seg = seg, LEAD.sub('', seg.lstrip())
             seg = seg.strip()
-            if re.match(r'^[A-Za-z_][A-Za-z0-9_]*=', seg):
+            # A SEGMENT THAT OPENS A BRACE GROUP AND THEN ASSIGNS IS AN ASSIGNMENT, NOT A COMMAND. The skip below
+            # already ignored `VAR=value cmd`, but a brace in front of it put the segment out of its reach: the split on
+            # `{` leaves ` { PANEL_WHY="the screen could not be read: $DUMP_REASON"`, the command rule consumed
+            # `PANEL_WHY="the` as an assignment prefix - one non-space run, and the value has spaces - and then found the
+            # word `screen` in command position. `screen` is a function defined elsewhere in this tree, so
+            # lib/panel.inc.sh was accused of a call three lines above the real one. The brace is allowed here rather
+            # than stripping quoted strings everywhere, because a quoted string in an argument is an argument.
+            if re.match(r'^[{}]?\s*[A-Za-z_][A-Za-z0-9_]*=', seg):
                 continue
             if re.match(r'^[A-Za-z_][A-Za-z0-9_]*\s*\(\)', seg):
                 continue
@@ -311,10 +326,42 @@ def scan(scripts):
             sourced.add(os.path.normpath(os.path.join(os.path.dirname(f), ref)))
             sourced.add(os.path.normpath(ref))
     universe = helper_universe(all_files)
+    # AN INCLUDE'S OWN CALLS ARE JUDGED THROUGH THE DRIVERS THAT SOURCE IT. This used to `continue` past every *.inc.sh
+    # after the dead-include check, so the one file shape that holds the shared code was the one shape whose calls were
+    # never looked at: f19_pair.inc.sh called fixture_push() three times with no include for the library that defines it,
+    # and this check reported clean because the file it was in ends in .inc.sh. The dead-include sentence stays - an
+    # include nothing sources is still code nothing runs - and the calls are judged too, against the closure of every
+    # driver that sources the include: a name missing from at least one of those closures is the "command not found" this
+    # check exists for, and one entry per include keeps the list reviewable instead of one per driver.
+    drivers_of = {}
+    for d in all_files:
+        if INC.search(d):
+            continue
+        for ref in refs_of(open(d, errors='ignore').read()):
+            for cand in (os.path.normpath(os.path.join(os.path.dirname(d), ref)), os.path.normpath(ref)):
+                drivers_of.setdefault(cand, set()).add(d)
     for f in all_files:
         if INC.search(f):
             if os.path.normpath(f) not in sourced:
                 bad.append((f, 'dead-include', []))
+            text = open(f, errors='ignore').read()
+            borrowed_by = drivers_of.get(os.path.normpath(f), set())
+            # ONE ENTRY PER INCLUDE, NAMING EVERY CALL SOME SOURCING DRIVER CANNOT RESOLVE. The strict reading is the
+            # right one: a driver that sources this file and does not define the helper gets "command not found", and
+            # whether sixty other drivers supply it is a fact about those drivers. What the tree's own libs declare in
+            # their headers - screen.inc.sh names txt, ctrl and tapt - is a contract, and a contract one driver breaks is
+            # still broken in that driver; the entries this rule produced are classified in the baseline rather than
+            # argued away here.
+            unreachable = set()
+            for d in borrowed_by:
+                have_d = defs_of(d)
+                unreachable |= {c for c in calls_of(text) if c in universe and c not in have_d and is_helper_name(c)}
+            # ONE ENTRY PER NAME, NOT ONE PER FILE. A file that calls two helpers it cannot resolve used to produce a
+            # single entry naming both, and the baseline matched that entry as a whole - so a false positive in the same
+            # list kept a true positive from ever being counted, and fixing the false one turned the entry stale while
+            # the real defect stayed. A hit is a name, so a hit is a line.
+            for name in sorted(unreachable):
+                bad.append((f, 'undefined', [name]))
             continue
         text = open(f, errors='ignore').read()
         del MISSING_INCLUDES[:]
@@ -325,14 +372,16 @@ def scan(scripts):
             # scan was pointed at, the definitions that file carries were never read, so "no definition" is a statement
             # about the invocation and not about the code. It says which include it could not read instead.
             if MISSING_INCLUDES:
-                bad.append((f, 'unresolved-include', sorted({ref for _p, ref in MISSING_INCLUDES})))
+                for ref in sorted({r for _p, r in MISSING_INCLUDES}):
+                    bad.append((f, 'unresolved-include', [ref]))
             else:
-                bad.append((f, 'undefined', missing))
+                for name in missing:
+                    bad.append((f, 'undefined', [name]))
         # A helper defined in a sibling script and called here without sourcing it is the same defect one step
         # quieter: bash says "command not found", and a `|| break` after it ends the block instead of failing it.
         borrowed = sorted({c for c in calls_of(text) if c in universe and c not in have and is_helper_name(c)})
-        if borrowed:
-            bad.append((f, 'borrowed', borrowed))
+        for name in borrowed:
+            bad.append((f, 'borrowed', [name]))
         # A CALL TO A NAME NOTHING IN THE TREE DEFINES FELL THROUGH BOTH RULES ABOVE. Only emitter-shaped names were
         # judged undefined, and only names some other script defines were judged borrowed - so completion_ime_rows.sh
         # calling ime_setting_ok and ime_focus_present, defined in no file at all, was reported as 0 hits on a tree that
@@ -346,9 +395,12 @@ def scan(scripts):
         orphan = sorted({c for c in calls_of(text) if is_helper_name(c) and '_' in c
                          and re.match(r'^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$', c)
                          and c not in have and c not in universe})
-        if orphan:
-            bad.append((f, 'orphan', orphan))
+        for name in orphan:
+            bad.append((f, 'orphan', [name]))
     return bad
+
+
+DEFAULT_BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'helper_defs_baseline.txt')
 
 
 def load_baseline(path):
@@ -356,8 +408,12 @@ def load_baseline(path):
 
     A baseline is not a list of known reds nobody has to look at. Each entry carries the classification a reader can
     check - `real:` for a call that is genuinely undefined at runtime and has to be fixed, `static-reader-limit:` for
-    a script whose helpers arrive through a target this reader cannot follow - and main() reds on an entry that no
-    longer reproduces, so the file only ever shrinks.
+    a script whose helpers arrive through a target this reader cannot follow, `known-debt-tracked:` for a call that is
+    real and harmless today but that the tree means to remove, with the number and the tracking named in the note - and
+    main() reds on an entry that no longer reproduces, so the file only ever shrinks.
+
+    The default is the file beside this script, because a baseline nobody loads is a file that reads as a policy and
+    acts as nothing: the only caller, apply_patch.sh, runs this with --scripts alone.
     """
     out = {}
     if not path or not os.path.isfile(path):
@@ -419,6 +475,42 @@ def self_test():
     f = fixture('clean', {'rows.sh': 'res() { :; }\nres A "d" 1 "e"\n'})
     cases.append(('defined helper passes', [], brief(f)))
 
+    # 1b. AN ASSIGNMENT IS NOT A COMMAND LIST. lib/panel.inc.sh writes `PANEL_WHY="the screen could not be read: ..."`,
+    # and the command rule - which consumes one non-space run - read that as an assignment of `"the` followed by a
+    # command `screen`. `screen` is a function defined elsewhere in this tree, so the file was accused of calling a
+    # helper it never calls, three lines above the real finding in the same file.
+    f = fixture('assign', {'rows.sh': 'screen() { :; }\n',
+                           'panel.sh': 'dump_to() { :; }\ndump_to x || { WHY="the screen could not be read: $X"; return 2; }\n'})
+    cases.append(('an assignment inside a brace group is not a command', [], brief(f)))
+    # AND THE OTHER DIRECTION: a real call beside an assignment is still a call, or "skip assignments" could be
+    # implemented by skipping every segment that contains an `=`, and the case above would still pass.
+    f = fixture('assign-call', {'rows.sh': 'other_rows() { :; }\n',
+                                'panel.sh': 'X=1; other_rows\n'})
+    cases.append(('a real call beside an assignment is still a call',
+                  [('panel.sh', 'borrowed')], brief(f)))
+
+    # 1c. TWO HITS IN ONE FILE ARE TWO HITS. lib/panel.inc.sh was reported as "calls screen" and was in fact also calling
+    # dump_to without sourcing the reader - one entry naming both, matched by the baseline as a whole, so the second hit
+    # could not be counted while the first was there. A hit is a name, so a hit is an entry.
+    # THE NAMES ARE DELIBERATELY IMPOSSIBLE ON A PATH. This case first used `screen`, which is a real program: the check
+    # asks shutil.which() whether a word is a helper, so on a host with GNU screen installed the second hit vanished and
+    # the case passed here and failed on the landing box. A fixture that depends on what the machine has installed is a
+    # fixture that measures the machine.
+    f = fixture('two-hits', {'rows.sh': 'zz_probe_one\nzz_probe_two\n',
+                             'other_rows.sh': 'zz_probe_one() { :; }\nzz_probe_two() { :; }\n'})
+    # AND THE CASE PINS PATH. is_helper_name() asks the host whether a word is a program, so a fixture that must not
+    # depend on the host has to take the host out of the question: this case first used `screen`, which is a real
+    # program, and on a box with GNU screen installed the second hit disappeared - 24 passed 1 failed on the landing
+    # tree, 25 passed here. Pointing PATH at the fixture directory makes the answer the same everywhere.
+    saved_path = os.environ.get('PATH', '')
+    os.environ['PATH'] = f
+    try:
+        hits = sorted((k, tuple(d)) for _p, k, d in scan(f))
+    finally:
+        os.environ['PATH'] = saved_path
+    cases.append(('two unresolvable calls in one file are two entries',
+                  [('borrowed', ('zz_probe_one',)), ('borrowed', ('zz_probe_two',))], hits))
+
     # 2. called, never defined: the ux2_rows.sh shape, a row that would never be written
     f = fixture('missing', {'rows.sh': 'resm() { :; }\nresm A "d" 1 "e"\nresn B "d" 1 "e"\n'})
     cases.append(('undefined helper is named', [('rows.sh', 'undefined')], brief(f)))
@@ -430,8 +522,9 @@ def self_test():
     f = fixture('lib-does-not-define', {
         'rows.sh': '. "$(dirname "$0")/lib/ime.inc.sh"\nime_setting_ok\nif ime_focus_present "$OUT/x.xml"; then :; fi\n',
         'lib/ime.inc.sh': 'ime_other_thing() { :; }\n'})
-    cases.append(('a call the sourced lib does not define is named, plain and in an if condition',
-                  [('rows.sh', 'orphan')], brief(f)))
+    # TWO CALLS, TWO ENTRIES: the plain call and the one in an if condition are separate hits now that a hit is a name.
+    cases.append(('a call the sourced lib does not define is named, plain and in an if condition, one entry each',
+                  [('rows.sh', 'orphan'), ('rows.sh', 'orphan')], brief(f)))
 
     # 3b. THE CONTROL: the same two calls, and the library defines them. Nothing may be reported, or the rule above is
     # a check that reds on correct code.
@@ -525,8 +618,36 @@ def self_test():
     new, stale = apply_baseline(hits, cov)
     cases.append(('a baselined hit is not new and nothing is stale', ([], []), (new, stale)))
     new, stale = apply_baseline(hits, {(os.path.normpath(os.path.join(f, 'c.sh')), 'borrowed', 'gone'): 'real: fix'})
+    # AN INCLUDE IS JUDGED THROUGH ITS DRIVERS. A fragment that calls a helper no sourcing driver can resolve is the
+    # defect the hole hid; a fragment whose drivers do define it is the tree's own contract pattern and must stay quiet.
+    inc_f = fixture('incl', {'lib/x.inc.sh': 'use() {\n  nowhere_helper\n}\n',
+                             'a.sh': '. "$(dirname "$0")/lib/x.inc.sh"\n',
+                             'b.sh': '. "$(dirname "$0")/lib/x.inc.sh"\nnowhere_helper() { :; }\n'})
+    got_inc = scan(inc_f)
+    named = [g for g in got_inc if g[0].endswith('x.inc.sh') and g[1] == 'undefined']
+    cases.append(('an include whose call no sourcing driver resolves is named', True, named != []))
+    inc_ok = fixture('incl_ok', {'lib/y.inc.sh': 'use() {\n  supplied_helper\n}\n',
+                                 'c.sh': '. "$(dirname "$0")/lib/y.inc.sh"\nsupplied_helper() { :; }\n'})
+    # THE QUIET FIXTURE IS ASSERTED AS ITS RESULT, NOT AS A FILTER OVER ONE. This read
+    # `not [g for g in scan(inc_ok) if g[0].endswith('y.inc.sh') and g[1] == 'undefined']`, and scan(inc_ok) is empty -
+    # correctly, because the driver defines the helper - so the filter's comparison was never evaluated and inverting it
+    # changed nothing. The fixture is right and the subject is right; what was wrong was the form, and it is the same
+    # defect as `any(... for p in problems)` one level up. Every other case in this self-test already compares the
+    # exact (relpath, kind) list, and this one does now too.
+    cases.append(('and one every sourcing driver supplies is quiet', [], brief(inc_ok)))
     cases.append(('a hit the baseline does not cover is new, and its own entry is stale',
                   (1, 1), (len(new), len(stale))))
+
+    # 13. THE BASELINE IS LOADED WITHOUT BEING ASKED FOR. The file existed for a day while the only caller ran this with
+    #     --scripts alone, so every entry in it was read by nobody and the gate reported all of them as new. A baseline
+    #     nobody loads is not a policy, it is a file. This case reads the default the way main() does and requires it to
+    #     resolve to the file beside this script and to carry entries.
+    default_baseline = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'helper_defs_baseline.txt')
+    loaded = load_baseline(default_baseline)
+    cases.append(('the default baseline is the file beside the script, and it loads', True,
+                  os.path.isfile(default_baseline) and len(loaded) > 0))
+    cases.append(('and the default argument is that path, not None',
+                  default_baseline, DEFAULT_BASELINE))
 
     bad = 0
     for name, want, got in cases:
@@ -563,7 +684,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--scripts', default='tools/qa')
     ap.add_argument('--self-test', action='store_true')
-    ap.add_argument('--baseline', default=None,
+    ap.add_argument('--baseline', default=DEFAULT_BASELINE,
                     help='file of hits that predate the rule: anything not in it is a defect, and an entry that no '
                          'longer reproduces is one too, so the file only ever shrinks')
     a = ap.parse_args()

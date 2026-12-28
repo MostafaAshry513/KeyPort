@@ -177,7 +177,7 @@ def self_test():
     case('a leg that calls apk_arg without `|| exit 2` is still a finding - the exit only ends the subshell',
          len([p for p in problems([no_or], {}) if p.startswith(os.path.relpath(no_or))]), 1)
     case('a leg two directories down that names the lib at its own depth is not a finding',
-         [p for p in problems([deep], {}) if 'does not source' in p], [])
+         [], problems([deep], {}))
     case('a leg two directories down that names it one level short is a finding - the path is not there',
          len([p for p in problems([shallow], {}) if 'does not source' in p]), 1)
     case('an exemption covers a leg that has not taken the guard yet',
@@ -196,7 +196,7 @@ def self_test():
     case('and it names the leg',
          len([p for p in problems([early], {}) if os.path.basename(early) in p]), 1)
     case('a guard below the self-test branch is not',
-         [p for p in problems([late], {}) if 'cannot run its cases' in p], [])
+         [], problems([late], {}))
 
     # THE GUARD ITSELF, RUN THROUGH refused(), which is the declared target. Both positions, because
     # `script.sh <apk> --flag` is as wrong as `script.sh --flag`.

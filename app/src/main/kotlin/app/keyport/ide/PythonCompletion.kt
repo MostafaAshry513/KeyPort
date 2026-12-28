@@ -64,6 +64,19 @@ class PythonLanguage(
          */
         fun log(s: String) { android.util.Log.i("KeyPort", "py-complete $s") }
 
+        /**
+         * WHEN THE PREVIOUS REQUEST STARTED, so a publish line can say how far apart two keystrokes were.
+         *
+         * The throttle drops nothing but it does defer: requireCompletion() defers a keystroke that arrives within
+         * cancelCompletionNs (70 ms, DirectAccessProps.java:180) of the previous request instead of starting a second
+         * one. ACCEPT-PY-THROTTLE has to make that burst to measure it, and it could not say why it failed - "the two
+         * characters reached it further apart than cancelCompletionNs" was an inference from logcat timestamps, which
+         * are emission times and not request starts. gapMs names the interval the throttle actually compares, so a row
+         * that fails to make a burst can print the distance it did make instead of guessing at one. -1 is the first
+         * request in the process, not a gap of zero.
+         */
+        @Volatile private var previousRequestAtNs = 0L
+
     }
 
     override fun requireAutoComplete(
@@ -79,6 +92,9 @@ class PythonLanguage(
             return
         }
         val t0 = System.nanoTime()
+        val previousAt = previousRequestAtNs
+        previousRequestAtNs = t0
+        val gapMs = if (previousAt == 0L) -1L else (t0 - previousAt) / 1_000_000L
         val prefix = CompletionHelper.computePrefix(content, position, MyCharacter::isJavaIdentifierPart)
         try {
             val full = content.reference.toString()
@@ -156,7 +172,14 @@ class PythonLanguage(
             // ${1:name} would land in the file verbatim. The detail marks it as a snippet.
             if (plan != null) runCatching { publishSnippetRows(publisher, prefix.length, plan.rows) }
                 .onFailure { log("snippets=publish-failed:${it.javaClass.simpleName} message='${it.message?.take(160)}' prefix='$prefix'") }
-            log("published jedi=${items.count { plan == null || it[0].toString() !in plan.covered }} snippets=${plan?.rows?.size ?: 0} prefix='$prefix' ms=${(System.nanoTime() - t0) / 1_000_000}")
+            // THE POSITION AND THE SOURCE GO WITH THE ANSWER, because a count on its own cannot say which of the three
+            // inputs was wrong. Measured on 2026-12-28: jedi 0.19.2 answers 41 members for the row's own fixture at
+            // line 13 col 2 and 11 globals at col 1, so a published count of 0 or 11 names a POSITION only when the
+            // line, the column, the number of lines in the source and the character at the caret are all on the line
+            // with it. `at=` is the character the app believed the caret sat before: a dot there is a member access,
+            // and an identifier character there is a caret that is behind the text.
+            val at = if (end < full.length) full[end].toString() else "eof"
+            log("published jedi=${items.count { plan == null || it[0].toString() !in plan.covered }} snippets=${plan?.rows?.size ?: 0} prefix='$prefix' ms=${(System.nanoTime() - t0) / 1_000_000} line=${position.line + 1} col=$col lines=${full.count { it == '\n' } + 1} at='$at' member=$memberAccess gapMs=$gapMs")
         } catch (e: Exception) {
             // A CATCH THAT TURNS A FAILURE INTO AN EMPTY LIST AND DOES NOT SAY WHY IS A SWALLOWED ACTION. The class name
             // alone named nothing: a PatternSyntaxException here cost an evening because the pattern and the input that

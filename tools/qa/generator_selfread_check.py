@@ -347,7 +347,7 @@ def self_test():
         })
         p, n, c, _l = check(d, [gen('gen.py')])
         case('a read through an imported module reds too', c['selfread'], 1)
-        case('and the note names the import', any('imports lib.py' in x for x in n), True)
+        case('and the note names the import', 'imports lib.py' in '\n'.join(n), True)
 
         # 3b. THE BLIND SHAPE, ASSERTED CLEAN SO THE LIMITATION IS A TEST AND NOT A CLAIM.
         d = tree('truncate', {

@@ -167,7 +167,7 @@ res_srv FIXTURE "the fixture is a fresh repo with one committed file and a clean
 # was written and these two never did. On run 50753154332 the emulator therefore had no app, am start failed silently inside
 # fresh(), and the cold start spent 90s over 25 dumps reporting "the app never reached the editor" - the fixture's absence,
 # written in the language of a product failure, on both jobs while the hunk job in the same dispatch ran fine.
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 
 # Landscape, the same phone the screenshot tests use, no soft keyboard over the frames.
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
@@ -188,7 +188,7 @@ BOOTTAP=0; tapt boottap 'Ln [0-9]+, Col' >/dev/null 2>&1 || BOOTTAP=1
 ST2=$(status boottap)
 res R11A-PART-START "the cold start reached the editor, and the helpers its paths call all ran" \
   $([ "$FRESHRC" = 0 ] && [ -z "$MISSING_FN" ] && [ -n "$ST" ] && [ "$BOOTTAP" = 0 ] && echo 1 || echo 0) \
-  "fresh clear rc=$FRESHRC (iterations $FRESH_ITERATIONS, ${FRESH_SECONDS}s); helpers undefined:[$MISSING_FN] (empty is what this row needs); status on the boot dump: '$ST'; tapt found and tapped a node=$([ "$BOOTTAP" = 0 ] && echo yes || echo no), status after the tap: '$ST2'; boot.xml boottap.xml"
+  "fresh clear rc=$FRESHRC (iterations $FRESH_ITERATIONS, ${FRESH_SECONDS}s); helpers undefined:[$MISSING_FN] (empty is what this row needs); status on the boot dump: '$ST'; the boot tap found and tapped a node=$([ "$BOOTTAP" = 0 ] && echo yes || echo no), status after the tap: '$ST2'; boot.xml boottap.xml"
 
 sshkey_authorize; PUB="$SSHKEY_PUB"   # the app is already up from the cold start above; one clear is enough
 res R11A-PART-KEY "the app generated an ssh key for the test server" $([ -n "$PUB" ] && echo 1 || echo 0) "pub key present: $([ -n "$PUB" ] && echo yes || echo no)"

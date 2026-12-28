@@ -478,6 +478,16 @@
       "settings": {
         "foreground": "#333333ff"
       }
+    },
+    {
+      "name": "Markdown Headings",
+      "scope": "heading.1.markdown, heading.2.markdown, heading.3.markdown, heading.4.markdown, heading.5.markdown, heading.6.markdown",
+      "settings": {"foreground": "#AA3731"}
+    },
+    {
+      "name": "Markdown Fenced Code",
+      "scope": "markup.fenced_code.block.markdown, fenced_code.block.language",
+      "settings": {"foreground": "#777777"}
     }
   ],
   "colors": {

@@ -20,6 +20,7 @@ APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), res(): the cells, flattened at assembly
+. "$(dirname "$0")/lib/dump.inc.sh"   # DUMP_REASON: row_cells.inc.sh reads the reason dump() left behind, so the lib that assigns it is sourced here too
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
@@ -50,7 +51,7 @@ resns() { # id feature why
 # expected" to stderr and the evidence cell carried two lines. `|| true` keeps grep's own 0 and nothing else.
 starts() { grep -cE "act=android.intent.action.$1" "$OUT/logcat-full.txt" 2>/dev/null || true; }
 applines() { grep -c "$1" "$OUT/logcat-full.txt" 2>/dev/null || true; }
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0

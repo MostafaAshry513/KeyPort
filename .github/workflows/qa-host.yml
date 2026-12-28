@@ -40,8 +40,46 @@ concurrency:
   cancel-in-progress: ${{ !(github.ref == 'refs/heads/main' || github.ref == 'refs/heads/qa/land-keyboard-flow') }}
 
 jobs:
-  host:
+  # THE SUITE IS ONE JOB PER SHARD, AND THE PARTITION IS PROVEN BEFORE ANY OF THEM RUNS. the whole registry on one runner is
+  # 22 to 35 minutes, and with the queue serialized behind it every landing waits on arithmetic rather than on a
+  # verdict. The shards are positions in the registry (subject k runs in shard k % n), so a subject added to CHECKS
+  # lands in exactly one shard with no bookkeeping, and `--verify-shards` asserts the union is the registry with no
+  # duplicates - the failure this shape can have is a subject that runs nowhere, and that reads exactly like green.
+  shards:
     runs-on: ubuntu-latest
+    outputs:
+      count: ${{ steps.n.outputs.count }}
+      shards: ${{ steps.n.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || '' }}
+      - id: n
+        # THE NUMBER LIVES IN ONE PLACE. Raising it is a one-line change here, and the coverage job below reads the
+        # same output, so the shards and the proof of the shards cannot disagree.
+        # ONE NUMBER, AND THE MATRIX IS BUILT FROM IT. Writing [1,2,3,4] in the matrix as well would be the same
+        # number in two places, and the day they disagree the run is short a shard and says nothing.
+        run: |
+          echo "count=4" >> "$GITHUB_OUTPUT"
+          echo "shards=[1,2,3,4]" >> "$GITHUB_OUTPUT"
+      - name: The shards are a partition of the registry
+        # THE TOKEN IS MAPPED WHERE THE SUITE COULD RUN, not only where it does. host_all.py's subjects include
+        # gate_entry_check, which refuses every entry with "no GITHUB_TOKEN or GH_TOKEN here" when neither is mapped -
+        # and a refusal in a step whose job is to prove the partition is a red about the workflow reading as a red about
+        # the tree. This step only counts the partition and runs no subject, so the mapping is defence in depth rather
+        # than a live repair; env_reads_check asked for it because the step names a script that can reach the check.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/qa/host_all.py --verify-shards 4
+
+  host:
+    needs: shards
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.shards.outputs.shards) }}
     steps:
       # Full history: the gate-entry check resolves each entry's run_commit with `git show <commit>:<script>`, and at
       # the default depth of 1 the cited commit is absent, so the comparison degrades instead of failing.
@@ -80,4 +118,66 @@ jobs:
         env:
           TREE_REF: ${{ github.head_ref || github.ref_name }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 tools/qa/host_all.py
+        # THE SAME SUITE, ONE QUARTER OF IT. --shard is a position in the registry, not a list: the partition is
+        # recomputed here and in the coverage job from the same CHECKS, so a subject cannot be dropped by editing a
+        # list in one place. Every line is flushed as it finishes, so a runner that hangs is visible in the run page
+        # instead of looking like twenty minutes of work.
+        run: |
+          set +e
+          python3 tools/qa/host_all.py --shard ${{ matrix.shard }}/${{ needs.shards.outputs.count }} 2>&1 | tee /tmp/host-shard.log
+          rc=${PIPESTATUS[0]}
+          # THE FAILING SUBJECTS LEAVE THE RUNNER, because a shard's red is only half a verdict. On 2026-12-27 run
+          # 52159652436 had failures in all four shards - five in one, three in another, one and five in the others -
+          # and every reader, including the one deciding what to fix first, saw only the shard they happened to open.
+          # A person then planned against five when the tree had fourteen.
+          grep -E '^  FAIL  ' /tmp/host-shard.log | sed -E 's/^  FAIL  //; s/  \([0-9.]+s\)$//' | sort -u > /tmp/host-failures-${{ matrix.shard }}.txt || true
+          echo "shard ${{ matrix.shard }}: $(wc -l < /tmp/host-failures-${{ matrix.shard }}.txt) failing subject(s)"
+          exit $rc
+      - name: The failing subjects leave the runner
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: host-failures-${{ matrix.shard }}
+          path: /tmp/host-failures-${{ matrix.shard }}.txt
+          if-no-files-found: warn
+          retention-days: 7
+
+  coverage:
+    # THE SHARDS ARE ONLY AS GOOD AS THIS JOB. Four green shards that each ran a share of the registry is a green run with
+    # 17 subjects nobody measured; this job re-derives the partition from the registry and refuses unless the union is
+    # the registry, exactly once, at the same count the runners used.
+    needs: [shards, host]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || '' }}
+      - name: Every subject ran in exactly one shard
+        # Same reason as the shards job above: the script this step names can reach gate_entry_check, and an unmapped
+        # token there is a refusal that reads like a verdict about the tree.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/qa/host_all.py --verify-shards ${{ needs.shards.outputs.count }}
+      - name: Every failing subject, in one list
+        # THE UNION IS THE VERDICT, NOT THE SHARD A READER OPENED. Each shard writes its own failing subjects out; this
+        # collects them so the run page states fourteen rather than five, and names them beside the count.
+        if: always()
+        uses: actions/download-artifact@v4
+        with:
+          pattern: host-failures-*
+          merge-multiple: true
+          path: /tmp/host-failures
+      - name: A failed shard fails this run, and says what failed in all of them
+        # The coverage job runs even when a shard failed, so that the partition is still stated - but the run must not
+        # go green on it: a shard's red is the verdict, and this job only says the population was whole.
+        run: |
+          set +e
+          n=$(cat /tmp/host-failures/*.txt 2>/dev/null | grep -c . || true)
+          { echo "### host failures across every shard: ${n:-0}"; echo; sort -u /tmp/host-failures/*.txt 2>/dev/null | sed 's/^/- /'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ needs.host.result }}" != success ]; then
+            echo "a host shard failed: ${{ needs.host.result }}; the failing subjects across all shards are:"
+            sort -u /tmp/host-failures/*.txt 2>/dev/null || true
+            exit 1
+          fi

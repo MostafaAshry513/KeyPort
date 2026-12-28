@@ -27,6 +27,20 @@ import argparse, json, os, re, sys
 import time as _time
 
 ID = re.compile(r'^[A-Z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+)*$')
+
+# THE EXCLUSION IS PRINTED FOR THE PERSON RUNNING THE CHECK, AND FOR NOBODY ELSE. This module is also imported as a
+# reader by other checks (matrix_counts among them), and a reader that prints is a reader that puts its own lines in
+# somebody else's output: the first version printed straight to stdout, which showed up inside matrix_counts --self-test
+# as four printed lines that were neither a case nor a declared detail and failed its "a fresh copy checks clean" case.
+# So the lines are collected always and printed only when this file is the thing being run.
+PRINT_EXCLUSIONS = False
+EXCLUSIONS = []
+
+
+def _excluded(msg):
+    EXCLUSIONS.append(msg)
+    if PRINT_EXCLUSIONS:
+        print(msg)
 # A row is often declared mid-line: `SIG=$(...); res F16 "..."`, or guarded by `want X && res X "..."`.
 # Anchoring at the start of the line missed 465 of the 975 declarations in this tree.
 #
@@ -215,7 +229,7 @@ def is_doc_id(tok):
     return i
 
 
-def doc_ids(path):
+def doc_ids(path, known=None):
     """The ids named in the document's own coverage table, and nowhere else.
 
     Scoped to the table whose header row ends in a `Checks` cell. This used to read the last cell of EVERY table
@@ -262,6 +276,13 @@ def doc_ids(path):
                     if not i:
                         continue
                     if not re.search(r'[0-9-]', i) and len(tokens) > 1 and not shaped:
+                        continue
+                    # A WORD BESIDE A SHAPED ID IS THE AMBIGUOUS CASE: "UTF-16LE BOM" put BOM in the doc population
+                    # because a shaped id stood in the same segment, so a clause about an encoding named a row no
+                    # script declares. Position cannot settle it - "TREE, MA08" is a real pair - so the inventory
+                    # does: a word no script declares, standing beside a shaped id, is prose. A word alone in its
+                    # segment is still a declaration, so a genuinely new all-caps id is still reported.
+                    if (not re.search(r'[0-9-]', i)) and len(tokens) > 1 and shaped and known is not None and i not in known:
                         continue
                     out.setdefault(i, []).append((os.path.basename(path), ln))
     return out
@@ -314,6 +335,19 @@ def script_rows(root):
             p = os.path.join(dirpath, f)
             rel = os.path.relpath(p, root)
             lines = open(p, errors='ignore').read().split('\n')
+            # A SCRIPT THAT IS NOT MEASURING THE APP IS NOT A ROW POPULATION. Two shapes say so about themselves and both
+            # are excluded here, BY NAME AND WITH THE REASON PRINTED: a script whose header declares MEASUREMENT ONLY
+            # (preview_scale.sh: timings, no verdict), and a self-test (its ids are fixtures for a harness, not rows on a
+            # device). Claiming either in a feature row would rename an id into a passing shape, and leaving them in the
+            # population makes the coverage number describe something the gate does not measure. The exclusion is printed
+            # rather than silent: a script that left the population without a stated reason is a script somebody hid.
+            _head = '\n'.join(lines[:12]).upper()
+            if f.endswith('_selftest.sh'):
+                _excluded('EXCLUDED: %s - a self-test, so its ids are fixtures and not rows on a device' % rel)
+                continue
+            if 'MEASUREMENT ONLY' in _head:
+                _excluded('EXCLUDED: %s - declares MEASUREMENT ONLY in its header: it reports timings, not a verdict' % rel)
+                continue
             hd = heredoc_ranges(lines)
             positions = decl_positions(lines, p)
 
@@ -734,6 +768,8 @@ def inventory_ids(path):
 
 
 def main():
+    global PRINT_EXCLUSIONS
+    PRINT_EXCLUSIONS = True
     ap = argparse.ArgumentParser()
     ap.add_argument('--doc', action='append', default=[])
     # THE SCRIPTS DEFAULT RESOLVES BESIDE THIS FILE, for the same reason the doc default does: '.' is the caller's
@@ -743,12 +779,36 @@ def main():
     ap.add_argument('--scripts', default=os.path.dirname(os.path.abspath(__file__)))
     ap.add_argument('--inventory', default='')
     ap.add_argument('--direction', default='both', choices=['both', 'doc', 'rows'])
-    ap.add_argument('--emit-index', default='')
+    ap.add_argument('--emit-index', nargs='?', const='@default', default='')
     ap.add_argument('--index', default='')
     ap.add_argument('--json', action='store_true')
     ap.add_argument('--quiet', action='store_true')
     a = ap.parse_args()
     if a.emit_index:                     # generating the index needs the scripts only, not a doc
+        # THE INDEX HAS ONE HOME, AND THIS REFUSES TO WRITE ANYWHERE ELSE. `--emit-index ROW_INDEX.md` run from the
+        # repo root wrote a second, root-level ROW_INDEX.md that nothing reads: this checker reads
+        # <scripts>/ROW_INDEX.md, so the real index stayed stale while a 2228-line copy sat in the tree looking
+        # current. A derived file in the wrong path is worse than a missing one, because it looks like the answer.
+        _idx = os.path.join(a.scripts, 'ROW_INDEX.md')
+        _target = _idx if a.emit_index == '@default' else a.emit_index
+        if os.path.realpath(_target) != os.path.realpath(_idx):
+            # A SECOND INDEX INSIDE THE TREE IS THE DEFECT; A SCRATCH COPY OUTSIDE IT IS HOW A DIFF IS TAKEN. This guard
+            # used to refuse every path but the canonical one, which also refused the two callers that need a scratch
+            # file: index_stage.sh --check emits into a temp file and diffs it, and this checker's own selftest emits
+            # into its fixture directory. The first made `derived_tables.sh --stage` fail on its own instruction
+            # ("ROW_INDEX.md is stale - regenerate with --stage") with no way forward, and the second left six cases of
+            # doc_rows_check_selftest red. The rule the guard states is about the TREE - one home, no look-alike beside
+            # it - and a temp path outside the tree is not a home.
+            # THREE DIRNAMES: tools/qa/doc_rows_check.py -> tools/qa -> tools -> the repo root. Two gave `tools`,
+            # which let a root-level ROW_INDEX.md through - the exact copy this guard was written about.
+            _tree = os.path.realpath(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+            _t = os.path.realpath(_target)
+            if _t == _tree or _t.startswith(_tree + os.sep):
+                print('doc_rows_check: refusing to write %s - a second index inside the tree is what this guard '
+                      'exists for, and the one this checker reads is %s. Emit there, or emit outside the tree when '
+                      'you are taking a diff.' % (_target, _idx))
+                return 2
+        a.emit_index = _target
         # THE DURATION IS PART OF WHAT THIS PRINTS. Index emission is paid by every landing, every prepush
         # regeneration and every doc check in the host set, so its cost is a property of the tool that a reader has to
         # be able to compare: a number in the log can be compared next time, and a duration nobody sees is discovered
@@ -781,15 +841,18 @@ def main():
     # depended on the working directory and a run that meant to check the rows reported a missing file instead. A path
     # relative to this script is the only default that means the same thing from every directory.
     docs = a.doc or [os.path.join(os.path.dirname(os.path.abspath(__file__)), 'QA_MATRIX.md')]
+    # THE SCRIPT ROWS COME FIRST SO THE DOC READER CAN TELL A WORD FROM A ROW: a word beside a shaped id is prose unless
+    # some script declares it, and only the scripts can answer that. The two halves do not depend on each other.
+    srows, fixtures, defects = script_rows(a.scripts)
+    known = set(srows) | set(inventory_ids(a.inventory))
     doc, per_doc = {}, {}
     for d in docs:
         if not os.path.exists(d):
             print('missing doc: ' + d); return 2
-        got = doc_ids(d)
+        got = doc_ids(d, known)
         per_doc[d] = got
         for k, v in got.items():
             doc.setdefault(k, []).extend(v)
-    srows, fixtures, defects = script_rows(a.scripts)
     rows = {k: ['%s:%d' % (d['script'], d['line']) for d in v] for k, v in srows.items()}
     inv = inventory_ids(a.inventory)
     idx_path = a.index or os.path.join(a.scripts, 'ROW_INDEX.md')

@@ -51,6 +51,8 @@ data class SnippetContext(
     val selectedText: String = "",
     val clipboard: String = "",
     val currentLine: String = "",
+    /** The word the caret is inside or beside, which is what ${TM_CURRENT_WORD} means. */
+    val currentWord: String = "",
     val lineIndex: Int = 0,
     val now: () -> Long = { System.currentTimeMillis() },
     val indentUnit: String = "    "
@@ -71,11 +73,13 @@ data class InsertResult(
     val selectionEnd: Int,
     val stops: List<TabStop>,
     val replacedStart: Int,
-    val replacedEnd: Int,
-    val snippet: Snippet? = null
+    val replacedEnd: Int
 )
 
 data class TabRange(val index: Int, val start: Int, val end: Int, val mirrors: List<IntRange>, val choices: List<String>)
+
+/** A choice being replaced: put [text] where [start]..[end] is. The caller owns the buffer, so it does the edit. */
+data class ChoiceSwap(val start: Int, val end: Int, val text: String)
 
 object SnippetEngine {
 
@@ -234,6 +238,7 @@ object SnippetEngine {
             "TM_FILEPATH" -> ctx.filename ?: ""
             "TM_SELECTED_TEXT" -> ctx.selectedText
             "TM_CURRENT_LINE" -> ctx.currentLine
+            "TM_CURRENT_WORD" -> ctx.currentWord
             "TM_LINE_INDEX" -> ctx.lineIndex.toString()
             "TM_LINE_NUMBER" -> (ctx.lineIndex + 1).toString()
             "CLIPBOARD" -> ctx.clipboard
@@ -377,6 +382,22 @@ object SnippetEngine {
         val lineStart = if (c == 0) 0 else text.lastIndexOf('\n', c - 1) + 1
         val line = text.substring(lineStart).substringBefore('\n')
         val lineIndex = text.substring(0, lineStart).count { it == '\n' }
+        // THE WORD THE CARET IS IN, from the caret outwards in both directions, because a caret in the middle of a word
+        // and a caret at either end of it name the same word. Letters, digits and underscore, the set the rest of the
+        // engine treats as an identifier.
+        // A CARET THAT IS NOT ON A WORD CHAR NAMES NO WORD, which is what TM_CURRENT_WORD means: whitespace beside a word
+        // is not part of it, and returning the neighbour there would make the variable answer for a place the caret is
+        // not. So the word is expanded from a caret that is inside one, and is empty otherwise.
+        fun wordChar(ch: Char) = ch.isLetterOrDigit() || ch == '_'
+        var word = ""
+        if (c < text.length && wordChar(text[c])) {
+            var wl = c
+            while (wl > lineStart && wordChar(text[wl - 1])) wl--
+            var wr = c
+            val lineEnd = minOf(text.indexOf('\n', lineStart).let { if (it < 0) text.length else it }, text.length)
+            while (wr < lineEnd && wordChar(text[wr])) wr++
+            word = text.substring(wl, wr)
+        }
         val sel = selection?.let {
             val a = it.first.coerceIn(0, text.length)
             val b = (it.last + 1).coerceIn(0, text.length)
@@ -387,6 +408,7 @@ object SnippetEngine {
             selectedText = sel,
             clipboard = clipboard,
             currentLine = line,
+            currentWord = word,
             lineIndex = lineIndex,
             now = now,
             indentUnit = indentUnit
@@ -409,7 +431,7 @@ object SnippetEngine {
         if (s == c) return null
         val word = text.substring(s, c)
         val sn = (extra + Snippets.forLanguage(language)).firstOrNull { it.prefix == word } ?: return null
-        return insert(text, s, c, sn.body, ctx).copy(snippet = sn)
+        return insert(text, s, c, sn.body, ctx)
     }
 
     /** One row a completion popup can show for a snippet. */
@@ -506,6 +528,45 @@ class SnippetSession(stops: List<TabStop>) {
     }
 
     fun current(): TabRange? = if (pos in order.indices) range(order[pos]) else null
+
+    /**
+     * The next (or previous) choice of the stop the caret is on, or null when this stop has none.
+     *
+     * [shown] is the text the buffer holds for the stop, because the session tracks ranges and not text: the placeholder
+     * inserts its first choice, so "which one is showing" is a question only the buffer can answer. The stops after this
+     * one are shifted by the length change here, so the Tab that follows still selects the right text - a swap that left
+     * them where they were would make every later placeholder select its neighbour.
+     */
+    /**
+     * The mirrors of the stop the caret is on, filled with [shown] - the text the buffer holds for that stop.
+     *
+     * `TabRange.mirrors` has been computed on every range() call and read by nobody, so a snippet that repeats a
+     * placeholder (\`${1:name} = ${1:name}\`) left the second copy as the default however the first was edited. The
+     * swaps come back HIGHEST OFFSET FIRST so a caller can apply them in order without moving the ones it has not
+     * reached, and each one is applied to this session's own ranges as it is handed out.
+     */
+    fun mirrorSwaps(shown: String): List<ChoiceSwap> {
+        val r = current() ?: return emptyList()
+        val out = ArrayList<ChoiceSwap>()
+        for (m in r.mirrors.sortedByDescending { it.first }) {
+            val len = m.last - m.first + 1
+            if (shown.length == len) continue          // already what the buffer holds
+            onEdit(m.first, len, shown.length)
+            out.add(ChoiceSwap(m.first, m.first + shown.length, shown))
+        }
+        return out
+    }
+
+    fun cycleChoice(shown: String, dir: Int = 1): ChoiceSwap? {
+        val r = current() ?: return null
+        if (r.choices.isEmpty()) return null
+        val n = r.choices.size
+        val at = r.choices.indexOfFirst { it == shown }
+        val next = if (at < 0) r.choices[0] else r.choices[((at + dir) % n + n) % n]
+        if (next == shown) return null
+        onEdit(r.start, shown.length, next.length)
+        return ChoiceSwap(r.start, r.start + next.length, next)
+    }
 
     fun next(): TabRange? {
         val o = order
@@ -688,6 +749,39 @@ object Snippets {
         s("req", "require", "require '\${1:lib}'\$0")
     )
 
+    /**
+     * GROOVY, WHICH IS WHAT A build.gradle FILE IS, and the pack is five lines because that is what repeats in a build
+     * file: a dependency coordinate and a plugin id are written ten times each, and the blocks that hold them are
+     * written once.
+     *
+     * WHAT IS NOT HERE, ON PURPOSE. `plugins { }`, `dependencies { }` and `android { }` are templates, not snippets: a
+     * popup that offers a block the user writes once per file is noise in front of the names they are typing, and the
+     * test below fails if one of them is ever added.
+     */
+    val groovy: List<Snippet> = listOf(
+        s("impl", "implementation dependency", "implementation '\${1:group}:\${2:artifact}:\${3:version}'\$0"),
+        s("testImpl", "test implementation", "testImplementation '\${1:group}:\${2:artifact}:\${3:version}'\$0"),
+        s("androidTestImpl", "android test implementation", "androidTestImplementation '\${1:group}:\${2:artifact}:\${3:version}'\$0"),
+        s("kapt", "kapt dependency", "kapt '\${1:group}:\${2:artifact}:\${3:version}'\$0"),
+        s("id", "plugin id", "id '\${1:com.android.application}'\$0"),
+        // A PROJECT DEPENDENCY IS THE SAME COORDINATE LINE IN A DIFFERENT SHAPE, and a multi-module build repeats it as
+        // often as any other: `implementation project(':core')` is what a reader types when the dependency is a module.
+        s("proj", "project dependency", "implementation project('\${1::core}')"),
+    )
+
+    /**
+     * PHP: the definitions and the loops that are written over and over. `<?php` is first because every .php file starts
+     * with it, and `?->` is the nullsafe call a reader reaches for on a nullable object.
+     */
+    val php: List<Snippet> = listOf(
+        s("php", "php open tag", "<?php", "\$0"),
+        s("fn", "function", "function \${1:name}(\${2:\$arg}) {", "	\$0", "}"),
+        s("pubfn", "public typed function", "public function \${1:name}(\${2}): \${3:string} {", "	\$0", "}"),
+        s("foreach", "foreach", "foreach (\${1:\$items} as \${2:\$key} => \${3:\$value}) {", "	\$0", "}"),
+        s("try", "try/catch", "try {", "	\$0", "} catch (\${1:Exception} \${2:\$e}) {", "	throw \${2:\$e};", "}"),
+        s("nullsafe", "nullsafe call", "\${1:\$object}?->\${2:method}(\${3})\$0"),
+    )
+
     val html: List<Snippet> = listOf(
         s("html5", "HTML5 skeleton", "<!DOCTYPE html>", "<html lang=\"\${1:en}\">", "<head>", "\t<meta charset=\"utf-8\">", "\t<title>\${2:Title}</title>", "</head>", "<body>", "\t\$0", "</body>", "</html>"),
         s("a", "link", "<a href=\"\${1:url}\">\${2:text}</a>\$0"),
@@ -725,35 +819,16 @@ object Snippets {
      * the grammar table again.
      */
     fun canonicalLanguage(lang: String): String {
-        val l = lang.lowercase().trimStart('.').substringAfterLast('.')
-        return when (l) {
-            // the extensions Syntax.kt maps to source.python, not only .py
-            "py", "python", "pyw", "pyi", "pxd", "pyx" -> "python"
-            "kt", "kts", "kotlin" -> "kotlin"
-            // .mts and .cts are TypeScript, and the TypeScript pack is the JavaScript one
-            "js", "jsx", "mjs", "cjs", "javascript", "ts", "tsx", "typescript", "mts", "cts" -> "javascript"
-            // .env is coloured by the shell grammar (Syntax.CONFIG_BY_EXT)
-            "sh", "bash", "zsh", "shell", "env" -> "shell"
-            "sql" -> "sql"
-            "go" -> "go"
-            "rs", "rust" -> "rust"
-            "java" -> "java"
-            // the whole C++ extension set takes the C pack, as it takes source.cpp
-            "c", "h", "cpp", "cc", "cxx", "hpp", "c++", "hh", "hxx", "h++", "ino" -> "c"
-            "dockerfile" -> "dockerfile"
-            "yml", "yaml" -> "yaml"
-            // .ini/.cfg/.conf/.service are coloured by the TOML grammar (Syntax.CONFIG_BY_EXT)
-            "toml", "ini", "cfg", "conf", "service" -> "toml"
-            "json", "jsonc" -> "json"
-            "rb", "ruby" -> "ruby"
-            // markdown has no pack (see the test that names why), but its two extensions must still name ONE language,
-            // so the absence is a decision about "markdown" rather than two ids that quietly have nothing
-            "md", "markdown" -> "markdown"
-            "html", "htm" -> "html"
-            "css" -> "css"
-            "xml", "svg" -> "xml"
-            else -> l
-        }
+        // NO ALIAS TABLE, AND THAT IS THE POINT. Every caller in the product hands this function a name that
+        // languageForScope already returned, and all 22 values LANGUAGE_BY_SCOPE can return are canonical - so the
+        // forty extension aliases this used to carry ("pyw", "kts", "mjs", "cpp", "gradle", "scss", ...) were
+        // unreachable from any path the product takes, and only tests that passed a file name ever arrived here.
+        // They are deleted rather than kept and tested: a table entry nothing reaches is the same problem as a row
+        // nothing runs, and the comment that said jedi and tsserver passed bare ids was what made the dead table look
+        // alive - both of them call languageForFile with a path. What is left is the normalising this function still
+        // owes its callers: lowercase, a leading dot stripped, the last dotted segment, so a scope ("source.lua") and a
+        // name ("notes.lua") answer the same thing.
+        return lang.lowercase().trimStart('.').substringAfterLast('.')
     }
 
     fun forLanguage(lang: String): List<Snippet> = when (canonicalLanguage(lang)) {
@@ -771,11 +846,61 @@ object Snippets {
         "toml" -> toml
         "json" -> json
         "ruby" -> ruby
+        "groovy" -> groovy
+        "php" -> php
         "html" -> html
         "css" -> css
         "xml" -> xml
         else -> emptyList()
     }
 
-    fun languageForFile(name: String): String = canonicalLanguage(name.substringAfterLast('/'))
+    /**
+     * THE PACK FOLLOWS THE SCOPE THE EDITOR COLOURS THE FILE WITH, not a second extension table.
+     *
+     * languageForFile used to hand the extension to [canonicalLanguage], which was a third table of extensions beside
+     * Syntax's two, and the two disagreed where it mattered: a Gemfile, Rakefile, Podfile, Vagrantfile, Brewfile,
+     * Guardfile, Capfile, Fastfile or Appraisals is Ruby by NAME, and `.gitconfig` and `.editorconfig` are TOML by
+     * name - the editor coloured every one of them and the popup in them was empty, because "gemfile" is not an
+     * extension canonicalLanguage has a line for. The scope is the thing the app already computed to colour the file,
+     * so it is the thing that decides the pack.
+     *
+     * An empty answer means "no pack for this scope" and is only ever a decision when a test names it: the coverage
+     * test walks every extension and every recognised name and requires each to reach a pack or be on its no-pack list.
+     */
+    private val LANGUAGE_BY_SCOPE: Map<String, String> = mapOf(
+        "source.python" to "python",
+        "source.kotlin" to "kotlin",
+        "source.java" to "java",
+        "source.js" to "javascript",
+        "source.js.jsx" to "javascript",
+        "source.ts" to "javascript",
+        "source.tsx" to "javascript",
+        "source.c" to "c",
+        "source.cpp" to "c",
+        "source.go" to "go",
+        "source.rust" to "rust",
+        "source.groovy" to "groovy",
+        "source.php" to "php",
+        "source.css" to "css",
+        "source.css.scss" to "css",
+        "source.css.less" to "css",
+        "source.json" to "json",
+        "source.json.comments" to "json",
+        "source.yaml" to "yaml",
+        "source.toml" to "toml",
+        "source.sql" to "sql",
+        "source.dockerfile" to "dockerfile",
+        "source.shell" to "shell",
+        "source.ruby" to "ruby",
+        "source.makefile" to "makefile",
+        "source.ignore" to "ignore",
+        "text.html.basic" to "html",
+        "text.xml" to "xml",
+        "text.html.markdown" to "markdown",
+    )
+
+    /** The pack's language for a scope the editor produced, or "" when the scope has none. */
+    fun languageForScope(scope: String?): String = LANGUAGE_BY_SCOPE[scope] ?: ""
+
+    fun languageForFile(name: String): String = languageForScope(Syntax.scopeFor(name.substringAfterLast('/')))
 }

@@ -33,11 +33,11 @@ MATRIX = os.path.join(HERE, 'qa', 'QA_MATRIX.md')
 CERT = os.path.join(HERE, 'qa', 'CERTIFICATE.md')
 LEDGERS = os.path.join(HERE, 'qa', 'ledgers')
 PROGRESS = os.path.join(ROOT, 'PROGRESS.md')
-STATUS_RE = re.compile(r'^\| ((?:[FR]\d+[ab]?|UX\d+)) \| ([^|]*) \| ([\d.]+) \| ([^|]*) \| ([^|]*) \|$')
+STATUS_RE = re.compile(r'^\| ((?:[FR]\d+[a-z]?|UX\d+)) \| ([^|]*) \| ([\d.]+) \| ([^|]*) \| ([^|]*) \|$')
 # DAYS CAN BE HALF A DAY: F06b is 0.5, the frame judgement carved off F06. The int shape here silently dropped every
 # row whose days were not whole, which took 5.7 points out of the denominator (100.0 -> 94.3) and made every weight in
 # the bar a share of a total the plan does not have.
-EFFORT_RE = re.compile(r'^\| ((?:[FR]\d+[ab]?|UX\d+)) \| ([\d.]+) \| (\d+) \| (\d+) \| ([\d.]+) \| ([\d.]+) \|')
+EFFORT_RE = re.compile(r'^\| ((?:[FR]\d+[a-z]?|UX\d+)) \| ([\d.]+) \| (\d+) \| (\d+) \| ([\d.]+) \| ([\d.]+) \|')
 
 
 def status_rows():
@@ -104,7 +104,7 @@ def certifying_runs():
     text = open(CERT, encoding='utf-8').read() if os.path.exists(CERT) else ''
     out = {}
     for m in re.finditer(r'^## .*?run (\d+)\s*$(.*?)(?=^## |\Z)', text, re.M | re.S):
-        for s in re.findall(r'\*\*([FR]\d+[ab]?) is Verified by this run\.\*\*', m.group(2)):
+        for s in re.findall(r'\*\*([FR]\d+[a-z]?) is Verified by this run\.\*\*', m.group(2)):
             out[s] = m.group(1)
     return out
 
@@ -348,6 +348,12 @@ def self_test():
     case('and the note says the total is not a figure about one build', 'mixes two builds' in note, note)
     case('a total whose counted steps are all on this product carries no note',
          other_product_note(['F03'], {'F03': 'RUN2'}, lambda r: prods.get(r), '0f648853fd77') == '')
+    # THE ID PATTERN, WHICH IS THE POPULATION. F06c is a step in QA_MATRIX; the two readers here accepted only [ab]?
+    # suffixes, so its weight would have left the sum without a word while the file still claimed 100.
+    case('the effort reader sees a step id with a suffix past b',
+         bool(EFFORT_RE.match('| F06c | 1.5 | 2 | 3 | 2.2 | 0.7 | x |')))
+    case('and so does the status reader',
+         bool(STATUS_RE.match('| F06c | six-c | 0.7 | v1 | - |')))
     print('progress self-test: %d case(s) wrong' % bad)
     return 1 if bad else 0
 

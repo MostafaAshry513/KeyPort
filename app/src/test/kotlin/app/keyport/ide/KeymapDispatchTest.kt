@@ -48,9 +48,14 @@ class KeymapDispatchTest {
         "+" -> listOf("KEYCODE_PLUS", "KEYCODE_EQUALS", "KEYCODE_NUMPAD_ADD")
         "-" -> listOf("KEYCODE_MINUS", "KEYCODE_NUMPAD_SUBTRACT")
         "," -> listOf("KEYCODE_COMMA")
+        "." -> listOf("KEYCODE_PERIOD")
         "/" -> listOf("KEYCODE_SLASH")
         "`" -> listOf("KEYCODE_GRAVE")
         "\\" -> listOf("KEYCODE_BACKSLASH")
+        // THE BRACKETS, because a chord can end in one: ctrl+alt+] is the select-enclosing-brackets chord, and this map
+        // had no entry for it, so the row read "no keycode known for ']'" and redded a binding that works.
+        "[" -> listOf("KEYCODE_LEFT_BRACKET")
+        "]" -> listOf("KEYCODE_RIGHT_BRACKET")
         "tab" -> listOf("KEYCODE_TAB")
         "up" -> listOf("KEYCODE_DPAD_UP")
         "down" -> listOf("KEYCODE_DPAD_DOWN")
@@ -242,17 +247,49 @@ class KeymapDispatchTest {
      * argument a branch passes (`openPalette(FILES)` against `openPalette(COMMANDS)`), which is the device row's half.
      */
     @Test fun everyRouterCommandIsSaidByItsBranch() {
-        val said = Regex("keyRan\\(").findAll(src).map { m ->
-            var i = m.range.last + 1
-            var depth = 1
-            while (i < src.length && depth > 0) {
-                if (src[i] == '(') depth++ else if (src[i] == ')') depth--
-                i++
-            }
-            src.substring(m.range.last + 1, i - 1)
-        }.flatMap { arg -> Regex("\"([^\"]+)\"").findAll(arg).map { it.groupValues[1] } }.toSet()
+        val said = witnesses()
         val missing = rows().filter { it[2] == "router" }.map { it[1] }.filter { it !in said }
         assertTrue("router rows whose command id no keyRan() branch says: " + missing.joinToString(", "), missing.isEmpty())
+    }
+
+    /**
+     * THE WITNESSES THE ROUTER WRITES, and only the ones in code.
+     *
+     * A keyRan(...) call is read for the string literals inside it. Comment lines are dropped first, because this
+     * file's own prose carries `keyRan(id, via = "palette")` as an illustration of the shape a future witness might
+     * take - and a scan of the raw text reads that "palette" as a witness, which is the same defect one level up: a
+     * mention in a comment is not a branch. Dropping them changes no router row's population; it changes what the
+     * new test below can see.
+     */
+    private fun witnesses(): Set<String> {
+        val code = src.lines()
+            .filterNot { l -> val t = l.trimStart(); t.startsWith("//") || t.startsWith("*") || t.startsWith("/*") }
+            .joinToString("\n")
+        return Regex("keyRan\\(").findAll(code).map { m ->
+            var i = m.range.last + 1
+            var depth = 1
+            while (i < code.length && depth > 0) {
+                if (code[i] == '(') depth++ else if (code[i] == ')') depth--
+                i++
+            }
+            code.substring(m.range.last + 1, i - 1)
+        }.flatMap { arg -> Regex("\"([^\"]+)\"").findAll(arg).map { it.groupValues[1] } }.toSet()
+    }
+
+    /**
+     * A WITNESS MUST NAME A COMMAND THAT EXISTS.
+     *
+     * terminal.new and terminal.close were covered by `keyRan("term.new")` and `keyRan("term.close")` - strings that
+     * are neither command ids nor palette command names. Every check in this file passed while neither command had a
+     * witness at all: the population test below saw a literal, and the branch test saw an id-shaped string. runCmdId
+     * accepts a cmdId, then a palette command's exact name, and otherwise says "Unknown command" - so a witness has to
+     * be one of those two things, and a name that is neither is coverage that dispatches a toast.
+     */
+    @Test fun everyWitnessNamesACommandThatExists() {
+        val ids = KeymapTest.handledIds()
+        val labels = Regex("Cmd\\(\"([^\"]+)\"").findAll(src).map { it.groupValues[1] }.toSet()
+        val bogus = witnesses().filter { w -> w !in ids && labels.none { it.equals(w, ignoreCase = true) } }
+        assertTrue("keyRan() witnesses that name no command id and no palette command: " + bogus.joinToString(", "), bogus.isEmpty())
     }
 
     @Test fun theKnownDisagreementsAreStillDisagreements() {

@@ -15,10 +15,10 @@ writer and the checker use them.
 import csv, re, sys
 
 DAYS = r'\d+(?:\.\d+)?'
-STATUS_ROW = re.compile(r'^\| ((?:[FR]\d+[ab]?|UX\d+)) \| ([^|]*) \| ([\d.]+) \| ([^|]*) \| ([^|]*) \|$', re.M)
-DETAIL_ROW = re.compile(r'^\| ((?:[FR]\d+[ab]?|UX\d+)) \| (' + DAYS + r') \| (\d+) \| (\d+) \| ([\d.]+) \| ([\d.]+) \| ([^|]*) \|$',
+STATUS_ROW = re.compile(r'^\| ((?:[FR]\d+[a-z]?|UX\d+)) \| ([^|]*) \| ([\d.]+) \| ([^|]*) \| ([^|]*) \|$', re.M)
+DETAIL_ROW = re.compile(r'^\| ((?:[FR]\d+[a-z]?|UX\d+)) \| (' + DAYS + r') \| (\d+) \| (\d+) \| ([\d.]+) \| ([\d.]+) \| ([^|]*) \|$',
                         re.M)
-POINTS = re.compile(r'^### ((?:[FR]\d+[ab]?|UX\d+)) (.*) \([\d.]+ points\)$', re.M)
+POINTS = re.compile(r'^### ((?:[FR]\d+[a-z]?|UX\d+)) (.*) \([\d.]+ points\)$', re.M)
 TOTAL = re.compile(r'^Total weighted effort: [\d.]+ units\.$', re.M)
 
 
@@ -117,6 +117,20 @@ def self_test():
                   ('F01', 0.1), remainder(flat)))
     cases.append(('a table whose rounded shares already sum to 100 reports no remainder',
                   ('F06', 0.0), remainder(rows)))
+    # A STEP ID WHOSE SUFFIX IS PAST b. F06c is declared in QA_MATRIX and was invisible to every reader here, because
+    # the id pattern accepted only [ab]?. The writer said so loudly (a table missing F06c is reported); progress.py,
+    # which sums weights with the same shape of pattern, dropped the row silently while the file still claimed 100.
+    c_rows = rows + [{"id": "F06c", "impl_days": "1.5", "risk": "2", "test": "3", "reason": "c-suffix"}]
+    wc, _totc = weights(c_rows)
+    ctext = ('| F06c | 1.5 | 2 | 3 | %.1f | %s | c-suffix |\n| F06c | six-c | %s | v1 | - |\n'
+             % (effort(c_rows[-1]), wc["F06c"], wc["F06c"]))
+    cstat, cdet = read_tables(ctext)
+    cases.append(('a step id with a suffix past b is read from the detail table', ('F06c',), tuple(cdet)))
+    cases.append(('and from the status table', ('F06c',), tuple(cstat)))
+    cases.append(('a table that lost it is named, not summed away', (True,),
+                  (any('F06c' in p for p in
+                       problems_for(ctext.replace('| F06c | six-c |', '| F06x | six-c |'), c_rows, wc)),)))
+
     bad = 0
     for name, want, got in cases:
         if got == want:

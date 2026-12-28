@@ -208,10 +208,13 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
   # terminal and no file tab, so nothing restores, focus lands TERMINAL again and the gated chord is swallowed.
   # rfile() now bootstraps the tab with the ungated Ctrl+N, taps the editor's own bounds, proves focus from the
   # app's dpad-key line, and returns nonzero with a FAIL row instead of pressing into a leg that cannot work.
-  if ! rfile KpR12Main.kt; then
+  rfile_body KT-PRE KpR12Main.kt
+  res RFILE-FOCUS-KT-PRE "editor focus before the gated Ctrl+Shift+R for KpR12Main.kt (KT-PRE arm)" "$RF_OK" "focus=$RF_SEEN from the app's dpad-key line"
+  if [ "$RF_OK" != 1 ]; then
     res R12-KT-PRE 'SSH and SFTP fixture open, target tab absent at start' 0 "editor focus unproven before Ctrl+Shift+R (focus=${FOCUS_SEEN:-none}); source-tabs=0; the chord cannot route without focus == EDITOR"
     exit 2
   fi
+  rfile_open KpR12Main.kt
   # FOCUS BEFORE THE CHORD. A chord that the focused surface swallowed is not a product red, and the dump cannot show
   # focus (editorFocus/terminalFocus are keybinding when-contexts, MainActivity.kt:494): the app logs every dpad key with
   # focus=$focus (MainActivity.kt:1812), so one dpad read answers it. That read moves the caret one line, so the caret is

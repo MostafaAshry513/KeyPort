@@ -3,7 +3,9 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # KeyPort code-folding QA rows SPLIT rows SP1-SP5 (adb on an emulator). Usage: run_f01_f22.sh app-debug.apk outdir
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
+. "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
 . "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
@@ -36,6 +38,7 @@ shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 # defines row_evidence_missing, so the gate in its writers below would be a command not found rather than a
 # refusal. row_evidence.inc.sh defines no writer and no flatten, so nothing it brings can shadow this file.
 . "$(dirname "$0")/lib/row_evidence.inc.sh"   # row_evidence_missing(): the names in a cell this run did not write
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res()/resm(): the row writers, one copy instead of a private copy per script
 declare -F row_evidence_missing >/dev/null || { echo "FATAL: row_evidence_missing is not defined, so a lib was not sourced" >&2; exit 3; }
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
@@ -51,21 +54,6 @@ sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 # run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate
 # lib/row_cells.inc.sh's res and resm already carry. A lost emulator leaves the row's own verdict instead of a FAIL
 # for an app that never died (run 49091197253), and a row written after `am force-stop` records its death (PERSIST-KILL-KIND).
-res() { # id feature ok evidence
-  local r=PASS; [ "$3" = 1 ] || r=FAIL
-  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then
-  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  fi
-  # A ROW MAY NOT STAND ON A FILE THIS RUN NEVER WROTE. row_cells' res applies that rule, but this writer is a
-  # local copy and never called it; the row keeps its reason and gains the names it could not stand on, so the
-  # cell says which file and why the verdict changed. Read at the write, so a rewritten argument is what is read.
-  local why="$4"
-  if ! row_evidence_missing "$4"; then
-    why="$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; not a product finding, so this row is NO-SIGNAL]"
-  fi
-  echo "| $1 | $2 | $r | $why |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
-}
 # resn: a row whose subject was not in this run. MANUAL unless the app died or crashed, evidence prefixed NO-SIGNAL, so
 # it is never a PASS and never a verdict on the feature. This script's helper set stops at res/resm and nothing it
 # sources defines resn, so it carries the three-argument copy the tree's default arity is checked against.
@@ -80,17 +68,6 @@ resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL;
     why="$3 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; not a product finding, so this row is NO-SIGNAL]"
   fi
   echo "| $1 | $2 | $r | NO-SIGNAL: $why |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
-resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
-  local r=MANUAL; if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  # A ROW MAY NOT STAND ON A FILE THIS RUN NEVER WROTE. row_cells' res applies that rule, but this writer is a
-  # local copy and never called it; the row keeps its reason and gains the names it could not stand on, so the
-  # cell says which file and why the verdict changed. Read at the write, so a rewritten argument is what is read.
-  local why="$4"
-  if ! row_evidence_missing "$4"; then
-    why="$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; not a product finding, so this row is NO-SIGNAL]"
-  fi
-  echo "| $1 | $2 | $r | $why |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
-}
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
   dump "$1" >/dev/null 2>&1
@@ -107,9 +84,9 @@ PYX
 # v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; dismiss_anr anr0; adb shell input keyevent 3; sleep 2
 
 # helpers
 goto()    { ctrl g; txt "$1"; key enter; sleep 1; }
@@ -126,7 +103,7 @@ adb shell mkdir -p /sdcard/Documents/kpproj; python3 -c "print('\u0645\u0631\u06
 adb push /tmp/sp.py /sdcard/Documents/kpproj/sp.py >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sp.py >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear; fresh
-cshift o; sleep 4; tapt a '^Documents$'; tapt b '^kpproj$'; tapt c 'USE THIS FOLDER|Use this folder'; tapt d '^ALLOW$|^Allow$'; sleep 5
+dismiss_anr anrw 4; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
 tree_pick sp.py 8; sleep 3; want_close
 land() { adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; }
 port() { adb shell settings put system user_rotation 0; sleep 3; }
@@ -190,9 +167,13 @@ else
   resn UX1-MENU "every menu group in landscape/portrait fits above the nav bar" "no menu-box line in this window - the build does not carry the dropdown bounds line, so this row cannot judge the dropdown position (bar half is UX1-MENU-BAR)"
 fi
 # UX-SETTINGS: theme chip applies live and the editor stays visible
-land; palcmd "Settings: Open Settings"; sleep 2; shot ux1-settings-before; tapt qt 'quietlight'; sleep 2; shot ux1-settings-quietlight
-tapt dk 'darcula'; sleep 2; shot ux1-settings-darcula; adb shell input keyevent 111; sleep 0.6; port
-resm UX1-SETTINGS "landscape: tapping quietlight re-colors the editor behind the panel at once (ux1-settings-*.png)" 1 "see ux1-settings-*.png"
+# THE TAPS ARE READ, NOT ASSUMED. This row asks a person to look at three screenshots and say the editor recoloured; if a
+# tap landed on nothing, the person sees an unchanged editor and has no way to tell "the product ignored the chip" from
+# "the press never happened". tapt_effect dumps before and after each tap and compares, so the machine reading is in the
+# evidence: 0 the screen changed, 1 it did not, 2 it could not be read.
+land; palcmd "Settings: Open Settings"; sleep 2; shot ux1-settings-before; tapt_effect qt 'quietlight'; QTR=$?; sleep 2; shot ux1-settings-quietlight
+tapt_effect dk 'darcula'; DKR=$?; sleep 2; shot ux1-settings-darcula; adb shell input keyevent 111; sleep 0.6; port
+resm UX1-SETTINGS "landscape: tapping quietlight re-colors the editor behind the panel at once (ux1-settings-*.png)" 1 "see ux1-settings-*.png; screen changed by the quietlight tap: rc $QTR, by the darcula tap: rc $DKR (0 changed, 1 did not, 2 unreadable)"
 # ---------- UX1-WELCOME-TREE ----------
 # THE CHORD THE WELCOME PAGE ADVERTISES, ON THE SCREEN IT ADVERTISES IT FROM. MainActivity.kt:3941 states the rule -
 # "Ctrl+B File tree" is printed on the Welcome page itself, so the chord has to work while that page is up - and
@@ -236,13 +217,17 @@ if [ "$WT_RAN_CONTROL" = 1 ]; then
 fi
 
 # UX-WELCOME: Welcome on every start with nothing to restore unless "Don't show this again" (startDoc), and closing it leaves no Welcome tab that respawns.
-fresh clear; sleep 3; shot ux1-welcome-first; texts uw0 >/dev/null; W0=$(grep -c 'text="Welcome"' "$OUT/uw0.xml")
+fresh clear; sleep 3; shot ux1-welcome-first; texts uw0 >/dev/null
 ctrl w; sleep 1.5; shot ux1-welcome-closed; texts uw1 >/dev/null
-T1=$(grep -ci 'text="welcome"' "$OUT/uw1.xml"); U1=$(grep -ci 'untitled' "$OUT/uw1.xml")
-sleep 4; texts uw2 >/dev/null
-T2=$(grep -ci 'text="welcome"' "$OUT/uw2.xml"); U2=$(grep -ci 'untitled' "$OUT/uw2.xml"); shot ux1-welcome-closed-4s
+sleep 4; texts uw2 >/dev/null; shot ux1-welcome-closed-4s
 adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; shot ux1-welcome-second-launch
-texts uw3 >/dev/null; T3=$(grep -ci 'text="welcome"' "$OUT/uw3.xml")
+texts uw3 >/dev/null
+# THE SIX COUNTS COME FROM welcome_counts(), WHICH KEEPS EACH grep's EXIT STATUS. They were six bare `grep -c` reads and
+# every comparison below defaulted a missing value to 0 (`${W0:-0}`, `${T1:-1}`), so a dump that was never read arrived
+# as a screen with no Welcome tab and the row reported a verdict about the app from a file it had not opened. A read that
+# fails now abstains the whole row and names the read - see tools/qa/lib/welcome_tree.inc.sh.
+welcome_counts "$OUT/uw0.xml" "$OUT/uw1.xml" "$OUT/uw2.xml" "$OUT/uw3.xml"
+W0=$WC_W0; T1=$WC_T1; U1=$WC_U1; T2=$WC_T2; U2=$WC_U2; T3=$WC_T3
 # THE RESTART EXPECTATION WAS THE OPPOSITE OF THE PRODUCT'S RULE. startDoc() (MainActivity.kt:4483-4486) opens the
 # Welcome tab on every start with nothing to restore unless "Don't show this again" turned showWelcome off, and this row
 # never tapped that link - so run 48368408618's "1" after the restart was the documented behaviour reported as a failure.
@@ -254,35 +239,36 @@ texts uw3 >/dev/null; T3=$(grep -ci 'text="welcome"' "$OUT/uw3.xml")
 # and T3 from uw3.xml. So a written uw1 certified three dumps that may never have been taken, and the absence half would
 # pass on their silence. That is the GAP-WELCOME-CLOSE shape: not a read that tolerates failing, but two reads of different
 # objects treated as one. All four are tested here, and a missing one is NO-SIGNAL naming it.
-UWMISS=""
-for _u in uw0 uw1 uw2 uw3; do [ -s "$OUT/$_u.xml" ] || UWMISS="${UWMISS}${UWMISS:+, }$_u.xml"; done
-if [ -n "$UWMISS" ]; then
-  resn UX1-WELCOME "first launch shows a Welcome tab; closing it (Ctrl+W) creates no Welcome tab that respawns, right after and 4 s later; the second launch shows it again" "not measured: ${UWMISS} was not written by this run, so the counts this row asserts (W0 $W0, T1 $T1, T2 $T2, T3 $T3) would be the silence of a dump that was never taken rather than the app's behaviour; the screenshots are named in the cell"
+if [ "$WC_STATE" != verdict ]; then
+  resn UX1-WELCOME "first launch shows a Welcome tab; closing it (Ctrl+W) creates no Welcome tab that respawns, right after and 4 s later; the second launch shows it again" "$WC_WHY; the screenshots are named in the cell"
 else
-res UX1-WELCOME "first launch shows a Welcome tab ($W0 node, expect >=1); closing it (Ctrl+W) creates no Welcome tab that respawns: none right after ($T1, expect 0) and none 4 s later ($T2, expect 0); a restart with 'Don't show this again' still untapped shows Welcome again (MainActivity.kt:4483-4486; $T3 node, expect >=1). Untitled tabs after the close are recorded, not asserted: none on this build ($U1, $U2)" $([ "${W0:-0}" -ge 1 ] && [ "${T1:-1}" = 0 ] && [ "${T2:-1}" = 0 ] && [ "${T3:-0}" -ge 1 ] && [ -s "$OUT/uw1.xml" ] && [ -s "$OUT/uw2.xml" ] && echo 1 || echo 0) "uiautomator dumps uw0..uw3.xml; ux1-welcome-*.png"
+res UX1-WELCOME "first launch shows a Welcome tab ($W0 node, expect >=1); closing it (Ctrl+W) creates no Welcome tab that respawns: none right after ($T1, expect 0) and none 4 s later ($T2, expect 0); a restart with 'Don't show this again' still untapped shows Welcome again (MainActivity.kt:4483-4486; $T3 node, expect >=1). Untitled tabs after the close are recorded, not asserted: none on this build ($U1, $U2)" $([ "$W0" -ge 1 ] && [ "$T1" = 0 ] && [ "$T2" = 0 ] && [ "$T3" -ge 1 ] && echo 1 || echo 0) "uiautomator dumps uw0..uw3.xml; ux1-welcome-*.png"
 fi
 # UX1-WELCOME-UNTITLED: the product branch opens an untitled tab when the Welcome tab closes, so a user is never left in
 # a tab-less editor (the rule for kp-f20-fix). wire2 and the builds before it leave an empty editor, so there this row is
 # NO-SIGNAL rather than a red for a contract the branch does not carry: the behaviour is judged where it exists, and the
 # row says which build it saw. It reads the dumps UX1-WELCOME already took - uw1 right after Ctrl+W, uw2 4 s later - so
 # it costs no extra run time. Run 48368408618 on wire2 read 0 untitled nodes in both, which is this row's NO-SIGNAL case.
-if [ "${U1:-0}" -ge 1 ] || [ "${U2:-0}" -ge 1 ]; then
-  res UX1-WELCOME-UNTITLED "closing the Welcome tab leaves an untitled tab that stays (product branch: a user is never left in a tab-less editor)" $([ "${U1:-0}" -ge 1 ] && [ "${U2:-0}" -ge 1 ] && [ -s "$OUT/uw1.xml" ] && [ -s "$OUT/uw2.xml" ] && echo 1 || echo 0) "untitled nodes right after Ctrl+W: $U1 (expect 1+), 4 s later: $U2 (expect 1+, so it is a tab and not a transient)"
+if [ "$WC_STATE" != verdict ]; then
+  # A COUNT THIS ROW DID NOT READ CANNOT SAY THE BUILD LEAVES AN EMPTY EDITOR: abstain with the same reason.
+  resn UX1-WELCOME-UNTITLED "closing the Welcome tab leaves an untitled tab that stays (product branch: a user is never left in a tab-less editor)" "$WC_WHY"
+elif [ "$U1" -ge 1 ] || [ "$U2" -ge 1 ]; then
+  res UX1-WELCOME-UNTITLED "closing the Welcome tab leaves an untitled tab that stays (product branch: a user is never left in a tab-less editor)" $([ "$U1" -ge 1 ] && [ "$U2" -ge 1 ] && echo 1 || echo 0) "untitled nodes right after Ctrl+W: $U1 (expect 1+), 4 s later: $U2 (expect 1+, so it is a tab and not a transient)"
 else
   resn UX1-WELCOME-UNTITLED "closing the Welcome tab leaves an untitled tab that stays (product branch: a user is never left in a tab-less editor)" "this build leaves an empty editor when the Welcome tab closes (untitled nodes: $U1 right after, $U2 4 s later), so the untitled-tab contract is not carried here; it is judged on the product branch"
 fi
 # Welcome in landscape: never-show link visible without scrolling; tap it, restart: no Welcome
-fresh clear; land; sleep 4; shot ux1-welcome-land; tapt nv "(?i)show this again|never show|don.t show"; sleep 1.5; shot ux1-welcome-neverTapped
+fresh clear; land; sleep 4; shot ux1-welcome-land; tapt_effect nv "(?i)show this again|never show|don.t show"; NVR=$?; sleep 1.5; shot ux1-welcome-neverTapped
 adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; shot ux1-welcome-after-never
-resm UX1-WELCOME2 "landscape Welcome shows the never-show link unscrolled; tapping it then restart shows no Welcome (ux1-welcome-land/neverTapped/after-never.png)" 1 "see frames"
+resm UX1-WELCOME2 "landscape Welcome shows the never-show link unscrolled; tapping it then restart shows no Welcome (ux1-welcome-land/neverTapped/after-never.png)" 1 "see frames; screen changed by the never-show tap: rc $NVR (0 changed, 1 did not, 2 unreadable)"
 # UX-BINARY: opening a binary file asks first (fresh clear wiped the project: reopen it)
-cshift o; sleep 4; tapt a '^Documents$'; tapt b '^kpproj$'; tapt c 'USE THIS FOLDER|Use this folder'; tapt d '^ALLOW$|^Allow$'; sleep 5; adb shell input keyevent 4; sleep 1
+dismiss_anr anrw 4; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
 ctrl p; sleep 1; txt "zzsmall.bin"; sleep 1; key enter; sleep 3; shot ux1-binary-small
-tapt ba '(?i)^cancel$'; sleep 1; shot ux1-binary-cancelled; ctrl p; sleep 1; txt "zzbig.bin"; sleep 1; key enter; sleep 4; shot ux1-binary-big
-tapt bb '(?i)^open anyway$'; sleep 6; shot ux1-binary-viewer
+tapt_effect ba '(?i)^cancel$'; BAR=$?; sleep 1; shot ux1-binary-cancelled; ctrl p; sleep 1; txt "zzbig.bin"; sleep 1; key enter; sleep 4; shot ux1-binary-big
+tapt_effect bb '(?i)^open anyway$'; BBR=$?; sleep 6; shot ux1-binary-viewer
 adb shell input tap 1017 116; sleep 2; shot ux1-binary-closed
-resm UX1-BINARY "small and big binary files ask first; viewer has an on-screen close that works (ux1-binary-*.png)" 1 "see ux1-binary-*.png"
+resm UX1-BINARY "small and big binary files ask first; viewer has an on-screen close that works (ux1-binary-*.png)" 1 "see ux1-binary-*.png; screen changed by the cancel tap: rc $BAR, by the open-anyway tap: rc $BBR (0 changed, 1 did not, 2 unreadable)"
 # UX-LINK: link screen exit + disabled remote radio, landscape
-land; adb shell am start -n $PKG/.LinkTerminalActivity >/dev/null 2>&1; sleep 3; shot ux1-link-land; tapt lk 'Remote server'; sleep 1; shot ux1-link-remote-tap; tapt lc '(?i)^close$'; sleep 2; shot ux1-link-closed; port
-resm UX1-LINK "link screen: Close button exits, Remote server radio does not select (ux1-link-*.png)" 1 "see ux1-link-*.png"
+land; adb shell am start -n $PKG/.LinkTerminalActivity >/dev/null 2>&1; sleep 3; shot ux1-link-land; tapt_effect lk 'Remote server'; LKR=$?; sleep 1; shot ux1-link-remote-tap; tapt_effect lc '(?i)^close$'; LCR=$?; sleep 2; shot ux1-link-closed; port
+resm UX1-LINK "link screen: Close button exits, Remote server radio does not select (ux1-link-*.png)" 1 "see ux1-link-*.png; screen changed by the Remote server tap: rc $LKR, by the Close tap: rc $LCR (0 changed, 1 did not, 2 unreadable)"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"

@@ -321,6 +321,26 @@
         "fontStyle": "",
         "foreground": "#268BD2"
       }
+    },
+    {
+      "name": "Markdown Headings",
+      "scope": "heading.1.markdown, heading.2.markdown, heading.3.markdown, heading.4.markdown, heading.5.markdown, heading.6.markdown, entity.name.section.markdown",
+      "settings": {"fontStyle": "bold", "foreground": "#268BD2"}
+    },
+    {
+      "name": "Markdown Fenced Code",
+      "scope": "markup.fenced_code.block.markdown, fenced_code.block.language",
+      "settings": {"foreground": "#586E75"}
+    },
+    {
+      "name": "Markdown Raw Block",
+      "scope": "markup.raw.block.markdown",
+      "settings": {"foreground": "#2AA198"}
+    },
+    {
+      "name": "Markdown Links",
+      "scope": "markup.underline.link.markdown, markup.underline.link.image.markdown",
+      "settings": {"foreground": "#268BD2"}
     }
   ],
   "colors": {

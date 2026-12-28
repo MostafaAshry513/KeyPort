@@ -86,7 +86,7 @@ class DeleteLineMultiTest {
 
     @Test fun theCommandRoutesThroughTheMultiCaretPath() {
         val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
-        assertTrue(Regex("Cmd\\(\"Edit: Delete Line\", \"Ctrl\\+Shift\\+K\"\\) \\{ deleteLine\\(\\) }").containsMatchIn(act))
+        assertTrue(Regex("Cmd\\(\"Edit: Delete Line\", id = \"edit.deleteLine\", \"Ctrl\\+Shift\\+K\"\\) \\{ deleteLine\\(\\) }").containsMatchIn(act))
         assertTrue(act.contains("\"edit.deleteLine\" to { deleteLine() }"))
         assertTrue("a KpEditor takes the multi-caret path", Regex("private fun deleteLine\\(\\) \\{[\\s\\S]{0,300}?if \\(ed is KpEditor\\) \\{ ed\\.deleteLinesAll\\(\\); return }").containsMatchIn(act))
     }

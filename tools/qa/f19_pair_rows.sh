@@ -3,6 +3,7 @@
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 # THE COLD START IS THE LIBRARY'S NOW (kp-193). This file's copy was the canonical shape - one-second clear pause,
@@ -105,7 +106,7 @@ resn() { # id feature evidence : PRECONDITION. The row ran and could not reach t
 }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
@@ -147,7 +148,7 @@ dismiss_welcome() { # $1 = dump name; prints nothing on stdout (the exit code is
   texts "$1" >/dev/null
   while grep -q "Don.t show this again" "$OUT/$1.xml"; do
     [ $n -ge 3 ] && { echo "  $OVERLAY_UP (dump $1)" >&2; return 1; }
-    tapt "${1}_w$n" "Don.t show this again" || { echo "  overlay tap failed (dump $1)" >&2; return 1; }
+    tapt_effect "${1}_w$n" "Don.t show this again" || { echo "  overlay tap failed (dump $1)" >&2; return 1; }
     sleep 2; n=$((n+1)); texts "$1" >/dev/null
   done
   return 0
@@ -173,7 +174,7 @@ saf_open() { # name  (file must already be in /sdcard/Download); v4.6: kills a s
   SAF_WHY=
   if ! picker_scroll_to "$1"; then
     SAF_WHY="$PICKER_WHY"
-    tapt "saf_$1_b" 'Show roots|Open drawer|Navigate up'; tapt "saf_$1_c" '^Download$'; sleep 2
+    picker_open_drawer "saf_$1"; picker_pick_root "saf_$1" '^Download$'; sleep 2
     if picker_scroll_to "$1"; then SAF_WHY=; else SAF_WHY="$SAF_WHY; after switching to Downloads: $PICKER_WHY"; fi
   fi
   [ -n "$SAF_WHY" ] && echo "  SAF-PICKER NO-SIGNAL: $SAF_WHY" >&2

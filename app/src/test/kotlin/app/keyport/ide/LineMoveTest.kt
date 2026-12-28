@@ -60,8 +60,8 @@ class LineMoveTest {
     /** The wiring: several carets take the ordering path, one caret keeps the block swap it always had. */
     @Test fun theCommandRoutesOnCaretCountAndTheEditorUsesThePlan() {
         val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
-        assertTrue(Regex("Cmd\\(\"Edit: Move Line Up\", \"Alt\\+Up\"\\) \\{ moveLine\\(false\\) }").containsMatchIn(act))
-        assertTrue(Regex("Cmd\\(\"Edit: Move Line Down\", \"Alt\\+Down\"\\) \\{ moveLine\\(true\\) }").containsMatchIn(act))
+        assertTrue(Regex("Cmd\\(\"Edit: Move Line Up\", id = \"edit.moveLineUp\", \"Alt\\+Up\"\\) \\{ moveLine\\(false\\) }").containsMatchIn(act))
+        assertTrue(Regex("Cmd\\(\"Edit: Move Line Down\", id = \"edit.moveLineDown\", \"Alt\\+Down\"\\) \\{ moveLine\\(true\\) }").containsMatchIn(act))
         assertTrue(
             "several carets go through moveLinesAll",
             Regex("private fun moveLine\\(down: Boolean\\) \\{[\\s\\S]{0,300}?if \\(kp != null && kp\\.extras\\.isNotEmpty\\(\\)\\) \\{ kp\\.moveLinesAll\\(down\\); return }").containsMatchIn(act),

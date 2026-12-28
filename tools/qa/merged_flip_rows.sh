@@ -2,6 +2,8 @@
 # KeyPort completion-popup contrast frames: one popup frame per theme (selected + unselected rows) for QA
 # to judge the selected-row contrast (kp-popup-contrast). Usage: popup_themes.sh app-debug.apk outdir
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/skipaf.inc.sh"   # skipaf(): the app's all-files prompt, dismissed and read back
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
@@ -26,7 +28,7 @@ key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
 line()  { txt "$1"; key enter; }                                  # type and submit
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl+Shift+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
 # v5: on phone widths a file opened from the tree closes the floating tree by itself, so Ctrl+B is a plain
@@ -62,7 +64,7 @@ resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL;
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $why"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump_to "$1" || return 1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
@@ -75,11 +77,10 @@ PYX
 }
 # v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
-skipaf() { texts af | grep -q 'Allow all files access?' && { tapt afn '^[Nn][Oo][Tt] [Nn][Oo][Ww]$'; sleep 2; }; return 0; }  # dismiss the app's all-files prompt once, never tap its Allow
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; dismiss_anr anr0; adb shell input keyevent 3; sleep 2
 
 # helpers
 goto()    { ctrl g; txt "$1"; key enter; sleep 1; }
@@ -96,7 +97,7 @@ adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/sp.py /sdcard/Documen
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sp.py >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear; fresh
 for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
+  dismiss_anr anrw 4; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"; skipaf
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
 # merged_flip_rows: the FLIP-ONLY sign-off set (QA 2026-12-03; trimmed to the unique rows 2026-12-04).
@@ -229,6 +230,16 @@ mfp_popup() { # showing | closed | unknown, decided by the LAST popup event the 
     *)                                echo unknown ;;
   esac
 }
+
+# THE APP'S OWN STATEMENT AT THE KEYSTROKE, INSTEAD OF AN INFERENCE FROM EVENT HISTORY. mfp_popup() decides "showing" from
+# the last popup event the app wrote, which is a reading of history and not of the moment: a popup-pos followed by a hide
+# 100 ms later reads as showing, and a popup that was never up reads the same as one dismissed before the key. On
+# 2026-12-28 this script red'd on 7a4cea6d and 948d3cd9 and was green on 52c3566e, and without the state at the keystroke
+# neither a red nor a green says whether there was a popup to commit at all. KpCompletionWindow.kt:122 writes one line per
+# key the window sees, with showing= and inProgress= for that key, so the state is quoted rather than deduced - and its
+# absence is the one fact that decides NO-SIGNAL, because a window that was never up writes no line.
+mfp_ck() { grep -o 'commit-key .*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1; }
+mfp_ck_field() { printf '%s' "$1" | grep -o "$2=[a-z0-9-]*" | head -1 | cut -d= -f2; }
 # READ BEFORE THE CHORD, ASKED AFTER IT. The IME and any popup already up are facts about the moment the keys are sent, so
 # they are read first; the dispatch lines only exist once the keys have gone, so the gate runs after. mfp_why() turns the
 # pair into the one sentence the cell carries, and it never decides anything on its own: a row that failed its trigger
@@ -255,12 +266,21 @@ mfp_pre()  { MFP_IME=$(mfp_ime); MFP_POP=$(mfp_popup); }
 mfp_post() { # $@ = the key codes the chord sent
   MFP_GATE_OK=1; focus_gate "$(cat "$OUT/logcat-full.txt" 2>/dev/null)" "$@" || MFP_GATE_OK=0
   MFP_LINES=$(printf '%s' "$FOCUS_GATE_LINES" | tr '\n' '|')
+  MFP_CK=$(mfp_ck)
+}
+# THE COMMIT-KEY SENTENCE, in every cell that quotes the state, so a reader sees the app's own words rather than a summary.
+mfp_ck_sentence() {
+  if [ -n "${MFP_CK:-}" ]; then
+    printf "; the app's own commit-key line at that keystroke: '%s' (showing=%s inProgress=%s)" "$MFP_CK" "$(mfp_ck_field "$MFP_CK" showing)" "$(mfp_ck_field "$MFP_CK" inProgress)"
+  else
+    printf "; NO commit-key line was written for this keystroke, so the popup state at the key is not recorded on this build"
+  fi
 }
 mfp_why() {
   if [ "${MFP_GATE_OK:-1}" = 1 ]; then
-    printf 'the IME was %s and a popup was %s when the chord was sent, and each of its keys reached a focused editor (%s)' "${MFP_IME:-unread}" "${MFP_POP:-unread}" "${MFP_LINES:-no dispatch line read}"
+    printf 'the IME was %s and a popup was %s when the chord was sent, and each of its keys reached a focused editor (%s)%s' "${MFP_IME:-unread}" "${MFP_POP:-unread}" "${MFP_LINES:-no dispatch line read}" "$(mfp_ck_sentence)"
   else
-    printf 'the IME was %s and a popup was %s when the chord was sent, and %s (dispatch lines: %s)' "${MFP_IME:-unread}" "${MFP_POP:-unread}" "${FOCUS_GATE_CAUSE:-the focus gate failed}" "${MFP_LINES:-none}"
+    printf 'the IME was %s and a popup was %s when the chord was sent, and %s (dispatch lines: %s)%s' "${MFP_IME:-unread}" "${MFP_POP:-unread}" "${FOCUS_GATE_CAUSE:-the focus gate failed}" "${MFP_LINES:-none}" "$(mfp_ck_sentence)"
   fi
 }
 
@@ -286,17 +306,29 @@ MFWHY="$TAPWHY$TPWHY$MFWHY"
 # ACCEPT-ESC-FLIP: the Esc accept-guard through the FLIPPED popup (EOF, with the IME and any open popup READ before
 # the chord and quoted in the cell, not assumed): Esc closes the popup,
 # the A. line is untouched, caret unchanged (Col 3); Enter after is a plain newline.
+# THE STATE AT THE KEYSTROKE DECIDES WHETHER THIS ROW HAS A SUBJECT. Both flip rows need a popup that was UP when Esc or
+# Tab arrived; the app's own line says whether it was. Absent means no window saw the key at all, and showing=false means
+# there was nothing to commit - either way the row measured a screen without the thing it names, which is NO-SIGNAL.
+ck_gate() { # $1 = the row's own description of what it needs
+  CK1=""
+  if [ -z "${MFP_CK:-}" ]; then
+    CK1="the app wrote no commit-key line for this keystroke, so the popup state at the key is not recorded and this row cannot tell a commit from a key that landed on nothing - $1. $(mfp_why); "
+  elif [ "$(mfp_ck_field "$MFP_CK" showing)" != true ]; then
+    CK1="the app's own commit-key line says the popup was not showing when the key arrived, so there was nothing for this row's guard to reject - $1. $(mfp_why); "
+  fi
+}
 mfp_doc; DOC1=""; [ "$MFP_DOC_OK" = 1 ] || DOC1="$MFP_DOC_WHY; "
 if [ -z "$DOC1" ]; then
 mfp_pre
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot escflip-before; LB=$(stlnr efb)
 mfp_post 29 56
+ck_gate "ACCEPT-ESC-FLIP needs the flipped popup to be up when Esc arrives"
 TRIG1=""; trig escflip-before 'A\.' || TRIG1="the trigger never reached the buffer: the editor's own node text does not end with 'A.' after Shift+A and the period, and a screen with no editor node on it is not an empty buffer (escflip-before.xml) - $(mfp_why), so this row would have judged a key against a document that never received one; "
 adb shell input keyevent 111; sleep 1; shot escflip-mid; SM=$(status efm)
 adb shell input keyevent 66; sleep 1.2; shot escflip-after; LA=$(status efa)
 fi
-if [ -n "$MFWHY" ] || [ -n "$TRIG1" ] || [ -n "$DOC1" ]; then
-  precondition_row "ACCEPT-ESC-FLIP" "ACCEPT-ESC-FLIP: the popup behaviour this row names" "$MFWHY$DOC1$TRIG1"
+if [ -n "$MFWHY" ] || [ -n "$TRIG1" ] || [ -n "$DOC1" ] || [ -n "$CK1" ]; then
+  precondition_row "ACCEPT-ESC-FLIP" "ACCEPT-ESC-FLIP: the popup behaviour this row names" "$MFWHY$DOC1$TRIG1$CK1"
 else
 res ACCEPT-ESC-FLIP "EOF, A. -> FLIPPED popup (escflip-before.png) -> Esc: popup closed, A. line untouched, caret unchanged (status '$SM', expect Ln $LB, Col 3) -> Enter: plain newline (status '$LA', expect Ln $((LB+1)), Col 1)" $(echo "$SM" | grep -q "Ln $LB, Col 3" && echo "$LA" | grep -q "Ln $((LB+1)), Col 1" && echo 1 || echo 0) "see escflip-before.png escflip-mid.png escflip-after.png; the chord's own state: $(mfp_why)"
 fi
@@ -308,11 +340,12 @@ if [ -z "$DOC2" ]; then
 mfp_pre
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; key z; key z; sleep 3; shot tabflip-before; LB=$(stlnr tfb)
 mfp_post 29 56 54
+ck_gate "ACCEPT-TAB-FLIP needs a popup that was up when Tab arrives, or its guard rejects nothing"
 TRIG2=""; trig tabflip-before 'A\.zz' || TRIG2="the trigger never reached the buffer: the editor's own node text does not end with 'A.zz' after the keystrokes (tabflip-before.xml) - $(mfp_why), so the Tab this row sends would land on a document with no prefix to reject; "
 adb shell input keyevent 61; sleep 1.2; shot tabflip-after; LA=$(status tfa)
 fi
-if [ -n "$MFWHY" ] || [ -n "$TRIG2" ] || [ -n "$DOC2" ]; then
-  precondition_row "ACCEPT-TAB-FLIP" "ACCEPT-TAB-FLIP: the popup behaviour this row names" "$MFWHY$DOC2$TRIG2"
+if [ -n "$MFWHY" ] || [ -n "$TRIG2" ] || [ -n "$DOC2" ] || [ -n "$CK1" ]; then
+  precondition_row "ACCEPT-TAB-FLIP" "ACCEPT-TAB-FLIP: the popup behaviour this row names" "$MFWHY$DOC2$TRIG2$CK1"
 else
 res ACCEPT-TAB-FLIP "EOF, A.zz -> popup empty/stale (tabflip-before.png) -> Tab: inserts indent, commits nothing (status '$LA', expect Ln $LB, Col 6-12), the A.zz line keeps its zz" $(echo "$LA" | grep -qE "Ln $LB, Col ([6-9]|1[0-2])" && echo 1 || echo 0) "see tabflip-before.png tabflip-after.png; the chord's own state: $(mfp_why)"
 fi
@@ -684,6 +717,28 @@ pressre() { # pressre <dump-name> <caret-before> -> how many RE-SENDS it took fo
     [ "$tries" -ge 4 ] && { echo "$((tries-1))"; return; }
   done
 }
+
+rtverdict() { # rtverdict <empty-reads> <t1> <t2> <passflag> -> abstain-read | abstain-trigger | pass | fail
+  # THE ORDER IS THE DECISION. A read that did not happen comes first, because without it there is no delta to judge at
+  # all; then the trigger, because both phases ask whether the popup came BACK after an "A." was typed, and a press that
+  # never reached the buffer was never a question the product could answer (run 51932400213: phase 2 read +0 +0 with a
+  # tail of "...=os." - the period landed, the A did not). Only then is the product's own answer taken.
+  [ -n "$1" ] && { echo abstain-read; return; }
+  { [ "$2" = no ] || [ "$3" = no ]; } && { echo abstain-trigger; return; }
+  [ "$4" = 1 ] && echo pass || echo fail
+}
+
+trigland() { # trigland <dump-name> -> yes | yes-text | no   (did the "A." trigger reach the buffer at all?)
+  local d=$1
+  trig "$d" 'A[.]' && { echo yes; return; }
+  # A TRIGGER THAT NEVER LANDED IS NOT A POPUP THAT DID NOT OPEN. adot() is two adb calls - a Shift+A key combination,
+  # then the period - and the rotation before this press rebuilds the editor's input connection, which is exactly where a
+  # shift can be dropped while the period still lands (the shape a tail of "...=os." leaves: the dot is there, the A is
+  # not). One retry through a different channel, and the answer is read from the buffer, never assumed.
+  adb shell input text 'A.'; sleep 3; shot "${d}b"
+  trig "${d}b" 'A[.]' && { echo yes-text; return; }
+  echo no
+}
 port; sleep 2
 ctrl s; sleep 3                                          # flush what the earlier rows left unsaved
 dev_count FA0 '^A\.$' "$SP" || FA0=""; dev_count FM0 '^A\.mro\(\)$' "$SP" || FM0=""; dev_count AA0 'A\.A\.' "$SP" || AA0=""
@@ -692,6 +747,7 @@ land; sleep 3; shot rot-rt-land
 IME1=$(imewait 10)                                       # the soft IME has to be back before a press can land
 adb shell input keyevent 66; sleep 1.2                   # popup gone: a plain newline, the A. line must stay "A."
 adot; sleep 4; shot rot-rt-retrigger                      # next keystroke must re-trigger the popup
+T1=$(trigland rot-rt-retrigger)                          # ...and the trigger itself has to be in the buffer first
 # SAVE AND READ BEFORE THE COMMIT, because the commit is what destroys the shape worth reading: the question is whether
 # the two A. presses are on one line or on two, and after the next Enter one of them is an A.mro() line either way.
 ctrl s; sleep 2; RT1=$(lastlines); dev_count AA1 'A\.A\.' "$SP" || AA1=""
@@ -710,6 +766,7 @@ port; sleep 3; shot rot-rt-port
 IME2=$(imewait 10)                                       # the same bound on the way back, where the gate lost its presses
 P2PRE=$(caretread rtp0)                                  # caret before the press, read in portrait where the status bar exists
 PR2=$(pressre rot-rt-port-retrigger "$P2PRE")             # Enter + A., caret read back, re-sent only when it did not move
+T2=$(trigland rot-rt-port-retrigger)                     # the same read after the rotation: did the A. land at all?
 adb shell input keyevent 66; sleep 1.2
 ctrl s; sleep 3
 IFS='|' read -r FA2 FM2 TR2 <<< "$(savedcnt "${FA1:-0}" "${FM1:-0}")"
@@ -725,12 +782,16 @@ if [ -z "$EMPTY" ]; then
 else
   D1A='?'; D1M='?'; D2A='?'; D2M='?'; DAA1='?'; DAA2='?'   # '?' is not a delta; it is a read that did not happen
 fi
-RTFEAT="popup open -> land: Enter is a PLAIN NEWLINE and the next keystroke re-triggers it. phase 1 port->land: before A.=$FA0 mro=$FM0, after A.=$FA1 mro=$FM1 (deltas +$D1A +$D1M, expect 1 and 1; ctrl+s retries $TR1 of 15; IME up $IME1 before the press and $IME1P after the way back; the file's tail after the re-trigger reads '$RT1' - both A. presses on one line means the Enter between them was not a newline - and 'A.A.' lines $AA0 -> $AA1, expect 0 -> 0; 'A.mroA.' lines $B1, expect 0; sp.py size/mtime '$ST1') -> popup open -> port: before A.=$FA1 mro=$FM1, after A.=$FA2 mro=$FM2 (deltas +$D2A +$D2M, expect 1 and 1; IME up $IME2; press re-sends $PR2 of 3 (caret before the press '$P2PRE'); ctrl+s retries $TR2 of 15; the file's tail after the commit reads '$RT2' and 'A.A.' lines $AA1 -> $AA2, expect 0 -> 0; 'A.mroA.' lines $B2, expect 0; sp.py size/mtime '$ST2')"
-if [ -z "$EMPTY" ]; then
-  res ACCEPT-ROTATE-POPUP-RETRIGGER "$RTFEAT" $([ "$D1A" = 1 ] && [ "$D1M" = 1 ] && [ "$D2A" = 1 ] && [ "$D2M" = 1 ] && [ "$DAA1" = 0 ] && [ "$DAA2" = 0 ] && [ "${B1:-1}" = 0 ] && [ "${B2:-1}" = 0 ] && [ -n "$ST1" ] && [ -n "$ST2" ] && echo 1 || echo 0) "see rot-rt-before.png rot-rt-land.png rot-rt-retrigger.png rot-rt-land-before.png rot-rt-port.png rot-rt-port-retrigger.png"
-else
-  resn ACCEPT-ROTATE-POPUP-RETRIGGER "$RTFEAT" "" "these reads came back empty:$EMPTY - each is a count or a tail this row has to have before it can say whether the Enter between the two A. presses was a newline, whether the re-trigger happened, or whether the commit landed; the reading is not judged and this is the harness's witness, not a product fact"
-fi
+RTFEAT="popup open -> land: Enter is a PLAIN NEWLINE and the next keystroke re-triggers it. phase 1 port->land: before A.=$FA0 mro=$FM0, after A.=$FA1 mro=$FM1 (deltas +$D1A +$D1M, expect 1 and 1; ctrl+s retries $TR1 of 15; trigger landed '$T1'; IME up $IME1 before the press and $IME1P after the way back; the file's tail after the re-trigger reads '$RT1' - both A. presses on one line means the Enter between them was not a newline - and 'A.A.' lines $AA0 -> $AA1, expect 0 -> 0; 'A.mroA.' lines $B1, expect 0; sp.py size/mtime '$ST1') -> popup open -> port: before A.=$FA1 mro=$FM1, after A.=$FA2 mro=$FM2 (deltas +$D2A +$D2M, expect 1 and 1; IME up $IME2; trigger landed '$T2'; press re-sends $PR2 of 3 (caret before the press '$P2PRE'); ctrl+s retries $TR2 of 15; the file's tail after the commit reads '$RT2' and 'A.A.' lines $AA1 -> $AA2, expect 0 -> 0; 'A.mroA.' lines $B2, expect 0; sp.py size/mtime '$ST2')"
+RTPASS=$([ "$D1A" = 1 ] && [ "$D1M" = 1 ] && [ "$D2A" = 1 ] && [ "$D2M" = 1 ] && [ "$DAA1" = 0 ] && [ "$DAA2" = 0 ] && [ "${B1:-1}" = 0 ] && [ "${B2:-1}" = 0 ] && [ -n "$ST1" ] && [ -n "$ST2" ] && echo 1 || echo 0)
+case "$(rtverdict "$EMPTY" "$T1" "$T2" "$RTPASS")" in
+  abstain-read)
+    resn ACCEPT-ROTATE-POPUP-RETRIGGER "$RTFEAT" "" "these reads came back empty:$EMPTY - each is a count or a tail this row has to have before it can say whether the Enter between the two A. presses was a newline, whether the re-trigger happened, or whether the commit landed; the reading is not judged and this is the harness's witness, not a product fact" ;;
+  abstain-trigger)
+    resn ACCEPT-ROTATE-POPUP-RETRIGGER "$RTFEAT" "" "the A. trigger never reached the buffer (phase 1 '$T1', phase 2 '$T2'; tails '$RT1' / '$RT2') - a key that did not land is not a popup that failed to re-open" ;;
+  *)
+    res ACCEPT-ROTATE-POPUP-RETRIGGER "$RTFEAT" "$RTPASS" "see rot-rt-before.png rot-rt-land.png rot-rt-retrigger.png rot-rt-land-before.png rot-rt-port.png rot-rt-port-retrigger.png" ;;
+esac
 
 # ACCEPT-ESC-TAP: Esc closes the popup and the tab strip is tappable right after (a stuck window over
 # the strip would eat the tap and the status would not come back).

@@ -84,3 +84,14 @@ workflow_step_lint.py            # the workflow step linter; declares no helper 
 # kill_restore above: what it proves is exact (the burst must land on a line that is exactly "pr"), and it reds on a
 # harness whose block no longer carries the chord, the enter and the text - just not through this operator.
 throttle_burst_line_selftest.sh   # the PYT0..PYT_POP burst block; a command sequence with no comparison to flip, and the fixture reads the text, not the logic
+# MEASURED 2026-12-28, on a947d0bb, with `mutation_harness.py --helper --only <subject>`:
+#   landscape_tabstrip_selftest.sh - NO FLIP: it drives nb() extracted from landscape_rows.sh into $TMP/nb.sh, and there is
+#     no comparison inside nb() for the operator to flip. Its real coverage is nb_selector_check.py (the wt_new branch),
+#     which drives the same block and asserts its four decisions - so this debt has a home coming, not a permanent excuse.
+#   row_sweep_selftest.sh - NO FLIP: no comparison inside lib/row_sweep.inc.sh, and none of the three data mutations (a
+#     value, an entry, a key) redded the subject, so whether the fixture reads the target is not established by this walk.
+#   row_exit_check.py - NO FLIP on scan() and NO FLIP on rows_written(): neither holds an invertible comparison, so the
+#     fixture's cases turn on the shape of the row text rather than on a decision the operator can turn around.
+landscape_tabstrip_selftest.sh
+row_sweep_selftest.sh
+row_exit_check.py

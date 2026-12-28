@@ -15,6 +15,7 @@
 # EXPECT=fix (default): the row must pass. EXPECT=norun: the same steps against a build whose localRunner returns null
 # (tools/qa/mutations/local-run-off.patch), where the row must come back RED.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/download_fixture.inc.sh"   # fixture_push(): the /sdcard/Download fixture this script plants is removed on every exit path
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-tl-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
 # THE BOX RUNS THIS ROW ALL DAY AND HAS NO CI ENVIRONMENT, so its own two values are put where the ledger reader already
 # looks. Without this the line read "product unknown, build run unknown, harness unknown, run unknown (provenance gap:
@@ -85,7 +86,7 @@ palrun() { # dumpname : open the palette, type the command, and press Enter only
   key enter; sleep 2
 }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)
 . "$(dirname "$0")/lib/anr.inc.sh"
 
 anr_suppress "$OUT" setup || true   # SOURCING THE LIB IS NOT SETUP: without this the ANR dialog can sit over the app and every row reads NO-SIGNAL.
@@ -107,7 +108,7 @@ alive() { adb shell pidof $PKG >/dev/null; }
 node_text() { dump "$1" >/dev/null; text_attrs_node "$OUT/$1.xml" app.keyport.ide.TerminalPane "$OUT/$1.termattr"; }
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0); }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
@@ -118,7 +119,7 @@ for i in 1 2 3; do adb shell input tap 400 600; sleep 1; done
 printf 'echo RUN-V1\n' > "$OUT/kp_run.sh"
 # THE FIXTURE IS A STEP WITH ITS OWN EVIDENCE, and the push is no longer silent: `> /dev/null 2>&1` hid the one failure
 # that makes the row unmeasurable - a file that never reached the device reads exactly like a picker that did not offer it.
-if ! adb push "$OUT/kp_run.sh" /sdcard/Download/kp_run.sh > "$OUT/tl-push.txt" 2>&1; then
+if ! { ${ADB:-adb} push "$OUT/kp_run.sh" /sdcard/Download/kp_run.sh > "$OUT/tl-push.txt" 2>&1 && printf '%s\n' /sdcard/Download/kp_run.sh >> "$DF_LIST" && fixture_install_cleanup; }; then
   row="| TERM-RUN-LOCAL | F5 runs the open script in the local shell | NO-SIGNAL: the fixture could not be pushed to the device, so there was nothing to open (tl-push.txt) | tl-push.txt |"
   echo "$row" >> "$OUT/results.md"; echo "$row"; kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 2
 fi

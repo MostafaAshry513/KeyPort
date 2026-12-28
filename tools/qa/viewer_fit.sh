@@ -4,6 +4,7 @@
 # viewer_fit.py was UNPROVEN (its selectors came from BigViewer.kt, not from a dump); this script is what proves or
 # breaks it. Usage: viewer_fit.sh app-debug.apk outdir
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/download_fixture.inc.sh"   # fixture_push(): the /sdcard/Download fixture this script plants is removed on every exit path
 . "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-viewer-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"; : > "$OUT/bdfit.txt"
@@ -26,27 +27,16 @@ declare -A K=([o]=43 [g]=35)
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 alive() { adb shell pidof $PKG >/dev/null; }
 
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res()/resm(): the row writers, one copy instead of a private copy per script
+. "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the NO-SIGNAL writer, which lives there and not in row_cells - the fixture-push guard calls it and this script never sourced it, so bash printed command not found and the run exited 2 with no row saying why
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED, AND A ROW THAT RECORDS A DEATH SAYS SO. The app-death checks below
 # run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate
 # lib/row_cells.inc.sh's res and resm already carry. A lost emulator leaves the row's own verdict instead of a FAIL
 # for an app that never died (run 49091197253), and a row written after `am force-stop` records its death (PERSIST-KILL-KIND).
-res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
-  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then
-  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  fi
-  # A ROW MAY NOT STAND ON A FILE THIS RUN NEVER WROTE. row_cells' res applies that rule, but this writer is a
-  # local copy and never called it; the row keeps its reason and gains the names it could not stand on, so the
-  # cell says which file and why the verdict changed. Read at the write, so a rewritten argument is what is read.
-  local why="$4"
-  if ! row_evidence_missing "$4"; then
-    why="$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; not a product finding, so this row is NO-SIGNAL]"
-  fi
-  echo "| $1 | $2 | $r | $why |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 tap_text() {
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump_to "$1" || return 1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
@@ -70,7 +60,7 @@ saf_open() { # name
   sleep 8
   return $((1-ok)); }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 # Landscape: the same pinned phone the diff-pane geometry rows use (802x360 dp at xhdpi).
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
@@ -79,7 +69,7 @@ export KP_DENSITY=280   # viewer_fit.py: the footer's 8 dp padding is 8 x densit
 for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime"; done; sleep 2
 # big12.txt: 400000 lines, the same fixture R01 uses for the read-only viewer.
 python3 -c "open('/tmp/big12.txt','w').write(''.join('line of text %d abcdefghijklmnop\n'%i for i in range(400000)))"
-adb push /tmp/big12.txt /sdcard/Download/big12.txt >/dev/null || { echo '| FIXTURE | big12.txt pushed | FAIL | adb push failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+fixture_push /tmp/big12.txt big12.txt || { resn FIXTURE "big12.txt pushed" "the fixture never reached the device, so no row below had a document to fit"; kill $LCPID; exit 2; }
 echo '| FIXTURE | big12.txt is on the device | PASS | 12 MB, 400000 lines |' >> "$OUT/results.md"
 
 for fs in 1.0 1.3 1.5; do
@@ -89,7 +79,7 @@ for fs in 1.0 1.3 1.5; do
     res "BDFIT-fs$fs" "the big viewer opened on big12.txt at font_scale $fs" 0 "picker never handed the file to the app"
     dump "vf-$fs"; shot "vf-$fs"; continue
   fi
-  sleep 4; dump "vf-$fs"; shot "vf-$fs"
+  sleep 4; dump "vf-$fs" >/dev/null; shot "vf-$fs"
   V=$(grep -c 'read-only viewer' "$OUT/vf-$fs.xml"); R=$(grep -c 'line of text 0' "$OUT/vf-$fs.xml")
   res "BDFIT-fs$fs" "the big viewer shows big12.txt at font_scale $fs" $([ "$V" -gt 0 ] && [ "$R" -gt 0 ] && echo 1 || echo 0) "viewer nodes $V, first-line nodes $R"
   echo "== fs$fs: $(adb shell wm density | tr -d '\r') $(adb shell settings get system font_scale | tr -d '\r')" >> "$OUT/bdfit.txt"

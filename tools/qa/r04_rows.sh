@@ -4,6 +4,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # Usage: r04_rows.sh app-debug.apk outdir. Runs against the throwaway sshd on the runner (qa@10.0.2.2).
 # Every op is asserted on the runner filesystem and the uiautomator dump.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/focus_gate.inc.sh"   # focus_gate(): did the key after the focus tap reach the editor
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
@@ -38,7 +39,8 @@ key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyeven
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; sleep 1; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)
+. "$(dirname "$0")/lib/row_cells.inc.sh"   # res()/resm(): the row writers, one copy instead of a private copy per script
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 alive() { adb shell pidof $PKG >/dev/null; }
 
@@ -46,34 +48,10 @@ alive() { adb shell pidof $PKG >/dev/null; }
 # run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate
 # lib/row_cells.inc.sh's res and resm already carry. A lost emulator leaves the row's own verdict instead of a FAIL
 # for an app that never died (run 49091197253), and a row written after `am force-stop` records its death (PERSIST-KILL-KIND).
-res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
-  if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then
-  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed "${ROWLOG:-}" && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  fi
-  # A ROW CANNOT STAND ON A FILE THIS RUN NEVER WROTE. The evidence cell is a literal this script writes, so without this
-  # the verdict below is a promise about a file nothing opened: measured on this tree, a local writer of this shape wrote
-  # PASS for a row citing gone.xml, gone.raw and gone.txt with none of the three on disk. The shared writer has applied
-  # this rule since 2026-12-13; this copy did not, which is the whole of the defect.
-  if ! row_evidence_missing "$4"; then
-    local measured=$r; [ "$r" = PASS ] && measured="PASS (a row cannot stand on a file that does not exist)"
-    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
-  fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
-}
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
 # see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
-resm() { local r=MANUAL; if [ "${ROW_EXPECT_DEAD:-0}" = 1 ]; then :; elif adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
-  # A ROW CANNOT STAND ON A FILE THIS RUN NEVER WROTE. Same rule as res() above: a MANUAL row citing a file this run never
-  # wrote is a promise about an artifact nothing opened, so it abstains instead and keeps its own measurement in the cell.
-  if ! row_evidence_missing "$4"; then
-    local measured=MANUAL
-    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
-  fi
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close
-}
 tap_text() {
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump_to "$1" || return 1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
@@ -99,7 +77,7 @@ markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 logwait_new() { for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
 palcmd()  { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 
 # runner-side state: wipe leftovers, then a test dir named .aaa. Dirs sort first by lowercase name and
@@ -115,7 +93,7 @@ fresh clear; sshkey_authorize; PUB="$SSHKEY_PUB"   # key generated, authorized a
 if [ -z "$PUB" ]; then echo "| T04-KEY | ssh key available | MANUAL | NO-SIGNAL: ${SSHKEY_WHY:-no pub key} |" >> "$OUT/results.md"; kill $LCPID; exit 2; fi; row_window_close
 : # authorized_keys written and read back by sshkey_authorize
 markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3
-logwait_new "KeyPort : ssh: shell open" 30 || { echo '| T04-SSH | ssh connect (prereq) | FAIL | shell never opened |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+logwait_new "KeyPort : ssh: shell open" 30 || { resn T04-SSH "ssh connect (prereq)" "the ssh shell never opened within 30s, so no row below had a terminal to read"; kill $LCPID; exit 2; }
 line exit; sleep 2
 closeterm   # closes the terminal panel that hides the editor and the sidebar overlay (TPANEL=0 when it is gone)
 tapt foc '^Welcome$' || adb shell input tap 400 500; sleep 2   # return focus to the editor: the terminal swallows every key, including Ctrl+Shift+P
@@ -128,6 +106,10 @@ waitdump() { local i; for i in $(seq 1 ${2:-15}); do texts "wd$RANDOM" > /tmp/wd
 # T04-OPEN: the remote tree opens over SFTP and lists the test dir (retry the toggle once: the first SFTP connect can outlive one poll)
 adb shell input tap 60 290; sleep 2; shot r04-searchpanel   # start from a NON-Explorer panel (Search rail icon): the remote tree command must switch the sidebar to Explorer
 rtree
+# THE TAP ABOVE RETURNED FOCUS, AND THE NEXT KEY IS WHAT PROVES IT. focus_gate reads the app's own dpad-key line for the P
+# that rtree's chord sent: focus=EDITOR there is the editor having had focus when the chord went out. A chord sent while the
+# terminal had focus goes to the pty and the palette never opens - which reads, three rows later, as the tree failing.
+FOCUS_OK=1; focus_gate "$(cat "$OUT/logcat-full.txt" 2>/dev/null)" 44 || FOCUS_OK=0
 # one toggle only, generous poll: the first SFTP connect took ~60s in v5 and >135s in v6; a blind retry toggle can cancel a connecting tree
 # NO retry: Alt+E / the palette command is a TOGGLE, a second one closes the tree (the v6-v9 failure)
 sudo -u qa bash -c "echo open-marker-r04 > $D/op.txt"      # the only child of .aaa: row 1 once .aaa is expanded
@@ -148,7 +130,7 @@ if [ $PL != 0 ] && [ "$TPANEL" = 1 ]; then
   resn T04-OPEN "Enter on a remote file row opens it as a tab with the server content (attempt $att)" "the terminal panel was still on screen at the end (r04ot.xml, op.txt tab nodes $OPTAB), so the editor content could not be read; sftp log: $SFTL"
 else
 OK=0; [ $PL = 0 ] && OK=1
-res T04-OPEN "Enter on a remote file row opens it as a tab with the server content (attempt $att)" $OK "content 'open-marker-r04' in editor: $([ $PL = 0 ] && echo yes || echo no); sftp log: $SFTL"
+res T04-OPEN "Enter on a remote file row opens it as a tab with the server content (attempt $att)" $OK "content 'open-marker-r04' in editor: $([ $PL = 0 ] && echo yes || echo no); sftp log: $SFTL; editor focus at the chord: $FOCUS_OK"
 fi
 sudo rm -f $D/op.txt
 cshift e; sleep 2; top; key left; sleep 1      # collapse .aaa; the rows below assume it starts collapsed and re-lists on expand

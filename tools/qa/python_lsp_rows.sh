@@ -324,6 +324,7 @@ PYF
 fixpos() { # pattern -> "line col" of the first occurrence in the fixture on disk, col 1-based
   awk -v pat="$1" '{ i=index($0,pat); if (i) { print NR, i; exit } }' "$FIX"; }
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
+. "$(dirname "$0")/lib/download_fixture.inc.sh"   # fixture_push(): the /sdcard/Download fixture this script plants is removed on every exit path
 if [ "${LSP_PREDICATES_ONLY:-0}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK this leg was invoked with, refusing a flag there
@@ -357,7 +358,7 @@ key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyeven
 right() { $ADB shell input keyevent 22; sleep 0.4; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+. "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }
@@ -411,7 +412,7 @@ tabtitle() { dump subjtab >/dev/null; grep -oE 'text="(● )?pylsp\.py"' "$OUT/s
 
 # The fixture is rewritten and re-pushed before every row: rename and format change the saved file.
 openfix() { # [$1 = fmt]  (the fixture variant, passed through)
-  fixture "${1:-raw}"; $ADB push "$FIX" /sdcard/Download/pylsp.py >/dev/null
+  fixture "${1:-raw}"; fixture_push "$FIX" pylsp.py
   $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/pylsp.py >/dev/null 2>&1; sleep 2
   $ADB shell am force-stop com.google.android.documentsui
   # THE TAB IS CLOSED BEFORE THE RESTART, and this is the general fix for a defect that was invisible while every
@@ -445,7 +446,7 @@ openfix() { # [$1 = fmt]  (the fixture variant, passed through)
   SAF_WHY=
   if picker_scroll_to 'pylsp.py'; then ok=1; else
     SAF_WHY="$PICKER_WHY"
-    tapt saf_b 'Show roots|Open drawer|Navigate up'; tapt saf_c '^Download$'; sleep 2
+    picker_open_drawer saf; picker_pick_root saf '^Download$'; sleep 2
     if picker_scroll_to 'pylsp.py'; then ok=1; SAF_WHY=; else SAF_WHY="$SAF_WHY; after switching to Downloads: $PICKER_WHY"; fi
   fi
   [ -n "$SAF_WHY" ] && echo "  SAF-PICKER NO-SIGNAL: $SAF_WHY" >&2
@@ -461,11 +462,11 @@ openfix() { # [$1 = fmt]  (the fixture variant, passed through)
   return $((1-ok))
 }
 
-$ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+install_or_stop "$APK"
 $ADB shell settings put global window_animation_scale 0
 $ADB shell settings put global transition_animation_scale 0
 $ADB shell settings put global animator_duration_scale 0
-$ADB shell am start -n $PKG/.MainActivity >/dev/null; sleep 15; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
+$ADB shell am start -n $PKG/.MainActivity >/dev/null; sleep 15; dismiss_anr anr0
 
 # ===== PY0: precondition. The fixture is on the device and opens as a Python tab with a live caret. =====
 openfix; P0=$?
@@ -662,12 +663,12 @@ palrun(){ # id  command  -> 0 when the palette opened and the command was submit
   key escape; return 1
 }
 openfile(){ # host-file  name-on-device  -> opens it from the Document picker as a fresh tab
-  $ADB push "$1" "/sdcard/Download/$2" >/dev/null
+  fixture_push "$1" "$2"
   $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/$2" >/dev/null 2>&1; sleep 2
   ctrl w; sleep 2; fresh
   ctrl o; sleep 4
   if ! picker_scroll_to "$2"; then
-    tapt saf_b 'Show roots|Open drawer|Navigate up'; tapt saf_c '^Download$'; sleep 2
+    picker_open_drawer saf; picker_pick_root saf '^Download$'; sleep 2
     picker_scroll_to "$2" || { echo "  picker NO-SIGNAL: $PICKER_WHY" >&2; return 1; }
   fi
   sleep 4; tapup; return 0

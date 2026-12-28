@@ -157,7 +157,7 @@ def self_test():
             ok = False
         else:
             print('PASS a named debt is accepted')
-        if any('gone_rows.sh' in x for x in run({'gone_rows.sh': 'gone_rows.sh  # dispatched by qa.yml; no entry'})):
+        if 'gone_rows.sh' in '\n'.join(run({'gone_rows.sh': 'gone_rows.sh  # dispatched by qa.yml; no entry'})):
             print('PASS a baseline line whose script is gone is stale and reds')
         else:
             print('FAIL a stale baseline line stayed green')

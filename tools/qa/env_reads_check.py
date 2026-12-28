@@ -113,6 +113,15 @@ DECLARED_OPTIONAL = {
         "that set it would turn a real resolution pass into a deliberate pass, which is why qa-gate.yml's docs step "
         "runs it without one. Found by this check on the tree that added the step: the step runs the check, the check "
         "reads the switch, and nothing declared the read"),
+    ("prepush.py", "KP_PREPUSH_SABOTAGE"): (
+        "the switch that runs the pre-push pass's own sabotage leg - the same checks with their guards inverted, which "
+        "must red - and the push pass sets it for that leg and unsets it for the real one. A gate that mapped it would "
+        "run every host check against inverted guards and call the result a verdict; unmapped, the gate runs the real "
+        "pass, which is what it is for. Found by this check on the tree that added the host-checks step"),
+    ("adb_shape_check.py", "SABOTAGE"): (
+        "a switch that makes the shape check find nothing, so its redcheck can prove the check can go red; a workflow "
+        "that set it would turn a real shape check into a deliberate pass. It is a subject of the host suite, so the "
+        "steps that run host_all.py reach it without ever setting it"),
     ("emitter_guard_check.py", "SABOTAGE"): (
         "a switch that judges an unguarded emitter body as if the sweep had not happened, so its redcheck can prove "
         "the check can go red; a workflow that set it would turn a real emitter-guard run into a deliberate pass. "

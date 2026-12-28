@@ -818,10 +818,10 @@ def self_test():
     # pair. So these cases assert only what a leg may claim, and one of them is the row NOT passing.
     ok, ls = run('fixture:A=PASS', tbl(('A', 'PASS'), ('B', 'PASS')))
     case('a fixture leg passes when its named row answers on the mutant', (True, True),
-         (ok, any('kind=fixture' in l for l in ls)))
+         (ok, 'kind=fixture' in '\n'.join(ls)))
     ok, ls = run('fixture:A=PASS', tbl(('A', 'NO-SIGNAL')))
     case('a fixture leg reds when its row still abstains on the mutant', (False, True),
-         (ok, any('A is NO-SIGNAL' in l for l in ls)))
+         (ok, 'A is NO-SIGNAL' in '\n'.join(ls)))
     ok, ls = run('fixture:A', tbl(('A', 'PASS')))
     case('a fixture part without = is refused', (False, True), (ok, any('does not parse' in l for l in ls)))
 
@@ -1023,14 +1023,14 @@ def self_test():
                               [(r, s, c, e) for r, s, c, e in parse_rows(
                                   MNS + '| R1 | f | PASS | e |\n| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')],
                               [('R2', 'this device has no such menu. Allowance until 2020-01-01')], [])
-    # THIS ONE STAYS AS WRITTEN, AND IT IS NAMED RATHER THAN COUNTED DEAD. It requires BOTH phrases on the SAME line,
-    # which is the assertion - an expiry message that says the date but not why, or why but not the date, is a different
-    # message - and neither the joined-string form nor a list count moves under the inversion, because the phrases sit on
-    # one line in every fixture. Rewriting it to a per-output check would make it flippable by making it test something
-    # the case does not assert, and a weaker check that flips is worse than a stronger one that does not. mutation_harness
-    # --name-silent reports it as insensitive by form for exactly this reason.
+    # BOTH PHRASES ON THE SAME LINE IS THE ASSERTION, AND IT NOW FLIPS. An expiry message that says the date but not
+    # why, or why but not the date, is a different message, so a joined-string check would be a weaker claim. This used
+    # to be one `any(A in l and B in l for l in ls)`, which mutation_harness called insensitive by form: inverting the
+    # `in` left `any(...)` true whenever any line carried the phrase. Picking the line that carries the date and then
+    # asking that THAT line carries the reason keeps the same claim and makes the inversion move the value.
+    dated = [l for l in ls if 'expired on 2020-01-01' in l]
     case('an allowance past its until date reds, with the date and the reason in the message', (False, True),
-         (ok, any('expired on 2020-01-01' in l and 'this device has no such menu' in l for l in ls)))
+         (ok, bool(dated) and 'this device has no such menu' in dated[0]))
     ok, ls = measured_verdict('measured:x', DECL,
                               [(r, s, c, e) for r, s, c, e in parse_rows(
                                   MNS + '| R1 | f | PASS | e |\n| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')],
