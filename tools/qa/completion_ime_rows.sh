@@ -633,6 +633,14 @@ TKH=$(grep -c 'reason=commit' "$OUT/accept-py-throttle-window.txt" 2>/dev/null |
 TPUB=$(grep -o "py-complete published jedi=[0-9]* snippets=[0-9]* prefix='pr'" "$OUT/accept-py-throttle-window.txt" 2>/dev/null | tail -1)
 TPUB_J=$(printf '%s' "$TPUB" | sed -n 's/.*jedi=\([0-9]*\).*/\1/p'); TPUB_S=$(printf '%s' "$TPUB" | sed -n 's/.*snippets=\([0-9]*\).*/\1/p')
 PYT_EV=$(grep -E 'py-complete (jedi items|published)' "$OUT/accept-py-throttle-window.txt" 2>/dev/null | tail -3 | cut -c1-18 | tr '\n' ' ')
+# HOW FAR APART THE KEYSTROKES ACTUALLY WERE. The throttle compares request starts against cancelCompletionNs, and the
+# publish line now carries gapMs, which is that same interval. Without it the "could not make a burst" verdict could
+# only say the characters arrived "further apart", which is an inference from logcat timestamps - emission times, not
+# request starts. PYT_WIN is the window the app compares against (DirectAccessProps.java:180, 70 ms) and is written
+# here rather than read, because the row's job is to say which window it was measuring against.
+PYT_WIN=70
+PYT_GAPS=$(grep -o 'gapMs=[0-9-]*' "$OUT/accept-py-throttle-window.txt" 2>/dev/null | tail -3 | tr '\n' ' ')
+PYT_GAPS=${PYT_GAPS:-none}
 if [ -n "$PYT_KP_WHY" ]; then
   # THE WINDOW WAS NOT READ, SO NOTHING IN IT WAS MEASURED. This arm exists so the two failures never share a sentence:
   # "the window was read and held no KeyPort line" is a verdict on the product, and "the window was not read" is not.
@@ -642,7 +650,7 @@ elif [ "${PYT_KP:-0}" -eq 0 ]; then
   res ACCEPT-PY-THROTTLE "$PYT_SUBJ" 0 "THE WINDOW IS THE FAILURE, NOT THE BURST: $OUT/accept-py-throttle-window.txt carries $PYT_N line(s) from ${PYT_FIRST:-?} to ${PYT_LAST:-?} and not one of them is a KeyPort line, so nothing in it is the app's own statement about anything. The row typed into a window the app never logged into - the app was not running or not in front, or the capture was not the app's - and no verdict about the completion can be read from it"
   resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "the window carried no app line at all ($PYT_N line(s), ${PYT_FIRST:-?} to ${PYT_LAST:-?}), so there was no deferred popup to commit from"
 elif [ -z "$PYT_THR" ]; then
-  res ACCEPT-PY-THROTTLE "$PYT_SUBJ" 0 "THE ROW COULD NOT MAKE A BURST, so the product path it names was never measured: $PYT_TRY attempt(s) of one 'input text pr' produced no 'reason=require-throttle' line, while the window does carry $PYT_KP KeyPort line(s) from ${PYT_FIRST:-?} to ${PYT_LAST:-?} - so the app was logging and the two characters reached it further apart than cancelCompletionNs. The last three py-complete timestamps in that window are ${PYT_EV:-none}. This is a failure of the input, not a verdict about the completion"
+  res ACCEPT-PY-THROTTLE "$PYT_SUBJ" 0 "THE ROW COULD NOT MAKE A BURST, so the product path it names was never measured: $PYT_TRY attempt(s) of one 'input text pr' produced no 'reason=require-throttle' line, while the window does carry $PYT_KP KeyPort line(s) from ${PYT_FIRST:-?} to ${PYT_LAST:-?} - so the app was logging and the two characters reached it further apart than cancelCompletionNs. The last three py-complete timestamps in that window are ${PYT_EV:-none}, and the gaps the publish lines report are ${PYT_GAPS} against a throttle window of ${PYT_WIN} ms - so the two keys of the burst were that far apart when the app measured them, and no verdict about the completion can be read from a burst that never happened. This is a failure of the input, not a verdict about the completion"
   resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "the row could not make a burst in $PYT_TRY attempt(s), so there was no deferred popup to commit from"
 elif [ -z "$PYT_POP" ]; then
   res ACCEPT-PY-THROTTLE "$PYT_SUBJ" 0 "the throttle ran and no popup-pos line with items >= 1 followed it: the keystroke was dropped, which is the defect this row exists for; accept-py-throttle.png"
