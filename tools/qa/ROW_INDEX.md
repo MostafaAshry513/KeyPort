@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 723 carry a guard, 301 derived, 422 proximity (58%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2208 rows below, 1907 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 301 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2208 rows below, 1925 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 283 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -846,10 +846,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | FO-OPEN | folder_open_rows.sh | 516 | manual | - | - | F03 |
 | FO-OPEN-CTL | folder_open_rows.sh | 530 | control | - | - | F03 |
 | FOCUSCTL | r06_focus_rows.sh | 183 | control | - | FOCUS_OFF | - |
-| FOLD-OPEN-PROBE | fold_open_probe.sh | 86 | manual | - | AFG | - |
-| FOLD-OPEN-PROBE | fold_open_probe.sh | 92 | asserting | - | AFG | - |
-| FOLD-OPEN-PROBE | fold_open_probe.sh | 93 | asserting | - | AFG | - |
-| FOLD-SCROLL | fold_mc_rows.sh | 287 | manual | - | - | - |
+| FOLD-OPEN-PROBE | fold_open_probe.sh | 86 | manual | - | AFG | R13 |
+| FOLD-OPEN-PROBE | fold_open_probe.sh | 92 | asserting | - | AFG | R13 |
+| FOLD-OPEN-PROBE | fold_open_probe.sh | 93 | asserting | - | AFG | R13 |
+| FOLD-SCROLL | fold_mc_rows.sh | 287 | manual | - | - | R13 |
 | FOLD0 | fold_rows.sh | 241 | asserting | - | AFG (proximity) | R13 |
 | FOLD1 | fold_rows.sh | 248 | asserting | - | AFG (proximity) | R13 |
 | FOLD10 | fold_rows.sh | 302 | asserting | - | - | R13 |
@@ -870,7 +870,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | FOLD7 | fold_rows.sh | 282 | asserting | - | - | R13 |
 | FOLD8 | fold_rows.sh | 288 | asserting | - | - | R13 |
 | FOLD9 | fold_rows.sh | 293 | asserting | - | - | R13 |
-| FR-MC | fold_mc_rows.sh | 306 | asserting | - | - | - |
+| FR-MC | fold_mc_rows.sh | 306 | asserting | - | - | R13 |
 | G0 | qa_guest2.sh | 84 | asserting | - | - | - |
 | G0 | qa_guest2.sh | 85 | asserting | - | - | - |
 | G0b | qa_guest2.sh | 89 | asserting | - | - | - |
@@ -1041,18 +1041,18 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | IM-OVERLAY | ime_overlay_rows.sh | 125 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 128 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 135 | asserting | - | - | - |
-| IME-KEYS | fold_mc_rows.sh | 207 | manual | - | - | - |
-| IME-KEYS | fold_mc_rows.sh | 209 | asserting | - | - | - |
-| IME-MC | fold_mc_rows.sh | 186 | asserting | - | - | - |
-| IME-MC | fold_mc_rows.sh | 189 | asserting | - | - | - |
-| IME-MC2 | fold_mc_rows.sh | 226 | asserting | - | - | - |
-| IME-MC2 | fold_mc_rows.sh | 228 | manual | - | - | - |
-| IME-MC2 | fold_mc_rows.sh | 231 | manual | - | - | - |
-| IME-STALE-COMPOSE | fold_mc_rows.sh | 272 | asserting | - | - | - |
-| IME-STALE-HIDE | fold_mc_rows.sh | 265 | asserting | - | - | - |
-| IME-STALE-KBKEYS | fold_mc_rows.sh | 268 | asserting | - | - | - |
-| IME-STALE-TYPE | fold_mc_rows.sh | 251 | asserting | - | - | - |
-| IME-TAB | fold_mc_rows.sh | 214 | manual | - | - | - |
+| IME-KEYS | fold_mc_rows.sh | 207 | manual | - | - | R13 |
+| IME-KEYS | fold_mc_rows.sh | 209 | asserting | - | - | R13 |
+| IME-MC | fold_mc_rows.sh | 186 | asserting | - | - | R13 |
+| IME-MC | fold_mc_rows.sh | 189 | asserting | - | - | R13 |
+| IME-MC2 | fold_mc_rows.sh | 226 | asserting | - | - | R13 |
+| IME-MC2 | fold_mc_rows.sh | 228 | manual | - | - | R13 |
+| IME-MC2 | fold_mc_rows.sh | 231 | manual | - | - | R13 |
+| IME-STALE-COMPOSE | fold_mc_rows.sh | 272 | asserting | - | - | R13 |
+| IME-STALE-HIDE | fold_mc_rows.sh | 265 | asserting | - | - | R13 |
+| IME-STALE-KBKEYS | fold_mc_rows.sh | 268 | asserting | - | - | R13 |
+| IME-STALE-TYPE | fold_mc_rows.sh | 251 | asserting | - | - | R13 |
+| IME-TAB | fold_mc_rows.sh | 214 | manual | - | - | R13 |
 | INDENT-SEL-CONTROL | indent_sel_rows.sh | 59 | asserting | - | - | F10 |
 | INDENT-SEL-NOSEL | indent_sel_rows.sh | 74 | asserting | - | - | F10 |
 | INDENT-SEL-SHIFTTAB | indent_sel_rows.sh | 68 | asserting | - | - | F10 |
@@ -1175,7 +1175,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MB2 | qa_touch.sh | 941 | asserting | - | - | UX1 |
 | MB3-CLOSE | qa_touch.sh | 955 | asserting | - | - | F06 |
 | MB3-OPEN | qa_touch.sh | 950 | asserting | - | - | F06 |
-| MC-SCROLL | fold_mc_rows.sh | 280 | asserting | - | - | - |
+| MC-SCROLL | fold_mc_rows.sh | 280 | asserting | - | - | R13 |
 | MD-COPY-HTML | md_link_rows.sh | 180 | asserting | - | - | F14c |
 | MD-COPY-HTML | md_link_rows.sh | 183 | manual | - | - | F14c |
 | MD-EXPORT-HTML | md_link_rows.sh | 235 | asserting | - | LKB (proximity) | F14c |
