@@ -47,7 +47,8 @@ object KeywordTable {
     private val JAVASCRIPT = listOf(
         "as", "async", "await", "break", "case", "catch", "class", "const", "continue", "debugger", "default",
         "delete", "do", "else", "export", "extends", "false", "finally", "for", "from", "function", "get", "if",
-        "import", "in", "instanceof", "let", "new", "null", "of", "return", "set", "static", "super", "switch",
+        "import", "in", "instanceof", "let", "new", "null", "of", "package", "return", "set", "static", "super",
+        "switch",
         "this", "throw", "true", "try", "typeof", "var", "void", "while", "with", "yield",
     )
 
@@ -79,11 +80,12 @@ object KeywordTable {
         "auto", "break", "case", "char", "const", "continue", "default", "do", "double", "else", "enum", "extern",
         "float", "for", "goto", "if", "inline", "int", "long", "register", "restrict", "return", "short", "signed",
         "sizeof", "static", "struct", "switch", "typedef", "union", "unsigned", "void", "volatile", "while",
+        "_Pragma",
         "_Bool", "_Complex", "_Imaginary", "NULL", "true", "false",
     )
 
     /** C++ adds the class, template and cast words to the C set. */
-    private val CPP = C + listOf(
+    private val CPP = (C - listOf("_Bool", "_Complex", "_Imaginary")) + listOf(
         "alignas", "alignof", "and", "bool", "catch", "class", "const_cast", "constexpr", "decltype", "delete",
         "dynamic_cast", "explicit", "export", "friend", "mutable", "namespace", "new", "noexcept", "not", "nullptr",
         "operator", "or", "private", "protected", "public", "reinterpret_cast", "static_assert", "static_cast",

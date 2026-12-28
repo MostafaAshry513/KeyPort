@@ -956,6 +956,13 @@ CHECKS = [
     # gap_rows routes its cells through the arm at all. Redchecked both ways before it was added (arm removed ->
     # case 2 reds; wrapper stops consulting it -> case 3 reds).
     ('gap evidence arm self-test', bash('bash tools/qa/gap_evidence_selftest.sh'), {}),
+    # THE COMPLETION KEYWORD TABLE AND THE EIGHT GRAMMARS IT CLAIMS TO COME FROM. The table is hand-built from the
+    # TextMate grammars, so it drifts the moment a grammar moves - and drift here is silent, because a stale keyword
+    # still looks like a keyword. This re-reads every grammar and files each word the table omits as noise,
+    # not-a-keyword, decided-away or undecided, and an undecided word fails: "nobody decided" cannot hide in a report.
+    # Registered here because a check that is not a subject in this table is a check nobody runs - that is what the
+    # 2026-12-28 finding was, one layer up.
+    ('the completion keyword table matches the grammars it cites', [PY, 'tools/qa/keyword_table_check.py'], {}),
     # THE POPUP PREDICATE, HELD ON THE WINDOW IT USED TO ACCEPT. A dot that publishes the snippet pack draws items=12
     # with h>0 and showing=true and jedi=0, and that window satisfied popup_items_probe until 2026-12-26, so two rows
     # judged a commit against a list of snippets. Case 1 is that window; cases 2-4 keep the predicate from passing by
