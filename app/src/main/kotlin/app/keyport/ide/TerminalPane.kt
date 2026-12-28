@@ -856,6 +856,19 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
     }
 
     /**
+     * Terminal: Suspend the Foreground Job - the Ctrl+Z key (0x1A) that stops the running command and hands the prompt
+     * back, the way a shell does. On a phone a command that hangs otherwise leaves the reader with the interrupt (which
+     * kills it) or closing the tab (which loses the session); suspending keeps it and lets it be resumed with `fg`.
+     * False with no shell/SSH session.
+     */
+    fun sendSuspend(): Boolean {
+        if (!connected && shell == null) return false
+        sendRaw("\u001a")
+        invalidate()
+        return true
+    }
+
+    /**
      * Terminal: Yank - the Ctrl+Y readline key (0x19) that puts back what Ctrl+U, Ctrl+K or Ctrl+W just killed. The
      * kill ring lives in the shell, so the pane only has to send the byte; on a phone, undoing a kill without retyping
      * the command is the whole point. False with no shell/SSH session.
