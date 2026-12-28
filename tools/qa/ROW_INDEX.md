@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 747 carry a guard, 321 derived, 426 proximity (57%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2231 rows below, 2041 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 190 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 753 carry a guard, 324 derived, 429 proximity (57%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2237 rows below, 2044 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 193 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1250,39 +1250,42 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-SNIPPET-CONTROL | md_snippet_rows.sh | 283 | asserting | - | - | F15 |
 | MD-SNIPPET-CONTROL | md_snippet_rows.sh | 286 | manual | - | - | F15 |
 | MD-SNIPPET-EDITOR-TEXT | md_snippet_rows.sh | 238 | asserting | - | - | F15 |
-| MD-SNIPPET-EXT | md_snippet_rows.sh | 535 | asserting | - | - | F15 |
-| MD-SNIPPET-EXT | md_snippet_rows.sh | 537 | manual | - | - | F15 |
-| MD-SNIPPET-EXT | md_snippet_rows.sh | 539 | asserting | - | - | F15 |
+| MD-SNIPPET-EXT | md_snippet_rows.sh | 575 | asserting | - | - | F15 |
+| MD-SNIPPET-EXT | md_snippet_rows.sh | 577 | manual | - | - | F15 |
+| MD-SNIPPET-EXT | md_snippet_rows.sh | 579 | asserting | - | - | F15 |
 | MD-SNIPPET-FIXTURE | md_snippet_rows.sh | 171 | asserting | - | DEV | F15 |
 | MD-SNIPPET-KT | md_snippet_rows.sh | 254 | asserting | - | - | F15 |
 | MD-SNIPPET-KT | md_snippet_rows.sh | 262 | asserting | - | - | F15 |
 | MD-SNIPPET-KT | md_snippet_rows.sh | 265 | manual | - | - | F15 |
 | MD-SNIPPET-OPEN | md_snippet_rows.sh | 227 | asserting | - | - | F15 |
-| MD-SNIPPET-PACKS | md_snippet_rows.sh | 473 | asserting | - | - | F15 |
-| MD-SNIPPET-PACKS | md_snippet_rows.sh | 475 | manual | - | - | F15 |
-| MD-SNIPPET-PACKS | md_snippet_rows.sh | 477 | asserting | - | - | F15 |
-| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 550 | manual | - | - | F15 |
-| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 562 | asserting | - | - | F15 |
-| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 576 | manual | - | - | F15 |
-| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 578 | asserting | - | - | F15 |
-| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 580 | asserting | - | - | F15 |
+| MD-SNIPPET-PACKS | md_snippet_rows.sh | 513 | asserting | - | - | F15 |
+| MD-SNIPPET-PACKS | md_snippet_rows.sh | 515 | manual | - | - | F15 |
+| MD-SNIPPET-PACKS | md_snippet_rows.sh | 517 | asserting | - | - | F15 |
+| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 590 | manual | - | - | F15 |
+| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 602 | asserting | - | - | F15 |
+| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 616 | manual | - | - | F15 |
+| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 618 | asserting | - | - | F15 |
+| MD-SNIPPET-PACKS-POPUP | md_snippet_rows.sh | 620 | asserting | - | - | F15 |
 | MD-SNIPPET-PICKER | md_snippet_rows.sh | 199 | asserting | - | REFUSED | F15 |
 | MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 299 | asserting | - | - | F15 |
 | MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 306 | asserting | - | - | F15 |
 | MD-SNIPPET-TABSTOP | md_snippet_rows.sh | 309 | manual | - | - | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 355 | manual | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 360 | asserting | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 371 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD | md_snippet_rows.sh | 373 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 382 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 387 | control | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 398 | control | - | - | F15 |
-| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 400 | manual | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 327 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 338 | asserting | - | - | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 340 | asserting | - | PY_ITEMS | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 342 | asserting | - | PY_ITEMS (proximity) | F15 |
-| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 346 | manual | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-TABWALK | md_snippet_rows.sh | 323 | asserting | - | - | - |
+| MD-SNIPPET-TABWALK | md_snippet_rows.sh | 346 | asserting | - | N5 | - |
+| MD-SNIPPET-TABWALK | md_snippet_rows.sh | 349 | manual | - | N5 (proximity) | - |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 395 | manual | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 400 | asserting | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 411 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD | md_snippet_rows.sh | 413 | manual | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 422 | manual | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 427 | control | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 438 | control | - | - | F15 |
+| MD-SNIPPET-WORD-CTRL | md_snippet_rows.sh | 440 | manual | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 367 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 378 | asserting | - | - | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 380 | asserting | - | PY_ITEMS | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 382 | asserting | - | PY_ITEMS (proximity) | F15 |
+| MD-SNIPPET-WORD-PY | md_snippet_rows.sh | 386 | manual | - | PY_ITEMS (proximity) | F15 |
 | MD-TASK-BOX | md_task_rows.sh | 183 | manual | - | - | F16 |
 | MD-TASK-BOX | md_task_rows.sh | 185 | asserting | - | - | F16 |
 | MD-TASK-EDITOR-TEXT | md_task_rows.sh | 143 | asserting | - | - | F16 |
@@ -1304,10 +1307,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-TOC-CTL | md_toc_rows.sh | 133 | manual | - | - | F16 |
 | MD-TOC-CTL | md_toc_rows.sh | 140 | manual | - | - | F16 |
 | MD-TOC-CTL | md_toc_rows.sh | 142 | control | - | - | F16 |
-| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 521 | manual | - | - | F14d |
-| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 523 | asserting | - | - | F14d |
-| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 527 | manual | - | - | F14d |
-| MULTI-RTL-CONTINUATION | arabic_ime_rows.sh | 489 | asserting | - | - | F14e |
+| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 554 | manual | - | - | F14d |
+| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 556 | asserting | - | - | F14d |
+| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 560 | manual | - | - | F14d |
+| MULTI-RTL-CONTINUATION | arabic_ime_rows.sh | 516 | asserting | - | ALLRC (proximity) | F14e |
+| MULTI-RTL-CONTINUATION | arabic_ime_rows.sh | 518 | manual | - | ALLRC | F14e |
+| MULTI-RTL-CONTINUATION | arabic_ime_rows.sh | 520 | manual | - | ALLRC | F14e |
+| MULTI-RTL-CONTINUATION | arabic_ime_rows.sh | 522 | asserting | - | ALLRC (proximity) | F14e |
 | NAV1 | qa_touch.sh | 971 | manual | - | P2 | - |
 | NAV1 | qa_touch.sh | 973 | asserting | - | P3 | - |
 | NAV2 | qa_touch.sh | 1004 | asserting | - | - | - |
@@ -1808,22 +1814,22 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R12-RENAME | r12_rows.sh | 371 | asserting | - | R_CALL | R12 |
 | R12INSTALL | r12_rows.sh | 324 | asserting | - | - | R12 |
 | R12PRE | r12_rows.sh | 323 | asserting | - | - | R12 |
-| R15-FIXTURE | tablet_rows.sh | 131 | asserting | - | - | R15 |
-| R15-LAYOUT-LINE | tablet_rows.sh | 176 | manual | - | - | R15 |
-| R15-LAYOUT-LINE | tablet_rows.sh | 178 | asserting | - | - | R15 |
-| R15MENU-411-OVERFLOW | tablet_rows.sh | 250 | asserting | - | OFF | R15 |
-| R15MENU-411-VIS | tablet_rows.sh | 251 | manual | - | OFF | R15 |
-| R15MENU-LAND-ROW | tablet_rows.sh | 233 | asserting | - | CW | R15 |
-| R15MENU-LAND-VIS | tablet_rows.sh | 234 | manual | - | CW | R15 |
-| R15SHORT-ALIVE | tablet_rows.sh | 205 | asserting | - | - | R15 |
-| R15SHORT-LAYOUT | tablet_rows.sh | 206 | manual | - | - | R15 |
-| R15SHORT-LINE | tablet_rows.sh | 203 | asserting | - | - | R15 |
-| R15SHORT-SPLIT | tablet_rows.sh | 204 | asserting | - | - | R15 |
-| R15TAB-ALIVE | tablet_rows.sh | 182 | asserting | - | - | R15 |
-| R15TAB-DOCK | tablet_rows.sh | 180 | asserting | - | - | R15 |
-| R15TAB-LAYOUT | tablet_rows.sh | 183 | manual | - | - | R15 |
-| R15TAB-RESTORE | tablet_rows.sh | 241 | asserting | - | CW | R15 |
-| R15TAB-SPLIT | tablet_rows.sh | 181 | asserting | - | - | R15 |
+| R15-FIXTURE | tablet_rows.sh | 143 | asserting | - | - | R15 |
+| R15-LAYOUT-LINE | tablet_rows.sh | 188 | manual | - | - | R15 |
+| R15-LAYOUT-LINE | tablet_rows.sh | 190 | asserting | - | - | R15 |
+| R15MENU-411-OVERFLOW | tablet_rows.sh | 262 | asserting | - | OFF | R15 |
+| R15MENU-411-VIS | tablet_rows.sh | 263 | manual | - | OFF | R15 |
+| R15MENU-LAND-ROW | tablet_rows.sh | 245 | asserting | - | CW | R15 |
+| R15MENU-LAND-VIS | tablet_rows.sh | 246 | manual | - | CW | R15 |
+| R15SHORT-ALIVE | tablet_rows.sh | 217 | asserting | - | - | R15 |
+| R15SHORT-LAYOUT | tablet_rows.sh | 218 | manual | - | - | R15 |
+| R15SHORT-LINE | tablet_rows.sh | 215 | asserting | - | - | R15 |
+| R15SHORT-SPLIT | tablet_rows.sh | 216 | asserting | - | - | R15 |
+| R15TAB-ALIVE | tablet_rows.sh | 194 | asserting | - | - | R15 |
+| R15TAB-DOCK | tablet_rows.sh | 192 | asserting | - | - | R15 |
+| R15TAB-LAYOUT | tablet_rows.sh | 195 | manual | - | - | R15 |
+| R15TAB-RESTORE | tablet_rows.sh | 253 | asserting | - | CW | R15 |
+| R15TAB-SPLIT | tablet_rows.sh | 193 | asserting | - | - | R15 |
 | R15a-ARABIC-CARET | r15a_rows.sh | 123 | asserting | - | - | R15 |
 | R15a-ARABIC-WRAP | r15a_rows.sh | 120 | asserting | - | - | R15 |
 | R15a-BACK | r15a_rows.sh | 113 | manual | - | - | R15 |
@@ -1956,7 +1962,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SH-1-ssh | split_rows.sh | 441 | asserting | - | - | F06 |
 | SH-2 | split_rows.sh | 435 | asserting | - | - | F06 |
 | SHIM | split_rows.sh | 428 | asserting | - | - | F06 |
-| SNIPPET-YAML-TOML-JSON | md_snippet_rows.sh | 613 | asserting | - | - | F14d |
+| SNIPPET-YAML-TOML-JSON | md_snippet_rows.sh | 653 | asserting | - | - | F14d |
 | SP1 | split_rows.sh | 173 | asserting | - | - | R06 |
 | SP10 | split_rows.sh | 335 | manual | - | - | R06 |
 | SP11 | split_rows.sh | 209 | asserting | - | - | R06 |

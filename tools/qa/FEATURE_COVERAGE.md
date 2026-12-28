@@ -123,8 +123,8 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - MD-INSERT-TOC: md_link_rows.sh:193, md_link_rows.sh:196
 - MD-LINK-CHECK: md_link_rows.sh:219, md_link_rows.sh:222
 - MD-RENAME-HEADING: md_link_rows.sh:208, md_link_rows.sh:211
-- MULTI-BACKSPACE-CLUSTER: arabic_ime_rows.sh:521, arabic_ime_rows.sh:523, arabic_ime_rows.sh:527
-- MULTI-RTL-CONTINUATION: arabic_ime_rows.sh:489
+- MULTI-BACKSPACE-CLUSTER: arabic_ime_rows.sh:554, arabic_ime_rows.sh:556, arabic_ime_rows.sh:560
+- MULTI-RTL-CONTINUATION: arabic_ime_rows.sh:516, arabic_ime_rows.sh:518, arabic_ime_rows.sh:520, arabic_ime_rows.sh:522
 - PY-FORMAT-ON-SAVE: python_lsp_rows.sh:742, python_lsp_rows.sh:746
 - PY-INSERT-DOCSTRING: python_lsp_rows.sh:707, python_lsp_rows.sh:710, python_lsp_rows.sh:713
 - PY-ORGANIZE-IMPORTS: python_lsp_rows.sh:688, python_lsp_rows.sh:691, python_lsp_rows.sh:694
@@ -151,7 +151,7 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - R08-KEYBINDINGS: run_f01_f22.sh:2451
 - R08-USER-BINDING: run_f01_f22.sh:2458
 - R09-REPLACE: run_f01_f22.sh:2438
-- R15-LAYOUT-LINE: tablet_rows.sh:176, tablet_rows.sh:178
+- R15-LAYOUT-LINE: tablet_rows.sh:188, tablet_rows.sh:190
 - R15a-VIEW-FILE: r15a_rows.sh:92
 - R15a-VIEW-TEXT: r15a_rows.sh:90
 - R16a-COLD-MEDIAN: r16_rows.sh:122
@@ -160,7 +160,7 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - R16a-THEME-CYCLE: r16_rows.sh:318, r16_rows.sh:320
 - R16a-THEME-SURVIVE: r16_rows.sh:327, r16_rows.sh:329, r16_rows.sh:331, r16_rows.sh:333
 - R16a-TREE-5000: r16_rows.sh:166, r16_rows.sh:168
-- SNIPPET-YAML-TOML-JSON: md_snippet_rows.sh:613
+- SNIPPET-YAML-TOML-JSON: md_snippet_rows.sh:653
 - TABS-NEW-IN-VIEW: run_f01_f22.sh:2558
 - TREE: run_f01_f22.sh:2525, run_f01_f22.sh:2555
 - TT5: qa_touch.sh:766, qa_touch.sh:768, qa_touch.sh:770

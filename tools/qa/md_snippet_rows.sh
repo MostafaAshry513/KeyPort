@@ -309,6 +309,46 @@ else
   resn MD-SNIPPET-TABSTOP "a snippet picked from the popup leaves its placeholders live" "probe.kt could not be opened (the tree route did not reach it), so nothing was typed into a .kt file and nothing was measured. Not a product finding"
 fi
 
+# THE TAB WALK: a snippet with more than one stop is a SESSION, and the session ENDING is the part no caret read can
+# prove. Tab moves to the next stop, Shift+Tab back to the previous one, and after the last stop the session is dropped
+# (MainActivity.kt:7003-7005, `if (r.index == 0) snippetSession = null`). A caret that lands somewhere plausible looks the
+# same whether the session moved it or the editor did, so the ending is read the only way it can be: after the last stop a
+# Tab must INSERT AN INDENT, which a live session would have swallowed. The editor's own character count is the witness,
+# and it is read from the same dump the status line comes from.
+W1=0; open_fixture 'probe\.kt' 'class Probe' && W1=1
+if [ "$W1" = 1 ]; then
+  key enter; txt "fun"; sleep 1; texts md-walk-before >/dev/null
+  LANG_WALK=$(editor_lang md-walk-before)
+  if [ "$LANG_WALK" != "$KOTLIN_EXPECT" ]; then
+    res MD-SNIPPET-TABWALK "Tab walks a snippet's stops, Shift+Tab walks back, and the session ends after the last one" 0 "WRONG FILE: the status line reads '$LANG_WALK' where this row means '$KOTLIN_EXPECT', so nothing here is claimed about the tab walk"
+  else
+    ctrl space; sleep 2; key enter; sleep 1
+    S1=$(status md-walk-1); texts md-walk-1 >/dev/null 2>&1
+    read -r N1 _ <<< "$(ed_end_read "$OUT/md-walk-1.xml")"
+    key tab; sleep 1
+    S2=$(status md-walk-2); texts md-walk-2 >/dev/null 2>&1
+    read -r N2 _ <<< "$(ed_end_read "$OUT/md-walk-2.xml")"
+    adb shell input keycombination $SHIFT $(keycode_checked tab); sleep 1
+    S3=$(status md-walk-3)
+    # past the last stop: Tab reaches the final (index 0) stop, which drops the session; the next Tab must indent
+    key tab; sleep 1; key tab; sleep 1
+    texts md-walk-4 >/dev/null 2>&1
+    read -r N4 _ <<< "$(ed_end_read "$OUT/md-walk-4.xml")"
+    key tab; sleep 1
+    texts md-walk-5 >/dev/null 2>&1
+    read -r N5 _ <<< "$(ed_end_read "$OUT/md-walk-5.xml")"
+    N1=${N1:-0}; N2=${N2:-0}; N4=${N4:-0}; N5=${N5:-0}
+    # THE THREE CLAIMS, EACH ITS OWN CONDITION: a stop move changes no text, the way back returns to the same place, and the
+    # Tab after the last stop adds characters. A session that never ended swallows that Tab and N5 stays equal to N4.
+    WALK_MOVED=0; [ -n "$S1" ] && [ -n "$S2" ] && [ "$S1" != "$S2" ] && WALK_MOVED=1
+    WALK_BACK=0; [ -n "$S1" ] && [ "$S3" = "$S1" ] && WALK_BACK=1
+    WALK_ENDED=0; [ "$N5" -gt "$N4" ] 2>/dev/null && WALK_ENDED=1
+    res MD-SNIPPET-TABWALK "Tab walks a snippet's stops, Shift+Tab walks back, and the session ends after the last one: the caret reads '$S1' at the first stop, '$S2' after Tab, and '$S3' after Shift+Tab (equal to the first means it walked back). Past the last stop a Tab adds $((N5 - N4)) character(s) to the editor ($N4 -> $N5), which a live session would have swallowed - that is the session ending, read rather than assumed" $([ "$WALK_MOVED" = 1 ] && [ "$WALK_BACK" = 1 ] && [ "$WALK_ENDED" = 1 ] && echo 1 || echo 0) "status reads: stop1 '$S1', after Tab '$S2', after Shift+Tab '$S3'; editor chars at the last stop $N4, after one more Tab $N5; file $LANG_WALK; see md-walk-1..5 dumps"
+  fi
+else
+  resn MD-SNIPPET-TABWALK "Tab walks a snippet's stops, Shift+Tab walks back, and the session ends after the last one" "probe.kt could not be opened (the tree route did not reach it), so no snippet was inserted and nothing was measured. Not a product finding"
+fi
+
 # THE READER'S OWN POSITIVE CONTROL, BEFORE ANY READING OF .kt. Run 50895300957 came back "log line: none" for WORD and for
 # WORD-CTRL with two byte-identical screenshots, so the control passed for the wrong reason; run 50899229527 then gave the
 # python arm items=1 with h=0 and no child, while its own screenshot showed a drawn popup with one row ("all", "def all").
