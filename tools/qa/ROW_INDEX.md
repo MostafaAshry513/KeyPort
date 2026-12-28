@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 716 carry a guard, 300 derived, 416 proximity (58%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2199 rows below, 1861 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 338 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2198 rows below, 1863 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 335 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -821,7 +821,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | FO-FILE | folder_open_rows.sh | 496 | manual | - | - | F03 |
 | FO-FILE | folder_open_rows.sh | 508 | manual | - | - | F03 |
 | FO-FILE | folder_open_rows.sh | 516 | manual | - | - | F03 |
-| FO-FIXTURE | folder_open_rows.sh | 384 | asserting | - | - | - |
+| FO-FIXTURE | folder_open_rows.sh | 384 | asserting | - | - | F03 |
 | FO-OPEN | folder_open_rows.sh | 415 | manual | - | FO_LOG0 (proximity) | F03 |
 | FO-OPEN | folder_open_rows.sh | 419 | manual | - | FO_LOG0 (proximity) | F03 |
 | FO-OPEN | folder_open_rows.sh | 433 | manual | - | - | F03 |
@@ -1563,7 +1563,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R03-DELOPEN | r03_tab_rows.sh | 269 | asserting | - | - | - |
 | R03-DELOPEN-SAY | r03_tab_rows.sh | 277 | asserting | - | - | - |
 | R03-EXPAND | r03_tab_rows.sh | 234 | asserting | - | - | - |
-| R03-OPEN | r03_tab_rows.sh | 209 | manual | - | - | - |
+| R03-OPEN | r03_tab_rows.sh | 209 | manual | - | - | R03 |
 | R03-TABRENAME | r03_tab_rows.sh | 223 | asserting | - | - | - |
 | R04 | run_f01_f22.sh | 1690 | asserting | - | - | - |
 | R05-CLOSE | run_f01_f22.sh | 1248 | asserting | - | - | R05 |
@@ -1976,7 +1976,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | T04-OPEN | r04_rows.sh | 128 | asserting | - | - | R04 |
 | T04-REFRESH | r04_rows.sh | 201 | asserting | - | - | R04 |
 | T04-RENAME | r04_rows.sh | 173 | asserting | - | - | R04 |
-| T04-SSH | r04_rows.sh | 95 | manual | - | - | - |
+| T04-SSH | r04_rows.sh | 95 | manual | - | - | R04 |
 | T04-TREEFOCUS | r04_rows.sh | 183 | asserting | - | - | R04 |
 | T04-VISUAL | r04_rows.sh | 212 | manual | - | - | R04 |
 | TA1 | qa_touch.sh | 617 | asserting | - | - | F06 |
@@ -2054,16 +2054,15 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-TYPE-INTEGRITY | term_probe_rows.sh | 162 | asserting | - | - | - |
 | TERM-ZOOM | term_zoom_rows.sh | 74 | asserting | - | - | F06 |
 | TERMCHORD-CTRL | term_chords_rows.sh | 75 | control | - | - | F06 |
-| TERMCHORD-CTRLC | term_chords_rows.sh | 176 | manual | - | BASE (proximity) | F06 |
-| TERMCHORD-CTRLC | term_chords_rows.sh | 178 | control | - | COPYC | F06 |
+| TERMCHORD-CTRLC | term_chords_rows.sh | 172 | manual | - | BASE (proximity) | F06 |
+| TERMCHORD-CTRLC | term_chords_rows.sh | 174 | control | - | COPYC | F06 |
 | TERMCHORD-CTRLP | term_chords_rows.sh | 120 | control | - | SZ | F06 |
-| TERMCHORD-E | term_chords_rows.sh | 184 | manual | - | COPYC (proximity) | F06 |
+| TERMCHORD-E | term_chords_rows.sh | 180 | manual | - | COPYC (proximity) | F06 |
 | TERMCHORD-G | term_chords_rows.sh | 92 | asserting | - | SZ | F06 |
 | TERMCHORD-P | term_chords_rows.sh | 84 | asserting | - | SZ | F06 |
 | TERMCHORD-SETTINGS | term_chords_rows.sh | 98 | asserting | - | SZ | F06 |
-| TERMCHORD-UP | term_chords_rows.sh | 148 | manual | - | - | F06 |
-| TERMCHORD-UP | term_chords_rows.sh | 150 | manual | - | SZ | F06 |
-| TERMCHORD-UP | term_chords_rows.sh | 152 | asserting | - | SZ | F06 |
+| TERMCHORD-UP | term_chords_rows.sh | 146 | manual | - | SZ | F06 |
+| TERMCHORD-UP | term_chords_rows.sh | 148 | asserting | - | SZ | F06 |
 | TERMRESIZE1 | qa_touch.sh | 641 | manual | - | - | F06 |
 | TERMRESIZE1 | qa_touch.sh | 643 | manual | - | - | F06 |
 | TERMRESIZE1 | qa_touch.sh | 645 | asserting | - | - | F06 |
