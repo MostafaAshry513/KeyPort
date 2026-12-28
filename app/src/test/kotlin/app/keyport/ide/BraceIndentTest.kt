@@ -27,6 +27,36 @@ class BraceIndentTest {
         return BraceIndent.afterEnter(line.takeWhile { it == ' ' || it == '\t' }, last, next, unit)
     }
 
+    /**
+     * EVERY SCOPE THE EDITOR CAN OPEN INDENTS ON A BRACE, OR SAYS WHY IT DOES NOT.
+     *
+     * This set has already been missed once: Groovy and PHP shipped coloured, commentable, in the status line and in
+     * the outline, with no indent after `{` - because a language has to reach four tables and only three of them had a
+     * test that would notice. The comment above SCOPES names the languages that are out on purpose; this makes that
+     * naming a mechanism, so a brace language added in six months reds here instead of shipping a body in its header's
+     * column.
+     */
+    @Test fun everyScopeTheEditorCanOpenIndentsOnABraceOrSaysWhyItDoesNot() {
+        // Each of these has blocks that are not braces: Python's indentation, shell's if/then/fi, Ruby's end, YAML and
+        // TOML's structure, SQL's BEGIN/END, a Dockerfile's instructions, a recipe line, an ignore pattern, and the
+        // markup languages, where an indent after `{` would be moving a caret in data rather than in code.
+        val noBrace = setOf(
+            "source.python", "source.shell", "source.ruby", "source.yaml", "source.toml", "source.sql",
+            "source.dockerfile", "source.makefile", "source.ignore",
+            "text.html.basic", "text.xml", "text.html.markdown",
+        )
+        val reachable = Syntax.scopes() + ConfigNames.scopes()
+        val missing = reachable.filter { !BraceIndent.indents(it) && it !in noBrace }
+        assertEquals("these scopes can be opened and neither indent on a brace nor say why not: " +
+            missing.joinToString(", "), emptyList<String>(), missing)
+        // AND THE LIST IS EXACTLY THE SCOPES THAT DO NOT, so it cannot be used to hide a language that should indent.
+        assertEquals("the no-brace list and the scopes that do not indent disagree",
+            noBrace, reachable - BraceIndent.scopes())
+        // The set may not name a scope no file can reach, or a deleted language can hide in it.
+        assertEquals("these scopes are indented on a brace and no file can reach them: " +
+            (BraceIndent.scopes() - reachable).joinToString(", "), emptySet<String>(), BraceIndent.scopes() - reachable)
+    }
+
     @Test fun aBlockOpenerIndentsItsBody() {
         assertEquals("fun f() { + Enter puts the body one unit in", "\n    ", enter("fun f() {"))
         assertEquals("val x = mapOf(", null, enter("val x = mapOf("))

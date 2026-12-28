@@ -43,6 +43,14 @@ object BraceIndent {
     fun indents(scope: String?): Boolean = scope in SCOPES
 
     /**
+     * Every scope this object indents, so a test can walk it against the scopes the editor can open. The set above is
+     * the fourth table a new language has to reach, and it has already been missed once: Groovy and PHP shipped
+     * coloured, commentable and outlined with no indent on a brace, and nothing failed. An accessor is what lets the
+     * coverage test ask the set what it holds instead of a reader remembering it.
+     */
+    fun scopes(): Set<String> = SCOPES
+
+    /**
      * What Enter should insert at the caret, or null when the line opens no block.
      *
      * [lastCode] is the last character of code before the caret and [nextCode] the first one after it, both read from
