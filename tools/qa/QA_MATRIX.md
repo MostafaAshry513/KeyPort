@@ -269,7 +269,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - debug_rows.sh: 18 of 18 ids named
 - diff_frames.sh: 29 of 33 ids named; unlisted: D10, D11, D13, D14
 - doc_intent_rows.sh: 1 of 1 ids named
-- f02_theme_rows.sh: 4 of 4 ids named
+- f02_theme_rows.sh: 5 of 5 ids named
 - f13_grammar_rows.sh: 19 of 21 ids named; unlisted: F13BROKEN, F13CTL
 - f16_preview_rows.sh: 25 of 25 ids named
 - f19_pair.inc.sh: 2 of 2 ids named
@@ -334,7 +334,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - restore_enc_rows.sh: 6 of 6 ids named
 - revert_rows.sh: 4 of 4 ids named
 - rotate_rows.sh: 3 of 3 ids named
-- run_f01_f22.sh: 94 of 106 ids named; unlisted: ALL, F01-WELCOME-CLOSE, F04-FIND-REQUERY, F09-FROM-TREE, F09-TREE-RESTORE, F19-LOCAL-CRLF, F19-WIN1252, PREREQ-SSH, R01B-FIND-ANSWER, R01B-FIND-FLOOR, R01a, R04
+- run_f01_f22.sh: 93 of 105 ids named; unlisted: ALL, F01-WELCOME-CLOSE, F04-FIND-REQUERY, F09-FROM-TREE, F09-TREE-RESTORE, F19-LOCAL-CRLF, F19-WIN1252, PREREQ-SSH, R01B-FIND-ANSWER, R01B-FIND-FLOOR, R01a, R04
 - save_all_rows.sh: 4 of 4 ids named
 - split_rows.sh: 32 of 32 ids named
 - stack_restore_rows.sh: 17 of 17 ids named

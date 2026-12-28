@@ -124,7 +124,7 @@ txt "val s = \"str\" // note"; sleep 1
 S0=$(SETTING); shot f02-theme0; dump f02-theme0 >/dev/null; C0=$(COLS f02-theme0)
 
 # F02-THEME-SETTING: cycling writes each of the four names, in order, to the app's own settings file.
-SEQ="$S0"; for i in 1 2 3 4; do calt t; sleep 2; SEQ="$SEQ $(SETTING)"; done
+SEQ="$S0"; shot f02-cycle0; for i in 1 2 3 4; do calt t; sleep 2; SEQ="$SEQ $(SETTING)"; if [ "$i" = 1 ]; then shot f02-cycle1; fi; done
 DIST=$(printf '%s\n' $SEQ | tr ' ' '\n' | grep . | sort -u | wc -l)
 if [ -z "$S0" ] || [ "$S0" = "unknown" ]; then
   resn F02-THEME-SETTING "cycling the theme writes each of the four theme names to settings.json in order" "settings.json carried no theme to start from ('${S0:-nothing}'), so no name was read and nothing about the setting was measured"
@@ -132,6 +132,19 @@ elif [ "$DIST" -ne 4 ]; then
   res F02-THEME-SETTING "cycling the theme writes each of the four theme names to settings.json in order" 0 "four cycles read $DIST distinct names ('$SEQ'), and Settings.THEMES has exactly four (darcula, ayu-dark, solarized_dark, quietlight), so the cycle did not visit them all"
 else
   res F02-THEME-SETTING "cycling the theme writes each of the four theme names to settings.json in order" 1 "DISCOVERY RUN - driver never run on a device, read the artifacts before counting: settings.json carried '$SEQ' across four Ctrl+Alt+T cycles - $DIST distinct names for four themes, read from files/settings.json"
+fi
+
+# F17-THEME, MOVED HERE FROM run_f01_f22.sh. The claim and the verdict are the row's own, unchanged: the editor band's
+# dominant colour before and after one Ctrl+Alt+T. It lives here because this script presses that chord and samples that
+# band already, and because the script it came from has no row filter, so every arm of the row's control paid a full run
+# there. The frames it reads are this script's own; the whole-frame hash pair the old home printed with it was that
+# script's helper, not part of the claim, and is not re-added here.
+TB=$(python3 tools/qa/band_colors.py "$OUT/f02-cycle0.png" --dominant 0 600 1080 800 2>/dev/null | tail -1)
+TA=$(python3 tools/qa/band_colors.py "$OUT/f02-cycle1.png" --dominant 0 600 1080 800 2>/dev/null | tail -1)
+if [ -z "$TB" ] || [ -z "$TA" ]; then
+  resn F17-THEME "Ctrl+Alt+T cycles theme" "neither frame could be read for its band colour ('${TB:-none}' before, '${TA:-none}' after), so this row cannot say the palette changed"
+else
+  res F17-THEME "Ctrl+Alt+T cycles theme" $([ "$TB" != "$TA" ] && echo 1 || echo 0) "the editor band's dominant colour changed ${TB} -> ${TA} across the chord (band 0,600 1080x800 of f02-cycle0.png and f02-cycle1.png). A caret blink, a clock tick or a redraw of the same theme leaves that colour unchanged"
 fi
 
 # F02-THEME-TOKENS: on one frame the keyword, the string and the comment are three distinct colours.

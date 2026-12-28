@@ -75,12 +75,12 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - EF18: qa_features.sh:221
 - EF19: qa_features.sh:224
 - EF20: qa_features.sh:226
-- F03: run_f01_f22.sh:2429
+- F03: run_f01_f22.sh:2421
 - F04-GOTO: caret_rows.sh:818, caret_rows.sh:820, caret_rows.sh:865, caret_rows.sh:867
-- F06-FOCUS: run_f01_f22.sh:1050
-- F06-KEYGEN: run_f01_f22.sh:1062
-- F12-REMOTE-TYPE: run_f01_f22.sh:1679
-- F13-GIT-LIST: run_f01_f22.sh:1688
+- F06-FOCUS: run_f01_f22.sh:1042
+- F06-KEYGEN: run_f01_f22.sh:1054
+- F12-REMOTE-TYPE: run_f01_f22.sh:1671
+- F13-GIT-LIST: run_f01_f22.sh:1680
 - F8: NO DECLARATION
 - FOLD0: fold_rows.sh:241
 - FOLD1: fold_rows.sh:248
@@ -129,28 +129,28 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - PY-INSERT-DOCSTRING: python_lsp_rows.sh:707, python_lsp_rows.sh:710, python_lsp_rows.sh:713
 - PY-ORGANIZE-IMPORTS: python_lsp_rows.sh:688, python_lsp_rows.sh:691, python_lsp_rows.sh:694
 - PY-RUN-NEAREST-TEST: python_lsp_rows.sh:723, python_lsp_rows.sh:726, python_lsp_rows.sh:729
-- R01-SAF-12MB: run_f01_f22.sh:1624
-- R01-SAF-12MB-TEXT: run_f01_f22.sh:1630, run_f01_f22.sh:1632
-- R01-SAF-2MB: run_f01_f22.sh:1602
-- R01B-FIND: run_f01_f22.sh:2179, run_f01_f22.sh:2181
-- R01B-GOTO: run_f01_f22.sh:2037, run_f01_f22.sh:2039, run_f01_f22.sh:2041
-- R01B-MODE: run_f01_f22.sh:2046
-- R01B-REFUSED: run_f01_f22.sh:2225, run_f01_f22.sh:2227, run_f01_f22.sh:2229, run_f01_f22.sh:2231
-- R01B-SCROLL: run_f01_f22.sh:2084, run_f01_f22.sh:2086, run_f01_f22.sh:2088, run_f01_f22.sh:2090, run_f01_f22.sh:2092
-- R01B-TAIL: run_f01_f22.sh:2191, run_f01_f22.sh:2193
-- R01B-TRUNC: run_f01_f22.sh:2051, run_f01_f22.sh:2053
+- R01-SAF-12MB: run_f01_f22.sh:1616
+- R01-SAF-12MB-TEXT: run_f01_f22.sh:1622, run_f01_f22.sh:1624
+- R01-SAF-2MB: run_f01_f22.sh:1594
+- R01B-FIND: run_f01_f22.sh:2171, run_f01_f22.sh:2173
+- R01B-GOTO: run_f01_f22.sh:2029, run_f01_f22.sh:2031, run_f01_f22.sh:2033
+- R01B-MODE: run_f01_f22.sh:2038
+- R01B-REFUSED: run_f01_f22.sh:2217, run_f01_f22.sh:2219, run_f01_f22.sh:2221, run_f01_f22.sh:2223
+- R01B-SCROLL: run_f01_f22.sh:2076, run_f01_f22.sh:2078, run_f01_f22.sh:2080, run_f01_f22.sh:2082, run_f01_f22.sh:2084
+- R01B-TAIL: run_f01_f22.sh:2183, run_f01_f22.sh:2185
+- R01B-TRUNC: run_f01_f22.sh:2043, run_f01_f22.sh:2045
 - R03: NO DECLARATION
-- R04: run_f01_f22.sh:1690
-- R05-CLOSE: run_f01_f22.sh:1248
-- R05-SWITCH: run_f01_f22.sh:1244
+- R04: run_f01_f22.sh:1682
+- R05-CLOSE: run_f01_f22.sh:1240
+- R05-SWITCH: run_f01_f22.sh:1236
 - R06-FOCUS: r06_focus_rows.sh:175, r06_focus_rows.sh:178
 - R06-SPLIT-MIRROR: caret_rows.sh:955, caret_rows.sh:957, caret_rows.sh:959, caret_rows.sh:961, caret_rows.sh:963, caret_rows.sh:965, caret_rows.sh:967, caret_rows.sh:969
 - R06-TERMINAL: caret_rows.sh:1157, caret_rows.sh:1172, caret_rows.sh:1174, caret_rows.sh:1176, caret_rows.sh:1182
 - R06-TYPE-LEFT: caret_rows.sh:1317, caret_rows.sh:1319, caret_rows.sh:1321, caret_rows.sh:1323
 - R06-TYPE-RIGHT: caret_rows.sh:1307, caret_rows.sh:1309, caret_rows.sh:1311, caret_rows.sh:1313
-- R08-KEYBINDINGS: run_f01_f22.sh:2451
-- R08-USER-BINDING: run_f01_f22.sh:2458
-- R09-REPLACE: run_f01_f22.sh:2438
+- R08-KEYBINDINGS: run_f01_f22.sh:2443
+- R08-USER-BINDING: run_f01_f22.sh:2450
+- R09-REPLACE: run_f01_f22.sh:2430
 - R15-LAYOUT-LINE: tablet_rows.sh:188, tablet_rows.sh:190
 - R15a-VIEW-FILE: r15a_rows.sh:92
 - R15a-VIEW-TEXT: r15a_rows.sh:90
@@ -161,8 +161,8 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - R16a-THEME-SURVIVE: r16_rows.sh:327, r16_rows.sh:329, r16_rows.sh:331, r16_rows.sh:333
 - R16a-TREE-5000: r16_rows.sh:166, r16_rows.sh:168
 - SNIPPET-YAML-TOML-JSON: md_snippet_rows.sh:653
-- TABS-NEW-IN-VIEW: run_f01_f22.sh:2558
-- TREE: run_f01_f22.sh:2525, run_f01_f22.sh:2555
+- TABS-NEW-IN-VIEW: run_f01_f22.sh:2550
+- TREE: run_f01_f22.sh:2517, run_f01_f22.sh:2547
 - TT5: qa_touch.sh:766, qa_touch.sh:768, qa_touch.sh:770
 - TV1: qa_touch.sh:447, qa_touch.sh:448, qa_touch.sh:449
 - TV2: qa_touch.sh:470, qa_touch.sh:471, qa_touch.sh:472

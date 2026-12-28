@@ -1015,18 +1015,10 @@ adb shell am force-stop $PKG; sleep 2; adb shell am start -n $PKG/.MainActivity 
 T2=$(texts s09 | grep -c 'settings.json'); ok=0; [ "$T2" -gt 0 ] && ok=1
 res F20-SETTINGS-RESTORE "settings.json tab restored after kill (v4.4: asserted)" $([ "$T2" -gt 0 ] && echo 1 || echo 0) "the settings tab's nodes after restart: $T2"
 
-# F17: theme cycle, wrap, zoom
-fresh; sleep 1; shot 10-theme-before; B=$(sha); calt t; sleep 1; shot 10-theme; A=$(sha)
-# THE COLOUR THE EDITOR BAND IS MOSTLY MADE OF, BEFORE AND AFTER THE CHORD. A screenshot hash changes when a caret blinks
-# or the clock ticks, so it cannot say a theme cycled; a count of unique colours cannot either. The band's dominant colour
-# is the editor's background, and that is exactly what a theme switch changes.
-TB=$(python3 tools/qa/band_colors.py "$OUT/10-theme-before.png" --dominant 0 600 1080 800 2>/dev/null | tail -1)
-TA=$(python3 tools/qa/band_colors.py "$OUT/10-theme.png" --dominant 0 600 1080 800 2>/dev/null | tail -1)
-if [ -z "$TB" ] || [ -z "$TA" ]; then
-  resn F17-THEME "Ctrl+Alt+T cycles theme" "neither frame could be read for its band colour ('${TB:-none}' before, '${TA:-none}' after), so this row cannot say the palette changed"
-else
-  res F17-THEME "Ctrl+Alt+T cycles theme" $([ "$TB" != "$TA" ] && echo 1 || echo 0) "the editor band's dominant colour changed ${TB} -> ${TA} across the chord (band 0,600 1080x800 of 10-theme-before.png and 10-theme.png; screen ${B} -> ${A}). A caret blink, a clock tick or a redraw of the same theme leaves that colour unchanged"
-fi
+# F17: wrap, zoom. F17-THEME MOVED OUT to tools/qa/f02_theme_rows.sh, which presses this chord and samples this band
+# already; the row id, its claim and its verdict are unchanged there. It left for the same reason the paste and caret rows
+# left: this script has no row filter, so every arm of a red/green control paid a full run here.
+fresh; sleep 1
 adb shell input tap 400 600; sleep 1; dump 11pre >/dev/null; WZ0=$(editor_text 11pre); SZ0=$(status 11pre)
 alt z; ctrl equals; ctrl minus; sleep 1; shot 11-zoom; dump 11post >/dev/null; WZ1=$(editor_text 11post); SZ1=$(status 11post)
 # "no crash" WAS THE WHOLE ROW, AND IT WAS HARDCODED. The shortcuts are chords, so the defect they can have is a chord
