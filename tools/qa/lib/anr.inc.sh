@@ -107,7 +107,12 @@ _anr_dump() { # <dumpname> -> 0 when $OUT/<name>.xml was written by this call, 1
   $AD shell uiautomator dump "$dev" >/dev/null 2>&1 || { ANR_DUMP_WHY="uiautomator dump failed for $dev"; return 1; }
   $AD exec-out cat "$dev" > "$f" 2>/dev/null || { ANR_DUMP_WHY="the dump could not be read back from $dev"; rm -f "$f"; return 1; }
   [ -s "$f" ] || { ANR_DUMP_WHY="$f is empty after the dump"; rm -f "$f"; return 1; }
-  after=$(stat -c %Y "$f" 2>/dev/null || echo "$t0")
+  # A STAT THAT FAILS MUST NOT READ AS A FRESH FILE. The fallback used to be `|| echo "$t0"`, which turned a failed stat
+  # into exactly the value the freshness test below wants - the guard passed because it had nothing to compare, not because
+  # the file was new. A refused read is a refusal here, with its own reason, like every other exit above.
+  if ! after=$(stat -c %Y "$f" 2>/dev/null); then
+    ANR_DUMP_WHY="$f has no readable modification time, so there is no way to tell whether it is this screen"; rm -f "$f"; return 1
+  fi
   [ "${after:-0}" -ge "$t0" ] || { ANR_DUMP_WHY="$f was written before the dump was asked for, so it is not this screen"; rm -f "$f"; return 1; }
   return 0
 }
