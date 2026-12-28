@@ -4,6 +4,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
 . "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
@@ -101,7 +102,7 @@ adb shell mkdir -p /sdcard/Documents/kpproj; python3 -c "print('\u0645\u0631\u06
 adb push /tmp/sp.py /sdcard/Documents/kpproj/sp.py >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sp.py >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear; fresh
-cshift o; sleep 4; tapt a '^Documents$'; tapt b '^kpproj$'; tapt c 'USE THIS FOLDER|Use this folder'; tapt d '^ALLOW$|^Allow$'; sleep 5
+dismiss_anr anrw 4; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
 tree_pick sp.py 8; sleep 3; want_close
 land() { adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; }
 port() { adb shell settings put system user_rotation 0; sleep 3; }
@@ -256,7 +257,7 @@ fresh clear; land; sleep 4; shot ux1-welcome-land; tapt nv "(?i)show this again|
 adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; shot ux1-welcome-after-never
 resm UX1-WELCOME2 "landscape Welcome shows the never-show link unscrolled; tapping it then restart shows no Welcome (ux1-welcome-land/neverTapped/after-never.png)" 1 "see frames"
 # UX-BINARY: opening a binary file asks first (fresh clear wiped the project: reopen it)
-cshift o; sleep 4; tapt a '^Documents$'; tapt b '^kpproj$'; tapt c 'USE THIS FOLDER|Use this folder'; tapt d '^ALLOW$|^Allow$'; sleep 5; adb shell input keyevent 4; sleep 1
+dismiss_anr anrw 4; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
 ctrl p; sleep 1; txt "zzsmall.bin"; sleep 1; key enter; sleep 3; shot ux1-binary-small
 tapt ba '(?i)^cancel$'; sleep 1; shot ux1-binary-cancelled; ctrl p; sleep 1; txt "zzbig.bin"; sleep 1; key enter; sleep 4; shot ux1-binary-big
 tapt bb '(?i)^open anyway$'; sleep 6; shot ux1-binary-viewer

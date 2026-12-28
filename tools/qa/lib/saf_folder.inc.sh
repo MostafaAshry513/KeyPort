@@ -147,6 +147,21 @@ saf_open_folder() { # FOLDER [TAG] -> 0 when the app logged a new result=path: e
     return 1
   }
   sleep 1
+  saf_finish_grant "$folder" "$returns0" "$tag"
+}
+
+# saf_finish_grant FOLDER SINCE [TAG] -> 0 when the app logged a new result=path: ending in /FOLDER
+#
+# THE LAST THREE STEPS OF A GRANT, FOR A CALLER THAT ALREADY HAS THE PICKER OPEN. Some scripts open the picker themselves
+# and measure the opening - that is the step they are about - so they cannot hand the whole act to saf_open_folder without
+# losing their own subject. What they were doing instead was pressing USE THIS FOLDER and then `^ALLOW$` blind, with no
+# read-back: the same defect the whole call fixes, in the half of it they kept. This is that half, once.
+#
+# SINCE is the number of result=path: lines taken BEFORE their chord, and it is the caller's to take - passing 0 makes an
+# earlier open in the same run able to answer for this one, which is the mistake saf_read_back's SINCE exists to prevent.
+saf_finish_grant() { # FOLDER SINCE [TAG]
+  local folder=${1:-} since=${2:-0} tag=${3:-safpick} xy
+  SAF_WHY=""
   xy=$(_saf_xy "$tag-inside" 'USE THIS FOLDER|Use this folder') || xy=""
   if [ -z "$xy" ]; then
     SAF_WHY="the picker is on screen but offers no USE THIS FOLDER ($tag-inside dump), so no folder could be chosen"
@@ -156,5 +171,5 @@ saf_open_folder() { # FOLDER [TAG] -> 0 when the app logged a new result=path: e
   # THE GRANT DIALOG IS THE SYSTEM'S SECOND STEP ON SOME IMAGES AND ABSENT ON OTHERS: tapped when it is there, never
   # required, because requiring a step a newer image drops is how a row goes red on a working build.
   xy=$(_saf_xy "$tag-confirm" '^ALLOW$|^Allow$') && [ -n "$xy" ] && { adb shell input tap $xy; sleep 3; }
-  saf_read_back "$folder" "$returns0"
+  saf_read_back "$folder" "$since"
 }

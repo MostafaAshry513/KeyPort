@@ -4,6 +4,7 @@
 # red today is the reproduction of his report, not a harness fault. Frames are required evidence for each row.
 # Usage: gap_rows.sh app-debug.apk outdir
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 . "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 . "$(dirname "$0")/lib/logcount.inc.sh"   # count_read(): the capture's status decides whether there was a read
 . "$(dirname "$0")/lib/count.inc.sh"   # dcnt(): occurrence count, or nothing when the file was not written
@@ -247,7 +248,7 @@ fresh clear
 # its own tap. openfile.inc.sh takes the same count for the same reason (:69, :128).
 PO_RET0=$(adb logcat -d -s KeyPort 2>/dev/null | grep -c 'folder.picker return result=path:' || true)
 for try in 1 2 3; do
-  cshift o; sleep 12; dismiss_anr anrw 4; tapt a '^Documents$'; sleep 2; tapt b "^$PROJ$"; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
+  dismiss_anr anrw 4; saf_open_folder "$PROJ" safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
   texts o$try >/dev/null 2>&1; grep -q 'fl\.py' "$OUT/o$try.xml" && break
 done
 # THE FILE IS FOUND BY SCROLLING (lib/tree_pick.inc.sh), NOT BY HOPING fl.py IS ABOVE THE FOLD: on 2026-12-25 the
@@ -561,7 +562,7 @@ fi
 # terminal panel until granted: "Folders look empty: the terminal needs All files access (permission)." with a tappable
 # "Allow all files access". Palette: "Settings: Grant all-files access (terminal reads /sdcard)".
 topact() { fgsnap focus | grep -m1 -E 'mResumedActivity|topResumedActivity' | tr -d '\r'; }
-pickfolder() { cshift o; sleep 12; dismiss_anr anrw 4; tapt a '^Documents$'; sleep 2; tapt b "^$PROJ$"; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 3; tapt d '^ALLOW$|^Allow$'; sleep 4; }
+dismiss_anr anrw 4; saf_open_folder "$PROJ" safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE deny >/dev/null 2>&1
 fresh clear; sleep 2; pickfolder; texts fs-p0 >/dev/null
 FST=$(dcnt "$OUT/fs-p0.xml" 'Allow all files access?'); FSMS=$(dcnt "$OUT/fs-p0.xml" 'read and write files across shared storage' i); FSDC=$(dcnt "$OUT/fs-p0.xml" 'keeps working in the folder you picked' i); FSOLD=$(dcnt "$OUT/fs-p0.xml" 'terminal can read and run the files'); FSNN=$(dcnt "$OUT/fs-p0.xml" 'Not now' i); shot gap-fs-prompt

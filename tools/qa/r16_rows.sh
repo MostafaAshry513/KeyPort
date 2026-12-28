@@ -4,6 +4,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
@@ -132,7 +133,7 @@ adb shell am force-stop com.google.android.documentsui; fresh clear; fresh
 # before Ctrl+O: four tapt calls cost a whole dump plus a 1.5 s settle each, on top of the 5 s of fixed waits, so most of
 # the number was the row's own instrumentation and the app's scan could not be read out of it at all. The clock now starts
 # when the folder has been chosen, and the picker's cost is reported beside it as its own figure.
-PK0=$(now_ms); cshift o; sleep 4; tapt k_a '^Documents$'; tapt k_b '^kp5k$'; tapt k_c 'USE THIS FOLDER|Use this folder'; tapt k_d '^ALLOW$|^Allow$'
+dismiss_anr anrw 4; saf_open_folder kp5k safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
 PICK=$(( $(now_ms)-PK0 ))
 # A ROW THAT CANNOT PROVE ITS SETUP LANDED JUDGES NOTHING. Rows only exist inside kp5k, so "no rows" is either a scan
 # that shows nothing (the app's defect, a FAIL) or a picker that never returned to the app (nothing to judge, NO-SIGNAL),

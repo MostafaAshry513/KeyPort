@@ -24,6 +24,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # precondition is the control - the same row on a build that does nothing leaves the tab stale (TABRENAME) or
 # the child missing (EXPAND) and goes red.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-r03-out}; PKG=app.keyport.ide
 C="$(cd "$(dirname "$0")" && pwd)/r03_tab_assert.py"
 mkdir -p "$OUT"; : > "$OUT/results.md"
@@ -201,9 +202,7 @@ adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
 adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1
 
 for try in 1 2 3; do
-  cshift o; sleep 12; dismiss_anr anrw 4
-  tapt a '^Documents$'; sleep 2; tapt b '^kptree$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2
-  tapt d '^ALLOW$|^Allow$'; sleep 5
+  dismiss_anr anrw 4; saf_open_folder kptree safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
   texts openchk >/dev/null 2>&1; grep -q 'kptree' "$OUT/openchk.xml" && break
 done
 grep -q 'kptree' "$OUT/openchk.xml" || { resn R03-OPEN "open kptree via SAF picker" "the folder was never opened, so this row had no project to open: the picker's own screen never carried the name (foreground before the picker steps: ${FGCHK:-no dump})"; kill $LCPID; exit 2; }

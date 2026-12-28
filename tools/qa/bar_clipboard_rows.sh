@@ -204,8 +204,7 @@ for try in 1 2 3; do
   adb shell input keycombination $CTRL 123; sleep 1               # Ctrl+End
   FL=$(stlnr fix$try)
   [ -n "$FL" ] && [ "$FL" -ge $((WANT - 3)) ] && { FIX=1; break; }
-  cshift o; sleep 12; dismiss_anr anrw 4; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
-  tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
+  dismiss_anr anrw 4; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
 done
 res BAR-FIXTURE "sp.py open in the editor: the last line after Ctrl+End is '$FL' (the fixture is $WANT lines, so the last line is $WANT or $WANT+1; a blank document reads Ln 1) - every editor row below needs this" $FIX "setup: tree tap on sp.py, SAF open retried up to 3 times (fix$try.xml: the dump of the last open attempt, the one whose last line is above. An attempt that was not needed wrote nothing, so the cell names one file and it is the file this row read)"
 [ "$FIX" = 1 ] || stop_nosig "sp.py never opened in the editor (tree tap: $([ -n "$TPWHY" ] && echo "$TPWHY" || echo "found after $TPICKS swipe(s)")), so every row below would have judged a blank document: $(tail -2 "$OUT/fix"*.xml 2>/dev/null | tr '\n' ' ')"

@@ -5,6 +5,7 @@
 # v5.0: fixed sleeps replaced with adaptive polling (input helpers send keys with no sleep; every read
 # waits for the condition it asserts). A row now costs the time the app actually needs, not a guess.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
@@ -169,7 +170,7 @@ open_fixture() {
   texts "$p-pre" >/dev/null 2>&1
   if grep -q 'package="com.android.settings"' "$OUT/$p-pre.xml" 2>/dev/null; then adb shell input keyevent 4; sleep 2; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; fi
   for try in 1 2 3; do
-    cshift o; sleep 12; for k in 1 2 3; do tapt "$p-anrw" '^Wait$' || break; sleep 4; done; tapt "$p-a" '^Documents$'; sleep 2; tapt "$p-b" '^kpproj$'; sleep 2; tapt "$p-c" 'USE THIS FOLDER|Use this folder'; sleep 2; tapt "$p-d" '^ALLOW$|^Allow$'; sleep 5
+    dismiss_anr anrw 4; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
     texts "$p-chk" >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/$p-chk.xml" && grep -q 'kpproj' "$OUT/$p-chk.xml" && break
   done
   # THE OPEN IS FOUND BY SCROLLING (lib/tree_pick.inc.sh), NOT BY HOPING fold.py IS ABOVE THE FOLD: on 2026-12-25 the
