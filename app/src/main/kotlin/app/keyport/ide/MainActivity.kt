@@ -861,6 +861,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Insert Line Above", "Ctrl+Shift+Enter") { editOp { EditOps.insertLine(it, false) } },
         Cmd("Edit: Join Lines", "") { editOp { EditOps.joinLines(it) } },
         Cmd("Edit: Split Selection into Lines...", "") { splitSelectionIntoLines() },
+        Cmd("Edit: Number the Selected Lines", "") { numberSelectedLines() },
         Cmd("Edit: Sort Lines Ascending", "") { editOp { EditOps.sortLines(it, false) } },
         Cmd("Edit: Sort Lines Descending", "") { editOp { EditOps.sortLines(it, true) } },
         Cmd("Edit: Sort Lines Numerically Ascending", "") { editOp { EditOps.sortLinesNumeric(it, false) } },
@@ -946,7 +947,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.deleteToFileStart" to { editOp { (it as? KpEditor)?.deleteToFileStart() } },
         "edit.duplicateUp" to { editOp { EditOps.duplicateUp(it) } },
         "edit.insertLineBelow" to { editOp { EditOps.insertLine(it, true) } }, "edit.insertLineAbove" to { editOp { EditOps.insertLine(it, false) } },
-        "edit.joinLines" to { editOp { EditOps.joinLines(it) } }, "edit.splitLines" to { splitSelectionIntoLines() },
+        "edit.joinLines" to { editOp { EditOps.joinLines(it) } }, "edit.splitLines" to { splitSelectionIntoLines() }, "edit.numberLines" to { numberSelectedLines() },
         "edit.sortAsc" to { editOp { EditOps.sortLines(it, false) } }, "edit.sortDesc" to { editOp { EditOps.sortLines(it, true) } }, "edit.sortNumAsc" to { editOp { EditOps.sortLinesNumeric(it, false) } }, "edit.sortNumDesc" to { editOp { EditOps.sortLinesNumeric(it, true) } }, "edit.reverseLines" to { editOp { EditOps.reverseLines(it) } }, "edit.removeDuplicateLines" to { editOp { val n = EditOps.removeDuplicateLines(it); toast(if (n == 0) "No duplicate lines" else "Removed $n duplicate line(s)") } }, "edit.removeBlankLines" to { editOp { val n = EditOps.removeBlankLines(it); toast(if (n == 0) "No blank lines" else "Removed $n blank line(s)") } },
         "edit.upper" to { editOp { EditOps.changeCase(it, true) } }, "edit.lower" to { editOp { EditOps.changeCase(it, false) } }, "edit.toggleCase" to { editOp { EditOps.toggleCase(it) } }, "edit.capitalizeWords" to { editOp { EditOps.capitalizeWords(it) } }, "edit.base64Encode" to { editOp { if (!EditOps.base64Encode(it)) say("edit.base64Encode", "No selection or word to encode") } }, "edit.base64Decode" to { editOp { if (!EditOps.base64Decode(it)) say("edit.base64Decode", "Not valid Base64 text (UTF-8)") } }, "edit.urlEncode" to { editOp { if (!EditOps.urlEncode(it)) say("edit.urlEncode", "No selection or word to encode") } }, "edit.urlDecode" to { editOp { if (!EditOps.urlDecode(it)) say("edit.urlDecode", "Not valid URL percent-encoding (UTF-8)") } }, "edit.jsonEscape" to { editOp { if (!EditOps.jsonEscape(it)) say("edit.jsonEscape", "No selection or word to escape") } }, "edit.jsonUnescape" to { editOp { if (!EditOps.jsonUnescape(it)) say("edit.jsonUnescape", "Not valid JSON string escapes") } }, "edit.stripAnsi" to { editOp { val n = EditOps.stripAnsi(it); toast(if (n == 0) "No ANSI escape codes" else "Removed $n ANSI escape code(s)") } }, "edit.formatJson" to { editOp { if (EditOps.formatJson(it)) toast("Formatted JSON") else say("edit.formatJson", "Invalid JSON") } }, "edit.minifyJson" to { editOp { if (EditOps.minifyJson(it)) toast("Minified JSON") else say("edit.minifyJson", "Invalid JSON") } },
         "edit.detectIndent" to { detectIndentation() },
@@ -7214,6 +7215,29 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             doc.dirty = true
             say("edit.splitLines", "Split into " + (out.count { it == '\n' } + 1) + " line(s)")
         }
+    }
+
+    /**
+     * Edit: Number the Selected Lines - `1. `, `2. ` ... in front of every non-blank line the selection spans, keeping
+     * each line's indentation and replacing a number the line already carries, through [LineNumbers.plan]. Blank lines
+     * and fenced code are skipped and do not consume a number; the edits go in reverse in one batch (one undo), the doc
+     * is marked dirty and the count is reported. Nothing to number is refused.
+     */
+    private fun numberSelectedLines() {
+        val ed = editor ?: run { say("edit.numberLines", "No editor to change"); return }
+        val doc = docs.getOrNull(active) ?: run { say("edit.numberLines", "No file is open"); return }
+        val c = ed.cursor
+        val plan = LineNumbers.plan(ed.text.toString(), minOf(c.leftLine, c.rightLine), maxOf(c.leftLine, c.rightLine))
+        if (plan.edits.isEmpty()) { say("edit.numberLines", "No line here to number"); return }
+        val t = ed.text
+        t.beginBatchEdit()
+        try {
+            for (e in plan.edits.asReversed()) t.replace(e.start, e.end, e.text)
+        } finally {
+            t.endBatchEdit()
+        }
+        doc.dirty = true
+        say("edit.numberLines", "Numbered " + plan.count + " line(s)")
     }
 
     private fun copyMarkdownPlain() {
