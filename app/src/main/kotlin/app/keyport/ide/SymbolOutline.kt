@@ -167,6 +167,21 @@ object SymbolOutline {
         }
     }
 
+    /**
+     * EVERY LANGUAGE ID THIS OBJECT CAN OUTLINE. The dispatch below is a `when` and cannot be walked, so the ids are
+     * written out for the coverage test to hold in both directions: every id [languageFor] returns has to be here, and
+     * every id here has to be one a file the editor can colour actually asks for. A branch added without a line reds on
+     * the first half; a line left behind after a branch is deleted reds on the second.
+     */
+    private val LANGUAGES: Set<String> = setOf(
+        "markdown", "python", "yaml", "toml", "ini", "env", "json",
+        "groovy", "php", "make", "css", "html", "xml",
+        "kotlin", "java", "js", "go", "rust", "c", "shell", "sql", "ruby", "docker",
+    )
+
+    /** Every language id [extract] dispatches on, for the coverage test. */
+    fun languages(): Set<String> = LANGUAGES
+
     fun extract(text: String, fileName: String, maxSymbols: Int = 5000): List<Symbol> {
         val lang = languageFor(fileName) ?: return emptyList()
         val lines = text.split('\n')
@@ -188,7 +203,15 @@ object SymbolOutline {
             "html", "xml" -> markup(lines)
             else -> generic(lines, when (lang) {
                 "kotlin" -> kotlin; "java" -> java; "js" -> js; "go" -> go; "rust" -> rust
-                "c" -> c; "shell" -> shell; "sql" -> sql; "ruby" -> ruby; else -> docker
+                "c" -> c; "shell" -> shell; "sql" -> sql; "ruby" -> ruby
+                // DOCKER IS NAMED HERE; IT IS NOT THE DEFAULT. This branch used to end `else -> docker`, so an id the
+                // dispatch did not know was outlined with a DOCKERFILE's rules: a breadcrumb that looks like an answer
+                // about a file it never read, which is worse than an empty one because nothing about it looks wrong.
+                // An unknown id produces no symbols now, and [languages] is the set the coverage test holds every id
+                // [languageFor] can return against, so an id with no branch is a red instead of a Dockerfile. Nothing
+                // is only safe BECAUSE of that walk: without it this would swap a loud wrong answer for a silent one.
+                "docker" -> docker
+                else -> emptyList()
             }, lang, maxSymbols)
         }
         return if (all.size > maxSymbols) all.subList(0, maxSymbols).toList() else all
