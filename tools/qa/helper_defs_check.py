@@ -217,7 +217,14 @@ def calls_of(text):
             while prev != seg:
                 prev, seg = seg, LEAD.sub('', seg.lstrip())
             seg = seg.strip()
-            if re.match(r'^[A-Za-z_][A-Za-z0-9_]*=', seg):
+            # A SEGMENT THAT OPENS A BRACE GROUP AND THEN ASSIGNS IS AN ASSIGNMENT, NOT A COMMAND. The skip below
+            # already ignored `VAR=value cmd`, but a brace in front of it put the segment out of its reach: the split on
+            # `{` leaves ` { PANEL_WHY="the screen could not be read: $DUMP_REASON"`, the command rule consumed
+            # `PANEL_WHY="the` as an assignment prefix - one non-space run, and the value has spaces - and then found the
+            # word `screen` in command position. `screen` is a function defined elsewhere in this tree, so
+            # lib/panel.inc.sh was accused of a call three lines above the real one. The brace is allowed here rather
+            # than stripping quoted strings everywhere, because a quoted string in an argument is an argument.
+            if re.match(r'^[{}]?\s*[A-Za-z_][A-Za-z0-9_]*=', seg):
                 continue
             if re.match(r'^[A-Za-z_][A-Za-z0-9_]*\s*\(\)', seg):
                 continue
@@ -453,6 +460,20 @@ def self_test():
     # 1. defined and called: clean
     f = fixture('clean', {'rows.sh': 'res() { :; }\nres A "d" 1 "e"\n'})
     cases.append(('defined helper passes', [], brief(f)))
+
+    # 1b. AN ASSIGNMENT IS NOT A COMMAND LIST. lib/panel.inc.sh writes `PANEL_WHY="the screen could not be read: ..."`,
+    # and the command rule - which consumes one non-space run - read that as an assignment of `"the` followed by a
+    # command `screen`. `screen` is a function defined elsewhere in this tree, so the file was accused of calling a
+    # helper it never calls, three lines above the real finding in the same file.
+    f = fixture('assign', {'rows.sh': 'screen() { :; }\n',
+                           'panel.sh': 'dump_to() { :; }\ndump_to x || { WHY="the screen could not be read: $X"; return 2; }\n'})
+    cases.append(('an assignment inside a brace group is not a command', [], brief(f)))
+    # AND THE OTHER DIRECTION: a real call beside an assignment is still a call, or "skip assignments" could be
+    # implemented by skipping every segment that contains an `=`, and the case above would still pass.
+    f = fixture('assign-call', {'rows.sh': 'other_rows() { :; }\n',
+                                'panel.sh': 'X=1; other_rows\n'})
+    cases.append(('a real call beside an assignment is still a call',
+                  [('panel.sh', 'borrowed')], brief(f)))
 
     # 2. called, never defined: the ux2_rows.sh shape, a row that would never be written
     f = fixture('missing', {'rows.sh': 'resm() { :; }\nresm A "d" 1 "e"\nresn B "d" 1 "e"\n'})
