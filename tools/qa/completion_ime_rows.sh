@@ -678,6 +678,11 @@ tail -n +$((MDT_W0 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-dot-window.txt
 MDT_KP=$(grep -c -w 'KeyPort' "$OUT/accept-py-dot-window.txt" 2>/dev/null || true)
 [ -n "$MDT_KP" ] || MDT_KP=0   # a count that could not be read is zero here, and zero is this row's abstention, not a verdict
 MDT_PUB=$(grep -o "py-complete published jedi=[0-9]* snippets=[0-9]* prefix=''" "$OUT/accept-py-dot-window.txt" 2>/dev/null | tail -1)
+# THE POSITION AND THE SOURCE, BECAUSE A COUNT ALONE CANNOT NAME ITS INPUT. jedi 0.19.2 answers 41 members for this
+# row's fixture at line 13 col 2 and 11 globals at col 1 (measured in the sandbox on 2026-12-28), so "jedi=0" names a
+# position only when the line, the column, the source's line count and the character at the caret are beside it.
+MDT_FULL=$(grep -o "py-complete published jedi=[0-9]* snippets=[0-9]* prefix=''.*line=[0-9]* col=[0-9]* lines=[0-9]* at='[^']*' member=[a-z]*" "$OUT/accept-py-dot-window.txt" 2>/dev/null | tail -1)
+MDT_POS=$(printf '%s' "$MDT_FULL" | sed -n 's/.*\(line=[0-9]* col=[0-9]* lines=[0-9]* at=.\{0,6\}.*\)/\1/p')
 MDT_S=$(printf '%s' "$MDT_PUB" | sed -n 's/.*snippets=\([0-9]*\).*/\1/p')
 MDT_POP=$(popup_items_lines "$OUT/accept-py-dot-window.txt"); MDT_POP_RC=$?   # the count from the reader that answers the boolean
 # the other half, from a fresh line so the prefix is the member name and not the dot line's tail
@@ -688,17 +693,24 @@ tail -n +$((MDT_W1 + 1)) "$OUT/logcat-full.txt" > "$OUT/accept-py-member-window.
 MDT_KP1=$(grep -c -w 'KeyPort' "$OUT/accept-py-member-window.txt" 2>/dev/null || true)
 [ -n "$MDT_KP1" ] || MDT_KP1=0   # a count that could not be read is zero here, and zero is this row's abstention, not a verdict
 MDT_PUB1=$(grep -o "py-complete published jedi=[0-9]* snippets=[0-9]* prefix='A'" "$OUT/accept-py-member-window.txt" 2>/dev/null | tail -1)
+MDT_FULL1=$(grep -o "py-complete published jedi=[0-9]* snippets=[0-9]* prefix='A'.*line=[0-9]* col=[0-9]* lines=[0-9]* at='[^']*' member=[a-z]*" "$OUT/accept-py-member-window.txt" 2>/dev/null | tail -1)
+MDT_POS1=$(printf '%s' "$MDT_FULL1" | sed -n 's/.*\(line=[0-9]* col=[0-9]* lines=[0-9]* at=.\{0,6\}.*\)/\1/p')
 MDT_J1=$(printf '%s' "$MDT_PUB1" | sed -n 's/.*jedi=\([0-9]*\).*/\1/p')
 MDT_POP1=$(popup_items_lines "$OUT/accept-py-member-window.txt"); MDT_POP1_RC=$?
 shot accept-py-member-dot
 if [ "$MDT_KP" -eq 0 ] || [ ! -s "$OUT/accept-py-dot-window.txt" ] || [ "$MDT_KP1" -eq 0 ] || [ ! -s "$OUT/accept-py-member-window.txt" ] || [ "${MDT_POP_RC:-0}" != 0 ] || [ "${MDT_POP1_RC:-0}" != 0 ]; then
   resn ACCEPT-PY-MEMBER-DOT "$MDT_SUBJ" "THE WINDOW IS THE FAILURE, NOT THE DOT: accept-py-dot-window.txt carries $MDT_KP KeyPort line(s) and accept-py-member-window.txt carries $MDT_KP1, so one of the two windows holds no statement by the app at all - the typing did not reach it, or the capture was not the app's, and nothing about the dot can be read from here (dot window: $(wc -l < "$OUT/accept-py-dot-window.txt" 2>/dev/null || echo 0) line(s); member window: $(wc -l < "$OUT/accept-py-member-window.txt" 2>/dev/null || echo 0) line(s))"
+elif [ -z "$MDT_POS" ] || [ -z "$MDT_POS1" ]; then
+  # A COUNT THAT CANNOT NAME ITS INPUT IS NOT A VERDICT ABOUT THE DOT. Both publish lines are here and neither carries
+  # the position the request was made at, so "jedi=0" could be a wrong column, a source that lost the class, or a
+  # query jedi does not answer - and this row would be reporting one of the three as if it were the other two.
+  resn ACCEPT-PY-MEMBER-DOT "$MDT_SUBJ" "the publish lines carry no position, so a count cannot be attributed to an input: the dot line is '${MDT_PUB:-none}' and the member line is '${MDT_PUB1:-none}'. This build predates the position fields (line= col= lines= at= member=), and a count of 0 without them is the same reading as a request that never ran (accept-py-dot-window.txt, accept-py-member-window.txt)"
 elif [ -z "$MDT_PUB" ] || [ -z "$MDT_PUB1" ]; then
   resn ACCEPT-PY-MEMBER-DOT "$MDT_SUBJ" "no publish line for one of the two requests: the dot window's prefix='' line is '${MDT_PUB:-none}' and the member window's prefix='A' line is '${MDT_PUB1:-none}'. A build without the publish line and a request that never ran read the same here, so this is NO-SIGNAL and not a verdict about what a dot offers (accept-py-dot-window.txt, accept-py-member-window.txt)"
 else
   MDT_OK=0
   [ "$MDT_S" = 0 ] && [ "$MDT_POP" = 0 ] && [ "${MDT_J1:-0}" -gt 0 ] && [ "$MDT_POP1" -ge 1 ] && MDT_OK=1
-  res ACCEPT-PY-MEMBER-DOT "$MDT_SUBJ: the dot publishes snippets=$MDT_S (asserted 0) with $MDT_POP popup-pos line(s) carrying items>=1 (asserted 0), and the member prefix publishes jedi=$MDT_J1 (asserted > 0) with $MDT_POP1 such line(s) (asserted >= 1), both in the same document" "$MDT_OK" "dot: $MDT_PUB; member: $MDT_PUB1; accept-py-dot-window.txt accept-py-member-window.txt accept-py-member-dot.png"
+  res ACCEPT-PY-MEMBER-DOT "$MDT_SUBJ: the dot publishes snippets=$MDT_S (asserted 0) with $MDT_POP popup-pos line(s) carrying items>=1 (asserted 0), and the member prefix publishes jedi=$MDT_J1 (asserted > 0) with $MDT_POP1 such line(s) (asserted >= 1), both in the same document" "$MDT_OK" "dot: $MDT_FULL; member: $MDT_FULL1; accept-py-dot-window.txt accept-py-member-window.txt accept-py-member-dot.png"
 fi
 
 # ---- ACCEPT-PY-OVER-CAP: THE ONE FALLBACK THAT USED TO SAY NOTHING ----
