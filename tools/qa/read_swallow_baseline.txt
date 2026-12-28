@@ -1,0 +1,24 @@
+# Reads whose exit is swallowed and whose value reaches a verdict, per tools/qa/read_swallow_check.py.
+#
+# THE BASELINE IS EMPTY, AND THAT IS THE RECORD. It was built by hand from the nine sites this check was written
+# for, all nine in lsp_rename_cross_rows.sh, and all nine are fixed:
+#
+#   617  R0, F14-RENAME-CROSS baseline              d677fc14 / 70981e97 family 2
+#   690  R1, F14-RENAME-CROSS-CONTROL baseline      70981e97
+#   783  R2, F14-RENAME-TAB baseline                70981e97
+#   784  TB0, same leg                               70981e97
+#   531  cold-open count, app.py                     d677fc14
+#   653  other.py open count                         6b69dcaf
+#   718  lib.py open count                           6b69dcaf
+#   728  app.py open count                           6b69dcaf
+#   799  lib.py open count, tab-control leg          6b69dcaf
+#   809  app.py open count, tab-control leg          6b69dcaf
+#
+# Two more were counted and are not sites: tabsig() and tabdumps() were never called and were deleted in f9597f94.
+#
+# A line here is a site someone has looked at and accepted for now. Two rules hold: a finding whose key is not in
+# this file is a defect, and a line whose site is gone is stale ("the line is paid, so remove it"). The file may
+# shrink and may never sit still. It is NOT to be regenerated with --emit-baseline: a baseline written from the
+# checker's own output ratchets whatever it happened to find the day it ran.
+#
+# Run on the file it was built for:  python3 tools/qa/read_swallow_check.py --only lsp_rename_cross_rows.sh
