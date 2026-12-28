@@ -166,7 +166,7 @@ line "cat > $PF/kp_ctrlf"; sleep 2
 adb shell input keycombination $CTRL ${K[f]}; sleep 1; txt "gate"; sleep 1
 adb shell input keycombination 113 32; sleep 1; adb shell input keycombination 113 32; sleep 1.5
 CF=$(adb shell "run-as $PKG cat files/kp_ctrlf" 2>/dev/null | tr -d '\r'); printf '%s' "$CF" | od -c > "$OUT/ctrlf-bytes.txt"
-CFN=$(printf '%s' "$CF" | grep -c '^$'); CFG=$(printf '%s' "$CF" | grep -c 'gate')
+CFN=$(printf '%s' "$CF" | grep -c '^$'); CFG=$(printf '%s' "$CF" | grep -c '\bgate\b')   # anchored: 'gate' is a prefix of gate_walk, and an unanchored count reads the script's own name as the typed text
 if [ "$CFG" -lt 1 ]; then
   resn TERM-CTRLF-BYTES "positive control failed: the typed 'gate' never reached cat ($CFG, expect 1+); nothing to say about a stray newline" 0 "ctrlf-bytes.txt"
 else
