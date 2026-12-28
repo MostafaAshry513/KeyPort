@@ -168,6 +168,11 @@ jobs:
           fi
           echo "runner gate: $ours of $files, equal and non-zero"
 
+      # THE STEP MAY CONTINUE; THE JOB MAY NOT PASS BECAUSE OF IT. continue-on-error is here so the census and the
+      # treatment step below still run when the suite reds - a red with its diagnosis is worth more than a red that
+      # stopped before printing anything - and the verdict step directly after this one is what turns a failing test
+      # into a red job. Before that step existed, a failing unit test left this job green and the only record of it was
+      # the XML in app/build/test-results, which nobody opens on a green job.
       - name: Unit tests, one attempt, census only
         continue-on-error: true
         env:
@@ -182,6 +187,14 @@ jobs:
           rm -f arm-status/kp-runner.txt arm-status/kp-idle.txt
           mkdir -p arm-status
           gradle :app:testDebugUnitTest --stacktrace
+
+      # THE VERDICT, AND THE REASON THE STEP ABOVE IS ALLOWED TO CONTINUE. This reads the XML the suite wrote and
+      # exits non-zero when a test failed or errored, naming every one by class and method. It also refuses two shapes
+      # that would otherwise read as green: no XML at all (the suite did not run) and an XML with no testcase in it (a
+      # filter that matched nothing). if: always() because it has to run on the path where the suite failed.
+      - name: Unit test verdict
+        if: always()
+        run: python3 tools/qa/junit_verdict.py
 
       # A DECLARED TREATMENT THAT WAS NEVER APPLIED IS THE FAILURE THIS EXISTS TO CATCH. The flush is applied by
       # KpRobolectricRunner.beforeTest, and that runner writes one KPRUNNER line per method from host code, so the

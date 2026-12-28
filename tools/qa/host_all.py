@@ -184,6 +184,13 @@ CHECKS = [
                                       'tools/qa/kotlin_qualified_call_baseline.txt'], {}),
     ('lib entries check', [PY, 'tools/qa/lib_entries_check.py'], {}),
     ('manual guard', [PY, 'tools/qa/manual_guard.py'], {}),
+    # A FAILING UNIT TEST HAS TO BE ABLE TO RED THE JOB IT RAN IN. build.yml's unit-test step carries
+    # continue-on-error so the census and treatment steps after it still run on a red, and until 2026-12-28 that meant
+    # a failing test left the job green with the only record in app/build/test-results, which nobody opens on a green
+    # job. junit_verdict.py is the step that decides the job, and this subject is its self-test: a clean suite, a
+    # failure, an error, an XML with no testcase, no XML at all, and an unparseable file, each answered the way the
+    # step answers. It runs the self-test only - the real verdict needs a suite that has run.
+    ('unit test verdict', [PY, 'tools/qa/junit_verdict.py', '--gate'], {}),
     ('palette chord check', [PY, 'tools/qa/palette_chord_check.py'], {}),
     ('palette ids check', [PY, 'tools/qa/palette_ids_check.py'], {}),
     ('palette rows check', [PY, 'tools/qa/palette_rows_check.py'], {}),
