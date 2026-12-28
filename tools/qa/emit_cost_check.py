@@ -149,12 +149,21 @@ def scaled_budget(base, control_now, control_base):
 
 
 def verdict(measured, budget, factor=FACTOR):
-    """'ok' when [measured] is within [factor] of the budget, 'red' when it exceeds it, 'no-baseline' when nothing has
-    been accepted for this emitter - which is a red too, because an emitter with no accepted duration is an emitter
-    nobody is watching."""
+    """Three words, not two, because the band is 3x and most of it is a place regressions can hide.
+
+    'ok' at or under the budget, 'watch' over the budget but still inside the factor, 'red' over it, 'no-baseline'
+    when nothing has been accepted for this emitter - which is a red too, because an emitter with no accepted
+    duration is an emitter nobody is watching.
+
+    THE WATCH ZONE IS NOT A NEW THRESHOLD, IT IS THE OLD ONE SAID OUT LOUD. The boundary between ok and watch is the
+    accepted figure itself, scaled for the machine: no number was invented for it. A run at 1.55x the budget used to
+    print OK and nothing else, and the only way anyone learned the emitter had got half again slower was to read the
+    ratio while investigating something else."""
     if budget is None:
         return 'no-baseline'
-    return 'red' if measured > budget * factor else 'ok'
+    if measured > budget * factor:
+        return 'red'
+    return 'watch' if measured > budget else 'ok'
 
 
 def read_base(path):
@@ -281,10 +290,12 @@ def main():
             print('%-16s %6.2fs (IQR %.2fs)  %4d rows  accepted %s  budget %s  ratio %s  %s'
                   % (name, dt, iqr, rows, ('%.2fs' % was) if was is not None else 'none',
                      ('%.2fs' % budget) if budget is not None else 'none',
-                     ('x%.2f' % ratio) if ratio is not None else 'none', v.upper()))
+                     ('x%.2f' % ratio) if ratio is not None else 'none',
+                     v.upper() + ((' - %.2fx under the %.1fx band, so it passes and it is not free'
+                                   % (FACTOR - ratio, FACTOR)) if v == 'watch' and ratio is not None else '')))
             print('  samples: %s (median %.2fs, IQR %.2fs)'
                   % (', '.join('%.2fs' % r for r in runs), dt, iqr))
-            if v != 'ok':
+            if v in ('red', 'no-baseline'):
                 bad = 1
                 if v == 'no-baseline':
                     print('  no accepted duration for %r: run --accept and say in the commit why' % name)
@@ -315,8 +326,13 @@ def self_test():
             return 'ok'                                   # the sabotage: everything is within the factor
         return verdict(measured, base)
 
-    ck('inside the factor', 'ok', v(1.5, 1.0))
-    ck('exactly at the factor', 'ok', v(3.0, 1.0))
+    # THE THREE WORDS, AND THE BOUNDARY THAT COST NOTHING TO DEFINE: ok is at or under the budget, watch is over it
+    # and inside the factor, red is over it. The 1.55 case is in here because it is the reading that found this.
+    ck('at the budget is ok', 'ok', v(1.0, 1.0))
+    ck('under the budget is ok', 'ok', v(0.9, 1.0))
+    ck('inside the factor but over the budget is a watch, not an ok', 'watch', v(1.5, 1.0))
+    ck('the 1.55 that started this is a watch', 'watch', v(6.17, 3.99))
+    ck('exactly at the factor is still a watch, not a red', 'watch', v(3.0, 1.0))
     ck('just over the factor', 'red', v(3.1, 1.0))
     ck('the 13x that started this', 'red', v(19.84, 0.74))
     ck('an emitter nobody accepted', 'no-baseline', v(1.0, None))
