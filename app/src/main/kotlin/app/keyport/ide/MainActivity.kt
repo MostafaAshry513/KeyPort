@@ -836,6 +836,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Select All Occurrences", "") { selectAllOccurrences() },
         Cmd("Edit: Select Line", "Ctrl+L") { editOp { EditOps.selectLine(it) } },
         Cmd("Edit: Select the Paragraph at the Caret", "") { selectParagraph() },
+        Cmd("Edit: Duplicate the Paragraph", "") { duplicateParagraph() },
+        Cmd("Edit: Delete the Paragraph", "") { deleteParagraph() },
         Cmd("Edit: Select to End of Line", "") { editOp { EditOps.selectToLineEnd(it) } },
         Cmd("Edit: Select to Start of Line", "") { editOp { EditOps.selectToLineStart(it) } },
         Cmd("Edit: Select to End of File", "") { editOp { EditOps.selectToFileEnd(it) } },
@@ -940,7 +942,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.addCursorBelow" to { (editor as? KpEditor)?.addCaretLine(true) },
         "edit.addCursorAbove" to { (editor as? KpEditor)?.addCaretLine(false) },
         "edit.clearCursors" to { (editor as? KpEditor)?.clearExtras() }, "edit.caretPerLine" to { addCaretPerLine() },
-        "edit.selectLine" to { editOp { EditOps.selectLine(it) } }, "edit.selectParagraph" to { selectParagraph() }, "edit.selectToLineEnd" to { editOp { EditOps.selectToLineEnd(it) } }, "edit.selectToLineStart" to { editOp { EditOps.selectToLineStart(it) } }, "edit.selectToFileEnd" to { editOp { EditOps.selectToFileEnd(it) } }, "edit.selectToFileStart" to { editOp { EditOps.selectToFileStart(it) } }, "go.lineStart" to { editOp { EditOps.moveToLineStart(it) } }, "go.lineEnd" to { editOp { EditOps.moveToLineEnd(it) } }, "edit.complete" to { requestCompletions() },
+        "edit.selectLine" to { editOp { EditOps.selectLine(it) } }, "edit.selectParagraph" to { selectParagraph() }, "edit.duplicateParagraph" to { duplicateParagraph() }, "edit.deleteParagraph" to { deleteParagraph() }, "edit.selectToLineEnd" to { editOp { EditOps.selectToLineEnd(it) } }, "edit.selectToLineStart" to { editOp { EditOps.selectToLineStart(it) } }, "edit.selectToFileEnd" to { editOp { EditOps.selectToFileEnd(it) } }, "edit.selectToFileStart" to { editOp { EditOps.selectToFileStart(it) } }, "go.lineStart" to { editOp { EditOps.moveToLineStart(it) } }, "go.lineEnd" to { editOp { EditOps.moveToLineEnd(it) } }, "edit.complete" to { requestCompletions() },
         "edit.toggleComment" to { toggleCommentHere() },
         "edit.insertSnippet" to { insertSnippetPalette() }, "edit.nextSnippetField" to { snippetFieldStep(false) }, "edit.prevSnippetField" to { snippetFieldStep(true) },
         "edit.toggleBlockComment" to { toggleBlockCommentHere() },
@@ -7292,6 +7294,51 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val s = TextStats.of(text)
         if (s.chars == 0) { say("edit.countStats", "Nothing to count"); return }
         say("edit.countStats", TextStats.sentence(s) + (if (c.isSelected) " in the selection" else ""))
+    }
+
+    /**
+     * Edit: Duplicate the Paragraph - [ParagraphOps.duplicate] copies the paragraph at the caret after itself with one
+     * blank line between, and the copy is left selected so the reader can edit it straight away. One edit, one undo.
+     * A caret on a blank line is refused.
+     */
+    private fun duplicateParagraph() {
+        val ed = editor ?: run { say("edit.duplicateParagraph", "No editor to change"); return }
+        val doc = docs.getOrNull(active) ?: run { say("edit.duplicateParagraph", "No file is open"); return }
+        val e = ParagraphOps.duplicate(ed.text.toString(), ed.cursor.left)
+        if (e == null) { say("edit.duplicateParagraph", "The caret is not in a paragraph"); return }
+        applyParagraphEdit(ed, e)
+        doc.dirty = true
+        say("edit.duplicateParagraph", "Paragraph duplicated")
+    }
+
+    /**
+     * Edit: Delete the Paragraph - [ParagraphOps.delete] removes the paragraph at the caret AND the blank line that
+     * separated it, so the paragraphs around it close up instead of leaving a hole. One edit, one undo; a caret on a
+     * blank line is refused.
+     */
+    private fun deleteParagraph() {
+        val ed = editor ?: run { say("edit.deleteParagraph", "No editor to change"); return }
+        val doc = docs.getOrNull(active) ?: run { say("edit.deleteParagraph", "No file is open"); return }
+        val e = ParagraphOps.delete(ed.text.toString(), ed.cursor.left)
+        if (e == null) { say("edit.deleteParagraph", "The caret is not in a paragraph"); return }
+        applyParagraphEdit(ed, e)
+        doc.dirty = true
+        say("edit.deleteParagraph", "Paragraph deleted")
+    }
+
+    /** One batch edit for a [ParagraphOps.Edit], with its selection applied afterwards. */
+    private fun applyParagraphEdit(ed: CodeEditor, e: ParagraphOps.Edit) {
+        val t = ed.text
+        t.beginBatchEdit()
+        try {
+            t.replace(e.start, e.end, e.text)
+        } finally {
+            t.endBatchEdit()
+        }
+        val p = t.indexer.getCharPosition(e.selStart)
+        val q = t.indexer.getCharPosition(e.selEnd)
+        ed.setSelectionRegion(p.line, p.column, q.line, q.column)
+        ed.ensureSelectionVisible()
     }
 
     private fun collapseBlankLines() {
