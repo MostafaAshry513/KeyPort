@@ -220,7 +220,12 @@ else
 # that was open, or this row says nothing".
 if [ -n "$OPEN_CRLF" ]; then
   resn R09-BYTES-CRLF "a replace on a CRLF file changes the token and nothing else" "not measured: the CRLF file this row replaces in (crlf.py) was never opened, so the bytes this row would read belong to whatever was in front ($OPEN_CRLF)"
+# AN ABSTENTION IS NOT FOLLOWED BY A VERDICT UNDER THE SAME ID. Both lines used to sit inside this branch, so a run
+# where the file never opened wrote NO-SIGNAL and then PASS for R09-BYTES-CRLF - two rows, one id, and a reader counting
+# PASS and FAIL got one more row than the script declares. Measured on the device as dup=1 in reg-replace_bytes_rows.
+else
   res R09-BYTES-CRLF "a replace on a CRLF file changes the token and nothing else: the file on disk is byte-for-byte the original with hello->HOLA applied (opened as the fixture: $B expect 1; bytes match the expected file: $EX expect 1; lines $NL, of them CRLF $CR expect equal, so no line ending was rewritten)" $([ "$B" = 1 ] && [ "$EX" = 1 ] && [ "$NL" = "$CR" ] && echo 1 || echo 0) "cmp of the pulled file against the original and against the expected transform; r09-crlf-open.png r09-crlf-find.png r09-crlf-plan.png r09-crlf-applied.png"
+
 fi
 fi
 
@@ -238,7 +243,10 @@ S1=$(sha256sum "$OUT/nm-after.py" | cut -d' ' -f1)
 # that was open, or this row says nothing".
 if [ -n "$OPEN_NM" ]; then
   resn R09-NOMATCH "a replace whose search text appears nowhere writes nothing at all" "not measured: the file this row replaces in (nomatch.py) was never opened, so the bytes this row would read belong to whatever was in front ($OPEN_NM)"
+  # same shape, same defect, same fix: the abstention and the verdict are two branches, not two statements.
+else
   res R09-NOMATCH "a replace whose search text appears nowhere writes nothing at all: the file's sha256 is unchanged after APPLY (before $S0, after $S1)" $([ -n "$S0" ] && [ "$S0" = "$S1" ] && echo 1 || echo 0) "sha256 of the pulled file before and after; r09-nm-open.png r09-nm-plan.png r09-nm-applied.png"
+
 fi
 
 # ===== R09-MULTI =====
