@@ -29,7 +29,6 @@ line()  { txt "$1"; key enter; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 . "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
 . "$(dirname "$0")/lib/row_cells.inc.sh"   # res()/resm(): the row writers, one copy instead of a private copy per script
-DUMP_SOURCE=file   # the file, not the stream: the lib's dump() reads dump_to when this is set
 texts() { dump "$1"; grep -o 'text="[^"]*"' "$OUT/$1.xml" | sed 's/text="//;s/"$//' | grep -v '^$'; }
 alive() { adb shell pidof $PKG >/dev/null; }
 

@@ -404,9 +404,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | DJSTEP | diff_frames.sh | 433 | asserting | - | DJFULL | F12 |
 | DLAND | diff_frames.sh | 359 | asserting | - | - | F12 |
 | DMENU | diff_frames.sh | 211 | asserting | - | - | F12 |
-| DOC-INTENT | doc_intent_rows.sh | 62 | asserting | - | - | F03 |
-| DOC-INTENT | doc_intent_rows.sh | 67 | manual | - | - | F03 |
-| DOC-INTENT | doc_intent_rows.sh | 70 | manual | - | - | F03 |
+| DOC-INTENT | doc_intent_rows.sh | 61 | asserting | - | - | F03 |
+| DOC-INTENT | doc_intent_rows.sh | 66 | manual | - | - | F03 |
+| DOC-INTENT | doc_intent_rows.sh | 69 | manual | - | - | F03 |
 | DOPEN | lib/openfile.inc.sh | 205 | asserting | - | DOPEN_WRITTEN (proximity) | R13 |
 | DPAGE | diff_frames.sh | 453 | asserting | - | - | F12 |
 | DSTATE1 | diff_frames.sh | 468 | asserting | - | - | F12 |
@@ -838,7 +838,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | FIXTURE | r11a_hunk_rows.sh | 232 | asserting | - | - | - |
 | FIXTURE | r11a_newfile_rows.sh | 131 | asserting | - | - | - |
 | FIXTURE | r11a_partial_rows.sh | 161 | asserting | - | - | - |
-| FIXTURE | viewer_fit.sh | 73 | manual | - | - | - |
+| FIXTURE | viewer_fit.sh | 72 | manual | - | - | - |
 | FIXTURE2 | r11a_hunk_rows.sh | 595 | asserting | - | - | - |
 | FIXTURE3 | r11a_hunk_rows.sh | 543 | asserting | - | - | - |
 | FO-FILE | folder_open_rows.sh | 418 | manual | - | FO_LOG0 (proximity) | F03 |
@@ -1492,10 +1492,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PY7 | python_lsp_rows.sh | 652 | asserting | - | - | - |
 | PYCTL | python_lsp_rows.sh | 756 | control | - | LSP_OFF | - |
 | QP1 | qa_touch.sh | 1139 | asserting | - | - | F03 |
-| R-ARM | qa_release.sh | 108 | asserting | - | - | R21 |
-| R-ARM1 | qa_release.sh | 101 | asserting | - | - | R21 |
-| R-ARM1b | qa_release.sh | 102 | asserting | - | - | R21 |
-| R-ARM2 | qa_release.sh | 104 | asserting | - | - | R21 |
+| R-ARM | qa_release.sh | 107 | asserting | - | - | R21 |
+| R-ARM1 | qa_release.sh | 100 | asserting | - | - | R21 |
+| R-ARM1b | qa_release.sh | 101 | asserting | - | - | R21 |
+| R-ARM2 | qa_release.sh | 103 | asserting | - | - | R21 |
 | R-ENC | restore_enc_rows.sh | 313 | manual | - | - | F19 |
 | R-ENC | restore_enc_rows.sh | 315 | manual | - | - | F19 |
 | R-ENC | restore_enc_rows.sh | 317 | manual | - | - | F19 |
@@ -1536,17 +1536,17 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R-ENC-STATUS | restore_enc_rows.sh | 369 | manual | - | RS | F19 |
 | R-ENC-STATUS | restore_enc_rows.sh | 371 | manual | - | RS (proximity) | F19 |
 | R-ENC-STATUS | restore_enc_rows.sh | 373 | asserting | - | RS (proximity) | F19 |
-| R-FRESH | qa_release.sh | 58 | asserting | - | FRESH_OK | R21 |
-| R-FRESH | qa_release.sh | 63 | asserting | - | FRESH_OK (proximity) | R21 |
-| R-REL1 | qa_release.sh | 92 | asserting | - | - | R21 |
-| R-REL1 | qa_release.sh | 96 | asserting | - | - | R21 |
-| R-REL2 | qa_release.sh | 93 | asserting | - | - | R21 |
-| R-REL3 | qa_release.sh | 94 | asserting | - | - | R21 |
-| R-UPG1 | qa_release.sh | 81 | asserting | - | FRESH_OK (proximity) | R21 |
-| R-UPG1 | qa_release.sh | 85 | asserting | - | - | R21 |
-| R-UPG1 | qa_release.sh | 87 | asserting | - | - | R21 |
-| R-UPG2 | qa_release.sh | 82 | asserting | - | FRESH_OK (proximity) | R21 |
-| R-UPG3 | qa_release.sh | 83 | asserting | - | - | R21 |
+| R-FRESH | qa_release.sh | 57 | asserting | - | FRESH_OK | R21 |
+| R-FRESH | qa_release.sh | 62 | asserting | - | FRESH_OK (proximity) | R21 |
+| R-REL1 | qa_release.sh | 91 | asserting | - | - | R21 |
+| R-REL1 | qa_release.sh | 95 | asserting | - | - | R21 |
+| R-REL2 | qa_release.sh | 92 | asserting | - | - | R21 |
+| R-REL3 | qa_release.sh | 93 | asserting | - | - | R21 |
+| R-UPG1 | qa_release.sh | 80 | asserting | - | FRESH_OK (proximity) | R21 |
+| R-UPG1 | qa_release.sh | 84 | asserting | - | - | R21 |
+| R-UPG1 | qa_release.sh | 86 | asserting | - | - | R21 |
+| R-UPG2 | qa_release.sh | 81 | asserting | - | FRESH_OK (proximity) | R21 |
+| R-UPG3 | qa_release.sh | 82 | asserting | - | - | R21 |
 | R01-SAF-12MB | run_f01_f22.sh | 1624 | asserting | - | - | R01a |
 | R01-SAF-12MB-TEXT | run_f01_f22.sh | 1630 | manual | - | - | R01a |
 | R01-SAF-12MB-TEXT | run_f01_f22.sh | 1632 | manual | - | - | R01a |
@@ -2066,7 +2066,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TERM-DEATH-SPENT | pty_rows.sh | 651 | manual | - | DMARK (proximity) | F06 |
 | TERM-DEATH-SPENT | pty_rows.sh | 653 | asserting | - | DMARK (proximity) | F06 |
 | TERM-EXPLICIT | term_newroot_explicit.sh | 444 | asserting | - | KEY_MARK (proximity) | R18 |
-| TERM-F5-LOCAL | term_f5_rows.sh | 127 | asserting | - | - | R10 |
+| TERM-F5-LOCAL | term_f5_rows.sh | 126 | asserting | - | - | R10 |
 | TERM-FS-READ | term_probe_rows.sh | 155 | asserting | - | - | F06 |
 | TERM-NEWROOT | term_newroot_explicit.sh | 527 | asserting | - | - | R18 |
 | TERM-NOTICE-UNGRANTED | term_notice_ungranted.sh | 203 | asserting | - | LSP_N (proximity) | F06 |

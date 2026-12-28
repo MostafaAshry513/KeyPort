@@ -39,7 +39,6 @@ declare -A K=([j]=38 [o]=43)
 key()   { adb shell input keyevent "$1"; sleep 0.6; }
 ctrl()  { adb shell input keycombination $CTRL "${K[$1]}"; sleep 1; }
 . "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
-DUMP_SOURCE=file   # the file, not the stream: the lib's dump() reads dump_to when this is set
 node_text() { dump "$1" >/dev/null; text_attrs_node "$OUT/$1.xml" app.keyport.ide.TerminalPane "$OUT/$1.termattr"; }
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0); }
 runs_ls() { adb shell "run-as $PKG ls files/run 2>&1" | tr -d '\r'; }
