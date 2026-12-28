@@ -657,6 +657,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Markdown: Toggle Task Checkbox at Caret", "") { toggleTaskAtCaret() },
         Cmd("Markdown: Toggle Every Task in the Selection", "") { toggleTasksInSelection() },
         Cmd("Markdown: Insert a Task List...", "") { insertMarkdownTasks() },
+        Cmd("Markdown: Insert a Horizontal Rule", "") { insertMarkdownRule() },
         Cmd("Markdown: Toggle Bold", "") { toggleMarkdownEmphasis("**", "markdown.bold", "bold") },
         Cmd("Markdown: Toggle Italic", "") { toggleMarkdownEmphasis("_", "markdown.italic", "italic") },
         Cmd("Markdown: Toggle Inline Code", "") { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") },
@@ -1035,7 +1036,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "terminal.paste" to { pasteIntoTerminal() },
         "terminal.find" to { findInTerminal() }, "terminal.findPrev" to { findInTerminalPrev() },
         "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") }, "terminal.eof" to { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") }, "terminal.tab" to { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") }, "terminal.esc" to { if (term?.sendEsc() != true) say("terminal.esc", "No terminal to send Escape to") }, "terminal.up" to { terminalCursor('U') }, "terminal.down" to { terminalCursor('D') }, "terminal.left" to { terminalCursor('L') }, "terminal.right" to { terminalCursor('R') }, "terminal.home" to { terminalEdge(false) }, "terminal.end" to { terminalEdge(true) }, "terminal.clear" to { if (term?.sendClear() != true) say("terminal.clear", "No terminal to clear") }, "terminal.killWord" to { if (term?.sendKillWord() != true) say("terminal.killWord", "No terminal to delete a word in") }, "terminal.killLine" to { if (term?.sendKillLine() != true) say("terminal.killLine", "No terminal to clear the input line in") }, "terminal.killToEnd" to { if (term?.sendKillToEnd() != true) say("terminal.killToEnd", "No terminal to delete to the end of the line in") }, "terminal.yank" to { if (term?.sendYank() != true) say("terminal.yank", "No terminal to yank into") }, "terminal.scrollTop" to { if (term?.scrollToTop() != true) say("terminal.scrollTop", "No terminal to scroll") }, "terminal.scrollBottom" to { if (term?.scrollToBottom() != true) say("terminal.scrollBottom", "No terminal to scroll") }, "terminal.historySearch" to { if (term?.sendHistorySearch() != true) say("terminal.historySearch", "No terminal to search history in") },
-        "markdown.preview" to { showPreview() }, "markdown.copyPlain" to { copyMarkdownPlain() }, "markdown.copyLinks" to { copyMarkdownLinkTargets() }, "markdown.copyHeadings" to { copyMarkdownHeadings() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.toggleTasks" to { toggleTasksInSelection() }, "markdown.insertTasks" to { insertMarkdownTasks() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold", "bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic", "italic") }, "markdown.inlineCode" to { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") }, "markdown.strikethrough" to { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") }, "markdown.heading" to { toggleMarkdownHeading() }, "markdown.list" to { toggleMarkdownList() }, "markdown.quote" to { toggleMarkdownQuote() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.linkFromClipboard" to { linkSelectionToClipboard() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.footnote" to { insertMarkdownFootnote() }, "markdown.nextHeading" to { stepMarkdownHeading(true) }, "markdown.prevHeading" to { stepMarkdownHeading(false) }, "markdown.selectSection" to { selectMarkdownSection() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.codeBlockLang" to { wrapMarkdownCodeBlockWithLanguage() }, "markdown.insertTable" to { insertMarkdownTable() }, "markdown.tableFromSelection" to { markdownTableFromSelection() },
+        "markdown.preview" to { showPreview() }, "markdown.copyPlain" to { copyMarkdownPlain() }, "markdown.copyLinks" to { copyMarkdownLinkTargets() }, "markdown.copyHeadings" to { copyMarkdownHeadings() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.toggleTasks" to { toggleTasksInSelection() }, "markdown.insertTasks" to { insertMarkdownTasks() }, "markdown.rule" to { insertMarkdownRule() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold", "bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic", "italic") }, "markdown.inlineCode" to { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") }, "markdown.strikethrough" to { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") }, "markdown.heading" to { toggleMarkdownHeading() }, "markdown.list" to { toggleMarkdownList() }, "markdown.quote" to { toggleMarkdownQuote() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.linkFromClipboard" to { linkSelectionToClipboard() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.footnote" to { insertMarkdownFootnote() }, "markdown.nextHeading" to { stepMarkdownHeading(true) }, "markdown.prevHeading" to { stepMarkdownHeading(false) }, "markdown.selectSection" to { selectMarkdownSection() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.codeBlockLang" to { wrapMarkdownCodeBlockWithLanguage() }, "markdown.insertTable" to { insertMarkdownTable() }, "markdown.tableFromSelection" to { markdownTableFromSelection() },
     ) }
 
     private fun reloadKeymap() {
@@ -8296,6 +8297,32 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             doc.dirty = true
             say("markdown.insertTasks", "Inserted " + n + " task item(s)")
         }
+    }
+
+    /**
+     * Markdown: Insert a Horizontal Rule - `---` on its own line with exactly one blank line on each side, through
+     * [MdRule.insert]. The marker has to start at column 0 and needs the spacing to render, and both are the expensive
+     * part on a phone; only the spacing it needs is added, so pressing it twice does not grow a gap in the note. One
+     * batch edit, one undo, caret after the rule, doc dirty.
+     */
+    private fun insertMarkdownRule() {
+        val ed = editor ?: run { say("markdown.rule", "No editor to insert into"); return }
+        val doc = docs.getOrNull(active) ?: run { say("markdown.rule", "No file is open"); return }
+        val c = ed.cursor
+        val start = c.left
+        val end = if (c.isSelected) c.right else c.left
+        val (text, caret) = MdRule.insert(ed.text.toString(), start)
+        val t = ed.text
+        t.beginBatchEdit()
+        try {
+            t.replace(0, t.length, text)
+        } finally {
+            t.endBatchEdit()
+        }
+        val p = t.indexer.getCharPosition(caret.coerceIn(0, t.length))
+        ed.setSelectionRegion(p.line, p.column, p.line, p.column)
+        doc.dirty = true
+        say("markdown.rule", "Inserted a horizontal rule")
     }
 
     /**
