@@ -59,17 +59,28 @@ class MdEmphasisTest {
         assertNull(MdEmphasis.toggle("x", 0, 1, ""))
     }
 
+    @Test fun inlineCodeWrapsAndUnwrapsWithBackticks() {
+        val wrapped = MdEmphasis.toggle("x = 1", 0, 5, "`")!!
+        assertEquals("`x = 1`", wrapped.replacement)
+        assertEquals(1, wrapped.selStart)
+        assertEquals(6, wrapped.selEnd)
+        val unwrapped = MdEmphasis.toggle("`x = 1`", 0, 7, "`")!!
+        assertEquals("x = 1", unwrapped.replacement)
+    }
+
     @Test fun thePaletteRowsAndHandlerWiringExist() {
         val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
-        assertTrue(act.contains("Cmd(\"Markdown: Toggle Bold\", \"\") { toggleMarkdownEmphasis(\"**\", \"markdown.bold\") }"))
-        assertTrue(act.contains("Cmd(\"Markdown: Toggle Italic\", \"\") { toggleMarkdownEmphasis(\"_\", \"markdown.italic\") }"))
-        assertTrue(act.contains("\"markdown.bold\" to { toggleMarkdownEmphasis(\"**\", \"markdown.bold\") }"))
-        assertTrue(act.contains("\"markdown.italic\" to { toggleMarkdownEmphasis(\"_\", \"markdown.italic\") }"))
-        val helper = Regex("private fun toggleMarkdownEmphasis\\(marker: String, id: String\\) \\{([\\s\\S]{0,1300}?)\\n    }").find(act)?.groupValues?.get(1) ?: ""
+        assertTrue(act.contains("Cmd(\"Markdown: Toggle Bold\", \"\") { toggleMarkdownEmphasis(\"**\", \"markdown.bold\", \"bold\") }"))
+        assertTrue(act.contains("Cmd(\"Markdown: Toggle Italic\", \"\") { toggleMarkdownEmphasis(\"_\", \"markdown.italic\", \"italic\") }"))
+        assertTrue(act.contains("Cmd(\"Markdown: Toggle Inline Code\", \"\") { toggleMarkdownEmphasis(\"`\", \"markdown.inlineCode\", \"inline code\") }"))
+        assertTrue(act.contains("\"markdown.bold\" to { toggleMarkdownEmphasis(\"**\", \"markdown.bold\", \"bold\") }"))
+        assertTrue(act.contains("\"markdown.italic\" to { toggleMarkdownEmphasis(\"_\", \"markdown.italic\", \"italic\") }"))
+        assertTrue(act.contains("\"markdown.inlineCode\" to { toggleMarkdownEmphasis(\"`\", \"markdown.inlineCode\", \"inline code\") }"))
+        val helper = Regex("private fun toggleMarkdownEmphasis\\(marker: String, id: String, label: String\\) \\{([\\s\\S]{0,1300}?)\\n    }").find(act)?.groupValues?.get(1) ?: ""
         assertTrue(helper.contains("MdEmphasis.toggle(ed.text.toString(), c.left, c.right, marker)"))
         assertTrue(helper.contains("t.replace(e.replaceStart, e.replaceEnd, e.replacement)"))
         assertTrue(helper.contains("ed.setSelectionRegion(p.line, p.column, q.line, q.column)"))
         assertTrue(helper.contains("doc.dirty = true"))
-        assertTrue(helper.contains("Toggled bold") && helper.contains("Toggled italic"))
+        assertTrue(helper.contains("say(id, \"Toggled \$label\")"))
     }
 }
