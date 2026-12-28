@@ -118,6 +118,13 @@ CHECKS = [
     # because the next person to read this file will see a check that could obviously compare one more thing.
     ('entry records are complete and shaped', [PY, 'tools/qa/entry_fields_check.py', '--record-only'], {}),
     ('wf_lint', [PY, 'tools/qa/wf_lint.py'], {}),
+    # A SCRIPT NO GROUP DISPATCHES PRODUCES NO ROW, AND NO ROW READS LIKE A CLEAN NIGHT. landing_rows.sh was written and
+    # declared and reachable by nothing until a group named it, and the only check that would have said so was this one -
+    # which nothing ran. wf_lint names it in the same breath as the unreachable scripts it reads, so a push stops here.
+    # The ceiling may only fall: a new *_rows.sh reds until a group in qa-multi.yml dispatches it, and the count prints at
+    # zero as well, because a line that appears only when it is non-zero makes its own absence the signal.
+    ('group coverage', [PY, 'tools/qa/group_coverage_check.py',
+                        '--baseline', 'tools/qa/group_coverage_baseline.txt'], {}),
     # A REVIEW-BY DATE THAT HAS ALREADY PASSED. Twice in one night the gate went red on a tree nobody touched, because a
     # file's dates expired together: node_reader_baseline.txt's fifty on one day, and the conversions GAPS' own expired
     # on 2026-12-22 inside converter_tests.py --self-check, which no gate runs. It reports the dates GROUPED, because
