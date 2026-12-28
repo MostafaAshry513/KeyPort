@@ -1131,18 +1131,18 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | LINK8 | qa_touch.sh | 1064 | asserting | - | - | F24 |
 | LINK9 | qa_touch.sh | 1070 | asserting | - | - | F24 |
 | LS-SHOWN | term_pane_facts.sh | 240 | asserting | - | - | F06 |
-| LSP-BEHIND | problems_rows.sh | 299 | manual | lsp-behind-version.patch | - | F14 |
-| LSP-BEHIND | problems_rows.sh | 311 | manual | lsp-behind-version.patch | BEHCRC | F14 |
+| LSP-BEHIND | problems_rows.sh | 301 | manual | lsp-behind-version.patch | - | F14 |
 | LSP-BEHIND | problems_rows.sh | 313 | manual | lsp-behind-version.patch | BEHCRC | F14 |
-| LSP-BEHIND | problems_rows.sh | 315 | manual | lsp-behind-version.patch | BEHCOUNT | F14 |
-| LSP-BEHIND | problems_rows.sh | 320 | asserting | lsp-behind-version.patch | BEHCOUNT (proximity) | F14 |
-| LSP-BEHIND-SYNC | problems_rows.sh | 336 | manual | lsp-sync-throws.patch | BEHCOUNT (proximity) | F14 |
-| LSP-BEHIND-SYNC | problems_rows.sh | 341 | manual | lsp-sync-throws.patch | SYNCRC | F14 |
-| LSP-BEHIND-SYNC | problems_rows.sh | 347 | manual | lsp-sync-throws.patch | SYNCRC | F14 |
-| LSP-BEHIND-SYNC | problems_rows.sh | 349 | manual | lsp-sync-throws.patch | SYNCRC (proximity) | F14 |
-| LSP-BEHIND-SYNC | problems_rows.sh | 367 | manual | lsp-sync-throws.patch | PUSHCRC | F14 |
-| LSP-BEHIND-SYNC | problems_rows.sh | 369 | manual | lsp-sync-throws.patch | PUSHB | F14 |
-| LSP-BEHIND-SYNC | problems_rows.sh | 374 | asserting | lsp-sync-throws.patch | PUSHB (proximity) | F14 |
+| LSP-BEHIND | problems_rows.sh | 315 | manual | lsp-behind-version.patch | BEHCRC | F14 |
+| LSP-BEHIND | problems_rows.sh | 317 | manual | lsp-behind-version.patch | BEHCOUNT | F14 |
+| LSP-BEHIND | problems_rows.sh | 322 | asserting | lsp-behind-version.patch | BEHCOUNT (proximity) | F14 |
+| LSP-BEHIND-SYNC | problems_rows.sh | 338 | manual | lsp-sync-throws.patch | BEHCOUNT (proximity) | F14 |
+| LSP-BEHIND-SYNC | problems_rows.sh | 343 | manual | lsp-sync-throws.patch | SYNCRC | F14 |
+| LSP-BEHIND-SYNC | problems_rows.sh | 349 | manual | lsp-sync-throws.patch | SYNCRC | F14 |
+| LSP-BEHIND-SYNC | problems_rows.sh | 351 | manual | lsp-sync-throws.patch | SYNCRC (proximity) | F14 |
+| LSP-BEHIND-SYNC | problems_rows.sh | 369 | manual | lsp-sync-throws.patch | PUSHCRC | F14 |
+| LSP-BEHIND-SYNC | problems_rows.sh | 371 | manual | lsp-sync-throws.patch | PUSHB | F14 |
+| LSP-BEHIND-SYNC | problems_rows.sh | 376 | asserting | lsp-sync-throws.patch | PUSHB (proximity) | F14 |
 | LSP-STALE-REFUSE | lsp_rename_cross_rows.sh | 874 | asserting | lsp-answer-window.patch | C0 (proximity) | F14 |
 | LSP-STALE-REFUSE | lsp_rename_cross_rows.sh | 882 | asserting | lsp-answer-window.patch | - | F14 |
 | LSP-STALE-REFUSE | lsp_rename_cross_rows.sh | 890 | asserting | lsp-answer-window.patch | - | F14 |
@@ -1331,15 +1331,15 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PANEL-ROUTE | r11a_hunk_rows.sh | 427 | manual | - | - | R11 |
 | PANEL-STAGE | r11a_hunk_rows.sh | 442 | asserting | - | - | R11 |
 | PANEL-STAGE | r11a_hunk_rows.sh | 446 | manual | - | - | R11 |
-| PARSE-NOTICE | parse_notice_rows.sh | 225 | manual | - | - | F14 |
-| PARSE-NOTICE | parse_notice_rows.sh | 236 | manual | - | TABFO (proximity) | F14 |
-| PARSE-NOTICE | parse_notice_rows.sh | 248 | manual | - | TABFO (proximity) | F14 |
-| PARSE-NOTICE | parse_notice_rows.sh | 263 | asserting | - | - | F14 |
-| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 226 | manual | - | - | F14 |
-| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 237 | manual | - | TABFO (proximity) | F14 |
-| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 249 | manual | - | TABFO (proximity) | F14 |
-| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 271 | manual | - | TABFO (proximity) | F14 |
-| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 291 | control | - | TABFO (proximity) | F14 |
+| PARSE-NOTICE | parse_notice_rows.sh | 227 | manual | - | - | F14 |
+| PARSE-NOTICE | parse_notice_rows.sh | 238 | manual | - | TABFO (proximity) | F14 |
+| PARSE-NOTICE | parse_notice_rows.sh | 250 | manual | - | TABFO (proximity) | F14 |
+| PARSE-NOTICE | parse_notice_rows.sh | 265 | asserting | - | - | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 228 | manual | - | - | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 239 | manual | - | TABFO (proximity) | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 251 | manual | - | TABFO (proximity) | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 273 | manual | - | TABFO (proximity) | F14 |
+| PARSE-NOTICE-CTRL | parse_notice_rows.sh | 293 | control | - | TABFO (proximity) | F14 |
 | PERSIST-KILL-KIND | persist_rows.sh | 296 | manual | - | - | F20 |
 | PERSIST-KILL-KIND | persist_rows.sh | 312 | asserting | - | - | F20 |
 | PERSIST-REOPEN | persist_rows.sh | 344 | asserting | - | LSP_N | F20 |
@@ -1364,20 +1364,20 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PREFLIGHT | preview_scale.sh | 64 | asserting | - | - | - |
 | PREFLIGHT | preview_scale.sh | 66 | asserting | - | - | - |
 | PREREQ-SSH | run_f01_f22.sh | 1652 | asserting | - | - | - |
-| PROBLEM-NEXT | problems_rows.sh | 239 | manual | - | - | F11 |
-| PROBLEM-NEXT | problems_rows.sh | 251 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NEXT | problems_rows.sh | 263 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NEXT | problems_rows.sh | 285 | asserting | - | - | F11 |
-| PROBLEM-NEXT-WRAP | problems_rows.sh | 240 | manual | - | - | F11 |
-| PROBLEM-NEXT-WRAP | problems_rows.sh | 252 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NEXT-WRAP | problems_rows.sh | 264 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NEXT-WRAP | problems_rows.sh | 399 | asserting | lsp-sync-throws.patch | - | F11 |
-| PROBLEM-NONE | problems_rows.sh | 241 | manual | - | - | F11 |
-| PROBLEM-NONE | problems_rows.sh | 253 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NONE | problems_rows.sh | 265 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NONE | problems_rows.sh | 409 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NONE | problems_rows.sh | 418 | manual | - | TABFO (proximity) | F11 |
-| PROBLEM-NONE | problems_rows.sh | 431 | asserting | - | TABFO (proximity) | F11 |
+| PROBLEM-NEXT | problems_rows.sh | 241 | manual | - | - | F11 |
+| PROBLEM-NEXT | problems_rows.sh | 253 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NEXT | problems_rows.sh | 265 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NEXT | problems_rows.sh | 287 | asserting | - | - | F11 |
+| PROBLEM-NEXT-WRAP | problems_rows.sh | 242 | manual | - | - | F11 |
+| PROBLEM-NEXT-WRAP | problems_rows.sh | 254 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NEXT-WRAP | problems_rows.sh | 266 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NEXT-WRAP | problems_rows.sh | 401 | asserting | lsp-sync-throws.patch | - | F11 |
+| PROBLEM-NONE | problems_rows.sh | 243 | manual | - | - | F11 |
+| PROBLEM-NONE | problems_rows.sh | 255 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NONE | problems_rows.sh | 267 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NONE | problems_rows.sh | 411 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NONE | problems_rows.sh | 420 | manual | - | TABFO (proximity) | F11 |
+| PROBLEM-NONE | problems_rows.sh | 433 | asserting | - | TABFO (proximity) | F11 |
 | PTY0 | pty_rows.sh | 222 | asserting | - | - | F06 |
 | PTY0a | pty_rows.sh | 263 | manual | - | T0GOK | F06 |
 | PTY0a-hw | pty_rows.sh | 266 | manual | - | T0GOK | F06 |
@@ -1660,47 +1660,47 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R08-RESTORED | run_f01_f22.sh | 2504 | asserting | - | R8RB | R08 |
 | R08-RESTORED | run_f01_f22.sh | 2507 | manual | - | R8RB (proximity) | R08 |
 | R08-USER-BINDING | run_f01_f22.sh | 2458 | asserting | - | - | R08 |
-| R09-BYTES-CRLF | replace_bytes_rows.sh | 119 | manual | - | - | R09 |
-| R09-BYTES-CRLF | replace_bytes_rows.sh | 213 | manual | - | A0 (proximity) | R09 |
-| R09-BYTES-CRLF | replace_bytes_rows.sh | 220 | manual | - | A0 (proximity) | R09 |
-| R09-BYTES-CRLF | replace_bytes_rows.sh | 221 | asserting | - | - | R09 |
-| R09-CASE | replace_bytes_rows.sh | 122 | manual | - | - | R09 |
-| R09-CASE | replace_bytes_rows.sh | 276 | manual | - | - | R09 |
-| R09-CASE | replace_bytes_rows.sh | 277 | asserting | - | - | R09 |
-| R09-MULTI | replace_bytes_rows.sh | 121 | manual | - | - | R09 |
-| R09-MULTI | replace_bytes_rows.sh | 253 | asserting | - | - | R09 |
-| R09-NOMATCH | replace_bytes_rows.sh | 120 | manual | - | - | R09 |
-| R09-NOMATCH | replace_bytes_rows.sh | 238 | manual | - | - | R09 |
-| R09-NOMATCH | replace_bytes_rows.sh | 239 | asserting | - | - | R09 |
+| R09-BYTES-CRLF | replace_bytes_rows.sh | 121 | manual | - | - | R09 |
+| R09-BYTES-CRLF | replace_bytes_rows.sh | 215 | manual | - | A0 (proximity) | R09 |
+| R09-BYTES-CRLF | replace_bytes_rows.sh | 222 | manual | - | A0 (proximity) | R09 |
+| R09-BYTES-CRLF | replace_bytes_rows.sh | 223 | asserting | - | - | R09 |
+| R09-CASE | replace_bytes_rows.sh | 124 | manual | - | - | R09 |
+| R09-CASE | replace_bytes_rows.sh | 278 | manual | - | - | R09 |
+| R09-CASE | replace_bytes_rows.sh | 279 | asserting | - | - | R09 |
+| R09-MULTI | replace_bytes_rows.sh | 123 | manual | - | - | R09 |
+| R09-MULTI | replace_bytes_rows.sh | 255 | asserting | - | - | R09 |
+| R09-NOMATCH | replace_bytes_rows.sh | 122 | manual | - | - | R09 |
+| R09-NOMATCH | replace_bytes_rows.sh | 240 | manual | - | - | R09 |
+| R09-NOMATCH | replace_bytes_rows.sh | 241 | asserting | - | - | R09 |
 | R09-REPLACE | run_f01_f22.sh | 2438 | asserting | - | - | R09 |
-| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 125 | manual | - | - | R09 |
-| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 404 | manual | - | - | R09 |
-| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 411 | manual | - | - | R09 |
-| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 412 | asserting | - | B0 | R09 |
-| R09-REPLACE-AGAIN-CONTROL | replace_bytes_rows.sh | 126 | manual | - | - | R09 |
-| R09-REPLACE-AGAIN-CONTROL | replace_bytes_rows.sh | 193 | manual | - | C2 (proximity) | R09 |
-| R09-REPLACE-AGAIN-CONTROL | replace_bytes_rows.sh | 195 | asserting | - | A0 | R09 |
-| R09-REPLACE-FROM-SEL | replace_bytes_rows.sh | 123 | manual | - | - | R09 |
-| R09-REPLACE-FROM-SEL | replace_bytes_rows.sh | 158 | manual | - | C0 (proximity) | R09 |
-| R09-REPLACE-FROM-SEL | replace_bytes_rows.sh | 159 | asserting | - | C0 (proximity) | R09 |
-| R09-REPLACE-FROM-SEL-CONTROL | replace_bytes_rows.sh | 124 | manual | - | - | R09 |
-| R09-REPLACE-FROM-SEL-CONTROL | replace_bytes_rows.sh | 174 | manual | - | C0 (proximity) | R09 |
-| R09-REPLACE-FROM-SEL-CONTROL | replace_bytes_rows.sh | 175 | asserting | - | C2 | R09 |
-| R09-SKIP-NAMED | replace_bytes_rows.sh | 127 | manual | - | - | R09 |
-| R09-SKIP-NAMED | replace_bytes_rows.sh | 356 | manual | - | - | R09 |
-| R09-SKIP-NAMED | replace_bytes_rows.sh | 363 | manual | - | - | R09 |
-| R09-SKIP-NAMED | replace_bytes_rows.sh | 364 | asserting | - | K0 | R09 |
-| R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 128 | manual | - | - | R09 |
-| R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 372 | manual | - | K0 (proximity) | R09 |
-| R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 374 | asserting | - | K0 (proximity) | R09 |
+| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 127 | manual | - | - | R09 |
+| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 406 | manual | - | - | R09 |
+| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 413 | manual | - | - | R09 |
+| R09-REPLACE-AGAIN | replace_bytes_rows.sh | 414 | asserting | - | B0 | R09 |
+| R09-REPLACE-AGAIN-CONTROL | replace_bytes_rows.sh | 128 | manual | - | - | R09 |
+| R09-REPLACE-AGAIN-CONTROL | replace_bytes_rows.sh | 195 | manual | - | C2 (proximity) | R09 |
+| R09-REPLACE-AGAIN-CONTROL | replace_bytes_rows.sh | 197 | asserting | - | A0 | R09 |
+| R09-REPLACE-FROM-SEL | replace_bytes_rows.sh | 125 | manual | - | - | R09 |
+| R09-REPLACE-FROM-SEL | replace_bytes_rows.sh | 160 | manual | - | C0 (proximity) | R09 |
+| R09-REPLACE-FROM-SEL | replace_bytes_rows.sh | 161 | asserting | - | C0 (proximity) | R09 |
+| R09-REPLACE-FROM-SEL-CONTROL | replace_bytes_rows.sh | 126 | manual | - | - | R09 |
+| R09-REPLACE-FROM-SEL-CONTROL | replace_bytes_rows.sh | 176 | manual | - | C0 (proximity) | R09 |
+| R09-REPLACE-FROM-SEL-CONTROL | replace_bytes_rows.sh | 177 | asserting | - | C2 | R09 |
+| R09-SKIP-NAMED | replace_bytes_rows.sh | 129 | manual | - | - | R09 |
+| R09-SKIP-NAMED | replace_bytes_rows.sh | 358 | manual | - | - | R09 |
+| R09-SKIP-NAMED | replace_bytes_rows.sh | 365 | manual | - | - | R09 |
+| R09-SKIP-NAMED | replace_bytes_rows.sh | 366 | asserting | - | K0 | R09 |
+| R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 130 | manual | - | - | R09 |
+| R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 374 | manual | - | K0 (proximity) | R09 |
+| R09-SKIP-NAMED-CONTROL | replace_bytes_rows.sh | 376 | asserting | - | K0 (proximity) | R09 |
 | R09-UNDO | run_f01_f22.sh | 2440 | asserting | - | - | R09 |
-| R09-UNDO-STACK | replace_bytes_rows.sh | 129 | manual | - | - | R09 |
-| R09-UNDO-STACK | replace_bytes_rows.sh | 300 | manual | - | - | R09 |
-| R09-UNDO-STACK | replace_bytes_rows.sh | 314 | manual | - | - | R09 |
-| R09-UNDO-STACK | replace_bytes_rows.sh | 315 | asserting | - | - | R09 |
-| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 130 | manual | - | - | R09 |
-| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 301 | manual | - | - | R09 |
-| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 325 | asserting | - | - | R09 |
+| R09-UNDO-STACK | replace_bytes_rows.sh | 131 | manual | - | - | R09 |
+| R09-UNDO-STACK | replace_bytes_rows.sh | 302 | manual | - | - | R09 |
+| R09-UNDO-STACK | replace_bytes_rows.sh | 316 | manual | - | - | R09 |
+| R09-UNDO-STACK | replace_bytes_rows.sh | 317 | asserting | - | - | R09 |
+| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 132 | manual | - | - | R09 |
+| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 303 | manual | - | - | R09 |
+| R09-UNDO-STACK-CONTROL | replace_bytes_rows.sh | 327 | asserting | - | - | R09 |
 | R11A-CTL-PALETTE | r11a_hunk_rows.sh | 684 | control | - | - | R11 |
 | R11A-CTL-PALETTE | r11a_hunk_rows.sh | 693 | manual | - | - | R11 |
 | R11A-CTL-PANEL | r11a_hunk_rows.sh | 476 | manual | - | - | R11 |
@@ -1942,16 +1942,16 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SUB-BACK | subfolder_back_to_root.sh | 275 | asserting | - | - | R18 |
 | SUB-OPEN | subfolder_switch.sh | 249 | asserting | - | - | R18 |
 | SUB-SWITCH | subfolder_switch.sh | 271 | asserting | - | - | R18 |
-| SYMBOL-CTRL | symbol_rows.sh | 239 | manual | - | - | F03 |
-| SYMBOL-CTRL | symbol_rows.sh | 250 | manual | - | TABFO (proximity) | F03 |
-| SYMBOL-CTRL | symbol_rows.sh | 266 | manual | - | TABFO (proximity) | F03 |
-| SYMBOL-CTRL | symbol_rows.sh | 273 | control | - | - | F03 |
-| SYMBOL-CTRL | symbol_rows.sh | 321 | control | - | POSOF | F03 |
-| SYMBOL-OPEN | symbol_rows.sh | 238 | manual | - | - | F03 |
-| SYMBOL-OPEN | symbol_rows.sh | 249 | manual | - | TABFO (proximity) | F03 |
-| SYMBOL-OPEN | symbol_rows.sh | 265 | manual | - | TABFO (proximity) | F03 |
-| SYMBOL-OPEN | symbol_rows.sh | 272 | asserting | - | - | F03 |
-| SYMBOL-OPEN | symbol_rows.sh | 291 | asserting | - | - | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 241 | manual | - | - | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 252 | manual | - | TABFO (proximity) | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 268 | manual | - | TABFO (proximity) | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 275 | control | - | - | F03 |
+| SYMBOL-CTRL | symbol_rows.sh | 323 | control | - | POSOF | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 240 | manual | - | - | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 251 | manual | - | TABFO (proximity) | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 267 | manual | - | TABFO (proximity) | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 274 | asserting | - | - | F03 |
+| SYMBOL-OPEN | symbol_rows.sh | 293 | asserting | - | - | F03 |
 | T03-COLLIDE | tree_rows.sh | 133 | asserting | - | OPKG | R03 |
 | T03-COPY | tree_rows.sh | 160 | asserting | - | - | R03 |
 | T03-DEL | tree_rows.sh | 176 | asserting | - | - | R03 |
