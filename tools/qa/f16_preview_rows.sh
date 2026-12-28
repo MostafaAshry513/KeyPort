@@ -72,6 +72,7 @@ if [ "${1:-}" = --self-test ]; then
   exit "$failed"
 fi
 
+. "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
 . "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_finish_grant(): the grant's last steps, with the read-back
 . "$(dirname "$0")/lib/logcount.inc.sh"   # dev_bytes(): a device byte count that can say it was not taken
@@ -202,15 +203,17 @@ open_md() { # $1 = file name as a regex, $2 = text that must appear in the edito
       [ "$(picker_state "$OUT/picker.xml")" = REFUSED ] || break
       key back; sleep 2   # the shared key map's [back]=4, so the press is the same one every other row sends
     done
-    tapt a '^DCIM$'; sleep 2; tapt b '^kpproj$'; sleep 2
+    # EACH PICKER TAP IS READ. The dump below proves the picker ENDED on kpproj; it cannot say whether the press into
+    # DCIM did anything, so a picker that ignored the first tap and jumped straight to the second read the same.
+    tapt_effect a '^DCIM$'; TA=$?; sleep 2; tapt_effect b '^kpproj$'; TB=$?; sleep 2
     dump picker >/dev/null 2>&1
     inp=$(grep -o 'text="kpproj"' "$OUT/picker.xml" 2>/dev/null | wc -l)
     ref=$(grep -o 'Can.t use this folder' "$OUT/picker.xml" 2>/dev/null | wc -l)
-    if [ "$inp" -lt 1 ] || [ "$ref" -ne 0 ]; then continue; fi
+    if [ "$inp" -lt 1 ] || [ "$ref" -ne 0 ] || [ "$TA" -ne 0 ] || [ "$TB" -ne 0 ]; then continue; fi
     saf_finish_grant kpproj "${PICK_SINCE:-0}" safopen || SAF_OPEN_WHY="$SAF_WHY"
     for k in 1 2 3; do
       dump tree >/dev/null 2>&1
-      if grep -q "text=\"$1\"" "$OUT/tree.xml"; then tapt tree "^$1\$"; else tapt tree '^kpproj$'; fi
+      if grep -q "text=\"$1\"" "$OUT/tree.xml"; then tapt_effect tree "^$1\$" >/dev/null 2>&1; else tapt_effect tree '^kpproj$' >/dev/null 2>&1; fi
       for j in 1 2 3 4 5 6; do
         texts ed >/dev/null 2>&1
         grep -q "text=\"[^\"]*$2" "$OUT/ed.xml" && return 0
