@@ -445,11 +445,23 @@ object MultiOps {
      */
     fun wordAt(text: String, off: Int): Pair<Int, Int>? {
         val o = off.coerceIn(0, text.length)
-        val inside = (o > 0 && wordEndsAt(text, o)) || wordStartsAt(text, o)
-        if (!inside) return null
-        val a = wordLeft(text, o)
-        val b = wordRight(text, a)
-        return if (b > a) a to b else null
+        // AFTER/BETWEEN WORD CHARACTERS THE LEFT SIDE WINS: walk back over the word ending before o and forward over any
+        // word characters still to the right of o (a caret in the middle of a word answers the whole word).
+        if (o > 0 && wordEndsAt(text, o)) {
+            var a = o
+            while (a > 0 && wordEndsAt(text, a)) a = prevCluster(text, a)
+            var b = o
+            while (b < text.length && wordStartsAt(text, b)) b = nextCluster(text, b)
+            return if (b > a) a to b else null
+        }
+        // START OF A WORD after whitespace/punctuation: the word is to the right. wordLeft from here would walk into
+        // the PREVIOUS word, which made a caret at the start of "two" answer "one" and made two such carets merge.
+        if (o < text.length && wordStartsAt(text, o)) {
+            var b = o
+            while (b < text.length && wordStartsAt(text, b)) b = nextCluster(text, b)
+            return if (b > o) o to b else null
+        }
+        return null
     }
 
     /**

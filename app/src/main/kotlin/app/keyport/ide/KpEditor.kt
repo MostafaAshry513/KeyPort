@@ -323,6 +323,31 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
     /** Edit: Delete to Start of Line - each caret removes its line's text before it (not the line break), one undo step. */
     fun deleteToLineStart() = applyReps { t, sels -> MultiOps.deleteToLineStart(t, sels) }
 
+    /**
+     * Case transforms at every caret: each caret's selection is transformed, or with no selection the word under that
+     * caret ([MultiOps.wordAt]); overlapping targets normalize to one rep, every changed word is one undo batch, and
+     * the carets land after their transformed words (applyReps's usual placement). Mode: 0 upper, 1 lower, 2 toggle,
+     * 3 capitalize each word.
+     */
+    fun transformCaseAll(mode: Int) = applyReps { t, sels ->
+        val targets = MultiOps.normalize(sels.map { s ->
+            if (!s.empty) s else {
+                val r = MultiOps.wordAt(t, s.start)
+                if (r != null) Sel(r.first, r.second) else s
+            }
+        }).filter { !it.empty }
+        targets.map { s ->
+            val sel = t.substring(s.start, s.end)
+            val out = when (mode) {
+                0 -> sel.uppercase()
+                1 -> sel.lowercase()
+                2 -> EditOps.toggleCaseText(sel)
+                else -> EditOps.capitalizeWordsText(sel)
+            }
+            Rep(s.start, s.end, out)
+        }
+    }
+
     /** Edit: Delete to End of File - each caret removes everything after it, one undo step. */
     fun deleteToFileEnd() = applyReps { t, sels -> MultiOps.deleteToFileEnd(t, sels) }
 

@@ -549,6 +549,7 @@ object EditOps {
 
     /** Upper or lower case for the selection, or the word at the caret. */
     fun changeCase(ed: CodeEditor, upper: Boolean) {
+        if (ed is KpEditor && ed.extras.isNotEmpty()) { ed.transformCaseAll(if (upper) 0 else 1); return }
         val c = ed.cursor
         if (!c.isSelected) ed.selectWord(c.leftLine, c.leftColumn)
         val c2 = ed.cursor
@@ -591,6 +592,7 @@ object EditOps {
 
     /** Capitalize each word in the selection, or the word at the caret when nothing is selected. One undo step. */
     fun capitalizeWords(ed: CodeEditor) {
+        if (ed is KpEditor && ed.extras.isNotEmpty()) { ed.transformCaseAll(3); return }
         val c = ed.cursor
         if (!c.isSelected) ed.selectWord(c.leftLine, c.leftColumn)
         val c2 = ed.cursor
@@ -607,6 +609,7 @@ object EditOps {
 
     /** Toggle the case of the selection, or the word at the caret when nothing is selected. One undo step. */
     fun toggleCase(ed: CodeEditor) {
+        if (ed is KpEditor && ed.extras.isNotEmpty()) { ed.transformCaseAll(2); return }
         val c = ed.cursor
         if (!c.isSelected) ed.selectWord(c.leftLine, c.leftColumn)
         val c2 = ed.cursor
