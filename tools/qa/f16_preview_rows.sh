@@ -325,6 +325,40 @@ BACK_ST=$(status f16-after-esc)
 # behaviour changes, revisit this row; do not "tighten" it into a value comparison on its own.
 res F16-PREVIEW-ESC "Esc returns to the editor: the raw text is back ('|' in the dump $BACK_P, expect >=1) and the status bar with it ('$BACK_ST')" $([ "$BACK_P" -ge 1 ] && [ -n "$BACK_ST" ] && echo 1 || echo 0) "see f16-after-esc.png"
 
+# ---------- F16-PREVIEW-A11Y ----------
+# THE EDITOR MUST LEAVE THE ACCESSIBILITY TREE WHILE THE PREVIEW IS UP, AND COME BACK WHEN IT CLOSES (item
+# todo-01MAWXCFK83E00SGMF9N3Q4V5B). The pane draws the document as its own TextViews, and the sora CodeEditor node behind
+# it carried the whole buffer - heading, bullets, code line, table rows - so a screen reader read the raw markdown behind
+# the rendered preview. MainActivity.applyPaneCoversEditor() sets IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS while
+# preview != null and AUTO in closePreview().
+#
+# A READ THAT FAILED IS NOT A ZERO. grep -c exits 1 when the pattern is absent, which is a reading, and 2 when the file
+# cannot be read, which is not one. A `${n:-0}` would turn both into "no editor node" and this row would then pass on a
+# dump it never read - the defect class this project has already paid for twice. a11y_count keeps the status, and a read
+# that failed abstains with the file named instead of deciding anything.
+#
+# BOTH HALVES ARE ASSERTED, AND THE RESTORE IS THE ONE THAT COSTS MORE. tools/qa/ux2_rows.sh measures the editor's bounds
+# from this same node (edbounds(), content-desc="Code editor"); an editor left hidden makes every later row in the
+# session read "0 0", which is a broken instrument rather than a product finding. So the node has to be gone in the
+# preview dump AND present with real bounds in the dump taken after Esc.
+A11Y_WHY=""
+a11y_count() { # file -> A11Y_N = nodes carrying the editor's label; a read that failed is recorded in A11Y_WHY
+  local rc=0
+  A11Y_N=$(grep -c 'content-desc="Code editor"' "$1") || rc=$?
+  [ "${rc:-0}" -ge 2 ] && A11Y_WHY="$A11Y_WHY; the editor's node could not be read from $1 (grep exit $rc)"
+  return 0
+}
+a11y_count "$OUT/f16-preview.xml"; ED_IN_PREVIEW=$A11Y_N
+a11y_count "$OUT/f16-after-esc.xml"; ED_AFTER=$A11Y_N
+ED_ZERO=$(grep -o 'content-desc="Code editor"[^>]*bounds="\[0,0\]\[0,0\]"' "$OUT/f16-after-esc.xml" 2>/dev/null | wc -l)
+if [ -n "$A11Y_WHY" ]; then
+  resn F16-PREVIEW-A11Y "the editor leaves the accessibility tree while the preview is up, and is back after Esc" "not measured: a read this row judges with failed${A11Y_WHY}"
+elif [ ! -s "$OUT/f16-preview.xml" ] || [ ! -s "$OUT/f16-after-esc.xml" ]; then
+  resn F16-PREVIEW-A11Y "the editor leaves the accessibility tree while the preview is up, and is back after Esc" "not measured: one of this row's two dumps is empty, so the screen it judges was never read"
+else
+  res F16-PREVIEW-A11Y "the editor leaves the accessibility tree while the preview is up (nodes $ED_IN_PREVIEW, expect 0) and is back with real bounds after Esc (nodes $ED_AFTER, expect 1+, zero-sized $ED_ZERO)" $([ "$ED_IN_PREVIEW" -eq 0 ] && [ "$ED_AFTER" -ge 1 ] && [ "$ED_ZERO" -eq 0 ] && echo 1 || echo 0) "see f16-preview.png and f16-after-esc.png; editor nodes in the preview dump $ED_IN_PREVIEW, after Esc $ED_AFTER, zero-sized after Esc $ED_ZERO"
+fi
+
 # TWELVE CONSTRUCTS THE RENDERER HANDLES AND NO ROW NAMED. The renderer parses setext headings, thematic breaks,
 # fenced code, blockquotes, ordered lists, reference links with their definitions, autolinks, bold/italic/strike,
 # inline code spans, hard breaks and raw HTML, and until this fixture every one of them was measured by nothing: the
