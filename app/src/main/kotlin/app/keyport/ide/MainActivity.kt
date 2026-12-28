@@ -874,6 +874,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Copy", "Ctrl+C") { copyLineOrSelection() },
         Cmd("Edit: Copy Line", "") { copyLineOrSelection() },
         Cmd("Edit: Copy Word at Caret", "") { copyWordAtCaret() },
+        Cmd("Edit: Copy the Selection with Line Numbers", "") { copyNumberedSelection() },
         Cmd("Edit: Insert Current File Name", "") { insertFileInfo(false) },
         Cmd("Edit: Insert Current File Path", "") { insertFileInfo(true) },
         Cmd("Edit: Insert Date", "") { insertStamp(false) },
@@ -951,7 +952,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "file.copyFolderName" to { copyFolderName() },
         "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
         "edit.cut" to { cutLineOrSelection() }, "edit.copy" to { copyLineOrSelection() },
-        "edit.copyLine" to { copyLineOrSelection() }, "edit.copyWord" to { copyWordAtCaret() }, "edit.selectWord" to { editOp { if (!EditOps.selectWordAt(it)) say("edit.selectWord", "No word at the caret") } }, "edit.selectMatchingBracket" to { editOp { if (!EditOps.selectToMatchingBracket(it)) say("edit.selectMatchingBracket", "No matching bracket at the caret") } }, "edit.cutLine" to { cutLineOrSelection() },
+        "edit.copyLine" to { copyLineOrSelection() }, "edit.copyWord" to { copyWordAtCaret() }, "edit.copyNumbered" to { copyNumberedSelection() }, "edit.selectWord" to { editOp { if (!EditOps.selectWordAt(it)) say("edit.selectWord", "No word at the caret") } }, "edit.selectMatchingBracket" to { editOp { if (!EditOps.selectToMatchingBracket(it)) say("edit.selectMatchingBracket", "No matching bracket at the caret") } }, "edit.cutLine" to { cutLineOrSelection() },
         "edit.pasteHistory" to { pasteHistory() },
         "find.replacePreview" to { replaceAllPreview() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
         "edit.selectAll" to { editor?.selectAll() }, "edit.insertFileName" to { insertFileInfo(false) }, "edit.insertFilePath" to { insertFileInfo(true) }, "edit.insertDate" to { insertStamp(false) }, "edit.insertDateTime" to { insertStamp(true) },
@@ -5257,6 +5258,24 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val word = text.substring(at.first, at.second)
         setClipboard(word)
         say("edit.copyWord", "Copied $word")
+    }
+
+    /**
+     * Edit: Copy the Selection with Line Numbers - the selected lines with their real document line numbers in front,
+     * right-aligned and separated by `: `, through [NumberedCopy.format]: "here is the loop that fails, lines 41 to 47"
+     * is how a reader asks for help, and the numbers are the part a phone cannot give them by copying. The whole
+     * document is used when nothing is selected; the count is reported.
+     */
+    private fun copyNumberedSelection() {
+        val ed = editor ?: run { say("edit.copyNumbered", "No editor to copy from"); return }
+        val t = ed.text
+        val c = ed.cursor
+        val first = c.leftLine
+        val text = if (c.isSelected) t.substring(c.left, c.right) else t.toString()
+        if (text.isEmpty()) { say("edit.copyNumbered", "Nothing to copy"); return }
+        val out = NumberedCopy.format(text, first)
+        setClipboard(out)
+        say("edit.copyNumbered", "Copied " + out.count { it == '\n' } + " numbered line(s)")
     }
 
     /** Edit: Cut / Cut Line - the selection when there is one, the whole line otherwise, in one undo step. */
