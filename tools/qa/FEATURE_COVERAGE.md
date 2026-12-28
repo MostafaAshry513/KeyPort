@@ -45,8 +45,8 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - ACCEPT-FILE-FOO-DOT: accept_rows.sh:282, accept_rows.sh:284
 - ACCEPT-Z: accept_rows.sh:201
 - ACCEPT-ZZ: accept_rows.sh:229
-- AF-FIRSTOPEN: r03_tab_rows.sh:149
-- AF-FIRSTOPEN-EXPLAIN: r03_tab_rows.sh:195
+- AF-FIRSTOPEN: r03_tab_rows.sh:150
+- AF-FIRSTOPEN-EXPLAIN: r03_tab_rows.sh:196
 - AR-BACKSPACE-LAND: arabic_ime_rows.sh:328, arabic_ime_rows.sh:330
 - AR-SOFTKEY-HAND: arabic_ime_rows.sh:466, arabic_ime_rows.sh:468
 - DISCARD-ROUTE: r11a_hunk_rows.sh:556, r11a_hunk_rows.sh:567
