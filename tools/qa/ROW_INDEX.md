@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 752 carry a guard, 324 derived, 428 proximity (57%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2241 rows below, 2043 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 198 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2249 rows below, 2043 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 206 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -535,6 +535,14 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F06-SSH | run_f01_f22.sh | 1133 | manual | - | SSHREC | F06 |
 | F06-SSH | run_f01_f22.sh | 1135 | manual | - | SSHREC (proximity) | F06 |
 | F06-SSH | run_f01_f22.sh | 1137 | asserting | - | SSHREC (proximity) | F06 |
+| F06B-TERM-CLIP | f06b_term_font_rows.sh | 152 | manual | - | - | - |
+| F06B-TERM-CLIP | f06b_term_font_rows.sh | 154 | asserting | - | - | - |
+| F06B-TERM-FONT-SIZE | f06b_term_font_rows.sh | 134 | manual | - | - | - |
+| F06B-TERM-FONT-SIZE | f06b_term_font_rows.sh | 136 | asserting | - | - | - |
+| F06B-TERM-FONT-SIZE | f06b_term_font_rows.sh | 138 | asserting | - | - | - |
+| F06B-TERM-FONT-SIZE | f06b_term_font_rows.sh | 140 | asserting | - | - | - |
+| F06B-TERM-MONOSPACE | f06b_term_font_rows.sh | 145 | manual | - | - | - |
+| F06B-TERM-MONOSPACE | f06b_term_font_rows.sh | 147 | asserting | - | - | - |
 | F07-SFTP-LIST | run_f01_f22.sh | 1654 | asserting | - | - | F07 |
 | F07-SFTP-SAVE | run_f01_f22.sh | 1666 | asserting | - | - | F07 |
 | F08-PALETTE | caret_rows.sh | 564 | manual | - | WN0 (proximity; the row reads PN0) | F08 |
