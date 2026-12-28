@@ -15,6 +15,17 @@ A step counts toward the bar only when it is **Verified**. QA must have tested:
 Built-but-untested steps appear in the "Built" number, never in the progress bar. If a later release breaks a verified step, that step loses its mark until QA re-runs it.
 A step is not Verified by code review or by "it compiles". It needs a run on an emulator or a real device, with logcat checked for crashes.
 
+### What a run's own colour does not decide
+
+The bar is counted from rows, not from a job's conclusion. A run contributes when its product build is established and every
+asserting id a step declares has a PASS row in that run's ledger. A job that exits non-zero after writing its full population is
+a harness guard failure: it is reported as a defect in the harness, never as a product FAIL and never as a measurement either.
+
+The guard that makes this safe is the population check. A run whose ledger is short of the rows its scripts declare cannot
+contribute, whatever the rows it did write say, because a short population is how a truncated run hides. Two jobs have taken
+this shape: the typedef job that exited 2 on an unmapped key, and run 51754119846's f01 job, whose last row printed at
+09:06:10 and whose shell exited 2 seventy-eight milliseconds later, with no timeout and no failing row.
+
 ## What the Verified column means today
 
 The 20 marks in that column are claims from runs on 2026-11-29 and 2026-12-04 against a tree that no longer exists, sixteen of them
