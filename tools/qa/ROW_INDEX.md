@@ -295,18 +295,18 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | COLD-TYPE-WAIT | caret_rows.sh | 1232 | asserting | - | - | R06 |
 | COLD-TYPE-WAIT | caret_rows.sh | 1234 | manual | - | - | R06 |
 | COLD-TYPE-WAIT | caret_rows.sh | 1236 | asserting | - | - | R06 |
-| COPY-FENCE | symbol_rows.sh | 358 | asserting | - | - | F03 |
-| COPY-FENCE | symbol_rows.sh | 360 | manual | - | - | F03 |
-| COPY-FENCE-CTL | symbol_rows.sh | 378 | control | - | - | F03 |
-| COPY-FENCE-CTL | symbol_rows.sh | 380 | manual | - | - | F03 |
-| COPY-FILE-FOLDER | landing_rows.sh | 257 | asserting | - | - | F01 |
-| COPY-FILE-FOLDER | landing_rows.sh | 259 | manual | - | - | F01 |
-| COPY-FILE-STEM | landing_rows.sh | 274 | asserting | - | - | F01 |
-| COPY-FILE-STEM | landing_rows.sh | 276 | manual | - | - | F01 |
-| COPY-FILE-STEM-CTL | landing_rows.sh | 295 | control | - | - | F01 |
-| COPY-FILE-STEM-CTL | landing_rows.sh | 297 | manual | - | - | F01 |
-| COPY-OUTLINE | symbol_rows.sh | 401 | asserting | - | OCN | F03 |
-| COPY-OUTLINE | symbol_rows.sh | 403 | manual | - | OCN (proximity) | F03 |
+| COPY-FENCE | symbol_rows.sh | 360 | asserting | - | - | F03 |
+| COPY-FENCE | symbol_rows.sh | 362 | manual | - | - | F03 |
+| COPY-FENCE-CTL | symbol_rows.sh | 380 | control | - | - | F03 |
+| COPY-FENCE-CTL | symbol_rows.sh | 382 | manual | - | - | F03 |
+| COPY-FILE-FOLDER | landing_rows.sh | 269 | asserting | - | - | F01 |
+| COPY-FILE-FOLDER | landing_rows.sh | 271 | manual | - | - | F01 |
+| COPY-FILE-STEM | landing_rows.sh | 286 | asserting | - | - | F01 |
+| COPY-FILE-STEM | landing_rows.sh | 288 | manual | - | - | F01 |
+| COPY-FILE-STEM-CTL | landing_rows.sh | 307 | control | - | - | F01 |
+| COPY-FILE-STEM-CTL | landing_rows.sh | 309 | manual | - | - | F01 |
+| COPY-OUTLINE | symbol_rows.sh | 403 | asserting | - | OCN | F03 |
+| COPY-OUTLINE | symbol_rows.sh | 405 | manual | - | OCN (proximity) | F03 |
 | COPYCTL | r05_copy_rows.sh | 127 | control | - | COPY_OFF (proximity) | - |
 | COPYCTL | r05_copy_rows.sh | 130 | manual | - | COPY_OFF (proximity) | - |
 | CT-ALL | close_tabs_rows.sh | 144 | asserting | - | - | F01 |
@@ -1067,10 +1067,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | JOBS-BG | term_jobs_rows.sh | 69 | asserting | - | - | F06 |
 | JOBS-BG-RESUME | term_jobs_rows.sh | 80 | asserting | - | - | F06 |
 | JOBS-CTRL-Z | term_jobs_rows.sh | 77 | control | - | - | F06 |
-| JSON-UNWRAP | landing_rows.sh | 340 | asserting | - | - | F01 |
-| JSON-UNWRAP | landing_rows.sh | 342 | manual | - | - | F01 |
-| JSON-UNWRAP-CTL | landing_rows.sh | 363 | control | - | - | F01 |
-| JSON-UNWRAP-CTL | landing_rows.sh | 365 | manual | - | - | F01 |
+| JSON-UNWRAP | landing_rows.sh | 354 | asserting | - | - | F01 |
+| JSON-UNWRAP | landing_rows.sh | 356 | manual | - | - | F01 |
+| JSON-UNWRAP-CTL | landing_rows.sh | 378 | control | - | - | F01 |
+| JSON-UNWRAP-CTL | landing_rows.sh | 380 | manual | - | - | F01 |
 | KB | diff_frames.sh | 493 | asserting | - | - | - |
 | KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 211 | manual | - | - | R08 |
 | KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 228 | manual | - | - | R08 |
@@ -1916,10 +1916,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SB1 | qa_touch.sh | 1219 | manual | - | - | F03 |
 | SB2 | qa_touch.sh | 1226 | asserting | - | SB1H | F03 |
 | SB2 | qa_touch.sh | 1228 | manual | - | SB1H (proximity) | F03 |
-| SEARCH-PATTERN | landing_rows.sh | 395 | asserting | - | - | F01 |
-| SEARCH-PATTERN | landing_rows.sh | 397 | manual | - | - | F01 |
-| SELECT-WHOLE-LINES | landing_rows.sh | 317 | asserting | - | - | F01 |
-| SELECT-WHOLE-LINES | landing_rows.sh | 319 | manual | - | - | F01 |
+| SEARCH-PATTERN | landing_rows.sh | 417 | asserting | - | - | F01 |
+| SEARCH-PATTERN | landing_rows.sh | 419 | manual | - | - | F01 |
+| SELECT-WHOLE-LINES | landing_rows.sh | 329 | asserting | - | - | F01 |
+| SELECT-WHOLE-LINES | landing_rows.sh | 331 | manual | - | - | F01 |
 | SESSION-SAME | term_cwd_identity.sh | 247 | asserting | - | - | F06 |
 | SET1 | qa_touch.sh | 1028 | asserting | - | NAV2NODES (proximity) | UX1 |
 | SET2 | qa_touch.sh | 1033 | asserting | - | - | UX1 |
@@ -1977,15 +1977,15 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SYMBOL-CTRL | symbol_rows.sh | 272 | manual | - | TABFO (proximity) | F03 |
 | SYMBOL-CTRL | symbol_rows.sh | 279 | control | - | - | F03 |
 | SYMBOL-CTRL | symbol_rows.sh | 327 | control | - | POSOF | F03 |
-| SYMBOL-NEXT | symbol_rows.sh | 423 | asserting | - | - | F03 |
-| SYMBOL-NEXT | symbol_rows.sh | 425 | manual | - | - | F03 |
+| SYMBOL-NEXT | symbol_rows.sh | 425 | asserting | - | - | F03 |
+| SYMBOL-NEXT | symbol_rows.sh | 427 | manual | - | - | F03 |
 | SYMBOL-OPEN | symbol_rows.sh | 244 | manual | - | - | F03 |
 | SYMBOL-OPEN | symbol_rows.sh | 255 | manual | - | TABFO (proximity) | F03 |
 | SYMBOL-OPEN | symbol_rows.sh | 271 | manual | - | TABFO (proximity) | F03 |
 | SYMBOL-OPEN | symbol_rows.sh | 278 | asserting | - | - | F03 |
 | SYMBOL-OPEN | symbol_rows.sh | 297 | asserting | - | - | F03 |
-| SYMBOL-PREV | symbol_rows.sh | 435 | asserting | - | - | F03 |
-| SYMBOL-PREV | symbol_rows.sh | 437 | manual | - | - | F03 |
+| SYMBOL-PREV | symbol_rows.sh | 437 | asserting | - | - | F03 |
+| SYMBOL-PREV | symbol_rows.sh | 439 | manual | - | - | F03 |
 | T03-COLLIDE | tree_rows.sh | 133 | asserting | - | OPKG | R03 |
 | T03-COPY | tree_rows.sh | 160 | asserting | - | - | R03 |
 | T03-DEL | tree_rows.sh | 176 | asserting | - | - | R03 |

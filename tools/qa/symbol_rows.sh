@@ -348,8 +348,10 @@ CF_A=0; [ "$FH" -eq 2 ] && CF_A=1                                   # a fence op
 CF_B=0; [ "$FTAG" -eq 1 ] && CF_B=1                                 # the opening fence carries the tab's language
 CF_C=0; [ "$FBODY" -ge 1 ] && CF_C=1                                # the selection is inside it
 CF_D=0; [ "$TOK" -ge 1 ] && CF_D=1                                  # the app said it copied a block
+CF_NOSEL=$(printf '%s\n' "$FTO" | grep -c 'Select the code to copy first')   # the selection was never made
 CFWHY=$(first_failure \
   "the pasted tab could not be read, so what landed on the clipboard is unknown" "$CF_R" \
+  "the selection was never made: the app answered Select the code to copy first, so the command was never exercised - this is the row's instrument, not the product" "$([ "$CF_NOSEL" -eq 0 ] && echo 1 || echo 0)" \
   "the fence did not close: $FH fence line(s) on the pasted screen, expected 2 - the clipboard was not wrapped" "$CF_A" \
   "the opening fence read '${FENCE1:-nothing}' and not a fence tagged python - the tag did not come from the tab" "$CF_B" \
   "the selection did not survive the wrap: none of its text is inside the fence" "$CF_C" \

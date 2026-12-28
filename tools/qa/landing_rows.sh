@@ -223,6 +223,17 @@ printf 'PATPAT = 1\n' > "$OUT/pat_a-orig.py"
 printf 'the PATPAT line\n' > "$OUT/pat_b-orig.md"
 $ADB push "$OUT/pat_a-orig.py" $DIR/pat_a.py >/dev/null
 $ADB push "$OUT/pat_b-orig.md" $DIR/pat_b.md >/dev/null
+# THE OPEN FILE AND THE EXPLORER SELECTION MUST BE IN DIFFERENT FOLDERS, or the row cannot tell "this file's folder" from
+# "the folder the tree has selected": both would answer /kpproj and a build with only Copy Folder Path would pass. One
+# file in a subfolder makes the two answers different strings, which is what the row reads.
+$ADB shell mkdir -p $DIR/sub
+printf 'def sub_marker():\n    return 2\n' > "$OUT/sym_sub-orig.py"
+$ADB push "$OUT/sym_sub-orig.py" $DIR/sub/sym_sub.py >/dev/null
+$ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/sub/sym_sub.py >/dev/null 2>&1
+# A JSON array on disk, so the two unwrap rows read a fixture instead of a typing they cannot see.
+printf '["alpha","beta"]\n[1,2]\n' > "$OUT/json_src-orig.txt"
+$ADB push "$OUT/json_src-orig.txt" $DIR/json_src.txt >/dev/null
+$ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/json_src.txt >/dev/null 2>&1
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/pat_a.py >/dev/null 2>&1
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/pat_b.md >/dev/null 2>&1
 $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$DIR/sym_a.py >/dev/null 2>&1
@@ -241,17 +252,18 @@ paste_read() { ctrl v; sleep 2; texts "$1" >/dev/null 2>&1; }
 # COPY-FILE-FOLDER: File: Copy This File's Folder puts the folder the OPEN file sits in on the clipboard. It is not
 # Copy Path (the whole path) and not Copy Folder Path (the explorer's selection): the row proves the first by the text
 # it reads, which has to end at the folder and carry no file name.
-tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 4; park
+# opened by quick open, not from the tree: the tree is left where it is, so its selection is NOT this file's folder.
+ctrl p; sleep 2; txt "sym_sub.py"; sleep 2; key enter; sleep 4; park
 palcmd "File: Copy This File's Folder"; sleep 2
 FTO=$(texts cfolder-toast); FTO1=$(printf '%s' "$FTO" | tr '\n' '|')
 scratch; paste_read cfolder
 FOLDT=$(texts cfolder | head -1)
 FF_R=0; [ -n "$(texts cfolder)" ] && FF_R=1
-FF_A=0; [ -n "$FOLDT" ] && case "$FOLDT" in */kpproj) FF_A=1;; esac
-FF_B=0; case "$FOLDT" in *sym_a.py*) : ;; *) FF_B=1;; esac
+FF_A=0; [ -n "$FOLDT" ] && case "$FOLDT" in */kpproj/sub) FF_A=1;; esac
+FF_B=0; case "$FOLDT" in *sym_sub.py*) : ;; *) FF_B=1;; esac
 FFWHY=$(first_failure \
   "the pasted tab could not be read, so what landed on the clipboard is unknown" "$FF_R" \
-  "the clipboard does not hold the file's folder: '${FOLDT:-nothing}' does not end at /kpproj" "$FF_A" \
+  "the clipboard does not hold the open file's folder: '${FOLDT:-nothing}' does not end at /kpproj/sub - a build that answers the tree's selected folder gives /kpproj and lands here" "$FF_A" \
   "the clipboard holds a file name, so this is Copy Path and not the folder: '${FOLDT:-nothing}'" "$FF_B")
 if [ -z "$FFWHY" ]; then
   res COPY-FILE-FOLDER "sym_a.py open, palette File: Copy This File's Folder, pasted into a new tab: the clipboard holds the folder the open file sits in ('$FOLDT', no file name in it) and the toast repeats it" 1 "toast nodes '$FTO1'; the pasted tab's text nodes are in cfolder.xml"
@@ -290,7 +302,7 @@ FC_B=0; [ "$KEPT" = sym_a ] && FC_B=1
 FCWHY=$(first_failure \
   "the pasted tab could not be read, so whether the clipboard changed is unknown" "$FC_R" \
   "the command did not refuse on an untitled tab: no toast saying This tab has no name (toast nodes '$STC1')" "$FC_A" \
-  "the refusal changed the clipboard anyway: it holds '${KEPT:-nothing}' and not the sym_a the row above left" "$FC_B")
+  "the clipboard holds '${KEPT:-nothing}': either the refusal changed it, or the row above left nothing on it and this control measured nothing" "$FC_B")
 if [ -z "$FCWHY" ]; then
   res COPY-FILE-STEM-CTL "untitled tab, same command: it refuses with This tab has no name and the clipboard still holds 'sym_a' from the row above" 1 "toast nodes '$STC1'; the pasted tab's text nodes are in cstemctl.xml"
 else
@@ -321,9 +333,11 @@ fi
 
 # JSON-UNWRAP: Edit: Unwrap a JSON Array into Lines turns a selected array of strings into one item per line. Typed into
 # a scratch tab, so the row owns the text it reads.
-scratch
-line '[\"alpha\",\"beta\"]'; sleep 2
-$ADB shell input keycombination $CTRL 29; sleep 1                  # Ctrl+A: select the line
+# THE FIXTURE IS ON DISK, NOT TYPED. `input text` rewrites spaces to %s and drops apostrophes, so a typed array is a
+# reading of the typer as much as of the command; json_src.txt line 1 carries the array of strings.
+ctrl p; sleep 2; txt "json_src.txt"; sleep 2; key enter; sleep 4; park
+$ADB shell input keycombination $CTRL 122; sleep 1                  # Ctrl+Home: line 1
+$ADB shell input keycombination $SHIFT 123; sleep 1                 # Shift+End: the array of strings
 palcmd "Edit: Unwrap a JSON Array into Lines"; sleep 2
 JTO=$(texts jtoast); JTO1=$(printf '%s' "$JTO" | tr '\n' '|')
 texts junwrap >/dev/null 2>&1
@@ -344,9 +358,10 @@ fi
 
 # JSON-UNWRAP-CTL: an array of NUMBERS is refused rather than half-converted, and the text is left alone. The command is
 # strict on purpose: it is the other direction of Wrap the Selected Lines, which only ever writes strings.
-scratch
-line '[1,2]'; sleep 2
-$ADB shell input keycombination $CTRL 29; sleep 1
+ctrl p; sleep 2; txt "json_src.txt"; sleep 2; key enter; sleep 4; park
+$ADB shell input keycombination $CTRL 122; sleep 1                  # Ctrl+Home: line 1
+key dpad_down; sleep 1                                              # line 2: the array of numbers
+$ADB shell input keycombination $SHIFT 123; sleep 1
 palcmd "Edit: Unwrap a JSON Array into Lines"; sleep 2
 JCT=$(texts jctoast); JCT1=$(printf '%s' "$JCT" | tr '\n' '|')
 JCREF=$(printf '%s\n' "$JCT" | grep -c 'Not a JSON array of strings')
@@ -383,16 +398,23 @@ palcmd "Search: Find in Files"; sleep 6
 texts sunfiltered >/dev/null 2>&1
 APY=$(texts sunfiltered | grep -c 'pat_a.py'); AMD=$(texts sunfiltered | grep -c 'pat_b.md')
 SP_R=0; [ -n "$(texts sfiltered)" ] && SP_R=1
+# THE LIST TOTAL, NOT ONLY THE NAMES. "pat_b.md is not on screen" and "pat_b.md is on the next page" are different
+# facts, and a filtered run that carried fewer results in total is the reading that tells them apart. If the palette
+# does not say how many it carries, the row abstains rather than reading a page as the whole list.
+TOTF=$(texts sfiltered | grep -o -m1 -E '[0-9]+ result' | grep -o -E '[0-9]+' | head -1)
+TOTU=$(texts sunfiltered | grep -o -m1 -E '[0-9]+ result' | grep -o -E '[0-9]+' | head -1)
+SP_T=0; [ -n "$TOTF" ] && SP_T=1
 SP_A=0; [ "$SPHEAD" -ge 1 ] && SP_A=1
-SP_B=0; [ "$SPY" -ge 1 ] && [ "$SMD" -eq 0 ] && SP_B=1
+SP_B=0; [ "$SPY" -ge 1 ] && { [ "$SMD" -eq 0 ] || { [ -n "$TOTF" ] && [ -n "$TOTU" ] && [ "$TOTF" -lt "$TOTU" ]; }; } && SP_B=1
 SP_C=0; [ "$APY" -ge 1 ] && [ "$AMD" -ge 1 ] && SP_C=1
 SPWHY=$(first_failure \
   "the search palette could not be read, so what the filter listed is unknown" "$SP_R" \
+  "the palette did not say how many results it carries, so a file that is off the page cannot be told from a file the filter dropped" "$SP_T" \
   "the command never asked for a file name pattern: no prompt heading carrying those words" "$SP_A" \
   "with the glob *.py the list shows pat_a.py=$SPY and pat_b.md=$SMD: a .md file that carries the token is still listed" "$SP_B" \
   "plain Find in Files lists pat_a.py=$APY and pat_b.md=$AMD: the second file is missing from the project, so the filtered reading proves nothing" "$SP_C")
 if [ -z "$SPWHY" ]; then
-  res SEARCH-PATTERN "PATPAT in the find bar, Search: Find in Files Matching a Pattern with the glob *.py: the list carries pat_a.py and no pat_b.md, and plain Find in Files afterwards lists both" 1 "filtered: pat_a.py=$SPY pat_b.md=$SMD; unfiltered: pat_a.py=$APY pat_b.md=$AMD; the two palettes' text nodes are in sfiltered.xml and sunfiltered.xml"
+  res SEARCH-PATTERN "PATPAT in the find bar, Search: Find in Files Matching a Pattern with the glob *.py: the list carries pat_a.py and no pat_b.md, and plain Find in Files afterwards lists both" 1 "filtered: pat_a.py=$SPY pat_b.md=$SMD total=${TOTF:-unread}; unfiltered: pat_a.py=$APY pat_b.md=$AMD total=${TOTU:-unread}; the two palettes' text nodes are in sfiltered.xml and sunfiltered.xml"
 else
   resn SEARCH-PATTERN "PATPAT in the find bar, Search: Find in Files Matching a Pattern with the glob *.py" "$SPWHY"
 fi
