@@ -803,6 +803,16 @@ CHECKS = [
     ('every fresh() has one definition', bash(
         'python3 tools/qa/fresh_def_lint.py --self-test\n'
         'python3 tools/qa/fresh_def_lint.py'), {}),
+    # THE THROTTLE ROW CANNOT ALWAYS MAKE ITS BURST. It needs two keystrokes inside cancelCompletionNs (70 ms) and an
+    # adb input cannot promise that, so on 2026-12-28 it abstained with "the two characters arrived further apart than
+    # the window" - a failure of the input, not a verdict. The answer is not a hook that widens the window until the row
+    # goes green (a row that only passes under a widened window measures the hook, and nothing ships with it). The two
+    # facts the row needs are asserted here, in the source that ships: the throttle branch hides with reason
+    # require-throttle AND posts the deferred request, and the commit branch hides with reason commit. The device row
+    # still owns the timing; this owns the shape.
+    ('the throttle defers and the commit hides', bash(
+        'python3 tools/qa/throttle_source_check.py --self-test\n'
+        'python3 tools/qa/throttle_source_check.py'), {}),
     ('palette chords have a receiver', bash(
         'python3 tools/qa/palette_chord_check.py --self-test\n'
         'python3 tools/qa/palette_chord_check.py'), {}),

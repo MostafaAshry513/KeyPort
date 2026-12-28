@@ -83,6 +83,11 @@ TARGETS = {
     # Breaking it makes every refusal case in the self-test disagree with its expectation, which is the walk reaching the
     # decision rather than the thing nearest to it. Five calls from self_test().
     'apk_guard_check.py':           ('refused', 5),
+    # findings_in() IS THE WHOLE DECISION: it locates the throttle branch and reports which of its three parts is gone.
+    # The anchor comparison (`i < 0`) and the post comparison (`end < 0`) are both invertible, and inverting either makes
+    # the clean-source case disagree with its expectation, which is the harness reaching the decision rather than the
+    # print beside it. Five calls from self_test(): the shipped source, the three removed facts, and the missing anchor.
+    'throttle_source_check.py':     ('findings_in', 5),
     # judge() IS THE DECISION ITSELF. The harness enumerates SIX comparisons inside it that can be flipped: in caret-bar
     # the two early
     # exits (`c['diff'] == 0` and the control's `k['diff'] == 0`), the bar's shape (`cb[3] >= 15`, `cb[2] <= 80`), and
