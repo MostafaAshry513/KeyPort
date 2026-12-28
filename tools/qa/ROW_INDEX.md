@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 724 carry a guard, 302 derived, 422 proximity (58%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2209 rows below, 1966 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 243 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2209 rows below, 2006 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 203 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1479,46 +1479,46 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | R-ARM1 | qa_release.sh | 101 | asserting | - | - | - |
 | R-ARM1b | qa_release.sh | 102 | asserting | - | - | - |
 | R-ARM2 | qa_release.sh | 104 | asserting | - | - | - |
-| R-ENC | restore_enc_rows.sh | 313 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 315 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 317 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 338 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 340 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 342 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 344 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 352 | manual | - | - | - |
-| R-ENC | restore_enc_rows.sh | 354 | asserting | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 514 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 519 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 525 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 528 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 547 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 550 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 553 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 556 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 607 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 609 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 614 | manual | - | - | - |
-| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 616 | asserting | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 446 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 449 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 452 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 455 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 458 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 461 | asserting | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 464 | manual | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 467 | asserting | - | - | - |
-| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 471 | manual | - | - | - |
-| R-ENC-16LE-OPEN | restore_enc_rows.sh | 398 | manual | - | - | - |
-| R-ENC-16LE-OPEN | restore_enc_rows.sh | 407 | manual | - | - | - |
-| R-ENC-16LE-OPEN | restore_enc_rows.sh | 410 | manual | - | - | - |
-| R-ENC-16LE-OPEN | restore_enc_rows.sh | 413 | asserting | - | - | - |
-| R-ENC-16LE-STATUS | restore_enc_rows.sh | 483 | manual | - | - | - |
-| R-ENC-16LE-STATUS | restore_enc_rows.sh | 490 | asserting | - | - | - |
-| R-ENC-16LE-STATUS | restore_enc_rows.sh | 493 | manual | - | - | - |
-| R-ENC-STATUS | restore_enc_rows.sh | 369 | manual | - | RS | - |
-| R-ENC-STATUS | restore_enc_rows.sh | 371 | manual | - | RS (proximity) | - |
-| R-ENC-STATUS | restore_enc_rows.sh | 373 | asserting | - | RS (proximity) | - |
+| R-ENC | restore_enc_rows.sh | 313 | manual | - | - | F19 |
+| R-ENC | restore_enc_rows.sh | 315 | manual | - | - | F19 |
+| R-ENC | restore_enc_rows.sh | 317 | manual | - | - | F19 |
+| R-ENC | restore_enc_rows.sh | 338 | manual | - | - | F19 |
+| R-ENC | restore_enc_rows.sh | 340 | manual | - | - | F19 |
+| R-ENC | restore_enc_rows.sh | 342 | manual | - | - | F19 |
+| R-ENC | restore_enc_rows.sh | 344 | manual | - | - | F19 |
+| R-ENC | restore_enc_rows.sh | 352 | manual | - | - | F19 |
+| R-ENC | restore_enc_rows.sh | 354 | asserting | - | - | F19 |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 514 | manual | - | - | F19 |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 519 | manual | - | - | F19 |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 525 | manual | - | - | F19 |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 528 | manual | - | - | F19 |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 547 | manual | - | - | F19 |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 550 | manual | - | - | F19 |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 553 | manual | - | - | F19 |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 556 | manual | - | - | F19 |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 607 | manual | - | - | F19 |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 609 | manual | - | - | F19 |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 614 | manual | - | - | F19 |
+| R-ENC-16LE-BOM-AFTER-RESTORE | restore_enc_rows.sh | 616 | asserting | - | - | F19 |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 446 | manual | - | - | F19 |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 449 | manual | - | - | F19 |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 452 | manual | - | - | F19 |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 455 | manual | - | - | F19 |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 458 | manual | - | - | F19 |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 461 | asserting | - | - | F19 |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 464 | manual | - | - | F19 |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 467 | asserting | - | - | F19 |
+| R-ENC-16LE-FILE-GONE | restore_enc_rows.sh | 471 | manual | - | - | F19 |
+| R-ENC-16LE-OPEN | restore_enc_rows.sh | 398 | manual | - | - | F19 |
+| R-ENC-16LE-OPEN | restore_enc_rows.sh | 407 | manual | - | - | F19 |
+| R-ENC-16LE-OPEN | restore_enc_rows.sh | 410 | manual | - | - | F19 |
+| R-ENC-16LE-OPEN | restore_enc_rows.sh | 413 | asserting | - | - | F19 |
+| R-ENC-16LE-STATUS | restore_enc_rows.sh | 483 | manual | - | - | F19 |
+| R-ENC-16LE-STATUS | restore_enc_rows.sh | 490 | asserting | - | - | F19 |
+| R-ENC-16LE-STATUS | restore_enc_rows.sh | 493 | manual | - | - | F19 |
+| R-ENC-STATUS | restore_enc_rows.sh | 369 | manual | - | RS | F19 |
+| R-ENC-STATUS | restore_enc_rows.sh | 371 | manual | - | RS (proximity) | F19 |
+| R-ENC-STATUS | restore_enc_rows.sh | 373 | asserting | - | RS (proximity) | F19 |
 | R-FRESH | qa_release.sh | 58 | asserting | - | FRESH_OK | - |
 | R-FRESH | qa_release.sh | 63 | asserting | - | FRESH_OK (proximity) | - |
 | R-REL1 | qa_release.sh | 92 | asserting | - | - | - |
