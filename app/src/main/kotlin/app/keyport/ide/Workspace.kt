@@ -88,6 +88,24 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St
         }.start()
     }
 
+    /**
+     * Re-scan the folder for the quick-open list, without touching the tree.
+     *
+     * THE LIST WAS BUILT ONCE, IN init, AND NEVER AGAIN: a file created after the project opened (by the reader, by a
+     * `git checkout`, by a script in the terminal) was invisible to Ctrl+P for the rest of the session, because nothing
+     * called the scan a second time. This is that second call. It bumps the generation first, so a scan already running
+     * stops at its next loop check instead of publishing over the new one, and it sets [scanning] so the palette says
+     * "Scanning..." and re-runs its match when the list lands.
+     *
+     * The TREE is deliberately not refreshed here: it has its own Refresh, and a rescan of 20000 files should not
+     * collapse the folders a reader has opened.
+     */
+    fun rescanFiles() {
+        val gen = ++scanGen
+        scanning = true
+        Thread { scan(gen) }.start()
+    }
+
     private fun scan(gen: Int) {
         listErrors = 0
         val found = ArrayList<Entry>()

@@ -490,6 +490,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private val lspWarmingRemote = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()   // remote warm-ups, one per file
     private var gitRoot = ""
     private var filesSrc: List<Entry>? = null
+    /** When the quick-open list was last re-scanned, so Ctrl+P does not start a walk per press ([QuickOpenRefresh]). */
+    private var quickOpenScanAt = 0L
     private var filePaths: List<String> = emptyList()
     private var inputPrompt = ""
     private var inputAction: (String) -> Unit = {}
@@ -5759,6 +5761,18 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // leave the next keystrokes in the file. Non-terminal callers keep the editor as before.
         palReturn = if (focus == Focus.TERMINAL) Focus.TERMINAL else Focus.EDITOR
         focus = Focus.PALETTE
+        // CTRL+P ASKS THE FOLDER AGAIN. The flat list was built once when the project opened, so a file created since -
+        // by the reader, by a `git checkout`, by a script in the terminal - was invisible to quick open for the rest of
+        // the session. The rescan publishes a NEW list, which is what the file branch below notices (`ws.files !==
+        // filesSrc`) and what `LaunchedEffect(ws.scanning)` re-matches when the scan lands.
+        if (mode == PalMode.FILES) {
+            val ws = workspace
+            val now = System.currentTimeMillis()
+            if (ws != null && QuickOpenRefresh.shouldRescan(quickOpenScanAt, now)) {
+                quickOpenScanAt = now
+                ws.rescanFiles()
+            }
+        }
         if (mode == PalMode.REMOTE) remoteCd(remoteFs.cwd.ifEmpty { null })
         if (mode == PalMode.GIT) loadGit()
         if (mode == PalMode.SYMBOLS) ensureSymbolIndex()
