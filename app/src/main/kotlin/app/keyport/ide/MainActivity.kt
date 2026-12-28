@@ -874,6 +874,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Select the Paragraph at the Caret", "") { selectParagraph() },
         Cmd("Edit: Select Whole Lines", "") { selectWholeLines() },
         Cmd("Edit: Select Lines...", "") { selectLinesPrompt() },
+        Cmd("Edit: Insert a Rule Under This Line", "") { insertRuleUnder() },
         Cmd("Edit: Extend the Selection by a Line", "") { extendSelectionLine() },
         Cmd("Edit: Shrink the Selection by a Line", "") { shrinkSelectionLine() },
         Cmd("Edit: Duplicate the Paragraph", "") { duplicateParagraph() },
@@ -1002,7 +1003,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.addCursorBelow" to { (editor as? KpEditor)?.addCaretLine(true) },
         "edit.addCursorAbove" to { (editor as? KpEditor)?.addCaretLine(false) },
         "edit.clearCursors" to { (editor as? KpEditor)?.clearExtras() }, "edit.caretPerLine" to { addCaretPerLine() },
-        "edit.selectLine" to { editOp { EditOps.selectLine(it) } }, "edit.selectParagraph" to { selectParagraph() }, "edit.selectWholeLines" to { selectWholeLines() }, "edit.selectLines" to { selectLinesPrompt() }, "edit.extendLine" to { extendSelectionLine() }, "edit.shrinkLine" to { shrinkSelectionLine() }, "edit.duplicateParagraph" to { duplicateParagraph() }, "edit.deleteParagraph" to { deleteParagraph() }, "edit.moveParagraphUp" to { moveParagraph(true) }, "edit.moveParagraphDown" to { moveParagraph(false) }, "go.nextParagraph" to { stepParagraph(true) }, "go.prevParagraph" to { stepParagraph(false) }, "edit.selectToLineEnd" to { editOp { EditOps.selectToLineEnd(it) } }, "edit.selectToLineStart" to { editOp { EditOps.selectToLineStart(it) } }, "edit.selectToFileEnd" to { editOp { EditOps.selectToFileEnd(it) } }, "edit.selectToFileStart" to { editOp { EditOps.selectToFileStart(it) } }, "go.lineStart" to { editOp { EditOps.moveToLineStart(it) } }, "go.lineEnd" to { editOp { EditOps.moveToLineEnd(it) } }, "edit.complete" to { requestCompletions() },
+        "edit.selectLine" to { editOp { EditOps.selectLine(it) } }, "edit.selectParagraph" to { selectParagraph() }, "edit.selectWholeLines" to { selectWholeLines() }, "edit.selectLines" to { selectLinesPrompt() }, "edit.ruleUnder" to { insertRuleUnder() }, "edit.extendLine" to { extendSelectionLine() }, "edit.shrinkLine" to { shrinkSelectionLine() }, "edit.duplicateParagraph" to { duplicateParagraph() }, "edit.deleteParagraph" to { deleteParagraph() }, "edit.moveParagraphUp" to { moveParagraph(true) }, "edit.moveParagraphDown" to { moveParagraph(false) }, "go.nextParagraph" to { stepParagraph(true) }, "go.prevParagraph" to { stepParagraph(false) }, "edit.selectToLineEnd" to { editOp { EditOps.selectToLineEnd(it) } }, "edit.selectToLineStart" to { editOp { EditOps.selectToLineStart(it) } }, "edit.selectToFileEnd" to { editOp { EditOps.selectToFileEnd(it) } }, "edit.selectToFileStart" to { editOp { EditOps.selectToFileStart(it) } }, "go.lineStart" to { editOp { EditOps.moveToLineStart(it) } }, "go.lineEnd" to { editOp { EditOps.moveToLineEnd(it) } }, "edit.complete" to { requestCompletions() },
         "edit.toggleComment" to { toggleCommentHere() },
         "edit.insertSnippet" to { insertSnippetPalette() }, "edit.nextSnippetField" to { snippetFieldStep(false) }, "edit.prevSnippetField" to { snippetFieldStep(true) },
         "edit.toggleBlockComment" to { toggleBlockCommentHere() },
@@ -7813,6 +7814,31 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             ed.ensureSelectionVisible()
             say("edit.selectLines", "Selected " + r.count + " line(s)")
         }
+    }
+
+    /**
+     * Edit: Insert a Rule Under This Line - a run of `=` as wide as the caret line's visible text, inserted as the next
+     * line, through [Underline.rule]. `Title` over `=====` is a setext heading in Markdown and a separator in a note, and
+     * the width has to match or it looks like a mistake; counting characters by eye on a phone is not a thing anyone can
+     * do. One edit, one undo, the caret left at the end of the rule; a blank line is refused because there is nothing to
+     * underline.
+     */
+    private fun insertRuleUnder() {
+        val ed = editor ?: run { say("edit.ruleUnder", "No editor to change"); return }
+        val doc = docs.getOrNull(active) ?: run { say("edit.ruleUnder", "No file is open"); return }
+        val line = ed.cursor.leftLine
+        val rule = Underline.rule(ed.text.getLineString(line)) ?: run { say("edit.ruleUnder", "This line has nothing to underline"); return }
+        val t = ed.text
+        val col = t.getColumnCount(line)
+        t.beginBatchEdit()
+        try {
+            t.insert(line, col, "\n" + rule)
+        } finally {
+            t.endBatchEdit()
+        }
+        ed.setSelectionRegion(line + 1, rule.length, line + 1, rule.length)
+        doc.dirty = true
+        say("edit.ruleUnder", "Inserted a rule " + rule.length + " wide")
     }
 
     /**
