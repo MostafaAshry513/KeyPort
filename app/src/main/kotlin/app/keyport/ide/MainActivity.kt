@@ -486,6 +486,63 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     /** The problems that may be drawn for [doc]: the list is about the document it came from, or there is nothing to say. */
     private fun problemsFor(doc: Doc?): List<Diag> = ProblemCount.forDoc(problems, problemsDoc, doc)
     private val git by lazy { GitRemote { remoteFs.exec(it) } }
+
+    /**
+     * The same wrapper, running on this device instead of over SFTP.
+     *
+     * GitRemote takes the executor its owner supplies, so a local folder needs no second implementation of git - only a
+     * second way to run the same commands. The shell is the terminal's own (LocalShell), so a Termux git and a system
+     * git both resolve from PATH the way a user's would.
+     */
+    private val gitLocal by lazy { GitRemote { cmd -> LocalGit.run(localShell(), cmd) } }
+
+    /** Asked once per process: a device does not gain or lose git while the app is open. */
+    private val localGitInstalled by lazy { LocalGit.installed(localShell()) }
+
+    /**
+     * The open folder as a device path, or null when what is open is a server folder.
+     *
+     * The mapping is lspRootPath()'s: both questions are "where is this project on this device", and a second copy of
+     * the answer is a second thing to keep in step with the tree URI.
+     */
+    private fun localFolderPath(): String? = lspRootPath()
+
+    /**
+     * The git that can see [dir]: the device's own for a local folder, the remote's otherwise.
+     *
+     * [localDir] is passed rather than looked up again because the panel's rows run on their own threads, and asking the
+     * workspace a question from one of those is a state read whose answer can belong to a different composition than the
+     * row that is acting. The panel already decided which folder it is showing; this only honours that decision.
+     */
+    private fun gitFor(dir: String, localDir: String?): GitRemote =
+        if (!localDir.isNullOrEmpty() && dir == localDir) gitLocal else git
+
+    /** The folder every git action names: the local one when a local folder is open, the server's cwd otherwise. */
+    private fun gitDir(): String = LocalGit.dir(localFolderPath(), remoteFs.cwd)
+
+    /** True when what is open is a folder on this device, which is the one case where git runs here. */
+    private fun isLocalFolder(): Boolean = !localFolderPath().isNullOrEmpty()
+
+    /** The shell git runs in: the terminal's own, resolved the same way the terminal resolves it. */
+    /**
+     * The shell git runs in: the terminal's own, resolved the same way the terminal resolves it.
+     *
+     * The lambda is passed in parentheses and not as a trailing lambda: [LocalShell.pickShell]'s last parameter is the
+     * optional busybox path, so a trailing lambda lands on THAT and the call does not compile ("no value passed for
+     * canExec", with the lambda read as String?). Every other call site in the tree is written this way.
+     */
+    private fun localShell(): String = LocalShell.pickShell({ java.io.File(it).canExecute() })
+
+    /**
+     * The wrapper for [gitDir], so the palette and the panels cannot act on a different folder than the one they show.
+     *
+     * It is the local wrapper whenever a local folder is open, not only when the path matches exactly: a panel can name a
+     * subdirectory or a repo root below the open folder, and comparing paths there would hand that command to the server.
+     */
+    private fun gitNow(): GitRemote = if (isLocalFolder()) gitLocal else git
+
+    /** A raw git command line (pull, push, rev-parse) run by whichever side owns the open folder. */
+    private fun gitExec(cmd: String): String = if (isLocalFolder()) LocalGit.run(localShell(), cmd) else remoteFs.exec(cmd)
     private var hoverText by mutableStateOf("")
     private var sigText by mutableStateOf("")
     /** A message that has to outlive a toast: it goes on the status line, which persists and is in the a11y tree. */
@@ -749,23 +806,23 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Go: Previous Problem", id = "problems.prev") { problemStep(false) },
         Cmd("Go: Symbol in Project", id = "symbols.project") { openPalette(PalMode.SYMBOLS) },
         Cmd("Git: Status / Changes", id = "git.status") { openPalette(PalMode.GIT) },
-        Cmd("Git: Commit All Tracked", keys = "") { promptInput("Commit message") { m -> gitRun("Commit") { git.commit(remoteFs.cwd, m) } } },
+        Cmd("Git: Commit All Tracked", keys = "") { promptInput("Commit message") { m -> gitRun("Commit") { gitNow().commit(gitDir(), m) } } },
         // Fetch before pull: it is the read that tells you whether a pull is what you want, and it touches neither the
         // working tree nor the branch.
-        Cmd("Git: Fetch", keys = "") { gitRun("Fetch") { git.fetch(remoteFs.cwd) } },
-        Cmd("Git: Pull", keys = "") { gitRun("Pull") { remoteFs.exec("git -C ${shq(remoteFs.cwd)} pull 2>&1") } },
-        Cmd("Git: Push", keys = "") { gitRun("Push") { remoteFs.exec("git -C ${shq(remoteFs.cwd)} push 2>&1") } },
-        Cmd("Git: Log", keys = "") { gitRun("Log") { git.log(remoteFs.cwd, 30).joinToString("\n") { "${it.hash.take(8)} ${it.date} ${it.author}: ${it.subject}" } } },
-        Cmd("Git: Diff Current File", keys = "") { docs.getOrNull(active)?.remote?.let { r -> gitRun("Diff") { git.diffFile(remoteFs.cwd, r) } } },
+        Cmd("Git: Fetch", keys = "") { gitRun("Fetch") { gitNow().fetch(gitDir()) } },
+        Cmd("Git: Pull", keys = "") { gitRun("Pull") { gitExec("git -C ${shq(gitDir())} pull 2>&1") } },
+        Cmd("Git: Push", keys = "") { gitRun("Push") { gitExec("git -C ${shq(gitDir())} push 2>&1") } },
+        Cmd("Git: Log", keys = "") { gitRun("Log") { gitNow().log(gitDir(), 30).joinToString("\n") { "${it.hash.take(8)} ${it.date} ${it.author}: ${it.subject}" } } },
+        Cmd("Git: Diff Current File", keys = "") { docs.getOrNull(active)?.remote?.let { r -> gitRun("Diff") { gitNow().diffFile(gitDir(), r) } } },
         Cmd("Git: Diff View (working tree vs HEAD)", id = "git.diff") { openDiffView() },
-        Cmd("Git: Commit Staged", keys = "") { promptInput("Commit message (staged)") { m -> gitRun("Commit staged") { git.commitStaged(remoteFs.cwd, m) } } },
+        Cmd("Git: Commit Staged", keys = "") { promptInput("Commit message (staged)") { m -> gitRun("Commit staged") { gitNow().commitStaged(gitDir(), m) } } },
         // Amend rewrites HEAD. On a branch whose commits are already on the server that rewrite needs a force push, and a
         // plain push is refused afterwards - so the document this opens is titled with that consequence instead of
         // leaving the user to discover it at the next push. The title is the surface because the body is an editor
         // buffer that nothing but a human reads.
         Cmd("Git: Amend Last Commit...", keys = "") { promptInput("Amend message") { m -> amendLast(m) } },
         Cmd("Git: Switch Branch...", keys = "") { gitBranches() },
-        Cmd("Git: New Branch...", keys = "") { promptInput("New branch name") { n -> gitRun("New branch") { git.createBranch(remoteFs.cwd, n) } } },
+        Cmd("Git: New Branch...", keys = "") { promptInput("New branch name") { n -> gitRun("New branch") { gitNow().createBranch(gitDir(), n) } } },
         // Deleting is the one branch command that was missing, and it is the one a user needs after creating a branch by
         // mistake. `-d` first: git refuses a branch whose commits are not merged, so the refusal is shown with the
         // commits it would have left behind, and a second run of the same command deletes it with `-D`.
@@ -773,8 +830,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // Undo is the counterpart of amend: amend rewrites the message, this takes the commit back and keeps its content.
         // --soft only, and the document says which of the two happened.
         Cmd("Git: Undo Last Commit (keep changes)", keys = "") { undoLastCommitRun() },
-        Cmd("Git: Stash Changes", keys = "") { gitRun("Stash") { git.stashPush(remoteFs.cwd) } },
-        Cmd("Git: Stash Pop", keys = "") { gitRun("Stash pop") { git.stashPop(remoteFs.cwd) } },
+        Cmd("Git: Stash Changes", keys = "") { gitRun("Stash") { gitNow().stashPush(gitDir()) } },
+        Cmd("Git: Stash Pop", keys = "") { gitRun("Stash pop") { gitNow().stashPop(gitDir()) } },
         // Pop takes the stash with it. Apply is the same work with the entry kept, which is what a user wants when they
         // are trying a stash on a branch, or keeping it until they are sure - and drop is how a stash they no longer
         // want stops sitting in the list forever.
@@ -786,11 +843,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Fold: Fold All Blocks", keys = "") { foldAllBlocks() },
         Cmd("Fold: Unfold All", keys = "") { unfoldAllBlocks() },
         Cmd("Go: Select Current Block (repeat for the parent block)", id = "go.selectBlock") { selectBlock() },
-        Cmd("Git: Stage All", keys = "") { gitRun("Stage all") { git.stageAll(remoteFs.cwd) } },
-        Cmd("Git: Unstage All", keys = "") { gitRun("Unstage all") { git.unstageAll(remoteFs.cwd) } },
+        Cmd("Git: Stage All", keys = "") { gitRun("Stage all") { gitNow().stageAll(gitDir()) } },
+        Cmd("Git: Unstage All", keys = "") { gitRun("Unstage all") { gitNow().unstageAll(gitDir()) } },
         Cmd("Git: Discard Changes In Current File...", keys = "") { gitDiscard() },
         Cmd("Git: Browse Log (Enter shows commit)", keys = "") { gitLogList() },
-        Cmd("Git: Stash List", keys = "") { gitRun("Stash list") { git.stashList(remoteFs.cwd) } },
+        Cmd("Git: Stash List", keys = "") { gitRun("Stash list") { gitNow().stashList(gitDir()) } },
         Cmd("Git: Changed Lines In File", keys = "") { gitHunks() },
         Cmd("Git: Blame Current Line", keys = "") { gitBlame() },
         Cmd("Git: Toggle Gutter Marks", keys = "") { toggleGitMarks() },
@@ -2845,16 +2902,26 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             var changes by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<GitChange>?>(null) }
             var err by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
             var note by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+            // A FOLDER ON THIS DEVICE IS A GIT FOLDER TOO, and the two questions are asked once, here, so the rows below
+            // act on the same folder the header names. This used to ask only about the SFTP cwd, so a real repository in
+            // the phone's own storage was told to open a server folder.
+            val localDir = localFolderPath()
+            val dir = LocalGit.dir(localDir, remoteFs.cwd)
             androidx.compose.runtime.LaunchedEffect(tick) {
-                if (remoteFs.cwd.isEmpty()) { panelGitDir = ""; err = "Open a server folder (SFTP) to use Git here"; changes = null; return@LaunchedEffect }
+                if (!LocalGit.readable(localDir, remoteFs.cwd)) { panelGitDir = ""; err = "Open a server folder (SFTP) to use Git here"; changes = null; return@LaunchedEffect }
+                // AND AN ABSENT GIT SAYS SO, rather than drawing an empty list: "no changes" and "nothing was read"
+                // are the same picture otherwise, which is the defect this whole panel has been rebuilt around.
+                LocalGit.localError(localDir, localGitInstalled)?.let { msg ->
+                    panelGitDir = dir; err = msg; changes = null; return@LaunchedEffect
+                }
                 // THE TREE THESE ROWS COME FROM, RECORDED WHERE THE READ HAPPENS. Reading remoteFs.cwd at draw time would
                 // let the header name a directory the rows were not read from, which is the very disagreement this line
                 // exists to prevent.
-                panelGitDir = remoteFs.cwd
+                panelGitDir = dir
                 err = ""; note = ""
                 changes = runCatching {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        git.status(remoteFs.cwd) { skipped ->
+                        gitFor(dir, localDir).status(dir) { skipped ->
                             runOnUiThread { note = "git printed ${skipped.size} line(s) that are not file entries: ${skipped.first()}" }
                         }
                     }
@@ -2879,7 +2946,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 PanelRow(panelCount++, "Commit staged...", "", key = "git:commit") {
                     promptInput("Commit message") { msg ->
                         Thread({
-                            val said = runCatching { git.commitStaged(remoteFs.cwd, msg.trim()) }.getOrElse { "Failed: ${it.message}" }
+                            val said = runCatching { gitFor(dir, localDir).commitStaged(dir, msg.trim()) }.getOrElse { "Failed: ${it.message}" }
                             runOnUiThread { gitTick++; sayIfFailed(said) }
                         }, "git-commit").start()
                     }
@@ -2900,7 +2967,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                             key = "git:" + c.path,
                             onTap = {
                                 Thread({
-                                    val said = runCatching { if (c.isStaged) git.unstage(remoteFs.cwd, c.path) else git.stage(remoteFs.cwd, c.path) }
+                                    val said = runCatching { if (c.isStaged) gitFor(dir, localDir).unstage(dir, c.path) else gitFor(dir, localDir).stage(dir, c.path) }
                                         .getOrElse { "Failed: ${it.message}" }
                                     runOnUiThread { gitTick++; sayIfFailed(said) }
                                 }, "git-stage").start()
@@ -7315,7 +7382,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         toast("$title...")
         Thread {
             try {
-                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                // A LOCAL FOLDER NEEDS NO SERVER ROUND TRIP: gitDir() is already the folder, so the canon only runs
+                // when there is no local folder and the server's cwd still has to be established.
+                if (gitDir().isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
                 val out = f().ifBlank { "(no output)" }
                 runOnUiThread { showText("git $title.txt", out) }
             } catch (e: Throwable) {
@@ -7348,9 +7417,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         toast("Amend...")
         Thread {
             try {
-                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
-                val ahead = git.unpushedCount(remoteFs.cwd)
-                val out = git.amend(remoteFs.cwd, msg)
+                if (gitDir().isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val ahead = gitNow().unpushedCount(gitDir())
+                val out = gitNow().amend(gitDir(), msg)
                 val pushed = ahead == 0
                 // Debug builds only, same gate as the other diagnostics in this file. The row that covers the pushed
                 // case reads this line rather than the document's title: a title is a tab label that a narrow screen
@@ -7392,11 +7461,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         toast("Stash apply...")
         Thread {
             try {
-                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
-                val root = remoteFs.cwd
-                val (ok, out) = git.stashApply(root)
-                val count = git.stashEntries(root).size
-                val changed = git.status(root).isNotEmpty()
+                if (gitDir().isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val root = gitDir()
+                val (ok, out) = gitNow().stashApply(root)
+                val count = gitNow().stashEntries(root).size
+                val changed = gitNow().status(root).isNotEmpty()
                 val result = when {
                     ok -> "applied"
                     out.contains("CONFLICT") -> "conflict"
@@ -7417,8 +7486,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun gitStashDrop() {
         Thread {
             try {
-                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
-                val rows = git.stashEntries(remoteFs.cwd).map { e -> PRow(e) { stashDropRun(e) } }
+                if (gitDir().isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val rows = gitNow().stashEntries(gitDir()).map { e -> PRow(e) { stashDropRun(e) } }
                 runOnUiThread {
                     if (rows.isEmpty()) say("git.nostash", "No stashes")
                     else showList(rows, "Drop stash (Enter drops; a second press confirms)")
@@ -7431,10 +7500,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         toast("Drop stash...")
         Thread {
             try {
-                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
-                val root = remoteFs.cwd
-                val ref = git.stashRef(entry)
-                val before = git.stashEntries(root).size
+                if (gitDir().isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val root = gitDir()
+                val ref = gitNow().stashRef(entry)
+                val before = gitNow().stashEntries(root).size
                 if (!stashArm.holds(ref, listOf(entry))) {
                     stashArm.arm(ref, listOf(entry))
                     if (perfLog) android.util.Log.i("KeyPort", "git.stash-drop ref=$ref result=armed count=$before")
@@ -7446,8 +7515,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     return@Thread
                 }
                 stashArm.clear()
-                val out = git.stashDrop(root, ref)
-                val after = git.stashEntries(root).size
+                val out = gitNow().stashDrop(root, ref)
+                val after = gitNow().stashEntries(root).size
                 val result = if (after < before) "dropped" else "refused"
                 if (perfLog) android.util.Log.i("KeyPort", "git.stash-drop ref=$ref result=$result count=$after")
                 runOnUiThread { showText("git Stash drop $ref ($result).txt", out.ifBlank { "(no output)" } + "\n\nStashes before: $before, after: $after.") }
@@ -7459,14 +7528,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         toast("Undo last commit...")
         Thread {
             try {
-                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
-                val root = remoteFs.cwd
-                val ahead = git.unpushedCount(root)
+                if (gitDir().isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val root = gitDir()
+                val ahead = gitNow().unpushedCount(root)
                 val pushed = ahead == 0
-                val hadParent = git.hasParent(root)
-                val before = git.log(root, 1).firstOrNull()
-                val (accepted, out) = git.undoLastCommit(root)
-                val after = git.log(root, 1).firstOrNull()
+                val hadParent = gitNow().hasParent(root)
+                val before = gitNow().log(root, 1).firstOrNull()
+                val (accepted, out) = gitNow().undoLastCommit(root)
+                val after = gitNow().log(root, 1).firstOrNull()
                 // refused covers both ways this can fail: git said no (a root commit, a lock, an index it will not touch),
                 // or git said yes and HEAD did not move. The row reads this field in every case, so it is written in
                 // every case - a field only filled on the happy path leaves the row blind exactly where it is needed.
@@ -7487,8 +7556,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun gitDeleteBranch() {
         Thread {
             try {
-                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
-                val rows = git.branches(remoteFs.cwd).filter { !it.remote }.map { b -> PRow(b.name) { deleteBranchRun(b.name) } }
+                if (gitDir().isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val rows = gitNow().branches(gitDir()).filter { !it.remote }.map { b -> PRow(b.name) { deleteBranchRun(b.name) } }
                 runOnUiThread {
                     if (rows.isEmpty()) say("git.nobranches", "No local branches (not a git repo?)")
                     else showList(rows, "Delete branch (Enter deletes; git refuses the checked-out branch and an unmerged one)")
@@ -7507,10 +7576,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         toast("Delete branch $name...")
         Thread {
             try {
-                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
-                val root = remoteFs.cwd
-                val unmerged = git.unmergedCommits(root, name).map { "${it.hash} ${it.subject}" }
-                val upstream = git.branchUpstream(root, name)
+                if (gitDir().isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val root = gitDir()
+                val unmerged = gitNow().unmergedCommits(root, name).map { "${it.hash} ${it.subject}" }
+                val upstream = gitNow().branchUpstream(root, name)
                 val note = if (upstream != null) "\n\nThe branch tracked $upstream. Deleting it here removed the local ref only: the branch on the server is still there. Push the deletion (git push origin --delete $name) if that is what you meant." else ""
                 if (unmerged.isNotEmpty() && !branchArm.holds(name, unmerged)) {
                     branchArm.arm(name, unmerged)
@@ -7526,8 +7595,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 }
                 val force = unmerged.isNotEmpty()
                 branchArm.clear()
-                val out = git.deleteBranch(root, name, force)
-                val still = git.branchExists(root, name)
+                val out = gitNow().deleteBranch(root, name, force)
+                val still = gitNow().branchExists(root, name)
                 val result = if (still) "refused" else if (force) "deleted-force" else "deleted"
                 if (perfLog) android.util.Log.i("KeyPort", "git.branch-delete name=$name result=$result unmerged=${unmerged.size} upstream=${upstream ?: "none"}")
                 runOnUiThread { showText("git Delete branch $name ($result).txt", out.ifBlank { "(no output)" } + note) }
@@ -7538,13 +7607,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun gitBranches() {
         Thread {
             try {
-                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
-                val bs = git.branches(remoteFs.cwd)
+                if (gitDir().isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val bs = gitNow().branches(gitDir())
                 val localNames = bs.filter { !it.remote }.map { it.name }.toSet()
                 val rows = bs.filter { !(it.remote && it.name.substringAfter('/') in localNames) }.map { b ->
                     PRow((if (b.current) "* " else "  ") + b.name) {
-                        if (b.remote) gitRun("checkout ${b.name}") { git.checkoutTrack(remoteFs.cwd, b.name) }
-                        else gitRun("checkout ${b.name}") { git.checkout(remoteFs.cwd, b.name) }
+                        if (b.remote) gitRun("checkout ${b.name}") { gitNow().checkoutTrack(gitDir(), b.name) }
+                        else gitRun("checkout ${b.name}") { gitNow().checkout(gitDir(), b.name) }
                     }
                 }
                 runOnUiThread { if (rows.isEmpty()) say("git.nobranches", "No branches (not a git repo?)") else showList(rows, "Switch branch (Enter checks out)") }
@@ -7562,7 +7631,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     if (root == null) { runOnUiThread { toast("Not in a git repo") }; return@Thread }
                     val rel = path.removePrefix(root).trimStart('/')
                     val inHead = remoteFs.exec("git -C ${shq(root)} cat-file -e ${shq("HEAD:" + rel)} 2>/dev/null; echo $?").trim().endsWith("0")
-                    val out = git.discard(root, path, !inHead)
+                    val out = gitNow().discard(root, path, !inHead)
                     runOnUiThread { toast(if (out.isBlank()) (if (inHead) "Discarded. Close and reopen the tab to reload." else "New file removed (it was not in HEAD).") else out.take(120)) }
                 } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
             }.start()
@@ -7572,9 +7641,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun gitLogList() {
         Thread {
             try {
-                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
-                val cs = git.log(remoteFs.cwd, 60)
-                val rows = cs.map { c -> PRow("${c.hash.take(8)} ${c.date} ${c.author}: ${c.subject}") { gitRun("show ${c.hash.take(8)}") { git.show(remoteFs.cwd, c.hash) } } }
+                if (gitDir().isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val cs = gitNow().log(gitDir(), 60)
+                val rows = cs.map { c -> PRow("${c.hash.take(8)} ${c.date} ${c.author}: ${c.subject}") { gitRun("show ${c.hash.take(8)}") { gitNow().show(gitDir(), c.hash) } } }
                 runOnUiThread { if (rows.isEmpty()) say("git.nocommits", "No commits (not a git repo?)") else showList(rows, "${rows.size} commits (Enter shows the commit)") }
             } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
         }.start()
@@ -7833,23 +7902,23 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         palInfo = "Reading git status..."
         Thread {
             try {
-                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
-                val root0 = repoRootOf(remoteFs.exec(toplevelCommand(remoteFs.cwd)))
-                if (root0 == null) { runOnUiThread { palInfo = "Not a git repo: ${remoteFs.cwd} (browse to it with Ctrl+Shift+R)" }; return@Thread }
+                if (gitDir().isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val root0 = repoRootOf(gitExec(toplevelCommand(gitDir())))
+                if (root0 == null) { runOnUiThread { palInfo = "Not a git repo: ${gitDir()} (browse to it with Ctrl+Shift+R)" }; return@Thread }
                 gitRoot = root0
-                val br = git.branch(remoteFs.cwd)
+                val br = gitNow().branch(gitDir())
                 // The divergence, from one command, beside the branch: "0 ahead / 2 behind" is the sentence that decides
                 // between pull and push, and a branch with no upstream says so instead of claiming 0 and 0.
-                val ab = git.aheadBehind(remoteFs.cwd)
+                val ab = gitNow().aheadBehind(gitDir())
                 val abText = if (ab == null) ", no upstream" else ", ${ab.second} ahead / ${ab.first} behind"
                 var skipped = emptyList<String>()
-                val ch = git.status(remoteFs.cwd) { skipped = it }
+                val ch = gitNow().status(gitDir()) { skipped = it }
                 val rows = ch.map { c ->
                     PRow("${c.code} ${c.path}", true,
                         run = {
                             Thread {
                                 val said = try {
-                                    if (c.isStaged && c.code[1] == ' ') git.unstage(gitRoot, c.path) else git.stage(gitRoot, c.path)
+                                    if (c.isStaged && c.code[1] == ' ') gitNow().unstage(gitRoot, c.path) else gitNow().stage(gitRoot, c.path)
                                 } catch (t: Throwable) { "Failed: ${t.message}" }
                                 val sel = paletteSel
                                 runOnUiThread { loadGit(sel); sayIfFailed(said) }
