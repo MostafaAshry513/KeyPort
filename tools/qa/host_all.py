@@ -1011,6 +1011,10 @@ CHECKS = [
     # the tree it lands on is clean, so a rise is a regression and a fall needs the number lowered.
     ('source order', [PY, 'tools/qa/source_order_check.py', '--ratchet', 'tools/qa/source_order_ceiling.txt'], {}),
     ('source order self-test', [PY, 'tools/qa/source_order_check.py', '--self-test'], {}),
+    # A TAP THAT LANDED IS NOT A SCREEN THAT CHANGED. tapt() returns 0 when the node was on screen and the press was sent;
+    # on 2026-12-27 f16_preview_rows tapped a node that was there and the screen never moved (ed.xml and tree.xml, same md5
+    # 25 s apart), and the row blamed the product. tapt_effect() measures the effect: dump, tap, dump, compare.
+    ('tapt effect selftest', bash('bash tools/qa/tapt_effect_selftest.sh'), {}),
 ]
 
 
