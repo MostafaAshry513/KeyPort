@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 723 carry a guard, 301 derived, 422 proximity (58%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2208 rows below, 1925 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 283 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2208 rows below, 1946 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 262 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -142,7 +142,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-SETTINGS-POPUP-IMEUP | stack_restore_rows.sh | 256 | asserting | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEUP-MID | stack_restore_rows.sh | 267 | manual | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEUP-MID | stack_restore_rows.sh | 269 | asserting | - | - | F17b |
-| ACCEPT-SETTINGS-POPUP-TS | ts_settings_popup.sh | 142 | asserting | - | - | - |
+| ACCEPT-SETTINGS-POPUP-TS | ts_settings_popup.sh | 142 | asserting | - | - | F17b |
 | ACCEPT-SIDE-BELOW | merged_flip_rows.sh | 406 | asserting | - | - | R02 |
 | ACCEPT-SIDE-RIGHT | merged_flip_rows.sh | 426 | asserting | - | - | R02 |
 | ACCEPT-STICKY-ROWS | merged_flip_rows.sh | 543 | asserting | - | FLOORPX | R02 |
@@ -330,12 +330,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | D13 | diff_frames.sh | 402 | asserting | - | - | - |
 | D14 | diff_frames.sh | 436 | asserting | - | DJFULL (proximity) | - |
 | D15 | diff_frames.sh | 438 | asserting | - | DJFULL (proximity) | F12 |
-| DBG-IMEUP | ime_dbg.sh | 112 | asserting | - | - | - |
-| DBG-IMEUP | ime_dbg.sh | 124 | manual | - | - | - |
-| DBG-POST-SETTINGS | ime_dbg.sh | 122 | asserting | - | - | - |
-| DBG-POST-SETTINGS | ime_dbg.sh | 126 | manual | - | - | - |
-| DBG-TOGGLE | ime_dbg.sh | 117 | asserting | - | - | - |
-| DBG-TOGGLE | ime_dbg.sh | 125 | manual | - | - | - |
+| DBG-IMEUP | ime_dbg.sh | 112 | asserting | - | - | F17b |
+| DBG-IMEUP | ime_dbg.sh | 124 | manual | - | - | F17b |
+| DBG-POST-SETTINGS | ime_dbg.sh | 122 | asserting | - | - | F17b |
+| DBG-POST-SETTINGS | ime_dbg.sh | 126 | manual | - | - | F17b |
+| DBG-TOGGLE | ime_dbg.sh | 117 | asserting | - | - | F17b |
+| DBG-TOGGLE | ime_dbg.sh | 125 | manual | - | - | F17b |
 | DBG0 | debug_rows.sh | 151 | manual | - | L1 (proximity) | R14 |
 | DBG0 | debug_rows.sh | 205 | asserting | - | - | R14 |
 | DBG1 | debug_rows.sh | 152 | manual | - | L1 (proximity) | R14 |
@@ -1034,13 +1034,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | IDENT-FIXTURE | md_ident_complete_rows.sh | 82 | manual | - | - | F15 |
 | IDENT-FIXTURE | md_ident_complete_rows.sh | 84 | asserting | - | - | F15 |
 | IDENT-PATH | md_ident_complete_rows.sh | 103 | asserting | - | - | F15 |
-| IM-OVERLAY | ime_overlay_rows.sh | 86 | asserting | - | - | - |
-| IM-OVERLAY | ime_overlay_rows.sh | 90 | asserting | - | - | - |
-| IM-OVERLAY | ime_overlay_rows.sh | 91 | asserting | - | - | - |
-| IM-OVERLAY | ime_overlay_rows.sh | 118 | asserting | - | - | - |
-| IM-OVERLAY | ime_overlay_rows.sh | 125 | asserting | - | - | - |
-| IM-OVERLAY | ime_overlay_rows.sh | 128 | asserting | - | - | - |
-| IM-OVERLAY | ime_overlay_rows.sh | 135 | asserting | - | - | - |
+| IM-OVERLAY | ime_overlay_rows.sh | 86 | asserting | - | - | F17b |
+| IM-OVERLAY | ime_overlay_rows.sh | 90 | asserting | - | - | F17b |
+| IM-OVERLAY | ime_overlay_rows.sh | 91 | asserting | - | - | F17b |
+| IM-OVERLAY | ime_overlay_rows.sh | 118 | asserting | - | - | F17b |
+| IM-OVERLAY | ime_overlay_rows.sh | 125 | asserting | - | - | F17b |
+| IM-OVERLAY | ime_overlay_rows.sh | 128 | asserting | - | - | F17b |
+| IM-OVERLAY | ime_overlay_rows.sh | 135 | asserting | - | - | F17b |
 | IME-KEYS | fold_mc_rows.sh | 207 | manual | - | - | R13 |
 | IME-KEYS | fold_mc_rows.sh | 209 | asserting | - | - | R13 |
 | IME-MC | fold_mc_rows.sh | 186 | asserting | - | - | R13 |
@@ -2101,13 +2101,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | TS-RESTART-COMPLETE | ts_rows.sh | 234 | asserting | - | RHIT (proximity) | - |
 | TSPRE | accept_rows.sh | 133 | asserting | - | - | R02 |
 | TSPRE | ts_rows.sh | 134 | asserting | - | - | R02 |
-| TSS-ESC-TAB | ts_settings_popup.sh | 202 | manual | - | - | - |
-| TSS-ESC-TAB | ts_settings_popup.sh | 204 | asserting | - | - | - |
-| TSS-FILE | ts_settings_popup.sh | 211 | asserting | - | - | - |
-| TSS-INSTALL | ts_settings_popup.sh | 128 | asserting | - | - | - |
-| TSS-PRE | ts_settings_popup.sh | 119 | asserting | - | - | - |
-| TSS-WARMUP | ts_settings_popup.sh | 135 | asserting | - | - | - |
-| TSS-WARMUP | ts_settings_popup.sh | 213 | asserting | - | - | - |
+| TSS-ESC-TAB | ts_settings_popup.sh | 202 | manual | - | - | R12 |
+| TSS-ESC-TAB | ts_settings_popup.sh | 204 | asserting | - | - | R12 |
+| TSS-FILE | ts_settings_popup.sh | 211 | asserting | - | - | R12 |
+| TSS-INSTALL | ts_settings_popup.sh | 128 | asserting | - | - | R12 |
+| TSS-PRE | ts_settings_popup.sh | 119 | asserting | - | - | R12 |
+| TSS-WARMUP | ts_settings_popup.sh | 135 | asserting | - | - | R12 |
+| TSS-WARMUP | ts_settings_popup.sh | 213 | asserting | - | - | R12 |
 | TSW-AFTER | terminal_switch_control.sh | 282 | asserting | - | - | F06 |
 | TSW-BEFORE | terminal_switch_control.sh | 219 | asserting | - | - | F06 |
 | TSW-DRAW | terminal_switch_control.sh | 239 | asserting | - | - | F06 |
