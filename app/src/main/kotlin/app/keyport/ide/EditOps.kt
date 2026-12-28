@@ -398,6 +398,7 @@ object EditOps {
     fun urlDecode(ed: CodeEditor): Boolean = transformToken(ed) { UrlText.decode(it) }
 
     private fun transformToken(ed: CodeEditor, f: (String) -> String?): Boolean {
+        if (ed is KpEditor && ed.extras.isNotEmpty()) return ed.transformTokenAll(f)
         val t = ed.text
         val c = ed.cursor
         val a: Int

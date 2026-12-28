@@ -348,6 +348,29 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
         }
     }
 
+    /**
+     * Token transforms (Base64/URL/JSON escape) at every caret: each caret's selection or its word is transformed; the
+     * input is transformed BEFORE any edit, so one invalid target (a bad Base64 decode, say) returns false and changes
+     * nothing anywhere. Overlapping words normalize to one rep; [applyReps] does the one-batch replace and caret
+     * placement.
+     */
+    fun transformTokenAll(f: (String) -> String?): Boolean {
+        val str = text.toString()
+        val targets = MultiOps.normalize(all().map { s ->
+            if (!s.empty) s else {
+                val r = MultiOps.wordAt(str, s.start)
+                if (r != null) Sel(r.first, r.second) else s
+            }
+        }).filter { !it.empty }
+        if (targets.isEmpty()) return false
+        val reps = targets.map { s ->
+            val out = f(str.substring(s.start, s.end)) ?: return false
+            Rep(s.start, s.end, out)
+        }
+        applyReps { _, _ -> reps }
+        return true
+    }
+
     /** Edit: Delete to End of File - each caret removes everything after it, one undo step. */
     fun deleteToFileEnd() = applyReps { t, sels -> MultiOps.deleteToFileEnd(t, sels) }
 
