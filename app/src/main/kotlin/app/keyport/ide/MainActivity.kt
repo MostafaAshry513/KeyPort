@@ -644,6 +644,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Markdown: Toggle Heading (H1/H2/H3)", "") { toggleMarkdownHeading() },
         Cmd("Markdown: Toggle List Marker (bullet/number/task)", "") { toggleMarkdownList() },
         Cmd("Markdown: Insert Table...", "") { insertMarkdownTable() },
+        Cmd("Markdown: Convert Selection to Table", "") { markdownTableFromSelection() },
         Cmd("Python: Go to Definition", "F12") { lspDefinition() },
         Cmd("Python: Go to Type Definition", "Ctrl+Shift+Y") { lspTypeDefinition() },
         Cmd("Python: Find References", "Shift+F12") { lspReferences() },
@@ -971,7 +972,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "terminal.paste" to { pasteIntoTerminal() },
         "terminal.find" to { findInTerminal() }, "terminal.findPrev" to { findInTerminalPrev() },
         "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") }, "terminal.eof" to { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") }, "terminal.tab" to { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") }, "terminal.esc" to { if (term?.sendEsc() != true) say("terminal.esc", "No terminal to send Escape to") }, "terminal.up" to { terminalCursor('U') }, "terminal.down" to { terminalCursor('D') }, "terminal.left" to { terminalCursor('L') }, "terminal.right" to { terminalCursor('R') }, "terminal.home" to { terminalEdge(false) }, "terminal.end" to { terminalEdge(true) }, "terminal.clear" to { if (term?.sendClear() != true) say("terminal.clear", "No terminal to clear") }, "terminal.killWord" to { if (term?.sendKillWord() != true) say("terminal.killWord", "No terminal to delete a word in") }, "terminal.killLine" to { if (term?.sendKillLine() != true) say("terminal.killLine", "No terminal to clear the input line in") }, "terminal.killToEnd" to { if (term?.sendKillToEnd() != true) say("terminal.killToEnd", "No terminal to delete to the end of the line in") }, "terminal.historySearch" to { if (term?.sendHistorySearch() != true) say("terminal.historySearch", "No terminal to search history in") },
-        "markdown.preview" to { showPreview() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold", "bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic", "italic") }, "markdown.inlineCode" to { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") }, "markdown.strikethrough" to { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") }, "markdown.heading" to { toggleMarkdownHeading() }, "markdown.list" to { toggleMarkdownList() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.insertTable" to { insertMarkdownTable() },
+        "markdown.preview" to { showPreview() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold", "bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic", "italic") }, "markdown.inlineCode" to { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") }, "markdown.strikethrough" to { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") }, "markdown.heading" to { toggleMarkdownHeading() }, "markdown.list" to { toggleMarkdownList() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.insertTable" to { insertMarkdownTable() }, "markdown.tableFromSelection" to { markdownTableFromSelection() },
     ) }
 
     private fun reloadKeymap() {
@@ -7652,6 +7653,39 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             docs.getOrNull(active)?.dirty = true
             say("markdown.insertTable", "Inserted a ${size.first}x${size.second} Markdown table")
         }
+    }
+
+    /**
+     * Markdown: Convert Selection to Table - the CSV/TSV a reader pasted out of a spreadsheet becomes a Markdown table
+     * in place: the selection is replaced by [MdTable.fromDelimited]'s answer in one edit (one undo), the result stays
+     * selected so it can be inspected, the document is marked dirty and the size is reported. No selection, or a block
+     * with no tab and no comma, is refused with a message rather than turned into a one-column table.
+     */
+    private fun markdownTableFromSelection() {
+        val ed = editor ?: run { say("markdown.tableFromSelection", "No editor to change"); return }
+        val doc = docs.getOrNull(active) ?: run { say("markdown.tableFromSelection", "No file is open"); return }
+        val c = ed.cursor
+        if (!c.isSelected) { say("markdown.tableFromSelection", "Select the CSV or TSV lines first"); return }
+        val table = MdTable.fromDelimited(ed.text.substring(c.left, c.right))
+        if (table == null) { say("markdown.tableFromSelection", "No table there: select comma- or tab-separated lines"); return }
+        val start = c.left
+        val t = ed.text
+        t.beginBatchEdit()
+        try {
+            t.replace(start, c.right, table)
+        } finally {
+            t.endBatchEdit()
+        }
+        val p = t.indexer.getCharPosition(start)
+        val q = t.indexer.getCharPosition(start + table.length)
+        ed.setSelectionRegion(p.line, p.column, q.line, q.column)
+        ed.ensureSelectionVisible()
+        doc.dirty = true
+        // The answer always carries a header, a separator and one line per data row, so the newline count is the data
+        // rows and the header's pipe count minus one is the columns.
+        val rows = table.count { it == '\n' }
+        val cols = table.substringBefore('\n').count { it == '|' } - 1
+        say("markdown.tableFromSelection", "Table: $rows row(s) x $cols column(s)")
     }
 
     /**

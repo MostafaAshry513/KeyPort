@@ -21,6 +21,60 @@ object MdTable {
         return rows to cols
     }
 
+    /**
+     * A table built from delimited text - the CSV/TSV a reader pasted out of a spreadsheet, or a block of `a,b,c`
+     * lines typed in the note. The FIRST line is the header, a `| --- |` separator follows it, and every later line is
+     * a body row.
+     *
+     * THE DELIMITER IS DECIDED, NOT GUESSED: a tab anywhere makes the block tab-separated (a spreadsheet copy is
+     * always tabs), otherwise a comma, otherwise there is no table to build and the answer is null - a block of prose
+     * is not a one-column table. Cells are trimmed, a `|` inside a cell is escaped so it cannot end the cell early,
+     * a `"quoted, with commas"` cell is unquoted (doubled `""` becomes one `"`), short rows are padded to the widest
+     * row, and the same row/column limits as [build] apply so a pasted 5000-line export is refused instead of
+     * becoming a table no phone can scroll.
+     */
+    fun fromDelimited(text: String): String? {
+        val lines = text.split('\n').map { it.trimEnd('\r') }.filter { it.isNotBlank() }
+        if (lines.isEmpty()) return null
+        val delim = when {
+            lines.any { it.contains('\t') } -> '\t'
+            lines.any { it.contains(',') } -> ','
+            else -> return null
+        }
+        val rows = lines.map { splitRow(it, delim) }
+        if (rows.size > MAX_ROWS) return null
+        val cols = rows.maxOf { it.size }
+        if (cols > MAX_COLS) return null
+        val out = ArrayList<String>(rows.size + 1)
+        for ((i, r) in rows.withIndex()) {
+            val cells = (0 until cols).map { c -> escape(r.getOrElse(c) { "" }) }
+            out.add("| " + cells.joinToString(" | ") + " |")
+            if (i == 0) out.add("|" + " --- |".repeat(cols))
+        }
+        return out.joinToString("\n")
+    }
+
+    private fun splitRow(line: String, delim: Char): List<String> {
+        val cells = ArrayList<String>()
+        val cur = StringBuilder()
+        var quoted = false
+        var i = 0
+        while (i < line.length) {
+            val ch = line[i]
+            when {
+                quoted && ch == '"' && i + 1 < line.length && line[i + 1] == '"' -> { cur.append('"'); i++ }
+                ch == '"' -> quoted = !quoted
+                !quoted && ch == delim -> { cells.add(cur.toString().trim()); cur.setLength(0) }
+                else -> cur.append(ch)
+            }
+            i++
+        }
+        cells.add(cur.toString().trim())
+        return cells
+    }
+
+    private fun escape(cell: String): String = cell.replace("|", "\\|")
+
     /** The table text without a trailing newline: header row, separator row, then [rows] - 1 empty body rows. */
     fun build(rows: Int, cols: Int): String {
         val r = rows.coerceIn(1, MAX_ROWS)
