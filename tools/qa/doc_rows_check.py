@@ -314,6 +314,19 @@ def script_rows(root):
             p = os.path.join(dirpath, f)
             rel = os.path.relpath(p, root)
             lines = open(p, errors='ignore').read().split('\n')
+            # A SCRIPT THAT IS NOT MEASURING THE APP IS NOT A ROW POPULATION. Two shapes say so about themselves and both
+            # are excluded here, BY NAME AND WITH THE REASON PRINTED: a script whose header declares MEASUREMENT ONLY
+            # (preview_scale.sh: timings, no verdict), and a self-test (its ids are fixtures for a harness, not rows on a
+            # device). Claiming either in a feature row would rename an id into a passing shape, and leaving them in the
+            # population makes the coverage number describe something the gate does not measure. The exclusion is printed
+            # rather than silent: a script that left the population without a stated reason is a script somebody hid.
+            _head = '\n'.join(lines[:12]).upper()
+            if f.endswith('_selftest.sh'):
+                print('EXCLUDED: %s - a self-test, so its ids are fixtures and not rows on a device' % rel)
+                continue
+            if 'MEASUREMENT ONLY' in _head:
+                print('EXCLUDED: %s - declares MEASUREMENT ONLY in its header: it reports timings, not a verdict' % rel)
+                continue
             hd = heredoc_ranges(lines)
             positions = decl_positions(lines, p)
 
