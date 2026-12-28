@@ -72,7 +72,12 @@ def scan_file(path):
     # call sites: `name <literal>` anywhere in the file
     calls = {}
     for name, _, _ in bodies(text):
-        pat = re.compile(r'(?<![A-Za-z0-9_.$-])' + re.escape(name) + r'\s+([^\s;)|&]+)')
+        # A CALL, NOT A WORD IN A SENTENCE. `echo '| FIXTURE | ... no row below could ...'` put the word `row` in the id
+        # position and the reader took it for a call, which is the same shape that made `; tapt found and tapped a node=`
+        # look like a tap. The rule here is the one tapt_effect_check already uses: the name in command position - start
+        # of line, or after ; | ( { && || then do else.
+        pat = re.compile(r'(?:^[ \t]*|[;&|({]\s*|\bthen\s+|\bdo\s+|\belse\s+|\|\|\s*|&&\s*)'
+                         + re.escape(name) + r'\s+([^\s;)|&]+)')
         vals = []
         for no, ln in enumerate(lines, 1):
             if ln.lstrip().startswith('#'):
