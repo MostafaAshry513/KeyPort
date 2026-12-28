@@ -635,6 +635,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Markdown: Insert Link...", "") { insertMarkdownLink() },
         Cmd("Markdown: Link Selection to Clipboard URL", "") { linkSelectionToClipboard() },
         Cmd("Markdown: Insert Image...", "") { insertMarkdownImage() },
+        Cmd("Markdown: Insert Footnote...", "") { insertMarkdownFootnote() },
         Cmd("Markdown: Continue Task List", "") { continueTaskList() },
         Cmd("Markdown: Make Task Item", "") { makeMarkdownTask() },
         Cmd("Markdown: Wrap in Code Block", "") { wrapMarkdownCodeBlock() },
@@ -985,7 +986,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "terminal.paste" to { pasteIntoTerminal() },
         "terminal.find" to { findInTerminal() }, "terminal.findPrev" to { findInTerminalPrev() },
         "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") }, "terminal.eof" to { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") }, "terminal.tab" to { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") }, "terminal.esc" to { if (term?.sendEsc() != true) say("terminal.esc", "No terminal to send Escape to") }, "terminal.up" to { terminalCursor('U') }, "terminal.down" to { terminalCursor('D') }, "terminal.left" to { terminalCursor('L') }, "terminal.right" to { terminalCursor('R') }, "terminal.home" to { terminalEdge(false) }, "terminal.end" to { terminalEdge(true) }, "terminal.clear" to { if (term?.sendClear() != true) say("terminal.clear", "No terminal to clear") }, "terminal.killWord" to { if (term?.sendKillWord() != true) say("terminal.killWord", "No terminal to delete a word in") }, "terminal.killLine" to { if (term?.sendKillLine() != true) say("terminal.killLine", "No terminal to clear the input line in") }, "terminal.killToEnd" to { if (term?.sendKillToEnd() != true) say("terminal.killToEnd", "No terminal to delete to the end of the line in") }, "terminal.yank" to { if (term?.sendYank() != true) say("terminal.yank", "No terminal to yank into") }, "terminal.historySearch" to { if (term?.sendHistorySearch() != true) say("terminal.historySearch", "No terminal to search history in") },
-        "markdown.preview" to { showPreview() }, "markdown.copyPlain" to { copyMarkdownPlain() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.toggleTasks" to { toggleTasksInSelection() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold", "bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic", "italic") }, "markdown.inlineCode" to { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") }, "markdown.strikethrough" to { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") }, "markdown.heading" to { toggleMarkdownHeading() }, "markdown.list" to { toggleMarkdownList() }, "markdown.quote" to { toggleMarkdownQuote() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.linkFromClipboard" to { linkSelectionToClipboard() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.codeBlockLang" to { wrapMarkdownCodeBlockWithLanguage() }, "markdown.insertTable" to { insertMarkdownTable() }, "markdown.tableFromSelection" to { markdownTableFromSelection() },
+        "markdown.preview" to { showPreview() }, "markdown.copyPlain" to { copyMarkdownPlain() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.toggleTasks" to { toggleTasksInSelection() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold", "bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic", "italic") }, "markdown.inlineCode" to { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") }, "markdown.strikethrough" to { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") }, "markdown.heading" to { toggleMarkdownHeading() }, "markdown.list" to { toggleMarkdownList() }, "markdown.quote" to { toggleMarkdownQuote() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.linkFromClipboard" to { linkSelectionToClipboard() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.footnote" to { insertMarkdownFootnote() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.codeBlockLang" to { wrapMarkdownCodeBlockWithLanguage() }, "markdown.insertTable" to { insertMarkdownTable() }, "markdown.tableFromSelection" to { markdownTableFromSelection() },
     ) }
 
     private fun reloadKeymap() {
@@ -7841,6 +7842,41 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.setSelectionRegion(p.line, p.column, p.line, p.column)
         doc.dirty = true
         say("markdown.codeBlock", if (had) "Wrapped selection in a code fence" else "Inserted a code fence")
+    }
+
+    /**
+     * Markdown: Insert Footnote... - the one Markdown construct that cannot be typed in one place: the marker goes in
+     * the sentence and the definition at the bottom of the note, so on a phone it means scrolling to the end and back
+     * and getting the number right by hand. [MdFootnote.nextNumber] picks the next free number from the references and
+     * definitions already in the document, the marker is inserted at the caret (over the selection when there is one)
+     * and the definition is appended at the end with the blank line CommonMark needs - both in ONE batch edit and one
+     * undo, with the caret left after the marker. An empty note text is refused.
+     */
+    private fun insertMarkdownFootnote() {
+        val doc = docs.getOrNull(active) ?: run { say("markdown.footnote", "No file is open"); return }
+        val ed = editor ?: run { say("markdown.footnote", "No editor to insert into"); return }
+        val content = ed.text.toString()
+        val n = MdFootnote.nextNumber(content)
+        promptInput("footnote text") { note ->
+            if (note.isBlank()) { say("markdown.footnote", "A footnote needs some text"); return@promptInput }
+            val c = ed.cursor
+            val start = c.left
+            val end = if (c.isSelected) c.right else c.left
+            val ref = MdFootnote.reference(n)
+            val def = MdFootnote.definition(content, n, note)
+            val t = ed.text
+            t.beginBatchEdit()
+            try {
+                t.replace(start, end, ref)
+                t.insert(t.length, 0, def)
+            } finally {
+                t.endBatchEdit()
+            }
+            val p = t.indexer.getCharPosition(start + ref.length)
+            ed.setSelectionRegion(p.line, p.column, p.line, p.column)
+            doc.dirty = true
+            say("markdown.footnote", "Footnote " + n + " added")
+        }
     }
 
     /**
