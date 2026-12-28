@@ -560,7 +560,18 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * panes already show a thrown message - and "nothing" is the one answer they must not give, since a pane that draws
      * no rows is indistinguishable from a file with no changes.
      */
-    private fun gitRead(path: String): String = LocalGit.read(path, isLocalFolder()) { remoteFs.read(it) }
+    private fun gitRead(path: String, uri: String? = null): String = LocalRead.read(
+        uri, path,
+        { u -> contentResolver.openInputStream(android.net.Uri.parse(u))?.use { readLimited(it, 5_000_000) } },
+    ) { p -> if (isLocalFolder()) java.io.File(p).readText() else remoteFs.read(p) }
+
+    /**
+     * The document uri of the tab whose git path is [path], when it has one.
+     *
+     * A tab opened from a granted folder carries the grant; a tab opened by path does not. Handing the uri to the read is
+     * what makes a picker-granted folder readable without All-files access - the read the panes could not do before.
+     */
+    private fun uriFor(path: String): String? = docs.firstOrNull { docGitPath(it) == path }?.uri?.toString()
     private var hoverText by mutableStateOf("")
     private var sigText by mutableStateOf("")
     /** A message that has to outlive a toast: it goes on the status line, which persists and is in the a11y tree. */
@@ -7784,7 +7795,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 val state = if (!staged) DiffViewState(
                     "$name  stage a hunk", rel,
                     head = { gitNow().indexText(root, rel)?.let { DiffBase.Text(it) } ?: DiffBase.NotInHead },
-                    buffer = { gitRead(full) },
+                    buffer = { gitRead(full, uriFor(full)) },
                     applyBlock = { line ->
                         val (hs, added) = withHunks()
                         val i = GitPatch.hunkIndexForNewLine(hs, line)
@@ -7819,7 +7830,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     // says so. The type stays explicit so the early return below keeps working.
                     applyLines = fun(add: Set<Int>, del: Set<Int>): String {
                         val base = gitNow().indexText(root, rel) ?: ""
-                        val work = gitRead(full)   // throws on a failed read; the pane's thread turns that into the footer
+                        val work = gitRead(full, uriFor(full))   // throws on a failed read; the pane's thread turns that into the footer
                         val content = GitStage.stagedContent(base, work, add, del)
                         if (content == base) return "nothing marked to stage"
                         val r = gitNow().stageLines(root, rel, content)
