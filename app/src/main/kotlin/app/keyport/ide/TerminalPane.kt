@@ -855,6 +855,18 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
         return true
     }
 
+    /**
+     * Terminal: Delete to End of Line - the Ctrl+K readline key (0x0B) that kills from the cursor to the end of the
+     * line being typed. Ctrl+U discards the whole line and Ctrl+W one word; on a phone, fixing the tail of a long
+     * command without retyping its head is the case this covers. False with no shell/SSH session.
+     */
+    fun sendKillToEnd(): Boolean {
+        if (!connected && shell == null) return false
+        sendRaw("\u000b")
+        invalidate()
+        return true
+    }
+
     /** Terminal: Clear Input Line - the Ctrl+U readline key (0x15) that discards the line being typed. */
     fun sendKillLine(): Boolean {
         if (!connected && shell == null) return false
