@@ -15,8 +15,14 @@ check() { if eval "$2"; then echo "  ok   $1"; pass=$((pass+1)); else echo "  FA
 
 if [ "${SABOTAGE:-0}" = 1 ]; then
   echo "grant stop selftest: SABOTAGE=1 - the stop answers 0, and the cases below must red"
+  # THE SABOTAGE PERTURBS THE REAL BODY; IT DOES NOT REPLACE IT. This arm used to define its own grant_stop() that answered
+  # 0, which left the library's body dead for the whole run - so the cases redded against a different function and proved
+  # only that a different function can fail, while lib_shadow_check read the file as a script that sources a lib and then
+  # shadows it. One line of the sourced lib is changed instead: `return 2` becomes `return 0`, which is exactly the shape
+  # the leg had, and every other line of the body is the one the real runs execute.
+  sed 's/^  return 2$/  return 0/' tools/qa/lib/grant_stop.inc.sh > "$tmp/grant_stop_sabotaged.inc.sh"
   stub='resn() { printf "| %s | f | MANUAL | NO-SIGNAL: %s |\n" "$1" "$3" >> "$OUT/results.md"; }
-grant_stop() { local why=${1:-}; shift 2 2>/dev/null || shift $#; local r; for r in "$@"; do resn "$r" f "not run: $why"; done; return 0; }'
+. '"$tmp"'/grant_stop_sabotaged.inc.sh'
 else
   # THE STUB IS DEFINED AFTER THE LIB, BECAUSE THE LIB SOURCES rows.inc.sh AND THAT resn WOULD OTHERWISE WIN. A stub the
   # subject overrides is a stub that stopped stubbing: the cases below would still pass, on the real emitter, without
