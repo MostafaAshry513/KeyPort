@@ -3495,7 +3495,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     // which is only redo because this file answers it before the view's shift-blind undo does. Remove
                     // either branch and the view silently does the other thing.
                     KeyEvent.KEYCODE_D -> if (focus == Focus.EDITOR) { keyRan(if (shift) "edit.duplicateLine" else "edit.selectNext"); if (shift) editOp { EditOps.duplicate(it) } else editOp { EditOps.selectNext(it) }; return true }
-                    KeyEvent.KEYCODE_L -> if (focus == Focus.EDITOR) { keyRan("edit.selectLine"); editOp { EditOps.selectLine(it) }; return true }
+                    KeyEvent.KEYCODE_L -> if (focus == Focus.EDITOR) { keyRan("edit.selectWholeLines"); selectWholeLines(); return true }
                     KeyEvent.KEYCODE_EQUALS, KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_NUMPAD_ADD -> { keyRan("view.zoomIn"); zoom(2f); return true }
                     KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> { keyRan("view.zoomOut"); zoom(-2f); return true }
                     KeyEvent.KEYCODE_V -> if (shift && focus == Focus.EDITOR) { keyRan("markdown.preview"); showPreview(); return true }
@@ -3543,9 +3543,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     KeyEvent.KEYCODE_F -> if (shift) { lspFormat(); return true }
                     KeyEvent.KEYCODE_H -> { hoverAtCursor(); return true }
                     KeyEvent.KEYCODE_P -> { openPalette(PalMode.RFILES); return true }
-                    // ALT+L GROWS THE SELECTION TO WHOLE LINES. Ctrl+L (the branch above) selects the caret line; this is
-                    // the same key one modifier up, for a selection that starts and ends mid-line.
-                    KeyEvent.KEYCODE_L -> { keyRan("edit.selectWholeLines"); selectWholeLines(); return true }
+                    // ALT+L IS SELECT LINE NOW: the two chords swapped when main put Ctrl+L on Select Whole Lines. The
+                    // Alt branch keeps the command reachable rather than dropping it from the keyboard.
+                    KeyEvent.KEYCODE_L -> { keyRan("edit.selectLine"); editOp { EditOps.selectLine(it) }; return true }
                     KeyEvent.KEYCODE_E -> { toggleRemoteTree(); return true }
                     KeyEvent.KEYCODE_D -> { keyRan(if (shift) "edit.duplicateSelection" else "git.diff"); if (shift) editOp { EditOps.duplicateSelection(it) } else openDiffView(); return true }
                     KeyEvent.KEYCODE_G -> { openPalette(PalMode.RGREP); return true }

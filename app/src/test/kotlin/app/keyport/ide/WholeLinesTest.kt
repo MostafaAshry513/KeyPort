@@ -38,15 +38,35 @@ class WholeLinesTest {
         assertEquals("and it starts at column 0 of that line", 8, r.first)
     }
 
-    @Test fun theChordIsAltLAndItReachesTheCommand() {
+    @Test fun anExistingMultiLineSelectionExtendsToWholeLinesRatherThanBeingReplaced() {
+        val text = "one\ntwo\nthree\nfour"
+        // selected from the middle of line 1 to the middle of line 3: offsets 1..10
+        val r = WholeLines.range(text, 1, 10)
+        assertEquals("the block is not replaced, it grows to both line edges", 0, r.first)
+        assertEquals("and it covers all of line 3", 13, r.second)
+        assertEquals("one\ntwo\nthree", text.substring(r.first, r.second))
+    }
+
+    @Test fun theControlCaseExpandsToTheCaretLineAndNotToTheBuffer() {
+        val text = "one\ntwo\nthree\nfour"
+        val r = WholeLines.range(text, 12, 12)
+        assertEquals("the caret's own line, not the whole buffer", "three", text.substring(r.first, r.second))
+        assertTrue("and it is not the whole document", r.second < text.length)
+    }
+
+    @Test fun theChordIsCtrlLAndItReachesTheCommand() {
         val settings = File("src/main/kotlin/app/keyport/ide/Settings.kt").readText()
-        assertTrue("the binding is in the defaults table", settings.contains("\"alt+l\" to \"edit.selectWholeLines\""))
-        assertTrue("and it is editor-scoped like Select Line", settings.contains("\"edit.selectWholeLines\""))
+        assertTrue("the binding is Ctrl+L, as main asked", settings.contains("\"ctrl+l\" to \"edit.selectWholeLines\""))
+        assertTrue("and Select Line moved to Alt+L so it keeps a route", settings.contains("\"alt+l\" to \"edit.selectLine\""))
+        assertTrue(settings.contains("\"edit.selectWholeLines\""))
         val table = File("../tools/qa/keymap_defaults.txt").readText()
-        assertTrue("the generated table carries it", table.contains("alt+l\tedit.selectWholeLines\trouter\teditor-scope"))
+        assertTrue("the generated table carries Ctrl+L", table.contains("ctrl+l\tedit.selectWholeLines\trouter\teditor-scope"))
+        assertTrue("and Alt+L for Select Line", table.contains("alt+l\tedit.selectLine\trouter\teditor-scope"))
         val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
-        assertTrue("the alt branch dispatches it", act.contains("KeyEvent.KEYCODE_L -> { keyRan(\"edit.selectWholeLines\"); selectWholeLines(); return true }"))
-        assertTrue("Ctrl+L still runs Select Line", act.contains("KeyEvent.KEYCODE_L -> if (focus == Focus.EDITOR) { keyRan(\"edit.selectLine\"); editOp { EditOps.selectLine(it) }; return true }"))
+        assertTrue("the Ctrl branch dispatches the whole-lines command",
+            act.contains("KeyEvent.KEYCODE_L -> if (focus == Focus.EDITOR) { keyRan(\"edit.selectWholeLines\"); selectWholeLines(); return true }"))
+        assertTrue("the Alt branch keeps Select Line",
+            act.contains("KeyEvent.KEYCODE_L -> { keyRan(\"edit.selectLine\"); editOp { EditOps.selectLine(it) }; return true }"))
     }
 
     @Test fun thePaletteRowAndBindableIdExist() {

@@ -462,11 +462,13 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
             "ctrl+shift+v" to "markdown.preview",
             "ctrl+shift+f" to "search.project", "ctrl+g" to "goto.line", "ctrl+z" to "edit.undo", "ctrl+shift+z" to "edit.redo",
             "ctrl+y" to "edit.redo", "ctrl+x" to "edit.cut", "ctrl+c" to "edit.copy", "ctrl+v" to "edit.paste",
-            "ctrl+a" to "edit.selectAll", "ctrl+d" to "edit.selectNext", "ctrl+l" to "edit.selectLine",
-            // ALT+L IS THE BIGGER SIBLING OF CTRL+L: Ctrl+L selects the caret line, Alt+L grows whatever is selected to
-            // WHOLE LINES. Ctrl+L itself could not carry this one - it already runs edit.selectLine, and taking a chord
-            // away from an existing command to give it to a new one is a regression, not a feature.
-            "alt+l" to "edit.selectWholeLines",
+            "ctrl+a" to "edit.selectAll", "ctrl+d" to "edit.selectNext", "ctrl+l" to "edit.selectWholeLines",
+            // CTRL+L IS SELECT WHOLE LINES, BY MAIN'S DECISION (QA via main, 2026-12-28). It used to run edit.selectLine,
+            // which is why this lane first gave the whole-lines command Alt+L and said so; main asked for Ctrl+L
+            // explicitly and described the whole-lines BEHAVIOUR (an existing selection extends rather than being
+            // replaced), so the two commands SWAP: Ctrl+L grows a selection to whole lines, Alt+L keeps Select Line
+            // reachable. Neither command loses its route.
+            "alt+l" to "edit.selectLine",
             "ctrl+/" to "edit.toggleComment", "shift+alt+a" to "edit.toggleBlockComment", "ctrl+shift+k" to "edit.deleteLine",
             "ctrl+shift+d" to "edit.duplicateLine", "shift+alt+d" to "edit.duplicateSelection", "alt+up" to "edit.moveLineUp",
             "alt+down" to "edit.moveLineDown", "tab" to "edit.indent", "shift+tab" to "edit.outdent",
