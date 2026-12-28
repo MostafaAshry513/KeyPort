@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 752 carry a guard, 324 derived, 428 proximity (57%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2249 rows below, 2043 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 206 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2284 rows below, 2078 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 206 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -491,6 +491,18 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F01-TYPING | run_f01_f22.sh | 901 | asserting | - | - | F01 |
 | F01-WELCOME-CLOSE | run_f01_f22.sh | 882 | manual | - | FRESH_RC (proximity) | - |
 | F01-WELCOME-CLOSE | run_f01_f22.sh | 884 | asserting | - | FRESH_RC (proximity) | - |
+| F02-THEME-PALETTE | f02_theme_rows.sh | 165 | manual | - | - | F02 |
+| F02-THEME-PALETTE | f02_theme_rows.sh | 167 | asserting | - | - | F02 |
+| F02-THEME-PALETTE | f02_theme_rows.sh | 169 | asserting | - | - | F02 |
+| F02-THEME-PALETTE-CTL | f02_theme_rows.sh | 180 | control | - | - | F02 |
+| F02-THEME-SETTING | f02_theme_rows.sh | 130 | manual | - | - | F02 |
+| F02-THEME-SETTING | f02_theme_rows.sh | 132 | asserting | - | - | F02 |
+| F02-THEME-SETTING | f02_theme_rows.sh | 134 | asserting | - | - | F02 |
+| F02-THEME-TOKENS | f02_theme_rows.sh | 139 | manual | - | - | F02 |
+| F02-THEME-TOKENS | f02_theme_rows.sh | 140 | manual | - | - | F02 |
+| F02-THEME-TOKENS | f02_theme_rows.sh | 141 | manual | - | - | F02 |
+| F02-THEME-TOKENS | f02_theme_rows.sh | 145 | asserting | - | - | F02 |
+| F02-THEME-TOKENS | f02_theme_rows.sh | 147 | asserting | - | - | F02 |
 | F03 | run_f01_f22.sh | 2429 | asserting | - | - | F03 |
 | F03-RESTART-CTL | folder_open_rows.sh | 1001 | control | - | WSET_F (proximity) | F03 |
 | F03-RESTART-WELCOME-DOOR | folder_open_rows.sh | 961 | manual | - | - | F03 |
@@ -847,6 +859,29 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F20-SETTINGS-RESTORE | run_f01_f22.sh | 1016 | asserting | - | TQB1 (proximity) | F20 |
 | F21-ABI | run_f01_f22.sh | 890 | asserting | - | FRESH_RC (proximity) | F21 |
 | F21-LOGTAG | run_f01_f22.sh | 888 | asserting | - | FRESH_RC (proximity) | F21 |
+| F22-RELEASE-ARTIFACT | release_rows.sh | 77 | manual | - | - | F22 |
+| F22-RELEASE-ARTIFACT | release_rows.sh | 83 | manual | - | - | F22 |
+| F22-RELEASE-ARTIFACT | release_rows.sh | 86 | manual | - | - | F22 |
+| F22-RELEASE-ARTIFACT | release_rows.sh | 93 | asserting | - | - | F22 |
+| F22-RELEASE-ARTIFACT | release_rows.sh | 97 | asserting | - | - | F22 |
+| F22-RELEASE-ARTIFACT | release_rows.sh | 102 | asserting | - | - | F22 |
+| F22-RELEASE-ARTIFACT | release_rows.sh | 105 | asserting | - | - | F22 |
+| F22-RELEASE-ARTIFACT | release_rows.sh | 108 | asserting | - | - | F22 |
+| F22-RELEASE-CONTENT | release_rows.sh | 78 | manual | - | - | F22 |
+| F22-RELEASE-CONTENT | release_rows.sh | 84 | manual | - | - | F22 |
+| F22-RELEASE-CONTENT | release_rows.sh | 87 | manual | - | - | F22 |
+| F22-RELEASE-CONTENT | release_rows.sh | 94 | asserting | - | - | F22 |
+| F22-RELEASE-CONTENT | release_rows.sh | 98 | asserting | - | - | F22 |
+| F22-RELEASE-CONTENT | release_rows.sh | 103 | manual | - | - | F22 |
+| F22-RELEASE-CONTENT | release_rows.sh | 106 | manual | - | - | F22 |
+| F22-RELEASE-CONTENT | release_rows.sh | 109 | asserting | - | - | F22 |
+| F22-RELEASE-CTL | release_rows.sh | 114 | control | - | - | F22 |
+| F22-RELEASE-RUN | release_rows.sh | 76 | manual | - | - | F22 |
+| F22-RELEASE-RUN | release_rows.sh | 82 | manual | - | - | F22 |
+| F22-RELEASE-RUN | release_rows.sh | 85 | manual | - | - | F22 |
+| F22-RELEASE-RUN | release_rows.sh | 92 | asserting | - | - | F22 |
+| F22-RELEASE-RUN | release_rows.sh | 96 | asserting | - | - | F22 |
+| F22-RELEASE-RUN | release_rows.sh | 100 | asserting | - | - | F22 |
 | FIXTURE | r11a_hunk_rows.sh | 230 | asserting | - | - | - |
 | FIXTURE | r11a_hunk_rows.sh | 232 | asserting | - | - | - |
 | FIXTURE | r11a_newfile_rows.sh | 131 | asserting | - | - | - |
