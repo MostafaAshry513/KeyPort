@@ -22,6 +22,16 @@ class TreeRowMenuTest {
         assertFalse("and a folder does not get the file copies", TreeRowMenu.actions(isDir = true).contains("file.copyFileName"))
     }
 
+    @Test fun aFileRowAlsoOffersRenameAndDelete() {
+        val file = TreeRowMenu.actions(isDir = false)
+        assertTrue("a reader long-pressing a file to rename it must find it", file.contains("file.explorerRename"))
+        assertTrue(file.contains("file.explorerDelete"))
+        assertEquals("Rename", TreeRowMenu.label("file.explorerRename"))
+        assertEquals("Delete", TreeRowMenu.label("file.explorerDelete"))
+        assertTrue("and a folder still does not get the file copies",
+            !TreeRowMenu.actions(isDir = true).contains("file.copyFileFolder"))
+    }
+
     @Test fun aFileRowOffersTheStemAndAFolderDoesNot() {
         assertTrue(TreeRowMenu.actions(isDir = false).contains("file.copyFileStem"))
         assertEquals("Copy This File's Name Without Extension", TreeRowMenu.label("file.copyFileStem"))

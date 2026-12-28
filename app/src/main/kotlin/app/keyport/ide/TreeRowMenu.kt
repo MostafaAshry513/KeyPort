@@ -16,7 +16,12 @@ object TreeRowMenu {
      * A file row: the copies a reader wants from a file they did not open - its folder, its path, its name, and its name
      * WITHOUT the extension (a note that refers to another file by its stem, or a command built from it).
      */
-    val FILE: List<String> = listOf("file.copyFileFolder", "file.copyFileStem", "file.copyPath", "file.copyFileName")
+    val FILE: List<String> = listOf(
+        "file.copyFileFolder", "file.copyFileStem", "file.copyPath", "file.copyFileName",
+        // RENAME AND DELETE BELONG HERE TOO: a reader who long-presses a file to rename it found only copies, and the
+        // explorer commands act on the row the press selected, so they are the same code the palette runs.
+        "file.explorerRename", "file.explorerDelete",
+    )
 
     /** A folder row: the explorer operations, and NOT the file copies. */
     val FOLDER: List<String> = listOf("file.explorerNewFile", "file.explorerNewFolder", "file.explorerRename", "file.explorerDelete")
