@@ -4,6 +4,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
@@ -146,7 +147,7 @@ fresh clear; fresh
 # NO-SIGNAL through the emitter instead of measuring an empty screen.
 open_doc() { # the folder picker -> kpproj -> sp.py, three attempts; leaves sp.py open in the editor
   for try in 1 2 3; do
-    cshift o; sleep 12; dismiss_anr anrw 4; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+    dismiss_anr anrw 4; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
     texts openchk >/dev/null 2>&1
     [ -n "$(status openchk)" ] && grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && break
   done

@@ -5,6 +5,7 @@
 # the real Gboard path is the MANUAL row BRACKET-SOFTKEY-HAND. Every device row prints geometry and IME state.
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 # QA: leave the runner's geometry as we found it, on exit as well as at the end of the run, so a later script
 # never inherits 2400x1080; the trap and the device guard below are both device WRITES, so library mode arms neither -
@@ -202,7 +203,7 @@ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/br.js >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear; fresh
 for try in 1 2 3; do
-  cshift o; sleep 12; dismiss_anr anrw 4; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
+  dismiss_anr anrw 4; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"; skipaf
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
 # THE FILE IS FOUND BY SCROLLING (lib/tree_pick.inc.sh), NOT BY HOPING br.js IS ABOVE THE FOLD. A missed tap here is

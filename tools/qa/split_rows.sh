@@ -6,6 +6,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # THE TOGGLE IS THE SUBJECT HERE: the Ctrl+` press in the SH1 block is part of the split/focus row it belongs to, not a way
 # of reaching a state; the same script also uses ensure_panel/ensure_hidden where a state is all it needs.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
 . "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
@@ -153,7 +154,7 @@ fresh clear; fresh
 # document was open. It now reads the app's own state, and a failure is said once and carried by every row below.
 open_doc() { # the folder picker -> kpproj -> sp.py, three attempts; leaves sp.py open in the editor
   for try in 1 2 3; do
-    cshift o; sleep 12; dismiss_anr anrw 4; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+    dismiss_anr anrw 4; saf_open_folder kpproj safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
     texts openchk >/dev/null 2>&1
     [ -n "$(status openchk)" ] && grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && break
   done

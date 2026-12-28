@@ -4,6 +4,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # Usage: tree_rows.sh app-debug.apk outdir
 # Each op is asserted against the real filesystem (/sdcard/Documents/kptree via SAF) and the uiautomator dump.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
@@ -91,7 +92,7 @@ OPEN_TRIES=0; OPEN_OK=0
 for try in 1 2 3; do
   OPEN_TRIES=$try
   storage_grant >/dev/null   # the picker needs MANAGE_EXTERNAL_STORAGE; without it the app answers with its own page
-  cshift o; sleep 12; dismiss_anr anrw 4; tapt a '^Documents$'; sleep 2; tapt b '^kptree$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+  dismiss_anr anrw 4; saf_open_folder kptree safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
   settle; texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kptree' "$OUT/openchk.xml" && { OPEN_OK=1; break; }
 done
 # THE ROW IS WRITTEN WHEN THE FOLDER OPENS, NOT ONLY WHEN IT DOES NOT. The id was emitted from the failure branch alone -

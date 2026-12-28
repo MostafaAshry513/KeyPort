@@ -8,7 +8,15 @@
 # taps which are tapt_effect now. All of them call lib/anr.inc.sh's dismiss_anr() or lib/screen.inc.sh's tapt_effect().
 # A number that falls without its reason is the defect this suite is about, even when the reason is good.
 #
-# THREE NUMBERS, READ TOGETHER: ceiling 230 . classified 0 . to convert 230. The one site this file used to classify -
+# THE DROP FROM 230 TO 186 IS NAMED: 230 - 44 = 186. Eleven row scripts carried the same hand-rolled picker grant -
+# `cshift o; sleep 12; dismiss_anr anrw 4; tapt a '^Documents$'; tapt b '^kpproj$'; tapt c 'USE THIS FOLDER'; tapt d
+# '^ALLOW$'` - which is four blind presses each, and the two file-side ones (Documents, the folder row) are in-app presses
+# that this conversion removes too. Each block is now one call to saf_open_folder, which clears the picker's remembered
+# state, proves the picker is on screen, taps the two rows through the bar guard, taps ALLOW only when the dialog is there,
+# and returns 0 only when the app logged a path ending in the folder this grant needed. The 11 sites that remain are the
+# ones with a different shape, not the same one twice.
+#
+# THREE NUMBERS, READ TOGETHER: ceiling 186 . classified 0 . to convert 186. The one site this file used to classify -
 # r12_rows.sh:91, a dismissal inside a boot wait that could not hand its dump name to dismiss_anr - is converted rather
 # than excused: the wait now calls dismiss_anr, which reads the dialog back and ledgers it, so the press is no longer
 # blind and the ceiling falls with it. 231 - 1 = 230, named here because the ratchet may only fall in the commit that
@@ -27,5 +35,5 @@
 # A site whose pattern names neither is counted as in-app, which is the conservative side - nothing is excused by the split.
 #
 # Measured with: python3 tools/qa/tapt_effect_check.py --ratchet tools/qa/tapt_effect_ceiling.txt
-ceiling=230
+ceiling=186
 measurement=2 (population: every *_rows.sh under tools/qa, 86 scripts; predicate: a tapt call in command position - start of line including indented, ; & | ( {, after then/do/else/||/&& - that is not a tapt_effect or dismiss_anr call; comments excluded. measurement 1 was 244 under a rule that missed indented calls; the same rule measured 295 on the tree before this commit)
