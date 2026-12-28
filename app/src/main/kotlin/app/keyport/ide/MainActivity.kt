@@ -642,6 +642,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Markdown: Toggle Inline Code", "") { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") },
         Cmd("Markdown: Toggle Strikethrough", "") { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") },
         Cmd("Markdown: Toggle Heading (H1/H2/H3)", "") { toggleMarkdownHeading() },
+        Cmd("Markdown: Toggle List Marker (bullet/number/task)", "") { toggleMarkdownList() },
         Cmd("Markdown: Insert Table...", "") { insertMarkdownTable() },
         Cmd("Python: Go to Definition", "F12") { lspDefinition() },
         Cmd("Python: Go to Type Definition", "Ctrl+Shift+Y") { lspTypeDefinition() },
@@ -970,7 +971,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "terminal.paste" to { pasteIntoTerminal() },
         "terminal.find" to { findInTerminal() }, "terminal.findPrev" to { findInTerminalPrev() },
         "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") }, "terminal.eof" to { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") }, "terminal.tab" to { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") }, "terminal.esc" to { if (term?.sendEsc() != true) say("terminal.esc", "No terminal to send Escape to") }, "terminal.up" to { terminalCursor('U') }, "terminal.down" to { terminalCursor('D') }, "terminal.left" to { terminalCursor('L') }, "terminal.right" to { terminalCursor('R') }, "terminal.home" to { terminalEdge(false) }, "terminal.end" to { terminalEdge(true) }, "terminal.clear" to { if (term?.sendClear() != true) say("terminal.clear", "No terminal to clear") }, "terminal.killWord" to { if (term?.sendKillWord() != true) say("terminal.killWord", "No terminal to delete a word in") }, "terminal.killLine" to { if (term?.sendKillLine() != true) say("terminal.killLine", "No terminal to clear the input line in") }, "terminal.killToEnd" to { if (term?.sendKillToEnd() != true) say("terminal.killToEnd", "No terminal to delete to the end of the line in") }, "terminal.historySearch" to { if (term?.sendHistorySearch() != true) say("terminal.historySearch", "No terminal to search history in") },
-        "markdown.preview" to { showPreview() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold", "bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic", "italic") }, "markdown.inlineCode" to { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") }, "markdown.strikethrough" to { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") }, "markdown.heading" to { toggleMarkdownHeading() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.insertTable" to { insertMarkdownTable() },
+        "markdown.preview" to { showPreview() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold", "bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic", "italic") }, "markdown.inlineCode" to { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") }, "markdown.strikethrough" to { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") }, "markdown.heading" to { toggleMarkdownHeading() }, "markdown.list" to { toggleMarkdownList() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.insertTable" to { insertMarkdownTable() },
     ) }
 
     private fun reloadKeymap() {
@@ -7462,6 +7463,35 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val level = edits.first().level
         if (edits.size > 1) say("markdown.heading", "Toggled ${edits.size} headings")
         else say("markdown.heading", if (level == 0) "Heading removed" else "Heading $level")
+    }
+
+    /**
+     * Markdown: Toggle List Marker (bullet/number/task) - the markers all start at the shallowest column, which is the
+     * expensive column on a phone, so the kind is cycled from the palette: plain -> `- ` -> `1. ` -> `- [ ] ` -> plain.
+     * Every line the selection spans is planned by [MdList.plan] (fenced code, blank lines, ATX and setext headings are
+     * refused there), applied in reverse in one batch and one undo; the doc is marked dirty and the result is reported.
+     */
+    private fun toggleMarkdownList() {
+        val ed = editor ?: run { say("markdown.list", "No editor to change"); return }
+        val doc = docs.getOrNull(active) ?: run { say("markdown.list", "No file is open"); return }
+        val c = ed.cursor
+        val edits = MdList.plan(ed.text.toString(), minOf(c.leftLine, c.rightLine), maxOf(c.leftLine, c.rightLine))
+        if (edits.isEmpty()) { say("markdown.list", "No line here can take a list marker"); return }
+        val t = ed.text
+        t.beginBatchEdit()
+        try {
+            for (e in edits.asReversed()) t.replace(e.start, e.end, e.text)
+        } finally {
+            t.endBatchEdit()
+        }
+        doc.dirty = true
+        if (edits.size > 1) { say("markdown.list", "Toggled ${edits.size} list items"); return }
+        say("markdown.list", when (edits.first().kind) {
+            "bullet" -> "Bullet list item"
+            "number" -> "Numbered list item"
+            "task" -> "Task list item"
+            else -> "List marker removed"
+        })
     }
 
     /**

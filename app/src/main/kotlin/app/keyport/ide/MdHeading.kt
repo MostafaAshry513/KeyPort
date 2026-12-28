@@ -16,42 +16,29 @@ package app.keyport.ide
  *    above it would give one heading two markers.
  *
  * The edits are described against the ORIGINAL text, so the caller applies them in one batch (in reverse order) and
- * the whole cycle is one undo.
+ * the whole cycle is one undo. The line and fence scan is [MdLineScan]'s, shared with the list-marker cycle.
  */
 object MdHeading {
     /** [start,end) replaced by [text]; [level] is the level AFTER the edit, 0 when the marker was removed. */
     data class Edit(val start: Int, val end: Int, val text: String, val level: Int)
 
     private val ATX = Regex("^([ \\t]{0,3})(#{1,6})([ \\t]+|$)")
-    private val FENCE = Regex("^[ \\t]{0,3}(```|~~~)")
-    private val SETEXT = Regex("^[ \\t]{0,3}(=+|-+)[ \\t]*$")
 
     fun plan(content: String, firstLine: Int, lastLine: Int): List<Edit> {
         if (firstLine < 0 || lastLine < firstLine) return emptyList()
-        val starts = ArrayList<Int>()
-        starts.add(0)
-        for (i in content.indices) if (content[i] == '\n') starts.add(i + 1)
+        val starts = MdLineScan.starts(content)
         val last = starts.size - 1
         if (firstLine > last) return emptyList()
         val from = firstLine
         val to = minOf(lastLine, last)
+        val fenced = MdLineScan.fenced(content, starts)
         val out = ArrayList<Edit>()
-        var fenced = false
-        for (l in 0..to) {
-            val s = starts[l]
-            var e = content.indexOf('\n', s)
-            if (e < 0) e = content.length
-            val body = content.substring(s, e)
-            if (FENCE.containsMatchIn(body)) { fenced = !fenced; continue }
-            if (l < from || fenced) continue
+        for (l in from..to) {
+            if (fenced[l]) continue
+            val body = MdLineScan.body(content, starts, l)
             if (body.isBlank()) continue
-            val next = if (l + 1 <= last) {
-                val ns = starts[l + 1]
-                var ne = content.indexOf('\n', ns)
-                if (ne < 0) ne = content.length
-                content.substring(ns, ne)
-            } else null
-            if (next != null && SETEXT.containsMatchIn(next)) continue
+            if (l + 1 <= last && MdLineScan.isSetext(MdLineScan.body(content, starts, l + 1))) continue
+            val s = starts[l]
             val m = ATX.find(body)
             if (m != null) {
                 val indent = m.groupValues[1]
