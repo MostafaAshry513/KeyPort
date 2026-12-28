@@ -15,7 +15,11 @@ package app.keyport.ide
  * predicate here so a test can ask it about every scope the editor can open, in both directions.
  *
  * Python is the one scope that never takes this path and is not an oversight: Syntax.language returns PythonLanguage
- * before this is consulted, because python has jedi and its own publishing.
+ * before this is consulted, because python has jedi and its own publishing. Makefile and markdown never take it either,
+ * for a reason each rather than by accident: a Makefile's recipe lines are shell and its $(...) is expansion, so a brace
+ * rule would be a rule about another language, and markdown has no identifiers to scope. Those three are named in
+ * CompletionPathTest as a decision, so wrapping one is a deliberate edit to that list and not a set that quietly
+ * changed.
  */
 object CompletionPath {
 

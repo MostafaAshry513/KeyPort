@@ -35,6 +35,8 @@ GRAMMAR = {
     "source.java": "java/syntaxes/java.tmLanguage.json",
     "source.kotlin": "kotlin/syntaxes/Kotlin.tmLanguage",
     "source.js": "javascript/syntaxes/JavaScript.tmLanguage.json",
+    "source.ts": "languages-extra/typescript/TypeScript.tmLanguage.json",
+    "source.tsx": "languages-extra/typescriptreact/TypeScriptReact.tmLanguage.json",
     "source.shell": "shell/syntaxes/shell-unix-bash.tmLanguage.json",
     "source.go": "languages-extra/go/go.tmLanguage.json",
     "source.rust": "languages-extra/rust/rust.tmLanguage.json",
@@ -175,6 +177,8 @@ FORBIDDEN = {
     "source.rust": ["fun", "def", "func", "val", "var"],
     "source.go": ["fun", "def", "fn", "val", "impl"],
     "source.js": ["fun", "fn", "func", "impl", "trait", "pub"],
+    "source.ts": ["fun", "fn", "func", "impl", "trait", "pub", "self", "mut"],
+    "source.tsx": ["fun", "fn", "func", "impl", "trait", "pub", "self", "mut"],
     "source.c": ["fun", "fn", "func", "val", "impl", "trait", "pub"],
     "source.cpp": ["fun", "fn", "func", "impl", "trait", "pub"],
 }

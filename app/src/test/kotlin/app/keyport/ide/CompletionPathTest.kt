@@ -68,6 +68,20 @@ class CompletionPathTest {
         assertEquals("rules and tables for scopes the editor cannot produce", emptyList<String>(), dead)
     }
 
+    /**
+     * THE ENUMERATION IS WHAT MAKES A TABLE REACHABLE. source.ts and source.tsx are in Syntax.scopes(), which is why
+     * the TypeScript keyword table is covered by the walk above for free - the table was added to KeywordTable.scopes()
+     * and this test's first case then required it to be wrapped and reachable. If either extension ever leaves the
+     * table, that assertion fails here rather than the table going quietly unread.
+     */
+    @Test fun theTypeScriptScopesAreInTheEnumeration() {
+        assertTrue("source.ts must be a scope the editor can produce", "source.ts" in reachable())
+        assertTrue("source.tsx must be a scope the editor can produce", "source.tsx" in reachable())
+        assertTrue("and both must be wrapped", CompletionPath.wraps("source.ts") && CompletionPath.wraps("source.tsx"))
+        assertTrue("a table for a scope in this enumeration is what makes it reachable",
+            KeywordTable.scopes().containsAll(setOf("source.ts", "source.tsx")))
+    }
+
     @Test fun pythonIsItsOwnPathAndNullIsNoPath() {
         assertFalse(CompletionPath.wraps("source.python"))
         assertFalse(CompletionPath.wraps(null))

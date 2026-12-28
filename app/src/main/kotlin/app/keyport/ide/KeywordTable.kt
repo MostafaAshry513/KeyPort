@@ -53,6 +53,20 @@ object KeywordTable {
     )
 
     /**
+     * TypeScript is JavaScript plus the type words, and the two tables differ exactly there: everything in the
+     * JavaScript list is a TypeScript word too, and the additions are the ones a reader types in a .ts file and could
+     * not be offered before - interface, enum, type, namespace, keyof, satisfies, readonly. Type-only names (string,
+     * number, never, unknown) are included on purpose: in an annotation they are keywords, and a popup that omits them
+     * makes a reader type `str` and take the identifier that is not the type.
+     */
+    private val TYPESCRIPT = JAVASCRIPT + listOf(
+        "abstract", "accessor", "any", "asserts", "bigint", "boolean", "constructor", "declare", "enum", "implements",
+        "infer", "interface", "is", "keyof", "module", "namespace", "never", "number", "object", "out", "override",
+        "private", "protected", "public", "readonly", "satisfies", "string", "symbol", "type", "undefined", "unique",
+        "unknown",
+    )
+
+    /**
      * POSIX sh and bash reserved words plus the declaration builtins the shell grammar scopes as keywords. No java or
      * kotlin word can reach a shell file: a shell user who is offered `static` will try it, and it is not there.
      */
@@ -94,7 +108,7 @@ object KeywordTable {
 
     /** Every scope this table answers for, so a caller - or a test - can walk the table instead of trusting it. */
     fun scopes(): Set<String> = setOf(
-        "source.java", "source.kotlin", "source.js", "source.js.jsx", "source.shell",
+        "source.java", "source.kotlin", "source.js", "source.js.jsx", "source.ts", "source.tsx", "source.shell",
         "source.go", "source.rust", "source.c", "source.cpp",
     )
 
@@ -106,6 +120,8 @@ object KeywordTable {
         "source.java" -> JAVA
         "source.kotlin" -> KOTLIN
         "source.js" -> JAVASCRIPT
+        "source.ts" -> TYPESCRIPT
+        "source.tsx" -> TYPESCRIPT
         "source.js.jsx" -> JAVASCRIPT
         "source.shell" -> SHELL
         "source.go" -> GO
