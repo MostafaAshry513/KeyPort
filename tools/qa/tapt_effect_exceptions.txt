@@ -6,4 +6,4 @@
 # READ BESIDE THE CEILING. tapt_effect_check prints ceiling, classified and to convert. The item is done when to convert is
 # zero, not when the ceiling is: a ceiling of zero is impossible while a dismissal lives in a context this helper cannot
 # take. Every line here is a claim that the press is the subject of a row, and it names what reads it.
-tapt anr '^Wait$|^OK$' :: the tap is the measured action inside r12_rows.sh's boot wait - it dismisses the ANR dialog the same loop has just found in boot.xml, and that loop's own next dump is what reads the result; the loop cannot hand its dump name to dismiss_anr without a rewrite of the wait itself
+tapt boottap 'Ln [0-9]+, Col' :: the tap IS the measurement in r11a_newfile_rows.sh and r11a_partial_rows.sh: the row's subject is whether the boot dump offers a tappable status line at all, and the call's own success is recorded in BOOTTAP and written into R11A-NEW-START / R11A-PART-START. A read after it would measure the editor, which is a different row's subject
