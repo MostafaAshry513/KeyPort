@@ -26,6 +26,7 @@ import fnmatch
 import glob
 import os
 import re
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -133,6 +134,10 @@ def selftest():
         with contextlib.redirect_stdout(buf):
             rc = run(d, c)
         cases.append(('a count over the ceiling still reds', rc == 1))
+    # THE FLAG ITSELF IS A GUARD, SO IT IS TESTED LIKE ONE: with no path it must exit 2 and say what it wants, never die
+    # inside this file with a traceback. Measured by running the checker the way a reader would.
+    rc = subprocess.run([sys.executable, __file__, '--ratchet'], capture_output=True).returncode
+    cases.append(('--ratchet with no path exits 2, not a traceback', rc == 2))
     bad = 0
     for name, ok in cases:
         print('  %s  %s' % ('ok  ' if ok else 'FAIL', name))
@@ -141,9 +146,32 @@ def selftest():
     return 0 if bad == 0 else 1
 
 
+def ceiling_path(argv, name, flag='--ratchet'):
+    """The ceiling file the flag names, or exit 2 with a sentence a reader can act on.
+
+    A GATE THAT DIES WITH A TRACEBACK IS A GATE THE READER CANNOT ACT ON. `--ratchet` with nothing after it raised
+    IndexError at the argv line, and `--ratchet 5` raised FileNotFoundError from open(): both name a line inside this
+    checker and neither says that the flag wants a path. The device box hit exactly that and had to read the source to
+    find out. So the argument is checked where it is read, and the sentence names the file the check ships with.
+    """
+    if flag not in argv:
+        return None
+    i = argv.index(flag)
+    if i + 1 >= len(argv) or argv[i + 1].startswith('-'):
+        sys.stderr.write('%s: %s needs the path to a ceiling file, not a bare flag (this check ships with %s)\n'
+                         % (name, flag, 'tools/qa/' + name.replace(' ', '_') + '_ceiling.txt'))
+        sys.exit(2)
+    path = argv[i + 1]
+    if not os.path.exists(path):
+        sys.stderr.write('%s: %s names %s, which does not exist - it wants the path to a ceiling file, not a number\n'
+                         % (name, flag, path))
+        sys.exit(2)
+    return path
+
+
 if __name__ == '__main__':
     argv = sys.argv[1:]
     if '--self-test' in argv:
         sys.exit(selftest())
-    r = argv[argv.index('--ratchet') + 1] if '--ratchet' in argv else None
+    r = ceiling_path(argv, 'download fixture')
     sys.exit(run(HERE, r))
