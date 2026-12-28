@@ -261,7 +261,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BIG-SCROLL | bigfile_rows.sh | 815 | asserting | - | - | R01a |
 | BIG-SCROLL | bigfile_rows.sh | 832 | asserting | - | - | R01a |
 | BIG-SCROLL | bigfile_rows.sh | 837 | asserting | - | - | R01a |
-| BOOT | preview_scale.sh | 202 | asserting | - | - | - |
+| BOOT | preview_scale.sh | 205 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 114 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 152 | asserting | - | - | - |
 | BRACKET-AUTOCLOSE | bracket_rows.sh | 324 | asserting | - | - | - |
@@ -391,7 +391,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | DJSTEP | diff_frames.sh | 433 | asserting | - | DJFULL | F12 |
 | DLAND | diff_frames.sh | 359 | asserting | - | - | F12 |
 | DMENU | diff_frames.sh | 211 | asserting | - | - | F12 |
-| DOC | preview_scale.sh | 111 | asserting | - | - | - |
+| DOC | preview_scale.sh | 114 | asserting | - | - | - |
 | DOC-INTENT | doc_intent_rows.sh | 62 | asserting | - | - | F03 |
 | DOC-INTENT | doc_intent_rows.sh | 67 | manual | - | - | F03 |
 | DOC-INTENT | doc_intent_rows.sh | 70 | manual | - | - | F03 |
@@ -1035,7 +1035,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | IDENT-FIXTURE | md_ident_complete_rows.sh | 80 | manual | - | - | F15 |
 | IDENT-FIXTURE | md_ident_complete_rows.sh | 82 | asserting | - | - | F15 |
 | IDENT-PATH | md_ident_complete_rows.sh | 100 | asserting | - | - | F15 |
-| IDENTITY | preview_scale.sh | 183 | asserting | - | - | - |
+| IDENTITY | preview_scale.sh | 186 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 86 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 90 | asserting | - | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 91 | asserting | - | - | - |
@@ -1059,7 +1059,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | INDENT-SEL-NOSEL | indent_sel_rows.sh | 74 | asserting | - | - | F10 |
 | INDENT-SEL-SHIFTTAB | indent_sel_rows.sh | 68 | asserting | - | - | F10 |
 | INDENT-SEL-TAB | indent_sel_rows.sh | 64 | asserting | - | - | F10 |
-| INSTALL | preview_scale.sh | 179 | asserting | - | - | - |
+| INSTALL | preview_scale.sh | 182 | asserting | - | - | - |
 | JOBS-BG | term_jobs_rows.sh | 69 | asserting | - | - | F06 |
 | JOBS-BG-RESUME | term_jobs_rows.sh | 80 | asserting | - | - | F06 |
 | JOBS-CTRL-Z | term_jobs_rows.sh | 77 | control | - | - | F06 |
@@ -1292,8 +1292,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | NAV2 | qa_touch.sh | 1008 | asserting | - | NAV2NODES (proximity) | - |
 | NAV2 | qa_touch.sh | 1011 | manual | - | NAV2NODES (proximity) | - |
 | NAV3 | qa_touch.sh | 1021 | asserting | - | NAV2NODES (proximity) | - |
-| OPEN | preview_scale.sh | 207 | asserting | - | - | - |
-| OPEN | preview_scale.sh | 209 | asserting | - | - | - |
+| OPEN | preview_scale.sh | 210 | asserting | - | - | - |
+| OPEN | preview_scale.sh | 212 | asserting | - | - | - |
 | PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 638 | manual | - | - | R11 |
 | PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 656 | manual | - | - | R11 |
 | PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 659 | asserting | - | - | R11 |
@@ -1871,8 +1871,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | REMOTE-SSH | remote_open_probe.sh | 260 | asserting | - | - | F06 |
 | REMOTE-SSH | remote_open_probe.sh | 269 | asserting | - | - | F06 |
 | RESULT | preview_scale.sh | 70 | asserting | - | - | - |
-| RESULT | preview_scale.sh | 225 | asserting | - | - | - |
-| RESULT | preview_scale.sh | 230 | asserting | - | - | - |
+| RESULT | preview_scale.sh | 228 | asserting | - | - | - |
+| RESULT | preview_scale.sh | 233 | asserting | - | - | - |
 | REVERT-ARM | revert_rows.sh | 181 | asserting | - | - | F01 |
 | REVERT-DONE | revert_rows.sh | 162 | asserting | - | - | F01 |
 | REVERT-OPEN | revert_rows.sh | 133 | manual | - | ROW_EXPECT_DEAD (proximity) | F01 |

@@ -76,7 +76,10 @@ adb wait-for-device
 adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
 ms()  { python3 -c "print(int(round(($2-$1)*1000)))"; }
 tap_text() {
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  # THE READ IS THE LIBRARY'S, SO A NULL-ROOT DUMP IS RETRIED (main's code-only backlog, item 2). A bare
+  # `uiautomator dump` + `exec-out cat` leaves yesterday's file in place when the dump fails, and the row then reads a screen
+  # that is not on the device; dump() deletes the device file before every attempt and retries DUMP_ATTEMPTS times.
+  dump "$1" >/dev/null 2>&1 || return 1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
