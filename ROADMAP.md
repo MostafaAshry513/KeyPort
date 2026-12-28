@@ -37,6 +37,24 @@ A mark is re-earned only by a run on the current build that meets the rule above
 however long its mark has sat in that column. Read the bar as an upper bound until the gate has run the step's own rows on the
 build being certified.
 
+### F06c Terminal band in landscape (0.7 points)
+Acceptance:
+- In landscape the editor and the terminal share the column, and the status line survives the split
+- Ctrl+F5 reaches the debugger from the terminal whether the terminal is a band or the full column
+- The full-screen toggle gives the column back to the editor without losing the terminal's session
+
+### F17b Settings panel and IME restore (0.8 points)
+Acceptance:
+- The Settings panel opens from the palette and from the rail
+- Closing it returns input to whatever owned it before it opened: the tree, the editor or the terminal
+- The IME comes back to the editor and to the terminal after the panel closes
+
+### R20 The QA instrument proves itself (1.3 points)
+Acceptance:
+- A row that reads the screen proves the screen was drawn, not that a frame was captured
+- A row that names a device proves the device is the one it thinks it is
+- A row whose preconditions did not hold abstains and says so, rather than passing on the absence of evidence
+
 ## Regression suite
 
 Run before marking any step Verified. Items map to the steps above.
@@ -62,7 +80,7 @@ For each step three things are estimated (full table in `tools/effort.csv`, the 
 
 Effort = days x (1 + 0.2 x (risk - 1)) x (1 + 0.1 x (test - 1)). Weight = effort / total effort x 100, one decimal, summing to 100.
 Estimates are judgment, not measurements. If a step turns out harder or easier, edit `tools/effort.csv`, run `python3 tools/weights.py` and the table is rewritten.
-Total weighted effort: 313.1 units.
+Total weighted effort: 322.2 units.
 
 ### F06 and F06b, and why main's single column was not adopted
 The merge of 2026-12-19 offered two columns for the terminal step: this branch's F06 9.5 days + F06b 0.5, and main's
@@ -78,53 +96,56 @@ that file's figure before the split, with F06 as one 10-day step, and it is not 
 
 | ID | Days | Risk | Test | Effort | Weight | Why |
 |---|---|---|---|---|---|---|
-| F01 | 6 | 3 | 3 | 10.1 | 3.2 | Editor widget integration, SAF persistence, tab lifecycle, undo stacks; everything depends on it |
-| F02 | 4 | 2 | 2 | 5.3 | 1.7 | TextMate grammars + theme mapping; visual checking per language |
-| F03 | 4 | 2 | 2 | 5.3 | 1.7 | Tree UI, keyboard nav, fuzzy ranker, large folders |
-| F04 | 3 | 2 | 2 | 4.0 | 1.3 | Search UI over Sora searcher; regex and undo semantics |
-| F05 | 6 | 3 | 3 | 10.1 | 3.2 | Embedded Python runtime (Chaquopy) packaging, jedi, threading, startup cost |
-| F06 | 9.5 | 3 | 3 | 16.0 | 5.1 | Terminal emulator + SSH channel + Keystore key vault + host pinning + IME/key mapping; security-sensitive |
+| F01 | 6 | 3 | 3 | 10.1 | 3.1 | Editor widget integration, SAF persistence, tab lifecycle, undo stacks; everything depends on it |
+| F02 | 4 | 2 | 2 | 5.3 | 1.6 | TextMate grammars + theme mapping; visual checking per language |
+| F03 | 4 | 2 | 2 | 5.3 | 1.6 | Tree UI, keyboard nav, fuzzy ranker, large folders |
+| F04 | 3 | 2 | 2 | 4.0 | 1.2 | Search UI over Sora searcher; regex and undo semantics |
+| F05 | 6 | 3 | 3 | 10.1 | 3.1 | Embedded Python runtime (Chaquopy) packaging, jedi, threading, startup cost |
+| F06 | 9.5 | 3 | 3 | 16.0 | 5.0 | Terminal emulator + SSH channel + Keystore key vault + host pinning + IME/key mapping; security-sensitive |
 | F06b | 0.5 | 1 | 1 | 0.5 | 0.2 | The frame judgements on F06's terminal rows - today only GT8 (font and size readable). Split off so a required judgement cannot make the measurable part of F06 uncountable: a step carrying one manual clause is mixed, and a mixed step earns nothing under the rule that the bar counts only what a row asserted. |
-| F07 | 5 | 2 | 2 | 6.6 | 2.1 | SFTP browse/edit/save, conflict detection, error paths |
+| F06c | 1.5 | 2 | 3 | 2.2 | 0.7 | The landscape band: the editor and the terminal share the column, the status line survives, ctrl+f5 reaches the debugger from the terminal whether it is a band or the full column, and the full-screen toggle gives the column back. The composition was met on device on 22 December; this step is the rows that hold it there. |
+| F07 | 5 | 2 | 2 | 6.6 | 2.0 | SFTP browse/edit/save, conflict detection, error paths |
 | F08 | 2 | 1 | 1 | 2.0 | 0.6 | Palette list over existing commands |
-| F09 | 3 | 2 | 2 | 4.0 | 1.3 | Folder walk + remote grep, result navigation |
-| F10 | 3 | 2 | 2 | 4.0 | 1.3 | Many small edit commands; each must be one undo step |
-| F11 | 3 | 2 | 2 | 4.0 | 1.3 | Background linting, squiggles, problem list |
-| F12 | 3 | 1 | 2 | 3.3 | 1.1 | Wraps git over exec; output display only |
+| F09 | 3 | 2 | 2 | 4.0 | 1.2 | Folder walk + remote grep, result navigation |
+| F10 | 3 | 2 | 2 | 4.0 | 1.2 | Many small edit commands; each must be one undo step |
+| F11 | 3 | 2 | 2 | 4.0 | 1.2 | Background linting, squiggles, problem list |
+| F12 | 3 | 1 | 2 | 3.3 | 1.0 | Wraps git over exec; output display only |
 | F13 | 2 | 1 | 1 | 2.0 | 0.6 | Add grammar files + registration |
-| F14 | 10 | 3 | 3 | 16.8 | 5.4 | LSP client over stdio in embedded Python: init, sync, hover, rename, refs, restart |
-| F15 | 3 | 2 | 2 | 4.0 | 1.3 | Tab-stop session state machine bound to editor |
-| F16 | 3 | 1 | 1 | 3.0 | 1.0 | Markdown renderer view |
+| F14 | 10 | 3 | 3 | 16.8 | 5.2 | LSP client over stdio in embedded Python: init, sync, hover, rename, refs, restart |
+| F15 | 3 | 2 | 2 | 4.0 | 1.2 | Tab-stop session state machine bound to editor |
+| F16 | 3 | 1 | 1 | 3.0 | 0.9 | Markdown renderer view |
 | F17 | 2 | 1 | 1 | 2.0 | 0.6 | JSON settings store + live apply |
+| F17b | 2 | 2 | 2 | 2.6 | 0.8 | The Settings panel and the keyboard handover: opening it from the palette or the rail, closing it and getting input back to whatever owned it before - tree, editor or terminal - and the IME restore every row above depends on. |
 | F18 | 2 | 1 | 1 | 2.0 | 0.6 | Bracket matcher + regex outlines |
-| F19 | 3 | 2 | 3 | 4.3 | 1.4 | Charset/BOM/EOL detection and byte-exact round trips |
+| F19 | 3 | 2 | 3 | 4.3 | 1.3 | Charset/BOM/EOL detection and byte-exact round trips |
 | F20 | 2 | 2 | 2 | 2.6 | 0.8 | Lifecycle save/restore of dirty and untitled tabs |
 | F21 | 1 | 1 | 1 | 1.0 | 0.3 | ABI + log lines |
 | F22 | 4 | 2 | 1 | 4.8 | 1.5 | CI workflow, release flow, docs |
 | R01a | 2 | 2 | 2 | 2.6 | 0.8 | Size policy, light mode, 2 MB read-only preview for huge files, remote encoding/CRLF byte-exact |
-| R01b | 3 | 2 | 3 | 4.3 | 1.4 | Windowed read-only viewer over a sparse line index: scroll, go to line, find, tail; no whole-file load |
-| R02 | 6 | 3 | 3 | 10.1 | 3.2 | Popup UI over Sora, async LSP completion, interplay with snippets and jedi, key capture |
-| R03 | 3 | 1 | 2 | 3.3 | 1.1 | Tree create/rename/delete via SAF, recent lists |
-| R04 | 4 | 2 | 2 | 5.3 | 1.7 | Second tree backend (SFTP), shared UI, lazy loading |
-| R05 | 7 | 3 | 3 | 11.8 | 3.8 | Multiple emulator sessions, selection model, scrollback search, reconnect state machine |
-| R06 | 10 | 3 | 3 | 16.8 | 5.4 | Two editor instances, shared documents, focus model, layout and session restore |
-| R07 | 14 | 3 | 3 | 23.5 | 7.4 | Sora has no multi-cursor: needs input pipeline, selection model, undo; maybe fork |
-| R08 | 6 | 3 | 3 | 10.1 | 3.2 | Re-route every shortcut through one table; any slip regresses existing keys |
-| R09 | 3 | 2 | 2 | 4.0 | 1.3 | Preview list, multi-file edit with undo safety, local and remote |
-| R10 | 4 | 2 | 2 | 5.3 | 1.7 | Task definitions, terminal integration, error link parsing |
-| R11 | 8 | 2 | 3 | 11.5 | 3.7 | Index/staging over exec, diff gutter, blame, branches; many repo states to test |
-| R12 | 12 | 3 | 3 | 20.2 | 6.4 | Language servers on server tunneled over SSH, framing, install states, per-language quirks |
+| R01b | 3 | 2 | 3 | 4.3 | 1.3 | Windowed read-only viewer over a sparse line index: scroll, go to line, find, tail; no whole-file load |
+| R02 | 6 | 3 | 3 | 10.1 | 3.1 | Popup UI over Sora, async LSP completion, interplay with snippets and jedi, key capture |
+| R03 | 3 | 1 | 2 | 3.3 | 1.0 | Tree create/rename/delete via SAF, recent lists |
+| R04 | 4 | 2 | 2 | 5.3 | 1.6 | Second tree backend (SFTP), shared UI, lazy loading |
+| R05 | 7 | 3 | 3 | 11.8 | 3.6 | Multiple emulator sessions, selection model, scrollback search, reconnect state machine |
+| R06 | 10 | 3 | 3 | 16.8 | 5.2 | Two editor instances, shared documents, focus model, layout and session restore |
+| R07 | 14 | 3 | 3 | 23.5 | 8.0 | Sora has no multi-cursor: needs input pipeline, selection model, undo; maybe fork |
+| R08 | 6 | 3 | 3 | 10.1 | 3.1 | Re-route every shortcut through one table; any slip regresses existing keys |
+| R09 | 3 | 2 | 2 | 4.0 | 1.2 | Preview list, multi-file edit with undo safety, local and remote |
+| R10 | 4 | 2 | 2 | 5.3 | 1.6 | Task definitions, terminal integration, error link parsing |
+| R11 | 8 | 2 | 3 | 11.5 | 3.6 | Index/staging over exec, diff gutter, blame, branches; many repo states to test |
+| R12 | 12 | 3 | 3 | 20.2 | 6.3 | Language servers on server tunneled over SSH, framing, install states, per-language quirks |
 | R13 | 6 | 2 | 2 | 7.9 | 2.5 | Folding ranges in Sora, breadcrumb from outline |
-| R14 | 4 | 2 | 2 | 5.3 | 1.7 | pdb in terminal, breakpoint toggle, key wiring |
-| R15 | 6 | 3 | 3 | 10.1 | 3.2 | RTL/bidi in editor, IME composing, tablet and split-screen layouts |
-| R16 | 6 | 2 | 3 | 8.6 | 2.8 | Profiling, startup, memory, ANR fixes across all areas |
+| R14 | 4 | 2 | 2 | 5.3 | 1.6 | pdb in terminal, breakpoint toggle, key wiring |
+| R15 | 6 | 3 | 3 | 10.1 | 3.1 | RTL/bidi in editor, IME composing, tablet and split-screen layouts |
+| R16 | 6 | 2 | 3 | 8.6 | 2.7 | Profiling, startup, memory, ANR fixes across all areas |
 | R17 | 4 | 2 | 3 | 5.8 | 1.8 | Real-use walkthrough on his phone, bug fixing, sign-off |
 | R18 | 2 | 2 | 3 | 2.9 | 0.9 | Keyboard-first landscape workflow on one build: a palette command, switchRoot, a tree reload, a dirty guard, the notice and a persisted root - the picker and SAF already exist |
 | R19 | 1 | 1 | 3 | 1.2 | 0.4 | First authorization by finger and a physical keyboard: the SAF folder grant done by a finger on his phone, and every row of R18 repeated on a Bluetooth keyboard - the emulator can measure neither |
-| UX1 | 4.5 | 2 | 3 | 6.5 | 2.1 | App chrome: the open-link screen, the welcome tab and its untitled successor, the binary-file guard, the settings panel, and the menu bar with its eleven groups and overflow state |
+| R20 | 3 | 2 | 3 | 4.3 | 1.3 | The harness proving itself, not the app: the screen is drawn, the device is the one the row thinks it is, the preconditions held. A row that cannot tell two states apart is not a measurement, so the instrument's own rows carry weight. |
+| UX1 | 4.5 | 2 | 3 | 6.5 | 2.0 | App chrome: the open-link screen, the welcome tab and its untitled successor, the binary-file guard, the settings panel, and the menu bar with its eleven groups and overflow state |
 | UX2 | 2.5 | 2 | 3 | 3.6 | 1.1 | Status bar and menu bar: the on-screen Close, menu group scrolling, the keyboard-shift indicator, the fold arrow in the menu bar band, and chrome height with and without the keyboard |
 | F23 | 3 | 3 | 3 | 5.0 | 1.6 | All-files access: the prompt, the denial banner, the grant and its revoke, the manifest permission, and the portrait and landscape layouts around them |
-| F24 | 6 | 3 | 3 | 10.1 | 3.2 | Link, room and guest pairing: the code flow, mode selection, the protected transport with its attempt limit, USB mode, and project mode streaming a window to a guest with touch and key frames |
+| F24 | 6 | 3 | 3 | 10.1 | 3.1 | Link, room and guest pairing: the code flow, mode selection, the protected transport with its attempt limit, USB mode, and project mode streaming a window to a guest with touch and key frames |
 
 ## Weights
 
@@ -132,53 +153,56 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 
 | ID | Step | Weight | Built | Verified |
 |---|---|---|---|---|
-| F01 | Native editor, tabs, open/save via SAF | 3.2 | v0.1 | v0.28.4, QA 2026-11-29 run 46250973478 |
-| F02 | Syntax highlighting, 4 themes | 1.7 | v0.2 | - |
-| F03 | File tree, quick open (fuzzy) | 1.7 | v0.3 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| F04 | Find / replace / go to line | 1.3 | v0.4 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| F05 | Python completion (jedi) | 3.2 | v0.5 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| F06 | Terminal + SSH key login, pinned host key | 5.1 | v0.6 | - |
+| F01 | Native editor, tabs, open/save via SAF | 3.1 | v0.1 | v0.28.4, QA 2026-11-29 run 46250973478 |
+| F02 | Syntax highlighting, 4 themes | 1.6 | v0.2 | - |
+| F03 | File tree, quick open (fuzzy) | 1.6 | v0.3 | v0.28.1, QA 2026-11-29 run 46239739273 |
+| F04 | Find / replace / go to line | 1.2 | v0.4 | v0.28.1, QA 2026-11-29 run 46239739273 |
+| F05 | Python completion (jedi) | 3.1 | v0.5 | v0.28.1, QA 2026-11-29 run 46239739273 |
+| F06 | Terminal + SSH key login, pinned host key | 5.0 | v0.6 | - |
 | F06b | Terminal frame judgement (font and size readable) | 0.2 | v0.6 | - |
-| F07 | SFTP browse / edit / save remote files | 2.1 | v0.8 | - |
+| F06c | Terminal band in landscape | 0.7 | in tree, no release marked | - |
+| F07 | SFTP browse / edit / save remote files | 2.0 | v0.8 | - |
 | F08 | Command palette | 0.6 | v0.7 | - |
-| F09 | Find in files (local) and grep on server | 1.3 | v0.10 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| F10 | Line commands, Ctrl+D, wrap, zoom | 1.3 | v0.9 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| F11 | Diagnostics (pyflakes, JSON, brackets) + Problems list | 1.3 | v0.10 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| F12 | Git on the VPS: status, diff, commit, pull, push, log | 1.1 | v0.10 | - |
+| F09 | Find in files (local) and grep on server | 1.2 | v0.10 | v0.28.1, QA 2026-11-29 run 46239739273 |
+| F10 | Line commands, Ctrl+D, wrap, zoom | 1.2 | v0.9 | v0.28.1, QA 2026-11-29 run 46239739273 |
+| F11 | Diagnostics (pyflakes, JSON, brackets) + Problems list | 1.2 | v0.10 | v0.28.1, QA 2026-11-29 run 46239739273 |
+| F12 | Git on the VPS: status, diff, commit, pull, push, log | 1.0 | v0.10 | - |
 | F13 | Extra language grammars | 0.6 | v0.10 | - |
-| F14 | Python LSP: hover, definition, references, rename, outline, format | 5.4 | v0.14 | - |
-| F15 | Snippets with tab stops | 1.3 | v0.11 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| F16 | Markdown preview | 1.0 | v0.11 | v0.28.1, QA 2026-11-29 run 46239739273 |
+| F14 | Python LSP: hover, definition, references, rename, outline, format | 5.2 | v0.14 | - |
+| F15 | Snippets with tab stops | 1.2 | v0.11 | v0.28.1, QA 2026-11-29 run 46239739273 |
+| F16 | Markdown preview | 0.9 | v0.11 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | F17 | settings.json tab with live apply | 0.6 | v0.15 | - |
+| F17b | Settings panel and IME restore | 0.8 | in tree, no release marked | - |
 | F18 | Bracket jump, outline for all languages | 0.6 | v0.15 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| F19 | Encoding and CRLF safety | 1.4 | v0.16 | v0.28.1, QA 2026-11-29 run 46239739273 |
+| F19 | Encoding and CRLF safety | 1.3 | v0.16 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | F20 | Hot exit, session restore, autosave | 0.8 | v0.12 | - |
 | F21 | Emulator build (x86_64) and logcat hooks | 0.3 | v0.17 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | F22 | CI, release flow, license, docs | 1.5 | v0.11 | - |
 | R01a | Large file policy, light mode, capped preview, remote encoding | 0.8 | v0.18 | - |
-| R01b | Windowed viewer for files over 8 MB | 1.4 | v0.19 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| R02 | LSP completion popup and signature help | 3.2 | v0.20 | v0.28.1, QA 2026-11-29 run 46239739273; ACCEPT-ROTATE-POPUP-RETRIGGER verified in run 47233731881 (merged_flip_rows 14 PASS / 3 MANUAL / 0 FAIL; saved-file deltas 'A.' +1 and 'A.mro' +1 in both directions) |
-| R03 | Local tree file operations, recent files and folders | 1.1 | v0.21 | - |
-| R04 | Remote folder in sidebar tree with create / rename / delete | 1.7 | v0.22 | - |
-| R05 | Multiple terminals, selection, search, auto reconnect | 3.8 | v0.23 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| R06 | Split editor (side by side) | 5.4 | v0.24 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| R07 | Multi-cursor | 7.4 | v0.25 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| R08 | Keymap dispatcher and user keybindings.json | 3.2 | v0.26 | v0.28.3, QA 2026-11-29 run 46247751206 |
-| R09 | Replace in files, regex search | 1.3 | v0.27 | v0.28.1, QA 2026-11-29 run 46242639519 |
-| R10 | Tasks and run configs | 1.7 | v0.28 | - |
-| R11 | Git depth: stage/unstage, gutter marks, blame, branches | 3.7 | v0.29.1, gutter marks and git panel (kp-gutter c67b0ad, build 46917344532; GIT-WRAP-CLIP run 46954008721); stage/unstage, blame and branches not built | - |
-| R12 | LSP for TypeScript, Go, Kotlin over SSH | 6.4 | v0.28.5 | v0.28.5, QA 2026-12-04 r12_rows run 47231171922 (9/9 PASS, build 47231060456 @ cafe2b0; Kotlin leg unproven) |
+| R01b | Windowed viewer for files over 8 MB | 1.3 | v0.19 | v0.28.1, QA 2026-11-29 run 46239739273 |
+| R02 | LSP completion popup and signature help | 3.1 | v0.20 | v0.28.1, QA 2026-11-29 run 46239739273; ACCEPT-ROTATE-POPUP-RETRIGGER verified in run 47233731881 (merged_flip_rows 14 PASS / 3 MANUAL / 0 FAIL; saved-file deltas 'A.' +1 and 'A.mro' +1 in both directions) |
+| R03 | Local tree file operations, recent files and folders | 1.0 | v0.21 | - |
+| R04 | Remote folder in sidebar tree with create / rename / delete | 1.6 | v0.22 | - |
+| R05 | Multiple terminals, selection, search, auto reconnect | 3.6 | v0.23 | v0.28.1, QA 2026-11-29 run 46239739273 |
+| R06 | Split editor (side by side) | 5.2 | v0.24 | v0.28.1, QA 2026-11-29 run 46239739273 |
+| R07 | Multi-cursor | 8.0 | v0.25 | v0.28.1, QA 2026-11-29 run 46239739273 |
+| R08 | Keymap dispatcher and user keybindings.json | 3.1 | v0.26 | v0.28.3, QA 2026-11-29 run 46247751206 |
+| R09 | Replace in files, regex search | 1.2 | v0.27 | v0.28.1, QA 2026-11-29 run 46242639519 |
+| R10 | Tasks and run configs | 1.6 | v0.28 | - |
+| R11 | Git depth: stage/unstage, gutter marks, blame, branches | 3.6 | v0.29.1, gutter marks and git panel (kp-gutter c67b0ad, build 46917344532; GIT-WRAP-CLIP run 46954008721); stage/unstage, blame and branches not built | - |
+| R12 | LSP for TypeScript, Go, Kotlin over SSH | 6.3 | v0.28.5 | v0.28.5, QA 2026-12-04 r12_rows run 47231171922 (9/9 PASS, build 47231060456 @ cafe2b0; Kotlin leg unproven) |
 | R13 | Code folding and breadcrumbs | 2.5 | v0.29.1, folding (FoldState, FoldingLayout, fold_rows FOLD0-FOLD14, gate 47283176958 20 PASS); breadcrumb (Breadcrumb.kt) has no asserting row | - |
-| R14 | Debugging basics | 1.7 | v0.29.1, pdb key routing (DebugKeys) and breakpoint toggle (F9, KpEditor.drawBreakpoints); no device row | - |
-| R15 | Arabic text, RTL, IME, tablet and foldable layout | 3.2 | v0.29.1, arabic_ime_rows run 47294583416 (AR-SOFTKEY-HAND manual) and tablet_rows run 47284656267 | - |
-| R16 | Performance and stability pass | 2.8 | - | - |
+| R14 | Debugging basics | 1.6 | v0.29.1, pdb key routing (DebugKeys) and breakpoint toggle (F9, KpEditor.drawBreakpoints); no device row | - |
+| R15 | Arabic text, RTL, IME, tablet and foldable layout | 3.1 | v0.29.1, arabic_ime_rows run 47294583416 (AR-SOFTKEY-HAND manual) and tablet_rows run 47284656267 | - |
+| R16 | Performance and stability pass | 2.7 | - | - |
 | R17 | Final acceptance | 1.8 | - | - |
 | R18 | Keyboard-first landscape workflow on one build | 0.9 | feat/open-subfolder (unmerged) | - |
 | R19 | First authorization by finger, and a physical keyboard | 0.4 | - | - |
-| UX1 | App chrome: link, welcome, binary, settings, menu | 2.1 | in the tree, release not recorded | - |
+| R20 | The QA instrument proves itself | 1.3 | in tree, no release marked | - |
+| UX1 | App chrome: link, welcome, binary, settings, menu | 2.0 | in the tree, release not recorded | - |
 | UX2 | Status bar and menu bar | 1.1 | in the tree, release not recorded | - |
 | F23 | All-files access permission flow | 1.6 | - | - |
-| F24 | Link, room and guest pairing | 3.2 | in the tree, release not recorded | - |
+| F24 | Link, room and guest pairing | 3.1 | in the tree, release not recorded | - |
 
 **The 20 steps marked verified in the table above are 2026-11-29 and 2026-12-04 claims, not re-earned since the Dec 8
 retraction.** They cite runs on a tree that no longer exists, and a step counts only when a certifying run on the
@@ -195,29 +219,29 @@ Each step is small enough to test alone. The loop for every step: build, QA test
 
 ## Step specifications
 
-### F01 Native editor, tabs, open/save via SAF (3.2 points)
+### F01 Native editor, tabs, open/save via SAF (3.1 points)
 Acceptance:
 - Open a file with Ctrl+O, edit, Ctrl+S saves to the same file (re-open shows changes)
 - Ctrl+N new tab, Ctrl+W closes, dirty tab needs a second Ctrl+W to discard
 - Ctrl+Tab / Alt+1..9 switch tabs; closing the last tab leaves an empty tab
 
-### F02 Syntax highlighting, 4 themes (1.7 points)
+### F02 Syntax highlighting, 4 themes (1.6 points)
 Acceptance:
 - Python, Kotlin, Java, JS, JSON, XML, HTML, CSS, Markdown, Shell are coloured
 - Ctrl+Alt+T cycles 4 themes and the choice survives restart
 
-### F03 File tree, quick open (fuzzy) (1.7 points)
+### F03 File tree, quick open (fuzzy) (1.6 points)
 Acceptance:
 - Ctrl+Shift+O picks a folder; Ctrl+B shows and hides the tree; Ctrl+Shift+E puts the keyboard in the tree, then arrows move the selection and expand/collapse a folder, and Enter opens the selected file
 - Ctrl+P finds a file by fuzzy name in a 5000-file folder in under 1 s
 
-### F04 Find / replace / go to line (1.3 points)
+### F04 Find / replace / go to line (1.2 points)
 Acceptance:
 - Ctrl+F highlights matches, Enter/Shift+Enter move; Alt+C case, Alt+R regex
 - Ctrl+H replace one and Ctrl+Enter replace all; one Ctrl+Z undoes the replace-all
 - Ctrl+G jumps to a line number
 
-### F05 Python completion (jedi) (3.2 points)
+### F05 Python completion (jedi) (3.1 points)
 Acceptance:
 - Typing `os.pa` in a .py tab offers path completions within 2 s of the runtime being ready
 - No crash if the runtime is still starting
@@ -228,14 +252,14 @@ Acceptance:
 
 Why it is its own step: a step that carries one manual clause is a mixed declaration, and a mixed declaration is counted in neither subtotal - so one judgement row would hold all of F06's measurable clauses at zero. The judgement is a real acceptance criterion and keeps its own weight. It is not, and never becomes, part of the instrument total.
 
-### F06 Terminal + SSH key login, pinned host key (5.1 points)
+### F06 Terminal + SSH key login, pinned host key (5.0 points)
 Acceptance:
 - `key` prints and copies a public key; the private key never appears in logs or UI
 - `ssh user@host` with the key opens a shell; typing, Ctrl+C, arrows, vim/htop render
 - A changed host key refuses to connect until `forget`
 - Ctrl+J hides/shows the panel without dropping the session; rotation keeps it
 
-### F07 SFTP browse / edit / save remote files (2.1 points)
+### F07 SFTP browse / edit / save remote files (2.0 points)
 Acceptance:
 - Ctrl+Shift+R lists a server folder; Enter opens a file in a tab
 - Ctrl+S uploads; if the server copy changed since open, a warning needs a second Ctrl+S
@@ -246,24 +270,24 @@ Acceptance:
 - Ctrl+Shift+P fuzzy-matches commands and shows their shortcuts; Enter runs; Esc closes
 - Every command listed actually runs (smoke-run each once)
 
-### F09 Find in files (local) and grep on server (1.3 points)
+### F09 Find in files (local) and grep on server (1.2 points)
 Acceptance:
 - Ctrl+Shift+F searches the open folder, Enter on a hit opens at the right line
 - Alt+G greps the server folder; hits open the remote file at the line
 
-### F10 Line commands, Ctrl+D, wrap, zoom (1.3 points)
+### F10 Line commands, Ctrl+D, wrap, zoom (1.2 points)
 Acceptance:
 - Ctrl+/ comment toggle, Alt+Up/Down move, Shift+Alt+Up/Down duplicate, Ctrl+Shift+K delete, Ctrl+]/[ indent
 - Ctrl+D select next occurrence, Ctrl+L select line, Alt+Z wrap, Ctrl+=/- zoom (kept after restart)
 - Each edit is one undo step
 
-### F11 Diagnostics (pyflakes, JSON, brackets) + Problems list (1.3 points)
+### F11 Diagnostics (pyflakes, JSON, brackets) + Problems list (1.2 points)
 Acceptance:
 - A syntax error in .py shows a red squiggle within 2 s and in the status bar count
 - Ctrl+Shift+M lists problems; Enter jumps to the line
 - Fixing the error clears the squiggle
 
-### F12 Git on the VPS: status, diff, commit, pull, push, log (1.1 points)
+### F12 Git on the VPS: status, diff, commit, pull, push, log (1.0 points)
 Acceptance:
 - Ctrl+Shift+G shows branch and changed files for the browsed server folder; Enter shows the diff
 - Commit, pull, push, log commands show their output in a tab
@@ -272,18 +296,18 @@ Acceptance:
 Acceptance:
 - C, C++, Go, Rust, TypeScript, YAML, TOML, SQL, Dockerfile files are coloured (visual check per language)
 
-### F14 Python LSP: hover, definition, references, rename, outline, format (5.4 points)
+### F14 Python LSP: hover, definition, references, rename, outline, format (5.2 points)
 Acceptance:
 - Alt+H hover shows docs; F12 jumps to a definition in the same file; Shift+F12 lists references
 - F2 renames a local symbol; Alt+O lists symbols; Alt+Shift+F formats (black)
 - First request after app start works (server warm-up) and a dead server restarts
 
-### F15 Snippets with tab stops (1.3 points)
+### F15 Snippets with tab stops (1.2 points)
 Acceptance:
 - `def`+Tab expands; Tab/Shift+Tab move between stops; Esc ends the session
 - Switching tab or closing cancels the session
 
-### F16 Markdown preview (1.0 points)
+### F16 Markdown preview (0.9 points)
 Acceptance:
 - Ctrl+Shift+V renders headings, lists, code blocks, tables, links; Esc returns
 
@@ -298,7 +322,7 @@ Acceptance:
 - Ctrl+Shift+\ jumps to the matching bracket and ignores brackets in strings and comments
 - Alt+O works in Kotlin, Java, JS, TS, Go, Rust, C, shell, SQL, Markdown, YAML, TOML, Dockerfile
 
-### F19 Encoding and CRLF safety (1.4 points)
+### F19 Encoding and CRLF safety (1.3 points)
 Acceptance:
 - A CRLF file keeps CRLF after edit and save (byte compare)
 - A UTF-8 BOM, UTF-16 and windows-1252 file round-trips; a binary file is refused
@@ -324,14 +348,14 @@ Acceptance:
 - Files over 8 MB never load whole into the editor
 - Remote files keep CRLF and encoding on save (byte compare)
 
-### R01b Windowed viewer for files over 8 MB (1.4 points)
+### R01b Windowed viewer for files over 8 MB (1.3 points)
 Acceptance:
 - A 100 MB log opens in the read-only viewer within 10 s of copy time, with no ANR and no memory growth beyond the sparse index
 - Up/Down, PgUp/PgDn, Home/End scroll; Ctrl+G jumps to a line; "/" finds case-insensitively and "n" goes to the next match; Esc closes
 - Line numbers are correct on a file with CRLF and with a last line without a newline; lines over 400 chars are cut with an ellipsis
 - Works for local files (SAF) and server files (downloaded to cache); opening a second big file replaces the cache copy
 
-### R02 LSP completion popup and signature help (3.2 points)
+### R02 LSP completion popup and signature help (3.1 points)
 Note: the editor already shows a jedi-backed completion popup (F05) with Up/Down/Enter handled by the editor widget. R02 completes it.
 Acceptance:
 - Ctrl+Space opens the completion popup on demand in any language (word completion) and in Python (jedi); Up/Down/Enter accept, Esc closes
@@ -339,14 +363,14 @@ Acceptance:
 - Popup and signature bar never block typing, never fire in strings or comments incorrectly enough to crash, and coexist with snippets (Tab) and the hover bar
 - No key is swallowed when the popup is closed
 
-### R03 Local tree file operations, recent files and folders (1.1 points)
+### R03 Local tree file operations, recent files and folders (1.0 points)
 Acceptance:
 - In the tree (Ctrl+Shift+E to focus): n new file, Shift+N new folder, F2 rename, Delete delete (type y to confirm), c copy relative path, r refresh; all by keyboard, tree refreshes keeping expanded folders
 - Renaming a file that is open updates its tab; deleting an open file keeps the tab text and says so
 - Ctrl+E lists the last 20 files, "Go: Recent Folders" in the palette lists the last 20 folders; picking one opens it
 - Unsaved-tab hot copy is written to a temp file and renamed (no window where the copy is missing)
 
-### R04 Remote folder in sidebar tree with create / rename / delete (1.7 points)
+### R04 Remote folder in sidebar tree with create / rename / delete (1.6 points)
 Acceptance:
 - Alt+E (or palette) shows the server folder (last browsed with Ctrl+Shift+R, else the home folder) in the sidebar; Alt+E again returns to the local tree
 - Up/Down, Right expand, Left collapse or go to parent, Enter opens a file in a tab or toggles a folder
@@ -354,7 +378,7 @@ Acceptance:
 - Failed operations show a message and leave the tree usable; Alt+P quick open still works
 - Renaming or deleting a local file also fixes the recent-files list
 
-### R05 Multiple terminals, selection, search, auto reconnect (3.8 points)
+### R05 Multiple terminals, selection, search, auto reconnect (3.6 points)
 Acceptance:
 - Ctrl+Shift+` opens a second (third, ...) terminal; Ctrl+PgUp/PgDn switch; Ctrl+Shift+W closes; each keeps its own SSH session and scrollback; a header shows "n/total" and the connected target
 - Ctrl+Shift+Space enters copy mode: arrows/hjkl move, Space or v starts a selection, Enter or y copies to the clipboard, Esc exits; the selection is highlighted
@@ -362,7 +386,7 @@ Acceptance:
 - After an SSH connection drops, the terminal says so and Enter reconnects to the same target; typing 'ssh' still works
 - Normal typing, Ctrl+C, Shift+PgUp/PgDn scroll, Ctrl+Shift+V paste still work in every terminal
 
-### R06 Split editor (side by side) (5.4 points)
+### R06 Split editor (side by side) (5.2 points)
 Acceptance:
 - Ctrl+\ splits the editor: the current file shows in a second pane (side by side on wide screens, stacked on narrow ones); Ctrl+\ again closes the second pane
 - Ctrl+1 and Ctrl+2 move focus between panes; the focused pane has a blue border; tab switching, opening files, Ctrl+S and every edit command act on the focused pane
@@ -370,32 +394,32 @@ Acceptance:
 - Closing the tab shown in the other pane closes the split; no crash on rotate or on toggling the split repeatedly
 - Not in this step: restoring the split after the app is killed (the open tabs are restored, the split is not)
 
-### R07 Multi-cursor (7.4 points)
+### R07 Multi-cursor (8.0 points)
 Acceptance:
 - Ctrl+Alt+Down/Up adds a cursor on the next/previous line; Ctrl+D adds the next occurrence as a real cursor
 - Typing, deleting, paste, undo act on all cursors; Esc returns to one
 
-### R08 Keymap dispatcher and user keybindings.json (3.2 points)
+### R08 Keymap dispatcher and user keybindings.json (3.1 points)
 Acceptance:
 - All shortcuts route through one keymap table with ids; keybindings.json overrides and removes bindings
 - A conflict list is shown; a cheat-sheet command lists every binding; existing shortcuts behave exactly as before (full regression)
 
-### R09 Replace in files, regex search (1.3 points)
+### R09 Replace in files, regex search (1.2 points)
 Acceptance:
 - Find in files accepts regex and case options; replace across files with a preview list and one-step confirm
 - Works for local and server folders; skips binary and huge files
 
-### R10 Tasks and run configs (1.7 points)
+### R10 Tasks and run configs (1.6 points)
 Acceptance:
 - A tasks file (or palette) runs a command in the terminal in the project folder; `Run current file` for .py/.js/.sh
 - Output errors of the form file:line link back to the file
 
-### R11 Git depth: stage/unstage, gutter marks, blame, branches (3.7 points)
+### R11 Git depth: stage/unstage, gutter marks, blame, branches (3.6 points)
 Acceptance:
 - Stage and unstage files, commit staged; switch and create branches
 - Gutter marks for added/changed/deleted lines in the open server file; blame for the current line
 
-### R12 LSP for TypeScript, Go, Kotlin over SSH (6.4 points)
+### R12 LSP for TypeScript, Go, Kotlin over SSH (6.3 points)
 Acceptance:
 - A language server running on the VPS is reached over an SSH channel; hover, definition, diagnostics work for at least TypeScript and Go
 - Missing server shows a clear message with the install command
@@ -404,16 +428,16 @@ Acceptance:
 Acceptance:
 - Fold/unfold blocks by keyboard (Ctrl+Shift+[ and ]); breadcrumbs show the current symbol path
 
-### R14 Debugging basics (1.7 points)
+### R14 Debugging basics (1.6 points)
 Acceptance:
 - Run a Python file under pdb in the terminal with breakpoint toggle (F9) and step keys wired to the terminal
 
-### R15 Arabic text, RTL, IME, tablet and foldable layout (3.2 points)
+### R15 Arabic text, RTL, IME, tablet and foldable layout (3.1 points)
 Acceptance:
 - Arabic text in comments and strings renders and edits correctly; soft keyboard and hardware keyboard both type
 - Layout is usable on a tablet width and in split-screen
 
-### R16 Performance and stability pass (2.8 points)
+### R16 Performance and stability pass (2.7 points)
 Acceptance:
 - Cold start under 3 s on a mid phone; a 5000-file folder does not freeze; 30 minutes of mixed use with no crash or ANR; memory stays stable
 
@@ -488,7 +512,7 @@ Acceptance criteria, to be measured on his phone:
   terminal notice, the running command, the new terminal's root
 - the R18 rows and these agree: a leg that passes in the emulator and fails on the phone is a defect in this step, not in R18
 
-### UX1 App chrome: link, welcome, binary, settings, menu (2.1 points)
+### UX1 App chrome: link, welcome, binary, settings, menu (2.0 points)
 
 A step of its own because these five surfaces were built, shipped and never written down as a step, so nothing in this
 plan owned them and no row that measured them could name an owner. The row is in QA_MATRIX.md as `UX1 chrome`.
@@ -547,7 +571,7 @@ Acceptance:
 - landscape shows the explorer and the terminal side by side rather than as a drawer, with both bounds read
   (GAP-FS-LAND-PANES)
 
-### F24 Link, room and guest pairing (3.2 points)
+### F24 Link, room and guest pairing (3.1 points)
 
 Its own step because twelve rows measure this surface and no step owned them: the
 pairing code and the mode a joining device gets, the protected transport and its
