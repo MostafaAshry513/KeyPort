@@ -14,6 +14,8 @@ class RemoteTree(private val fs: RemoteFs, val root: String) {
     val rows = mutableStateListOf<RTRow>()
     var selected by mutableStateOf(0)
     var status by mutableStateOf("Loading...")
+    /** When [rows] last came from the server (0 = never); the header shows it, so an old listing looks old. */
+    var lastListed by mutableStateOf(0L)
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
     private fun join(dir: String, name: String) = if (dir.endsWith("/")) dir + name else "$dir/$name"
@@ -25,7 +27,7 @@ class RemoteTree(private val fs: RemoteFs, val root: String) {
         Thread {
             try {
                 val top = listRows(root, 0)
-                main.post { rows.clear(); rows.addAll(top); selected = 0; status = root }
+                main.post { rows.clear(); rows.addAll(top); selected = 0; status = root; lastListed = System.currentTimeMillis() }
             } catch (e: Throwable) { main.post { status = "Failed: ${e.message}" } }
         }.start()
     }
@@ -85,7 +87,7 @@ class RemoteTree(private val fs: RemoteFs, val root: String) {
                 main.post {
                     rows.clear(); rows.addAll(out)
                     selected = out.indexOfFirst { it.path == sel }.let { if (it >= 0) it else selected.coerceIn(0, maxOf(0, out.size - 1)) }
-                    status = root
+                    status = root; lastListed = System.currentTimeMillis()
                 }
             } catch (e: Throwable) { main.post { status = "Failed: ${e.message}" } }
         }.start()

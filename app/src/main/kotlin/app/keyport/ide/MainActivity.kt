@@ -847,7 +847,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // Fetch before pull: it is the read that tells you whether a pull is what you want, and it touches neither the
         // working tree nor the branch.
         Cmd("Git: Fetch", keys = "") { gitRun("Fetch") { gitNow().fetch(gitDir()) } },
-        Cmd("Git: Pull", keys = "") { gitRun("Pull") { gitExec("git -C ${shq(gitDir())} pull 2>&1") } },
+        Cmd("Git: Pull", keys = "") { gitRun("Pull", refresh = true) { gitExec("git -C ${shq(gitDir())} pull 2>&1") } },
         Cmd("Git: Push", keys = "") { gitRun("Push") { gitExec("git -C ${shq(gitDir())} push 2>&1") } },
         Cmd("Git: Log", keys = "") { gitRun("Log") { gitNow().log(gitDir(), 30).joinToString("\n") { "${it.hash.take(8)} ${it.date} ${it.author}: ${it.subject}" } } },
         Cmd("Git: Diff Current File", keys = "") { docs.getOrNull(active)?.remote?.let { r -> gitRun("Diff") { gitNow().diffFile(gitDir(), r) } } },
@@ -868,7 +868,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // --soft only, and the document says which of the two happened.
         Cmd("Git: Undo Last Commit (keep changes)", keys = "") { undoLastCommitRun() },
         Cmd("Git: Stash Changes", keys = "") { gitRun("Stash") { gitNow().stashPush(gitDir()) } },
-        Cmd("Git: Stash Pop", keys = "") { gitRun("Stash pop") { gitNow().stashPop(gitDir()) } },
+        Cmd("Git: Stash Pop", keys = "") { gitRun("Stash pop", refresh = true) { gitNow().stashPop(gitDir()) } },
         // Pop takes the stash with it. Apply is the same work with the entry kept, which is what a user wants when they
         // are trying a stash on a branch, or keeping it until they are sure - and drop is how a stash they no longer
         // want stops sitting in the list forever.
@@ -2768,7 +2768,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val sw = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.28f).coerceIn(160f, 360f)
         Column(Modifier.width(sw.dp).fillMaxSize().background(Pal.panel)) {
             Text(
-                text = "SFTP " + rt.status + if (focus == Focus.TREE) "  \u25C0" else "",
+                text = "SFTP " + rt.status + if (focus == Focus.TREE) "  \u25C0" else "" +
+                    TreeRefresh.ageLabel(rt.lastListed, System.currentTimeMillis()),
                 color = Color(0xFF8FD18F), fontSize = 12.sp, maxLines = 1,
                 modifier = Modifier.fillMaxWidth().background(Pal.line).padding(8.dp),
             )
@@ -3055,7 +3056,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val sw = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.28f).coerceIn(160f, 360f)
         Column(Modifier.width(sw.dp).fillMaxSize().background(Pal.panel)) {
             Text(
-                text = (ws?.name ?: "No folder") + if (focus == Focus.TREE) "  \u25C0" else "",
+                text = (ws?.name ?: "No folder") + if (focus == Focus.TREE) "  \u25C0" else "" +
+                    (ws?.let { TreeRefresh.ageLabel(it.lastListed, System.currentTimeMillis()) } ?: ""),
                 color = Pal.hi, fontSize = 12.sp, maxLines = 1,
                 modifier = Modifier.fillMaxWidth().background(Pal.line).padding(8.dp),
             )
@@ -4245,8 +4247,23 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (!sidebar && (focus == Focus.TREE || focus == Focus.PANEL)) goFocus(Focus.EDITOR)
     }
 
+    /**
+     * Re-read the folder the tree is showing, whichever tree that is.
+     *
+     * THE TREE IS A SNAPSHOT and nothing tells it a file arrived: a push to the server, another app writing into the
+     * folder, a git checkout that just created files. Asking again costs one listing (one round trip per expanded folder
+     * on a remote, one provider query on a device), so it runs where that cost is paid once - entering the tree, and
+     * after a command whose whole point was to change files - and never on a timer or on a keystroke, because a tree that
+     * is busy fights the selection and spends the connection to answer a question nobody asked.
+     */
+    private fun refreshTree() {
+        val rt = remoteTree
+        if (showRemoteTree && rt != null) rt.refresh() else workspace?.refresh()
+    }
+
     private fun focusTree() {
         sidebar = true; sidePanel = SidePanel.EXPLORER   // the tree lives in the Explorer panel: another open panel would hide it while keys still reach it
+        refreshTree()   // asking for the tree is asking what is in the folder now
         if (workspace == null && !(showRemoteTree && remoteTree != null)) launchFolderPicker(null)
         else { clearWelcomeForTree(); goFocus(Focus.TREE) }
     }
@@ -7415,7 +7432,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         active = docs.size - 1
     }
 
-    private fun gitRun(title: String, f: () -> String) {
+    private fun gitRun(title: String, refresh: Boolean = false, f: () -> String) {
         toast("$title...")
         Thread {
             try {
@@ -7423,6 +7440,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 // when there is no local folder and the server's cwd still has to be established.
                 if (gitDir().isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
                 val out = f().ifBlank { "(no output)" }
+                // A command that changes which files exist re-lists the tree, on success only: a refused pull changed
+                // nothing, and re-listing after it would move the tree under a user whose command failed.
+                if (refresh) refreshTree()
                 runOnUiThread { showText("git $title.txt", out) }
             } catch (e: Throwable) {
                 // A failure opens the same kind of document a success does. A toast is two seconds long, cannot be
@@ -7584,6 +7604,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 }
                 if (perfLog) android.util.Log.i("KeyPort", "git.undo-commit result=$result pushed=$pushed ahead=${ahead ?: -1} now=${after?.hash?.take(8) ?: "none"}")
                 val note = if (pushed) "\n\nThe commit this undid was already on the server. The branch is now one commit behind its upstream, and pushing it needs --force-with-lease." else ""
+                if (result == "undone") refreshTree()   // the commit's files came back into the working tree
                 val title = "git Undo last commit ($result${if (pushed) ": was pushed" else ""}).txt"
                 runOnUiThread { showText(title, out.ifBlank { "(no output)" } + note) }
             } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
@@ -7649,8 +7670,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 val localNames = bs.filter { !it.remote }.map { it.name }.toSet()
                 val rows = bs.filter { !(it.remote && it.name.substringAfter('/') in localNames) }.map { b ->
                     PRow((if (b.current) "* " else "  ") + b.name) {
-                        if (b.remote) gitRun("checkout ${b.name}") { gitNow().checkoutTrack(gitDir(), b.name) }
-                        else gitRun("checkout ${b.name}") { gitNow().checkout(gitDir(), b.name) }
+                        if (b.remote) gitRun("checkout ${b.name}", refresh = true) { gitNow().checkoutTrack(gitDir(), b.name) }
+                        else gitRun("checkout ${b.name}", refresh = true) { gitNow().checkout(gitDir(), b.name) }
                     }
                 }
                 runOnUiThread { if (rows.isEmpty()) say("git.nobranches", "No branches (not a git repo?)") else showList(rows, "Switch branch (Enter checks out)") }
@@ -7669,6 +7690,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     val rel = path.removePrefix(root).trimStart('/')
                     val inHead = gitExec("git -C ${shq(root)} cat-file -e ${shq("HEAD:" + rel)} 2>/dev/null; echo $?").trim().endsWith("0")
                     val out = gitNow().discard(root, path, !inHead)
+                    refreshTree()   // a discard or a removal changes which files exist
                     runOnUiThread { toast(if (out.isBlank()) (if (inHead) "Discarded. Close and reopen the tab to reload." else "New file removed (it was not in HEAD).") else out.take(120)) }
                 } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
             }.start()

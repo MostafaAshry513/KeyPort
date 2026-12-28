@@ -35,6 +35,11 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St
     /** Flat list of every file, for quick open. Filled by a background scan. */
     @Volatile var files: List<Entry> = emptyList()
     var scanning by mutableStateOf(true)
+    /**
+     * When [rows] last came from the provider (0 = never). The tree is a snapshot, so the header shows this: a listing
+     * older than the folder has to look older than the folder, not look current.
+     */
+    var lastListed by mutableStateOf(0L)
     /** Why the quick-open list may be incomplete: the 20000 file cap, or folders the provider refused to list. Empty when complete. */
     var scanNote by mutableStateOf("")
     @Volatile private var scanGen = 0
@@ -83,7 +88,7 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St
         val gen = ++scanGen   // a newer scan makes older ones stop publishing
         Thread {
             val top = list(rootDocId, "")
-            main.post { if (gen == scanGen) top.forEach { rows.add(TreeRow(it, 0)) } }
+            main.post { if (gen == scanGen) { top.forEach { rows.add(TreeRow(it, 0)) }; lastListed = System.currentTimeMillis() } }
             scan(gen)
         }.start()
     }
@@ -188,6 +193,7 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St
             main.post {
                 rows.clear(); rows.addAll(out)
                 selected = out.indexOfFirst { it.entry.docId == sel }.let { if (it >= 0) it else selected.coerceIn(0, maxOf(0, out.size - 1)) }
+                lastListed = System.currentTimeMillis()
             }
             scan(gen)
         }.start()
