@@ -633,6 +633,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // nothing checked that they resolve. This reads the document the way a tap does and names the dead ones by line.
         Cmd("Markdown: Check Links", "") { checkMarkdownLinks() },
         Cmd("Markdown: Insert Link...", "") { insertMarkdownLink() },
+        Cmd("Markdown: Link Selection to Clipboard URL", "") { linkSelectionToClipboard() },
         Cmd("Markdown: Insert Image...", "") { insertMarkdownImage() },
         Cmd("Markdown: Continue Task List", "") { continueTaskList() },
         Cmd("Markdown: Make Task Item", "") { makeMarkdownTask() },
@@ -980,7 +981,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "terminal.paste" to { pasteIntoTerminal() },
         "terminal.find" to { findInTerminal() }, "terminal.findPrev" to { findInTerminalPrev() },
         "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") }, "terminal.eof" to { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") }, "terminal.tab" to { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") }, "terminal.esc" to { if (term?.sendEsc() != true) say("terminal.esc", "No terminal to send Escape to") }, "terminal.up" to { terminalCursor('U') }, "terminal.down" to { terminalCursor('D') }, "terminal.left" to { terminalCursor('L') }, "terminal.right" to { terminalCursor('R') }, "terminal.home" to { terminalEdge(false) }, "terminal.end" to { terminalEdge(true) }, "terminal.clear" to { if (term?.sendClear() != true) say("terminal.clear", "No terminal to clear") }, "terminal.killWord" to { if (term?.sendKillWord() != true) say("terminal.killWord", "No terminal to delete a word in") }, "terminal.killLine" to { if (term?.sendKillLine() != true) say("terminal.killLine", "No terminal to clear the input line in") }, "terminal.killToEnd" to { if (term?.sendKillToEnd() != true) say("terminal.killToEnd", "No terminal to delete to the end of the line in") }, "terminal.yank" to { if (term?.sendYank() != true) say("terminal.yank", "No terminal to yank into") }, "terminal.historySearch" to { if (term?.sendHistorySearch() != true) say("terminal.historySearch", "No terminal to search history in") },
-        "markdown.preview" to { showPreview() }, "markdown.copyPlain" to { copyMarkdownPlain() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold", "bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic", "italic") }, "markdown.inlineCode" to { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") }, "markdown.strikethrough" to { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") }, "markdown.heading" to { toggleMarkdownHeading() }, "markdown.list" to { toggleMarkdownList() }, "markdown.quote" to { toggleMarkdownQuote() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.insertTable" to { insertMarkdownTable() }, "markdown.tableFromSelection" to { markdownTableFromSelection() },
+        "markdown.preview" to { showPreview() }, "markdown.copyPlain" to { copyMarkdownPlain() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold", "bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic", "italic") }, "markdown.inlineCode" to { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") }, "markdown.strikethrough" to { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") }, "markdown.heading" to { toggleMarkdownHeading() }, "markdown.list" to { toggleMarkdownList() }, "markdown.quote" to { toggleMarkdownQuote() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.linkFromClipboard" to { linkSelectionToClipboard() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.insertTable" to { insertMarkdownTable() }, "markdown.tableFromSelection" to { markdownTableFromSelection() },
     ) }
 
     private fun reloadKeymap() {
@@ -7681,6 +7682,35 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * caret goes just after it, the document is marked dirty, and the status line says what was inserted. A URL the
      * prompt left blank is refused rather than writing an empty destination.
      */
+    /**
+     * Markdown: Link Selection to Clipboard URL - the phone's route to a link: copy the URL in the browser, select the
+     * words that should carry it, run this. The label is the selection (refused when there is none, since a link with no
+     * text is a URL pasted twice), the URL is the clipboard folded to one line, and [MdInline.link] shapes the answer -
+     * the same builder Insert Link uses, so escaping and the `<...>` form for a URL with spaces stay in one place. One
+     * batch edit and one undo; the caret goes after the link and the doc is marked dirty.
+     */
+    private fun linkSelectionToClipboard() {
+        val doc = docs.getOrNull(active) ?: run { say("markdown.linkFromClipboard", "No file is open"); return }
+        val ed = editor ?: run { say("markdown.linkFromClipboard", "No editor to insert into"); return }
+        val c = ed.cursor
+        if (!c.isSelected) { say("markdown.linkFromClipboard", "Select the link text first"); return }
+        val url = clipboardText().replace('\r', ' ').replace('\n', ' ').trim()
+        if (url.isEmpty()) { say("markdown.linkFromClipboard", "The clipboard is empty"); return }
+        val label = ed.text.subSequence(c.left, c.right).toString()
+        val link = MdInline.link(label, url) ?: run { say("markdown.linkFromClipboard", "No URL on the clipboard"); return }
+        val t = ed.text
+        t.beginBatchEdit()
+        try {
+            t.replace(c.left, c.right, link)
+        } finally {
+            t.endBatchEdit()
+        }
+        val p = t.indexer.getCharPosition(c.left + link.length)
+        ed.setSelectionRegion(p.line, p.column, p.line, p.column)
+        doc.dirty = true
+        say("markdown.linkFromClipboard", "Linked to " + url.take(40))
+    }
+
     private fun insertMarkdownLink() {
         val doc = docs.getOrNull(active) ?: run { say("markdown.insertLink", "No file is open"); return }
         val ed = editor ?: run { say("markdown.insertLink", "No editor to insert into"); return }
