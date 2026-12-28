@@ -1097,36 +1097,36 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | KPINSET-IME | stack_restore_rows.sh | 307 | asserting | - | - | F17b |
 | KPINSET-IME-VIS | stack_restore_rows.sh | 312 | manual | - | - | F17b |
 | KPINSET-IME-VIS | stack_restore_rows.sh | 314 | manual | - | - | F17b |
-| L1 | landscape_rows.sh | 354 | manual | - | - | R15 |
-| L1 | landscape_rows.sh | 356 | manual | - | - | R15 |
-| L1 | landscape_rows.sh | 358 | asserting | - | - | R15 |
-| L2 | landscape_rows.sh | 366 | manual | - | - | R15 |
-| L2 | landscape_rows.sh | 368 | asserting | - | - | R15 |
-| L3 | landscape_rows.sh | 374 | asserting | - | - | R15 |
-| L3-BAND | landscape_rows.sh | 389 | manual | - | - | R15 |
-| L3-BAND | landscape_rows.sh | 391 | asserting | - | - | R15 |
-| L3-BAND | landscape_rows.sh | 394 | manual | - | - | R15 |
-| L3b | landscape_rows.sh | 405 | manual | - | - | - |
-| L3b | landscape_rows.sh | 407 | manual | - | - | - |
-| L3b | landscape_rows.sh | 409 | asserting | - | - | - |
-| L4 | landscape_rows.sh | 414 | manual | - | - | R15 |
-| L5 | landscape_rows.sh | 421 | manual | - | - | R13 |
-| L5 | landscape_rows.sh | 423 | asserting | - | - | R13 |
-| L6 | landscape_rows.sh | 248 | manual | - | LAND_H (proximity) | R15 |
-| L6 | landscape_rows.sh | 253 | manual | - | LAND_H (proximity) | R15 |
-| L6 | landscape_rows.sh | 258 | manual | - | LAND_H (proximity) | R15 |
-| L6 | landscape_rows.sh | 276 | asserting | - | - | R15 |
-| L6C | landscape_rows.sh | 533 | manual | - | - | R15 |
-| L6C | landscape_rows.sh | 535 | manual | - | - | R15 |
-| L7 | landscape_rows.sh | 429 | asserting | - | - | R15 |
-| L8 | landscape_rows.sh | 484 | manual | - | WINLEFT (proximity) | R15 |
-| L8 | landscape_rows.sh | 486 | manual | - | TR_EDGE | R15 |
-| L8 | landscape_rows.sh | 488 | manual | - | TR_EDGE (proximity) | R15 |
-| L8 | landscape_rows.sh | 492 | asserting | - | LANDLOG | R15 |
-| L8CTL | landscape_rows.sh | 549 | control | - | - | - |
-| L9 | landscape_rows.sh | 507 | manual | - | LANDLOG (proximity) | R15 |
-| L9 | landscape_rows.sh | 509 | manual | - | LANDLOG (proximity) | R15 |
-| L9 | landscape_rows.sh | 511 | asserting | - | LANDLOG (proximity) | R15 |
+| L1 | landscape_rows.sh | 357 | manual | - | - | R15 |
+| L1 | landscape_rows.sh | 359 | manual | - | - | R15 |
+| L1 | landscape_rows.sh | 361 | asserting | - | - | R15 |
+| L2 | landscape_rows.sh | 369 | manual | - | - | R15 |
+| L2 | landscape_rows.sh | 371 | asserting | - | - | R15 |
+| L3 | landscape_rows.sh | 377 | asserting | - | - | R15 |
+| L3-BAND | landscape_rows.sh | 392 | manual | - | - | R15 |
+| L3-BAND | landscape_rows.sh | 394 | asserting | - | - | R15 |
+| L3-BAND | landscape_rows.sh | 397 | manual | - | - | R15 |
+| L3b | landscape_rows.sh | 408 | manual | - | - | - |
+| L3b | landscape_rows.sh | 410 | manual | - | - | - |
+| L3b | landscape_rows.sh | 412 | asserting | - | - | - |
+| L4 | landscape_rows.sh | 417 | manual | - | - | R15 |
+| L5 | landscape_rows.sh | 424 | manual | - | - | R13 |
+| L5 | landscape_rows.sh | 426 | asserting | - | - | R13 |
+| L6 | landscape_rows.sh | 251 | manual | - | LAND_H (proximity) | R15 |
+| L6 | landscape_rows.sh | 256 | manual | - | LAND_H (proximity) | R15 |
+| L6 | landscape_rows.sh | 261 | manual | - | LAND_H (proximity) | R15 |
+| L6 | landscape_rows.sh | 279 | asserting | - | - | R15 |
+| L6C | landscape_rows.sh | 536 | manual | - | - | R15 |
+| L6C | landscape_rows.sh | 538 | manual | - | - | R15 |
+| L7 | landscape_rows.sh | 432 | asserting | - | - | R15 |
+| L8 | landscape_rows.sh | 487 | manual | - | WINLEFT (proximity) | R15 |
+| L8 | landscape_rows.sh | 489 | manual | - | TR_EDGE | R15 |
+| L8 | landscape_rows.sh | 491 | manual | - | TR_EDGE (proximity) | R15 |
+| L8 | landscape_rows.sh | 495 | asserting | - | LANDLOG | R15 |
+| L8CTL | landscape_rows.sh | 552 | control | - | - | - |
+| L9 | landscape_rows.sh | 510 | manual | - | LANDLOG (proximity) | R15 |
+| L9 | landscape_rows.sh | 512 | manual | - | LANDLOG (proximity) | R15 |
+| L9 | landscape_rows.sh | 514 | asserting | - | LANDLOG (proximity) | R15 |
 | LINK0 | qa_touch.sh | 1055 | asserting | - | - | F24 |
 | LINK0b | qa_touch.sh | 1059 | asserting | - | - | F24 |
 | LINK0c | qa_touch.sh | 1063 | asserting | - | - | F24 |

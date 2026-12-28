@@ -114,9 +114,9 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - HF2: qa_touch.sh:896
 - HF3: qa_touch.sh:898
 - IM-OVERLAY: ime_overlay_rows.sh:86, ime_overlay_rows.sh:90, ime_overlay_rows.sh:91, ime_overlay_rows.sh:118, ime_overlay_rows.sh:125, ime_overlay_rows.sh:128, ime_overlay_rows.sh:135
-- L3: landscape_rows.sh:374
-- L4: landscape_rows.sh:414
-- L6: landscape_rows.sh:248, landscape_rows.sh:253, landscape_rows.sh:258, landscape_rows.sh:276
+- L3: landscape_rows.sh:377
+- L4: landscape_rows.sh:417
+- L6: landscape_rows.sh:251, landscape_rows.sh:256, landscape_rows.sh:261, landscape_rows.sh:279
 - MD-COPY-HTML: md_link_rows.sh:175, md_link_rows.sh:178
 - MD-EXPORT-HTML: md_link_rows.sh:230, md_link_rows.sh:233
 - MD-EXPORT-HTML-ASK: md_link_rows.sh:245, md_link_rows.sh:249
