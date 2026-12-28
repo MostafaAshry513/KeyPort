@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 720 carry a guard, 300 derived, 420 proximity (58%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2224 rows below, 1888 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 336 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2212 rows below, 1876 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 336 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -222,9 +222,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ASP-TAB-GUARD | stack_restore_rows.sh | 343 | asserting | - | - | F17b |
 | ASP-WARMUP | stack_restore_rows.sh | 241 | manual | - | - | F17b |
 | ASP-WARMUP | stack_restore_rows.sh | 243 | asserting | - | - | F17b |
-| AUTOSAVE-AFTER-DELAY | qa_features.sh | 250 | asserting | - | DLY (proximity) | F17b |
-| AUTOSAVE-AFTER-DELAY | qa_features.sh | 253 | manual | - | DLY (proximity) | F17b |
-| AUTOSAVE-REMOTE-ARMED | qa_features.sh | 258 | asserting | - | DLY (proximity) | F17b |
+| AUTOSAVE-AFTER-DELAY | qa_features.sh | 254 | asserting | - | DLY (proximity) | F17b |
+| AUTOSAVE-AFTER-DELAY | qa_features.sh | 257 | manual | - | DLY (proximity) | F17b |
+| AUTOSAVE-REMOTE-ARMED | qa_features.sh | 262 | asserting | - | DLY (proximity) | F17b |
 | BAR-CLIP-COPY | bar_clipboard_rows.sh | 76 | manual | - | - | - |
 | BAR-CLIP-COPY | bar_clipboard_rows.sh | 268 | asserting | - | CC2 | - |
 | BAR-CLIP-PASTE | bar_clipboard_rows.sh | 77 | manual | - | - | - |
@@ -299,12 +299,6 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | COPY-FENCE | symbol_rows.sh | 362 | manual | - | - | F03 |
 | COPY-FENCE-CTL | symbol_rows.sh | 380 | control | - | - | F03 |
 | COPY-FENCE-CTL | symbol_rows.sh | 382 | manual | - | - | F03 |
-| COPY-FILE-FOLDER | landing_rows.sh | 269 | asserting | - | - | F01 |
-| COPY-FILE-FOLDER | landing_rows.sh | 271 | manual | - | - | F01 |
-| COPY-FILE-STEM | landing_rows.sh | 286 | asserting | - | - | F01 |
-| COPY-FILE-STEM | landing_rows.sh | 288 | manual | - | - | F01 |
-| COPY-FILE-STEM-CTL | landing_rows.sh | 307 | control | - | - | F01 |
-| COPY-FILE-STEM-CTL | landing_rows.sh | 309 | manual | - | - | F01 |
 | COPYCTL | r05_copy_rows.sh | 127 | control | - | COPY_OFF (proximity) | - |
 | COPYCTL | r05_copy_rows.sh | 130 | manual | - | COPY_OFF (proximity) | - |
 | CT-ALL | close_tabs_rows.sh | 144 | asserting | - | - | F01 |
@@ -438,9 +432,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | EF15 | qa_features.sh | 207 | manual | - | - | F08 |
 | EF16 | qa_features.sh | 217 | asserting | - | - | - |
 | EF17 | qa_features.sh | 219 | asserting | - | - | F17 |
-| EF18 | qa_features.sh | 221 | asserting | - | - | F17 |
-| EF19 | qa_features.sh | 224 | asserting | - | - | F01 |
-| EF20 | qa_features.sh | 226 | asserting | - | - | F01 |
+| EF18 | qa_features.sh | 225 | asserting | - | - | F17 |
+| EF19 | qa_features.sh | 228 | asserting | - | - | F01 |
+| EF20 | qa_features.sh | 230 | asserting | - | - | F01 |
 | EF24 | qa_features.sh | 107 | asserting | - | - | - |
 | EF24-CTL | qa_features.sh | 117 | control | - | - | F20 |
 | EF24-hot | qa_features.sh | 119 | asserting | - | - | - |
@@ -1065,10 +1059,6 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | JOBS-BG | term_jobs_rows.sh | 69 | asserting | - | - | F06 |
 | JOBS-BG-RESUME | term_jobs_rows.sh | 80 | asserting | - | - | F06 |
 | JOBS-CTRL-Z | term_jobs_rows.sh | 77 | control | - | - | F06 |
-| JSON-UNWRAP | landing_rows.sh | 354 | asserting | - | - | F01 |
-| JSON-UNWRAP | landing_rows.sh | 356 | manual | - | - | F01 |
-| JSON-UNWRAP-CTL | landing_rows.sh | 378 | control | - | - | F01 |
-| JSON-UNWRAP-CTL | landing_rows.sh | 380 | manual | - | - | F01 |
 | KB | diff_frames.sh | 493 | asserting | - | - | - |
 | KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 211 | manual | - | - | R08 |
 | KEYMAP-DEFAULTS-EDITOR | keymap_defaults_rows.sh | 228 | manual | - | - | R08 |
@@ -1914,8 +1904,6 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SB1 | qa_touch.sh | 1219 | manual | - | - | F03 |
 | SB2 | qa_touch.sh | 1226 | asserting | - | SB1H | F03 |
 | SB2 | qa_touch.sh | 1228 | manual | - | SB1H (proximity) | F03 |
-| SELECT-WHOLE-LINES | landing_rows.sh | 329 | asserting | - | - | F01 |
-| SELECT-WHOLE-LINES | landing_rows.sh | 331 | manual | - | - | F01 |
 | SESSION-SAME | term_cwd_identity.sh | 247 | asserting | - | - | F06 |
 | SET1 | qa_touch.sh | 1028 | asserting | - | NAV2NODES (proximity) | UX1 |
 | SET2 | qa_touch.sh | 1033 | asserting | - | - | UX1 |

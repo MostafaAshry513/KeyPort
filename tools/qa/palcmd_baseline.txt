@@ -9,7 +9,3 @@
 # and preview controls. A feature can be reachable without a palette command - MdCodeCopy's copy button is - and a command
 # in the table can be reachable without its name being typed, which is why cmd_coverage's reader states its own limit.
 symbol_rows.sh	Edit: Copy the Selection as a Code Block	route exists: the markdown preview's own copy button (MdCodeCopy.kt); row not rewritten onto that tap
-landing_rows.sh	Edit: Unwrap a JSON Array into Lines	no route: not a command, not a keymap id, no preview or context control
-landing_rows.sh	Edit: Select Whole Lines	no route: not a command, not a keymap id, no preview or context control
-landing_rows.sh	File: Copy This File's Folder	no route: not a command, not a keymap id, no preview or context control
-landing_rows.sh	File: Copy This File's Name Without Extension	no route: not a command, not a keymap id, no preview or context control
