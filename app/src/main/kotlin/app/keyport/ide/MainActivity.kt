@@ -876,6 +876,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Copy Word at Caret", "") { copyWordAtCaret() },
         Cmd("Edit: Copy the Selection with Line Numbers", "") { copyNumberedSelection() },
         Cmd("Edit: Copy the Selection as a Code Block", "") { copySelectionAsCodeBlock() },
+        Cmd("Go: Copy the Outline", "") { copyOutline() },
         Cmd("Edit: Insert Current File Name", "") { insertFileInfo(false) },
         Cmd("Edit: Insert Current File Path", "") { insertFileInfo(true) },
         Cmd("Edit: Insert Date", "") { insertStamp(false) },
@@ -953,7 +954,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "file.copyFolderName" to { copyFolderName() },
         "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
         "edit.cut" to { cutLineOrSelection() }, "edit.copy" to { copyLineOrSelection() },
-        "edit.copyLine" to { copyLineOrSelection() }, "edit.copyWord" to { copyWordAtCaret() }, "edit.copyNumbered" to { copyNumberedSelection() }, "edit.copyFence" to { copySelectionAsCodeBlock() }, "edit.selectWord" to { editOp { if (!EditOps.selectWordAt(it)) say("edit.selectWord", "No word at the caret") } }, "edit.selectMatchingBracket" to { editOp { if (!EditOps.selectToMatchingBracket(it)) say("edit.selectMatchingBracket", "No matching bracket at the caret") } }, "edit.cutLine" to { cutLineOrSelection() },
+        "edit.copyLine" to { copyLineOrSelection() }, "edit.copyWord" to { copyWordAtCaret() }, "edit.copyNumbered" to { copyNumberedSelection() }, "edit.copyFence" to { copySelectionAsCodeBlock() }, "go.copyOutline" to { copyOutline() }, "edit.selectWord" to { editOp { if (!EditOps.selectWordAt(it)) say("edit.selectWord", "No word at the caret") } }, "edit.selectMatchingBracket" to { editOp { if (!EditOps.selectToMatchingBracket(it)) say("edit.selectMatchingBracket", "No matching bracket at the caret") } }, "edit.cutLine" to { cutLineOrSelection() },
         "edit.pasteHistory" to { pasteHistory() },
         "find.replacePreview" to { replaceAllPreview() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
         "edit.selectAll" to { editor?.selectAll() }, "edit.insertFileName" to { insertFileInfo(false) }, "edit.insertFilePath" to { insertFileInfo(true) }, "edit.insertDate" to { insertStamp(false) }, "edit.insertDateTime" to { insertStamp(true) },
@@ -6642,6 +6643,22 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         showList(syms.map { s -> PRow("  ".repeat(s.level) + s.kind + " " + s.name + "  :" + (s.line + 1)) {
             editor?.let { it.jumpToLine(s.line.coerceIn(0, it.text.lineCount - 1)) }
         } }, "${syms.size} symbols")
+    }
+
+    /**
+     * Go: Copy the Outline - the file's symbols as text, one `kind name  :line` per line indented by nesting, through
+     * the same [SymbolOutline.extract] the outline list uses, so the two cannot disagree about what a symbol is. A
+     * commit message, a code review note or a message to a colleague wants that list, and on a phone the only route was
+     * reading it off the list row by row. Large-file mode has no outline to copy, and a file with no symbols is refused.
+     */
+    private fun copyOutline() {
+        val doc = docs.getOrNull(active) ?: run { say("go.copyOutline", "No file is open"); return }
+        if (doc.light || doc.readOnly) { say("go.copyOutline", "Outline is off in large-file mode"); return }
+        val syms = SymbolOutline.extract(doc.content.toString(), doc.name)
+        if (syms.isEmpty()) { say("go.copyOutline", "No symbols found"); return }
+        val text = syms.joinToString("\n") { s -> "  ".repeat(s.level) + s.kind + " " + s.name + "  :" + (s.line + 1) }
+        setClipboard(text)
+        say("go.copyOutline", "Copied " + syms.size + " symbol(s)")
     }
 
     private fun showList(rows: List<PRow>, info: String) {
