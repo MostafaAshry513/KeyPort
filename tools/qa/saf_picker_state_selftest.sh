@@ -23,11 +23,16 @@ state() { bash -c "$stub; picker_state \"\$1\"" _ "$1"; }
 why()   { bash -c "$stub; picker_state \"\$1\" >/dev/null; printf '%s' \"\$PICKER_STATE_WHY\"" _ "$1"; }
 
 # THE REFUSAL, AS THE IMAGE DRAWS IT: the picker's own window, no listing, and the OS's two lines where the contents go.
+# PAYLOAD kind=synthetic assumption="the SAF refusal is the documentsui window carrying no listing and the OS's own two sentences in place of the contents - Can&apos;t use this folder and To protect your privacy, choose another folder - with Download as the folder the user picked"
 printf '%s' '<hierarchy><node package="com.google.android.documentsui" text="Download"/><node package="com.google.android.documentsui" text="Can&apos;t use this folder"/><node package="com.google.android.documentsui" text="To protect your privacy, choose another folder"/></hierarchy>' > "$tmp/refused.xml"
+# PAYLOAD kind=synthetic assumption="the same refusal on a build whose resources draw a curly apostrophe in the OS sentence, so the matcher has to see Can’t use this folder as the same refusal and not as a different screen"
 printf '%s' '<hierarchy><node package="com.google.android.documentsui" text="Download"/><node package="com.google.android.documentsui" text="Can’t use this folder"/></hierarchy>' > "$tmp/refused-curly.xml"
+# PAYLOAD kind=synthetic assumption="the picker's root is a listing whose header is Files on plus the device model and whose rows are the storage locations DCIM, Documents and Download, so a header naming a device is not itself a folder"
 printf '%s' '<hierarchy><node package="com.google.android.documentsui" text="Files on sdk_gphone64_x86_64"/><node package="com.google.android.documentsui" text="DCIM"/><node package="com.google.android.documentsui" text="Documents"/><node package="com.google.android.documentsui" text="Download"/></hierarchy>' > "$tmp/root.xml"
+# PAYLOAD kind=synthetic assumption="a picker window that has drawn its chrome but no contents yet is a single node, Recent, which is neither a listing nor an absent folder"
 printf '%s' '<hierarchy><node package="com.google.android.documentsui" text="Recent"/></hierarchy>' > "$tmp/one-node.xml"
 : > "$tmp/empty.xml"
+# PAYLOAD kind=synthetic assumption="another app's window - com.android.launcher3 carrying Welcome and Search - is what the dump looks like when the picker is not in front at all, so the package name is what tells them apart"
 printf '%s' '<hierarchy><node package="com.android.launcher3" text="Welcome"/><node package="com.android.launcher3" text="Search"/></hierarchy>' > "$tmp/other.xml"
 
 check 'the refusal screen is REFUSED, not an absent folder'   "[ \"\$(state '$tmp/refused.xml')\" = REFUSED ]"
