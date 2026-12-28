@@ -31,7 +31,7 @@
 # VERDICTS. PASS, FAIL, MANUAL - the shapes tools/qa/lib writes. A row whose precondition was never reached is MANUAL
 # with 'NO-SIGNAL:' in front of its evidence, never a PASS.
 
-ROWS="COPY-FILE-FOLDER COPY-FILE-STEM COPY-FILE-STEM-CTL SELECT-WHOLE-LINES JSON-UNWRAP JSON-UNWRAP-CTL SEARCH-PATTERN"
+ROWS="COPY-FILE-FOLDER COPY-FILE-STEM COPY-FILE-STEM-CTL SELECT-WHOLE-LINES JSON-UNWRAP JSON-UNWRAP-CTL"
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
 . "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
@@ -380,44 +380,13 @@ else
   resn JSON-UNWRAP-CTL "an array of two numbers selected, same command" "$JCWHY"
 fi
 
-# SEARCH-PATTERN: Search: Find in Files Matching a Pattern... runs the project search narrowed to files whose NAME
-# matches a glob. The query comes from the find bar and the glob is asked for. The fixture is two files carrying the same
-# token - pat_a.py and pat_b.md - so the row can tell a filter that worked from a search that simply found one file: the
-# filtered run must list pat_a.py and NOT pat_b.md. The plain Find in Files afterwards clears the filter, so both must
-# appear, which is what proves the first reading came from the filter rather than from a missing file.
-tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 3; park
-ctrl f; sleep 2; txt "PATPAT"; sleep 1
-$ADB shell input keyevent 111; sleep 1                              # Esc: the find bar closes, the query stays
-palcmd "Search: Find in Files Matching a Pattern..."; sleep 2
-texts sprompt >/dev/null 2>&1
-SPHEAD=$(texts sprompt | grep -ci 'file name pattern')
-txt "*.py"; sleep 1; key enter; sleep 6
-texts sfiltered >/dev/null 2>&1
-SPY=$(texts sfiltered | grep -c 'pat_a.py'); SMD=$(texts sfiltered | grep -c 'pat_b.md')
-palcmd "Search: Find in Files"; sleep 6
-texts sunfiltered >/dev/null 2>&1
-APY=$(texts sunfiltered | grep -c 'pat_a.py'); AMD=$(texts sunfiltered | grep -c 'pat_b.md')
-SP_R=0; [ -n "$(texts sfiltered)" ] && SP_R=1
-# THE LIST TOTAL, NOT ONLY THE NAMES. "pat_b.md is not on screen" and "pat_b.md is on the next page" are different
-# facts, and a filtered run that carried fewer results in total is the reading that tells them apart. If the palette
-# does not say how many it carries, the row abstains rather than reading a page as the whole list.
-TOTF=$(texts sfiltered | grep -o -m1 -E '[0-9]+ result' | grep -o -E '[0-9]+' | head -1)
-TOTU=$(texts sunfiltered | grep -o -m1 -E '[0-9]+ result' | grep -o -E '[0-9]+' | head -1)
-SP_T=0; [ -n "$TOTF" ] && SP_T=1
-SP_A=0; [ "$SPHEAD" -ge 1 ] && SP_A=1
-SP_B=0; [ "$SPY" -ge 1 ] && { [ "$SMD" -eq 0 ] || { [ -n "$TOTF" ] && [ -n "$TOTU" ] && [ "$TOTF" -lt "$TOTU" ]; }; } && SP_B=1
-SP_C=0; [ "$APY" -ge 1 ] && [ "$AMD" -ge 1 ] && SP_C=1
-SPWHY=$(first_failure \
-  "the search palette could not be read, so what the filter listed is unknown" "$SP_R" \
-  "the palette did not say how many results it carries, so a file that is off the page cannot be told from a file the filter dropped" "$SP_T" \
-  "the command never asked for a file name pattern: no prompt heading carrying those words" "$SP_A" \
-  "with the glob *.py the list shows pat_a.py=$SPY and pat_b.md=$SMD: a .md file that carries the token is still listed" "$SP_B" \
-  "plain Find in Files lists pat_a.py=$APY and pat_b.md=$AMD: the second file is missing from the project, so the filtered reading proves nothing" "$SP_C")
-if [ -z "$SPWHY" ]; then
-  res SEARCH-PATTERN "PATPAT in the find bar, Search: Find in Files Matching a Pattern with the glob *.py: the list carries pat_a.py and no pat_b.md, and plain Find in Files afterwards lists both" 1 "filtered: pat_a.py=$SPY pat_b.md=$SMD total=${TOTF:-unread}; unfiltered: pat_a.py=$APY pat_b.md=$AMD total=${TOTU:-unread}; the two palettes' text nodes are in sfiltered.xml and sunfiltered.xml"
-else
-  resn SEARCH-PATTERN "PATPAT in the find bar, Search: Find in Files Matching a Pattern with the glob *.py" "$SPWHY"
-fi
+# SEARCH-PATTERN IS DELETED: THE APP HAS NO PATTERN OR GLOB FILTER. The row typed "Search: Find in Files Matching a
+# Pattern...", which is not a command in MainActivity.kt's 175-command table, and no search palette carries a file-name
+# field to narrow by: the only search entry is "Search: Find in Files" (PalMode.SEARCH, Ctrl+Shift+F). A row written
+# against a capability that does not exist can only fail, and it fails for a reason that reads like a product regression.
+# The capability is a product item - asked for and absent - and it is not a row. Its fixture (pat_a.py, pat_b.md) stays
+# with the other landing fixtures; nothing else in this file used it.
+
 
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null

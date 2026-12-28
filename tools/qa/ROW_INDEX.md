@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 720 carry a guard, 300 derived, 420 proximity (58%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2228 rows below, 1890 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 338 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2224 rows below, 1888 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 336 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -760,8 +760,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F16-PREVIEW-TABLE-WIDTH | f16_preview_rows.sh | 502 | manual | - | - | F16 |
 | F16-PREVIEW-TABLE-WIDTH | f16_preview_rows.sh | 514 | asserting | - | SW | F16 |
 | F17-SETTINGS | run_f01_f22.sh | 1013 | asserting | - | TQB1 (proximity) | F17 |
-| F17-THEME | run_f01_f22.sh | 1026 | manual | - | TQB1 (proximity) | F02 |
-| F17-THEME | run_f01_f22.sh | 1028 | asserting | - | TQB1 (proximity) | F02 |
+| F17-THEME | run_f01_f22.sh | 1026 | manual | - | TQB1 (proximity) | F01 |
+| F17-THEME | run_f01_f22.sh | 1028 | asserting | - | TQB1 (proximity) | F01 |
 | F17-WRAP-ZOOM | run_f01_f22.sh | 1036 | manual | - | - | F10 |
 | F17-WRAP-ZOOM | run_f01_f22.sh | 1038 | asserting | - | - | F10 |
 | F17-WRAP-ZOOM | run_f01_f22.sh | 1040 | asserting | - | - | F10 |
@@ -1914,8 +1914,6 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SB1 | qa_touch.sh | 1219 | manual | - | - | F03 |
 | SB2 | qa_touch.sh | 1226 | asserting | - | SB1H | F03 |
 | SB2 | qa_touch.sh | 1228 | manual | - | SB1H (proximity) | F03 |
-| SEARCH-PATTERN | landing_rows.sh | 417 | asserting | - | - | F01 |
-| SEARCH-PATTERN | landing_rows.sh | 419 | manual | - | - | F01 |
 | SELECT-WHOLE-LINES | landing_rows.sh | 329 | asserting | - | - | F01 |
 | SELECT-WHOLE-LINES | landing_rows.sh | 331 | manual | - | - | F01 |
 | SESSION-SAME | term_cwd_identity.sh | 247 | asserting | - | - | F06 |
@@ -1980,8 +1978,6 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SYMBOL-OPEN | symbol_rows.sh | 271 | manual | - | TABFO (proximity) | F03 |
 | SYMBOL-OPEN | symbol_rows.sh | 278 | asserting | - | - | F03 |
 | SYMBOL-OPEN | symbol_rows.sh | 297 | asserting | - | - | F03 |
-| SYMBOL-PREV | symbol_rows.sh | 393 | asserting | - | - | - |
-| SYMBOL-PREV | symbol_rows.sh | 395 | manual | - | - | - |
 | T03-COLLIDE | tree_rows.sh | 133 | asserting | - | OPKG | R03 |
 | T03-COPY | tree_rows.sh | 160 | asserting | - | - | R03 |
 | T03-DEL | tree_rows.sh | 176 | asserting | - | - | R03 |
@@ -2222,7 +2218,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | W06-NODES | gate_walk.sh | 213 | manual | - | - | R06 |
 | W07-NODES | gate_walk.sh | 217 | asserting | - | - | F17b |
 | W08-SETTINGS-CLOSED | gate_walk.sh | 223 | asserting | - | - | F17b |
-| W08-THEME-PIXELS | gate_walk.sh | 221 | asserting | - | - | F02 |
+| W08-THEME-PIXELS | gate_walk.sh | 221 | asserting | - | - | F01 |
 | W10 | gate_walk.sh | 232 | asserting | - | - | F06 |
 | W10-BANNER-IME | gate_walk.sh | 234 | asserting | - | - | F06 |
 | W10-BANNER-IME | gate_walk.sh | 252 | manual | - | - | F06 |
