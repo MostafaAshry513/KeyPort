@@ -58,4 +58,33 @@ class FindInSelectionTest {
         assertTrue("Enter alone steps from the end of the last match", helper.contains("val from = if (q.isBlank()) maxOf(ed.cursor.right, start) else start"))
         assertTrue("selects the hit and reports the count", helper.contains("ed.setSelectionRegion(a.line, a.column, b.line, b.column)") && helper.contains("in selection"))
     }
+
+    @Test fun previousWalksBackwardInsideTheRangeAndWrapsToTheLastMatch() {
+        val text = "xx foo yy foo zz"
+        val last = FindInSelection.prev(text, 3, 13, "foo", false, false, 13)!!
+        assertEquals(10, last.start)
+        assertEquals(13, last.end)
+        assertEquals(1, last.index)
+        assertEquals(2, last.count)
+        val first = FindInSelection.prev(text, 3, 13, "foo", false, false, 10)!!
+        assertEquals(3, first.start)
+        assertEquals(0, first.index)
+        val wrapped = FindInSelection.prev(text, 3, 13, "foo", false, false, 3)!!
+        assertEquals(10, wrapped.start)
+        assertEquals(1, wrapped.index)
+        assertNull(FindInSelection.prev(text, 3, 13, "nope", false, false, 13))
+        assertNull(FindInSelection.prev(text, 2, 2, "foo", false, false, 2))
+    }
+
+    @Test fun thePreviousSelectionRowAndHandlerAreWired() {
+        val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        assertTrue(act.contains("Cmd(\"Search: Find Previous in Selection...\", \"\") { findInSelectionPrev() }"))
+        assertTrue(act.contains("\"find.inSelectionPrev\" to { findInSelectionPrev() }"))
+        val helper = Regex("private fun findInSelectionPrev\\(\\) \\{([\\s\\S]{0,2400}?)\\n    }").find(act)?.groupValues?.get(1) ?: ""
+        assertTrue(helper.contains("if (findSelEdits != edits) { say(\"find.inSelectionPrev\", \"The buffer changed; select the range and enter the query again\"); return@promptInput }"))
+        assertTrue(helper.contains("val from = if (q.isBlank()) minOf(ed.cursor.left, ed.cursor.right) else end"))
+        assertTrue(helper.contains("FindInSelection.prev(t.toString(), start, end, p.pattern, p.regex, !caseSens, from)"))
+        assertTrue(helper.contains("say(\"find.inSelectionPrev\", \"\${hit.index + 1}/\${hit.count}\" + (if (hit.truncated) \"+\" else \"\") + \" in selection\")"))
+    }
+
 }

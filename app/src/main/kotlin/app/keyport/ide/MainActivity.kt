@@ -777,6 +777,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Search: Replace with Clipboard", "") { replaceWithClipboard() },
         Cmd("Search: Find in Files from Clipboard", "") { searchInFilesFromClipboard() },
         Cmd("Search: Find in Selection...", "") { findInSelection() },
+        Cmd("Search: Find Previous in Selection...", "") { findInSelectionPrev() },
         Cmd("Find: Toggle Case Sensitivity", "") { toggleFindCase() },
         Cmd("Find: Toggle Regex", "") { toggleFindRegex() },
         Cmd("Find: Toggle Whole Word", "") { toggleFindWholeWord() },
@@ -890,7 +891,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "tab.close" to { closeActive() }, "tab.next" to { switchBy(1) }, "tab.prev" to { switchBy(-1) },
         "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
         "palette.recent" to { showRecentFiles() }, "palette.problems" to { openPalette(PalMode.PROBLEMS) },
-        "find.open" to { openFind(false) }, "find.replace" to { openFind(true) }, "find.fromClipboard" to { findFromClipboard() }, "find.replaceFromClipboard" to { replaceWithClipboard() }, "search.fromClipboard" to { searchInFilesFromClipboard() }, "find.inSelection" to { findInSelection() }, "find.caseSensitive" to { toggleFindCase() }, "find.regex" to { toggleFindRegex() }, "find.wholeWord" to { toggleFindWholeWord() }, "find.editReplacement" to { editFindReplacement() },
+        "find.open" to { openFind(false) }, "find.replace" to { openFind(true) }, "find.fromClipboard" to { findFromClipboard() }, "find.replaceFromClipboard" to { replaceWithClipboard() }, "search.fromClipboard" to { searchInFilesFromClipboard() }, "find.inSelection" to { findInSelection() }, "find.inSelectionPrev" to { findInSelectionPrev() }, "find.caseSensitive" to { toggleFindCase() }, "find.regex" to { toggleFindRegex() }, "find.wholeWord" to { toggleFindWholeWord() }, "find.editReplacement" to { editFindReplacement() },
         "search.project" to { openPalette(PalMode.SEARCH) }, "run.start" to { runCurrentFile() }, "python.runTestsInFile" to { runTestsInFile() }, "python.runTestClass" to { runTestClassAtCaret() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "problems.next" to { problemStep(true) }, "problems.prev" to { problemStep(false) }, "symbols.project" to { openPalette(PalMode.SYMBOLS) }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO }, "goto.lineFromClipboard" to { gotoLineFromClipboard() }, "goto.lineFromSelection" to { gotoLineFromSelection() }, "goto.fileStart" to { editOp { (it as? KpEditor)?.gotoFileStart() } }, "goto.fileEnd" to { editOp { (it as? KpEditor)?.gotoFileEnd() } }, "go.nextBlankLine" to { gotoBlankLine(true) }, "go.prevBlankLine" to { gotoBlankLine(false) },
         "file.reopenUtf8" to { reopenAs("UTF-8") }, "file.reopenUtf16le" to { reopenAs("UTF-16LE") }, "file.reopenUtf16be" to { reopenAs("UTF-16BE") }, "file.reopenUtf32le" to { reopenAs("UTF-32LE") }, "file.reopenUtf32be" to { reopenAs("UTF-32BE") }, "file.reopenWin1252" to { reopenAs("windows-1252") }, "file.reopenLatin1" to { reopenAs("ISO-8859-1") },
         "file.copyPath" to { copyDocPath(false) }, "file.copyRelativePath" to { copyDocPath(true) },
@@ -4694,6 +4695,45 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             ed.setSelectionRegion(a.line, a.column, b.line, b.column)
             ed.ensureSelectionVisible()
             say("find.inSelection", "${hit.index + 1}/${hit.count}" + (if (hit.truncated) "+" else "") + " in selection")
+        }
+    }
+
+    /**
+     * Search: Find Previous in Selection... - the backward walk of [findInSelection] over the same remembered
+     * query/scope: a new query captures the selection and starts from the range end (the last match), Enter alone
+     * steps to the match before the current selection's start and wraps to the last match when none is before it. A
+     * changed buffer refuses the stale scope; each hit is selected and reported as `n/N in selection`.
+     */
+    private fun findInSelectionPrev() {
+        val ed = editor ?: return
+        val c = ed.cursor
+        val hadSelection = c.isSelected
+        val scopeStart = if (hadSelection) minOf(c.left, c.right) else -1
+        val scopeEnd = if (hadSelection) maxOf(c.left, c.right) else -1
+        promptInput("find previous in selection (Enter alone = previous match)", allowEmpty = true) { q ->
+            val query: String
+            val start: Int
+            val end: Int
+            if (q.isBlank()) {
+                if (findSelQuery.isEmpty() || findSelStart < 0) { say("find.inSelectionPrev", "Nothing searched in a selection yet"); return@promptInput }
+                if (findSelEdits != edits) { say("find.inSelectionPrev", "The buffer changed; select the range and enter the query again"); return@promptInput }
+                query = findSelQuery; start = findSelStart; end = findSelEnd
+            } else {
+                if (!hadSelection) { say("find.inSelectionPrev", "Select the text to search inside first"); return@promptInput }
+                query = q.trim(); start = scopeStart; end = scopeEnd
+                findSelQuery = query; findSelStart = start; findSelEnd = end
+                findSelEdits = edits
+            }
+            val t = ed.text
+            val p = FindPattern.build(query, useRegex, wholeWord)
+            val from = if (q.isBlank()) minOf(ed.cursor.left, ed.cursor.right) else end
+            val hit = FindInSelection.prev(t.toString(), start, end, p.pattern, p.regex, !caseSens, from)
+            if (hit == null) { say("find.inSelectionPrev", "No match for \"$query\" in the selection"); return@promptInput }
+            val a = t.indexer.getCharPosition(hit.start)
+            val b = t.indexer.getCharPosition(hit.end)
+            ed.setSelectionRegion(a.line, a.column, b.line, b.column)
+            ed.ensureSelectionVisible()
+            say("find.inSelectionPrev", "${hit.index + 1}/${hit.count}" + (if (hit.truncated) "+" else "") + " in selection")
         }
     }
 
