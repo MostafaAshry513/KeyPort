@@ -877,6 +877,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Copy the Selection with Line Numbers", "") { copyNumberedSelection() },
         Cmd("Edit: Copy the Selection as a Code Block", "") { copySelectionAsCodeBlock() },
         Cmd("Go: Copy the Outline", "") { copyOutline() },
+        Cmd("Go: Next Symbol", "") { stepSymbol(true) },
+        Cmd("Go: Previous Symbol", "") { stepSymbol(false) },
         Cmd("Edit: Insert Current File Name", "") { insertFileInfo(false) },
         Cmd("Edit: Insert Current File Path", "") { insertFileInfo(true) },
         Cmd("Edit: Insert Date", "") { insertStamp(false) },
@@ -954,7 +956,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "file.copyFolderName" to { copyFolderName() },
         "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
         "edit.cut" to { cutLineOrSelection() }, "edit.copy" to { copyLineOrSelection() },
-        "edit.copyLine" to { copyLineOrSelection() }, "edit.copyWord" to { copyWordAtCaret() }, "edit.copyNumbered" to { copyNumberedSelection() }, "edit.copyFence" to { copySelectionAsCodeBlock() }, "go.copyOutline" to { copyOutline() }, "edit.selectWord" to { editOp { if (!EditOps.selectWordAt(it)) say("edit.selectWord", "No word at the caret") } }, "edit.selectMatchingBracket" to { editOp { if (!EditOps.selectToMatchingBracket(it)) say("edit.selectMatchingBracket", "No matching bracket at the caret") } }, "edit.cutLine" to { cutLineOrSelection() },
+        "edit.copyLine" to { copyLineOrSelection() }, "edit.copyWord" to { copyWordAtCaret() }, "edit.copyNumbered" to { copyNumberedSelection() }, "edit.copyFence" to { copySelectionAsCodeBlock() }, "go.copyOutline" to { copyOutline() }, "go.nextSymbol" to { stepSymbol(true) }, "go.prevSymbol" to { stepSymbol(false) }, "edit.selectWord" to { editOp { if (!EditOps.selectWordAt(it)) say("edit.selectWord", "No word at the caret") } }, "edit.selectMatchingBracket" to { editOp { if (!EditOps.selectToMatchingBracket(it)) say("edit.selectMatchingBracket", "No matching bracket at the caret") } }, "edit.cutLine" to { cutLineOrSelection() },
         "edit.pasteHistory" to { pasteHistory() },
         "find.replacePreview" to { replaceAllPreview() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
         "edit.selectAll" to { editor?.selectAll() }, "edit.insertFileName" to { insertFileInfo(false) }, "edit.insertFilePath" to { insertFileInfo(true) }, "edit.insertDate" to { insertStamp(false) }, "edit.insertDateTime" to { insertStamp(true) },
@@ -6659,6 +6661,25 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val text = syms.joinToString("\n") { s -> "  ".repeat(s.level) + s.kind + " " + s.name + "  :" + (s.line + 1) }
         setClipboard(text)
         say("go.copyOutline", "Copied " + syms.size + " symbol(s)")
+    }
+
+    /**
+     * Go: Next / Previous Symbol - jump the caret to the next or previous symbol's line through [SymbolNav.step], the
+     * outline's own extractor behind it. The outline is a list a reader scrolls; stepping through it is what a desktop
+     * editor does with a chord, and on a phone the list was the only route. Large-file mode has no outline, the ends do
+     * not wrap, and the symbol's kind and name are reported.
+     */
+    private fun stepSymbol(forward: Boolean) {
+        val id = if (forward) "go.nextSymbol" else "go.prevSymbol"
+        val doc = docs.getOrNull(active) ?: run { say(id, "No file is open"); return }
+        val ed = editor ?: run { say(id, "No editor to move in"); return }
+        if (doc.light || doc.readOnly) { say(id, "Outline is off in large-file mode"); return }
+        val syms = SymbolOutline.extract(doc.content.toString(), doc.name)
+        val sym = SymbolNav.step(syms, ed.cursor.leftLine, forward)
+        if (sym == null) { say(id, if (forward) "No symbol below this one" else "No symbol above this one"); return }
+        ed.jumpToLine(sym.line.coerceIn(0, ed.text.lineCount - 1))
+        ed.ensureSelectionVisible()
+        say(id, sym.kind + " " + sym.name)
     }
 
     private fun showList(rows: List<PRow>, info: String) {
