@@ -68,19 +68,113 @@ def command_bodies(src):
     return out
 
 
-def palette_entries(src):
-    """[(label, normalised body)] for every Cmd entry."""
+CMD_OPEN = re.compile(r'\bCmd\(')
+ARG = re.compile(r'^\s*(?:(?P<name>id|keys)\s*=\s*)?"(?P<val>[^"]*)"\s*$')
+
+
+def _args_at(src, i):
+    """The argument list of the Cmd( that opens at i, split at top-level commas, or None when it does not close."""
+    depth = 0
+    j = i
+    while j < len(src):
+        c = src[j]
+        if c == '(':
+            depth += 1
+        elif c == ')':
+            depth -= 1
+            if depth == 0:
+                return src[i + 1:j]
+        elif c == '"':
+            j += 1
+            while j < len(src) and src[j] != '"':
+                j += 1
+        j += 1
+    return None
+
+
+_CONSTS = None
+
+
+def tree_consts():
+    """`const val NAME = "..."` across app/src/main, so a label held in a constant can be read.
+
+    A palette label is sometimes a constant - `Cmd(AllFilesAccess.PALETTE_LABEL, "")` - and the old pattern required a
+    literal, so that entry was skipped without a word. Reading the constants is the difference between a table that
+    lists every entry and one that lists the entries this reader happened to understand.
+    """
+    global _CONSTS
+    if _CONSTS is not None:
+        return _CONSTS
+    _CONSTS = {}
+    root = ROOT / 'app' / 'src' / 'main'
+    if root.is_dir():
+        for f in root.rglob('*.kt'):
+            try:
+                text = f.read_text(encoding='utf-8', errors='replace')
+            except OSError:
+                continue
+            for m in re.finditer(r'const\s+val\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?::\s*String\s*)?=\s*"([^"]*)"', text):
+                _CONSTS[m.group(1)] = m.group(2)
+    return _CONSTS
+
+
+def palette_entries(src, consts=None):
+    """[(label, normalised body)] for every Cmd entry, and a refusal naming any Cmd it could not read.
+
+    THE ARGUMENTS COME IN ANY ORDER, AND A ROW IT CANNOT READ IS A REFUSAL WITH A LINE NUMBER. The pattern used to
+    accept a chord, then an id, then keys - in that order. A merged tree wrote `Cmd("Tasks: Run Task...", id =
+    "task.run", "")`, which is the same three arguments with the id first, and this generator reported that task.run
+    had no palette entry: a reader parsing one form and reporting the other as absent. Worse than the refusal, which
+    at least stops, would have been a parse that skipped the row and regenerated the table without it, so every Cmd(
+    in the source is counted and any one this reader cannot read stops the generator with its line number.
+    """
+    consts = tree_consts() if consts is None else consts
     out = []
-    # THE ENTRY MAY CARRY AN id NOW. A palette row reads its chord from the keymap table at draw time, so the entry
-    # names the command id it stands for instead of a chord string: `Cmd("File: Save", "Ctrl+S", id = "file.save")`.
-    # The id is optional in the source (the entries with no command id yet carry none) and irrelevant to this
-    # generator, which matches a label to a command by the lambda body - but the pattern has to accept it, or every
-    # entry stops parsing and this tool reports that no command has a palette entry at all.
-    for m in re.finditer(r'Cmd\("([^"]*)"(?:,\s*"[^"]*")?(?:,\s*id\s*=\s*"[^"]*")?(?:,\s*keys\s*=\s*"[^"]*")?\)\s*\{', src):
-        b = body_at(src, m.end() - 1)
-        if b is None:
-            sys.exit("gen_palette_reach: the body for the palette entry %r does not close" % m.group(1))
-        out.append((m.group(1), re.sub(r"\s+", "", b)))
+    unread = []
+    for m in CMD_OPEN.finditer(src):
+        line = src.count('\n', 0, m.start()) + 1
+        # `private class Cmd(val name: String, ...)` IS THE DECLARATION, NOT AN ENTRY. Reading it as one reported the
+        # class's own parameter list as an argument this reader could not understand.
+        before = src[max(0, m.start() - 12):m.start()]
+        if re.search(r'(?:class|fun)\s+$', before):
+            continue
+        raw = _args_at(src, m.end() - 1)
+        if raw is None:
+            unread.append((line, 'the argument list does not close'))
+            continue
+        parts = [x for x in re.split(r',(?=(?:[^"]*"[^"]*")*[^"]*$)', raw)]
+        label = None
+        const_parts = []
+        for part in parts:
+            mm = ARG.match(part)
+            if not mm and re.match(r'^\s*(?:[A-Za-z_][A-Za-z0-9_]*\.)*[A-Za-z_][A-Za-z0-9_]*\s*$', part) \
+                    and label is None and consts:
+                # A LABEL HELD IN A CONSTANT. `Cmd(AllFilesAccess.PALETTE_LABEL, "")` is a real entry, and the old
+                # pattern skipped it without saying so - the silent omission this refusal exists to prevent.
+                key = part.strip().split('.')[-1]
+                if key in consts:
+                    label = consts[key]
+                    continue
+            if not mm:
+                unread.append((line, 'argument %r is not a string literal or id=/keys=' % part.strip()[:40]))
+                label = None
+                break
+            if mm.group('name') is None and label is None:
+                label = mm.group('val')
+        if label is None:
+            if not any(l == line for l, _ in unread):
+                unread.append((line, 'no label argument'))
+            continue
+        body = body_at(src, src.index('{', m.end()) if '{' in src[m.end():m.end() + 400] else m.end())
+        if body is None:
+            unread.append((line, 'the body for the palette entry %r does not close' % label))
+            continue
+        out.append((label, re.sub(r"\s+", "", body)))
+    if unread:
+        for line, why in unread:
+            print('gen_palette_reach: REFUSED - MainActivity.kt:%d: %s. This reader cannot read that Cmd entry, and a '
+                  'generator that skips a row it cannot read writes a table without it.' % (line, why), file=sys.stderr)
+        sys.exit(1)
     if not out:
         sys.exit("gen_palette_reach: the Cmd list parsed to zero entries - refusing to write an empty table")
     return out
@@ -192,6 +286,20 @@ def selftest():
     rows, u, a, s = derive(main, settings, {"edit.orphan"})
     cases.append(("two entries for one command produce two rows",
                   sum(1 for r in rows if r[0] == "edit.joinLines") == 2 and not a, rows))
+
+    # 3b. THE ARGUMENTS COME IN ANY ORDER. `Cmd("Tasks: Run Task...", id = "task.run", "")` is the same entry as the
+    # chord-then-id form, and the pattern that only accepted one order reported task.run as having no palette entry -
+    # which is what refused a merged tree on 2026-12-29.
+    named = palette_entries('Cmd("Tasks: Run Task...", id = "task.run", "") { showTasks() }')
+    cases.append(("an id before the chord is the same entry", named and named[0][0] == "Tasks: Run Task...", named))
+
+    # 3c. A CMD THIS READER CANNOT READ IS A REFUSAL, NOT A SKIP. A generator that drops the row writes a table without
+    # it, which is worse than stopping - so the unreadable case has to raise, and the message has to carry the line.
+    try:
+        palette_entries('Cmd(SomeObject.UNKNOWN_LABEL, "") { f() }', consts={})
+        cases.append(("an unreadable Cmd is refused, not skipped", False, "no refusal"))
+    except SystemExit:
+        cases.append(("an unreadable Cmd is refused, not skipped", True, "refused"))
 
     # 4. a LABEL two entries share IS a refusal: a row typing it measures whichever the sort put first
     shared = main.replace('Cmd("Edit: Join Again", "") { joinLines(it) }', 'Cmd("Edit: Join Lines", "") { toggleSplit() }')
