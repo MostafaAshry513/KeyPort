@@ -140,8 +140,12 @@ def main(root, base=None):
     for k, v in dups.items():
         if len(v) < 2:
             continue
-        span = max(no for _, no in v) - min(no for _, no in v)
-        if span <= 5:
+        # A CHAIN OF BRANCHES IS EVERY CALL WITHIN TEN LINES OF THE NEXT. Read on this tree: rotate_rows writes
+        # F20-ROTATE-RESUME four times, every other line, in an if/elif/else; restore_enc writes R-ENC-16LE-FILE-GONE as
+        # three resn guards under one dump_row. RFILE-FOCUS was arms 9, 41 and 47 lines apart, so the first gap passes and the chain breaks on the second. The gap, not the span, is
+        # what separates them.
+        nos = sorted(no for _, no in v)
+        if all(b - a <= 10 for a, b in zip(nos, nos[1:])):
             pairs[k] = v
             continue
         # A COLLISION IS ONE ID COMPUTED FROM TWO CALL SITES. That is the RFILE-FOCUS shape: four arms passed the same
@@ -150,8 +154,16 @@ def main(root, base=None):
         # produce a second entry and cannot be mistaken for a collision.
         kinds = set(x[0] for x in v.values())
         (same if len(kinds) == 1 else mixed)[k] = v
-    print('duplicate ids among resolved: %d same-kind (collision candidates), %d mixed-kind, %d within 5 lines (one '
-          'row pass/fail pair)' % (len(same), len(mixed), len(pairs)))
+    # AN ID THAT IS NOT A NAME IS ITS OWN CATEGORY. `row below ...` puts an English word where an id belongs, so the
+    # ledger holds a row nobody can name, group or find - it is not a collision (nothing is lost twice) and not a pair.
+    # The rule is the tree's own id shape: uppercase, digits, dashes.
+    NAME = re.compile(r'^[A-Z][A-Z0-9]*(?:[-_][A-Za-z0-9]+)*$')
+    notname = sorted(set(r[2] for r in resolved if not NAME.match(r[2])))
+    print('ids that are not names (an English word in the id position): %d' % len(notname))
+    if notname:
+        print('  NOT-A-NAME ' + ', '.join(notname[:12]))
+    print('duplicate ids among resolved: %d same-kind (collision candidates), %d mixed-kind, %d in one '
+          'row branch chain)' % (len(same), len(mixed), len(pairs)))
     rc = 0
     if base:
         b = baseline(base)
