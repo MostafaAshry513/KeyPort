@@ -22,6 +22,18 @@ run() { # dir direction -> exit code, output left in $OUT/last.txt
 }
 named() { grep -q -- "$1" "$OUT/last.txt"; echo $?; }   # 0 when the id was named in the output
 
+# fixture 0: A WORD BESIDE A SHAPED ID IS PROSE UNLESS A SCRIPT DECLARES IT. "UTF-16LE BOM" put BOM in the doc
+# population because a shaped id stood in the same segment, and the check then reported a row no script declares for a
+# sentence about an encoding. Both directions are here because a rule that stops BOM must not stop TREE.
+d=$OUT/word; mkdir -p "$d"
+printf '| Feature | x | kbd | touch | sh | Checks |\n| --- | --- | --- | --- | --- | --- |\n| enc | a | y | - | - | the BOM survives a restore; TREE, AB01 |\n' > "$d/doc.md"
+printf 'res TREE "d" 1 "e"\nres AB01 "d" 1 "e"\n' > "$d/rows.sh"
+run "$d" doc >/dev/null
+ck "a word beside a shaped id that no script declares is not a row" 1 "$(named 'BOM')"
+# TREE IS THE OTHER DIRECTION: the same rule must keep a word the scripts do declare, so this fixture is clean only when
+# BOM is dropped and TREE is kept - one exit code answers both.
+ck "and one the scripts declare is still a row, so the same fixture checks clean" 0 "$(run "$d" doc)"
+
 # fixture 1: the doc and the scripts agree, including a row declared mid-line
 d=$OUT/ok; mkdir -p "$d"
 printf '| Feature | x | kbd | touch | sh | Checks |\n| --- | --- | --- | --- | --- | --- |\n| thing | a | y | - | - | MIDROW, AB01-AB02 |\n' > "$d/doc.md"

@@ -229,7 +229,7 @@ def is_doc_id(tok):
     return i
 
 
-def doc_ids(path):
+def doc_ids(path, known=None):
     """The ids named in the document's own coverage table, and nowhere else.
 
     Scoped to the table whose header row ends in a `Checks` cell. This used to read the last cell of EVERY table
@@ -276,6 +276,13 @@ def doc_ids(path):
                     if not i:
                         continue
                     if not re.search(r'[0-9-]', i) and len(tokens) > 1 and not shaped:
+                        continue
+                    # A WORD BESIDE A SHAPED ID IS THE AMBIGUOUS CASE: "UTF-16LE BOM" put BOM in the doc population
+                    # because a shaped id stood in the same segment, so a clause about an encoding named a row no
+                    # script declares. Position cannot settle it - "TREE, MA08" is a real pair - so the inventory
+                    # does: a word no script declares, standing beside a shaped id, is prose. A word alone in its
+                    # segment is still a declaration, so a genuinely new all-caps id is still reported.
+                    if (not re.search(r'[0-9-]', i)) and len(tokens) > 1 and shaped and known is not None and i not in known:
                         continue
                     out.setdefault(i, []).append((os.path.basename(path), ln))
     return out
@@ -834,15 +841,18 @@ def main():
     # depended on the working directory and a run that meant to check the rows reported a missing file instead. A path
     # relative to this script is the only default that means the same thing from every directory.
     docs = a.doc or [os.path.join(os.path.dirname(os.path.abspath(__file__)), 'QA_MATRIX.md')]
+    # THE SCRIPT ROWS COME FIRST SO THE DOC READER CAN TELL A WORD FROM A ROW: a word beside a shaped id is prose unless
+    # some script declares it, and only the scripts can answer that. The two halves do not depend on each other.
+    srows, fixtures, defects = script_rows(a.scripts)
+    known = set(srows) | set(inventory_ids(a.inventory))
     doc, per_doc = {}, {}
     for d in docs:
         if not os.path.exists(d):
             print('missing doc: ' + d); return 2
-        got = doc_ids(d)
+        got = doc_ids(d, known)
         per_doc[d] = got
         for k, v in got.items():
             doc.setdefault(k, []).extend(v)
-    srows, fixtures, defects = script_rows(a.scripts)
     rows = {k: ['%s:%d' % (d['script'], d['line']) for d in v] for k, v in srows.items()}
     inv = inventory_ids(a.inventory)
     idx_path = a.index or os.path.join(a.scripts, 'ROW_INDEX.md')
