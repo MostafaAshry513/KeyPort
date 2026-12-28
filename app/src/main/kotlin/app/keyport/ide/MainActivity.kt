@@ -829,6 +829,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Select Next Occurrence", "Ctrl+D") { (editor as? KpEditor)?.addNextOccurrence() },
         Cmd("Edit: Select All Occurrences", "") { selectAllOccurrences() },
         Cmd("Edit: Select Line", "Ctrl+L") { editOp { EditOps.selectLine(it) } },
+        Cmd("Edit: Select the Paragraph at the Caret", "") { selectParagraph() },
         Cmd("Edit: Select to End of Line", "") { editOp { EditOps.selectToLineEnd(it) } },
         Cmd("Edit: Select to Start of Line", "") { editOp { EditOps.selectToLineStart(it) } },
         Cmd("Edit: Select to End of File", "") { editOp { EditOps.selectToFileEnd(it) } },
@@ -932,7 +933,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.addCursorBelow" to { (editor as? KpEditor)?.addCaretLine(true) },
         "edit.addCursorAbove" to { (editor as? KpEditor)?.addCaretLine(false) },
         "edit.clearCursors" to { (editor as? KpEditor)?.clearExtras() }, "edit.caretPerLine" to { addCaretPerLine() },
-        "edit.selectLine" to { editOp { EditOps.selectLine(it) } }, "edit.selectToLineEnd" to { editOp { EditOps.selectToLineEnd(it) } }, "edit.selectToLineStart" to { editOp { EditOps.selectToLineStart(it) } }, "edit.selectToFileEnd" to { editOp { EditOps.selectToFileEnd(it) } }, "edit.selectToFileStart" to { editOp { EditOps.selectToFileStart(it) } }, "go.lineStart" to { editOp { EditOps.moveToLineStart(it) } }, "go.lineEnd" to { editOp { EditOps.moveToLineEnd(it) } }, "edit.complete" to { requestCompletions() },
+        "edit.selectLine" to { editOp { EditOps.selectLine(it) } }, "edit.selectParagraph" to { selectParagraph() }, "edit.selectToLineEnd" to { editOp { EditOps.selectToLineEnd(it) } }, "edit.selectToLineStart" to { editOp { EditOps.selectToLineStart(it) } }, "edit.selectToFileEnd" to { editOp { EditOps.selectToFileEnd(it) } }, "edit.selectToFileStart" to { editOp { EditOps.selectToFileStart(it) } }, "go.lineStart" to { editOp { EditOps.moveToLineStart(it) } }, "go.lineEnd" to { editOp { EditOps.moveToLineEnd(it) } }, "edit.complete" to { requestCompletions() },
         "edit.toggleComment" to { toggleCommentHere() },
         "edit.insertSnippet" to { insertSnippetPalette() }, "edit.nextSnippetField" to { snippetFieldStep(false) }, "edit.prevSnippetField" to { snippetFieldStep(true) },
         "edit.toggleBlockComment" to { toggleBlockCommentHere() },
@@ -7237,6 +7238,24 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * deletes every blank line, which is right for compacting a list and wrong for prose, where the blank line is the
      * paragraph break. One edit, one undo, and the count is reported; nothing to collapse is refused.
      */
+    /**
+     * Edit: Select the Paragraph at the Caret - the run of non-blank lines the caret sits in, through
+     * [Paragraph.range], selected so it can be copied, quoted or emboldened without dragging two selection handles.
+     * The range stops at the paragraph's own text (no trailing newline); a caret on a blank line is refused, because
+     * there is no paragraph there and selecting a neighbour would be a guess.
+     */
+    private fun selectParagraph() {
+        val ed = editor ?: run { say("edit.selectParagraph", "No editor to select in"); return }
+        val text = ed.text.toString()
+        val r = Paragraph.range(text, ed.cursor.left)
+        if (r == null) { say("edit.selectParagraph", "The caret is not in a paragraph"); return }
+        val p = ed.text.indexer.getCharPosition(r.first)
+        val q = ed.text.indexer.getCharPosition(r.second)
+        ed.setSelectionRegion(p.line, p.column, q.line, q.column)
+        ed.ensureSelectionVisible()
+        say("edit.selectParagraph", "Selected " + (q.line - p.line + 1) + " line(s)")
+    }
+
     private fun collapseBlankLines() {
         val ed = editor ?: run { say("edit.collapseBlankLines", "No editor to change"); return }
         val doc = docs.getOrNull(active) ?: run { say("edit.collapseBlankLines", "No file is open"); return }
