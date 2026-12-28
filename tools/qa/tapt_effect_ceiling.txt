@@ -70,7 +70,10 @@
 # and md_snippet is two row taps with nothing read between or after them - a picker that did not move leaves the second
 # tap on a row of a different list. picker_pick_root reads the picker on both sides of each tap.
 #
-# THREE NUMBERS, READ TOGETHER: ceiling 73 . classified 4 . to convert 69.
+# THE TWELFTH DROP: 73 - 6 = 67. Three more `tapt tree X || tapt tree Y` pairs read the screen after the tap
+# instead of assuming the file opened, and their fallback fires only on 2 - nothing was pressed - not on 1.
+#
+# THREE NUMBERS, READ TOGETHER: ceiling 67 . classified 4 . to convert 63.
 # r12_rows.sh:91, a dismissal inside a boot wait that could not hand its dump name to dismiss_anr - is converted rather
 # than excused: the wait now calls dismiss_anr, which reads the dialog back and ledgers it, so the press is no longer
 # blind and the ceiling falls with it. 231 - 1 = 230, named here because the ratchet may only fall in the commit that
@@ -89,5 +92,5 @@
 # A site whose pattern names neither is counted as in-app, which is the conservative side - nothing is excused by the split.
 #
 # Measured with: python3 tools/qa/tapt_effect_check.py --ratchet tools/qa/tapt_effect_ceiling.txt
-ceiling=73
+ceiling=67
 measurement=2 (population: every *_rows.sh under tools/qa, 86 scripts; predicate: a tapt call in command position - start of line including indented, ; & | ( {, after then/do/else/||/&& - that is not a tapt_effect or dismiss_anr call; comments excluded. measurement 1 was 244 under a rule that missed indented calls; the same rule measured 295 on the tree before this commit)

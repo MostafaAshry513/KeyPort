@@ -129,7 +129,7 @@ if [ "$PICK_STATE" != inside ]; then
 fi
 want_open
 tapt tree '^kpproj$' >/dev/null 2>&1; sleep 1
-tapt tree '^notes\.md$' || tapt tree 'notes'; sleep 3
+tapt_effect tree '^notes\.md$'; [ $? = 2 ] && tapt_effect tree 'notes'; sleep 3
 cshift v; sleep 5; shot mdl-preview; texts mdl-preview >/dev/null
 # OCCURRENCE COUNTS, not line counts: a uiautomator dump is ONE line, so `grep -c` here returns 1 for one match and
 # 1 for fifty - a number that can never be anything but 0 or 1. single_line_count_check refused it in the tree it

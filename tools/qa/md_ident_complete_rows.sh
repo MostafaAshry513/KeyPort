@@ -114,7 +114,9 @@ res IDENT-COMPLETE-NAME "Ctrl+Space offers the identifier the buffer holds: with
 
 # THE CONTROL: identical keystrokes in a file where the name was never typed. The committed line must NOT be the full
 # name - if it is, the positive above proves nothing, because something other than the buffer produced it.
-want_open; tapt tree '^ctrl\.kt$' || tapt tree 'ctrl'; sleep 3
+# 2 IS "NOTHING WAS PRESSED" AND 1 IS "THE PRESS DID NOTHING": the fallback is for the first, and the effect check is
+# what tells them apart.
+want_open; tapt_effect tree '^ctrl\.kt$'; [ $? = 2 ] && tapt_effect tree 'ctrl'; sleep 3
 key enter; key enter; txt "kpq_un"; sleep 1
 shot ident-ctrl-before; texts ident-ctrl-before >/dev/null
 C1=$(status ident-ctrl-before)

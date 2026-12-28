@@ -1020,7 +1020,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | HF4 | maestro/run_maestro.sh | 241 | asserting | - | - | F06 |
 | HF5 | qa_touch.sh | 911 | manual | - | LB (proximity) | F06 |
 | HF6 | qa_touch.sh | 913 | asserting | - | LB (proximity) | F08 |
-| IDENT-COMPLETE-CONTROL | md_ident_complete_rows.sh | 124 | asserting | - | - | F15 |
+| IDENT-COMPLETE-CONTROL | md_ident_complete_rows.sh | 126 | asserting | - | - | F15 |
 | IDENT-COMPLETE-NAME | md_ident_complete_rows.sh | 113 | asserting | - | - | F15 |
 | IDENT-FIXTURE | md_ident_complete_rows.sh | 82 | manual | - | - | F15 |
 | IDENT-FIXTURE | md_ident_complete_rows.sh | 84 | asserting | - | - | F15 |
@@ -1171,15 +1171,15 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-EXPORT-HTML | md_link_rows.sh | 238 | manual | - | LKB (proximity) | F14c |
 | MD-EXPORT-HTML-ASK | md_link_rows.sh | 250 | asserting | - | - | F14c |
 | MD-EXPORT-HTML-ASK | md_link_rows.sh | 254 | manual | - | - | F14c |
-| MD-IMG-CONTROL | md_image_rows.sh | 221 | asserting | - | - | F16 |
-| MD-IMG-DRAWN | md_image_rows.sh | 225 | asserting | - | - | F16 |
-| MD-IMG-EDITOR-TEXT | md_image_rows.sh | 239 | asserting | - | - | F16 |
-| MD-IMG-ESC | md_image_rows.sh | 293 | asserting | - | - | F16 |
-| MD-IMG-FIXTURE | md_image_rows.sh | 160 | asserting | - | MD_B | F16 |
-| MD-IMG-MISSING | md_image_rows.sh | 283 | asserting | - | - | F16 |
-| MD-IMG-PERCENT | md_image_rows.sh | 246 | manual | - | - | F16 |
-| MD-IMG-PERCENT | md_image_rows.sh | 248 | manual | - | - | F16 |
-| MD-IMG-PERCENT | md_image_rows.sh | 270 | asserting | - | - | F16 |
+| MD-IMG-CONTROL | md_image_rows.sh | 222 | asserting | - | - | F16 |
+| MD-IMG-DRAWN | md_image_rows.sh | 226 | asserting | - | - | F16 |
+| MD-IMG-EDITOR-TEXT | md_image_rows.sh | 240 | asserting | - | - | F16 |
+| MD-IMG-ESC | md_image_rows.sh | 294 | asserting | - | - | F16 |
+| MD-IMG-FIXTURE | md_image_rows.sh | 161 | asserting | - | MD_B | F16 |
+| MD-IMG-MISSING | md_image_rows.sh | 284 | asserting | - | - | F16 |
+| MD-IMG-PERCENT | md_image_rows.sh | 247 | manual | - | - | F16 |
+| MD-IMG-PERCENT | md_image_rows.sh | 249 | manual | - | - | F16 |
+| MD-IMG-PERCENT | md_image_rows.sh | 271 | asserting | - | - | F16 |
 | MD-INSERT-TOC | md_link_rows.sh | 193 | asserting | - | - | F14c |
 | MD-INSERT-TOC | md_link_rows.sh | 196 | manual | - | - | F14c |
 | MD-LINK-CHECK | md_link_rows.sh | 219 | asserting | - | - | F14c |

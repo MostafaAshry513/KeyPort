@@ -17,6 +17,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 #   The fixture is generated on the device's host by this script rather than shipped as a binary: a 64x64 PNG
 #   is nine lines of zlib and struct, and a generated file cannot be a stale copy of something else.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
 . "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 . "$(dirname "$0")/lib/logcount.inc.sh"   # dev_bytes(): a device byte count that can say it was not taken
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
@@ -202,7 +203,7 @@ print('no notes.md node with bounds in the dump')
 PYB
 )
 LOGMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
-TAP_OK=0; { tapt tree '^notes\.md$' || tapt tree 'notes'; } && TAP_OK=1; sleep 3
+TAP_OK=0; { tapt_effect tree '^notes\.md$' || [ $? = 2 ] && tapt_effect tree 'notes'; } && TAP_OK=1; sleep 3
 shot mdi-before; texts mdi-before >/dev/null; descs mdi-before >/dev/null
 NODES_SCREEN=$(grep -o '<node' "$OUT/mdi-before.xml" 2>/dev/null | wc -l)
 OPEN_LOG=$(tail -n +$((LOGMARK+1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -iE 'open|preview|markdown|\.md' | grep -v 'KeyPort : ssh' | head -3 | cut -c1-90 | tr '\n' ';')
