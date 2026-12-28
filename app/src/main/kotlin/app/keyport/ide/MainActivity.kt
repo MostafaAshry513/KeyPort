@@ -673,6 +673,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Markdown: Toggle Blockquote", "") { toggleMarkdownQuote() },
         Cmd("Markdown: Insert Table...", "") { insertMarkdownTable() },
         Cmd("Markdown: Convert Selection to Table", "") { markdownTableFromSelection() },
+        Cmd("Markdown: Copy the Table as CSV", "") { copyMarkdownTableAsCsv() },
         Cmd("Python: Go to Definition", "F12") { lspDefinition() },
         Cmd("Python: Go to Type Definition", "Ctrl+Shift+Y") { lspTypeDefinition() },
         Cmd("Python: Find References", "Shift+F12") { lspReferences() },
@@ -1075,7 +1076,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "terminal.paste" to { pasteIntoTerminal() },
         "terminal.find" to { findInTerminal() }, "terminal.findPrev" to { findInTerminalPrev() },
         "terminal.interrupt" to { if (term?.interrupt() != true) say("terminal.interrupt", "No terminal to interrupt") }, "terminal.eof" to { if (term?.sendEof() != true) say("terminal.eof", "No terminal to send EOF to") }, "terminal.tab" to { if (term?.sendTab() != true) say("terminal.tab", "No terminal to send Tab to") }, "terminal.esc" to { if (term?.sendEsc() != true) say("terminal.esc", "No terminal to send Escape to") }, "terminal.up" to { terminalCursor('U') }, "terminal.down" to { terminalCursor('D') }, "terminal.left" to { terminalCursor('L') }, "terminal.right" to { terminalCursor('R') }, "terminal.home" to { terminalEdge(false) }, "terminal.end" to { terminalEdge(true) }, "terminal.clear" to { if (term?.sendClear() != true) say("terminal.clear", "No terminal to clear") }, "terminal.killWord" to { if (term?.sendKillWord() != true) say("terminal.killWord", "No terminal to delete a word in") }, "terminal.killLine" to { if (term?.sendKillLine() != true) say("terminal.killLine", "No terminal to clear the input line in") }, "terminal.killToEnd" to { if (term?.sendKillToEnd() != true) say("terminal.killToEnd", "No terminal to delete to the end of the line in") }, "terminal.yank" to { if (term?.sendYank() != true) say("terminal.yank", "No terminal to yank into") }, "terminal.suspend" to { if (term?.sendSuspend() != true) say("terminal.suspend", "No terminal to suspend a job in") }, "terminal.lineStart" to { if (term?.sendLineStart() != true) say("terminal.lineStart", "No terminal to move in") }, "terminal.lineEnd" to { if (term?.sendLineEnd() != true) say("terminal.lineEnd", "No terminal to move in") }, "terminal.runSelection" to { runSelectionInTerminal() }, "terminal.scrollTop" to { if (term?.scrollToTop() != true) say("terminal.scrollTop", "No terminal to scroll") }, "terminal.scrollBottom" to { if (term?.scrollToBottom() != true) say("terminal.scrollBottom", "No terminal to scroll") }, "terminal.historySearch" to { if (term?.sendHistorySearch() != true) say("terminal.historySearch", "No terminal to search history in") },
-        "markdown.preview" to { showPreview() }, "markdown.copyPlain" to { copyMarkdownPlain() }, "markdown.copyLinks" to { copyMarkdownLinkTargets() }, "markdown.copyHeadings" to { copyMarkdownHeadings() }, "markdown.copyQuote" to { copyMarkdownQuote() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.toggleTasks" to { toggleTasksInSelection() }, "markdown.insertTasks" to { insertMarkdownTasks() }, "markdown.rule" to { insertMarkdownRule() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold", "bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic", "italic") }, "markdown.inlineCode" to { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") }, "markdown.strikethrough" to { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") }, "markdown.heading" to { toggleMarkdownHeading() }, "markdown.list" to { toggleMarkdownList() }, "markdown.quote" to { toggleMarkdownQuote() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.linkFromClipboard" to { linkSelectionToClipboard() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.footnote" to { insertMarkdownFootnote() }, "markdown.nextHeading" to { stepMarkdownHeading(true) }, "markdown.prevHeading" to { stepMarkdownHeading(false) }, "markdown.selectSection" to { selectMarkdownSection() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.codeBlockLang" to { wrapMarkdownCodeBlockWithLanguage() }, "markdown.insertTable" to { insertMarkdownTable() }, "markdown.tableFromSelection" to { markdownTableFromSelection() },
+        "markdown.preview" to { showPreview() }, "markdown.copyPlain" to { copyMarkdownPlain() }, "markdown.copyLinks" to { copyMarkdownLinkTargets() }, "markdown.copyHeadings" to { copyMarkdownHeadings() }, "markdown.copyQuote" to { copyMarkdownQuote() }, "markdown.toggleTask" to { toggleTaskAtCaret() }, "markdown.toggleTasks" to { toggleTasksInSelection() }, "markdown.insertTasks" to { insertMarkdownTasks() }, "markdown.rule" to { insertMarkdownRule() }, "markdown.bold" to { toggleMarkdownEmphasis("**", "markdown.bold", "bold") }, "markdown.italic" to { toggleMarkdownEmphasis("_", "markdown.italic", "italic") }, "markdown.inlineCode" to { toggleMarkdownEmphasis("`", "markdown.inlineCode", "inline code") }, "markdown.strikethrough" to { toggleMarkdownEmphasis("~~", "markdown.strikethrough", "strikethrough") }, "markdown.heading" to { toggleMarkdownHeading() }, "markdown.list" to { toggleMarkdownList() }, "markdown.quote" to { toggleMarkdownQuote() }, "markdown.insertLink" to { insertMarkdownLink() }, "markdown.linkFromClipboard" to { linkSelectionToClipboard() }, "markdown.insertImage" to { insertMarkdownImage() }, "markdown.footnote" to { insertMarkdownFootnote() }, "markdown.nextHeading" to { stepMarkdownHeading(true) }, "markdown.prevHeading" to { stepMarkdownHeading(false) }, "markdown.selectSection" to { selectMarkdownSection() }, "markdown.nextTask" to { continueTaskList() }, "markdown.makeTask" to { makeMarkdownTask() }, "markdown.codeBlock" to { wrapMarkdownCodeBlock() }, "markdown.codeBlockLang" to { wrapMarkdownCodeBlockWithLanguage() }, "markdown.insertTable" to { insertMarkdownTable() }, "markdown.tableFromSelection" to { markdownTableFromSelection() }, "markdown.tableToCsv" to { copyMarkdownTableAsCsv() },
     ) }
 
     private fun reloadKeymap() {
@@ -9290,6 +9291,24 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val rows = table.count { it == '\n' }
         val cols = table.substringBefore('\n').count { it == '|' } - 1
         say("markdown.tableFromSelection", "Table: $rows row(s) x $cols column(s)")
+    }
+
+    /**
+     * Markdown: Copy the Table as CSV - the inverse of Convert Selection to Table, for the reader whose table is the
+     * source of truth and whose spreadsheet is where the numbers have to go. [MdTableCsv.of] drops the separator row
+     * (Markdown's syntax, not data), trims the padding, turns `\|` back into a pipe and quotes a cell that carries a
+     * comma or a quote the way RFC 4180 says, so the paste lands in cells rather than in one column. The selection is
+     * the scope when there is one, the whole document otherwise; nothing to convert is refused rather than copied as
+     * an empty clipboard, and the row count is reported.
+     */
+    private fun copyMarkdownTableAsCsv() {
+        val doc = docs.getOrNull(active) ?: run { say("markdown.tableToCsv", "No file is open"); return }
+        val c = editor?.cursor
+        val source = if (c != null && c.isSelected) doc.content.substring(c.left, c.right) else doc.content.toString()
+        val csv = MdTableCsv.of(source)
+        if (csv == null) { say("markdown.tableToCsv", "No table here: no line with a pipe in it"); return }
+        setClipboard(csv)
+        say("markdown.tableToCsv", "Copied " + csv.count { it == '\n' }.plus(1) + " row(s) as CSV")
     }
 
     /**
