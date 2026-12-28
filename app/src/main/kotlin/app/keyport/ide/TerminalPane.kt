@@ -1025,6 +1025,25 @@ class TerminalPane(ctx: Context, private val vault: SshVault, sizeSp: Int = 14) 
 
     private fun hintFlash(s: String) { android.util.Log.i("KeyPort", "term: $s"); onNotice?.invoke(s) }
 
+    /**
+     * Terminal: Scroll to the Top / Bottom of the scrollback - the two ends of a long log, which on a phone are a very
+     * long fling away. The pane's own [top] offset is the scroll position (negative is further back), so the top end is
+     * the whole transcript and the bottom end is the live screen. False with no session, like the other commands here.
+     */
+    fun scrollToTop(): Boolean {
+        val e = emu ?: return false
+        top = -e.screen.activeTranscriptRows
+        invalidate()
+        return true
+    }
+
+    fun scrollToBottom(): Boolean {
+        if (emu == null) return false
+        top = 0
+        invalidate()
+        return true
+    }
+
     private fun scroll(d: Int) {
         val e = emu ?: return
         top = (top + d).coerceIn(-e.screen.activeTranscriptRows, 0)
