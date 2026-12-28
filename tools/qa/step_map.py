@@ -540,8 +540,40 @@ def main(argv):
     no_step = no_step_rows(MATRIX)
     print('row set: %d feature rows in QA_MATRIX.md (matrix_counts.py\'s reader); %d name a roadmap step, %d name none: %s'
           % (len(rows) + len(no_step), len(rows), len(no_step), ', '.join(no_step)))
-    print('step map: %d step row(s), %d id(s) claimed, %d criterion-level conflict(s), %d ambiguous list id(s)'
-          % (len(rows), len(claims), len(conflicts), len(ambiguous)))
+    # AN ID THE MATRIX CLAIMS AND THE INDEX DOES NOT LIST IS SILENCE, AND THE COUNT IS THE ONLY THING THAT BREAKS IT.
+    # Measured on 2026-12-28: ZZ9-PROBE-ONLY added to a feature row's id list without regenerating ROW_INDEX.md left this
+    # line at 925 ids and said nothing, because the claims come from QA_MATRIX and the population comes from the index.
+    # "green" then meant either "the index matches" or "the index is old and nobody looked", and the two were not
+    # distinguishable from outside. The number prints at zero as well: a line that appears only when it is non-zero makes
+    # its own absence the signal, and absence is exactly what a stale index produces.
+    # declaration_check.py asks the same question per cell, from its own reader; this is the second place it is asked,
+    # because that one imports this module and importing it back would be a cycle.
+    # THE RAW TOKENS, NOT THE CLAIMS. A claim is filtered through group_is_claim, which drops a whole bracketed group
+    # when one id in it is not in the index - so a stale id does not become an error, it makes its group stop being a
+    # claim and the ids beside it stop being counted. The tokens in the Checks cells are the matrix's own declaration;
+    # every one of them has to have a row in the index, or the index is older than the matrix.
+    idx = known_ids()
+    raw = set()
+    for _s, _n, checks in rows:
+        raw.update(ID_RE.findall(checks))
+    no_row = sorted(i for i in raw if i not in idx) if idx else []
+    print('step map: %d step row(s), %d id(s) claimed, %d with no row in the index, %d criterion-level conflict(s), '
+          '%d ambiguous list id(s)' % (len(rows), len(claims), len(no_row), len(conflicts), len(ambiguous)))
+    for i in no_row[:12]:
+        print('  NO ROW   %-28s a feature row claims it and ROW_INDEX.md has no row with that id' % i)
+    # THE DEBT IS NAMED, NOT HIDDEN AND NOT MADE THE GATE'S PROBLEM ON THE DAY IT IS FOUND. 22 tokens in the matrix have
+    # no row in the index on 2026-12-28: some are notation (L1-L9, GT5-GT7), some are prefixes (SH-1), and some look like
+    # real drift (QUICKOPEN-1S against R16a-QUICKOPEN-1S). Telling them apart is a reading, not a rule, so the count is
+    # held at its measured value and may only fall.
+    NO_ROW_BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'step_map_no_row_baseline.txt')
+    ceiling = None
+    if os.path.exists(NO_ROW_BASELINE):
+        for line in open(NO_ROW_BASELINE, encoding='utf-8'):
+            if line.startswith('no_row='):
+                ceiling = int(line.split('=', 1)[1].split()[0])
+    if ceiling is not None and len(no_row) > ceiling:
+        print('  RED %d > %d - the matrix declares ids the index has no row for, and the ceiling may only fall'
+              % (len(no_row), ceiling))
     for i, steps in conflicts:
         print('  CONFLICT %-24s claimed at criterion level by %s' % (i, ' and '.join(steps)))
     for i, steps in ambiguous[:10]:
@@ -551,7 +583,7 @@ def main(argv):
         for s in steps:
             by_step[s] = by_step.get(s, 0) + 1
     print('  steps with claimed ids: %s' % ', '.join('%s=%d' % (k, by_step[k]) for k in sorted(by_step)))
-    return 1 if conflicts else 0
+    return 1 if conflicts or (ceiling is not None and len(no_row) > ceiling) else 0
 
 
 if __name__ == '__main__':

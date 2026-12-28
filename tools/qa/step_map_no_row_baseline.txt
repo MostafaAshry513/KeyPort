@@ -1,0 +1,5 @@
+# Tokens a feature row declares that ROW_INDEX.md has no row for, as of the tree that wrote this file.
+# Some are notation (L1-L9, GT5-GT7), some prefixes (SH-1), some look like real drift (QUICKOPEN-1S against
+# R16a-QUICKOPEN-1S). Telling them apart is a reading; until then the count may only fall.
+# Measured with: python3 tools/qa/step_map.py
+no_row=22 measured_on=2026-12-28
