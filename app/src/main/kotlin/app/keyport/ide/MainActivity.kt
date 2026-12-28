@@ -3088,6 +3088,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
 
     @androidx.compose.runtime.Composable
     private fun Palette() {
+        // THE PALETTE WATCHES THE LIST IT READS. It used to watch only `scanning`, so a scan that published a new
+        // `files` without flipping that flag (a tree-driven loadRoot/refresh, or a rescan that finished before the
+        // palette opened) left the open palette searching the OLD paths - the tree showed the new file and Ctrl+P did
+        // not. Keying on the list itself is the real dependency; `scanning` still drives the "Scanning..." text.
+        LaunchedEffect(workspace?.files) { if (palMode == PalMode.FILES) updateMatches() }
         LaunchedEffect(workspace?.scanning) { if (palMode == PalMode.FILES) updateMatches() }
         val ws = workspace
         val hint = when {
@@ -5873,7 +5878,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             }
         }
         paletteSel = paletteSel.coerceIn(0, (palRows.size - 1).coerceAtLeast(0))
-        if (perfLog) android.util.Log.d("KpPerf", "perf: quickopen mode=$palMode q=${query.replace(' ', '_')} paths=${filePaths.size} rows=${palRows.size} ms=${(System.nanoTime() - pt0) / 1_000_000}")
+        // gen= AND scanning= ARE THE POINT OF THIS LINE. `paths=35 rows=0` cannot say whether the list was stale or the
+        // scan had simply not finished; with the generation the published list came from, a line that reports the old
+        // generation next to a new one on the tree is the defect, visible in the log instead of inferred from a count.
+        if (perfLog) android.util.Log.d("KpPerf", "perf: quickopen mode=$palMode q=${query.replace(' ', '_')} paths=${filePaths.size} rows=${palRows.size} gen=${workspace?.filesGeneration ?: 0} scanning=${workspace?.scanning == true} ms=${(System.nanoTime() - pt0) / 1_000_000}")
     }
 
     private fun parentOf(p: String): String? =

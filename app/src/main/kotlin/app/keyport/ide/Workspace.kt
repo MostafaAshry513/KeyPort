@@ -38,6 +38,9 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St
     /** Why the quick-open list may be incomplete: the 20000 file cap, or folders the provider refused to list. Empty when complete. */
     var scanNote by mutableStateOf("")
     @Volatile private var scanGen = 0
+    /** The generation the published [files] came from: what the quick-open perf line reports, so a stale list is visible. */
+    @Volatile var filesGeneration: Int = 0
+        private set
     @Volatile private var listErrors = 0
     var selected by mutableStateOf(0)
 
@@ -81,6 +84,9 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St
         rows.clear()
         selected = 0
         val gen = ++scanGen   // a newer scan makes older ones stop publishing
+        // THE PALETTE WATCHES THIS FLAG. A tree-driven scan used to run with it already false, so a new [files] landed
+        // without the open palette re-matching - the tree showed the new file and Ctrl+P still searched the old list.
+        scanning = true
         Thread {
             val top = list(rootDocId, "")
             main.post { if (gen == scanGen) top.forEach { rows.add(TreeRow(it, 0)) } }
@@ -119,10 +125,11 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St
                 if (e.isDir) { if (e.name !in skipDirs) stack.add(e) } else found.add(e)
             }
             // Publish partial results so quick open works while a big folder is still scanning.
-            if (found.size - published >= 500 && gen == scanGen) { files = ArrayList(found); published = found.size }
+            if (found.size - published >= 500 && gen == scanGen) { files = ArrayList(found); filesGeneration = gen; published = found.size }
         }
         if (gen != scanGen) return
         files = found
+        filesGeneration = gen
         scanNote = when {
             stack.isNotEmpty() -> "Only the first 20000 files are listed"
             listErrors > 0 -> "$listErrors folder(s) could not be read"
@@ -193,6 +200,7 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St
         val open = rows.filter { it.expanded }.map { it.entry.docId }.toSet()
         val sel = rows.getOrNull(selected)?.entry?.docId
         val gen = ++scanGen
+        scanning = true
         Thread {
             val out = ArrayList<TreeRow>()
             fun walk(docId: String, path: String, depth: Int) {

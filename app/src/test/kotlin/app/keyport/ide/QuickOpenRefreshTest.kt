@@ -45,6 +45,31 @@ class QuickOpenRefreshTest {
             act.contains("LaunchedEffect(workspace?.scanning) { if (palMode == PalMode.FILES) updateMatches() }"))
     }
 
+    @Test fun everyScanFlipsTheFlagThePaletteWatches() {
+        val src = File("src/main/kotlin/app/keyport/ide/Workspace.kt").readText()
+        for (name in listOf("loadRoot", "refresh", "rescanFiles")) {
+            val fn = Regex("fun $name\\(\\) \\{([\\s\\S]{0,1800}?)\\n    }").find(src)?.groupValues?.get(1) ?: ""
+            assertTrue("$name sets scanning so an open palette re-matches when its scan lands", fn.contains("scanning = true"))
+            assertTrue("$name runs the scan", fn.contains("scan(gen)"))
+        }
+    }
+
+    @Test fun thePaletteWatchesTheListItReadsAndNotOnlyTheFlag() {
+        val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        assertTrue("a replaced list re-runs the match",
+            act.contains("LaunchedEffect(workspace?.files) { if (palMode == PalMode.FILES) updateMatches() }"))
+        assertTrue("the flag still drives the \"Scanning...\" text",
+            act.contains("LaunchedEffect(workspace?.scanning) { if (palMode == PalMode.FILES) updateMatches() }"))
+    }
+
+    @Test fun thePerfLineSaysWhichListItSearched() {
+        val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        assertTrue("the generation the list came from is logged", act.contains("gen=\${workspace?.filesGeneration ?: 0}"))
+        assertTrue("and whether a scan is in flight", act.contains("scanning=\${workspace?.scanning == true}"))
+        val src = File("src/main/kotlin/app/keyport/ide/Workspace.kt").readText()
+        assertTrue("the field exists and is published with the list", src.contains("filesGeneration = gen"))
+    }
+
     @Test fun ctrlPOpensTheFilesPaletteOnTheFirstPress() {
         val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
         assertTrue("the chord is in the table",
