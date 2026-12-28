@@ -162,7 +162,7 @@ res AF-FIRSTOPEN "opening a folder on a fresh install with no all-files access o
 UID_APP=$(adb shell cmd package list packages -U $PKG 2>/dev/null | sed -n 's/.*uid:\([0-9]*\).*/\1/p' | head -1)
 [ -n "$UID_APP" ] || UID_APP=$(adb shell dumpsys package $PKG 2>/dev/null | grep -m1 -o 'userId=[0-9]*' | cut -d= -f2)
 MARK=$(wc -l < "$OUT/logcat-full.txt")
-FO2OK=0
+FO2OK=0; FOMISS=0
 for _fo in 1 2 3; do
   # THE COUNT IS TAKEN HERE, BEFORE THE TAPS: whatever opened the picker for this attempt, a result that arrives after
   # this point belongs to this grant and to no earlier one.
@@ -170,6 +170,10 @@ for _fo in 1 2 3; do
   # BOTH PICKER TAPS ARE READ. saf_finish_grant reads the picker AFTER the walk, so a picker that ignored the press into
   # Documents and jumped straight to kptree finished the grant identically - the row could not tell the two apart.
   tapt_effect fo1a '^Documents$'; FOA=$?; sleep 2; tapt_effect fo1b '^kptree$'; FOB=$?; sleep 2
+  # A WALK THAT COULD NOT BE MADE IS NOT THE APP WITHHOLDING ITS EXPLANATION. tapt_effect's 2 is 'no screen to
+  # compare', which is this row's instrument; 1 is 'the press landed and nothing moved', which is a reading about
+  # the app and stays a failure.
+  { [ "$FOA" = 2 ] || [ "$FOB" = 2 ]; } && FOMISS=$((FOMISS+1))
   saf_finish_grant kptree "$FO_SINCE" safopen || SAF_OPEN_WHY="$SAF_WHY"
   texts fo2 >/dev/null 2>&1
   [ "$FOA" = 0 ] && [ "$FOB" = 0 ] && grep -q 'Allow all files access' "$OUT/fo2.xml" && break
@@ -200,7 +204,14 @@ case "$FO2" in
   *com.android.settings*) FO2WHY="a bare jump to Settings with nothing from the app: ${FO2T}" ;;
   *) FO2WHY="$FO2WHY; text: ${FO2T}" ;;
 esac
-res AF-FIRSTOPEN-EXPLAIN "a folder picked with no all-files access gets the app's own explanation and both of its buttons, with no Settings jump it did not explain (${FO2WHY})" $FO2OK "fo2.xml; foreground ${FO2:-none}"
+if [ "$FOMISS" -ge 3 ]; then
+  # EVERY ATTEMPT DIED AT THE TAPS: the picker could not be walked or its screens could not be read, so the
+  # absence of the explanation is unknown rather than the app's answer.
+  resn AF-FIRSTOPEN-EXPLAIN "a folder picked with no all-files access gets the app's own explanation and both of its buttons" \
+    "the picker taps could not be made or their screens could not be read on all 3 attempts (tapt_effect rc 2), so the explanation's absence is unknown; this is not the product's answer"
+else
+  res AF-FIRSTOPEN-EXPLAIN "a folder picked with no all-files access gets the app's own explanation and both of its buttons, with no Settings jump it did not explain (${FO2WHY})" $FO2OK "fo2.xml; foreground ${FO2:-none}"
+fi
 adb shell input keyevent 4 >/dev/null 2>&1; sleep 2
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6
 

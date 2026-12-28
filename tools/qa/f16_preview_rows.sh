@@ -193,7 +193,7 @@ fi
 # Download reopens inside it. So the first screen is backed out of, twice at most, before DCIM is looked for: a refusal the
 # leg can walk out of is a waypoint and never a row, and the guard below still refuses to press USE THIS FOLDER on one.
 open_md() { # $1 = file name as a regex, $2 = text that must appear in the editor once it is open
-  local try k j inp ref
+  local try k j inp ref unread=0
   for try in 1 2 3; do
     PICK_SINCE=$(saf_since)   # taken BEFORE the chord: an earlier open in this run must not answer for this grant
     cshift o; sleep 12
@@ -209,6 +209,10 @@ open_md() { # $1 = file name as a regex, $2 = text that must appear in the edito
     dump picker >/dev/null 2>&1
     inp=$(grep -o 'text="kpproj"' "$OUT/picker.xml" 2>/dev/null | wc -l)
     ref=$(grep -o 'Can.t use this folder' "$OUT/picker.xml" 2>/dev/null | wc -l)
+    # A TAP THAT COULD NOT BE MADE OR READ IS NOT THE PRODUCT FAILING TO OPEN THE FILE. tapt_effect's 2 says "there was
+    # no screen to compare"; 1 says "the press landed and nothing moved". The first is this row's own instrument, the
+    # second is a reading about the app - only the first may make the row abstain.
+    if [ "$TA" = 2 ] || [ "$TB" = 2 ]; then unread=1; continue; fi
     if [ "$inp" -lt 1 ] || [ "$ref" -ne 0 ] || [ "$TA" -ne 0 ] || [ "$TB" -ne 0 ]; then continue; fi
     saf_finish_grant kpproj "${PICK_SINCE:-0}" safopen || SAF_OPEN_WHY="$SAF_WHY"
     for k in 1 2 3; do
@@ -221,13 +225,21 @@ open_md() { # $1 = file name as a regex, $2 = text that must appear in the edito
       done
     done
   done
+  [ "$unread" = 1 ] && return 2          # 2 = the instrument failed; 1 = the file never opened
   return 1
 }
 
-OPENED=0; open_md 'f16\.md' 'Heading' && OPENED=1
+OPENED=0; open_md 'f16\.md' 'Heading'; ORC=$?; [ "$ORC" = 0 ] && OPENED=1
 shot f16-before; texts f16-before >/dev/null
 LANG_MD=$(editor_lang f16-before)
-res F16-PREVIEW-FILE "the fixture is open and it is a MARKDOWN buffer before anything is pressed: the editor carries the fixture ($OPENED) and the status line reads '$LANG_MD'. A Ctrl+N buffer is untitled.txt, which showPreview refuses with a toast, so a plain-text buffer has to fail here by name rather than produce four zeros below" $([ "$OPENED" = 1 ] && [ "$LANG_MD" = "Markdown" ] && echo 1 || echo 0) "see f16-before.png; status: $(status_node f16-before)"
+if [ "$ORC" = 2 ]; then
+  # ABSTAIN, AND SAY WHICH FAILURE IT IS: the taps could not be made or their screens could not be read, so
+  # whether the fixture is open is unknown. That is this row's instrument, not the app.
+  resn F16-PREVIEW-FILE "the fixture is open and it is a MARKDOWN buffer before anything is pressed" \
+    "the picker taps could not be made or their screens could not be read (tapt_effect rc 2), so whether the fixture opened is unknown; this is not the product's answer"
+else
+  res F16-PREVIEW-FILE "the fixture is open and it is a MARKDOWN buffer before anything is pressed: the editor carries the fixture ($OPENED) and the status line reads '$LANG_MD'. A Ctrl+N buffer is untitled.txt, which showPreview refuses with a toast, so a plain-text buffer has to fail here by name rather than produce four zeros below" $([ "$OPENED" = 1 ] && [ "$LANG_MD" = "Markdown" ] && echo 1 || echo 0) "see f16-before.png; status: $(status_node f16-before)"
+fi
 # EVERY COUNT BELOW IS AN OCCURRENCE COUNT. A uiautomator dump is ONE LINE, so `grep -c` on it returns 1 for a
 # screen with one match and 1 for a screen with fifty - a number that can only be 0 or 1. `grep -o PAT | wc -l` counts
 # matches. These are presence/absence assertions (-ge 1, -eq 0), so no verdict changes; what changes is that the reader
