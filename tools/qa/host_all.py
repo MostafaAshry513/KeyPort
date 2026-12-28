@@ -1157,10 +1157,6 @@ def self_test():
                                 'exiting on a subject that did not declare it'))
     cases.append((rows[3][1], 'a sabotage check that exits non-zero counts as passing'))
     cases.append(([r[0] for r in rows] == [c[0] for c in checks], 'the table names every check, in order'))
-    bad = 0
-    for ok, label in cases:
-        print(('  ok   ' if ok else '  FAIL ') + label)
-        bad += 0 if ok else 1
     # THE SHARDING IS PROVEN, NOT ASSUMED. A sharding that runs all but a few of the registry's subjects reads exactly like a green one, and
     # the seventeen it skipped are the ones nobody looks for again. These cases assert the property the runners depend
     # on, and the third one is the sabotage: a registry with a duplicate label must be refused rather than counted twice.
@@ -1172,8 +1168,22 @@ def self_test():
     okdup, whyd = verify_shards(dup, 2)
     cases.append((not okdup, 'a duplicated subject is refused (%s)' % whyd))
     small = [c for c in CHECKS if c[0] != CHECKS[3][0]]
+    # THE FIXTURE HAS TO HAVE REMOVED SOMETHING. verify_shards(small, 3) is satisfied by a registry of one as easily as
+    # by a registry of all-but-one, so the filter could be inverted and the case below still passed - it was asserting a
+    # fixture it built rather than the result. The size is asserted first, so the filter has to do its job.
+    cases.append((len(small) == len(CHECKS) - 1,
+                  'the smaller registry drops exactly one subject (%d of %d)' % (len(small), len(CHECKS))))
     oks, whys = verify_shards(small, 3)
     cases.append((oks, 'a shard of a smaller registry still covers all of it (%s)' % whys))
+    # THE VERDICT IS COUNTED AFTER EVERY CASE IS APPENDED. This loop used to run BEFORE the shard section appended its
+    # five cases, so none of them was ever counted: they were built, appended, and then only included in the printed
+    # total as passes. A case appended after the count is not a case, and the harness named two of them as flips that
+    # changed nothing before this line existed - the duplicate-refusal sabotage among them, which is the one that
+    # proves a sharding that counts a subject twice is refused.
+    bad = 0
+    for ok, label in cases:
+        print(('  ok   ' if ok else '  FAIL ') + label)
+        bad += 0 if ok else 1
     print('host_all self-test: %d passed, %d failed' % (len(cases) - bad, bad))
     return 1 if bad else 0
 
