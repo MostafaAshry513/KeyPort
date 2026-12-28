@@ -244,10 +244,10 @@ done 3< "$OUT/cases.txt"
 
 # SB1 (phone widths only): the sidebar floats over the editor; tapping the editor area outside the panel must dismiss it.
 case $SCREEN in phone360|narrow270|portrait411)
-  fresh clear; kc $CTRL 30; sleep 2; dump SB1a; shot SB1a-open   # clear kept, as above
+  fresh clear; kc $CTRL 30; sleep 2; dump SB1a >/dev/null; shot SB1a-open   # clear kept, as above
   if grep -q 'No folder\|Ctrl+Shift+O to open a folder' "$OUT/SB1a.xml"; then
     W=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f1); H=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f2)
-    adb shell input tap $((W*85/100)) $((H/2)); sleep 2; dump SB1b; shot SB1b-after-tap
+    adb shell input tap $((W*85/100)) $((H/2)); sleep 2; dump SB1b >/dev/null; shot SB1b-after-tap
     if ! grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/SB1b.xml"; then r=FAIL; f="SB1b dump has no editor status bar (empty dump or editor still covered): a missing sidebar header proves nothing"; elif grep -q 'No folder\|Ctrl+Shift+O to open a folder' "$OUT/SB1b.xml"; then r=FAIL; f="sidebar still open after tapping the editor area (no outside-tap dismiss)"; else r=PASS; f=clean; fi
   else r=FAIL; f="sidebar did not open with Ctrl+B"; fi
   [ "$r" = FAIL ] && fails=$((fails+1))

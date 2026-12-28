@@ -54,7 +54,7 @@ adb shell am start -a android.intent.action.VIEW -d "'$URI'" -t text/x-sh \
   --grant-read-uri-permission --grant-write-uri-permission -n $PKG/.MainActivity > "$OUT/di-intent.txt" 2>&1
 OPENED=0
 for i in $(seq 1 12); do
-  sleep 2; dump di-open
+  sleep 2; dump di-open >/dev/null
   grep -q 'handed\.sh' "$OUT/di-open.xml" 2>/dev/null && { OPENED=1; break; }
 done
 if [ "$OPENED" = 1 ]; then

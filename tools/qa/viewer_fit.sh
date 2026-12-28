@@ -79,7 +79,7 @@ for fs in 1.0 1.3 1.5; do
     res "BDFIT-fs$fs" "the big viewer opened on big12.txt at font_scale $fs" 0 "picker never handed the file to the app"
     dump "vf-$fs"; shot "vf-$fs"; continue
   fi
-  sleep 4; dump "vf-$fs"; shot "vf-$fs"
+  sleep 4; dump "vf-$fs" >/dev/null; shot "vf-$fs"
   V=$(grep -c 'read-only viewer' "$OUT/vf-$fs.xml"); R=$(grep -c 'line of text 0' "$OUT/vf-$fs.xml")
   res "BDFIT-fs$fs" "the big viewer shows big12.txt at font_scale $fs" $([ "$V" -gt 0 ] && [ "$R" -gt 0 ] && echo 1 || echo 0) "viewer nodes $V, first-line nodes $R"
   echo "== fs$fs: $(adb shell wm density | tr -d '\r') $(adb shell settings get system font_scale | tr -d '\r')" >> "$OUT/bdfit.txt"
