@@ -875,6 +875,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Copy Line", "") { copyLineOrSelection() },
         Cmd("Edit: Copy Word at Caret", "") { copyWordAtCaret() },
         Cmd("Edit: Copy the Selection with Line Numbers", "") { copyNumberedSelection() },
+        Cmd("Edit: Copy the Selection as a Code Block", "") { copySelectionAsCodeBlock() },
         Cmd("Edit: Insert Current File Name", "") { insertFileInfo(false) },
         Cmd("Edit: Insert Current File Path", "") { insertFileInfo(true) },
         Cmd("Edit: Insert Date", "") { insertStamp(false) },
@@ -952,7 +953,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "file.copyFolderName" to { copyFolderName() },
         "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
         "edit.cut" to { cutLineOrSelection() }, "edit.copy" to { copyLineOrSelection() },
-        "edit.copyLine" to { copyLineOrSelection() }, "edit.copyWord" to { copyWordAtCaret() }, "edit.copyNumbered" to { copyNumberedSelection() }, "edit.selectWord" to { editOp { if (!EditOps.selectWordAt(it)) say("edit.selectWord", "No word at the caret") } }, "edit.selectMatchingBracket" to { editOp { if (!EditOps.selectToMatchingBracket(it)) say("edit.selectMatchingBracket", "No matching bracket at the caret") } }, "edit.cutLine" to { cutLineOrSelection() },
+        "edit.copyLine" to { copyLineOrSelection() }, "edit.copyWord" to { copyWordAtCaret() }, "edit.copyNumbered" to { copyNumberedSelection() }, "edit.copyFence" to { copySelectionAsCodeBlock() }, "edit.selectWord" to { editOp { if (!EditOps.selectWordAt(it)) say("edit.selectWord", "No word at the caret") } }, "edit.selectMatchingBracket" to { editOp { if (!EditOps.selectToMatchingBracket(it)) say("edit.selectMatchingBracket", "No matching bracket at the caret") } }, "edit.cutLine" to { cutLineOrSelection() },
         "edit.pasteHistory" to { pasteHistory() },
         "find.replacePreview" to { replaceAllPreview() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
         "edit.selectAll" to { editor?.selectAll() }, "edit.insertFileName" to { insertFileInfo(false) }, "edit.insertFilePath" to { insertFileInfo(true) }, "edit.insertDate" to { insertStamp(false) }, "edit.insertDateTime" to { insertStamp(true) },
@@ -5276,6 +5277,26 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val out = NumberedCopy.format(text, first)
         setClipboard(out)
         say("edit.copyNumbered", "Copied " + out.count { it == '\n' } + " numbered line(s)")
+    }
+
+    /**
+     * Edit: Copy the Selection as a Code Block - the selection wrapped in a fenced block whose language tag comes from
+     * the tab's own scope, so a snippet pasted into a chat, an issue or a note is highlighted without the reader typing
+     * the tag. The fence and the tag are [MdCodeBlock]'s (the same builder Wrap in Code Block uses, so a tag that would
+     * break the fence is sanitised the same way) and the language is [Syntax.languageName]'s answer lower-cased, which
+     * is what a fence in the wild carries. Nothing selected is refused: an empty fence is not a snippet.
+     */
+    private fun copySelectionAsCodeBlock() {
+        val doc = docs.getOrNull(active) ?: run { say("edit.copyFence", "No file is open"); return }
+        val ed = editor ?: run { say("edit.copyFence", "No editor to copy from"); return }
+        val c = ed.cursor
+        if (!c.isSelected) { say("edit.copyFence", "Select the code to copy first"); return }
+        val body = ed.text.substring(c.left, c.right)
+        if (body.isBlank()) { say("edit.copyFence", "Nothing to copy"); return }
+        val tag = MdCodeBlock.infoString(Syntax.languageName(doc.scope, doc.name))
+        val out = MdCodeBlock.wrap(body, tag)
+        setClipboard(out)
+        say("edit.copyFence", if (tag.isEmpty()) "Copied as a plain code block" else "Copied as a " + tag + " code block")
     }
 
     /** Edit: Cut / Cut Line - the selection when there is one, the whole line otherwise, in one undo step. */
