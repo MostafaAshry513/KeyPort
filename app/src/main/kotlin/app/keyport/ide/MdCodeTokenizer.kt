@@ -39,6 +39,12 @@ object MdCodeTokenizer {
      */
     val PER_LINE: Duration = Duration.ofMillis(50)
 
+    /** A line this short cannot hold a frame, so a stop on it is the machine's load rather than the line's cost. */
+    private const val SHORT_LINE = 200
+
+    /** The budget used for the second pass over a short line that stopped early: effectively no budget. */
+    private val NO_BUDGET: Duration = Duration.ofSeconds(30)
+
     fun tokenize(grammar: IGrammar, code: String, perLine: Duration = PER_LINE): Tokenized {
         if (code.isEmpty()) return Tokenized(emptyList(), 0)
         val raw = ArrayList<MdCodeSpan>()
@@ -49,7 +55,15 @@ object MdCodeTokenizer {
         // reported one character early per line - the drift a reader sees as a colour that starts one letter late.
         val lines = code.split("\n")
         for ((i, line) in lines.withIndex()) {
-            val result = if (state == null) grammar.tokenizeLine(line) else grammar.tokenizeLine(line, state, perLine)
+            var result = if (state == null) grammar.tokenizeLine(line) else grammar.tokenizeLine(line, state, perLine)
+            // A SHORT LINE THAT STOPPED EARLY IS THE MACHINE, NOT THE LINE. The per-line budget protects the frame from a
+            // pathological line; a line of a few dozen characters cannot be pathological, so when one stops early under load
+            // (measured 28 Dec 2026: load average 14-16 while the device walk ran, a three-line class declaration reported
+            // stoppedEarly=1) the line is tokenized once more without a budget. The budget still applies to every long line,
+            // and to the first pass of every line, so a genuinely pathological line still stops.
+            if (result.isStoppedEarly() && line.length <= SHORT_LINE) {
+                result = if (state == null) grammar.tokenizeLine(line) else grammar.tokenizeLine(line, state, NO_BUDGET)
+            }
             if (result.isStoppedEarly()) stopped++
             for (token in result.getTokens()) {
                 val start = token.getStartIndex()
