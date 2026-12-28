@@ -528,7 +528,20 @@ AFG=$($ADB shell appops get $PKG MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r
 # sequence, taps app.py in the app's own sidebar, and returns 0 only when the app logged file.open name=app.py.
 # THE INPUT-CALL FAULT IN THIS LEG IS NOT TOUCHED HERE: its 'right' exits 255 on a map that had lost the arm, and the
 # arrows patch restores right 22 and makes the resolver refuse an unknown name instead.
-TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
+TABFORC=0; TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null) || TABFORC=$?
+if [ "${TABFORC:-0}" -ge 2 ]; then
+  # A FAILED READ IS NOT "THE APP NEVER OPENED app.py". This is the cold-open count the tab_is below compares against,
+  # so a zero would let an open from an earlier run stand as this one, and every cell below would grade a screen the
+  # harness never read. The read's exit is taken first, and the leg stops above the open loop rather than under the
+  # branch that already writes these four rows.
+  TABREAD="logcat-full.txt could not be read (grep exit ${TABFORC}), so this run cannot say whether the app opened app.py"
+  resn_sel F14-RENAME-CROSS "renaming a call in app.py renames the definition in lib.py on disk, byte for byte, and leaves other.py alone" "$TABREAD"
+  resn_sel F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all" "$TABREAD"
+  resn_sel F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$TABREAD"
+  resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$TABREAD"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+TABFO=${TABFO:-0}
 OPENED=0; OPEN_WHY=""
 [ "$COLD" = 0 ] && for try in 1 2 3; do
   openfile 'app\.py' kpproj && { OPENED=1; break; }
