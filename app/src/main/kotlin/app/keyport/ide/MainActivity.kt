@@ -731,6 +731,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Preferences: Keyboard Shortcut Command Ids", "") { showKeyList() },
         Cmd("Settings: Copy the Current Settings as Text", "") { copySettingsText() },
         Cmd("Settings: Copy the Keybindings as Text", "") { copyKeymapText() },
+        Cmd("Settings: Copy the Command List as Text", "") { copyCommandList() },
         Cmd("Edit: Add Cursor Below", "Ctrl+Alt+Down") { (editor as? KpEditor)?.addCaretLine(true) },
         Cmd("Edit: Add Cursor Above", "Ctrl+Alt+Up") { (editor as? KpEditor)?.addCaretLine(false) },
         Cmd("Edit: Clear Extra Cursors", "") { (editor as? KpEditor)?.clearExtras() },
@@ -1015,7 +1016,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "view.split" to { toggleSplit() }, "view.focusLeft" to { focusPane(false) }, "view.focusRight" to { focusPane(true) },
         "view.menuBar" to { openMenuBar() }, "view.nextPart" to { focusNextPart(1) }, "view.prevPart" to { focusNextPart(-1) },
         "view.explorerTree" to { focusTree() },
-        "settings.open" to { openSettings() }, "settings.ui" to { showSettingsUi = true }, "settings.keybindings" to { openKeybindings() }, "settings.copyText" to { copySettingsText() }, "settings.copyKeys" to { copyKeymapText() },
+        "settings.open" to { openSettings() }, "settings.ui" to { showSettingsUi = true }, "settings.keybindings" to { openKeybindings() }, "settings.copyText" to { copySettingsText() }, "settings.copyKeys" to { copyKeymapText() }, "settings.copyCommands" to { copyCommandList() },
         "settings.defaultKeybindings" to { showKeyList() },
         "lsp.gotoDefinition" to { lspDefinition() }, "lsp.typeDefinition" to { lspTypeDefinition() }, "lsp.references" to { lspReferences() }, "lsp.rename" to { lspRename() }, "lsp.quickfix" to { lspQuickFix() },
         "lsp.format" to { lspFormat() }, "lsp.hover" to { hoverAtCursor() },
@@ -6506,6 +6507,19 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (text.isEmpty()) { say("settings.copyKeys", "The keymap is empty"); return }
         setClipboard(text)
         say("settings.copyKeys", "Copied " + (text.count { it == '\n' } + 1) + " binding(s)")
+    }
+
+    /**
+     * Settings: Copy the Command List as Text - every palette command, one per line, with its chord where it has one,
+     * on the clipboard. "Is there a command for X?" is a question a reader asks of the app and of a colleague, and the
+     * palette itself is a list you scroll rather than a list you can quote. The order is the palette's own, so the
+     * answer reads like the thing it describes.
+     */
+    private fun copyCommandList() {
+        val text = commands.joinToString("\n") { c -> if (c.keys.isEmpty()) c.name else c.name + "  (" + c.keys + ")" }
+        if (text.isEmpty()) { say("settings.copyCommands", "No commands to copy"); return }
+        setClipboard(text)
+        say("settings.copyCommands", "Copied " + commands.size + " command(s)")
     }
 
     /** Apply a settings change from the GUI: update live state, prefs and settings.json. */
