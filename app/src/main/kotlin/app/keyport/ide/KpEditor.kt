@@ -259,6 +259,30 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
     fun deleteForward() = applyReps { t, sels -> MultiOps.deleteForward(t, sels) }
 
     /**
+     * Edit: Toggle Line Comment at every caret - [CommentAll.plan] decides the edits over the union of the lines any
+     * caret touches (all commented -> uncomment, else comment at the shallowest indentation) and where each caret ends
+     * up; this applies them in reverse in one batch, one undo, and restores the caret set. Returns false when there was
+     * nothing to comment (every touched line is blank).
+     */
+    fun commentAll(prefix: String): Boolean {
+        val t = text
+        val plan = CommentAll.plan(t.toString(), all(), prefix)
+        if (plan.reps.isEmpty()) return false
+        guarded {
+            t.beginBatchEdit()
+            try {
+                for (r in plan.reps.asReversed()) t.replace(r.start, r.end, r.text)
+            } finally {
+                t.endBatchEdit()
+            }
+            setPrimary(plan.carets[0])
+            extras = plan.carets.drop(1)
+        }
+        postInvalidate()
+        return true
+    }
+
+    /**
      * Edit: Indent / Outdent at every caret - [IndentAll.plan] decides the edits for every line any caret touches and
      * where each caret ends up; this applies them as one batch (one undo) and restores the caret set. The primary stays
      * the primary, so the single-caret readers in the editor keep working after the batch. Returns false when there was

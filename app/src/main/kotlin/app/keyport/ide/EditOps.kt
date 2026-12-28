@@ -27,6 +27,9 @@ object EditOps {
             val b = CommentSyntax.block(scope) ?: return false
             return toggleBlock(ed, b.first, b.second)
         }
+        // SEVERAL CARETS COMMENT EVERY LINE THEY TOUCH, in one batch - the same delegation the case, token and indent
+        // commands use. The block-delimiter path above stays on the primary: see CommentAll's note.
+        if (ed is KpEditor && ed.extras.isNotEmpty()) return ed.commentAll(p)
         val (a, b) = ed.range()
         val t = ed.text
         val lines = (a..b).filter { t.getLineString(it).isNotBlank() }

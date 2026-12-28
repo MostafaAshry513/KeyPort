@@ -35,24 +35,8 @@ object IndentAll {
                 if (n > 0) reps.add(Rep(ls, ls + n, ""))
             }
         }
-        val carets = sels.map { Sel(shift(it.anchor, reps), shift(it.head, reps)) }
+        val carets = sels.map { Sel(TextShift.apply(it.anchor, reps), TextShift.apply(it.head, reps)) }
         return Plan(reps, carets)
-    }
-
-    /** Where [off] ends up once [reps] (all at line starts, in ascending order) are applied. */
-    private fun shift(off: Int, reps: List<Rep>): Int {
-        var delta = 0
-        for (r in reps) {
-            // A REPLACEMENT THAT STARTS WHERE THE CARET SITS APPLIES TO IT: an indent inserted at column 0 is text the
-            // caret now sits after, so the caret follows its line instead of being left in front of the indentation.
-            if (r.start > off) break
-            if (off < r.end) {
-                // The caret was inside removed whitespace: it lands where that whitespace began.
-                return r.start + delta + minOf(off - r.start, r.text.length)
-            }
-            delta += r.text.length - (r.end - r.start)
-        }
-        return off + delta
     }
 
     private fun lineStart(text: String, line: Int): Int {
