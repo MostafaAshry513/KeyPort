@@ -217,8 +217,12 @@ fresh clear; adb shell "input keycombination $CTRL 39"; sleep 0.3; adb shell inp
 res EF16 "Ctrl+K Ctrl+S opens keybindings.json tab" $(grep -q 'keybindings' "$OUT/e16.xml" && lang_on e16 JSON && echo 1 || echo 0) "e16.xml: the tab carries the file's name AND the status line leads with JSON and the cursor, so the tab is in front with its grammar resolved and not a list entry naming it"
 fresh clear; ctrl comma; sleep 2; texts e17 >/dev/null
 res EF17 "Ctrl+, opens settings.json with the documented keys" $(lang_on e17 JSON && grep -q 'fontSize' "$OUT/e17.xml" && echo 1 || echo 0) "e17.xml: the status line leads with JSON and the editor body carries the documented fontSize key (Settings.kt:185). The file name alone is no longer enough: a tab label carries it, and so does a tab whose body never loaded"
-fresh clear; pal "toggle auto save"; ctrl comma; sleep 2; texts e18 >/dev/null
-res EF18 "palette 'Toggle Auto Save' changes settings (settings.json shows autosave on)" $(lang_on e18 JSON && grep -q 'onFocusChange' "$OUT/e18.xml" && echo 1 || echo 0) "e18.xml: the status line leads with JSON and the body carries the value the toggle writes, autosave onFocusChange (MainActivity.kt:561 sets the flag, :5074 maps it into the json). The autosave KEY is in every settings file the app writes (Settings.kt:190), so grepping for it passed on a file that still said off"
+# THE QUERY NAMES THE COMMAND, NOT A PREFIX OF TWO. "toggle auto save" ranks "File: Toggle Auto Save (on focus loss)" and
+# "File: Toggle Auto Save (after a delay)" within 0 points of each other, so the row took whichever the ranking put first and
+# then judged a setting it had not chosen - a measurement of the scorer, not of the toggle. Typing the command's own name
+# removes the tie instead of abstaining on it: the observation was too coarse at the query, not at the screen.
+fresh clear; pal "File: Toggle Auto Save (on focus loss)"; ctrl comma; sleep 2; texts e18 >/dev/null
+res EF18 "palette 'File: Toggle Auto Save (on focus loss)', named in full so the ranking cannot pick the other autosave command: settings.json shows autosave on" $(lang_on e18 JSON && grep -q 'onFocusChange' "$OUT/e18.xml" && echo 1 || echo 0) "e18.xml: the status line leads with JSON and the body carries the value the toggle writes, autosave onFocusChange (MainActivity.kt:561 sets the flag, :5074 maps it into the json). The autosave KEY is in every settings file the app writes (Settings.kt:190), so grepping for it passed on a file that still said off"
 # --- files ---
 fresh clear; txt "x"; ctrl n; ctrl n; sleep 1; texts e19 >/dev/null; N=$(grep -o 'untitled' "$OUT/e19.xml" | wc -l)
 res EF19 "Ctrl+N twice gives 3 tabs (untitled nodes $N)" $([ "$N" -ge 3 ] && echo 1 || echo 0) "e19.xml"
