@@ -650,7 +650,19 @@ if want F14-RENAME-CROSS-CONTROL; then
 clear_hot F14-RENAME-CROSS-CONTROL other.py
 # A name that lives in one file only. The open file is renamed in its buffer, which is not a disk write, so NO fixture
 # may change: a build that rewrote every file in the project whenever a rename ran would fail here and pass the row above.
-TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
+TABFORC=0; TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null) || TABFORC=$?
+if [ "${TABFORC:-0}" -ge 2 ]; then
+  # A FAILED READ IS NOT "THE APP NEVER OPENED other.py". `|| true` here turned an unreadable dump into a red against the
+  # product, and every row below then graded a screen the harness never read. The read's own exit is checked first,
+  # and a read that failed says so instead of counting as an absence. Above the abstention branch, not below it:
+  # a guard under a branch that already wrote a row is a line that looks like protection and protects nothing.
+  TABREAD="logcat-full.txt could not be read (grep exit ${TABFORC}), so this run cannot say whether the app opened other.py"
+  resn_sel F14-RENAME-CROSS-CONTROL "a rename of a name that lives in one file writes no file at all" "$TABREAD"
+  resn_sel F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$TABREAD"
+  resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$TABREAD"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+TABFO=${TABFO:-0}
 TP1=""; tree_pick other.py 8 || TP1="$TREE_WHY"; sleep 5; shot f14-cross-ctl-open
 TABWHY=$(tab_is tabchk-other other.py 'x = 1' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
@@ -715,7 +727,18 @@ if [ -n "$TBSTATE" ]; then
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 ctrl p; sleep 2
-TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
+TABFORC=0; TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null) || TABFORC=$?
+if [ "${TABFORC:-0}" -ge 2 ]; then
+  # A FAILED READ IS NOT "THE APP NEVER OPENED lib.py". `|| true` here turned an unreadable dump into a red against the
+  # product, and every row below then graded a screen the harness never read. The read's own exit is checked first,
+  # and a read that failed says so instead of counting as an absence. Above the abstention branch, not below it:
+  # a guard under a branch that already wrote a row is a line that looks like protection and protects nothing.
+  TABREAD="logcat-full.txt could not be read (grep exit ${TABFORC}), so this run cannot say whether the app opened lib.py"
+  resn_sel F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$TABREAD"
+  resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$TABREAD"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+TABFO=${TABFO:-0}
 TP2=""; tree_pick lib.py 8 || TP2="$TREE_WHY"; sleep 5; shot f14-tab-lib-open
 TABWHY=$(tab_is tabchk-lib1 lib.py '    return' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
@@ -725,7 +748,18 @@ if [ -n "$TABWHY" ]; then
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 ctrl p; sleep 2
-TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
+TABFORC=0; TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null) || TABFORC=$?
+if [ "${TABFORC:-0}" -ge 2 ]; then
+  # A FAILED READ IS NOT "THE APP NEVER OPENED app.py". `|| true` here turned an unreadable dump into a red against the
+  # product, and every row below then graded a screen the harness never read. The read's own exit is checked first,
+  # and a read that failed says so instead of counting as an absence. Above the abstention branch, not below it:
+  # a guard under a branch that already wrote a row is a line that looks like protection and protects nothing.
+  TABREAD="logcat-full.txt could not be read (grep exit ${TABFORC}), so this run cannot say whether the app opened app.py"
+  resn_sel F14-RENAME-TAB "an open tab of a file the rename wrote follows the write, so saving that tab does not undo the rename" "$TABREAD"
+  resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$TABREAD"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+TABFO=${TABFO:-0}
 TP3=""; tree_pick app.py 8 || TP3="$TREE_WHY"; sleep 5; shot f14-tab-app-open
 TABWHY=$(tab_is tabchk-app2 app.py 'from lib import greet' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
@@ -796,7 +830,17 @@ if [ -n "$TCSTATE" ]; then
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
 fi
 ctrl p; sleep 2
-TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
+TABFORC=0; TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null) || TABFORC=$?
+if [ "${TABFORC:-0}" -ge 2 ]; then
+  # A FAILED READ IS NOT "THE APP NEVER OPENED lib.py". `|| true` here turned an unreadable dump into a red against the
+  # product, and every row below then graded a screen the harness never read. The read's own exit is checked first,
+  # and a read that failed says so instead of counting as an absence. Above the abstention branch, not below it:
+  # a guard under a branch that already wrote a row is a line that looks like protection and protects nothing.
+  TABREAD="logcat-full.txt could not be read (grep exit ${TABFORC}), so this run cannot say whether the app opened lib.py"
+  resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$TABREAD"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+TABFO=${TABFO:-0}
 TP4=""; tree_pick lib.py 8 || TP4="$TREE_WHY"; sleep 5; shot f14-tabc-lib-open
 TABWHY=$(tab_is tabchk-lib2 lib.py '    return' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
@@ -806,7 +850,17 @@ if [ -n "$TABWHY" ]; then
 fi
 txt "x"; sleep 2                                            # an unsaved edit: this tab is dirty
 ctrl p; sleep 2
-TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
+TABFORC=0; TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null) || TABFORC=$?
+if [ "${TABFORC:-0}" -ge 2 ]; then
+  # A FAILED READ IS NOT "THE APP NEVER OPENED app.py". `|| true` here turned an unreadable dump into a red against the
+  # product, and every row below then graded a screen the harness never read. The read's own exit is checked first,
+  # and a read that failed says so instead of counting as an absence. Above the abstention branch, not below it:
+  # a guard under a branch that already wrote a row is a line that looks like protection and protects nothing.
+  TABREAD="logcat-full.txt could not be read (grep exit ${TABFORC}), so this run cannot say whether the app opened app.py"
+  resn_sel F14-RENAME-TAB-CONTROL "a tab with an unsaved edit is skipped and named, and its file keeps its bytes" "$TABREAD"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+fi
+TABFO=${TABFO:-0}
 TP5=""; tree_pick app.py 8 || TP5="$TREE_WHY"; sleep 5; shot f14-tabc-app-open
 TABWHY=$(tab_is tabchk-app3 app.py 'from lib import greet' 15 "${TABFO:-0}")
 if [ -n "$TABWHY" ]; then
