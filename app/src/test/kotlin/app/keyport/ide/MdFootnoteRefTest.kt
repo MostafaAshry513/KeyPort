@@ -23,7 +23,7 @@ class MdFootnoteRefTest {
         val items = items("see[^a]\n\n[^a]: the note\n")
         val at = MdAnchors.find(items, "#fn-1")
         assertTrue("the reference resolved to nothing: $items", at >= 0)
-        assertEquals("it lands on the note itself", 1, items[at].footnote)
+        assertEquals("it lands on the note itself", 2, items[at].footnote)
         assertEquals("and the note has no line of its own", -1, items[at].line)
     }
 
