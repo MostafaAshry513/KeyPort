@@ -230,6 +230,16 @@ mfp_popup() { # showing | closed | unknown, decided by the LAST popup event the 
     *)                                echo unknown ;;
   esac
 }
+
+# THE APP'S OWN STATEMENT AT THE KEYSTROKE, INSTEAD OF AN INFERENCE FROM EVENT HISTORY. mfp_popup() decides "showing" from
+# the last popup event the app wrote, which is a reading of history and not of the moment: a popup-pos followed by a hide
+# 100 ms later reads as showing, and a popup that was never up reads the same as one dismissed before the key. On
+# 2026-12-28 this script red'd on 7a4cea6d and 948d3cd9 and was green on 52c3566e, and without the state at the keystroke
+# neither a red nor a green says whether there was a popup to commit at all. KpCompletionWindow.kt:122 writes one line per
+# key the window sees, with showing= and inProgress= for that key, so the state is quoted rather than deduced - and its
+# absence is the one fact that decides NO-SIGNAL, because a window that was never up writes no line.
+mfp_ck() { grep -o 'commit-key .*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1; }
+mfp_ck_field() { printf '%s' "$1" | grep -o "$2=[a-z0-9-]*" | head -1 | cut -d= -f2; }
 # READ BEFORE THE CHORD, ASKED AFTER IT. The IME and any popup already up are facts about the moment the keys are sent, so
 # they are read first; the dispatch lines only exist once the keys have gone, so the gate runs after. mfp_why() turns the
 # pair into the one sentence the cell carries, and it never decides anything on its own: a row that failed its trigger
@@ -256,12 +266,21 @@ mfp_pre()  { MFP_IME=$(mfp_ime); MFP_POP=$(mfp_popup); }
 mfp_post() { # $@ = the key codes the chord sent
   MFP_GATE_OK=1; focus_gate "$(cat "$OUT/logcat-full.txt" 2>/dev/null)" "$@" || MFP_GATE_OK=0
   MFP_LINES=$(printf '%s' "$FOCUS_GATE_LINES" | tr '\n' '|')
+  MFP_CK=$(mfp_ck)
+}
+# THE COMMIT-KEY SENTENCE, in every cell that quotes the state, so a reader sees the app's own words rather than a summary.
+mfp_ck_sentence() {
+  if [ -n "${MFP_CK:-}" ]; then
+    printf "; the app's own commit-key line at that keystroke: '%s' (showing=%s inProgress=%s)" "$MFP_CK" "$(mfp_ck_field "$MFP_CK" showing)" "$(mfp_ck_field "$MFP_CK" inProgress)"
+  else
+    printf "; NO commit-key line was written for this keystroke, so the popup state at the key is not recorded on this build"
+  fi
 }
 mfp_why() {
   if [ "${MFP_GATE_OK:-1}" = 1 ]; then
-    printf 'the IME was %s and a popup was %s when the chord was sent, and each of its keys reached a focused editor (%s)' "${MFP_IME:-unread}" "${MFP_POP:-unread}" "${MFP_LINES:-no dispatch line read}"
+    printf 'the IME was %s and a popup was %s when the chord was sent, and each of its keys reached a focused editor (%s)%s' "${MFP_IME:-unread}" "${MFP_POP:-unread}" "${MFP_LINES:-no dispatch line read}" "$(mfp_ck_sentence)"
   else
-    printf 'the IME was %s and a popup was %s when the chord was sent, and %s (dispatch lines: %s)' "${MFP_IME:-unread}" "${MFP_POP:-unread}" "${FOCUS_GATE_CAUSE:-the focus gate failed}" "${MFP_LINES:-none}"
+    printf 'the IME was %s and a popup was %s when the chord was sent, and %s (dispatch lines: %s)%s' "${MFP_IME:-unread}" "${MFP_POP:-unread}" "${FOCUS_GATE_CAUSE:-the focus gate failed}" "${MFP_LINES:-none}" "$(mfp_ck_sentence)"
   fi
 }
 
@@ -287,17 +306,29 @@ MFWHY="$TAPWHY$TPWHY$MFWHY"
 # ACCEPT-ESC-FLIP: the Esc accept-guard through the FLIPPED popup (EOF, with the IME and any open popup READ before
 # the chord and quoted in the cell, not assumed): Esc closes the popup,
 # the A. line is untouched, caret unchanged (Col 3); Enter after is a plain newline.
+# THE STATE AT THE KEYSTROKE DECIDES WHETHER THIS ROW HAS A SUBJECT. Both flip rows need a popup that was UP when Esc or
+# Tab arrived; the app's own line says whether it was. Absent means no window saw the key at all, and showing=false means
+# there was nothing to commit - either way the row measured a screen without the thing it names, which is NO-SIGNAL.
+ck_gate() { # $1 = the row's own description of what it needs
+  CK1=""
+  if [ -z "${MFP_CK:-}" ]; then
+    CK1="the app wrote no commit-key line for this keystroke, so the popup state at the key is not recorded and this row cannot tell a commit from a key that landed on nothing - $1. $(mfp_why); "
+  elif [ "$(mfp_ck_field "$MFP_CK" showing)" != true ]; then
+    CK1="the app's own commit-key line says the popup was not showing when the key arrived, so there was nothing for this row's guard to reject - $1. $(mfp_why); "
+  fi
+}
 mfp_doc; DOC1=""; [ "$MFP_DOC_OK" = 1 ] || DOC1="$MFP_DOC_WHY; "
 if [ -z "$DOC1" ]; then
 mfp_pre
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot escflip-before; LB=$(stlnr efb)
 mfp_post 29 56
+ck_gate "ACCEPT-ESC-FLIP needs the flipped popup to be up when Esc arrives"
 TRIG1=""; trig escflip-before 'A\.' || TRIG1="the trigger never reached the buffer: the editor's own node text does not end with 'A.' after Shift+A and the period, and a screen with no editor node on it is not an empty buffer (escflip-before.xml) - $(mfp_why), so this row would have judged a key against a document that never received one; "
 adb shell input keyevent 111; sleep 1; shot escflip-mid; SM=$(status efm)
 adb shell input keyevent 66; sleep 1.2; shot escflip-after; LA=$(status efa)
 fi
-if [ -n "$MFWHY" ] || [ -n "$TRIG1" ] || [ -n "$DOC1" ]; then
-  precondition_row "ACCEPT-ESC-FLIP" "ACCEPT-ESC-FLIP: the popup behaviour this row names" "$MFWHY$DOC1$TRIG1"
+if [ -n "$MFWHY" ] || [ -n "$TRIG1" ] || [ -n "$DOC1" ] || [ -n "$CK1" ]; then
+  precondition_row "ACCEPT-ESC-FLIP" "ACCEPT-ESC-FLIP: the popup behaviour this row names" "$MFWHY$DOC1$TRIG1$CK1"
 else
 res ACCEPT-ESC-FLIP "EOF, A. -> FLIPPED popup (escflip-before.png) -> Esc: popup closed, A. line untouched, caret unchanged (status '$SM', expect Ln $LB, Col 3) -> Enter: plain newline (status '$LA', expect Ln $((LB+1)), Col 1)" $(echo "$SM" | grep -q "Ln $LB, Col 3" && echo "$LA" | grep -q "Ln $((LB+1)), Col 1" && echo 1 || echo 0) "see escflip-before.png escflip-mid.png escflip-after.png; the chord's own state: $(mfp_why)"
 fi
@@ -309,11 +340,12 @@ if [ -z "$DOC2" ]; then
 mfp_pre
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; key z; key z; sleep 3; shot tabflip-before; LB=$(stlnr tfb)
 mfp_post 29 56 54
+ck_gate "ACCEPT-TAB-FLIP needs a popup that was up when Tab arrives, or its guard rejects nothing"
 TRIG2=""; trig tabflip-before 'A\.zz' || TRIG2="the trigger never reached the buffer: the editor's own node text does not end with 'A.zz' after the keystrokes (tabflip-before.xml) - $(mfp_why), so the Tab this row sends would land on a document with no prefix to reject; "
 adb shell input keyevent 61; sleep 1.2; shot tabflip-after; LA=$(status tfa)
 fi
-if [ -n "$MFWHY" ] || [ -n "$TRIG2" ] || [ -n "$DOC2" ]; then
-  precondition_row "ACCEPT-TAB-FLIP" "ACCEPT-TAB-FLIP: the popup behaviour this row names" "$MFWHY$DOC2$TRIG2"
+if [ -n "$MFWHY" ] || [ -n "$TRIG2" ] || [ -n "$DOC2" ] || [ -n "$CK1" ]; then
+  precondition_row "ACCEPT-TAB-FLIP" "ACCEPT-TAB-FLIP: the popup behaviour this row names" "$MFWHY$DOC2$TRIG2$CK1"
 else
 res ACCEPT-TAB-FLIP "EOF, A.zz -> popup empty/stale (tabflip-before.png) -> Tab: inserts indent, commits nothing (status '$LA', expect Ln $LB, Col 6-12), the A.zz line keeps its zz" $(echo "$LA" | grep -qE "Ln $LB, Col ([6-9]|1[0-2])" && echo 1 || echo 0) "see tabflip-before.png tabflip-after.png; the chord's own state: $(mfp_why)"
 fi
