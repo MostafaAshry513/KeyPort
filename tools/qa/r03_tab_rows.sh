@@ -23,6 +23,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # There is no mutation build for these: tools/qa/mutations/ has nothing that makes tree ops no-ops. The
 # precondition is the control - the same row on a build that does nothing leaves the tab stale (TABRENAME) or
 # the child missing (EXPAND) and goes red.
+. "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
 . "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-r03-out}; PKG=app.keyport.ide
@@ -166,10 +167,12 @@ for _fo in 1 2 3; do
   # THE COUNT IS TAKEN HERE, BEFORE THE TAPS: whatever opened the picker for this attempt, a result that arrives after
   # this point belongs to this grant and to no earlier one.
   FO_SINCE=$(saf_since)
-  tapt fo1a '^Documents$'; sleep 2; tapt fo1b '^kptree$'; sleep 2
+  # BOTH PICKER TAPS ARE READ. saf_finish_grant reads the picker AFTER the walk, so a picker that ignored the press into
+  # Documents and jumped straight to kptree finished the grant identically - the row could not tell the two apart.
+  tapt_effect fo1a '^Documents$'; FOA=$?; sleep 2; tapt_effect fo1b '^kptree$'; FOB=$?; sleep 2
   saf_finish_grant kptree "$FO_SINCE" safopen || SAF_OPEN_WHY="$SAF_WHY"
   texts fo2 >/dev/null 2>&1
-  grep -q 'Allow all files access' "$OUT/fo2.xml" && break
+  [ "$FOA" = 0 ] && [ "$FOB" = 0 ] && grep -q 'Allow all files access' "$OUT/fo2.xml" && break
   cshift o; sleep 6
 done
 FO2=$(grep -o 'package="[^"]*"' "$OUT/fo2.xml" 2>/dev/null | sort -u | tr '\n' ' ')
