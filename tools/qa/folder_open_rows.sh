@@ -52,6 +52,7 @@ trap 'unrun_rows_on_exit "$?" "row_evidence_sweep"' EXIT
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 . "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_read_back(): the grant is the path the app logged, not the tap that was sent
 . "$(dirname "$0")/lib/saf_picker_state.inc.sh"   # picker_state(): the picker's screen is a refusal, a listing, or unreadable - three facts
+. "$(dirname "$0")/lib/grant_stop.inc.sh"   # grant_stop(): the run that never got its grant, counted and answered 2
 . "$(dirname "$0")/lib/anr.inc.sh"          # anr_suppress: the ANR dialog would cover the screen a row reads
 . "$(dirname "$0")/lib/device_select.inc.sh"   # device_select_require(): one device, or this leg measures nothing
 device_select_require
@@ -637,11 +638,22 @@ tk_leg() { # dump-name  downs  ups : HOME, that many DOWNs, that many UPs, Enter
 # never got the folder, and every tree row came back FAIL with rows '' - a screen the harness never reached reported as
 # a product finding. When the grant did not land, these rows abstain naming the picker's own reason.
 if [ "$GRANT_OK" != 1 ]; then
-  _GRANT_WHY="${PICK_WHY:-the folder picker pass did not finish on ${FOLDER} (Welcome page up: ${WELCOME_UP:-0})}"
-  for _r in F03-TREE-KB-SHOW F03-TREE-KB-MOVE F03-TREE-KB-FOCUS F03-TREE-KB-HIDE F03-TREE-KB-ENTER F03-TREE-KB-EXPAND F03-RESTART-WELCOME-DOOR F03-RESTART-WELCOME-NEVER; do
-    resn "$_r" "the claim this cell makes about the product" "not run: the project folder was never granted, so no tree was on screen: $_GRANT_WHY"
-  done
-  kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 0
+  # THE STOP IS A LIBRARY CALL, SO A HOST TEST CAN DRIVE IT. It writes the eight rows below, counts every NO-SIGNAL row in
+  # the ledger, prints the sentence with that count and the reason, and answers 2 - and grant_stop_selftest.sh runs the same
+  # function against a ledger it writes, because this leg cannot be run without a device and a fixture that runs once by
+  # hand is not a test.
+  # A REASON THAT IS EMPTY IS NOT A REASON, and the pass that returned without one is named rather than left blank: a cell
+  # ending in "no tree was on screen: " reads as a cell that was cut off, and a reader of a log with no reason wants to know
+  # which step to look at.
+  # THE EXIT IS 2, AND IT USED TO BE 0. A run that wrote ten NO-SIGNAL rows and no PASS row exited 0, which skips
+  # lib/exit_tail.inc.sh entirely - so the leg that measured nothing was the one leg whose code said it was fine, and a
+  # caller reading the exit could not tell it from a run that measured. The 127 case on 2026-12-26 was bad and honest: it
+  # exited 2 and said adb could not be run. This one wrote the same kind of ledger and said the opposite of it.
+  grant_stop "${PICK_WHY:-}" saf_pick_folder \
+    F03-TREE-KB-SHOW F03-TREE-KB-MOVE F03-TREE-KB-FOCUS F03-TREE-KB-HIDE F03-TREE-KB-ENTER F03-TREE-KB-EXPAND \
+    F03-RESTART-WELCOME-DOOR F03-RESTART-WELCOME-NEVER
+  _grant_rc=$?
+  kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit "$_grant_rc"
 fi
 
 # ---------- F03-TREE-KB-SHOW ----------

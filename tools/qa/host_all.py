@@ -965,6 +965,16 @@ CHECKS = [
     # the number lived in a person's head and shrank from seven to seventy-nine without anyone being wrong on purpose.
     ('no row is written and exited 1 in one line', [PY, 'tools/qa/row_exit_check.py'], {}),
     ('row exit check self-test', [PY, 'tools/qa/row_exit_check.py', '--self-test'], {}),
+    # THE STOP A LEG SAYS WHEN IT NEVER GOT ITS GRANT, driven on the host: the count is read off the ledger, a missing reason
+    # is NOT-NAMED with the pass that lost it, and the code is 2. On 2026-12-28 that path wrote ten NO-SIGNAL rows and exited
+    # 0, which is the one shape a caller cannot tell from a run that measured.
+    ('a grant stop counts what it wrote and answers 2', bash('bash tools/qa/grant_stop_selftest.sh'), {}),
+    ('sabotage reds the grant stop self-test', bash(
+        'if SABOTAGE=1 bash tools/qa/grant_stop_selftest.sh >/tmp/grant_stop.sab.log 2>&1; then\n'
+        '  cat /tmp/grant_stop.sab.log\n'
+        '  echo "::error title=grant_stop_selftest: SABOTAGE=1 exited 0::a stop that answers 0 must red this self-test"\n'
+        '  exit 1\n'
+        'fi'), {}),
     # THE STOP ITSELF, ON A FAKE ADB. The device fact is a real one - a downgrade the device refused - and it cannot be
     # reproduced here; what this proves is what the stop writes, what it exits, whether adb's words survive into the cell,
     # and whether a two-word ADB still reaches the device.
