@@ -4,6 +4,8 @@ import android.os.Bundle
 import io.github.rosemoe.sora.lang.Language
 import io.github.rosemoe.sora.lang.completion.CompletionHelper
 import io.github.rosemoe.sora.lang.completion.CompletionPublisher
+import io.github.rosemoe.sora.lang.completion.CompletionItemKind
+import io.github.rosemoe.sora.lang.completion.SimpleCompletionItem
 import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
 import io.github.rosemoe.sora.text.CharPosition
 import io.github.rosemoe.sora.text.ContentReference
@@ -34,6 +36,29 @@ class SnippetLanguage(private val base: TextMateLanguage, private val filePath: 
         val prefix = CompletionHelper.computePrefix(content, position, MyCharacter::isJavaIdentifierPart)
         val plan = SnippetEngine.publishPlan(prefix.toString(), Snippets.languageForFile(filePath ?: ""), emptyList())
         publishSnippetRows(publisher, prefix.length, plan.rows)
-        base.requireAutoComplete(content, position, publisher, extraArguments)
+        // THE BASE'S WORD LIST IS THE WHOLE BUFFER, AND THIS REPLACES IT. TextMateLanguage's identifier completion
+        // collects every word in the file: measured on a 35-line Java file it offered getName()'s own `name` inside
+        // hostCount, and every local of every method everywhere. What replaces it is ScopedWords, and the whole
+        // decision - which words are in scope, which keywords the language has, what the prefix matches, what the cap
+        // allows - is a pure function there with JVM tests, because a class that needs an editor to run cannot be
+        // tested at all.
+        //
+        // Two properties that hold by construction and are tested there rather than here: the scoped list is a subset
+        // of the buffer's words, so this can only ever remove a buffer word; and keywords are added on top and are not
+        // counted against the cap, so the only way the list grows is by keywords. An empty prefix publishes nothing,
+        // which is the rule for the popup after a dot.
+        // THE DECISION IS IN ScopedWords.candidates, WHICH IS A PURE FUNCTION WITH JVM TESTS. This method only turns
+        // its answer into items, because what a person sees after typing a character is not something to leave to a
+        // class that cannot be tested without an editor.
+        if (prefix.isNotEmpty()) {
+            val scope = Syntax.scopeFor(filePath ?: "")
+            for (c in ScopedWords.candidates(
+                content.reference.toString(), position.line, position.column, scope, prefix.toString()
+            )) {
+                val kind = if (c.keyword) CompletionItemKind.Keyword else CompletionItemKind.Identifier
+                val desc = if (c.keyword) "Keyword" else "Word"
+                publisher.addItem(SimpleCompletionItem(c.word, desc, prefix.length, c.word).kind(kind))
+            }
+        }
     }
 }

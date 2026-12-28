@@ -16,3 +16,52 @@
 BusyBox ABI binaries: all three come from the same release (BusyBox 1.36.1-osm0sis, 2023-05-25), file busybox-<arch> in https://github.com/Magisk-Modules-Repo/busybox-ndk (raw/master).
 - arm64-v8a: busybox-arm64, sha256 c629fce4b0dd3ba9775f851d0941e74582115f423258d3a79800f2bd11d30f5c (ELF 64-bit ARM aarch64, static)
 - armeabi-v7a: busybox-arm, sha256 66436dc1e97d22886ed2d35bd69a9cb82bb0fdba4e4267c5184cee1d39a2f5f4 (ELF 32-bit ARM EABI5, static), added for 32-bit phones
+
+## Dangling grammar includes, and what the loader does with them
+
+Read on 2026-12-28 against the version this app resolves: **language-textmate 0.24.4**, pinned by
+`io.github.rosemoe:editor-bom:0.24.4` in `app/build.gradle.kts`. That artifact is a binary dependency, not vendored, so
+the source read is the upstream tag `0.24.4` of https://github.com/Rosemoe/sora-editor (module `language-textmate`,
+which embeds tm4e).
+
+**Answer: an external include that resolves to nothing is skipped, never substituted.** Nothing receives the missing
+grammar's scope name, so no range of text takes a wrong colour.
+
+The path, with the line ranges as read:
+
+| file | lines | what it decides |
+| --- | --- | --- |
+| `.../internal/grammar/dependencies/IncludeReference.java` | 36-48 | a bare scope name is `TopLevelReference` (:43), `scope#rule` is `TopLevelRepositoryReference` (:46-48), `#rule` is `RelativeReference` (:44) |
+| `.../internal/grammar/Grammar.java` | 224-237 | `getExternalGrammar` asks the repository (:229) and returns null when it has no such grammar (:236). No throw, no placeholder |
+| `.../internal/registry/SyncRegistry.java` | 69-79 | `lookup` is a map read plus a qualified-name fallback; null when absent |
+| `.../internal/rule/RuleFactory.java` | 145-248 | asks for the external grammar (:181), compiles it when present (:183-198), otherwise logs `CANNOT find grammar for scopeName [...]` (:199-202), leaves the rule id null so the pattern is skipped (:209), and marks the rule `hasMissingPatterns` because fewer patterns compiled than were listed (:247) |
+| `.../internal/rule/RuleFactory.java` | 222-241 | a pattern whose rule is an `IncludeOnlyRule`, `BeginEndRule` or `BeginWhileRule` with `hasMissingPatterns` and no patterns left is **dropped from its parent** |
+
+Two consequences, and neither is a wrong colour:
+
+1. the inner highlighting the missing grammar would have added is absent - a fenced ```lua block in markdown is one flat
+   code block instead of Lua;
+2. when the dangling include was the rule's only pattern, the rule itself disappears, so the region loses the scope name
+   that rule carried (a ```lua fence loses `meta.embedded.block.lua` and falls back to the enclosing fenced-code scope).
+
+There is **no size cost**: the missing grammars are not shipped at all. The log line appears once per rule, when that
+rule is first reached, and rule ids are cached.
+
+### The census, and its definition
+
+Counting the grammar files the two index files register, resolving the scope part of `scope#rule` against the set of
+registered scope names, and walking every `include` entry in each file: **6907 include entries, 275 external, 48
+unresolved (grammar, target) pairs** across six grammars - markdown 44 (30 distinct targets), cpp 7, ruby 5, c 4,
+scss 1, groovy 1. Forty of those sit in rules whose every pattern dangles, so those rules are dropped; sixteen keep at
+least one other pattern and lose only an alternative.
+
+The two the language work introduced are `source.css.scss -> source.sassdoc` and `source.groovy -> text.html.javadoc`;
+both are named in `tools/qa/grammar_include_baseline.txt` so they read as debt rather than dissolving into a count.
+Neither is fixable by registering anything: the target grammars would have to be added to the tree.
+
+An earlier count of 43 across the same six grammars was made on `a39ba1a0` under a different resolution model and does
+not reconcile with its own per-grammar list, which sums to 49. The numbers above replace it.
+
+`tools/qa/grammar_include_check.py` holds this: a new dangling pair reds, a baseline pair that starts resolving reds, and
+the scan asserts its own population (6907 entries, 275 external) so a scan that read nothing fails instead of passing.
+The unmeasured case is the visible one - a ```lua fence in markdown on a device would show the missing inner colour.
