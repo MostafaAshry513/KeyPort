@@ -421,6 +421,31 @@ object EditOps {
         return true
     }
 
+    /**
+     * Edit: Toggle Final Newline - add a newline after the last line when the document lacks one, or remove the one
+     * final newline when it has it. Only the newline at the very end is touched (blank lines before it stay), one
+     * batch edit and one undo. Returns true when a newline was removed, false when one was added.
+     */
+    fun toggleFinalNewline(ed: CodeEditor): Boolean {
+        val t = ed.text
+        val had = t.length > 0 && t[t.length - 1] == '\n'
+        t.beginBatchEdit()
+        try {
+            if (had) {
+                val last = t.lineCount - 1
+                val prev = last - 1
+                t.delete(prev, t.getColumnCount(prev), last, 0)
+            } else {
+                val l = t.lineCount - 1
+                t.insert(l, t.getColumnCount(l), "\n")
+            }
+        } finally {
+            t.endBatchEdit()
+        }
+        ed.ensureSelectionVisible()
+        return had
+    }
+
     /** Reversed line order, nothing else changed: what "reverse these lines" means. */
     fun reverseBlock(lines: List<String>): List<String> = lines.reversed()
 

@@ -870,6 +870,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Convert Selection Indentation to Tabs", "") { editOp { convertIndent(it, false, true) } },
         Cmd("Edit: Trim Trailing Whitespace", "") { editOp { val n = EditOps.trimTrailing(it); toast(if (n == 0) "No trailing whitespace" else "Trimmed $n line(s)") } },
         Cmd("Edit: Trim Trailing Whitespace in Selection", "") { editOp { val n = EditOps.trimTrailingSelection(it); toast(if (n == 0) "No trailing whitespace" else "Trimmed $n line(s)") } },
+        Cmd("Edit: Toggle Final Newline", "") { editOp { toast(if (EditOps.toggleFinalNewline(it)) "Final newline removed" else "Final newline added") } },
         Cmd("Edit: Indent", "Ctrl+]") { editOp { EditOps.indent(it, false) } },
         Cmd("Edit: Outdent", "Ctrl+[") { editOp { EditOps.indent(it, true) } },
     ) }
@@ -934,7 +935,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.indentToTabs" to { editOp { convertIndent(it, false) } },
         "edit.indentSelectionToSpaces" to { editOp { convertIndent(it, true, true) } },
         "edit.indentSelectionToTabs" to { editOp { convertIndent(it, false, true) } },
-        "edit.trimTrailing" to { editOp { val n = EditOps.trimTrailing(it); toast(if (n == 0) "No trailing whitespace" else "Trimmed $n line(s)") } }, "edit.trimTrailingSelection" to { editOp { val n = EditOps.trimTrailingSelection(it); toast(if (n == 0) "No trailing whitespace" else "Trimmed $n line(s)") } },
+        "edit.trimTrailing" to { editOp { val n = EditOps.trimTrailing(it); toast(if (n == 0) "No trailing whitespace" else "Trimmed $n line(s)") } }, "edit.trimTrailingSelection" to { editOp { val n = EditOps.trimTrailingSelection(it); toast(if (n == 0) "No trailing whitespace" else "Trimmed $n line(s)") } }, "edit.toggleFinalNewline" to { editOp { toast(if (EditOps.toggleFinalNewline(it)) "Final newline removed" else "Final newline added") } },
         "edit.indent" to { editOp { EditOps.indent(it, false) } }, "edit.outdent" to { editOp { EditOps.indent(it, true) } },
         "view.toggleSidebar" to { toggleSidebar() }, "view.toggleTerminal" to { toggleTerminal() },
         "view.explorerPanel" to { showSidePanel(SidePanel.EXPLORER) }, "view.searchPanel" to { showSidePanel(SidePanel.SEARCH) },
