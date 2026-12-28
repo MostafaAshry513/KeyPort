@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 724 carry a guard, 302 derived, 422 proximity (58%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2209 rows below, 2021 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 188 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 733 carry a guard, 311 derived, 422 proximity (58%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2218 rows below, 2030 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 188 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -667,40 +667,49 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 582 | asserting | - | TABFO (proximity) | F14 |
 | F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 594 | asserting | - | - | F14 |
 | F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 612 | asserting | - | - | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 658 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 672 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 693 | asserting | - | R1 | F14 |
-| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 695 | asserting | - | R1 (proximity) | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 660 | asserting | - | TABFORC | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 670 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 684 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 705 | asserting | - | R1 | F14 |
+| F14-RENAME-CROSS-CONTROL | lsp_rename_cross_rows.sh | 707 | asserting | - | R1 (proximity) | F14 |
 | F14-RENAME-TAB | lsp_rename_cross_rows.sh | 543 | asserting | - | - | F14 |
 | F14-RENAME-TAB | lsp_rename_cross_rows.sh | 562 | asserting | - | TABFO (proximity) | F14 |
 | F14-RENAME-TAB | lsp_rename_cross_rows.sh | 583 | asserting | - | - | F14 |
 | F14-RENAME-TAB | lsp_rename_cross_rows.sh | 595 | asserting | - | - | F14 |
 | F14-RENAME-TAB | lsp_rename_cross_rows.sh | 613 | asserting | - | - | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 659 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 713 | asserting | - | - | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 723 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 733 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 744 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 765 | asserting | - | TB0 (proximity) | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 779 | asserting | - | T0 | F14 |
-| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 781 | asserting | - | T0 | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 661 | asserting | - | TABFORC | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 671 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 725 | asserting | - | - | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 737 | asserting | - | TABFORC | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 746 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 758 | asserting | - | TABFORC | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 767 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 778 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 799 | asserting | - | TB0 (proximity) | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 813 | asserting | - | T0 | F14 |
+| F14-RENAME-TAB | lsp_rename_cross_rows.sh | 815 | asserting | - | T0 | F14 |
 | F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 544 | asserting | - | - | F14 |
 | F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 563 | asserting | - | TABFO (proximity) | F14 |
 | F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 584 | asserting | - | - | F14 |
 | F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 596 | asserting | - | - | F14 |
 | F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 614 | asserting | - | - | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 660 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 714 | asserting | - | - | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 724 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 734 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 745 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 767 | asserting | - | TB0 (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 795 | asserting | - | T0 (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 804 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 814 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 827 | asserting | - | TABFO (proximity) | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 853 | asserting | - | C0 | F14 |
-| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 855 | asserting | - | C0 | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 662 | asserting | - | TABFORC | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 672 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 726 | asserting | - | - | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 738 | asserting | - | TABFORC | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 747 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 759 | asserting | - | TABFORC | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 768 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 779 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 801 | asserting | - | TB0 (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 829 | asserting | - | T0 (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 840 | asserting | - | TABFORC | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 848 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 860 | asserting | - | TABFORC | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 868 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 881 | asserting | - | TABFO (proximity) | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 907 | asserting | - | C0 | F14 |
+| F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 909 | asserting | - | C0 | F14 |
 | F14-TYPEDEF | lsp_typedef_rows.sh | 349 | manual | - | - | F14 |
 | F14-TYPEDEF | lsp_typedef_rows.sh | 385 | manual | - | - | F14 |
 | F14-TYPEDEF | lsp_typedef_rows.sh | 402 | manual | - | TABFO (proximity) | F14 |
@@ -1154,11 +1163,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | LSP-BEHIND-SYNC | problems_rows.sh | 369 | manual | lsp-sync-throws.patch | PUSHCRC | F14 |
 | LSP-BEHIND-SYNC | problems_rows.sh | 371 | manual | lsp-sync-throws.patch | PUSHB | F14 |
 | LSP-BEHIND-SYNC | problems_rows.sh | 376 | asserting | lsp-sync-throws.patch | PUSHB (proximity) | F14 |
-| LSP-STALE-REFUSE | lsp_rename_cross_rows.sh | 874 | asserting | lsp-answer-window.patch | C0 (proximity) | F14 |
-| LSP-STALE-REFUSE | lsp_rename_cross_rows.sh | 882 | asserting | lsp-answer-window.patch | - | F14 |
-| LSP-STALE-REFUSE | lsp_rename_cross_rows.sh | 890 | asserting | lsp-answer-window.patch | - | F14 |
-| LSP-STALE-REFUSE | lsp_rename_cross_rows.sh | 907 | manual | - | SAYRC | F14 |
-| LSP-STALE-REFUSE | lsp_rename_cross_rows.sh | 921 | asserting | lsp-answer-window.patch | OKALL | F14 |
+| LSP-STALE-REFUSE | lsp_rename_cross_rows.sh | 928 | asserting | lsp-answer-window.patch | C0 (proximity) | F14 |
+| LSP-STALE-REFUSE | lsp_rename_cross_rows.sh | 936 | asserting | lsp-answer-window.patch | - | F14 |
+| LSP-STALE-REFUSE | lsp_rename_cross_rows.sh | 944 | asserting | lsp-answer-window.patch | - | F14 |
+| LSP-STALE-REFUSE | lsp_rename_cross_rows.sh | 961 | manual | - | SAYRC | F14 |
+| LSP-STALE-REFUSE | lsp_rename_cross_rows.sh | 975 | asserting | lsp-answer-window.patch | OKALL | F14 |
 | MA01 | maestro/run_maestro.sh | 125 | asserting | - | - | F01 |
 | MA02 | maestro/run_maestro.sh | 133 | asserting | - | - | F06 |
 | MA03 | maestro/run_maestro.sh | 140 | asserting | - | - | F06 |
