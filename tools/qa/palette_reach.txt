@@ -5,6 +5,7 @@ debug.quit	Debug: Stop (q)
 edit.addCursorAbove	Edit: Add Cursor Above
 edit.addCursorBelow	Edit: Add Cursor Below
 edit.addNextOccurrence	Edit: Select Next Occurrence
+edit.alignTable	Edit: Align the Table's Columns
 edit.capitalizeWords	Edit: Capitalize Each Word
 edit.caretPerLine	Edit: Add a Cursor on Each Selected Line
 edit.charCodes	Edit: Show the Character Codes of the Selection
