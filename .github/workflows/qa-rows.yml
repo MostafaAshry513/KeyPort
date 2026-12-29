@@ -135,6 +135,22 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/r06_focus_rows.sh apk/app-debug.apk r06-out
+      # A SELF-TEST THAT NEEDS A DEVICE AND IS INVOKED NOWHERE IS THE THING THE REACHABILITY CHECK EXISTS TO FIND. This one
+      # drives pty_rows.sh's vline() against a fake adb and needs one real device to source that file at all, which is why
+      # it left the device-free host step - and taking it out of there made it reachable from nothing, which wf_lint
+      # refused. Here is where it belongs: a device job, after the rows, in its own emulator session so a failure here
+      # cannot stop r06 from measuring.
+      - name: The vline self-test, which needs a device to source the file it tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: bash tools/qa/pty_vline_selftest.sh
       # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. r06_focus_rows.sh exits 0 on a FAIL row by design
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
