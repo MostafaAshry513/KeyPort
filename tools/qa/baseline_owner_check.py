@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """Every baseline file is loaded by exactly one caller, and the caller is named.
 
+A COUNTER OF CALLERS COUNTS FIXTURES AND DOCSTRINGS UNLESS IT IS TAUGHT NOT TO, and this one was wrong three times before
+it was right: it matched the NAME (and counted its own script as a baseline), it missed a workflow flag and a variable
+assignment, and it accepted a bare quote only when the filename came immediately after it - so every host_all.py entry, which
+names its baselines as 'tools/qa/<file>', read as an orphan. Each correction came from reading the line the count disagreed
+with, never from the count.
+
 WHY. Two of these files differ by word order (swallowed_read_check_baseline.txt and read_swallow_check_baseline.txt), belong to two
 different checks, and a person hunting a line in the wrong one is told "the entry is not there" - which reads as a stale
 entry somebody already removed. That cost this lane an hour on 2026-12-29. A file loaded by none is the same trap with an
@@ -73,7 +79,10 @@ def survey():
                     continue
                 # A LINE THAT IS JUST A QUOTED FILENAME IS A PATH CONSTANT - the second half of an os.path.join split across
                 # two lines, which is how read_swallow_check.py names its baseline.
-                if re.match(r"^['\"]" + re.escape(f), s):
+                # A QUOTED PATH, WHATEVER DIRECTORY PREFIX IT CARRIES: host_all.py names this tree's baselines as
+                # 'tools/qa/<file>' on a line of their own, and the first version of this rule only accepted a quote
+                # followed immediately by the filename, so every host_all.py entry read as an orphan.
+                if re.match(r"^['\"][^'\"]*" + re.escape(f) + r"['\"]", s):
                     hits.add(name)
                     break
                 # THE MARKERS MISSED TWO LOADS IN THE FIRST RUN, in opposite directions from the pattern's error: a workflow
