@@ -73,6 +73,30 @@ class MainActivityInsertOpsTest {
         assertTrue("the caret is after what was inserted", ed(a).cursor.leftColumn >= 1)
     }
 
+    @Test fun theNameCommentLandsInTheLanguagesOwnSyntax() {
+        // THE SUCCESS PATH the refusal case could not reach: `Doc.scope` is computed from `Doc.name` through
+        // `Syntax.scopeFor`, so naming the tab `notes.py` is enough to give it a Python scope - no provider, no file.
+        val a = activity()
+        @Suppress("UNCHECKED_CAST") val docs = field(a, "docs") as List<Doc>
+        docs[0].name = "notes.py"
+        docs[0].isWelcome = false
+        setText(a, "x")
+        ed(a).setSelection(0, 0)
+        call(a, "insertNameComment")
+        assertEquals("the comment gets its own line", "# notes.py\nx", ed(a).text.toString())
+    }
+
+    @Test fun theNameCommentOnAnEmptyLineAddsNoBlankLine() {
+        val a = activity()
+        @Suppress("UNCHECKED_CAST") val docs = field(a, "docs") as List<Doc>
+        docs[0].name = "notes.py"
+        docs[0].isWelcome = false
+        setText(a, "")
+        ed(a).setSelection(0, 0)
+        call(a, "insertNameComment")
+        assertEquals("# notes.py", ed(a).text.toString())
+    }
+
     @Test fun theNameCommentRefusesAnUnnamedOrCommentlessTab() {
         val a = activity()
         setText(a, "x")

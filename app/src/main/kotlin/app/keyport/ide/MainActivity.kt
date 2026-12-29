@@ -8631,7 +8631,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val name = DocPath.fileName(doc.name)
         val text = NameComment.line(doc.scope, name)
         if (text == null) { say("edit.insertNameComment", "This language has no comment syntax to put the name in"); return }
-        if (!EditOps.insertAtCaret(ed, text)) { say("edit.insertNameComment", "This tab has no name"); return }
+        // A COMMENT LINE NEEDS ITS OWN LINE. Inserted at the start of a line that already has text, `# notes.py` ran into
+        // it and produced `# notes.pyx` - the comment swallowed the code it was meant to sit above. The newline is added
+        // only when there IS text after the caret on that line, so an empty line does not gain a blank one.
+        val line = ed.text.getLineString(ed.cursor.leftLine)
+        val tail = ed.cursor.leftColumn < line.length
+        if (!EditOps.insertAtCaret(ed, if (tail) text + "\n" else text)) { say("edit.insertNameComment", "This tab has no name"); return }
         doc.dirty = true
         say("edit.insertNameComment", "Inserted " + text)
     }

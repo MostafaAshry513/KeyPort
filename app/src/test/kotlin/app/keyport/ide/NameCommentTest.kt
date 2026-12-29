@@ -33,10 +33,15 @@ class NameCommentTest {
         val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
         assertTrue(act.contains("Cmd(\"Edit: Insert the File Name as a Comment\", \"\") { insertNameComment() }"))
         assertTrue(act.contains("\"edit.insertNameComment\" to { insertNameComment() }"))
-        val helper = Regex("private fun insertNameComment\\(\\) \\{([\\s\\S]{0,900}?)\\n    }").find(act)?.groupValues?.get(1) ?: ""
+        val helper = Regex("private fun insertNameComment\\(\\) \\{([\\s\\S]{0,2000}?)\\n    }").find(act)?.groupValues?.get(1) ?: ""
         assertTrue(helper.contains("val name = DocPath.fileName(doc.name)"))
         assertTrue(helper.contains("NameComment.line(doc.scope, name)"))
-        assertTrue(helper.contains("EditOps.insertAtCaret(ed, text)"))
+        // THE INSERT NOW CARRIES A NEWLINE WHEN THERE IS TEXT AFTER THE CARET: inserted at the start of a non-empty line,
+        // `# notes.py` ran into the code and produced `# notes.pyx`. The assertion follows the handler rather than the
+        // handler following the assertion.
+        assertTrue("the insert is the caret insert", helper.contains("EditOps.insertAtCaret(ed, "))
+        assertTrue("and it adds a newline only when there is text after the caret",
+            helper.contains("if (tail) text + ") && helper.contains("else text)"))
         assertTrue(helper.contains("\"This language has no comment syntax to put the name in\""))
     }
 }
