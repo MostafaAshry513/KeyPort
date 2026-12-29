@@ -76,7 +76,7 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - EF19: qa_features.sh:224
 - EF20: qa_features.sh:226
 - F03: run_f01_f22.sh:2407
-- F04-GOTO: caret_rows.sh:818, caret_rows.sh:820, caret_rows.sh:865, caret_rows.sh:867
+- F04-GOTO: caret_rows.sh:826, caret_rows.sh:828, caret_rows.sh:873, caret_rows.sh:875
 - F06-FOCUS: run_f01_f22.sh:1042
 - F06-KEYGEN: run_f01_f22.sh:1054
 - F12-REMOTE-TYPE: run_f01_f22.sh:1671
@@ -144,10 +144,10 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - R05-CLOSE: run_f01_f22.sh:1240
 - R05-SWITCH: run_f01_f22.sh:1236
 - R06-FOCUS: r06_focus_rows.sh:175, r06_focus_rows.sh:178
-- R06-SPLIT-MIRROR: caret_rows.sh:955, caret_rows.sh:957, caret_rows.sh:959, caret_rows.sh:961, caret_rows.sh:963, caret_rows.sh:965, caret_rows.sh:967, caret_rows.sh:969
-- R06-TERMINAL: caret_rows.sh:1157, caret_rows.sh:1172, caret_rows.sh:1174, caret_rows.sh:1176, caret_rows.sh:1182
-- R06-TYPE-LEFT: caret_rows.sh:1317, caret_rows.sh:1319, caret_rows.sh:1321, caret_rows.sh:1323
-- R06-TYPE-RIGHT: caret_rows.sh:1307, caret_rows.sh:1309, caret_rows.sh:1311, caret_rows.sh:1313
+- R06-SPLIT-MIRROR: caret_rows.sh:963, caret_rows.sh:965, caret_rows.sh:967, caret_rows.sh:969, caret_rows.sh:971, caret_rows.sh:973, caret_rows.sh:975, caret_rows.sh:977
+- R06-TERMINAL: caret_rows.sh:1165, caret_rows.sh:1180, caret_rows.sh:1182, caret_rows.sh:1184, caret_rows.sh:1190
+- R06-TYPE-LEFT: caret_rows.sh:1325, caret_rows.sh:1327, caret_rows.sh:1329, caret_rows.sh:1331
+- R06-TYPE-RIGHT: caret_rows.sh:1315, caret_rows.sh:1317, caret_rows.sh:1319, caret_rows.sh:1321
 - R08-KEYBINDINGS: run_f01_f22.sh:2429
 - R08-USER-BINDING: run_f01_f22.sh:2436
 - R09-REPLACE: run_f01_f22.sh:2416

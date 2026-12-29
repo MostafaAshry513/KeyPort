@@ -563,7 +563,15 @@ if [ -n "$PAL_UNREAD" ] || [ "$CAREREADY" != 1 ] || [ "${WN0:-0}" -ge 1 ]; then
   fi
   resn F08-PALETTE "Ctrl+Shift+P opens palette" "$PAL_WHY; 04pal.xml carries $PN0 '> ' prompt node(s) and $CR0 'Command: Name' row(s) and frame 04-palette.png is the screen the chord landed on (artifacts 04pal.xml, 04-palette.png)"
 else
-  res_guarded F08-PALETTE "Ctrl+Shift+P opens palette" $([ "$(pal_up 04pal)" -ge 1 ] && echo 1 || echo 0) "04pal.xml holds $PN0 '> ' prompt node(s) and $CR0 'Command: Name' row(s), counted as occurrences because a uiautomator dump is one line and a line count reports 0 or 1 for any number; the verdict is whether a prompt node is there, the same pal_up() detector every other palette row in this file judges with, and the command rows are evidence only; screen ${B} -> ${A}; frame 04-palette.png"
+  # AN UNREADABLE DUMP IS NOT A PALETTE AND NOT A FAILURE OF ONE. pal_up() answers non-zero when it cannot read the dump, and
+  # `[ "$(pal_up 04pal)" -ge 1 ]` read that as "at least one prompt node" - so a dump that was never read made this row PASS
+  # about a palette nobody saw. The count and the read's exit are separated here: a failed read is a NO-SIGNAL with its own
+  # reason, and only a read dump can satisfy or fail the row.
+  if ! PU=$(pal_up 04pal); then
+    resn F08-PALETTE "Ctrl+Shift+P opens palette" "04pal.xml could not be read (pal_up exited non-zero), so whether the chord opened a palette was not measured - the screen change ${B} -> ${A} and frame 04-palette.png are what the leg has"
+  else
+  res_guarded F08-PALETTE "Ctrl+Shift+P opens palette" $([ "$PU" -ge 1 ] && echo 1 || echo 0) "04pal.xml holds $PN0 '> ' prompt node(s) and $CR0 'Command: Name' row(s), counted as occurrences because a uiautomator dump is one line and a line count reports 0 or 1 for any number; the verdict is whether a prompt node is there, the same pal_up() detector every other palette row in this file judges with, and the command rows are evidence only; screen ${B} -> ${A}; frame 04-palette.png"
+  fi
 fi
 # THE COMMAND HAS TO DO SOMETHING. "see 05-palette-ran.png" was a hardcoded 1: the row typed a query, pressed Enter and
 # read no result, so a palette that ran nothing passed. It now puts a line long enough to wrap into the editor first, so
