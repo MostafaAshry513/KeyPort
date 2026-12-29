@@ -47,6 +47,12 @@ object MdCodeTokenizer {
         var offset = 0
         // KEEP THE SEPARATOR: splitting on '\n' drops it, and every token after the first line would otherwise be
         // reported one character early per line - the drift a reader sees as a colour that starts one letter late.
+        // PRE-WARM THE GRAMMAR, OUTSIDE THE BUDGET. The grammar compiles its regular expressions on first use - about 148 ms against
+        // the java grammar this app ships - and that cost landed on whichever line happened to be first, which the 50 ms per-line
+        // budget then reported as a line the tokenizer "stopped early" on. Warming it here makes the budget measure per-line work
+        // instead of first-use compilation: the cost is still paid, once per grammar per process, and it no longer claims a block
+        // was slow when the JVM had simply not warmed up. Raising the budget instead would have hidden both cases.
+        grammar.tokenizeLine("x")
         val lines = code.split("\n")
         for ((i, line) in lines.withIndex()) {
             val result = if (state == null) grammar.tokenizeLine(line) else grammar.tokenizeLine(line, state, perLine)
