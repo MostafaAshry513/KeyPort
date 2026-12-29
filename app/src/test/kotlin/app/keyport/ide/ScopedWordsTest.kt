@@ -54,6 +54,45 @@ class ScopedWordsTest {
         }
     """.trimIndent()
 
+    @Test fun aClassBodyDoesNotOfferAMethodsLocal() {
+        // The caret is at class-body level, on the field's own line: the innermost block is the class body, and the
+        // words inside a method's braces are not in scope here. Measured before this: `alpha` and `beta` were both
+        // offered, which is the defect the scoped list exists to remove, one level up from where it was fixed.
+        val offered = ScopedWords.inScope(java, 1, 8, "source.java")
+        assertTrue("a field is offered at class-body level", "field" in offered)
+        assertTrue("the methods are offered", "one" in offered && "two" in offered)
+        assertFalse("a method's local is NOT offered at class-body level", "alpha" in offered)
+        assertFalse("nor the other method's", "beta" in offered)
+        assertTrue("and the scope can only remove words", offered.toSet().let { it - ScopedWords.words(java).toSet() }.isEmpty())
+    }
+
+    private val nested = """
+        class A {
+            int field;
+            void m() {
+                int mine = 0;
+                if (mine > 0) {
+                    int inner = 1;
+                }
+                // caret at the end of m's own body, outside the if block
+            }
+        }
+    """.trimIndent()
+
+    @Test fun aNestedBlockDoesNotOfferItsLocalToTheBlockAroundIt() {
+        val offered = ScopedWords.inScope(nested, 7, 8, "source.java")
+        assertTrue("the method's own local is offered", "mine" in offered)
+        assertFalse("a local declared inside a nested block is NOT", "inner" in offered)
+        assertTrue("the class's field is still offered", "field" in offered)
+    }
+
+    @Test fun aNestedBlockStillSeesTheBlockAroundIt() {
+        // The caret is inside the if block, on the line that declares `inner`.
+        val offered = ScopedWords.inScope(nested, 5, 12, "source.java")
+        assertTrue("the block's own local is offered", "inner" in offered)
+        assertTrue("and the local of the block that encloses it", "mine" in offered)
+    }
+
     @Test fun aShellFunctionDoesNotOfferAnotherFunctionsLocal() {
         val offered = ScopedWords.inScope(shell, 8, 4, "source.shell")
         assertTrue("its own local is offered", "name" in offered)

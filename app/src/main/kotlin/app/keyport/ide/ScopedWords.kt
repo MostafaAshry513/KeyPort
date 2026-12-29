@@ -161,7 +161,17 @@ object ScopedWords {
         if (blocks.isNotEmpty()) {
             val inner = blocks[0]
             out.addAll(words(headerLine(text, inner[0])))
-            out.addAll(words(text.substring(inner[0] + 1, inner[1].coerceAtMost(text.length))))
+            // THE INNERMOST BLOCK CONTRIBUTES ITS DIRECT WORDS, LIKE EVERY OTHER ENCLOSING BLOCK. It used to contribute
+            // everything inside it, and the words inside a block that does not enclose the caret are not in scope:
+            // measured on a two-method class with the caret at class-body level, the popup offered `alpha` and `beta`,
+            // the locals of both methods - the exact defect the scoped list exists to remove - and inside a method it
+            // offered a local declared in a nested `if` block.
+            //
+            // Nothing in scope is lost by this: a word inside a nested block is either out of scope, or the caret is in
+            // that block too and it is the innermost one. Measured in both directions on a Java class body, a method
+            // with a nested block, a Kotlin `when` with two branches, an Allman-brace method and a lambda whose
+            // parameters are on their own line.
+            out.addAll(directWords(text, inner[0] + 1, inner[1].coerceAtMost(text.length)))
             for (k in 1 until blocks.size) {
                 out.addAll(words(headerLine(text, blocks[k][0])))
                 out.addAll(directWords(text, blocks[k][0] + 1, blocks[k][1]))
