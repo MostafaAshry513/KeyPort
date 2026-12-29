@@ -594,11 +594,15 @@ texts cl1b >/dev/null
 WB=$(grep -c 'text="Welcome"' "$OUT/cl1b.xml"); UG=$(grep -c 'text="untitled.txt"' "$OUT/cl1b.xml")
 res CLOSE1 "Ctrl+W on a clean tab closes it and returns to Welcome when it was the last (untitled before: $UT, expect >=1; after: Welcome x$WB, untitled x$UG, expect 0)" $([ "$UT" -ge 1 ] && [ "$WB" -ge 1 ] && [ "$UG" = 0 ] && echo 1 || echo 0) "cl1a.xml cl1b.xml"
 ctrl n; sleep 1
-tapt tx1 '^Close tab untitled.txt$'; sleep 1
+TX1T=0; tapt tx1 '^Close tab untitled.txt$' && TX1T=1; sleep 1
 texts tx1b >/dev/null
 TW=$(grep -c 'text="Welcome"' "$OUT/tx1b.xml"); TU=$(grep -c 'text="untitled.txt"' "$OUT/tx1b.xml")
 shot TABX1
+if [ "$TX1T" != 1 ]; then
+  resn TABX1 "not measured: the second tab's close button was not on screen to tap" 0 "tx1.xml; no node matching ^Close tab untitled.txt\$ in the dump before the tap, so no close was asked for and the counts in tx1b.xml describe a screen the tap never reached"
+else
 res TABX1 "tapping the tab close button of a second tab closes it (after: Welcome x$TW, untitled x$TU, expect 0)" $([ "$TW" -ge 1 ] && [ "$TU" = 0 ] && echo 1 || echo 0) "tx1.xml tx1b.xml TABX1.png"
+fi
 # GUEST: one launcher icon; the guest client is reached from Remote > Join as Guest
 adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p $PKG > "$OUT/launchers.txt" 2>&1
 LN=$(grep -cE "^ *$PKG/" "$OUT/launchers.txt")
@@ -1029,23 +1033,39 @@ adb shell input keyevent 111; sleep 1
 # NAV3: the right-most dropdown (Remote) stays inside the screen (no node past the screen's right edge)
 fresh clear; sleep 1
 BY=$(bar_y nav3pre); screen_size && adb shell input swipe $((SCREEN_W*9/10)) "${BY:-165}" $((SCREEN_W/10)) "${BY:-165}" 300; sleep 1
-tapt nav3a '^Remote$'; sleep 1
+NAV3T=0; tapt nav3a '^Remote$' && NAV3T=1; sleep 1
 texts nav3b >/dev/null
 NAV3R=$(grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$OUT/nav3b.xml" | sed 's/.*\]\[\([0-9]*\),.*/\1/' | sort -n | tail -1)
 NAV3W=$(grep -o 'bounds="\[0,0\]\[[0-9]*,[0-9]*\]"' "$OUT/nav3b.xml" | head -1 | sed 's/.*\]\[\([0-9]*\),.*/\1/')
+if [ "$NAV3T" != 1 ]; then
+  resn NAV3 "not measured: the Remote menu was not on the bar to tap" 0 "nav3a.xml nav3b.xml; no node matching ^Remote\$ was on the bar, so no dropdown was opened and an empty reading here is not an overflow"
+else
 res NAV3 "Remote dropdown stays inside the screen (max node right edge ${NAV3R:-?} <= screen width ${NAV3W:-?})" $([ -n "$NAV3R" ] && [ -n "$NAV3W" ] && [ "$NAV3R" -le "$NAV3W" ] && echo 1 || echo 0) "nav3b.xml"
+fi
 adb shell input keyevent 111; sleep 1
 # ===== SET: GUI settings screen from the Settings menu =====
 fresh clear; sleep 1
 tapt set1a '^Settings$'; sleep 1
-tapt set1b '^Open Settings$'; sleep 1.5
+SET1T=0; tapt set1b '^Open Settings$' && SET1T=1; sleep 1.5
 texts set1c >/dev/null
+if [ "$SET1T" != 1 ]; then
+  resn SET1 "not measured: the Settings menu had no Open Settings entry to tap" 0 "set1c.xml; the tap never landed, so a screen without the settings rows is not the settings screen failing to open"
+else
 res SET1 "Settings menu opens the GUI settings screen (Font size / Theme / Word wrap rows)" $(grep -q 'text="Font size"' "$OUT/set1c.xml" && grep -q 'text="Appearance"' "$OUT/set1c.xml" && grep -q 'text="Word wrap"' "$OUT/set1c.xml" && echo 1 || echo 0) "set1c.xml"
+fi
 tapt set1d '^quietlight$'; sleep 1.5
 shot SET-after-tap; adb shell ls -la /data/data/app.keyport.ide/files/ > "$OUT/set-files.txt" 2>&1; adb shell cat /data/data/app.keyport.ide/files/settings.json > "$OUT/set-json.txt" 2>/dev/null || true
-tapt set1x '^×$'; sleep 1
+SET2T=0; tapt set1x '^×$' && SET2T=1; sleep 1
 texts set1e >/dev/null; TH=$(grep -c 'quietlight' "$OUT/set1e.xml")
+# THE ONE ROW HERE THAT COULD HIDE A DEFECT INSTEAD OF INVENTING ONE. quietlight is visible both in the picker and in the
+# settings list, so a close tap that missed leaves the picker up, leaves quietlight on screen, and the old expression read
+# that as "the theme was applied". A lost tap is a NO-SIGNAL now, and the reading below is only taken when the picker was
+# actually closed.
+if [ "$SET2T" != 1 ]; then
+  resn SET2 "not measured: the picker's close control was not on screen to tap" 0 "set1e.xml; the picker was not closed, so quietlight in the dump may be the picker's own row and this row will not call that an applied theme"
+else
 res SET2 "tapping a theme in the picker applies it (quietlight visible after closing settings)" $([ "$TH" -ge 1 ] && echo 1 || echo 0) "set1e.xml"
+fi
 # THE PERSISTENCE READING IS TAKEN AFTER THE PICKER CLOSES. The capture above is taken with the picker still open, so it
 # says what the file held at the tap; this one is taken once the panel is gone, which is when a write-on-close lands. Both
 # are kept: the second is what the row judges, the first is there to tell "written late" from "never written".
@@ -1075,10 +1095,14 @@ key enter; sleep 1.5
 shot LINKUI-access
 texts linkacc >/dev/null
 res LINK0 "pairing asks which mode joining devices get: Terminal or Project (same screen as host)" $(grep -q 'text="Terminal: guest types' "$OUT/linkacc.xml" && grep -q 'text="Project (same screen as host)' "$OUT/linkacc.xml" && echo 1 || echo 0) "LINKUI-access.png"
-tapt linkpick '^Terminal: guest'; sleep 2   # palette rows are touch-selectable
+LK0T=0; tapt linkpick '^Terminal: guest' && LK0T=1; sleep 2   # palette rows are touch-selectable
 shot LINKUI-room
 texts linkroom >/dev/null
+if [ "$LK0T" != 1 ]; then
+  resn LINK0b "not measured: the palette had no 'Terminal: guest' row to tap" 0 "linkroom.xml; the palette row was not there, so a screen without a room code is not the room failing to open"
+else
 res LINK0b "the room opens with its 6-digit code on screen" $(grep -qE 'text="Room code: [0-9]{6}' "$OUT/linkroom.xml" && echo 1 || echo 0) "LINKUI-room.png"
+fi
 adb shell am start -n app.keyport.ide/.LinkTerminalActivity >/dev/null 2>&1; sleep 2
 shot LINKUI-client
 texts linkcli >/dev/null
@@ -1087,9 +1111,13 @@ res LINK8 "client pairing offers 3 connection types, remote marked as coming wit
 adb shell am start -n app.keyport.ide/.LinkTerminalActivity >/dev/null 2>&1; sleep 2   # make sure the client screen is in front
 tapt linkusb '^USB cable'; sleep 1
 txt "123456"; sleep 0.5
-tapt linkusbbtn '^LINK$'; sleep 2
+LK9T=0; tapt linkusbbtn '^LINK$' && LK9T=1; sleep 2
 texts linkusb >/dev/null; shot LINKUI-usb
+if [ "$LK9T" != 1 ]; then
+  resn LINK9 "not measured: the LINK screen's USB mode control was not on screen to tap" 0 "linkusb.xml; the tap never landed, so a screen without the USB explanation is not the explanation missing"
+else
 res LINK9 "USB mode waits for the cable and explains USB tethering" $(grep -q 'USB tethering' "$OUT/linkusb.xml" && echo 1 || echo 0) "LINKUI-usb.png"
+fi
 adb shell input keyevent 4; sleep 1
 # USB mode no longer crashes the app, so the client screen stays up: bring the editor to the front explicitly before the palette
 adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1; sleep 2
@@ -1194,18 +1222,22 @@ res AB1 "Ctrl+B opens the sidebar with the activity bar (Files, Search, Git, Run
 else
   resn AB1 "not measured: $SIDE_NOTE" 0 "ab1.xml; the sidebar is the missing state, not the product"
 fi
-tapt abdev '^Devices$'; sleep 1
+AB2T=0; tapt abdev '^Devices$' && AB2T=1; sleep 1
 AB2_D=1; texts ab2 >/dev/null || AB2_D=0; shot AB-devices
-if [ "$AB2_D" = 1 ] && [ -s "$OUT/ab2.xml" ]; then
+if [ "$AB2T" != 1 ]; then
+  resn AB2 "not measured: the activity bar had no Devices section to tap" 0 "ab2.xml; the tap never landed, so the panel named here is whatever was on screen before it"
+elif [ "$AB2_D" = 1 ] && [ -s "$OUT/ab2.xml" ]; then
 AB2N=$(grep -o 'text="Pair devices (room code)..."' "$OUT/ab2.xml" | wc -l)
 res AB2 "Devices panel shows the room controls (Pair devices row: $AB2N node(s), expect 1+; the app named $(panel_named "$OUT/logcat-full.txt") after the section was tapped, expect panel=devices)" $([ "${AB2N:-0}" -ge 1 ] && echo 1 || echo 0) "ab2.xml; AB-devices.png"
 else
   resn AB2 "not measured: the display could not be read: $(dump_reason)" 0 "ab2.xml; no dump"
 fi
 tapt abgit '^Git$'; sleep 1; shot AB-git
-tapt abrun '^Run$'; sleep 1; shot AB-run
+AB3T=0; tapt abrun '^Run$' && AB3T=1; sleep 1; shot AB-run
 AB3_D=1; texts ab3 >/dev/null || AB3_D=0
-if [ "$AB3_D" = 1 ] && [ -s "$OUT/ab3.xml" ]; then
+if [ "$AB3T" != 1 ]; then
+  resn AB3 "not measured: the activity bar had no Run section to tap" 0 "ab3.xml; the tap never landed, so the panel named here is whatever was on screen before it"
+elif [ "$AB3_D" = 1 ] && [ -s "$OUT/ab3.xml" ]; then
 AB3N=$(grep -o 'text="Run current file"' "$OUT/ab3.xml" | wc -l)
 res AB3 "Run panel lists run actions (Run current file: $AB3N node(s), expect 1+; the app named $(panel_named "$OUT/logcat-full.txt") after the section was tapped, expect panel=run)" $([ "${AB3N:-0}" -ge 1 ] && echo 1 || echo 0) "ab3.xml; AB-run.png, AB-git.png"
 else
@@ -1246,19 +1278,25 @@ else
   resn SB1 "not measured: $SIDE_NOTE" 0 "sb1.xml; the sidebar is the missing state, not the product"
 fi
 SB1H=$(grep -o 'Ctrl+Shift+O to open a folder' "$OUT/sb1.xml" | wc -l)
-tapt sbfiles '^Files$'; sleep 1.5
+SB2T=0; tapt sbfiles '^Files$' && SB2T=1; sleep 1.5
 texts sb2 >/dev/null; shot SB-closed
-if [ "$SIDE_UP" = 1 ] && [ -s "$OUT/sb2.xml" ]; then
+if [ "$SIDE_UP" = 1 ] && [ "$SB2T" != 1 ]; then
+  resn SB2 "not measured: the open section's box was not on screen to tap" 0 "sb2.xml; the close tap never landed, so the sidebar still showing its hint is a tap that missed, not a sidebar that will not close"
+elif [ "$SIDE_UP" = 1 ] && [ -s "$OUT/sb2.xml" ]; then
 SB2H=$(grep -o 'Ctrl+Shift+O to open a folder' "$OUT/sb2.xml" | wc -l)
 res SB2 "tapping the box of the section that is open (Files) closes the sidebar (Explorer panel hint nodes before $SB1H, expect 1+; after $SB2H, expect 0; the app named $(panel_named "$OUT/logcat-full.txt") after the tap, expect panel=none while the sidebar is shut)" $([ "${SB1H:-0}" -ge 1 ] && [ "${SB2H:-9}" = 0 ] && echo 1 || echo 0) "SB-closed.png sb1.xml sb2.xml"
 else
   resn SB2 "not measured: $SIDE_NOTE" 0 "sb2.xml; the sidebar is the missing state, not the product"
 fi
 fresh clear; sleep 1
-tapt wsb1 '^Command palette'; sleep 1.5
+WR1T=0; tapt wsb1 '^Command palette' && WR1T=1; sleep 1.5
 txt "Open Keyboard Shortcuts"; sleep 1
 texts wsb2 >/dev/null; shot WELROW1
+if [ "$WR1T" != 1 ]; then
+  resn WELROW1 "not measured: the Welcome screen's 'Command palette' row was not on screen to tap" 0 "wsb2.xml; the row was not there to tap, so an empty query result is not the palette failing to open"
+else
 res WELROW1 "tapping the Welcome row 'Command palette' opens the command palette (typed query lists a command)" $(grep -q 'Open Keyboard Shortcuts' "$OUT/wsb2.xml" && echo 1 || echo 0) "WELROW1.png"
+fi
 adb shell input keyevent 111; sleep 1
 
 printf 'dump stats: %s\n' "$(dump_stats)" | tee "$OUT/dump-stats-summary.txt"
