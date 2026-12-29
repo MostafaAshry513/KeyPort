@@ -298,6 +298,11 @@ CHECKS = [
     # A GENERATOR MUST NOT READ ITS OWN OUTPUT. The cases run here; the three-pass probe over the real generators is
     # not a sweep label because it copies the tree three times per generator and takes about 8s, which is a gate's cost
     # and not a landing's.
+    # A CHECKER WHOSE SUBJECT IS THE WORKFLOWS THEMSELVES BELONGS IN THE JOB A PUSH RUNS. env_reads_check.py asks whether
+    # every variable a check reads is mapped where that check runs, which is a question about this file and the workflow
+    # that calls it - and it was invoked by nothing, so the answer was never asked on a push. It judges the tree bare: 24
+    # workflows read, 0 defects.
+    ('every variable a check reads is mapped where it runs', [PY, 'tools/qa/env_reads_check.py'], {}),
     ('generator self-read self-test', [PY, 'tools/qa/generator_selfread_check.py', '--self-test'], {}),
     # THE SAME CHECKER, ASKED THE TREE'S QUESTION. Its self-test proves the checker can be wrong; this proves the tree is
     # right, and without it the entry ran on every push and judged nothing - the shape the census found 23 of. It judges

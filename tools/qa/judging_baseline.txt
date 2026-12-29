@@ -15,7 +15,6 @@ build_gate.sh                    the host job runs it only as --self-test or --l
 build_guard.py                   the host job runs it only as --self-test or --list
 cold_start_split.py              the host job runs it only as --self-test or --list
 control_assert.py                no push-triggered job names it
-env_reads_check.py               no push-triggered job names it
 evidence_token_check.py          the host job runs it only as --self-test or --list
 files_tree_arrives_rows.sh       the only job that runs it is the emulator leg added to qa-rows.yml, and no push triggers that workflow
 frame_diff.py                    its judging mode (--judge caret-bar / repaint-text) runs on device frames inside arabic_ime_rows.sh, where its exit status is part of AR-CARET-LAND's and AR-BACKSPACE-LAND's verdict; no host job has a frame to run it on, so the host job can only run --self-test

@@ -261,6 +261,12 @@ produces? Measured 2026-12-29 with `python3 tools/qa/wf_lint.py --unjudged` (48 
   honest answer rather than a backlog.
 - **Not a checker at all.** `lib_src_lines.py` is a library two checkers import; its bare run is its own self-test.
 
+**AN EARLIER GENERALISATION WAS WRONG, AND IT IS RECORDED HERE SO THE NEXT READER DOES NOT REPEAT IT.** Having wired
+`generator_selfread_check.py`, this lane reported that "the rest judge the tree bare and each needs one entry". They do not:
+twenty-seven of the thirty-six need a device run's ledger. The generalisation came from one case and was corrected by
+running all thirty-six bare, which is the same lesson as the rest of this file - measure the population, do not infer it
+from the member you happened to look at.
+
 **The rule that comes out of it: a checker whose subject is a run's artifact is judged by the job that writes the artifact.**
 A push has no ledger, no dump and no logcat, so "no push-triggered job judges it" says nothing about such a checker - and
 counting all 48 as one debt is how a third of them looked fixable where they are.

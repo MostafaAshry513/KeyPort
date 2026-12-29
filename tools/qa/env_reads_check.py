@@ -122,6 +122,11 @@ DECLARED_OPTIONAL = {
         "a switch that makes the shape check find nothing, so its redcheck can prove the check can go red; a workflow "
         "that set it would turn a real shape check into a deliberate pass. It is a subject of the host suite, so the "
         "steps that run host_all.py reach it without ever setting it"),
+    ("exec_bit_check.py", "SABOTAGE"): (
+        "the switch its own sabotage case sets for the CHILD run it spawns (exec_bit_check.py:81 puts SABOTAGE=1 into the "
+        "child's env dict), so the script supplies it rather than reading one a step must map; a workflow that set it "
+        "would make every real run the deliberate blind one. Found by this check on qa-host.yml's three steps that run "
+        "it - the same shape as the others here, with the switch assigned instead of inherited"),
     ("emitter_guard_check.py", "SABOTAGE"): (
         "a switch that judges an unguarded emitter body as if the sweep had not happened, so its redcheck can prove "
         "the check can go red; a workflow that set it would turn a real emitter-guard run into a deliberate pass. "
