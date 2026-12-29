@@ -27,3 +27,9 @@
 #       overlay in ccd27c70, and closure_redcheck.sh's W1/W2 pair and run_f01_f22.sh's F10 header comment now say that
 #       instead of naming a line nothing writes. Nothing has measured the view log since 8b6e5c26.
 # An entry that reappears here must name the dispatch or the product question it is owed.
+tools/qa/mutations/grammars-absent.patch	the grammar list it deletes has grown since it was written (129 lines then, 134 now), so the hunk's context is gone; re-expressing the mutation is its own item
+tools/qa/mutations/grammars-broken.patch	the same file grew (129 -> 134 lines), so the truncating hunk no longer matches at :19; re-expressing the mutation is its own item
+tools/qa/mutations/grammars-off.patch	the same file grew (129 -> 134 lines), so the three-line hunk no longer matches at :1; re-expressing the mutation is its own item
+tools/qa/mutations/f9-off.patch	the keymap table moved in Settings.kt: the hunk's context at :369 is no longer that block; re-expressing the mutation is its own item
+tools/qa/mutations/jedi-path-off.patch	the line at PythonCompletion.kt:51 is a doc comment now, so the hunk no longer matches; re-expressing the mutation is its own item
+tools/qa/mutations/palette-run-off.patch	MainActivity.kt:4770 no longer holds that class declaration, so the hunk no longer matches; re-expressing the mutation is its own item

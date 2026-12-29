@@ -114,13 +114,10 @@ tools/qa/run_f01_f22.sh:top#1:122
 tools/qa/run_f01_f22.sh:top#1:123
 tools/qa/run_f01_f22.sh:top#1:20
 tools/qa/run_f01_f22.sh:top#1:66
-tools/qa/run_f01_f22.sh:top#1:73
 tools/qa/run_f01_f22.sh:top#1:92
 tools/qa/run_f01_f22.sh:top#2:122
 tools/qa/run_f01_f22.sh:top#2:123
 tools/qa/run_f01_f22.sh:top#2:20
-tools/qa/run_f01_f22.sh:top#2:73
-tools/qa/run_f01_f22.sh:top#3:122
 tools/qa/run_f01_f22.sh:top#3:123
 tools/qa/run_f01_f22.sh:top#4:123
 tools/qa/split_rows.sh:foldk#1:71
