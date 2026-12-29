@@ -1806,6 +1806,20 @@ sys.exit(2)
     for ok, label in cases:
         print(('  ok   ' if ok else '  FAIL ') + label)
         bad += 0 if ok else 1
+    # THE DIRTY TARGET IS REFUSED, BOTH ARMS. A clean file answers nothing, an edited one answers with git's own line -
+    # which is the difference between "this fixture cannot be acted on" and "you have not committed the file the operator
+    # reads", and the operator used to report the first when the second was true.
+    gdir = tempfile.mkdtemp()
+    open(os.path.join(gdir, 'x.sh'), 'w').write('a=1\n')
+    for a in (['init', '-q'], ['config', 'user.email', 't@example.com'], ['config', 'user.name', 't'],
+              ['add', 'x.sh'], ['commit', '-qm', 'one']):
+        subprocess.run(['git', '-C', gdir] + a, capture_output=True, text=True)
+    clean = _dirty_in(gdir, os.path.join(gdir, 'x.sh'))
+    open(os.path.join(gdir, 'x.sh'), 'w').write('a=2\n')
+    edited = _dirty_in(gdir, os.path.join(gdir, 'x.sh'))
+    cases.append((clean == '' and 'x.sh' in edited,
+                  'a target that differs from the commit is named, and a clean one is not (%r / %r)' % (clean, edited)))
+
     print('mutation_harness self-test: %d passed, %d failed' % (len(cases) - bad, bad))
     return 1 if bad else 0
 
@@ -1920,6 +1934,27 @@ def data_mutations(text):
     return out
 
 
+QA_ROOT = os.path.dirname(os.path.dirname(QA))
+
+
+def _dirty_in(root, path):
+    """git's own line for this path when it differs from the commit, or '' when it does not.
+
+    THE QUESTION IS "WOULD THE OPERATOR READ THE FILE I AM LOOKING AT", and the only source for that is git. The path is
+    resolved relative to the repository, so the porcelain line names the tree-relative path rather than the worktree's
+    copy of it.
+    """
+    rel = os.path.relpath(os.path.abspath(path), root)
+    if rel.startswith('..'):
+        return ''
+    try:
+        p = subprocess.run(['git', '-C', root, 'status', '--porcelain', '--', rel],
+                           capture_output=True, text=True)
+    except OSError:
+        return ''
+    return (p.stdout or '').strip() if p.returncode == 0 else ''
+
+
 def break_data(target_path, original, subject_path):
     """(label, the subject's first FAIL line) for the first data mutation that reds it, or (None, None).
 
@@ -2022,6 +2057,21 @@ def check_helper(kind, path):
     target_path = os.path.join(base, target)
     if not os.path.exists(target_path):
         return False, 'declares %s, which is not on the tree' % target, None
+    # A MUTATION VERDICT ON A FILE WHOSE WORKING COPY DIFFERS FROM THE COMMIT IS A VERDICT ABOUT A DIFFERENT FILE. This
+    # operator mutates a worktree made at HEAD, so an edit that is not committed is INVISIBLE to it: it reads the committed
+    # file, finds no comparison, and answers "no comparison inside the declared target", which reads as the fixture's
+    # fault. That cost three runs and two wrong verdicts on 2026-12-29 - f06b_grid_why_selftest.sh's reshaped caller was
+    # in the working tree and not in the commit, and two extraction fixtures were about to be called unactionable on the
+    # same blindness. Refused by name instead, with the paths git says are dirty.
+    if wt:
+        # THE PATHS ARE THE REPOSITORY'S, NOT THE WORKTREE'S. target_path lives under the worktree the operator is about to
+        # make, so asking git about it answers "outside the repository" and the guard silently never fires - measured on
+        # the first end-to-end run, where a dirty target flipped instead of being refused.
+        dirty = [d for d in (_dirty_in(QA_ROOT, os.path.join(QA, target)), _dirty_in(QA_ROOT, path)) if d]
+        if dirty:
+            return False, ('REFUSED: %s has uncommitted changes and this operator mutates a worktree at HEAD, so it would '
+                           'judge the committed file rather than the one being edited. Commit or stash it first: %s'
+                           % (target, ' | '.join(dirty))), None
     original = open(target_path, errors='replace').read()
     if not wt:
         # NO WORKTREE, SO THE WRITE IS IN THE TREE AND HAS TO BE JOURNALLED. This is the older path, kept for the case
