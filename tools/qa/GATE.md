@@ -235,6 +235,9 @@ deletion and obvious in a step list that no longer matches.
 The general form: a check that cannot see its own subject passes. An apply that succeeds has checked context, not
 intent, and the intent here was "change two blocks", not "restore this file to what it was three merges ago".
 
+The sibling case is section 27: this rule is about a patch that DELETES what landed, that one is about a patch that
+COLLIDES on what the tree can rebuild. Both end the same way - the patch carries only the lines the change is about.
+
 ## 16. A required count bounds from below, so a green does not state the split
 `red:2` says at least one row failed and at least two passed. It does not say which rows, and it does not say six
 failed. The terminal-text mutation leg came back green on `red:2` (run 47735191512, e316303) and that green is
@@ -574,6 +577,30 @@ shape. The tree is the only fixture that does not share the author's reading.
 WHERE THIS BITES HARDEST IS A WIDENED RULE. When a check learns to see more, the new case must be the old defect, not a
 sample of the new pattern: the three failed cuts above were all found by putting the original defect back, and none of
 them by the case written alongside the rule.
+
+## 27. A patch ships what the derivation does not produce
+
+A row patch changes the emission counts, so it also rewrites the two count lines in QA_MATRIX's ROW COUNTS block and the
+coordinate blocks in ROW_INDEX. Carrying them collides with everything: every other row patch writes those same lines,
+and any move on main that adds or removes a row writes them again. Two series on 2026-12-29 stopped on exactly that, and
+neither collision was a disagreement about a claim - it was two sets of numbers on the same two lines, and a merge of
+numbers is not a merge of claims.
+
+The tables are a function of the tree, so the copy in the patch is redundant, and it is the only part that collides.
+Measured on 2026-12-29: two commits touching `completion_ime_rows.sh`, applied to a clean 861cc7e4 as code diffs only,
+with `derived_tables.sh --stage` run at each commit, produced trees 53deb1e6 and 7d51b9b2 - byte-identical to the same
+two commits carrying the tables. The patch was re-cut with the row script alone, and the landing regenerates its way to
+the same tree.
+
+QA_MATRIX is mixed, so this is a rule about hunks, not about files. Its ROW COUNTS block is generated and `--stage`
+rewrites it; the claims elsewhere in the file are authored, `--stage` does not produce them, and stripping one of those
+made step_map red in the gate series. So a patch ships what the derivation does not produce and the landing regenerates
+the rest: a patch whose only table change is counts strips them, and a patch whose table change is a claim carries it. A
+claim in a generated file is never hand-merged - if it conflicts, the patch is re-cut on the tip.
+
+The check that holds at both ends is the same one the hooks run: `derived_tables.sh --check` must be current at every
+commit of a series whether the tables travel or not. A series landed code-only therefore cannot leave a stale index
+behind, because the pre-commit hook would refuse it.
 
 ## Hand-run checks: nine scripts no leg runs
 
