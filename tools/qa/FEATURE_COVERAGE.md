@@ -82,26 +82,26 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - F12-REMOTE-TYPE: run_f01_f22.sh:1671
 - F13-GIT-LIST: run_f01_f22.sh:1686
 - F8: NO DECLARATION
-- FOLD0: fold_rows.sh:241
-- FOLD1: fold_rows.sh:248
-- FOLD10: fold_rows.sh:302
-- FOLD11: fold_rows.sh:307
-- FOLD12-CARET: fold_rows.sh:342
-- FOLD12-DOWN: fold_rows.sh:336
-- FOLD12-FOLD: fold_rows.sh:331
-- FOLD12-MARKER: fold_rows.sh:338
-- FOLD12-UNFOLD: fold_rows.sh:333
-- FOLD13: fold_rows.sh:348
-- FOLD14: fold_rows.sh:354
-- FOLD2: fold_rows.sh:253
-- FOLD3-REPLACE: fold_rows.sh:260
-- FOLD3-TYPE: fold_rows.sh:258
-- FOLD4: fold_rows.sh:265
-- FOLD5: fold_rows.sh:272
-- FOLD6: fold_rows.sh:277
-- FOLD7: fold_rows.sh:282
-- FOLD8: fold_rows.sh:288
-- FOLD9: fold_rows.sh:293
+- FOLD0: fold_rows.sh:242
+- FOLD1: fold_rows.sh:249
+- FOLD10: fold_rows.sh:303
+- FOLD11: fold_rows.sh:308
+- FOLD12-CARET: fold_rows.sh:343
+- FOLD12-DOWN: fold_rows.sh:337
+- FOLD12-FOLD: fold_rows.sh:332
+- FOLD12-MARKER: fold_rows.sh:339
+- FOLD12-UNFOLD: fold_rows.sh:334
+- FOLD13: fold_rows.sh:349
+- FOLD14: fold_rows.sh:355
+- FOLD2: fold_rows.sh:254
+- FOLD3-REPLACE: fold_rows.sh:261
+- FOLD3-TYPE: fold_rows.sh:259
+- FOLD4: fold_rows.sh:266
+- FOLD5: fold_rows.sh:273
+- FOLD6: fold_rows.sh:278
+- FOLD7: fold_rows.sh:283
+- FOLD8: fold_rows.sh:289
+- FOLD9: fold_rows.sh:294
 - GT1: qa_touch.sh:810, qa_touch.sh:812, qa_touch.sh:814, qa_touch.sh:816
 - GT3: qa_touch.sh:848
 - GT4: qa_touch.sh:853, qa_touch.sh:855
@@ -117,12 +117,12 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - L3: landscape_rows.sh:375
 - L4: landscape_rows.sh:415
 - L6: landscape_rows.sh:249, landscape_rows.sh:254, landscape_rows.sh:259, landscape_rows.sh:277
-- MD-COPY-HTML: md_link_rows.sh:180, md_link_rows.sh:183
-- MD-EXPORT-HTML: md_link_rows.sh:235, md_link_rows.sh:238
-- MD-EXPORT-HTML-ASK: md_link_rows.sh:250, md_link_rows.sh:254
-- MD-INSERT-TOC: md_link_rows.sh:193, md_link_rows.sh:196
-- MD-LINK-CHECK: md_link_rows.sh:219, md_link_rows.sh:222
-- MD-RENAME-HEADING: md_link_rows.sh:208, md_link_rows.sh:211
+- MD-COPY-HTML: md_link_rows.sh:181, md_link_rows.sh:184
+- MD-EXPORT-HTML: md_link_rows.sh:236, md_link_rows.sh:239
+- MD-EXPORT-HTML-ASK: md_link_rows.sh:251, md_link_rows.sh:255
+- MD-INSERT-TOC: md_link_rows.sh:194, md_link_rows.sh:197
+- MD-LINK-CHECK: md_link_rows.sh:220, md_link_rows.sh:223
+- MD-RENAME-HEADING: md_link_rows.sh:209, md_link_rows.sh:212
 - MULTI-BACKSPACE-CLUSTER: arabic_ime_rows.sh:558, arabic_ime_rows.sh:560, arabic_ime_rows.sh:564
 - MULTI-RTL-CONTINUATION: arabic_ime_rows.sh:520, arabic_ime_rows.sh:522, arabic_ime_rows.sh:524, arabic_ime_rows.sh:526
 - PY-FORMAT-ON-SAVE: python_lsp_rows.sh:742, python_lsp_rows.sh:746
@@ -160,7 +160,7 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - R16a-THEME-CYCLE: r16_rows.sh:318, r16_rows.sh:320
 - R16a-THEME-SURVIVE: r16_rows.sh:327, r16_rows.sh:329, r16_rows.sh:331, r16_rows.sh:333
 - R16a-TREE-5000: r16_rows.sh:166, r16_rows.sh:168
-- SNIPPET-YAML-TOML-JSON: md_snippet_rows.sh:653
+- SNIPPET-YAML-TOML-JSON: md_snippet_rows.sh:654
 - TABS-NEW-IN-VIEW: run_f01_f22.sh:2548
 - TREE: run_f01_f22.sh:2515, run_f01_f22.sh:2545
 - TT5: qa_touch.sh:771, qa_touch.sh:773, qa_touch.sh:775
