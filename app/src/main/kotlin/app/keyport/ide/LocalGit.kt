@@ -40,16 +40,19 @@ object LocalGit {
     /**
      * The PATH a command runs with: the terminal's own, asked of [LocalShell] rather than written out again.
      *
-     * The app's inherited PATH is the zygote's, which has no `/data/data/com.termux/files/usr/bin` on it - so a git the
-     * user installed with Termux, and can run in the terminal right beside this panel, would be invisible here. It is
-     * the same line the terminal builds, so the two cannot disagree about what is installed.
+     * The app's inherited PATH is the zygote's, which has no `/data/data/com.termux/files/usr/bin` on it - so a git
+     * installed with Termux is not on it either. `LocalShell.env` adds that directory to the line only when the shell it
+     * is handed is Termux's bash, and `pickShell` only picks that shell when this app can execute it - and it cannot: one
+     * app cannot read or execute another app's data files, so in practice the directory is never on the line, a git
+     * installed with Termux stays invisible here, and [MISSING] is what the user sees. It is the same line this app's own
+     * terminal builds, so the two cannot disagree about what is installed - they are both blind to Termux's.
      */
     private fun pathFor(shell: String): String {
         val terminal = LocalShell.env(shell, "/", "/dev/null")
             .firstOrNull { it.startsWith("PATH=") }?.removePrefix("PATH=").orEmpty()
-        // THE TERMINAL'S LINE FIRST, THE APP'S OWN AFTER IT. First, so a git the user can run in the terminal is the one
-        // this panel runs. After, so nothing that already resolved from the app's own PATH stops resolving - which is
-        // also what keeps this testable on a host whose git is nowhere near /system/bin.
+        // THE TERMINAL'S LINE FIRST, THE APP'S OWN AFTER IT. First, so a git the user can run in this app's terminal is
+        // the one this panel runs. After, so nothing that already resolved from the app's own PATH stops resolving -
+        // which is also what keeps this testable on a host whose git is nowhere near /system/bin.
         return listOf(terminal, System.getenv("PATH").orEmpty()).filter { it.isNotEmpty() }.joinToString(":")
     }
 
