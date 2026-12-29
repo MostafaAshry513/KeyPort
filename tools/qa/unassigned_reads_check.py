@@ -46,7 +46,7 @@ FUNC = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)\s*\(\)\s*\{')
 # xml_count OFP, hideime HWC CAPT0 and their kin read as unassigned to a literal-assignment scan.
 LOCAL_FROM_ARG = re.compile(r'([A-Za-z_][A-Za-z0-9_]*)=\$(\d)')
 DIRECT_ARG = re.compile(r'printf\s+-v\s+"?\$(\d)')
-READ_BRACED = re.compile(r'\$\{([A-Za-z_][A-Za-z0-9_]*)')
+READ_BRACED = re.compile(r'(?<!\\)\$\{([A-Za-z_][A-Za-z0-9_]*)')
 READ_PLAIN = re.compile(r'(?<![$\\{\'])\$([A-Za-z_][A-Za-z0-9_]*)')
 # THE SAME READ, WRITTEN IN PYTHON. A script that reads a value inside a python heredoc has no `$NAME` for the two patterns
 # above, so the check had no subject for it at all: gap_rows.sh became that shape under 0020 and its baseline entries could
@@ -56,6 +56,20 @@ READ_PY_ENVIRON = re.compile(r"os\.environ(?:\.get)?\[?[(]?\s*['\"]([A-Za-z_][A-
 READ_PY_GETENV = re.compile(r"os\.getenv\(\s*['\"]([A-Za-z_][A-Za-z0-9_]*)['\"]")
 SOURCE = re.compile(r'^\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(?:\.|source)\s+("[^"]+"|\S+)')
 SINGLE_QUOTED = re.compile(r"'[^']*'")
+# A REFERENCE IS A DOLLAR THAT WOULD EXPAND, and three shapes are not references. The braced pattern above gained a
+# backslash lookbehind because `\${TM_CURRENT_WORD}` inside a double-quoted string renders that text and expands
+# nothing - md_snippet_rows.sh:685 prints exactly that, describing a snippet variable, and the checker called it an
+# unassigned read. Single quotes are masked per line above; a QUOTED HEREDOC (<<'EOF') is the same fact across lines,
+# and it has to be masked before the line walk or every line of the body is read as the outer shell's code.
+QUOTED_HEREDOC = re.compile(r"<<-?'([A-Za-z_][A-Za-z0-9_]*)'\n(.*?)\n\1", re.S)
+
+
+def mask_heredocs(text):
+    """Blank a quoted heredoc's body, keeping every newline so a reported line number still points at its line."""
+    def blank(m):
+        body = m.group(2)
+        return m.group(0)[:m.start(2) - m.start(0)] + ''.join(c if c == '\n' else ' ' for c in body) + m.group(0)[m.end(2) - m.start(0):]
+    return QUOTED_HEREDOC.sub(blank, text)
 
 # Names the shell or awk sets, and names the workflows hand to every script through the environment. A check that
 # reddened these would be red on most of the tree and would be learned as noise.
@@ -258,7 +272,7 @@ def reads(text):
     """{name: [line numbers]} for reads that carry no default. A single-quoted span is text for another shell, not a
     read by this one: `adb shell 'D=/sdcard/x; echo $D'` assigns and reads D on the device, not here."""
     out = {}
-    for n, line in enumerate(text.split('\n'), 1):
+    for n, line in enumerate(mask_heredocs(text).split('\n'), 1):
         stripped = line.lstrip()
         if stripped.startswith('#'):
             continue
@@ -393,6 +407,24 @@ def self_test():
     cases.append(('an entry that no longer reproduces is stale', ([], [('a.sh', 'K')]), (new, stale)))
     new, stale = apply_baseline(hits, {})
     cases.append(('a hit the baseline does not cover is new', ([('a.sh', 'K', '2')], []), (new, stale)))
+
+    # 12b. A REFERENCE IS A DOLLAR THAT WOULD EXPAND. Three shapes render text and expand nothing, and one shape is a
+    # real read that must still be caught - the last case is the one that proves the fix did not turn the checker off.
+    # Without these, a row that PRINTS a snippet variable is a hit, and the only ways out are to rewrite the row's own
+    # evidence to please a scanner or to add a baseline line: one makes the row worse, the other is forbidden. A checker
+    # with no honest escape is a checker that forces a lie.
+    d = fixture({'s.sh': 'echo "\\${TM_CURRENT_WORD}"\n'})
+    cases.append(('an escaped dollar in double quotes is text, not a read', [], scan(d, set())))
+    d = fixture({'s.sh': "echo 'the variable is ${TM_CURRENT_WORD}'\n"})
+    cases.append(('a dollar inside single quotes is text, not a read', [], scan(d, set())))
+    d = fixture({'s.sh': "cat <<'EOF'\necho \"${TM_CURRENT_WORD}\" and $OTHER\nEOF\necho done\n"})
+    cases.append(('a dollar inside a quoted heredoc is text, not a read', [], scan(d, set())))
+    d = fixture({'s.sh': 'echo "\\${TM_CURRENT_WORD}"\necho "${REALLY_UNASSIGNED}"\n'})
+    cases.append(('a real read beside an escaped one is still caught, at its own line',
+                  [('REALLY_UNASSIGNED', 's.sh:2')], [(n, l) for _, n, l in scan(d, set())]))
+    d = fixture({'s.sh': "cat <<'EOF'\n$A\n$B\nEOF\necho \"$C\"\n"})
+    cases.append(('a read after a quoted heredoc keeps its own line number',
+                  [('C', 's.sh:5')], [(n, l) for _, n, l in scan(d, set())]))
 
     # 13. THE HALF-ADOPTED LIB, named at the point of the hit. A script that sources row_cells but not ready.inc.sh
     # reads FRESH_FAILED, which only ready.inc.sh assigns: the hit is right and the sentence says which lib is missing.
