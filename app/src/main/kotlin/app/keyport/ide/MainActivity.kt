@@ -11184,7 +11184,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val tsv = MdTableCsv.tsv(source)
         if (tsv == null) { say("markdown.tableToTsv", "No table here: no line with a pipe in it"); return }
         setClipboard(tsv)
-        say("markdown.tableToTsv", "Copied " + tsv.count { it == '\n' }.plus(1) + " row(s) as TSV")
+        // THE FOLD IS LOSSY, SO IT IS REPORTED: a cell that carried a tab or a line break now carries a space, and a reader
+        // who is not told has no way to know the value changed.
+        val folds = MdTableCsv.tsvFolds(source)
+        val rows = tsv.count { it == '\n' }.plus(1)
+        say("markdown.tableToTsv", "Copied " + rows + " row(s) as TSV" + (if (folds > 0) ", " + folds + " cell(s) folded" else ""))
     }
 
     private fun copyMarkdownTableAsCsv() {

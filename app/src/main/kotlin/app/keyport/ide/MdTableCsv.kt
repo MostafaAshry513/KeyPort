@@ -24,26 +24,50 @@ object MdTableCsv {
     /**
      * The same table as TAB-separated text, for a spreadsheet that wants tabs.
      *
-     * TSV HAS NO QUOTING STANDARD, so a cell cannot carry a tab or a line break and stay one cell: the tab would end the
-     * cell and the line break would end the row. Those two characters become a SPACE here, which is the least lossy thing
-     * that keeps the shape - the alternative, quoting, is a CSV convention a TSV reader does not honour. A cell that
-     * carries a comma is left alone, because a tab-separated reader does not care about commas.
+     * TSV HAS NO QUOTING STANDARD, so a cell cannot carry a tab and stay one cell. The tab becomes a SPACE here, which is
+     * the least lossy thing that keeps the shape - the alternative, quoting, is a CSV convention a TSV reader does not
+     * honour. A cell that carries a comma is left alone, because a tab-separated reader does not care about commas.
+     *
+     * A LINE BREAK IS FOLDED TOO, although a table read out of Markdown cannot contain one: a newline ends the ROW, so the
+     * only fold a Markdown table can produce is a tab. The newline case is kept because [delimited] is the generic reader
+     * and a caller may hand it text that is not a Markdown table.
      */
     fun tsv(text: String): String? = delimited(text, '\t')
 
+    /**
+     * How many cells the TSV form had to FOLD - a tab or a line break turned into a space.
+     *
+     * The fold is lossy and it used to be silent: the success message counted rows, so a reader whose cell contained a tab
+     * had no way to know the value had changed. This is the number that message now carries, and it is computed from the
+     * same rows the export writes, so the count and the output cannot disagree.
+     */
+    fun tsvFolds(text: String): Int {
+        var folds = 0
+        for (row in rows(text)) for (cell in row) {
+            if (cell.any { it == '\t' || it == '\n' || it == '\r' }) folds++
+        }
+        return folds
+    }
+
     /** The table in [text] as [separator]-separated text, or null when there is no table. */
     fun delimited(text: String, separator: Char): String? {
-        val rows = ArrayList<List<String>>()
+        val rows = rows(text)
+        if (rows.isEmpty()) return null
+        return rows.joinToString("\n") { r -> r.joinToString(separator.toString()) { cell(it, separator) } }
+    }
+
+    /** The table's data rows: every pipe-carrying line that is not the separator row, as trimmed cells. */
+    private fun rows(text: String): List<List<String>> {
+        val out = ArrayList<List<String>>()
         for (raw in text.split("\n")) {
             val line = raw.trim()
             if (!line.contains('|')) continue
             val cells = cells(line)
             if (cells.isEmpty()) continue
             if (isSeparator(cells)) continue
-            rows.add(cells)
+            out.add(cells)
         }
-        if (rows.isEmpty()) return null
-        return rows.joinToString("\n") { r -> r.joinToString(separator.toString()) { cell(it, separator) } }
+        return out
     }
 
     /** Split one table line into trimmed cells, honouring `\|` and dropping the empty ends the outer pipes create. */

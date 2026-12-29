@@ -29,6 +29,22 @@ class MdTableTsvTest {
         assertEquals("\"a,b\",c", MdTableCsv.of("| a,b | c |"))
     }
 
+    @Test fun theFoldsAreCounted() {
+        assertEquals(0, MdTableCsv.tsvFolds("| a | b |"))
+        assertEquals(1, MdTableCsv.tsvFolds("| a\tb | c |"))
+        // A NEWLINE CANNOT BE INSIDE A MARKDOWN CELL: it ends the row, so the second line here is a row of its own and
+        // carries no fold. Only a tab can be folded in a table read out of Markdown.
+        assertEquals(1, MdTableCsv.tsvFolds("| a\tb | c\nd |"))
+        assertEquals("the separator row is not data and is not counted", 0, MdTableCsv.tsvFolds("| --- | --- |"))
+    }
+
+    @Test fun theHandlerReportsTheFolds() {
+        val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        val helper = Regex("private fun copyMarkdownTableAsTsv\\(\\) \\{([\\s\\S]{0,4000}?)\\n    }").find(act)?.groupValues?.get(1) ?: ""
+        assertTrue("the count is in the message", helper.contains("MdTableCsv.tsvFolds("))
+        assertTrue(helper.contains("cell(s) folded"))
+    }
+
     @Test fun noTableIsRefused() {
         assertNull(MdTableCsv.tsv("no table here"))
         assertNull(MdTableCsv.tsv(""))
