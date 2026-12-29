@@ -7189,7 +7189,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // they did not choose and still need to see.
         if (exportNoEmbed) {
             val linksOnly = MdExportLinks.check(out.html, MdExportImageReader.exists(contentResolver, doc.uri))
-            return HtmlExport(out.copy(html = linksOnly.html, notes = out.notes + linksOnly.notes + linksOnly.danglingNotes), 0)
+            return HtmlExport(out.copy(html = linksOnly.html, notes = MdExportNotes.join(out.notes, MdExportImages.Result(out.html, 0, emptyList()), linksOnly)), 0)
         }
         val embedded = MdExportImages.embed(out.html, MdExportImageReader.reader(contentResolver, doc.uri))
         // A LINK CANNOT BE PUT INSIDE THE FILE the way an image can, so it is checked and named instead: the HTML comes
@@ -7200,7 +7200,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 " missing=" + embedded.missing.size + " brokenLinks=" + links.broken.size +
                 " dangling=" + links.dangling.size)
         }
-        return HtmlExport(out.copy(html = links.html, notes = out.notes + embedded.notes + links.notes + links.danglingNotes), embedded.embedded)
+        return HtmlExport(out.copy(html = links.html, notes = MdExportNotes.join(out.notes, embedded, links)), embedded.embedded)
     }
 
     private fun copyMarkdownHtml() {
