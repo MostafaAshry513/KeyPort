@@ -301,6 +301,27 @@ qa_adb_version
 # the app quiet when nothing was listening. logcap_why prints the sentence such a row must carry instead of a verdict, and
 # prints nothing when the capture has lines. It is a predicate rather than a writer so a script keeps its own emitter:
 # the verdict branch is the caller's, the fact is this one.
+# logcount PATTERN FILE -> the number of lines in FILE matching PATTERN, and nothing else.
+#
+# THE READ AND THE COUNT ARE SEPARATE ANSWERS, WHICH IS THE WHOLE POINT OF THIS FUNCTION. `N=$(grep -c ... || true)` makes
+# a file that cannot be read indistinguishable from a file with no match: both arrive as 0, and a row whose verdict is a
+# difference of two such counts passes when both reads failed - two failures cancel to the exact value it passes on. That
+# shape was found 58 times in this suite, in 20 scripts.
+#
+# So: a readable file answers its count with status 0, including the count 0, which is a real reading. A file that cannot
+# be read answers nothing and returns 2, and a caller that does not handle 2 is a caller that will still swallow it - so
+# every call site keeps the status and writes a NO-SIGNAL naming the file, the way R09-REPLACE-AGAIN-CONTROL does.
+logcount() { # $1 pattern, $2 file -> count on stdout, 0; nothing on stdout, 2 when the file cannot be read
+  local pat=$1 file=$2 n rc
+  [ -n "$file" ] || return 2
+  [ -r "$file" ] || return 2
+  n=$(grep -c -- "$pat" "$file" 2>/dev/null); rc=$?
+  case $rc in
+    0|1) printf '%s' "$n"; return 0 ;;   # 1 is grep's "no match", which is a real zero
+    *)   return 2 ;;                     # anything else is the read failing, and it is not a zero
+  esac
+}
+
 logcap_why() { # -> nothing when the capture has lines; else the sentence a NO-SIGNAL row carries
   [ -s "${OUT:?OUT is not set}/logcat-full.txt" ] && return 0
   printf '%s' "the logcat capture wrote nothing to logcat-full.txt, so this row had no log to read and a zero here would mean the instrument did not run, not that the app logged nothing"

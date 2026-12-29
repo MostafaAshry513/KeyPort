@@ -437,6 +437,20 @@ check "a capture with lines yields nothing, so a live run is untouched" '[ -z "$
 check "a missing capture yields the sentence too, which is the shape every || true read leaves behind" '[ -n "$w_gone" ]'
 rm -rf "$ld"
 
+# logcount: the read and the count separated. A count of zero from a file that was read is a real zero; a file that
+# cannot be read is not a zero at all, and a caller that treats them the same grades a row on a number it never took.
+# The three cases below are the three answers, and the second is the one every `|| true` read in this suite collapses.
+lc="$tmp/logcount"; mkdir -p "$lc"
+printf 'nothing here\n' > "$lc/plain.txt"
+printf 'hit one\nhit two\n' > "$lc/two.txt"
+v_zero=$(logcount hit "$lc/plain.txt"); q_zero=$?
+v_two=$(logcount hit "$lc/two.txt"); q_two=$?
+v_gone=$(logcount hit "$lc/absent.txt"); q_gone=$?
+check "a readable file with no match answers 0 and says so with status 0" '[ "$v_zero" = 0 ] && [ "$q_zero" = 0 ]'
+check "a readable file with two matches answers 2" '[ "$v_two" = 2 ] && [ "$q_two" = 0 ]'
+check "a file that cannot be read answers status 2 and no count, which is not a zero" '[ -z "$v_gone" ] && [ "$q_gone" = 2 ]'
+rm -rf "$lc"
+
 echo "row_cells_selftest: $pass passed, $fail failed"
 [ "$fail" = 0 ] || exit 1
 exit 0
