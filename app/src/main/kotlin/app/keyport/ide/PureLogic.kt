@@ -628,3 +628,30 @@ object OrphanText {
     fun decide(hasDoc: Boolean, editorText: CharSequence): Act =
         if (hasDoc) Act.NONE else if (editorText.isEmpty()) Act.CLEAR else Act.ADOPT
 }
+
+/**
+ * WHAT THE READER IS TOLD ABOUT THE LANGUAGE SERVER ITSELF, as three states rather than one silence.
+ *
+ * A server that never started, a server that started and then died, and a server that is running are three different
+ * facts, and the app said the first as a toast at the moment a feature was asked for it, the second as nothing at all,
+ * and the third as nothing at all. A death was therefore only visible as STALENESS - "these answers may be behind" -
+ * which is true and is not the same sentence: staleness says the answers are old, a death says there will be no new
+ * ones until something starts a server again.
+ *
+ * THE SENTENCE IS THE FIX AND NOT THE RECOVERY, because recovery already works: ensureLsp returns a client only while
+ * isRunning, so a dead client is replaced on the next request and the open documents are re-synced by the new one. What
+ * was missing is that nobody said so.
+ *
+ * RUNNING RETURNS NULL rather than a sentence, so a caller cannot print "the server is running" into a bar that exists
+ * to carry problems - the absence of a message is the message.
+ */
+object LspServerState {
+    enum class State { RUNNING, NOT_STARTED, STOPPED }
+
+    /** The one sentence for [state], or null when there is nothing to say. */
+    fun sentence(state: State, lang: String = "Python"): String? = when (state) {
+        State.RUNNING -> null
+        State.NOT_STARTED -> "$lang language server did not start"
+        State.STOPPED -> "$lang language server stopped; the next request starts a new one"
+    }
+}
