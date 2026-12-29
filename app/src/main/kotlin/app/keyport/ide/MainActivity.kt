@@ -1076,6 +1076,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Copy the Selection with Line Numbers", "") { copyNumberedSelection() },
         Cmd("Edit: Copy the Selection as a Code Block", "") { copySelectionAsCodeBlock() },
         Cmd("Edit: Copy the Selection as a Single Line", id = "edit.copyFlattened", "") { copySelectionFlat() },
+        Cmd("Edit: Copy the TODO List", id = "edit.copyTodos", "") { copyTodoList() },
         Cmd("Go: Copy the Outline", "") { copyOutline() },
         Cmd("Go: Next Symbol", "") { stepSymbol(true) },
         Cmd("Go: Next Comment", id = "go.nextComment", "") { stepComment(true) },
@@ -1195,7 +1196,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "file.copyFolderName" to { copyFolderName() },
         "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
         "edit.cut" to { cutLineOrSelection() }, "edit.copy" to { copyLineOrSelection() },
-        "edit.copyLine" to { copyLineOrSelection() }, "edit.copyWord" to { copyWordAtCaret() }, "edit.copyNumbered" to { copyNumberedSelection() }, "edit.copyFlattened" to { copySelectionFlat() }, "edit.copyFence" to { copySelectionAsCodeBlock() }, "go.copyOutline" to { copyOutline() }, "go.nextSymbol" to { stepSymbol(true) }, "go.nextComment" to { stepComment(true) }, "go.nextTodo" to { stepTodo(true) }, "go.prevTodo" to { stepTodo(false) }, "go.prevComment" to { stepComment(false) }, "go.prevSymbol" to { stepSymbol(false) }, "edit.selectWord" to { editOp { if (!EditOps.selectWordAt(it)) say("edit.selectWord", "No word at the caret") } }, "edit.selectMatchingBracket" to { editOp { if (!EditOps.selectToMatchingBracket(it)) say("edit.selectMatchingBracket", "No matching bracket at the caret") } }, "edit.cutLine" to { cutLineOrSelection() },
+        "edit.copyLine" to { copyLineOrSelection() }, "edit.copyWord" to { copyWordAtCaret() }, "edit.copyNumbered" to { copyNumberedSelection() }, "edit.copyFlattened" to { copySelectionFlat() }, "edit.copyTodos" to { copyTodoList() }, "edit.copyFence" to { copySelectionAsCodeBlock() }, "go.copyOutline" to { copyOutline() }, "go.nextSymbol" to { stepSymbol(true) }, "go.nextComment" to { stepComment(true) }, "go.nextTodo" to { stepTodo(true) }, "go.prevTodo" to { stepTodo(false) }, "go.prevComment" to { stepComment(false) }, "go.prevSymbol" to { stepSymbol(false) }, "edit.selectWord" to { editOp { if (!EditOps.selectWordAt(it)) say("edit.selectWord", "No word at the caret") } }, "edit.selectMatchingBracket" to { editOp { if (!EditOps.selectToMatchingBracket(it)) say("edit.selectMatchingBracket", "No matching bracket at the caret") } }, "edit.cutLine" to { cutLineOrSelection() },
         "edit.pasteHistory" to { pasteHistory() },
         "find.replacePreview" to { replaceAllPreview() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
         "edit.selectAll" to { editor?.selectAll() }, "edit.insertFileName" to { insertFileInfo(false) }, "edit.insertFilePath" to { insertFileInfo(true) }, "edit.insertDate" to { insertStamp(false) }, "edit.insertDateTime" to { insertStamp(true) },
@@ -7626,6 +7627,21 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * bounded by something that is not a letter or a digit, so `todoCount` is a variable rather than a task, starts at
      * the next line and does not wrap - the same rules `Go: Next Comment` follows - and reports which marker it found.
      */
+    /**
+     * Edit: Copy the TODO List - `Go: Next TODO` walks the markers one at a time; a reader who wants the whole set, to
+     * paste into a task list, a review comment or a commit body, has to walk the file and copy each line by hand, on a
+     * phone one drag per marker. [TodoList.of] is the same scan collected, in the `path:line  text` shape the Problems
+     * list uses, with the line's indentation trimmed and the marker found by the same word-bounded rule the navigation
+     * uses. A file with no marker is refused instead of copying an empty clipboard.
+     */
+    private fun copyTodoList() {
+        val doc = docs.getOrNull(active) ?: run { say("edit.copyTodos", "No file is open"); return }
+        val list = TodoList.of(doc.content.toString(), doc.name)
+        if (list == null) { say("edit.copyTodos", "No TODO, FIXME, XXX or HACK in this file"); return }
+        setClipboard(list)
+        say("edit.copyTodos", "Copied " + list.count { it == '\n' }.plus(1) + " marker(s)")
+    }
+
     private fun stepTodo(forward: Boolean) {
         val id = if (forward) "go.nextTodo" else "go.prevTodo"
         val doc = docs.getOrNull(active) ?: run { say(id, "No file is open"); return }

@@ -19,6 +19,7 @@ edit.copyFlattened	Edit: Copy the Selection as a Single Line
 edit.copyLine	Edit: Copy
 edit.copyLine	Edit: Copy Line
 edit.copyNumbered	Edit: Copy the Selection with Line Numbers
+edit.copyTodos	Edit: Copy the TODO List
 edit.copyWord	Edit: Copy Word at Caret
 edit.countOccurrences	Edit: Count the Occurrences of the Selection
 edit.countStats	Edit: Count Words and Characters
