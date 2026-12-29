@@ -46,6 +46,25 @@ jobs:
         run: python3 tools/qa/bar_score.py
       - name: Every row script is dispatched by something
         run: python3 tools/qa/wf_lint.py
+      # A RULE ENFORCED ONLY BY REMEMBERING IS ENFORCED ONLY UNTIL SOMEONE IS IN A HURRY. tools/qa/push.sh already
+      # refuses a commit that is not him, but push.sh is a wrapper around a push: a push made any other way skips it, and
+      # so does a clone that never installed it. This step is the same check in the workflow that refuses a landing, so
+      # the machine doing the pushing cannot skip it. It judges only what THIS push carries (origin/main..HEAD), because
+      # the commits already on main are history's problem - four of them are authored as root - and a check that reds on
+      # history is a check somebody turns off.
+      # NOTE FOR WHOEVER CHANGES HOOKS: on the device box /root/githooks is wired with `git config --global core.hooksPath`
+      # and a global hooksPath REPLACES .git/hooks wholesale, so every hook the tree needs lives there, not only this one.
+      # A hook left behind in .git/hooks stops running the moment that setting points elsewhere, and nothing reports it.
+      - name: Every commit this push carries is committed as him
+        run: |
+          git fetch --no-tags --quiet origin +refs/heads/main:refs/remotes/origin/main || true
+          n=$(git rev-list --count origin/main..HEAD)
+          if [ "$n" = "0" ]; then
+            echo "nothing to judge: this push carries no commits beyond origin/main"
+          else
+            echo "judging $n commit(s) beyond origin/main"
+            python3 tools/qa/commit_identity_check.py --range origin/main..HEAD
+          fi
 
       - uses: actions/setup-java@v4
         with:
