@@ -61,13 +61,37 @@ IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 # returns nothing for that grammar and adding the scope to GRAMMAR would report every word as undecided. KeywordTableTest
 # reads the asset and asserts set equality instead - and a table this checker skips looks exactly like a table it passed,
 # so the difference is written down here.
-JUDGED_IN_KOTLIN = {
-    "source.dockerfile": "the instructions are an uppercase (?i:) alternation, not a keyword-scoped word list",
-    "source.makefile": "the directives are keyword.control captures with $1 names, so no word list is scoped",
+# A SCOPE THE CHECKER CANNOT READ AT ALL, with the reason, and the Kotlin test that judges it instead. It is EMPTY now:
+# dockerfile and makefile were here because their words live in capture-named groups, and CAPTURED below reads those, so
+# both are compared here rather than exempted. It stays as the place to record a grammar that genuinely cannot be read.
+JUDGED_IN_KOTLIN = {}
+
+
+# A GRAMMAR THAT NAMES ITS CAPTURES INSTEAD OF ITS RULES. The keyword walk above reads a node's `name`, and these two
+# grammars leave it empty: the words live in groups the captures label (`"1": keyword.control.dockerfile`). So they were
+# invisible - the tables were recorded as "judged in Kotlin" and NOTHING COMPARED THEM, which is the same shape as a
+# checker that skips a table and looks like one that passed. This reads the same assets by capture.
+CAPTURED = {
+    "source.dockerfile": "languages-extra/dockerfile/docker.tmLanguage.json",
+    "source.makefile": "languages-extra/make/make.tmLanguage.json",
 }
 
+# A PREFIX-OPTIONAL SPELLING CANNOT BE ENUMERATED, and make spells include that way: `([s\-]?include)` is ONE group and
+# three directives - include, sinclude, -include. Expanding it here, from the grammar's own syntax rather than from the
+# table, keeps this a check: the table must carry all three spellings and no fourth.
+GROUP_EXPANSIONS = {
+    "source.makefile": {r"[s\-]?include": ["include", "sinclude", "-include"]},
+}
+
+# WORDS THE GRAMMAR SPELLS OUTSIDE ANY GROUP, so no extractor can pull them out of the syntax: make's `else` is a bare
+# word in `^\s*else(?=\s)`. Named here with the pattern that spells it, which is still a check - the table has to agree
+# with this list, and this list is read off the grammar rather than off the table.
+UNGROUPED_SPELLINGS = {
+    "source.makefile": ["else"],
+}
 
 DECIDED_AWAY = {
+    "AS": "a clause inside FROM (`FROM base AS build`), never the first token of a line, so it is not an instruction",
     "goto": "the javascript grammar carries it from java's reserved list; it is not an ECMAScript word",
     "end": "bash has no `end`; the shell grammar carries it for other shells",
     "TRUE": "a legacy C macro, not a keyword; `true` and `false` come from stdbool and are in the table",
@@ -208,6 +232,40 @@ def grammar_words(path):
     return every, scopes
 
 
+def captured_words(path, scope):
+    """The words a grammar spells inside a group a CAPTURE names, when the rule itself carries no name."""
+    doc = load(path)
+    out = {}
+    def walk(node):
+        if isinstance(node, dict):
+            names = set()
+            for field in ("captures", "beginCaptures", "endCaptures"):
+                caps = node.get(field) or {}
+                names |= {str(v.get("name", "")) for v in caps.values() if isinstance(v, dict)}
+            if any(n.startswith(KEYWORD_SCOPES) for n in names):
+                # `end` too: a block's closing directive is the END of the rule that opens it, which is where make keeps
+                # `endef` and `endif`.
+                for key in ("match", "begin", "end"):
+                    rx = node.get(key)
+                    if not isinstance(rx, str):
+                        continue
+                    for w in words_in(rx):
+                        out.setdefault(w, set()).update(n for n in names if n)
+                    for grp, words in GROUP_EXPANSIONS.get(scope, {}).items():
+                        if "(%s)" % grp in rx:
+                            for w in words:
+                                out.setdefault(w, set()).update(n for n in names if n)
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+    walk(doc)
+    for w in UNGROUPED_SPELLINGS.get(scope, []):
+        out.setdefault(w, set()).add("keyword.control.%s (spelled outside any group)" % scope.split(".")[-1])
+    return out
+
+
 def tables():
     """The Kotlin tables, with a `X + listOf(...)` or `(X - listOf(...)) + listOf(...)` composition resolved.
 
@@ -306,6 +364,32 @@ def main():
         strays = [w for w in FORBIDDEN.get(scope, []) if w in words]
         if strays:
             print("   FAIL offers %s, which %s does not reserve" % (", ".join(strays), scope))
+            bad += 1
+    for scope, path in CAPTURED.items():
+        val = scope_to_val.get(scope)
+        if not val:
+            print("%-18s FAIL no table is mapped to this scope" % scope)
+            bad += 1
+            continue
+        words = table_words.get(val, [])
+        dup = sorted({w for w in words if words.count(w) > 1})
+        if dup:
+            print("%-18s FAIL repeats %s" % (scope, ", ".join(dup)))
+            bad += 1
+        caps = captured_words(os.path.join(ASSETS, path), scope)
+        offered = set(words)
+        absent = [w for w in words if w not in caps]
+        filed = {"noise": [], "not-a-keyword": [], "decided-away": [], "undecided": []}
+        for w in sorted(w for w in caps if w not in offered):
+            filed[classify(w, caps[w])].append(w)
+        print("%-18s %3d words: %3d from capture-named alternations, %2d hand-supplied"
+              % (scope, len(words), len([w for w in words if w in caps]), len(absent)))
+        if absent:
+            print("   hand-supplied: %s" % ", ".join(absent))
+        print("   grammar words not offered: %d noise, %d not-a-keyword, %d decided-away, %d undecided"
+              % (len(filed["noise"]), len(filed["not-a-keyword"]), len(filed["decided-away"]), len(filed["undecided"])))
+        if filed["undecided"]:
+            print("   UNDECIDED, and this list must be empty: %s" % ", ".join(filed["undecided"]))
             bad += 1
     for scope, why in sorted(JUDGED_IN_KOTLIN.items()):
         print("%-18s judged by KeywordTableTest: %s" % (scope, why))
