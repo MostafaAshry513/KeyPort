@@ -1843,6 +1843,48 @@ def flips_in(src, fname):
         start = sum(len(l) for l in lines[:node.lineno - 1]) + node.col_offset
         out.append((node.lineno, seg.strip()[:70],
                     src[:start] + seg[:m.start()] + inv[kind] + seg[m.end():] + src[start + len(seg):]))
+    out.extend(membership_mutations(src, fn))
+    return out
+
+
+def membership_mutations(src, fn):
+    """Mutations for a decision made by SET MEMBERSHIP rather than by a comparison.
+
+    A fixture whose subject decides with `any(...)` over a set of patterns has nothing for the comparison flip to break, and
+    the walk reported that as "no invertible comparison inside the declared helper" - which reads as the fixture's fault
+    and gets the fixture rewritten to please the instrument. Two mutations are the real failures of such a decision: the
+    quantifier inverted (any -> all, so a set that matched on one element now requires every element), and one element of
+    the set dropped (so a pattern that used to count no longer does). Both change what the decision accepts, which is
+    exactly what a self-test over a set is meant to notice.
+    """
+    import ast as _ast
+    out = []
+    lines = src.splitlines(keepends=True)
+
+    def offset(node):
+        return sum(len(l) for l in lines[:node.lineno - 1]) + node.col_offset
+
+    for node in _ast.walk(fn):
+        if isinstance(node, _ast.Call) and isinstance(node.func, _ast.Name) and node.func.id in ('any', 'all'):
+            other = 'all' if node.func.id == 'any' else 'any'
+            start = offset(node.func)
+            seg = _ast.get_source_segment(src, node) or ''
+            if 'SABOTAGE' in seg or 'VIOLATION' in seg:
+                continue
+            out.append((node.lineno, 'membership quantifier %s -> %s' % (node.func.id, other),
+                        src[:start] + other + src[start + len(node.func.id):]))
+        if isinstance(node, (_ast.List, _ast.Tuple, _ast.Set)) and len(node.elts) >= 2:
+            seg = _ast.get_source_segment(src, node) or ''
+            if 'SABOTAGE' in seg or 'VIOLATION' in seg:
+                continue
+            last = node.elts[-1]
+            end = offset(last) + len(_ast.get_source_segment(src, last) or '')
+            start = offset(last)
+            # drop the last element and the separator before it
+            cut = start
+            while cut > 0 and src[cut - 1] in ' ,':
+                cut -= 1
+            out.append((node.lineno, 'one set member dropped', src[:cut] + src[end:]))
     return out
 
 
@@ -1884,6 +1926,22 @@ def break_data(target_path, original, subject_path):
     THE CALLER OWNS THE RESTORE: this writes the target in place, the way the comparison flip does, and check_helper's
     finally puts the original back and clears the journal.
     """
+    # A TARGET WHOSE SUBJECT IS AN EXIT TRAP HAS A MUTATION TOO, AND IT IS THE ONE THE FIXTURE EXISTS TO PROVE: do not
+    # register the trap. download_fixture_selftest.sh drives fixture_push through a fake adb log and asserts the pushed
+    # fixture is removed on exit - so with the registration gone its "an early exit removes the fixture too" case must red.
+    # Without this the walk reported "no comparison inside the declared target", which reads as the fixture's fault.
+    trap = re.search(r'^[^\n]*\btrap\b[^\n]*\bEXIT\b[^\n]*$', original, re.M)
+    if trap:
+        mutated = original[:trap.start()] + original[trap.end() + 1:]
+        if mutated != original:
+            with open(target_path, 'w') as f:
+                f.write(mutated)
+            if open(target_path, errors='replace').read() != mutated:
+                return 'the mutation did not land on disk', None
+            rc2, out2 = run(['bash', subject_path])
+            if rc2 != 0:
+                first = next((l.strip() for l in (out2 or '').splitlines() if 'FAIL' in l), '')
+                return 'the EXIT trap is never registered', first
     for label, mutated in data_mutations(original):
         if mutated == original:
             continue
