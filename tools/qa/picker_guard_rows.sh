@@ -79,7 +79,7 @@ if [ -z "$one" ] || [ -z "$launched" ] || [ -z "$ignored" ]; then
   # THE EMPTY CASE IS TESTED FIRST, because [ "$one" -gt 0 ] on an empty string errors and an error inside a comparison
   # is how a failed read becomes a verdict. An empty answer here cannot mean "matched nothing": grep -c always prints a
   # number, so it means logcat-full.txt could not be read.
-  resn PICKER-ONE-LAUNCH "three Ctrl+Shift+O chords in one injection give one folder picker, and the guard says it refused the rest" "logcat-full.txt could not be read by the counts this row judges (starts/applines returned no count: starts='$one', launched='$launched', ignored='$ignored'), so whether the guard refused the extra chords is not measured"
+  resns PICKER-ONE-LAUNCH "three Ctrl+Shift+O chords in one injection give one folder picker, and the guard says it refused the rest" "logcat-full.txt could not be read by the counts this row judges (starts/applines returned no count: starts='$one', launched='$launched', ignored='$ignored'), so whether the guard refused the extra chords is not measured"
 elif [ "$one" = 1 ] && [ "$ignored" -ge 1 ]; then
   res PICKER-ONE-LAUNCH "three Ctrl+Shift+O chords in one injection give one folder picker, and the guard says it refused the rest" 1 \
     "OPEN_DOCUMENT_TREE starts=$one folder.picker launched=$launched ignored=$ignored window-one.txt"
@@ -104,7 +104,7 @@ cshift
 sleep 6
 two=$(starts OPEN_DOCUMENT_TREE)
 if [ -z "$two" ]; then
-  resn PICKER-CANCEL-RELEASE "cancelling the folder picker with Back releases the guard, so the next Ctrl+Shift+O opens a picker again" "logcat-full.txt could not be read by the count this row judges (starts returned no count), so whether the second Ctrl+Shift+O opened a picker is not measured"
+  resns PICKER-CANCEL-RELEASE "cancelling the folder picker with Back releases the guard, so the next Ctrl+Shift+O opens a picker again" "logcat-full.txt could not be read by the count this row judges (starts returned no count), so whether the second Ctrl+Shift+O opened a picker is not measured"
 else
 res PICKER-CANCEL-RELEASE "cancelling the folder picker with Back releases the guard, so the next Ctrl+Shift+O opens a picker again" \
   $([ "$two" -ge 1 ] && echo 1 || echo 0) \
@@ -123,7 +123,7 @@ ctrl
 sleep 6
 two_file=$(starts 'OPEN_DOCUMENT([^_]|$)')
 if [ -z "$one_file" ] || [ -z "$two_file" ]; then
-  resn PICKER-FILE-CANCEL-RELEASE "cancelling the file picker with Back releases its guard, so the next Ctrl+O opens a picker again" "logcat-full.txt could not be read by the counts this row judges (starts returned no count: first='$one_file', second='$two_file'), so whether the file picker guard was released is not measured"
+  resns PICKER-FILE-CANCEL-RELEASE "cancelling the file picker with Back releases its guard, so the next Ctrl+O opens a picker again" "logcat-full.txt could not be read by the counts this row judges (starts returned no count: first='$one_file', second='$two_file'), so whether the file picker guard was released is not measured"
 else
 res PICKER-FILE-CANCEL-RELEASE "cancelling the file picker with Back releases its guard, so the next Ctrl+O opens a picker again" \
   $([ "$one_file" -ge 1 ] && [ "$two_file" -ge 1 ] && echo 1 || echo 0) \

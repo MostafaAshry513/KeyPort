@@ -100,7 +100,14 @@ row_crash_fail() { # 0 when the crash check could not be trusted, 1 when it answ
     ROW_CRASH_WHY="no device: this row does not run the app, so there is no window to read for a crash"
     return 0
   fi
-  crashed "${ROWLOG:-}" || rc=$?
+  # A DRIVER THAT NEVER SUPPLIED crashed() IS A DRIVER THAT CHOSE NOT TO, and `declare -F` is how this file says so to a
+  # reader - the same way it asks about row_window_close and rows.inc.sh asks about alive(). The 127 branch below stays:
+  # it covers a name that resolves to something that is not a function.
+  if declare -F crashed >/dev/null 2>&1; then
+    crashed "${ROWLOG:-}" || rc=$?
+  else
+    rc=127
+  fi
   if [ "$rc" = 127 ]; then
     ROW_CRASH_WHY="harness: $(basename "$0") does not define crashed(), so this row's crash check could not run"
     return 0
