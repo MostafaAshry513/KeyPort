@@ -63,6 +63,19 @@ case "${1:-}" in
             echo $((n + 1)) > "$st/n"
             if [ "$n" -lt 1 ]; then printf 'ERROR: could not get idle state.\n' >&2; exit 1; fi
             printf '<hierarchy rotation="0"><node text="fresh"/></hierarchy>' > "$out"; exit 0 ;;
+          # THE RACE THE POLL EXISTS FOR: the app is restarting, so the dump exits 0 and writes nothing for a few asks and
+          # then writes a whole screen. `late` is that, and it is a success on the ask that lands rather than on a count.
+          late)
+            n=$(cat "$st/n" 2>/dev/null || echo 0)
+            echo $((n + 1)) > "$st/n"
+            if [ "$n" -lt 3 ]; then printf 'UI hierchary dumped to: /sdcard/u.xml\n'; exit 0; fi
+            printf '<hierarchy rotation="0"><node text="fresh"/></hierarchy>' > "$out"; exit 0 ;;
+          # A COMPLETE DUMP WITH TRAILING WHITESPACE. Both of these are what a real dump looks like, and a reader that
+          # compares the raw last bytes refuses them: that is every dump, on every row, at once.
+          nl)   printf '<hierarchy rotation="0"><node text="fresh"/></hierarchy>\n' > "$out"; exit 0 ;;
+          nlnl) printf '<hierarchy rotation="0"><node text="fresh"/></hierarchy>\n\n' > "$out"; exit 0 ;;
+          # TRUNCATED: the header is there, the tree is not closed. This is the case the opening-tag check let through.
+          trunc) printf '<hierarchy rotation="0"><node text="fresh" bounds="[0,0][1080,2400]"' > "$out"; exit 0 ;;
           *)       printf '<hierarchy rotation="0"><node text="fresh"/></hierarchy>' > "$out"; exit 0 ;;
         esac ;;
     esac ;;
@@ -76,7 +89,7 @@ pass=0; fail=0
 run() { # mode name [hidekb]
   OUTDIR=$tmp/out-$2; mkdir -p "$OUTDIR"
   HIDEKB=${3:-}
-  OUT=$OUTDIR FAKE_STATE=$tmp/state-$2 FAKE_MODE=$1 DUMP_ADB="$tmp/adb" DUMP_SETTLE=0 DUMP_ATTEMPTS=3 DUMP_TIMEOUT=${DT:-25} HIDEKB=$HIDEKB DUMP_ROW=${4:-} DUMP_PATH=${5:-} \
+  OUT=$OUTDIR FAKE_STATE=$tmp/state-$2 FAKE_MODE=$1 DUMP_ADB="$tmp/adb" DUMP_SETTLE=0 DUMP_ATTEMPTS=${DA:-3} DUMP_ROOT_WAIT=${DRW:-0} DUMP_POLL=${DPOLL:-0} DUMP_TIMEOUT=${DT:-25} HIDEKB=$HIDEKB DUMP_ROW=${4:-} DUMP_PATH=${5:-} \
     bash -c '
       . "$1"
       if [ -n "$HIDEKB" ]; then hidekb() { echo ran >> "$OUT/hidekb.txt"; }; fi
@@ -105,7 +118,7 @@ prep ok; run ok ok "" SB1a
 check 'a real dump succeeds, prints the screen and writes it' \
   '[ "${SABOTAGE:-0}" != 1 ] && [ "$rc" = 0 ] && grep -q fresh <<< "$PRINTED" && grep -q fresh "$OUTDIR/probe.xml" && [ -z "$REASON" ] && grep -q "dumps=1 retries=0 failures=0" <<< "$STATS"'
 check 'the stats line names the row, so a failure is attributable' \
-  'grep -q "^row=SB1a dump=probe outcome=ok attempts=1 retries=0 reason=ok$" "$OUTDIR/dump-stats.txt" && ! grep -q recovered_from "$OUTDIR/dump-stats.txt"'
+  'grep -q "^row=SB1a dump=probe outcome=ok attempts=1 retries=0 waited=[0-9]*s reason=ok$" "$OUTDIR/dump-stats.txt" && ! grep -q recovered_from "$OUTDIR/dump-stats.txt"'
 
 # THE EXIT STATUS IS READ OUT OF A SENTENCE, AND `exit 1` IS A PREFIX OF `exit 127`. One pattern, used by the assertion
 # that reads the status and by the case that proves it refuses the longer code: a dump that never ran (127, command not
@@ -165,7 +178,7 @@ prep stale; run stale stale
 check 'a stale device file that survives the delete is a failure, and the pre-kill screen is never returned' \
   '[ "$rc" = 1 ] && grep -q "older than the request" <<< "$REASON" && [ ! -s "$OUTDIR/probe.xml" ] && ! grep -q "BEFORE THE KILL" <<< "$PRINTED"'
 check 'the failure line names the row and the reason it failed' \
-  'grep -q "^row=probe dump=probe outcome=FAIL attempts=3 retries=2 reason=the_dump_is_older_than_the_request" "$OUTDIR/dump-stats.txt"'
+  'grep -q "^row=probe dump=probe outcome=FAIL attempts=3 retries=2 waited=[0-9]*s reason=the_dump_is_older_than_the_request" "$OUTDIR/dump-stats.txt"'
 
 # THE REASON SURVIVES THE SUBSHELL, WHICH IS THE WHOLE POINT. run executes the dump inside `bash -c`, exactly the way a
 # row reads a screen with `TXT=$(texts name)`: the variable the failure set is gone by the time the caller decides what to
@@ -206,11 +219,39 @@ prep slow; run slow slow
 check 'a dump that fails once then succeeds is a success that reports the retry' \
   '[ "$rc" = 0 ] && grep -q fresh <<< "$PRINTED" && grep -q "dumps=2 retries=1 failures=0" <<< "$STATS"'
 check 'a retried success reads as one verdict, with the failure it recovered from in its own field' \
-  'grep -q "^row=probe dump=probe outcome=ok attempts=2 retries=1 reason=ok_recovered recovered_from=the_dump_command_failed" "$OUTDIR/dump-stats.txt" && ! grep -q "reason=the_dump_command_failed$" "$OUTDIR/dump-stats.txt"'
+  'grep -q "^row=probe dump=probe outcome=ok attempts=2 retries=1 waited=[0-9]*s reason=ok_recovered recovered_from=the_dump_command_failed" "$OUTDIR/dump-stats.txt" && ! grep -q "reason=the_dump_command_failed$" "$OUTDIR/dump-stats.txt"'
 
 prep kb; run kb kb hidekb
 check 'the sourcing script'"'"'s hidekb runs before the dump' \
   '[ "$rc" = 0 ] && [ -s "$OUTDIR/hidekb.txt" ]'
+
+# THE WHOLE DUMP IS THE UNIT. The reader accepted anything that opened a hierarchy, so a tree cut off after its header
+# passed as a screen; and the obvious repair - compare the raw last bytes to the closing tag - refuses every good dump,
+# because a complete one usually ends with a newline. Both halves are pinned here.
+prep nl; run nl nl
+check 'a complete dump that ends with a newline is accepted' \
+  '[ "$rc" = 0 ] && grep -q fresh <<< "$PRINTED" && [ -z "$REASON" ]'
+prep nlnl; run nlnl nlnl
+check 'a complete dump that ends with two newlines is accepted' \
+  '[ "$rc" = 0 ] && grep -q fresh <<< "$PRINTED" && [ -z "$REASON" ]'
+prep trunc; run trunc trunc
+check 'a dump truncated after its header is refused, not read as a screen' \
+  '[ "$rc" = 1 ] && grep -q "truncated" <<< "$REASON" && grep -q "does not close it" <<< "$REASON" && [ ! -s "$OUTDIR/probe.xml" ] && ! grep -q fresh <<< "$PRINTED"'
+check 'and the refusal says how many bytes came back and how the file ended' \
+  'grep -q "bytes, ending" <<< "$REASON"'
+
+# THE POLL IS A WINDOW, NOT A COUNT. A dump that writes nothing for three asks and then writes a screen is the measured
+# race (61 dumps in walk 028cde93, 47 within 3 s of a process kill, start or close, tail under 13 s). With the attempt cap
+# at 3 the old loop gave up at the third ask; the window keeps asking and the row reads the screen.
+prep late; DA=3 DRW=10 DPOLL=0.05 run late late
+check 'a screen that arrives after the attempt count is still a screen, because the window outlasts the count' \
+  '[ "$rc" = 0 ] && grep -q fresh <<< "$PRINTED" && grep -q fresh "$OUTDIR/probe.xml" && grep -q "dumps=4" <<< "$STATS"'
+check 'and the stats line prints how long the wait was, so a slow device reads as slow rather than as a pass' \
+  'grep -q "^row=probe dump=probe outcome=ok attempts=4 retries=3 waited=[0-9]*s reason=ok_recovered" "$OUTDIR/dump-stats.txt"'
+# THE WINDOW IS BOUNDED: the same mode with no window refuses, which is the case that proves the poll cannot wait for ever.
+prep latefail; DA=3 DRW=0 run late latefail
+check 'with no window the same race is refused, so the poll is a window and not an unbounded wait' \
+  '[ "$rc" = 1 ] && grep -q "wrote no dump" <<< "$REASON" && ! grep -q fresh <<< "$PRINTED"'
 
 echo "selftest: $pass passed, $fail failed"
 [ "$fail" = 0 ] || exit 1

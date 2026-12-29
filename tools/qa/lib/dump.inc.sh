@@ -55,8 +55,12 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 #   n=$(grep -c 'Change-line-ending' "$OUT/s12.xml")
 #
 # ENVIRONMENT
-#   DUMP_ATTEMPTS      attempts before failing (default 5)
-#   DUMP_SETTLE        seconds between attempts (default 1)
+#   DUMP_ATTEMPTS      attempts before failing (default 5). It counts every ask, and it is the bound for the failures
+#                      that are failures - a hang, a non-zero exit, a stale file. A screen that has simply not composed
+#                      yet is bounded by DUMP_ROOT_WAIT instead, because no small attempt count can be right for it
+#   DUMP_SETTLE        seconds between attempts after a hard failure (default 1)
+#   DUMP_ROOT_WAIT     seconds to keep asking for a root that has not come back yet (default 15)
+#   DUMP_POLL          seconds between those asks (default 0.5)
 #   DUMP_DEVICE_PATH   device path (default /sdcard/u.xml)
 #   DUMP_ADB           adb command; defaults to the sourcing script's $ADB, resolved at call time, else `adb`. A test
 #                      points this at a fake, which is why the self-test needs no device.
@@ -70,6 +74,14 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 
 DUMP_ATTEMPTS=${DUMP_ATTEMPTS:-5}
 DUMP_SETTLE=${DUMP_SETTLE:-1}
+# A ROOT THAT HAS NOT COME BACK YET IS NOT A FAILED DUMP. Walk 028cde93: 61 dumps registered UiTestAutomationService and
+# never logged "Fetch time", and 47 of them fall within 3 s of an app process kill, start or close - so the null root was
+# mostly a race with the app's own restart, not a broken device. The measured tail is under 13 s, which is why this is a
+# window and not a retry count: five attempts one second apart give up at 5 s, and every cold run then reads NO-SIGNAL on
+# the first four walk rows. The window is the bound for that case and DUMP_ATTEMPTS stays the bound for the failures that
+# are failures, so a wedged device is still cut off at 5 x DUMP_TIMEOUT and a slow one is not.
+DUMP_ROOT_WAIT=${DUMP_ROOT_WAIT:-15}
+DUMP_POLL=${DUMP_POLL:-0.5}
 # A DUMP THAT NEVER RETURNS IS A THIRD FAILURE MODE, AND THE RETRY CANNOT SEE IT. The empty read the marker covers is a
 # dump that writes nothing and exits 0. On the MB2 leg (2026-12-29) the same device then overran its extended TTL by 614
 # seconds with the log frozen and an orphaned `adb shell uiautomator dump` (pid 2665716) that never returned at all - and
@@ -146,8 +158,11 @@ _dump_log() { # name outcome attempts
     *)  why="reason=${DUMP_REASON// /_}" ;;
   esac
   mkdir -p "$(dirname "$f")" 2>/dev/null || true
-  { printf 'row=%s dump=%s outcome=%s attempts=%s retries=%s %s\n' \
-      "${DUMP_ROW:-$1}" "$1" "$2" "$3" "$(( $3 - 1 ))" "$why" >> "$f"; } 2>/dev/null || true
+  # THE WAIT IS ON EVERY LINE, because a dump that took 12 s is a slow device and a dump that took 0 s is not, and the
+  # difference was invisible: the line named attempts and retries, which is a count of asks rather than of time. Seconds,
+  # not tenths - SECONDS is a whole number, and a decimal here would be invented precision.
+  { printf 'row=%s dump=%s outcome=%s attempts=%s retries=%s waited=%ss %s\n' \
+      "${DUMP_ROW:-$1}" "$1" "$2" "$3" "$(( $3 - 1 ))" "${DUMP_WAITED:-0}" "$why" >> "$f"; } 2>/dev/null || true
 }
 
 # THE REASON OUTLIVES THE SUBSHELL THAT SAW IT. DUMP_LASTFAIL is a shell variable, and the way rows read a screen is
@@ -168,6 +183,20 @@ dump_why() { # NAME -> the first reason this dump name failed, or nothing when i
   return 0
 }
 
+# A WHOLE DUMP ENDS WITH THE CLOSING TAG, AND TRAILING WHITESPACE IS NOT A DEFECT. The reader used to grep for the
+# OPENING tag and nothing else, so a dump cut off after its header - mid-tree, or cut by a copy - passed every check it
+# made: non-empty, fresh mtime, contains "<hierarchy". A truncated tree is not a screen and every row that reads it is
+# reading a fragment. The tail is compared after stripping whitespace, because a complete dump very often ends with a
+# newline and some builds append a second line: comparing the raw last bytes refuses every good dump at once, which is
+# worse than the reader this replaces.
+_dump_complete() { # FILE -> 0 when the copy is a whole hierarchy dump
+  local f=$1 tail
+  [ -s "$f" ] || return 1
+  grep -q '<hierarchy' "$f" 2>/dev/null || return 1
+  tail=$(tail -c 8192 "$f" | tr -d '[:space:]' | tail -c 12)
+  [ "$tail" = '</hierarchy>' ]
+}
+
 dump_to() { # NAME [DEVICE_PATH] : the screen into $OUT/NAME.xml, with nothing on stdout
   # ONE READER, TWO NAMES, AND THE IMPLEMENTATION IS THE QUIET ONE. This body used to be dump(), with dump_to() written as
   # `dump "$@" >/dev/null` underneath it - and a DUMP_SOURCE=file switch that called dump_to from inside dump. That is a
@@ -176,13 +205,17 @@ dump_to() { # NAME [DEVICE_PATH] : the screen into $OUT/NAME.xml, with nothing o
   # matrix job read as a red test for six days. The switch is gone; the implementation lives here and dump() is the
   # wrapper that prints, which is what the 144 other callers already expected of it.
   local name=$1 dev=${2:-$DUMP_DEVICE_PATH} f=${OUT:-}/$1.xml attempt=0 t0 t1 msg rc=0 COMP="" t0s=$SECONDS
+  local w0=$SECONDS soft=0
   local A=${DUMP_ADB:-${ADB:-adb}}
   DUMP_REASON=
   if [ -z "${OUT:-}" ]; then
     DUMP_REASON='OUT is not set, so there is nowhere to keep the evidence'
     return 1
   fi
-  while [ "$attempt" -lt "$DUMP_ATTEMPTS" ]; do
+  # TWO BOUNDS, BECAUSE THERE ARE TWO KINDS OF WAIT. A failure that is a failure is capped by DUMP_ATTEMPTS; a screen that
+  # has not composed yet keeps being asked for until DUMP_ROOT_WAIT has passed, which is the window the measured tail fits
+  # inside. The soft flag is cleared again by every hard failure, so a device that turns wedged mid-wait is capped as before.
+  while [ "$attempt" -lt "$DUMP_ATTEMPTS" ] || { [ "$soft" = 1 ] && [ $((SECONDS - w0)) -lt "$DUMP_ROOT_WAIT" ]; }; do
     attempt=$((attempt + 1))
     DUMP_TOTAL=$((DUMP_TOTAL + 1))
     [ "$attempt" -gt 1 ] && DUMP_RETRIES=$((DUMP_RETRIES + 1))
@@ -199,6 +232,7 @@ dump_to() { # NAME [DEVICE_PATH] : the screen into $OUT/NAME.xml, with nothing o
     if [ "$rc" = 124 ]; then
       # A HANG, NAMED AS ONE. It is retried like any other failed attempt - a wedged uiautomator sometimes answers the next
       # time - but the sentence says what happened, and the attempt count and the window travel with it.
+      soft=0
       DUMP_REASON="the dump did not return within ${DUMP_TIMEOUT}s (killed at the timeout, attempt $attempt of $DUMP_ATTEMPTS): uiautomator is wedged rather than answering an empty read, so this attempt was killed and the device held the call for the whole window"
       DUMP_LASTFAIL=$DUMP_REASON; _dump_why_keep "$name"
       sleep "$DUMP_SETTLE"; continue
@@ -209,6 +243,7 @@ dump_to() { # NAME [DEVICE_PATH] : the screen into $OUT/NAME.xml, with nothing o
       # colon - no exit status, no output, no attempt count - and it cost the whole R01B block: every row after it was
       # NO-SIGNAL and the 12 MB tab never opened. The exit status and whether uiautomator said anything at all are the two
       # facts that separate a timeout (it prints "could not get idle state") from a kill (it prints nothing).
+      soft=0
       DUMP_REASON="the dump command failed (exit $rc after $((SECONDS-t0s))s, attempt $attempt of $DUMP_ATTEMPTS${COMP:+, compressed}): ${out:-no output at all from uiautomator}"
       DUMP_LASTFAIL=$DUMP_REASON; _dump_why_keep "$name"
       # ASK FOR A SMALLER TREE ONCE. Empty output with a non-zero exit is what a killed uiautomator looks like, and
@@ -230,6 +265,9 @@ dump_to() { # NAME [DEVICE_PATH] : the screen into $OUT/NAME.xml, with nothing o
       # registered, so every dump after it inherits the corpse: this is the mode that made a whole night of walks NO-SIGNAL.
       local tail out; out=$(printf '%s' "$msg" | tr -d '\r' | grep -v '^$' | tail -2 | tr '\n' ' ' | tr -s '[:space:]' ' ')
       tail=$(printf '%s' "$msg" | tr -d '\r')
+      # THE FILE NOT BEING THERE YET IS THE RACE, SO THIS IS A SOFT FAILURE. The sentence still travels on the first
+      # failure, but the loop keeps asking until the window is spent instead of spending an attempt count on it.
+      soft=1
       DUMP_REASON="uiautomator exited 0 and wrote no dump to $dev: ${out:-no output at all from uiautomator}"
       DUMP_LASTFAIL=$DUMP_REASON; _dump_why_keep "$name"
       case "$tail" in
@@ -250,7 +288,7 @@ dump_to() { # NAME [DEVICE_PATH] : the screen into $OUT/NAME.xml, with nothing o
           break
           ;;
       esac
-      sleep "$DUMP_SETTLE"; continue
+      sleep "$DUMP_POLL"; continue
     fi
     t1=$($A shell stat -c %Y "$dev" 2>/dev/null | tr -d '\r')
     # No proof is a failure, not a skipped check. A device that cannot answer date or stat leaves nothing to compare the
@@ -266,11 +304,21 @@ dump_to() { # NAME [DEVICE_PATH] : the screen into $OUT/NAME.xml, with nothing o
       sleep "$DUMP_SETTLE"; continue
     fi
     $A exec-out cat "$dev" > "$f" 2>/dev/null
-    if [ ! -s "$f" ] || ! grep -q '<hierarchy' "$f" 2>/dev/null; then
-      DUMP_REASON="what came back is not a hierarchy dump ($(wc -c < "$f" 2>/dev/null | tr -d ' ') bytes)"
+    # A PARTIAL TREE IS NOT A READING EITHER, AND IT IS THE SAME RACE WEARING A DIFFERENT CLOTHES: a copy cut short, or a
+    # tree still being written. So it is asked for again inside the window rather than spent against the attempt count.
+    if ! _dump_complete "$f"; then
+      soft=1
+      if [ ! -s "$f" ]; then
+        DUMP_REASON="what came back is empty (0 bytes), so there is no screen to read"
+      elif ! grep -q '<hierarchy' "$f" 2>/dev/null; then
+        DUMP_REASON="what came back is not a hierarchy dump ($(wc -c < "$f" 2>/dev/null | tr -d ' ') bytes)"
+      else
+        DUMP_REASON="the dump is truncated: it opens a hierarchy and does not close it ($(wc -c < "$f" 2>/dev/null | tr -d ' ') bytes, ending $(tail -c 40 "$f" 2>/dev/null | tr -d '\r\n' | tr -s ' ' | tail -c 40))"
+      fi
       DUMP_LASTFAIL=$DUMP_REASON; _dump_why_keep "$name"
-      sleep "$DUMP_SETTLE"; continue
+      sleep "$DUMP_POLL"; continue
     fi
+    DUMP_WAITED=$((SECONDS - w0))
     _dump_log "$name" ok "$attempt"
     _dump_mark "$name" ok ""
     rm -f "${OUT:-}/dumpfail-$name.txt" 2>/dev/null || true
@@ -279,6 +327,7 @@ dump_to() { # NAME [DEVICE_PATH] : the screen into $OUT/NAME.xml, with nothing o
   done
   : > "$f"
   DUMP_FAILURES=$((DUMP_FAILURES + 1))
+  DUMP_WAITED=$((SECONDS - w0))
   _dump_log "$name" FAIL "$attempt"
   _dump_mark "$name" FAIL "$DUMP_REASON"
   # EXHAUSTED, NOT MERELY BAD ONCE. One empty dump on a 12 MB screen is a fact about that screen; every attempt in the

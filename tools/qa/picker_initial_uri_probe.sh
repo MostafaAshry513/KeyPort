@@ -85,6 +85,12 @@ run_probe() {
   { adb shell wm size; adb shell wm density; } > "$OUT/geometry.txt" 2>&1
   adb shell mkdir -p /sdcard/Documents/KpFlow >/dev/null
   printf 'value = 1\n' > "$OUT/initial.txt"; adb push "$OUT/initial.txt" /sdcard/Documents/KpFlow/flow.py >/dev/null
+  # A FIXTURE CREATED BY adb IS NOT IN THE MEDIA INDEX, and a picker that lists Recent will not show it. This probe opens
+  # the tree by EXTRA_INITIAL_URI, and the externalstorage provider lists the directory rather than the index, so its
+  # assertion does not depend on this line - but the same fixture setup in a row that reads Recent would measure the
+  # harness instead of the app, so the scan is here rather than left to the next person to remember. The scan is one line
+  # per file because MEDIA_SCANNER_SCAN_FILE takes one URI.
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/KpFlow/flow.py >/dev/null 2>&1
   local uri='content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FKpFlow'
   key $BACK; sleep 1
   adb shell am start -a android.intent.action.OPEN_DOCUMENT_TREE --eu android.provider.extra.INITIAL_URI "$uri" > "$OUT/am-start.txt" 2>&1
