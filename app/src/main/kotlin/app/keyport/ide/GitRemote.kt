@@ -24,6 +24,17 @@ data class GitCommit(val hash: String, val author: String, val date: String, val
 class GitFailure(val args: String, val code: String, val words: String) :
     IllegalStateException("git $args exited ${code.ifEmpty { "?" }}")
 
+/**
+ * A command whose result nobody could read: the shell came back without an exit status, or with an empty one.
+ *
+ * THIS IS THE THIRD STATE, and it is not a failure. "It ran and refused" and "nobody knows whether it ran" are different
+ * things to tell a user - the first is a sentence about git, the second is a sentence about this app's ability to ask -
+ * and a command that cannot be read must not arrive as a document titled like a success. It is not a [GitFailure]
+ * either: that class exists to carry git's own words about a refusal, and there are none here.
+ */
+class GitUnknown(val args: String, val out: String, val why: String) :
+    IllegalStateException("git $args: $why")
+
 class GitRemote(private val exec: (String) -> String) {
 
     private fun q(s: String) = "'" + s.replace("'", "'\\''") + "'"
@@ -74,9 +85,12 @@ class GitRemote(private val exec: (String) -> String) {
     private fun gitChecked(dir: String, args: String): String {
         val r = exec("git -C ${q(dir)} $args 2>&1; echo KPRC=$?")
         val i = r.lastIndexOf("KPRC=")
-        if (i < 0) throw GitFailure(args, "?", r.trim())
+        // NO STATUS IS NOT A STATUS OF ZERO. Without the marker the shell never reported, so what came back is all there
+        // is to know - and calling that a success is the one thing it is not.
+        if (i < 0) throw GitUnknown(args, r.trim(), "the shell returned no exit status")
         val code = r.substring(i + 5).trim().takeWhile { it.isDigit() }
         val out = r.substring(0, i).trim()
+        if (code.isEmpty()) throw GitUnknown(args, out, "the exit status came back empty")
         if (code != "0") throw GitFailure(args, code, out)
         return out
     }

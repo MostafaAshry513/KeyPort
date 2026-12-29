@@ -17,6 +17,11 @@ object GitPanelError {
      * with "On branch main", which says nothing about why the tap did nothing.
      */
     fun sentence(t: Throwable): String {
+        // AN UNKNOWN KEEPS THE "Failed:" PREFIX AND SAYS WHAT IS UNKNOWN, because the prefix is what the panel's filter
+        // looks for before it shows anything at all: dropping it would turn "we could not read this" into the silence
+        // this whole series exists to remove. The sentence behind the prefix is the honest part.
+        val unknown = t as? GitUnknown
+        if (unknown != null) return "Failed: git ${unknown.args} - ${unknown.why}, so whether it ran is not known"
         val lines = ((t as? GitFailure)?.words ?: "").lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
         val pick = lines.firstOrNull { it.startsWith("fatal:") || it.startsWith("error:") } ?: lines.lastOrNull()
         return "Failed: " + (pick ?: t.message ?: t.toString())
