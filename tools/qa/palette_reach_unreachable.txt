@@ -1,4 +1,3 @@
 # Commands with no default chord and no palette entry, one per line with the reason it cannot have one.
 # A command belongs here only when having no entry is the point of the code that runs it - never to silence a
 # command a user is meant to reach from the list.
-edit.clearCursors   # answered by Escape while multi-caret is active (multiKey), and multi-caret is not on main; it gets a palette entry when the feature lands, not before

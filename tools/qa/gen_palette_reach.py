@@ -69,18 +69,44 @@ def command_bodies(src):
 
 
 def palette_entries(src):
-    """[(label, normalised body)] for every Cmd entry."""
+    """[(label, normalised body)] for every Cmd entry.
+
+    THE ARGUMENTS ARE SKIPPED, NOT PATTERN-MATCHED. A row carries a chord, an id, both or neither, and the merge that
+    introduced `Cmd("File: Save", id = "file.save", "")` also wrote `Cmd("Tasks: Run Task...", id = "task.run", "")` -
+    the id BEFORE the chord. A regex that lists the arguments in one order stops matching the other, and then every row
+    in that order silently vanishes: that is exactly how `task.run` and `task.edit` were reported as having no palette
+    entry while both rows were in the file. So the label is read, the argument list is walked to its own closing paren
+    (string-aware, because a chord can contain a quote), and only the `{` after it matters. The body is still what a
+    command is matched by; this function only has to find the bodies.
+    """
     out = []
-    # THE ENTRY MAY CARRY AN id NOW. A palette row reads its chord from the keymap table at draw time, so the entry
-    # names the command id it stands for instead of a chord string: `Cmd("File: Save", "Ctrl+S", id = "file.save")`.
-    # The id is optional in the source (the entries with no command id yet carry none) and irrelevant to this
-    # generator, which matches a label to a command by the lambda body - but the pattern has to accept it, or every
-    # entry stops parsing and this tool reports that no command has a palette entry at all.
-    for m in re.finditer(r'Cmd\("([^"]*)"(?:,\s*"[^"]*")?(?:,\s*id\s*=\s*"[^"]*")?(?:,\s*keys\s*=\s*"[^"]*")?\)\s*\{', src):
-        b = body_at(src, m.end() - 1)
+    for m in re.finditer(r'Cmd\("', src):
+        i = m.end()
+        j = i
+        while j < len(src) and src[j] != '"':
+            j += 2 if src[j] == "\\" else 1
+        label = src[i:j]
+        k = j + 1
+        depth = 1
+        while k < len(src) and depth > 0:
+            ch = src[k]
+            if ch == '"':
+                k += 1
+                while k < len(src) and src[k] != '"':
+                    k += 2 if src[k] == "\\" else 1
+            elif ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+            k += 1
+        while k < len(src) and src[k] in " \t":
+            k += 1
+        if k >= len(src) or src[k] != "{":
+            continue
+        b = body_at(src, k)
         if b is None:
-            sys.exit("gen_palette_reach: the body for the palette entry %r does not close" % m.group(1))
-        out.append((m.group(1), re.sub(r"\s+", "", b)))
+            sys.exit("gen_palette_reach: the body for the palette entry %r does not close" % label)
+        out.append((label, re.sub(r"\s+", "", b)))
     if not out:
         sys.exit("gen_palette_reach: the Cmd list parsed to zero entries - refusing to write an empty table")
     return out
@@ -198,7 +224,15 @@ def selftest():
     rows, u, a, s = derive(shared, settings, {"edit.orphan"})
     cases.append(("a label two entries share is refused", any("used by 2 entries" in x for x in a), a))
 
-    # 5. a declared line for a command that does not exist is refused - a ratchet whose count only ever falls
+    # 5. THE ARGUMENT ORDER DOES NOT MATTER: `id` before the chord is the form the merge wrote, and a parser that lists
+    # the arguments in one order reports every row in the other order as having no entry at all.
+    reordered = main.replace('Cmd("Edit: Join Again", "") { joinLines(it) }',
+                             'Cmd("Edit: Join Again", id = "edit.joinAgain", "") { joinLines(it) }')
+    rows, u, a, s = derive(reordered, settings, {"edit.orphan"})
+    cases.append(("a row with the id before the chord is still found",
+                  sum(1 for r in rows if r[0] == "edit.joinLines") == 2 and not a, rows))
+
+    # 6. a declared line for a command that does not exist is refused - a ratchet whose count only ever falls
     rows, u, a, s = derive(main, settings, {"edit.orphan", "edit.gone"})
     cases.append(("a stale declaration is refused", any("edit.gone" in x for x in s), s))
 

@@ -1002,7 +1002,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Terminal: Go to Error Location in Output", id = "terminal.errors", "F8") { showTerminalErrors() },
         Cmd("Search: Replace in Files (folder)", id = "search.replaceInFiles", "Ctrl+Shift+H") { startReplace(false) },
         Cmd("Search: Replace in Files Again (last find/replace)", "") { repeatReplace() },
-        Cmd("Remote: Replace in Files (server folder)", id = "remote.replaceInFiles", "") { startReplace(true) },
+        Cmd("Remote: Replace in Files (server folder)", id = "remote.replaceInFiles", "") { searchScope = null; startReplace(true) },
         Cmd("Search: Undo Last Replace in Files", id = "search.undoReplace", "") { undoReplace() },
         Cmd("Edit: Toggle Line Comment", id = "edit.toggleComment", "Ctrl+/") { toggleCommentHere() },
         Cmd("Edit: Toggle Block Comment", id = "edit.toggleBlockComment", "Shift+Alt+A") { toggleBlockCommentHere() },

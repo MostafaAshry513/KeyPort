@@ -5,16 +5,267 @@ debug.quit	Debug: Stop (q)
 edit.addCursorAbove	Edit: Add Cursor Above
 edit.addCursorBelow	Edit: Add Cursor Below
 edit.addNextOccurrence	Edit: Select Next Occurrence
+edit.capitalizeWords	Edit: Capitalize Each Word
+edit.caretPerLine	Edit: Add a Cursor on Each Selected Line
+edit.charCodes	Edit: Show the Character Codes of the Selection
+edit.clearCursors	Edit: Clear Extra Cursors
+edit.collapseBlankLines	Edit: Collapse Blank Lines
+edit.collapseSpaces	Edit: Collapse Runs of Spaces
+edit.collapseToEnd	Edit: Collapse the Selection to Its End
+edit.collapseToStart	Edit: Collapse the Selection to Its Start
+edit.complete	Edit: Show Completions
+edit.copyFence	Edit: Copy the Selection as a Code Block
+edit.copyLine	Edit: Copy
+edit.copyLine	Edit: Copy Line
+edit.copyNumbered	Edit: Copy the Selection with Line Numbers
+edit.copyWord	Edit: Copy Word at Caret
+edit.countOccurrences	Edit: Count the Occurrences of the Selection
+edit.countStats	Edit: Count Words and Characters
+edit.curlyQuotes	Edit: Curly the Selection's Quotes
+edit.cutLine	Edit: Cut
+edit.cutLine	Edit: Cut Line
+edit.dedentCommon	Edit: Remove the Common Indentation
+edit.dedupeWords	Edit: Remove the Duplicate Words
+edit.deleteParagraph	Edit: Delete the Paragraph
+edit.deleteToFileEnd	Edit: Delete to End of File
+edit.deleteToFileStart	Edit: Delete to Start of File
+edit.deleteToLineEnd	Edit: Delete to End of Line
+edit.deleteToLineStart	Edit: Delete to Start of Line
+edit.deleteWordLeft	Edit: Delete Word Left
+edit.deleteWordRight	Edit: Delete Word Right
+edit.detectIndent	Edit: Detect Indentation From This File
+edit.dropLines	Edit: Remove Lines Containing the Selection
+edit.duplicateNTimes	Edit: Duplicate the Selection N Times...
+edit.duplicateParagraph	Edit: Duplicate the Paragraph
+edit.expandSelection	Edit: Expand Selection (word, brackets, line, all)
+edit.extendLine	Edit: Extend the Selection by a Line
+edit.filterLines	Edit: Keep Only Lines Containing the Selection
+edit.findNextSelection	Edit: Find the Next Occurrence of the Selection
+edit.findPrevSelection	Edit: Find the Previous Occurrence of the Selection
+edit.flatten	Edit: Flatten the Selection to One Line
+edit.formatJson	Edit: Format JSON
+edit.indentSelectionToSpaces	Edit: Convert Selection Indentation to Spaces
+edit.indentSelectionToTabs	Edit: Convert Selection Indentation to Tabs
+edit.indentToSpaces	Edit: Convert Indentation to Spaces
+edit.indentToTabs	Edit: Convert Indentation to Tabs
+edit.insertDate	Edit: Insert Date
+edit.insertDateTime	Edit: Insert Date and Time
+edit.insertFileName	Edit: Insert Current File Name
+edit.insertFilePath	Edit: Insert Current File Path
+edit.insertNameComment	Edit: Insert the File Name as a Comment
+edit.insertSnippet	Edit: Insert Snippet...
+edit.joinQuoted	Edit: Join the Selected Lines as a Quoted List...
+edit.joinWith	Edit: Join Lines with a Separator...
+edit.jsonArrayToLines	Edit: Unwrap a JSON Array into Lines
+edit.jsonEscape	Edit: JSON Escape String
+edit.jsonUnescape	Edit: JSON Unescape String
+edit.linesToJsonArray	Edit: Wrap the Selected Lines as a JSON Array
 edit.lower	Edit: Transform to Lowercase
+edit.minifyJson	Edit: Minify JSON
+edit.moveParagraphDown	Edit: Move the Paragraph Down
+edit.moveParagraphUp	Edit: Move the Paragraph Up
+edit.nextSnippetField	Edit: Next Snippet Field
+edit.numberLines	Edit: Number the Selected Lines
+edit.numberLinesFrom	Edit: Number the Selected Lines From...
+edit.pasteHistory	Edit: Paste from Clipboard History
+edit.prevSnippetField	Edit: Previous Snippet Field
+edit.removeBlankLines	Edit: Remove Blank Lines
+edit.removeDuplicateLines	Edit: Remove Duplicate Lines
+edit.reverseLines	Edit: Reverse Lines
+edit.reverseWords	Edit: Reverse the Order of the Selected Words
+edit.ruleUnder	Edit: Insert a Rule Under This Line
+edit.selectAllOccurrences	Edit: Select All Occurrences
+edit.selectLines	Edit: Select Lines...
+edit.selectMatchingBracket	Edit: Select to Matching Bracket
+edit.selectParagraph	Edit: Select the Paragraph at the Caret
+edit.selectToFileEnd	Edit: Select to End of File
+edit.selectToFileStart	Edit: Select to Start of File
+edit.selectToLineEnd	Edit: Select to End of Line
+edit.selectToLineStart	Edit: Select to Start of Line
+edit.selectWord	Edit: Select Word at Caret
+edit.selectWords	Edit: Select Whole Words
+edit.shrinkLine	Edit: Shrink the Selection by a Line
+edit.shrinkSelection	Edit: Shrink Selection
 edit.sortAsc	Edit: Sort Lines Ascending
 edit.sortDesc	Edit: Sort Lines Descending
+edit.sortLength	Edit: Sort Lines by Length
+edit.sortNatural	Edit: Sort Lines Naturally (numbers inside text)
+edit.sortNumAsc	Edit: Sort Lines Numerically Ascending
+edit.sortNumDesc	Edit: Sort Lines Numerically Descending
+edit.sortWords	Edit: Sort the Selected Words
+edit.splitLines	Edit: Split Selection into Lines...
+edit.straightDashes	Edit: Straighten the Selection's Dashes
+edit.straightQuotes	Edit: Straighten the Selection's Quotes
+edit.stripAnsi	Edit: Strip ANSI Escape Codes
+edit.stripHtml	Edit: Strip HTML Tags from the Selection
+edit.stripInvisible	Edit: Remove Invisible Characters
+edit.tableColumnDelete	Edit: Delete the Table Column at the Caret
+edit.tableColumnRight	Edit: Insert a Table Column to the Right
+edit.tableRowBelow	Edit: Insert a Table Row Below
+edit.tableRowDelete	Edit: Delete the Table Row at the Caret
+edit.toCamel	Edit: Transform to camelCase
+edit.toConstant	Edit: Transform to CONSTANT_CASE
+edit.toKebab	Edit: Transform to kebab-case
+edit.toPascal	Edit: Transform to PascalCase
+edit.toSentence	Edit: Transform to Sentence Case
+edit.toSnake	Edit: Transform to snake_case
+edit.toggleCase	Edit: Toggle Case
+edit.toggleFinalNewline	Edit: Toggle Final Newline
+edit.toggleTrailingComma	Edit: Toggle Trailing Commas on the Selected Lines
+edit.trimEdges	Edit: Trim Blank Lines at the Edges
+edit.trimSelectionEdges	Edit: Trim the Selection's Edges
+edit.trimTrailingPunct	Edit: Trim the Trailing Punctuation
+edit.trimTrailingSelection	Edit: Trim Trailing Whitespace in Selection
+edit.unwrap	Edit: Unwrap Surrounding Brackets or Quotes
 edit.upper	Edit: Transform to Uppercase
+edit.urlDecode	Edit: URL Decode
+edit.urlEncode	Edit: URL Encode
+edit.wrapBrackets	Edit: Wrap the Selection in Brackets...
+edit.wrapQuotes	Edit: Wrap the Selection in Quotes...
 file.closeAll	File: Close All Tabs
+file.closeLeft	File: Close Tabs to the Left
+file.closeRight	File: Close Tabs to the Right
+file.closeSaved	File: Close Saved Tabs
+file.copyFileFolder	File: Copy This File's Folder
+file.copyFileName	File: Copy File Name
+file.copyFileStem	File: Copy This File's Name Without Extension
+file.copyFileUri	File: Copy This File's URI
+file.copyFolderName	File: Copy Folder Name
+file.copyFolderPath	File: Copy Folder Path
+file.copyLineRef	File: Copy Line Reference
+file.copyMarkdownLink	File: Copy as Markdown Link
+file.copyPath	File: Copy Path
+file.copyRangeRef	File: Copy the Selection's Line Range
+file.copyRelativePath	File: Copy Relative Path
+file.copyShellPath	File: Copy Shell-Quoted Path
+file.copyTabs	File: Copy the Open Tabs
+file.explorerCollapseAll	File: Collapse All Folders
+file.explorerCopyPath	File: Copy Explorer Path
+file.explorerDelete	File: Delete Selected in Explorer
+file.explorerNewFile	File: New File in Explorer
+file.explorerNewFolder	File: New Folder in Explorer
+file.explorerRefresh	File: Refresh Explorer
+file.explorerRename	File: Rename Selected in Explorer
 file.revert	File: Revert File to Saved
+find.caseSensitive	Find: Toggle Case Sensitivity
+find.editReplacement	Find: Edit Replacement Text
+find.fromClipboard	Search: Find from Clipboard
+find.inSelection	Search: Find in Selection...
+find.inSelectionPrev	Search: Find Previous in Selection...
+find.regex	Find: Toggle Regex
+find.replaceFromClipboard	Search: Replace with Clipboard
+find.replaceInSelection	Search: Replace All in Selection
+find.replaceInSelectionPreview	Search: Replace All in Selection (preview)
+find.replacePreview	Find: Replace All (preview)
+find.wholeWord	Find: Toggle Whole Word
+git.stageCurrent	Git: Stage Current File
+git.unstageCurrent	Git: Unstage Current File
+go.copyOutline	Go: Copy the Outline
+go.lineEnd	Go: Go to End of Line
+go.lineStart	Go: Go to Start of Line
+go.nextBlankLine	Go: Next Blank Line
+go.nextParagraph	Go: Next Paragraph
+go.nextSymbol	Go: Next Symbol
+go.prevBlankLine	Go: Previous Blank Line
+go.prevParagraph	Go: Previous Paragraph
+go.prevSymbol	Go: Previous Symbol
 go.selectBlock	Go: Select Current Block (repeat for the parent block)
+goto.fileEnd	Go: Go to End of File
+goto.fileStart	Go: Go to Start of File
+goto.lineFromClipboard	Go: Go to Line from Clipboard
+goto.lineFromSelection	Go: Go to Line from Selection
+markdown.bold	Markdown: Toggle Bold
+markdown.codeBlock	Markdown: Wrap in Code Block
+markdown.codeBlockLang	Markdown: Wrap in Code Block with Language...
+markdown.copyHeadings	Markdown: Copy the Headings
+markdown.copyLinks	Markdown: Copy Link Targets
+markdown.copyPlain	Markdown: Copy Plain Text
+markdown.copyQuote	Markdown: Copy as a Quote
+markdown.footnote	Markdown: Insert Footnote...
+markdown.heading	Markdown: Toggle Heading (H1/H2/H3)
+markdown.inlineCode	Markdown: Toggle Inline Code
+markdown.insertImage	Markdown: Insert Image...
+markdown.insertLink	Markdown: Insert Link...
+markdown.insertTable	Markdown: Insert Table...
+markdown.insertTasks	Markdown: Insert a Task List...
+markdown.italic	Markdown: Toggle Italic
+markdown.linkFromClipboard	Markdown: Link Selection to Clipboard URL
+markdown.list	Markdown: Toggle List Marker (bullet/number/task)
+markdown.listFromSelection	Markdown: Convert Selection to a List
+markdown.makeTask	Markdown: Make Task Item
+markdown.nextHeading	Markdown: Next Heading
+markdown.nextTask	Markdown: Continue Task List
+markdown.prevHeading	Markdown: Previous Heading
+markdown.quote	Markdown: Toggle Blockquote
+markdown.rule	Markdown: Insert a Horizontal Rule
+markdown.selectSection	Markdown: Select the Current Section
+markdown.strikethrough	Markdown: Toggle Strikethrough
+markdown.tableFromSelection	Markdown: Convert Selection to Table
+markdown.tableToCsv	Markdown: Copy the Table as CSV
+markdown.toggleTask	Markdown: Toggle Task Checkbox at Caret
+markdown.toggleTasks	Markdown: Toggle Every Task in the Selection
+problems.copy	Problems: Copy as Text
+python.insertMainGuard	Python: Insert Main Guard
+python.insertShebang	Python: Insert Shebang
+python.runTestClass	Python: Run Test Class at Caret
+python.runTestsInFile	Python: Run Tests in Current File
 remote.replaceInFiles	Remote: Replace in Files (server folder)
+remote.treeCollapseAll	Remote: Collapse All Server Folders
+remote.treeCopyPath	Remote: Copy Server Tree Path
+remote.treeDelete	Remote: Delete Selected in Server Tree
+remote.treeNewFile	Remote: New File in Server Tree
+remote.treeNewFolder	Remote: New Folder in Server Tree
+remote.treeRefresh	Remote: Refresh Server Tree
+remote.treeRename	Remote: Rename Selected in Server Tree
+search.again	Search: Find in Files Again (last query)
+search.copyResults	Search: Copy the Last Find-in-Files Results
+search.fileRefs	Search: Find References to This File
+search.forSelection	Search: Find in Files for the Selection
+search.forWord	Search: Find in Files for the Word at the Caret
+search.fromClipboard	Search: Find in Files from Clipboard
+search.inFolder	Search: Find in Files in This File's Folder
+search.inPattern	Search: Find in Files Matching a Pattern...
+search.replaceInFolder	Search: Replace in Files in This File's Folder
 search.undoReplace	Search: Undo Last Replace in Files
+settings.autosaveDelay	Settings: Set the Autosave Delay...
+settings.autosaveMode	Settings: Set the Autosave Mode...
+settings.copyCommands	Settings: Copy the Command List as Text
+settings.copyKeys	Settings: Copy the Keybindings as Text
+settings.copyText	Settings: Copy the Current Settings as Text
 settings.defaultKeybindings	Preferences: Keyboard Shortcut Command Ids
+settings.lineSpacing	Settings: Set the Line Spacing...
+settings.tabSize	Settings: Set the Tab Size...
+settings.toggleInsertSpaces	Settings: Toggle Insert Spaces (Tab Key)
 settings.ui	Settings: Open Settings
 task.edit	Tasks: Edit tasks.json
 task.run	Tasks: Run Task...
+terminal.clear	Terminal: Clear Screen (Ctrl+L)
+terminal.copyOutput	Terminal: Copy Output
+terminal.down	Terminal: Cursor Down
+terminal.end	Terminal: End
+terminal.eof	Terminal: Send EOF (Ctrl+D)
+terminal.esc	Terminal: Send Escape
+terminal.find	Terminal: Find in Output
+terminal.findPrev	Terminal: Find Previous in Output
+terminal.historySearch	Terminal: Reverse History Search (Ctrl+R)
+terminal.home	Terminal: Home
+terminal.interrupt	Terminal: Interrupt (Ctrl+C)
+terminal.killLine	Terminal: Clear Input Line (Ctrl+U)
+terminal.killToEnd	Terminal: Delete to End of Line (Ctrl+K)
+terminal.killWord	Terminal: Delete Previous Word (Ctrl+W)
+terminal.left	Terminal: Cursor Left
+terminal.lineEnd	Terminal: End of Line (Ctrl+E)
+terminal.lineStart	Terminal: Beginning of Line (Ctrl+A)
+terminal.paste	Terminal: Paste from Clipboard
+terminal.right	Terminal: Cursor Right
+terminal.runSelection	Terminal: Run the Selected Text
+terminal.scrollBottom	Terminal: Scroll to the Bottom
+terminal.scrollTop	Terminal: Scroll to the Top of the Scrollback
+terminal.suspend	Terminal: Suspend the Foreground Job (Ctrl+Z)
+terminal.tab	Terminal: Send Tab
+terminal.up	Terminal: Cursor Up
+terminal.yank	Terminal: Yank (Ctrl+Y)
+view.fontSize	View: Set the Font Size...
+view.lineNumbers	View: Toggle Line Numbers
+view.theme	View: Set the Color Theme...
+view.zoomReset	View: Reset Zoom
