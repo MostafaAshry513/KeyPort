@@ -299,6 +299,10 @@ CHECKS = [
     # not a sweep label because it copies the tree three times per generator and takes about 8s, which is a gate's cost
     # and not a landing's.
     ('generator self-read self-test', [PY, 'tools/qa/generator_selfread_check.py', '--self-test'], {}),
+    # THE SAME CHECKER, ASKED THE TREE'S QUESTION. Its self-test proves the checker can be wrong; this proves the tree is
+    # right, and without it the entry ran on every push and judged nothing - the shape the census found 23 of. It judges
+    # the tree bare (0 problems, 6 notes on this tree) and needs no artifact, so it belongs in the push-triggered host job.
+    ('a generator does not read what it generates', [PY, 'tools/qa/generator_selfread_check.py'], {}),
     # A ROW WHOSE EVIDENCE NAMES NOTHING IS A FINDING, and the check that would catch it cannot live in a ledger
     # reader: it needs the run's own archive beside the results.md. The cases run here so the tool is guarded in
     # every sweep; the population runs where an archive is in hand (--archive, repeatable).
