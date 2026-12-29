@@ -27,6 +27,18 @@ class ProblemCountTest {
         assertEquals(emptyList<String>(), ProblemCount.forDoc(listOf("a"), Any(), null))
     }
 
+    @Test fun theThreeStatesAreDistinct() {
+        val doc = Any()
+        // The document in front produced this list: a reading, whatever it holds.
+        assertEquals(ProblemCount.State.FRESH, ProblemCount.state(doc, doc, remembered = false))
+        assertEquals(ProblemCount.State.FRESH, ProblemCount.state(doc, doc, remembered = true))
+        // Another tab's list, with this uri still holding rows from the last time the file was open: a memory.
+        assertEquals(ProblemCount.State.LAST_CHECKED, ProblemCount.state(Any(), doc, remembered = true))
+        // Nothing produced it and nothing is remembered: not a clean file, an unchecked one.
+        assertEquals(ProblemCount.State.NOT_CHECKED, ProblemCount.state(Any(), doc, remembered = false))
+        assertEquals(ProblemCount.State.NOT_CHECKED, ProblemCount.state(null, null, remembered = false))
+    }
+
     @Test fun anEmptyListStaysEmptyForItsOwnDocument() {
         val doc = Any()
         assertEquals(emptyList<String>(), ProblemCount.forDoc(emptyList<String>(), doc, doc))

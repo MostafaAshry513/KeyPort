@@ -414,6 +414,39 @@ object ProblemCount {
 }
 
 /**
+ * WHAT A PROBLEMS ROW SAYS ABOUT WHERE ITS LIST CAME FROM.
+ *
+ * ProblemCount.state answers which of three things the list on screen is. This is the only place that turns the answer
+ * into words, so the palette's rows and the palette's empty sentence cannot disagree about the same state - and so the
+ * state has a caller at all: the rule was written and tested and read by nothing, which is a rule that cannot be wrong
+ * because it never runs.
+ *
+ * THE LABEL SITS BEFORE THE FILE NAME AND THE POSITION, not after the message. A row is one line and a long message is
+ * cut to fit it, so a label at the end is the part that disappears - and the label is the fact the row exists to carry.
+ * Before the name is also where it means something when one list holds several files.
+ */
+object ProblemRows {
+    /** The palette row's prefix: severity, then whether the list is a memory, then the file when there is more than one. */
+    fun prefix(severity: Int, lastChecked: Boolean, fileName: String?): String =
+        (if (severity == 1) "E " else "W ") +
+            (if (lastChecked) "(last checked) " else "") +
+            (if (fileName != null) fileName + ":" else "")
+
+    /**
+     * The sentence for an empty list.
+     *
+     * LAST_CHECKED cannot reach it - a remembered list is rows, and this is drawn only when there are none - but it is
+     * answered here rather than folded into an else, so a fourth state is a compile error instead of a sentence that is
+     * silently wrong.
+     */
+    fun emptyNote(state: ProblemCount.State): String = when (state) {
+        ProblemCount.State.FRESH -> "No problems"
+        ProblemCount.State.LAST_CHECKED -> "No problems"
+        ProblemCount.State.NOT_CHECKED -> "Not checked yet"
+    }
+}
+
+/**
  * A file name out of a document uri, for a list that holds more than one file.
  *
  * THE URI IS DECODED BY THE CALLER, because the decode is the platform's and this stays testable: what is left is a

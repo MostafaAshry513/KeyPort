@@ -518,20 +518,36 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * Ordered by uri so the rows do not move between two openings of the same palette. The name travels with each row and
      * the caller prints it only when there is more than one file to tell apart.
      */
-    private fun problemsEverywhere(): List<Triple<String, String, Diag>> {
+    private fun problemsEverywhere(): List<ProblemRow> {
+        val shown = docs.getOrNull(active)
+        val liveUri = shown?.let { lspUri(it) }
+        val fresh = shown != null && problemsDoc === shown
         val byUri = LinkedHashMap<String, List<Diag>>()
         for ((u, ds) in lspDiags) if (ds.isNotEmpty()) byUri[u] = ds.map { toDiag(it) }
-        docs.getOrNull(active)?.let { d ->
-            val rows = problemsView(d).first
-            if (rows.isNotEmpty()) byUri[lspUri(d)] = rows
+        if (shown != null) {
+            val rows = problemsView(shown).first
+            if (rows.isNotEmpty()) byUri[lspUri(shown)] = rows
         }
-        return byUri.entries.sortedBy { it.key }
-            .flatMap { (u, ds) -> ds.map { Triple(UriName.of(android.net.Uri.decode(u)), u, it) } }
+        return byUri.entries.sortedBy { it.key }.flatMap { (u, ds) ->
+            // A LIST IS A READING ONLY FOR THE DOCUMENT THAT PRODUCED IT. Every other uri's rows are what a check found
+            // the last time that file was open - the close-and-reopen case - and the row says so. The current document's
+            // own list is live and carries no label.
+            val lastChecked = !(fresh && u == liveUri)
+            ds.map { ProblemRow(UriName.of(android.net.Uri.decode(u)), u, it, lastChecked) }
+        }
     }
 
-    /** The Problems palette's sentence when it has no rows: only one of them is a reading. */
-    private fun problemsEmptyNote(doc: Doc?): String =
-        if (doc != null && problemsDoc === doc) "No problems" else "Not checked yet"
+    /** One palette row: the file it belongs to, the problem, and whether that list is a reading or a memory. */
+    private data class ProblemRow(val name: String, val uri: String, val diag: Diag, val lastChecked: Boolean)
+
+    /** Which of the three things this document's list is. One answer, asked by the panel and by the palette. */
+    private fun problemState(doc: Doc?): ProblemCount.State {
+        val remembered = doc != null && lspDiags[lspUri(doc)].orEmpty().isNotEmpty()
+        return ProblemCount.state(problemsDoc, doc, remembered)
+    }
+
+    /** The Problems palette's sentence when it has no rows: only one of the three is a reading. */
+    private fun problemsEmptyNote(doc: Doc?): String = ProblemRows.emptyNote(problemState(doc))
     private val git by lazy { GitRemote { remoteFs.exec(it) } }
 
     /**
@@ -2393,7 +2409,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                                 MenuBar(run { val d = docs.getOrNull(active); val v = problemsView(d); LspFreshness.label(v.first.size, lspBarBehind(d), v.second).ifEmpty { null } }, if (showTerm && !band) null else ({ TabBar() }))
                                 androidx.compose.runtime.SideEffect { tabBarBottom = 0 }
                             } else {
-                                MenuBar(if (squeezed) docs.getOrNull(active)?.let { d -> val probs = problemsFor(d); val behind = lspBarBehind(d); (if (d.isWelcome && (d.dirty || d.content.isNotEmpty())) "untitled.txt" else d.name) + (if (d.dirty) " \u25CF" else "") + (if (probs.isNotEmpty() || behind) "  " + LspFreshness.label(probs.size, behind) else "") } else null)
+                                MenuBar(if (squeezed) docs.getOrNull(active)?.let { d -> val v = problemsView(d); val probs = v.first; val behind = lspBarBehind(d); (if (d.isWelcome && (d.dirty || d.content.isNotEmpty())) "untitled.txt" else d.name) + (if (d.dirty) " \u25CF" else "") + (if (probs.isNotEmpty() || behind) "  " + LspFreshness.label(probs.size, behind, v.second) else "") } else null)
                                 if (!(showTerm && shortH && !band) && !squeezed) Box(Modifier.onGloballyPositioned { tabBarBottom = it.positionInRoot().y.toInt() + it.size.height }) { TabBar() } else androidx.compose.runtime.SideEffect { tabBarBottom = 0 }
                             } }
                             val doc = docs.getOrNull(active)
@@ -5099,14 +5115,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             PalMode.SEARCH -> {}
             PalMode.PROBLEMS -> {
                 val all = problemsEverywhere()
-                val showFile = all.map { it.first }.distinct().size > 1
+                val showFile = all.map { it.name }.distinct().size > 1
                 val here = docs.getOrNull(active)?.let { lspUri(it) }
-                palRows = all.map { (name, uri, d) ->
-                    PRow((if (d.severity == 1) "E " else "W ") + (if (showFile) "$name:" else "") + "${d.line + 1}:${d.col + 1}  ${d.message.take(80)}") {
+                palRows = all.map { r ->
+                    val d = r.diag
+                    PRow(ProblemRows.prefix(d.severity, r.lastChecked, if (showFile) r.name else null) + "${d.line + 1}:${d.col + 1}  ${d.message.take(80)}") {
                         // A ROW ABOUT ANOTHER FILE JUMPS NOTHING. The jump is this editor's caret, so a line number from
                         // a file that is not open would move the caret in the wrong document - the wrong-answer shape this
                         // panel exists to avoid. Opening the file from here would be a new action, and that is not this.
-                        if (uri == here) editor?.let { it.jumpToLine(d.line.coerceIn(0, it.text.lineCount - 1)) }
+                        if (r.uri == here) editor?.let { it.jumpToLine(d.line.coerceIn(0, it.text.lineCount - 1)) }
                     }
                 }
             }
