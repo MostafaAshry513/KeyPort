@@ -34,6 +34,24 @@ class CsvRowTest {
         assertTrue(CsvRow.hasDelimiterOutsideQuotes("a\tb", '\t'))
     }
 
+    @Test fun aQuotedFieldMaySpanLines() {
+        val rows = CsvRow.splitBlock("a,\"b\nc\",d\ne,f,g", ',')
+        assertEquals(2, rows.size)
+        assertEquals(listOf("a", "b\nc", "d"), rows[0])
+        assertEquals(listOf("e", "f", "g"), rows[1])
+    }
+
+    @Test fun aTrailingNewlineDoesNotMakeAnEmptyRow() {
+        assertEquals(1, CsvRow.splitBlock("a,b\n", ',').size)
+        assertEquals(1, CsvRow.splitBlock("a,b\n\n", ',').size)
+    }
+
+    @Test fun theTableBuilderReadsACellWithANewlineInIt() {
+        val table = MdTable.fromDelimited("a,\"b\nc\"\nd,e")!!
+        assertTrue("the cell keeps its newline: $table", table.startsWith("| a | b\nc |"))
+        assertTrue("and the second row is still a row: $table", table.contains("| d | e |"))
+    }
+
     @Test fun theRowCommandReadsAQuotedCellBack() {
         // The round trip the last report said was asymmetric: the CSV export quotes a cell with a comma in it, and this is
         // the reading half of that pair.

@@ -34,14 +34,18 @@ object MdTable {
      * becoming a table no phone can scroll.
      */
     fun fromDelimited(text: String): String? {
-        val lines = text.split('\n').map { it.trimEnd('\r') }.filter { it.isNotBlank() }
-        if (lines.isEmpty()) return null
+        val body = text.replace("\r\n", "\n")
+        if (body.isBlank()) return null
+        // THE DELIMITER IS FOUND OUTSIDE THE QUOTES, and the rows are read by [CsvRow.splitBlock] rather than by splitting
+        // the block into lines first: a spreadsheet cell may contain a newline, and a CSV file writes it as a quoted field
+        // with a real line break inside - which a line-first reader turns into two rows.
         val delim = when {
-            lines.any { it.contains('\t') } -> '\t'
-            lines.any { it.contains(',') } -> ','
+            CsvRow.hasDelimiterOutsideQuotes(body, '\t') -> '\t'
+            CsvRow.hasDelimiterOutsideQuotes(body, ',') -> ','
             else -> return null
         }
-        val rows = lines.map { splitRow(it, delim) }
+        val rows = CsvRow.splitBlock(body, delim).map { r -> r.map { it.trim() } }
+        if (rows.isEmpty()) return null
         if (rows.size > MAX_ROWS) return null
         val cols = rows.maxOf { it.size }
         if (cols > MAX_COLS) return null
