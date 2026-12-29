@@ -131,14 +131,17 @@ class KeywordTableTest {
     }
 
     /**
-     * LUA HAS A TABLE AND NO SCOPE RULE, on purpose: its blocks are keyword-delimited and nest, so a line rule would
-     * cut a function short and offer fewer words than are in scope. The table is the part that is safe, and this case
-     * says so rather than leaving the difference to be discovered.
+     * LUA HAD A TABLE AND NO SCOPE RULE FOR ONE PATCH, and this case used to assert that. The rule arrived with
+     * LuaBlocks: its blocks are keyword-delimited and nest, so the shell-shaped line rule dropped nothing and a guess
+     * would have cut functions short. What is asserted now is the state that replaced it - the rule exists, and it
+     * still only removes words.
      */
-    @Test fun luaKeepsTheWholeBufferAndGainsTheKeywords() {
-        assertFalse("Lua has no scope rule", ScopedWords.handles("source.lua"))
-        val text = "function f()\n    local x = 1\nend"
-        assertEquals("the whole buffer is offered", ScopedWords.words(text).distinct(), ScopedWords.inScope(text, 1, 4, "source.lua"))
+    @Test fun luaHasAScopeRuleThatOnlyRemovesWords() {
+        assertTrue("Lua has a scope rule", ScopedWords.handles("source.lua"))
+        val text = "local M = {}\nfunction f()\n    local x = 1\nend\nreturn M"
+        val scoped = ScopedWords.inScope(text, 2, 4, "source.lua")
+        assertTrue("the scope can only remove words", (scoped.toSet() - ScopedWords.words(text).toSet()).isEmpty())
+        assertTrue("a module constant is visible inside the function", "M" in scoped)
     }
 
     @Test fun aLuaFileGetsItsKeywordsAtThePopup() {
