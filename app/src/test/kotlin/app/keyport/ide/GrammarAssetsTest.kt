@@ -56,14 +56,20 @@ class GrammarAssetsTest {
     @Test fun everyGrammarInTheIndexCanBeReachedByAFile() {
         val reachable = Syntax.scopes() + ConfigNames.scopes()
         val notALanguageAFileOpens = mapOf(
+            // THE FIVE YAML SCOPES ARE EMBEDDED, TRANSITIVELY, AND THAT WAS MEASURED RATHER THAN ASSUMED. source.yaml
+            // includes source.yaml.1.2 twice and source.yaml.embedded once; source.yaml.1.2 in turn includes
+            // source.yaml.1.3#directive-YAML, source.yaml.1.1#directive-YAML and source.yaml.1.0#directive-YAML. So all
+            // five are reachable as fragments of the grammar a .yaml file gets, and none of them is a file type.
+            //
+            // THE FIRST VERSION OF THIS COMMENT SAID THREE OF THEM WERE FORGOTTEN REGISTRATIONS, and removing them from
+            // the index turned grammar_include_check.py red with three dangling includes (1.2 -> 1.0, 1.1, 1.3). The
+            // reason that check exists is that an include is a dependency: a scope listed here has to be one something
+            // embeds, not one nobody got round to wiring.
             "source.yaml.embedded" to "a fragment the yaml grammar embeds, not a file type",
-            "source.yaml.1.2" to "the yaml dialect the yaml grammar embeds",
-            // THE THREE THAT ARE THE SAME CLASS AS THE SIX, named rather than fixed: they are yaml dialects a user
-            // would pick from a language menu, and this app has no such menu, so .yaml is source.yaml. Dropping them
-            // from the index or giving the app a dialect switch are both decisions above this test's pay grade.
-            "source.yaml.1.0" to "a yaml dialect with no way to choose it: .yaml is source.yaml",
-            "source.yaml.1.1" to "a yaml dialect with no way to choose it: .yaml is source.yaml",
-            "source.yaml.1.3" to "a yaml dialect with no way to choose it: .yaml is source.yaml",
+            "source.yaml.1.2" to "the yaml dialect source.yaml embeds",
+            "source.yaml.1.0" to "embedded by source.yaml.1.2, which source.yaml embeds",
+            "source.yaml.1.1" to "embedded by source.yaml.1.2, which source.yaml embeds",
+            "source.yaml.1.3" to "embedded by source.yaml.1.2, which source.yaml embeds",
             "source.ini" to "the alias markdown's fenced ini blocks ask for; a .ini file is coloured by the TOML grammar on purpose",
         )
         val unreachable = entries().map { it[3] }.filter { it !in reachable && it !in notALanguageAFileOpens }.sorted()
