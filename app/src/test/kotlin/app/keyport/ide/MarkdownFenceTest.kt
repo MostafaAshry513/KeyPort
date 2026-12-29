@@ -55,7 +55,6 @@ class MarkdownFenceTest {
         "source.erlang" to "no Erlang grammar in the tree",
         "source.fsharp" to "no F# grammar in the tree",
         "source.julia" to "no Julia grammar in the tree",
-        "source.lua" to "no Lua grammar in the tree",
         "source.objc" to "no Objective-C grammar in the tree",
         "source.perl" to "no Perl grammar in the tree",
         "source.perl.6" to "no Perl 6 grammar in the tree",

@@ -36,8 +36,16 @@ class SnippetGroovyPhpTest {
 
     @Test fun theGradlePackIsDependencyLinesAndAPluginId() {
         val rows = SnippetEngine.publishPlan("impl", Snippets.languageForFile("build.gradle"), emptyList()).rows
-        assertEquals(listOf("impl"), rows.map { it.label })
-        assertEquals("implementation 'group:artifact:version'", SnippetEngine.plainBody(rows[0].body))
+        // THE PREFIX HIT LEADS. That is the claim, and it is not the same claim as "it is the only row": this asserted
+        // the exact list ["impl"] until the subsequence tier landed, and `impl` is a subsequence of both `testImpl` and
+        // `androidTestImpl` - two rows this pack declares on purpose. A popup of one row would mean the ranker had lost
+        // the related rows; a popup whose first row was not `impl` would mean a subsequence hit had outranked an exact
+        // prefix, and a snippet row inserts text, so that one is the dangerous direction and it is what is asserted.
+        assertEquals("the exact prefix hit leads", "impl", rows.first().label)
+        assertEquals("implementation 'group:artifact:version'", SnippetEngine.plainBody(rows.first().body))
+        val declared = pack("build.gradle").map { it.prefix }.toSet()
+        assertTrue("every row is a row of this pack: ${rows.map { it.label }}", rows.all { it.label in declared })
+        assertEquals("and no row is offered twice", rows.size, rows.map { it.label }.toSet().size)
         val id = pack("build.gradle").first { it.prefix == "id" }
         assertEquals("id 'com.android.application'", SnippetEngine.plainBody(id.body))
         // A MODULE DEPENDENCY IS THE SAME LINE IN ANOTHER SHAPE, and a multi-module build repeats it as often as a

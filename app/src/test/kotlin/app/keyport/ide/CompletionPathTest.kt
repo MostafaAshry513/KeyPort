@@ -30,16 +30,27 @@ class CompletionPathTest {
         "source.python",      // PythonLanguage, before this is consulted: jedi owns its publishing
         "source.makefile",    // no pack, no rule, no table: a Makefile keeps the whole-buffer list
         "text.html.markdown", // ditto
+        // AN IGNORE FILE IS A LANGUAGE WITH ONE RULE. It arrived in the tree with its own grammar, its name rules in
+        // ConfigNames and a line in the pack index - and no pack, no scope rule and no keyword table, so there is
+        // nothing for SnippetLanguage to publish and the whole-buffer list is the right answer for it. It is NAMED
+        // here because it was unwrapped and unrecorded, which is the state this list exists to prevent: the tree
+        // classified it, and this walk had no idea.
+        "source.ignore",
     )
 
     /**
-     * THE FOUR THAT MUST NOT CHANGE, and they are a different list from [neverWrapped] on purpose: ruby, html and xml
-     * do reach SnippetLanguage (they have snippet packs), and what must not change is their word LIST - none of them
-     * has a scope rule, so each still gets the whole buffer. Measuring the wrap instead of the list would have called
-     * this change safe for the wrong reason.
+     * THE LANGUAGES THAT MUST KEEP THE WHOLE BUFFER, and they are a different list from [neverWrapped] on purpose: html
+     * and xml do reach SnippetLanguage (they have snippet packs), and what must not change is their word LIST - neither
+     * has a scope rule, so each still gets every word in the file. Measuring the wrap instead of the list would have
+     * called this change safe for the wrong reason.
+     *
+     * RUBY WAS THE FOURTH AND LEFT THIS LIST BY GAINING A RULE, not by a test edit. The heredoc and percent-literal work
+     * gave source.ruby a scope rule of its own, so a .rb file no longer keeps the whole buffer, and asserting that it
+     * does would pin a behaviour the tree stopped having - the exact kind of assertion that teaches people to edit the
+     * list without looking. The rule is pinned instead, in the test below, so it cannot be dropped in silence.
      */
     private val unchangedWholeBuffer = setOf(
-        "source.ruby", "text.html.basic", "text.xml", "text.html.markdown",
+        "text.html.basic", "text.xml", "text.html.markdown",
     )
 
     @Test fun everyScopeWithARuleOrATableIsWrapped() {
@@ -54,13 +65,17 @@ class CompletionPathTest {
     }
 
     /** The constraint the change was made under, measured on the list rather than on the wrap. */
-    @Test fun theFourThatMustNotChangeStillKeepTheWholeBuffer() {
+    @Test fun theLanguagesWithNoScopeRuleStillKeepTheWholeBuffer() {
         val text = "class A {\n    int field;\n    void one() {\n        int alpha = 0;\n    }\n}"
         for (scope in unchangedWholeBuffer) {
             assertFalse("$scope must have no scope rule", ScopedWords.handles(scope))
             assertEquals("$scope must keep every word in the buffer",
                 ScopedWords.words(text).distinct(), ScopedWords.inScope(text, 3, 8, scope))
         }
+        // THE ONE THAT LEFT, pinned so the reason it left stays true: ruby has a rule now, and if the rule ever goes
+        // the buffer it falls back to is the defect the rule was written for, not a simplification.
+        assertTrue("source.ruby has a scope rule, which is why it is not one of the whole-buffer languages",
+            ScopedWords.handles("source.ruby"))
     }
 
     @Test fun aRuleForAScopeNoFileCanOpenIsDead() {
