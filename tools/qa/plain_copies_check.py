@@ -4,7 +4,7 @@
 WHY. emitter_shadow_baseline.txt counts the pairs that SHADOW a provider library; the rest are plain copies - a script that
 defines its own res, resn or resm without sourcing the library that provides it. They were left "to the deletion batch",
 and the batch was paused, and a paused batch becomes permanent: 112 pairs in 64 files on 16 December. So the batch is a
-budget, recorded in plain_copies_baseline.txt with its own numbers, and this is the reader that makes those numbers decide
+budget, recorded in plain_emitter_copies_baseline.txt with its own numbers, and this is the reader that makes those numbers decide
 something instead of describing.
 
 WHAT IT ENFORCES, all four read off the file itself:
@@ -31,7 +31,7 @@ if HERE not in sys.path:
 from control_assert import allowance_until  # noqa: E402
 import carried_red  # noqa: E402  - the carried-red reader both ratchet checks share
 
-BASELINE = os.path.join(HERE, "plain_copies_baseline.txt")
+BASELINE = os.path.join(HERE, "plain_emitter_copies_baseline.txt")
 # The host_all subject name, which is the key the carried list uses.
 SUBJECT = "plain emitter copies on a budget"
 PROVIDERS = {"lib/row_cells.inc.sh", "lib/rows.inc.sh"}
@@ -82,7 +82,7 @@ def problems(found, entries, ratchet, today=None):
     today = today or datetime.date.today()
     out = []
     if ratchet is None:
-        return ["plain_copies_baseline.txt states no `# ratchet: start <date> copies <n> budget <k> files/week empty-by "
+        return ["plain_emitter_copies_baseline.txt states no `# ratchet: start <date> copies <n> budget <k> files/week empty-by "
                 "<date>` header, so the list has no rate and no date and nothing here can say whether it is keeping up"]
     total = len(found)
     weeks = max(0, (today - ratchet["start"]).days // 7)
@@ -144,7 +144,7 @@ def main(argv):
         if sentence:
             print(sentence)
     for p in probs:
-        print("::error file=tools/qa/plain_copies_baseline.txt::%s" % p)
+        print("::error file=tools/qa/plain_emitter_copies_baseline.txt::%s" % p)
     if probs:
         print("plain copies: %d file(s), %d problem(s)" % (len(found), len(probs)))
         return 1

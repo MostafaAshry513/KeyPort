@@ -99,7 +99,7 @@ lint_verdict() { # $1 = tree -> green when pane_scope_check.py passes, red when 
   local t=$1
   # the lint arrives with patch 5, so it is copied in from the series tip and run against this tree's scripts
   git show "$SERIES:tools/qa/pane_scope_check.py" > "$t/tools/qa/pane_scope_check.py" 2>/dev/null
-  git show "$SERIES:tools/qa/pane_scope_baseline.txt" > "$t/tools/qa/pane_scope_baseline.txt" 2>/dev/null
+  git show "$SERIES:tools/qa/pane_scope_check_baseline.txt" > "$t/tools/qa/pane_scope_check_baseline.txt" 2>/dev/null
   if ( cd "$t" && python3 tools/qa/pane_scope_check.py >/dev/null 2>&1 ); then echo green; else echo red; fi
 }
 

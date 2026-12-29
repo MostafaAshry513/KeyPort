@@ -1,3 +1,6 @@
+# WHICH FILE THIS IS: loaded by plain_copies_check.py.
+# Not pane_scope_check_baseline.txt (pane_scope_check.py). Two files this close by name is how a person hunting a line in the wrong one is told the entry is not
+# there, which reads as a stale line somebody already removed. Measured 2026-12-29.
 # Plain copies of the row emitters (res, resn, resm) outside the two libraries that provide them: "<file> <count>  # what moves it".
 #
 # WHY THIS FILE EXISTS. emitter_shadow_baseline.txt counts the pairs that SHADOW a provider; the rest are plain copies,

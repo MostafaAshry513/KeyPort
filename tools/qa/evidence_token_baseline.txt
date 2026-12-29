@@ -1,3 +1,6 @@
+# WHICH FILE THIS IS: loaded by evidence_token_check.py.
+# Not evidence_cell_baseline.txt (evidence_cell_lint.py). Two files this close by name is how a person hunting a line in the wrong one is told the entry is not
+# there, which reads as a stale line somebody already removed. Measured 2026-12-29.
 # THE EVIDENCE-TOKEN DEBT, DATED AND COUNTED. One line per row: <archive label>: <row id>.
 # taken from run 49960703647 on 2026-12-17 (harness 7e7361e4, product ae2c2203), the run whose Evidence tokens step
 # printed these rows as EVIDENCE problems.

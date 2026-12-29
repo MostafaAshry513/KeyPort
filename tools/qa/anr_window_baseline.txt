@@ -1,3 +1,6 @@
+# WHICH FILE THIS IS: loaded by anr_reader_check.py.
+# Not window_baseline.txt (window_lint.py). Two files this close by name is how a person hunting a line in the wrong one is told the entry is not
+# there, which reads as a stale line somebody already removed. Measured 2026-12-29.
 # Scripts that read the shared crashed() with a window but do not close the cursor on every row they write.
 #
 # WHAT IS WRONG WITH THEM. crashed() reads from ROWLOG to the end of the log. A row that writes itself without calling

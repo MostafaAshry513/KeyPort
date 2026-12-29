@@ -253,7 +253,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--scripts', default=os.path.dirname(os.path.abspath(__file__)))
     ap.add_argument('--baseline', default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                                       'read_swallow_baseline.txt'))
+                                                       'read_swallow_check_baseline.txt'))
     ap.add_argument('--emit-baseline', action='store_true')
     ap.add_argument('--only', action='append', default=[],
                     help='restrict the scan to these files; the ratchet runs on the files its baseline was built '

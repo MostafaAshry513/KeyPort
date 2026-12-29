@@ -1,3 +1,6 @@
+# WHICH FILE THIS IS: loaded by window_lint.py.
+# Not anr_reader_baseline.txt (anr_reader_check.py). Two files this close by name is how a person hunting a line in the wrong one is told the entry is not
+# there, which reads as a stale line somebody already removed. Measured 2026-12-29.
 # Copies of `<node [^>]*>` outside lib/text_attrs.inc.sh: "<file> <count>".
 #
 # THIS IS DEBT WITH A NAME, NOT AN ALLOWANCE. That pattern stops at the first '>', including one inside an attribute

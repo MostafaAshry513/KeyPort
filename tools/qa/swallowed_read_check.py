@@ -241,7 +241,7 @@ def main(argv):
     ap.add_argument('--scripts', default=os.path.join(os.path.dirname(os.path.abspath(__file__))))
     ap.add_argument('--check', action='store_true')
     ap.add_argument('--baseline', default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                                       'swallowed_read_baseline.txt'))
+                                                       'swallowed_read_check_baseline.txt'))
     ap.add_argument('--explain', action='store_true',
                     help='every candidate site and why it was excluded, per site')
     ap.add_argument('--self-test', action='store_true')

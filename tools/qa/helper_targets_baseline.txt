@@ -1,3 +1,6 @@
+# WHICH FILE THIS IS: loaded by composed_pass.py and mutation_harness.py.
+# Not helper_defs_baseline.txt (helper_defs_check.py). Two files this close by name is how a person hunting a line in the wrong one is told the entry is not
+# there, which reads as a stale line somebody already removed. Measured 2026-12-29.
 # Helpers the mutation harness cannot break: each line is a debt with a name on it, not a pass.
 #
 # THE RULE IS ASYMMETRIC, and it is asymmetric because the two risks are not the same size.

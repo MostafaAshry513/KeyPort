@@ -1,3 +1,6 @@
+# WHICH FILE THIS IS: loaded by window_lint.py.
+# Not anr_window_baseline.txt (anr_reader_check.py). Two files this close by name is how a person hunting a line in the wrong one is told the entry is not
+# there, which reads as a stale line somebody already removed. Measured 2026-12-29.
 # Scripts that still read the whole capture for a crash or liveness question with no window: "<file> <count>".
 #
 # THIS IS DEBT WITH A NAME, NOT AN ALLOWANCE. A crashed() that greps the whole logcat-full.txt reports a crash from ANY
