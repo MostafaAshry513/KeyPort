@@ -134,7 +134,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/r06_focus_rows.sh apk/app-debug.apk r06-out
+          script: bash tools/qa/editor_ready.sh 120 && bash tools/qa/r06_focus_rows.sh apk/app-debug.apk r06-out
       # A SELF-TEST THAT NEEDS A DEVICE AND IS INVOKED NOWHERE IS THE THING THE REACHABILITY CHECK EXISTS TO FIND. This one
       # drives pty_rows.sh's vline() against a fake adb and needs one real device to source that file at all, which is why
       # it left the device-free host step - and taking it out of there made it reachable from nothing, which wf_lint
@@ -708,7 +708,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/r12_rows.sh apk/app-debug.apk r12-out
+          script: bash tools/qa/editor_ready.sh 120 && bash tools/qa/r12_rows.sh apk/app-debug.apk r12-out
       # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. r12_rows.sh exits 0 on a FAIL row by design
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
@@ -897,7 +897,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/ts_settings_popup.sh apk/app-debug.apk tss-out
+          script: bash tools/qa/editor_ready.sh 120 && bash tools/qa/ts_settings_popup.sh apk/app-debug.apk tss-out
       # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. ts_settings_popup.sh exits 0 on a FAIL row by design
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
@@ -1046,7 +1046,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/breadcrumb_rows.sh apk/app-debug.apk breadcrumb-out
+          script: bash tools/qa/editor_ready.sh 120 && bash tools/qa/breadcrumb_rows.sh apk/app-debug.apk breadcrumb-out
       # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. breadcrumb_rows.sh exits 0 on a FAIL row by design
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
@@ -1192,7 +1192,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/python_lsp_rows.sh apk/app-debug.apk py-out
+          script: bash tools/qa/editor_ready.sh 120 && bash tools/qa/python_lsp_rows.sh apk/app-debug.apk py-out
 
       # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. python_lsp_rows.sh exits 0 on a FAIL row by design
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
@@ -1818,7 +1818,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/f16_preview_rows.sh apk/app-debug.apk f16-out
+          script: bash tools/qa/editor_ready.sh 120 && bash tools/qa/f16_preview_rows.sh apk/app-debug.apk f16-out
       # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. f16_preview_rows.sh exits 0 on a FAIL row by design
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
@@ -1965,7 +1965,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/indent_sel_rows.sh apk/app-debug.apk indentsel-out
+          script: bash tools/qa/editor_ready.sh 120 && bash tools/qa/indent_sel_rows.sh apk/app-debug.apk indentsel-out
       # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. indent_sel_rows.sh exits 0 on a FAIL row by design
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
@@ -2112,7 +2112,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/save_all_rows.sh apk/app-debug.apk saveall-out
+          script: bash tools/qa/editor_ready.sh 120 && bash tools/qa/save_all_rows.sh apk/app-debug.apk saveall-out
       # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. save_all_rows.sh exits 0 on a FAIL row by design
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
@@ -2256,7 +2256,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/close_tabs_rows.sh apk/app-debug.apk closeall-out
+          script: bash tools/qa/editor_ready.sh 120 && bash tools/qa/close_tabs_rows.sh apk/app-debug.apk closeall-out
       # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. close_tabs_rows.sh exits 0 on a FAIL row by design
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
@@ -2550,7 +2550,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/md_image_rows.sh apk/app-debug.apk mdimage-out
+          script: bash tools/qa/editor_ready.sh 120 && bash tools/qa/md_image_rows.sh apk/app-debug.apk mdimage-out
       # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. md_image_rows.sh exits 0 on a FAIL row by design
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
@@ -2699,7 +2699,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/md_link_rows.sh apk/app-debug.apk mdlink-out
+          script: bash tools/qa/editor_ready.sh 120 && bash tools/qa/md_link_rows.sh apk/app-debug.apk mdlink-out
       # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. md_link_rows.sh exits 0 on a FAIL row by design
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
@@ -2849,7 +2849,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/md_task_rows.sh apk/app-debug.apk mdtask-out
+          script: bash tools/qa/editor_ready.sh 120 && bash tools/qa/md_task_rows.sh apk/app-debug.apk mdtask-out
       # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. md_task_rows.sh exits 0 on a FAIL row by design
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
@@ -2998,7 +2998,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/md_ident_complete_rows.sh apk/app-debug.apk identcomp-out
+          script: bash tools/qa/editor_ready.sh 120 && bash tools/qa/md_ident_complete_rows.sh apk/app-debug.apk identcomp-out
       # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. md_ident_complete_rows.sh exits 0 on a FAIL row by design
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
@@ -3148,7 +3148,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/files_tree_arrives_rows.sh apk/app-debug.apk ftarrive-out
+          script: bash tools/qa/editor_ready.sh 120 && bash tools/qa/files_tree_arrives_rows.sh apk/app-debug.apk ftarrive-out
       # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE: these scripts exit 0 on a FAIL row by design, so without
       # this step the ledger could carry FAIL rows while the job called itself success.
       - name: The row gate - something was measured, and none of it failed (files_tree_arrives_rows.sh)
@@ -3182,7 +3182,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/md_linkcheck_rows.sh apk/app-debug.apk mdlink-out
+          script: bash tools/qa/editor_ready.sh 120 && bash tools/qa/md_linkcheck_rows.sh apk/app-debug.apk mdlink-out
       # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE: these scripts exit 0 on a FAIL row by design, so without
       # this step the ledger could carry FAIL rows while the job called itself success.
       - name: The row gate - something was measured, and none of it failed (md_linkcheck_rows.sh)
@@ -3216,7 +3216,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/md_rename_rows.sh apk/app-debug.apk mdrename-out
+          script: bash tools/qa/editor_ready.sh 120 && bash tools/qa/md_rename_rows.sh apk/app-debug.apk mdrename-out
       # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE: these scripts exit 0 on a FAIL row by design, so without
       # this step the ledger could carry FAIL rows while the job called itself success.
       - name: The row gate - something was measured, and none of it failed (md_rename_rows.sh)
@@ -3250,7 +3250,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/md_toc_rows.sh apk/app-debug.apk mdtoc-out
+          script: bash tools/qa/editor_ready.sh 120 && bash tools/qa/md_toc_rows.sh apk/app-debug.apk mdtoc-out
       # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE: these scripts exit 0 on a FAIL row by design, so without
       # this step the ledger could carry FAIL rows while the job called itself success.
       - name: The row gate - something was measured, and none of it failed (md_toc_rows.sh)
@@ -3284,7 +3284,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/python_tools_rows.sh apk/app-debug.apk pytools-out
+          script: bash tools/qa/editor_ready.sh 120 && bash tools/qa/python_tools_rows.sh apk/app-debug.apk pytools-out
       # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE: these scripts exit 0 on a FAIL row by design, so without
       # this step the ledger could carry FAIL rows while the job called itself success.
       - name: The row gate - something was measured, and none of it failed (python_tools_rows.sh)
@@ -3318,7 +3318,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/md_snippet_rows.sh apk/app-debug.apk mdsnippet-out
+          script: bash tools/qa/editor_ready.sh 120 && bash tools/qa/md_snippet_rows.sh apk/app-debug.apk mdsnippet-out
       # THE ROW GATE, BECAUSE NOTHING ELSE REDS ON A FAIL ROW HERE. md_snippet_rows.sh exits 0 on a FAIL row by design
       # (exit_gate_lint), so before this step its ledger could carry FAIL rows while the run called the job success -
       # run 51096543916 did exactly that to f16's four. row_gate.py refuses the four events qa-multi's row gate refuses,
