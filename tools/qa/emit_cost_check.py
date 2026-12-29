@@ -54,6 +54,16 @@ EVERY REPORT LINE NAMES THE MOUNT IT WAS MEASURED ON. Two boxes are not two mach
 the same tree reads 3.5s on ext4 and 3.9s or worse on the S3-backed mount, and a report that does not name the mount
 invites a comparison between numbers taken on different ones. The seconds are recorded in the report; the JUDGMENT is
 the ratio of measured to budget, which is the only figure that means the same thing on both.
+
+THE LINE LEADS WITH MILLISECONDS PER SCRIPT, NOT SECONDS PER ROW, AND THAT IS A UNIT CHANGE RATHER THAN A RESTYLE. A row
+is not a unit of this emitter's work: a row can be declared in a library, and a library can be sourced by ten scripts,
+so the row count does not move when the reading does. Measured on 2026-12-29 across two trees, the row count rose x1.03
+while the reading rose 1.73x per row, and feeding the same scripts to both trees' emitters showed the emitter's own
+code within noise of itself: the cost was the corpus. So the primary figure is ms per script, the bytes read are
+printed beside it - each script's own text plus every file it sources, counted once per sourcing script, because that
+is how many times the reader opens it - and the row count stays on the line so the old denominator is not lost. The
+verdict is still computed on the TOTAL seconds against the accepted total, because the total is what a landing pays;
+the two new figures are what say whether the total moved with the corpus or with the emitter.
 """
 import argparse
 import os
@@ -191,15 +201,67 @@ def measured_verdict(rc, dt, budget):
     return verdict(dt, budget)
 
 
-def report_line(name, dt, iqr, rows, was, budget, ratio, v):
+_READER = {}
+
+
+def reader_module(tree):
+    """The tree's own row reader, loaded from that tree by path.
+
+    BY PATH, NOT BY NAME: this check's own tools/qa is first on sys.path, so a plain `import row_population_check` would
+    hand back THIS tree's reader while the numbers on the line describe another one. Only the include resolution is
+    taken from it, and it is taken rather than re-written because a second implementation of "what does this script
+    source" would drift from the one that does the reading, and the byte figure would then describe a reader nobody
+    runs.
+    """
+    path = os.path.join(tree, 'tools', 'qa', 'row_population_check.py')
+    got = _READER.get(path)
+    if got is None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('_kp_reader_%d' % len(_READER), path)
+        got = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(got)
+        _READER[path] = got
+    return got
+
+
+def read_work(tree):
+    """(scripts, own bytes, bytes read): the population the emitter walks, and how much of it the reader opens.
+
+    THE BYTES ARE COUNTED THE WAY THE READER OPENS THEM. Every .sh under tools/qa is read on its own pass, and each
+    script's sourced files are read again for that script, so a library sourced by ten scripts is counted eleven times.
+    That is not a rounding choice: it is the work, and it is the reason a corpus can grow in cost while its own byte
+    total barely moves - on 2026-12-29 a tree 8.7% bigger in bytes read 1.75x the milliseconds per megabyte.
+    """
+    scripts = tree_scripts(tree)
+    mod = reader_module(tree)
+    own = read = 0
+    for p in scripts:
+        try:
+            b = open(p, 'rb').read()
+        except OSError:
+            continue
+        own += len(b)
+        read += len(b)
+        for q in mod._sourced_files(b.decode('utf-8', 'ignore').split('\n'), p):
+            try:
+                read += os.path.getsize(q)
+            except OSError:
+                pass
+    return len(scripts), own, read
+
+
+def report_line(name, dt, iqr, rows, scripts, own, read_bytes, was, budget, ratio, v):
     """The one line a reader sees for an emitter. A FUNCTION, SO THE SELF-TEST CAN RUN IT.
 
     It was an inline print until a NameError in it - a name that does not exist in main()'s scope - shipped green:
     the self-test exercised verdict() and never this line, so the arithmetic was tested and the path a person
     actually reads was not. The test asserted the calculation; the check itself was dead.
     """
-    return ('%-16s %6.2fs (IQR %.2fs)  %4d rows  accepted %s  budget %s  ratio %s  %s'
-            % (name, dt, iqr, rows, ('%.2fs' % was) if was is not None else 'none',
+    return ('%-16s %8.2f ms/script  read %5.2f MB (%4.2f MB in %d scripts + %4.2f MB sourced)  %4d rows  '
+            'total %5.2fs (IQR %.2fs)  accepted %s  budget %s  ratio %s  %s'
+            % (name, (dt * 1000.0 / scripts) if scripts else float('nan'),
+               read_bytes / 1e6, own / 1e6, scripts, (read_bytes - own) / 1e6, rows, dt, iqr,
+               ('%.2fs' % was) if was is not None else 'none',
                ('%.2fs' % budget) if budget is not None else 'none',
                ('x%.2f' % ratio) if ratio is not None else 'none',
                v.upper() + ((' - %.2fx under the %.1fx band, so it passes and it is not free'
@@ -321,13 +383,16 @@ def main():
                                       'code from a slow box'))
         if not ctrl_base:
             bad = 1
+        # COUNTED ONCE, OUTSIDE THE LOOP: every emitter in this list reads the same scripts directory. An emitter with
+        # its own root would need its figures taken beside the argv that names the root.
+        scripts, own_bytes, read_bytes = read_work(tree)
         for name, argv in emitters(td, tree):
             dt, iqr, rows, rc, runs = measure(argv, tree)
             was = base.get(name)
             budget = scaled_budget(was, ctrl, ctrl_base)
             v = measured_verdict(rc, dt, budget)
             ratio = (dt / budget) if budget else None
-            print(report_line(name, dt, iqr, rows, was, budget, ratio, v))
+            print(report_line(name, dt, iqr, rows, scripts, own_bytes, read_bytes, was, budget, ratio, v))
             print('  samples: %s (median %.2fs, IQR %.2fs)'
                   % (', '.join('%.2fs' % r for r in runs), dt, iqr))
             if v in ('red', 'no-baseline'):
@@ -372,13 +437,25 @@ def self_test():
     ck('the 1.55 that started this is a watch', 'watch', v(6.17, 3.99))
     ck('exactly at the factor is still a watch, not a red', 'watch', v(3.0, 1.0))
     # THE REPORTING PATH, WHICH IS THE ONE A PERSON READS. It was untested and a NameError in it shipped green.
-    line = report_line('index emission', 6.17, 0.02, 1118, 3.85, 3.99, 6.17 / 3.99, v(6.17, 3.99))
+    # THE FIGURES ARE THE ONES MEASURED ON 2026-12-29, so the case and the corpus it describes agree.
+    line = report_line('index emission', 6.17, 0.02, 1118, 305, 4637851, 5042747, 3.85, 3.99, 6.17 / 3.99,
+                       v(6.17, 3.99))
     ck('a watch line says WATCH', True, ' WATCH' in line)
     ck('and how far under the band it is', True, 'under the 3.0x band' in line)
     ck('and the ratio it saw', True, 'x1.55' in line)
-    ok_line = report_line('index emission', 3.80, 0.02, 1118, 3.85, 3.85, 3.80 / 3.85, v(3.80, 3.85))
+    # THE UNIT, WHICH IS THE THING THIS LINE IS FOR. ms per script is the total over the scripts read, and the bytes
+    # read are printed beside it with the sourced share separated from the scripts' own text.
+    ck('the line leads with ms per script', True, '20.23 ms/script' in line)
+    ck('and the bytes it read beside it', True, '5.04 MB' in line)
+    ck('and the sourced bytes apart from the scripts own text', True, '0.40 MB sourced' in line)
+    ck('and the row count is still on the line', True, '1118 rows' in line)
+    ck('a tree with no scripts reads nan rather than dividing by zero', True,
+       'nan ms/script' in report_line('index emission', 1.0, 0.0, 0, 0, 0, 0, 1.0, 1.0, 1.0, 'ok'))
+    ok_line = report_line('index emission', 3.80, 0.02, 1118, 305, 4637851, 5042747, 3.85, 3.85, 3.80 / 3.85,
+                          v(3.80, 3.85))
     ck('an ok line says OK and no distance', True, ok_line.rstrip().endswith('OK'))
-    red_line = report_line('index emission', 12.0, 0.02, 1118, 3.85, 3.85, 12.0 / 3.85, v(12.0, 3.85))
+    red_line = report_line('index emission', 12.0, 0.02, 1118, 305, 4637851, 5042747, 3.85, 3.85, 12.0 / 3.85,
+                           v(12.0, 3.85))
     ck('a red line says RED', True, ' RED' in red_line)
     ck('an emitter that exited non-zero is red however fast it was', 'red', measured_verdict(2, 0.02, 3.99))
     ck('and an emitter that exited 0 is judged on its time', 'watch', measured_verdict(0, 6.17, 3.99))
