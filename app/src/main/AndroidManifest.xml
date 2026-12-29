@@ -6,6 +6,12 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
 
+    <!-- Package visibility (targetSdk >= 30): the git panel asks whether Termux is installed so it can tell "no git on
+         this device" apart from "git in Termux, which Android will not let this app run". -->
+    <queries>
+        <package android:name="com.termux" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:extractNativeLibs="true"
