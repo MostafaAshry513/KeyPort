@@ -71,7 +71,10 @@ TARGETS = {
     'mutual_recursion_check.py':    ('calls', 15),
     'palette_ids_check.py':         ('measure', 5),
     'palette_rows_check.py':        ('check', 4),
-    'run_timings.py':               ('seconds_between', 11),
+    # collect() IS WHERE THE DECISION IS, and seconds_between() was the wrong target: it computes a difference and compares
+    # nothing, so the walk found no invertible comparison in it. collect() decides which jobs are written and what a missing
+    # timestamp becomes, and it holds three flippable comparisons.
+    'run_timings.py':               ('collect', 2),
     # scan() IS THE DECISION - it decides which call sites are guarded - and enclosing_start() was the wrong target: the walk
     # found no invertible comparison in it, which is a declaration that cannot be broken rather than a fixture that cannot fail.
     'snippet_gate_check.py':        ('scan', 5),
