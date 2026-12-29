@@ -15,6 +15,11 @@ sources, transitively, because a name assigned in a lib is assigned.
 KNOWN LIMIT. A read inside single quotes is text for another shell - `adb shell 'echo $D'` is the device's D - so it is
 not scanned. A genuine unassigned read that happens to sit inside a quoted adb command is therefore invisible here.
 
+THREE STATES, NOT TWO. A name assigned nowhere in a complete closure is a hit. A name nothing assigns in a closure
+that SOURCES A FILE THE TREE DOES NOT HAVE, and that the script hands to a command defined nowhere here, is UNKNOWN:
+the missing file could be the setter, so the check names the file and says it could not judge the read. The rule is
+narrow on purpose - a missing file does not excuse a name nothing is asked to assign.
+
 WHAT IT DOES NOT DO. It does not order anything. A name assigned inside a function that only runs after the read is
 assigned as far as this check is concerned - the check is about a name that appears nowhere as an assignment, not
 about flow. It also does not judge a read that carries a default: ${NAME:-x}, ${NAME-x}, ${NAME:=x} and ${NAME:+x}
@@ -91,8 +96,12 @@ def workflow_env(root):
     return names
 
 
-def closure(path):
-    """The script and every lib it sources, transitively. A name assigned in any of them is assigned."""
+def closure(path, missing=None):
+    """The script and every lib it sources, transitively. A name assigned in any of them is assigned.
+
+    `missing` collects the basenames of source lines whose file is not in the tree. A closure with a hole is not the
+    same as a closure that assigns nothing, and the two must not print the same sentence.
+    """
     seen, order = set(), []
 
     def walk(p):
@@ -119,13 +128,48 @@ def closure(path):
             if not m2:
                 continue
             base = m2.group(1)
+            found = False
             for cand in (os.path.join(os.path.dirname(p), base),
                          os.path.join(os.path.dirname(p), 'lib', base)):
                 if os.path.exists(cand):
                     walk(cand)
+                    found = True
                     break
+            if not found and missing is not None:
+                missing.append(base)
     walk(path)
     return order
+
+
+def missing_sources(path):
+    """The source lines in this script's closure whose file is not in the tree."""
+    miss = []
+    closure(path, miss)
+    return miss
+
+
+def passed_to_undefined(text, files, name):
+    """True when this script hands the name to a command that nothing in its closure defines.
+
+    WHY THIS IS THE NARROW CASE AND NOT A LICENCE. A name passed to a helper the closure does not define may be
+    assigned by that helper - that is exactly what `local -n ref=$1` does in lib/adb_argv.inc.sh - so if the closure
+    also has a source line whose file is missing, "nothing assigns this" is not a fact this check can assert. The rule
+    is deliberately narrow: the source must be missing AND the name must be handed to a command that is defined
+    nowhere here. A name read with no such call beside it stays a hit even when a lib is missing, because a missing
+    file is not an excuse for every read in the script.
+    """
+    defined = {m.group(1) for m in re.finditer(r'(?m)^([A-Za-z_][A-Za-z0-9_]*)\s*\(\)\s*\{',
+                                               '\n'.join(open(f, errors='ignore').read() for f in files))}
+    for line in text.split('\n'):
+        code = line.split('#', 1)[0]
+        for m in re.finditer(r'(?:^|[;|&(]\s*|\$\()\s*([A-Za-z_][A-Za-z0-9_]*)[ \t]+([^\n;|&)]*)', code):
+            cmd = m.group(1)
+            if cmd in defined:
+                continue
+            args = [a.strip('"\'') for a in m.group(2).split()]
+            if name in args:
+                return True
+    return False
 
 
 def assignment_index(scripts_dir):
@@ -226,6 +270,19 @@ def assigned_by_setters(text, setters):
 NAMEREF_DECL = re.compile(r'(?:^|[;\s])(?:local|declare|typeset)\s+-n\s+([A-Za-z_][A-Za-z0-9_]*)=\$\{?(\d)\}?')
 
 
+# A DECLARATION IS NOT A WRITE. `local -n ref=$1` only says that $ref will refer to the caller's variable; a function
+# that declares the nameref and never assigns through it assigns nothing, and the caller's name stays empty. The first
+# version of this reader accepted the declaration alone, so a helper whose nameref branch is dead - or whose body was
+# left as `local -n out=$1; :` while its author moved the assignment elsewhere - marked every name passed to it as
+# assigned. That is the one failure mode this check cannot afford: it turns a real unassigned read into silence.
+NAMEREF_WRITE = r'(?:^|[;&|(\s]){v}\+?=|\bprintf\s+-v\s+"?{v}\b|(?:^|[;&|(\s]){v}\[[^\]]*\]\+?='
+
+
+def nameref_writes(body, var):
+    """True when the body assigns THROUGH the nameref: `ref=`, `ref+=`, `ref[i]=`, `printf -v ref`."""
+    return re.search(NAMEREF_WRITE.format(v=re.escape(var)), body) is not None
+
+
 def nameref_setters(text):
     """{function: argument position} for each function that assigns its caller's variable through a nameref."""
     out = {}
@@ -239,7 +296,9 @@ def nameref_setters(text):
             i += 1
         body = text[m.end():i]
         d = NAMEREF_DECL.search(body)
-        if d:
+        # The declaration line itself reads `ref=$1`, which is why it is removed before the body is asked whether it
+        # writes through $ref. Without that, every declaration would look like a write and the decoy would pass.
+        if d and nameref_writes(body.replace(d.group(0), ' '), d.group(1)):
             out[name] = int(d.group(2))
     return out
 
@@ -456,6 +515,33 @@ def self_test():
     d = fixture({'lib/a.inc.sh': 'K=1\n', 'other.sh': 'K=2\n', 's.sh': '. "$(dirname "$0")/lib/a.inc.sh"\necho "$K"\n'})
     cases.append(('a name the closure assigns gets no note', '', half_adopted('K', closure(os.path.join(d, 's.sh')), assignment_index(d))))
 
+    # 17. THE NAMEREF THAT WRITES: a helper declaring `local -n out=$1` and assigning through it assigns its argument.
+    d = fixture({'lib/fill.inc.sh': 'fill() { local -n out=$1; out=1; }\n',
+                 's.sh': '. "$(dirname "$0")/lib/fill.inc.sh"\nfill MYARG\necho "$MYARG"\n'})
+    cases.append(('a helper that writes through a nameref assigns the name it was given', [],
+                  [(n, l) for _, n, l in scan(d, set())]))
+    # 18. THE DECOY, and the case this rule exists for: the same declaration with NO write through it assigns nothing.
+    # A reader that accepts the declaration as an assignment would report this script clean, and the caller's name
+    # expands to the empty string in a row that then measures a world its fixture never built.
+    d = fixture({'lib/fill.inc.sh': 'fill() { local -n out=$1; :; }\n',
+                 's.sh': '. "$(dirname "$0")/lib/fill.inc.sh"\nfill DECOY\necho "$DECOY"\n'})
+    cases.append(('a helper that DECLARES a nameref and never writes through it assigns nothing, so the read is a hit',
+                  [('DECOY', 's.sh:3')], [(n, l) for _, n, l in scan(d, set())]))
+    # 19. the narrow UNKNOWN: a source the tree does not have, and the name handed to a command nothing defines.
+    d = fixture({'s.sh': '. "$(dirname "$0")/lib/gone.inc.sh"\nfill MAYBE\necho "$MAYBE"\n'})
+    cases.append(('a missing source plus a name handed to an undefined command is UNKNOWN, naming the missing file',
+                  ([('MAYBE', 's.sh:3')], True, 'gone.inc.sh'),
+                  ([(n, l) for _, n, l in scan(d, set())],
+                   bool(missing_sources(os.path.join(d, 's.sh'))),
+                   (missing_sources(os.path.join(d, 's.sh')) or [''])[0])))
+    # 20. the same missing source, but the name is not handed to any command: still a hit. A missing file is not an
+    # excuse for every read in the script, which is what makes the rule narrow enough to be worth having.
+    d = fixture({'s.sh': '. "$(dirname "$0")/lib/gone.inc.sh"\necho "$LONELY"\n'})
+    cases.append(('a missing source does not excuse a name nothing is asked to assign',
+                  ([('LONELY', 's.sh:2')], False),
+                  ([(n, l) for _, n, l in scan(d, set())],
+                   passed_to_undefined(open(os.path.join(d, 's.sh')).read(), closure(os.path.join(d, 's.sh')), 'LONELY'))))
+
     bad = 0
     for desc, want, got in cases:
         if want != got:
@@ -509,6 +595,23 @@ def main():
     baseline = load_baseline(a.baseline)
     new, stale = apply_baseline(hits, baseline)
     index = assignment_index(a.scripts)
+    # A HIT BESIDE A MISSING LIB IS NOT THE SAME FINDING AS A HIT IN A COMPLETE CLOSURE. When the script sources a file
+    # the tree does not have and hands the name to a command nothing here defines, the missing file could be the setter
+    # that assigns it, and this check cannot tell. It says so, names the file, and keeps the two populations apart in
+    # the summary - an UNKNOWN printed as a hit would be a claim, and printed as nothing would be a silent pass.
+    unknown, claimed = [], []
+    for path, name, lines in new:
+        miss = missing_sources(path)
+        if miss and passed_to_undefined(open(path, errors='ignore').read(), closure(path), name):
+            unknown.append((path, name, lines, miss[0]))
+        else:
+            claimed.append((path, name, lines))
+    new = claimed
+    for path, name, lines, lib in unknown:
+        print('%s reads $%s at line %s; UNKNOWN, not a hit: the script sources %s, which is not in the tree, and hands '
+              '$%s to a command nothing in its closure defines - a setter in that missing file could assign it, so this '
+              'check will not call the read unassigned until the file is restored or the name is assigned here'
+              % (path, name, lines, lib, name))
     for path, name, lines in new:
         print('%s reads $%s at line %s and nothing in the script or its libs assigns it' % (path, name, lines))
         note = half_adopted(name, closure(path), index)
@@ -519,9 +622,12 @@ def main():
     # THE BASELINE'S DEBT IS ON THE LINE EVERY RUN. A `real:` entry is a name that expands to nothing at the place it
     # is used, so the count of them is the size of the hole this check exists to close; it goes to 0 or it stays visible.
     real = [k for k, line in baseline.items() if 'real:' in line]
-    print('scanned %d scripts under %s; %d hit(s), %d in the baseline (%d real), %d new, %d stale'
+    print('scanned %d scripts under %s; %d hit(s), %d in the baseline (%d real), %d new, %d stale, %d unknown'
           % (len(glob.glob(os.path.join(a.scripts, '*.sh'))) - len(glob.glob(os.path.join(a.scripts, '*.inc.sh'))),
-             a.scripts, len(hits), len(baseline), len(real), len(new), len(stale)))
+             a.scripts, len(hits), len(baseline), len(real), len(new), len(stale), len(unknown)))
+    if unknown:
+        print('%d read(s) could not be judged because a sourced file is missing from the tree: this is not a clean '
+              'result, it is the part of the tree this check could not see' % len(unknown))
     return 1 if (new or stale) else 0
 
 
