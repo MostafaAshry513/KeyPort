@@ -131,4 +131,15 @@ class MdHtmlTest {
         assertFalse("only a task item carries a checkbox", html.contains("type=\"checkbox\""))
     }
 
+    @Test fun aBlankTitleFallsBackToTheHeadingRatherThanAnEmptyTag() {
+        val html = MdHtml.document("# Real Title\n\nbody\n", title = "").html
+        assertTrue("the heading names the page", html.contains("<title>Real Title</title>"))
+        assertFalse(html.contains("<title></title>"))
+    }
+
+    @Test fun aBlankTitleAndNoHeadingFallsBackToDocument() {
+        val html = MdHtml.document("body only\n", title = "   ").html
+        assertTrue(html.contains("<title>Document</title>"))
+    }
+
 }

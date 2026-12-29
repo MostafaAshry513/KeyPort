@@ -192,7 +192,11 @@ object MdHtml {
     /** A whole standalone document: the blocks above, one small stylesheet, and nothing fetched from anywhere. */
     fun document(src: String, title: String? = null): Out {
         val parsed = Markdown.parse(src)
-        val t = title ?: parsed.filterIsInstance<MdBlock.Heading>().firstOrNull()
+        // A BLANK TITLE IS NOT A TITLE. Both call sites pass the file's name without its extension, and for a file called
+        // ".md" or ".markdown" that leaves an empty string - which is not null, so the fallback below never ran and the
+        // exported page had <title></title>. A browser tab with no name is a file the reader cannot tell from the next
+        // one, which is the same failure "Document" would be.
+        val t = title?.takeIf { it.isNotBlank() } ?: parsed.filterIsInstance<MdBlock.Heading>().firstOrNull()
             ?.let { Markdown.plainText(it.spans) } ?: "Document"
         val html = buildString {
             append("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
