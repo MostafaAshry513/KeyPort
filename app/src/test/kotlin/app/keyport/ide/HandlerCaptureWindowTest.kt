@@ -38,6 +38,46 @@ class HandlerCaptureWindowTest {
             "truncated body:\n  " + tooSmall.joinToString("\n  "), tooSmall.isEmpty())
     }
 
+    /**
+     * THE STRONGER TIE: the body a test actually CAPTURES must be the body the handler actually has.
+     *
+     * The length check above cannot see a capture that stops early for a reason other than length - a lazy `{0,N}?` finds
+     * its terminator at the FIRST `\n    }` inside the captured span, so a handler whose body contains a nested block that
+     * closes at that indent is captured in part while the window is still wide enough. That happened to `NameCommentTest`
+     * when a comment was added to `insertNameComment`: the window was fine, the capture was not, and this guard passed.
+     *
+     * So this test runs each test's own pattern against `MainActivity.kt` and compares what it captured to the real body.
+     */
+    @Test fun everyCaptureGrabsTheWholeHandlerBody() {
+        val main = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        val bodies = handlerBodies(main)
+        val wrong = ArrayList<String>()
+        var checked = 0
+        for (f in File("src/test/kotlin/app/keyport/ide").listFiles().orEmpty().filter { it.name.endsWith(".kt") }) {
+            for (line in f.readLines()) {
+                if (!line.contains("Regex(\"private fun ")) continue
+                val name = Regex("private fun ([A-Za-z0-9_]+)").find(line)?.groupValues?.get(1) ?: continue
+                val body = bodies[name] ?: continue
+                // The pattern as the Kotlin source writes it: unescape the doubled backslashes and nothing else, which is
+                // what these literals use (\\(, \\{, [\\s\\S]).
+                val raw = line.substringAfter("Regex(\"").substringBeforeLast("\")")
+                val pattern = raw.replace("\\\\", "\\")
+                val captured = runCatching { Regex(pattern).find(main)?.groupValues?.getOrNull(1) }.getOrNull() ?: continue
+                checked++
+                // THE CAPTURE ENDS AT THE TERMINATOR, so it is legitimately shorter than the brace-matched body by
+                // `\n    }` - six characters. Anything MORE than that missing means the lazy match stopped at an inner
+                // block, which is the failure this test exists for.
+                val missing = body - captured.length
+                if (!main.contains(captured) || missing > 8) {
+                    wrong.add("${f.name}: $name captured=${captured.length} body=$body missing=$missing")
+                }
+            }
+        }
+        assertTrue("no captures could be evaluated - the test tree moved", checked > 50)
+        assertTrue("a test captured only part of the handler it names, so it is asserting against a truncated body:\n  " +
+            wrong.joinToString("\n  "), wrong.isEmpty())
+    }
+
     /** {name -> body length in characters} for every `private fun name(...) { ... }` in [text], brace-matched. */
     private fun handlerBodies(text: String): Map<String, Int> {
         val out = HashMap<String, Int>()
