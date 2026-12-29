@@ -574,6 +574,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      */
     private var gitCheck by mutableStateOf<LocalGit.Check?>(null)
 
+    /**
+     * Whether the last push this session was refused.
+     *
+     * The panel offers the token when the folder has a remote AND either a token is saved or a push has already failed.
+     * A row on every folder would tell a user who never pushes that something is wrong, which is a warning about a
+     * problem they do not have.
+     */
+    private var gitPushFailed by mutableStateOf(false)
+
     /** Git host tokens: AES-GCM under a Keystore key, one entry per host. The value is never shown anywhere. */
     private val gitTokens by lazy { GitTokenVault(this) }
 
@@ -1021,7 +1030,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // panel, and the ones where "it worked" and "it was refused" looked identical: a rejected push drew a document
         // titled like a successful one, on the command whose whole job is to move a user's work off the device.
         Cmd("Git: Pull", keys = "") { gitRun("Pull", refresh = true) { withGitCredentials(gitDir()) { gitNow().pull(gitDir()) } } },
-        Cmd("Git: Push", keys = "") { gitRun("Push") { withGitCredentials(gitDir()) { gitNow().push(gitDir()) } } },
+        Cmd("Git: Push", keys = "") {
+            gitRun("Push", onFailure = { gitPushFailed = true }) {
+                withGitCredentials(gitDir()) { gitNow().push(gitDir()) }.also { gitPushFailed = false }
+            }
+        },
         Cmd("Git: Log", keys = "") { gitRun("Log") { gitNow().log(gitDir(), 30).joinToString("\n") { "${it.hash.take(8)} ${it.date} ${it.author}: ${it.subject}" } } },
         Cmd("Git: Diff Current File", keys = "") { docs.getOrNull(active)?.remote?.let { r -> gitRun("Diff") { gitNow().diffFile(gitDir(), r) } } },
         Cmd("Git: Diff View (working tree vs HEAD)", id = "git.diff") { openDiffView() },
@@ -3136,6 +3149,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             // apart from [err] because the two are drawn differently: an error is a sentence with nothing to press, and
             // this is one sentence with the one row that changes it.
             var notRepo by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            var remoteHost by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+            var tokenSaved by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
             // A FOLDER ON THIS DEVICE IS A GIT FOLDER TOO, and the two questions are asked once, here, so the rows below
             // act on the same folder the header names. This used to ask only about the SFTP cwd, so a real repository in
             // the phone's own storage was told to open a server folder.
@@ -3164,6 +3179,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                         // ASKED FIRST, SO "NO REPOSITORY" NEVER ARRIVES AS AN EXCEPTION: it is the ordinary state of a
                         // folder nobody has versioned yet, and the panel's answer to it is a row, not a red sentence.
                         if (!remote.isRepo(dir)) { notRepo = true; return@withContext emptyList<GitChange>() }
+                        // THE HOST COMES FROM THE REMOTE, so the row below can name it without the user telling us.
+                        val remoteUrl = remote.remoteUrl(dir)
+                        remoteHost = if (remoteUrl == null) "" else GitToken.hostOf(remoteUrl)
+                        tokenSaved = remoteHost.isNotEmpty() && gitTokens.has(remoteHost)
                         remote.status(dir) { skipped ->
                             runOnUiThread { note = "git printed ${skipped.size} line(s) that are not file entries: ${skipped.first()}" }
                         }
@@ -3205,6 +3224,16 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                         }, "git-commit").start()
                     }
                 }
+            }
+            // AUTHENTICATION, ONLY WHEN IT MEANS SOMETHING: the folder has a remote, and either a token is already saved
+            // (so it can be replaced or removed from here) or a push has just been refused (so the offer answers a real
+            // failure). A user who never pushes never sees this row.
+            if (err.isEmpty() && !notRepo && remoteHost.isNotEmpty() && (tokenSaved || gitPushFailed)) {
+                PanelRow(
+                    panelCount++,
+                    if (tokenSaved) "Token saved for $remoteHost" else "No token for $remoteHost - the last push was refused",
+                    "Set or remove it", key = "git:token",
+                ) { gitTokenRun() }
             }
             // AND THE PANEL SAYS WHY THE FILES ARE NOT THERE YET, as text rather than a row: a row would move every
             // index below it for as long as the load lasts, which is the defect above in a second form.
@@ -7939,7 +7968,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         active = docs.size - 1
     }
 
-    private fun gitRun(title: String, refresh: Boolean = false, f: () -> String) {
+    private fun gitRun(title: String, refresh: Boolean = false, onFailure: (Throwable) -> Unit = {}, f: () -> String) {
         toast("$title...")
         Thread {
             try {
@@ -7952,6 +7981,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 if (refresh) refreshTree()
                 runOnUiThread { showText("git $title.txt", out) }
             } catch (e: Throwable) {
+                runCatching { onFailure(e) }
                 // A failure opens the same kind of document a success does. A toast is two seconds long, cannot be
                 // scrolled or copied, and in a keyboard flow it is gone before it is read - so the one thing the user
                 // needs when a command fails (git's own sentence about why) was the one thing the screen never held.
