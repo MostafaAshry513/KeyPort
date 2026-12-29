@@ -6942,7 +6942,28 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun exportMarkdownHtml() {
         val doc = docs.getOrNull(active) ?: run { say("mdhtml.nodoc", "Export HTML: no document open"); return }
         if (doc.scope != "text.html.markdown") { say("mdhtml.notmd", "Export HTML works on .md files"); return }
-        val out = mdHtmlFor(doc)
+        exportNoEmbed = false
+        val ex = mdHtmlFor(doc)
+        // THE QUESTION ONLY EXISTS WHEN THE ANSWER CHANGES THE FILE. Below the threshold there is nothing to ask: twenty
+        // screenshots are 1.3 MB and no client refuses them.
+        val sizeQuestion = MdExport.sizeQuestion(ex.out.html.toByteArray(Charsets.UTF_8).size, ex.embedded, doc.name)
+        if (sizeQuestion != null) {
+            android.util.Log.i("KeyPort", "mdhtml.size doc='" + doc.name + "' embedded=" + ex.embedded + " bytes=" + ex.out.html.toByteArray(Charsets.UTF_8).size)
+            showTrackedDialog("mdexportsize", android.app.AlertDialog.Builder(this)
+                .setTitle("Export HTML")
+                .setMessage(sizeQuestion)
+                .setPositiveButton("Embed them") { _, _ -> finishExport(doc, ex) }
+                .setNegativeButton("Link them instead") { _, _ -> exportNoEmbed = true; finishExport(doc, mdHtmlFor(doc)) }
+                .setNeutralButton("Cancel") { _, _ -> say("mdhtml.cancel", "Export cancelled, nothing written") }
+                .create())
+            return
+        }
+        finishExport(doc, ex)
+    }
+
+    /** Everything after the questions: the file's name, where it goes, and the note that travels with it. */
+    private fun finishExport(doc: Doc, ex: HtmlExport) {
+        val out = ex.out
         val name = MdExport.htmlName(doc.name)
         pendingHtml = out.html; pendingHtmlName = name; pendingHtmlRelative = out.relativeTargets
         val parent = parentDocumentOf(doc)
@@ -7154,8 +7175,22 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         }.getOrNull()
     }
 
-    private fun mdHtmlFor(doc: Doc): MdHtml.Out {
+    /** The export as it will be written, with the two numbers the reader's questions are asked about. */
+    private data class HtmlExport(val out: MdHtml.Out, val embedded: Int)
+
+    /** Set by the "Link them instead" answer, and cleared at the start of every export: a choice is not a preference. */
+    private var exportNoEmbed = false
+
+    private fun mdHtmlFor(doc: Doc): HtmlExport {
         val out = MdHtml.document(doc.content.toString(), title = doc.name.substringBeforeLast('.'))
+        // THE READER CHOSE A FILE THAT ARRIVES over a file that is complete and bounced, so the images stay paths and the
+        // document is exported as it was written. The LINK CHECK still runs: a relative image is now one of the things
+        // that will not resolve where the file is going, and the reader chose that, but the links are a separate answer
+        // they did not choose and still need to see.
+        if (exportNoEmbed) {
+            val linksOnly = MdExportLinks.check(out.html, MdExportImageReader.exists(contentResolver, doc.uri))
+            return HtmlExport(out.copy(html = linksOnly.html, notes = out.notes + linksOnly.notes + linksOnly.danglingNotes), 0)
+        }
         val embedded = MdExportImages.embed(out.html, MdExportImageReader.reader(contentResolver, doc.uri))
         // A LINK CANNOT BE PUT INSIDE THE FILE the way an image can, so it is checked and named instead: the HTML comes
         // back untouched and the note says which links will not resolve where the export is going.
@@ -7165,13 +7200,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 " missing=" + embedded.missing.size + " brokenLinks=" + links.broken.size +
                 " dangling=" + links.dangling.size)
         }
-        return out.copy(html = links.html, notes = out.notes + embedded.notes + links.notes + links.danglingNotes)
+        return HtmlExport(out.copy(html = links.html, notes = out.notes + embedded.notes + links.notes + links.danglingNotes), embedded.embedded)
     }
 
     private fun copyMarkdownHtml() {
         val doc = docs.getOrNull(active) ?: run { say("mdhtml.nodoc", "Copy HTML: no document open"); return }
         if (doc.scope != "text.html.markdown") { say("mdhtml.notmd", "Copy HTML works on .md files"); return }
-        val out = mdHtmlFor(doc)
+        val out = mdHtmlFor(doc).out
         setClipboard(out.html)
         val note = if (out.notes.isEmpty()) "" else " (" + out.notes.joinToString("; ") + ")"
         say("mdhtml.copy", "HTML copied: " + out.html.length + " chars" + note)

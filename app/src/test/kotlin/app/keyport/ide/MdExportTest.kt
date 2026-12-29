@@ -44,4 +44,24 @@ class MdExportTest {
             assertEquals("n=$n", MdExport.besideQuestion(n, "x.md") != null, MdExport.elsewhereNote(n).isNotEmpty())
         }
     }
+    @Test fun noSizeQuestionBelowTheThreshold() {
+        // Twenty screenshots at 50 KB each are 1.3 MB, which no client refuses: no question, because a question there
+        // would train the reader to dismiss the one that matters.
+        assertNull(MdExport.sizeQuestion(1367271, 20, "notes.md"))
+    }
+
+    @Test fun aSizeQuestionNamesTheImagesTheSizeAndTheFile() {
+        val q = MdExport.sizeQuestion(6828631, 20, "notes.md")
+        assertTrue(q != null)
+        assertTrue(q!!.contains("20 images"))
+        assertTrue(q.contains("6.5 MB"))
+        assertTrue(q.contains("notes.md"))
+        assertTrue(q.contains("refuse"))
+    }
+
+    @Test fun oneImageIsSingular() {
+        val q = MdExport.sizeQuestion(6000000, 1, "a.md")
+        assertTrue("the singular must be singular, not \"1 images\"", q!!.contains("Embedding 1 image "))
+    }
+
 }

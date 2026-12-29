@@ -44,6 +44,25 @@ object MdExport {
     }
 
     /**
+     * THE QUESTION THAT ONLY EXISTS WHEN THE ANSWER CHANGES THE FILE: an export big enough that a mail client may refuse
+     * it, where the reader can choose a file that arrives over a file that is complete and bounced.
+     *
+     * The same rule as [besideQuestion] - asked only when it changes the outcome, never as a standing preference, because
+     * a setting nobody changes is a setting that lies about what the app does. Below the threshold there is no question:
+     * an export of twenty screenshots is 1.3 MB and no client refuses it.
+     *
+     * @param bytes the size the embedded file would have
+     * @return the question, or null when the file is small enough to send as it is
+     */
+    fun sizeQuestion(bytes: Int, images: Int, docName: String): String? {
+        if (bytes < MdExportImages.BIG_FILE) return null
+        val what = if (images == 1) "1 image" else "$images images"
+        val size = if (bytes >= 1024 * 1024) String.format(java.util.Locale.ROOT, "%.1f MB", bytes / 1048576.0)
+        else "${(bytes + 1023) / 1024} KB"
+        return "Embedding $what makes $docName $size, which some mail clients refuse. Embed them anyway?"
+    }
+
+    /**
      * What the reader is told when the HTML went somewhere else. Empty when there was no question to answer, so a
      * document with nothing relative gets no warning it does not need.
      */
