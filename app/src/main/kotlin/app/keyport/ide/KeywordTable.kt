@@ -14,6 +14,16 @@ package app.keyport.ide
  * which of these words the grammar contains and which it does not, so a word here is never invented silently and a
  * grammar that has moved shows up as a diff.
  *
+ * WHICH PATHS READ THIS, and which do not, because the table's reach is narrower than "every file of that language".
+ * It is read by ScopedWords.candidates, which is called only from SnippetLanguage, which the editor installs only when
+ * CompletionPath.wraps says so - that is, in a file with no language server. A file with a server takes
+ * RemoteCompletionLanguage (ts, tsx, js, jsx, go and kotlin over ssh) or PythonLanguage (python anywhere), and neither
+ * of those consults this table or the scoped word list: the server's list wins outright and nothing is merged into it.
+ * So a kotlin file gets its keywords on the phone and does not get them over ssh, and no test in this repo would show
+ * that, because both paths are correct on their own. Merging the two was considered and rejected: a server that answers
+ * keywords in statement position makes this table redundant rather than missing, and a merge would mostly duplicate
+ * rows and add an ordering question nobody has asked.
+ *
  * WHAT IS DELIBERATELY ABSENT. python has its own completion path (jedi, then PythonLanguage), so a table here would
  * never be read. yaml, toml, sql and dockerfile grammars carry no keyword scope at all, and their real words are
  * builtins and clause names rather than reserved identifiers, so they get no table rather than a guessed one.
