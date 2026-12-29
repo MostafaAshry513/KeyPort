@@ -350,6 +350,17 @@
       "path": "csharp/csharp.tmLanguage.json",
       "license": "MIT",
       "source": "microsoft/vscode at ad79150669ec7bdb26575cddb46783b9c3595d87: extensions/csharp/syntaxes/csharp.tmLanguage.json, copied unmodified"
+    },
+    {
+      "id": "swift",
+      "name": "Swift",
+      "extensions": [
+        "swift"
+      ],
+      "scopeName": "source.swift",
+      "path": "swift/swift.tmLanguage.json",
+      "license": "MIT",
+      "source": "microsoft/vscode at ad79150669ec7bdb26575cddb46783b9c3595d87: extensions/swift/syntaxes/swift.tmLanguage.json, copied unmodified"
     }
   ]
 }

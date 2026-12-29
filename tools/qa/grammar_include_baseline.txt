@@ -48,7 +48,6 @@ text.html.markdown	source.perl.6
 text.html.markdown	source.r
 text.html.markdown	source.regexp.python
 text.html.markdown	source.scala
-text.html.markdown	source.swift
 text.html.markdown	text.bibtex
 text.html.markdown	text.git-commit
 text.html.markdown	text.git-rebase

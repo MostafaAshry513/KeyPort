@@ -154,6 +154,11 @@
    "grammar": "textmate/languages-extra/csharp/csharp.tmLanguage.json",
    "name": "csharp",
    "scopeName": "source.cs"
+  },
+  {
+   "grammar": "textmate/languages-extra/swift/swift.tmLanguage.json",
+   "name": "swift",
+   "scopeName": "source.swift"
   }
  ]
 }

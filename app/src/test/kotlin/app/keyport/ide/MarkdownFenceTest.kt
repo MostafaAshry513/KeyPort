@@ -76,7 +76,6 @@ class MarkdownFenceTest {
         "source.perl.6" to "no Perl 6 grammar in the tree",
         "source.r" to "no R grammar in the tree",
         "source.scala" to "no Scala grammar in the tree",
-        "source.swift" to "no Swift grammar in the tree",
         "source.js.regexp" to "a sub-grammar of JavaScript for regexp literals, not a language a fence is written in",
         "source.regexp.python" to "a sub-grammar of Python for regexp literals, not a language a fence is written in",
         "text.bibtex" to "no BibTeX grammar in the tree",
