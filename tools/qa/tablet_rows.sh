@@ -124,9 +124,33 @@ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 15; dismiss_anr anr0
 # the app must be in front before any key: no HOME here
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
+# THE ROW MUST ASSERT THE URI IT OPENED, NOT ONLY READ THE TREE IT GOT. On 2026-12-29 the row read g3.xml faithfully, found no
+# lt.py and reported a failure - but it never compared the tree it opened against the tree the fixture pushed into, so a walk was
+# spent before anyone learned the two were different folders. The picker's own line names the tree it returned
+# (PickerActionHandler: onFinished() [content://.../tree/primary%3A...]), so one comparison fails at attempt 1 with
+# "opened Documents/kpproj, pushed DCIM/kpproj" instead of at the end of a walk.
+opened_tree_uri() { # -> the last tree uri the picker returned in this run's capture, percent-decoded to a path
+  local u
+  u=$(grep -oE 'tree/primary%3A[A-Za-z0-9%2F._-]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
+  [ -n "$u" ] || return 1
+  printf '%s' "${u#tree/}" | sed 's/%3A/:/g; s/%2F/\//g'
+}
+# THE FIXTURE'S OWN TREE, as the picker would name it: /sdcard/DCIM/kpproj -> primary:DCIM/kpproj
+expected_tree_uri() { printf 'primary:%s' "${D#/sdcard/}"; }
+
 GRANT=0; GSEEN=
+OPENED=""; EXPECTED=$(expected_tree_uri)
 for try in 1 2 3; do
-  safopen; texts g$try >/dev/null 2>&1; grep -q 'lt\.py' "$OUT/g$try.xml" && { GRANT=1; break; }
+  # THE WORKAROUND: no persisted grant survives into the picker, so the picker cannot hand back a folder from an earlier leg.
+  adb shell pm revoke $PKG "content://com.android.externalstorage.documents/tree/primary%3ADocuments%2Fkpproj" >/dev/null 2>&1
+  safopen
+  OPENED=$(opened_tree_uri) || OPENED=""
+  # THE REPAIR: the tree the picker returned against the tree the fixture pushed into. A mismatch ends the retry with both names.
+  if [ -n "$OPENED" ] && [ "$OPENED" != "$EXPECTED" ]; then
+    GSEEN="$GSEEN; attempt $try: opened $OPENED, pushed $EXPECTED"
+    break
+  fi
+  texts g$try >/dev/null 2>&1; grep -q 'lt\.py' "$OUT/g$try.xml" && { GRANT=1; break; }
   # WHAT THE ATTEMPT ACTUALLY SHOWED, so the row at the top carries the cause and the block under it carries the reason.
   # Without this the fixture says "not granted" and every reader has to open a dump to learn whether the picker never came
   # up, the folder was never chosen, or the tree listed the folder without lt.py in it - three different defects.
@@ -136,7 +160,7 @@ done
 # A DEFAULT IN WORDS, ASSIGNED RATHER THAN NESTED: `${GSEEN:- ...}` inside the row's own double quotes is a second parse of
 # the same line, and a bare apostrophe in the fallback text made bash look for a closing brace to the end of the file.
 [ -n "$GSEEN" ] || GSEEN="nothing matching a folder, the pickers own button or a tree row"
-res R15-FIXTURE "the project folder is granted and lt.py is listed in the tree (SAF open retried up to 3 times)" $GRANT "tree dump g$try.xml: the last open attempt, the one this verdict came from. An attempt that was not needed wrote nothing, so the cell names the file that exists. What the attempts showed: $GSEEN"
+res R15-FIXTURE "the project folder is granted and lt.py is listed in the tree (SAF open retried up to 3 times; the picker must return the tree the fixture pushed into: opened ${OPENED:-nothing}, pushed $EXPECTED)" $GRANT "tree dump g$try.xml: the last open attempt, the one this verdict came from. An attempt that was not needed wrote nothing, so the cell names the file that exists. What the attempts showed: $GSEEN"
 
 # A FIXTURE THAT FAILED ENDS THE SCRIPT. On the box's twelve-script run R15-FIXTURE failed - the folder was
 # granted but lt.py was not listed in the tree - and the ten rows behind it ran anyway, each reporting the state it
