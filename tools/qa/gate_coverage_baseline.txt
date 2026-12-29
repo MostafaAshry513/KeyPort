@@ -2,17 +2,25 @@
 # produces no verdict and reads as one that is there, which is worse than a missing check: unassigned_reads_check.py was in
 # the tree, returned 1 on this stack, and was in no gate list until gate_coverage_check counted it.
 #
+# THE NAMES ARE THE BASELINE, NOT THE COUNT. A count alone cannot see a swap, and this file passed at 4 while its own prose
+# named four checkers that were no longer the four: env_reads and palcmd were gated by the fixes lane, generated_region and
+# snippet_gate appeared, the number did not move, and the instrument said green. So both directions are reds - a name
+# ungated now that this list does not carry, and a name this list carries that is no longer ungated. When a debt is paid,
+# delete its name AND say why in the line that replaces it; an entry left to rot is where the next ungated checker hides.
+#
 # The count may only fall; a new checker reds until a subject names it.
 # Measured with: python3 tools/qa/gate_coverage_check.py --baseline tools/qa/gate_coverage_baseline.txt
 #
 # THE FOUR ARE NOT ONE KIND OF DEBT, and the difference is the point:
-#   apk_check.py       takes an APK path as argv[1]. Its subject is the built artifact, so its home is a job that has one -
-#                      not the host gate, which never downloads an APK.
-#   layout_check.py    takes a file path as argv[1] for the same reason: it judges a document the run produced.
-#   env_reads_check.py runs on the host and returns 1 on this tree: 24 workflows read, 4 defects. It is ungated because it
-#                      is red, not because it is unreachable - wiring it now reds the push, and the four are the work.
-#   palcmd_check.py    runs on the host and returns 1: symbol_rows.sh types three palette queries whose commands the app does
-#                      not have ("Go: Next Symbol", "Go: Previous Symbol", "Go: Copy the Outline"). That is a ROW defect and
-#                      not a wiring gap - declaring a target for a command that does not exist would make the check pass and
-#                      the rows measure nothing.
-ungated=4 measured_on=2026-12-28
+#   apk_check.py               takes an APK path as argv[1]. Its subject is the built artifact, so its home is a job that
+#                              has one - not the host gate, which never downloads an APK.
+#   layout_check.py            takes a file path as argv[1] for the same reason: it judges a document the run produced.
+#   generated_region_check.py  takes --patch or --range. Its subject is a patch, so it belongs where patches are handed
+#                              over; with no argument it exits 2 and names its own usage.
+#   snippet_gate_check.py      RUNS ON THE HOST AND RETURNS 0: 6 call sites of publishSnippetRows/publishPlan, 6 guarded,
+#                              0 unguarded. So this one is gateable today and the debt is one subject line in host_all.py,
+#                              not a missing capability. It is listed rather than wired here because the gate list is not
+#                              this file's to change, and a name in this file is the record that the debt exists.
+ungated=4
+names=apk_check.py generated_region_check.py layout_check.py snippet_gate_check.py
+measured_on=2026-12-29

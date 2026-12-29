@@ -36,6 +36,41 @@ def checkers():
     return names
 
 
+def verdict(missing, ceiling, names):
+    """The decision, apart from the reading of the tree, so both directions can be proven without one.
+
+    A COUNT ALONE CANNOT SEE A SWAP, and this baseline passed at 4 while its own prose named four checkers that were no
+    longer the four: env_reads and palcmd were gated, generated_region_check and snippet_gate appeared, the number did not
+    move, and the instrument that exists to catch an ungated checker said green. So the baseline carries NAMES, and both
+    directions are reds:
+
+      a name ungated now that the baseline does not list  -> a checker was added and nothing runs it
+      a name the baseline lists that is not ungated now   -> the entry is stale, and a stale entry is where the next
+                                                             ungated checker hides behind a count that still matches
+    """
+    if ceiling is None:
+        return 2, ['  the baseline needs ungated=']
+    if names is None:
+        return 2, ['  the baseline needs names= (a count alone cannot tell a new ungated checker from a swapped one)']
+    lines, bad = [], False
+    for n in missing:
+        if n not in names:
+            lines.append('  RED %s is ungated and the baseline does not name it - a checker was added and no subject '
+                         'in tools/qa/host_all.py runs it' % n)
+            bad = True
+    for n in names:
+        if n not in missing:
+            lines.append('  RED %s is named by the baseline and is not ungated now - prune it and say why in the file, '
+                         'because a stale entry is where the next ungated checker hides' % n)
+            bad = True
+    if len(missing) > ceiling:
+        lines.append('  RED %d > %d - the ceiling may only fall' % (len(missing), ceiling))
+        bad = True
+    if not bad and len(missing) < ceiling:
+        lines.append('  baseline can drop to %d' % len(missing))
+    return (1 if bad else 0), lines
+
+
 def main(argv):
     base = None
     if '--baseline' in argv:
@@ -49,20 +84,16 @@ def main(argv):
         print('  NO GATE %-34s no subject in tools/qa/host_all.py runs this checker' % m)
     if not base:
         return 0
-    ceiling = None
+    ceiling, names = None, None
     for line in open(base, encoding='utf-8'):
         if line.startswith('ungated='):
             ceiling = int(line.split('=', 1)[1].split()[0])
-    if ceiling is None:
-        print('  the baseline needs ungated=')
-        return 2
-    if len(missing) > ceiling:
-        print('  RED %d > %d - a checker was added and no subject runs it; the ceiling may only fall'
-              % (len(missing), ceiling))
-        return 1
-    if len(missing) < ceiling:
-        print('  baseline can drop to %d' % len(missing))
-    return 0
+        elif line.startswith('names='):
+            names = line.split('=', 1)[1].split()
+    code, lines = verdict(missing, ceiling, names)
+    for line in lines:
+        print(line)
+    return code
 
 
 def self_test():
@@ -99,6 +130,32 @@ def self_test():
             ok = got == want
             print('%-58s %s' % (label, 'ok' if ok else 'FAIL (got %r want %r)' % (got, want)))
             failed += 0 if ok else 1
+        # THE TWO DIRECTIONS, AND THE SWAP A COUNT CANNOT SEE. These drive the decision directly, so each case is one
+        # sentence about what the baseline means rather than a tree that has to be built to say it.
+        v = [
+            ('a baseline that names exactly the ungated set passes',
+             verdict(['a.py', 'b.py'], 2, ['a.py', 'b.py'])[0], 0),
+            ('a new ungated checker reds even when the count is unchanged',
+             verdict(['a.py', 'b.py', 'c.py'], 3, ['a.py', 'b.py'])[0], 1),
+            ('a new ungated checker reds when the count rises too',
+             verdict(['a.py', 'b.py', 'c.py'], 2, ['a.py', 'b.py'])[0], 1),
+            ('a stale name reds even when the count is unchanged',
+             verdict(['a.py'], 2, ['a.py', 'b.py'])[0], 1),
+            ('a count with no names is refused, because it cannot see a swap',
+             verdict(['a.py'], 1, None)[0], 2),
+            ('a paid debt with the baseline lowered passes',
+             verdict(['a.py'], 1, ['a.py'])[0], 0),
+        ]
+        for label, got, want in v:
+            ok = got == want
+            print('%-58s %s' % (label, 'ok' if ok else 'FAIL (got %r want %r)' % (got, want)))
+            failed += 0 if ok else 1
+        # THE SWAP ITSELF: two checkers gated and two new ungated ones, the same count, and the old rule green on it.
+        swap_old = len(['a.py', 'b.py']) > 2
+        swap_new = verdict(['a.py', 'b.py'], 2, ['c.py', 'd.py'])[0]
+        ok = (swap_old is False) and swap_new == 1
+        print('%-58s %s' % ('the swap that read green under a count reds under names', 'ok' if ok else 'FAIL'))
+        failed += 0 if ok else 1
     finally:
         import shutil
         shutil.rmtree(root, ignore_errors=True)
