@@ -730,19 +730,29 @@ elif [ "$LC_N" -gt 0 ]; then CO_FIX=1; CO_WHY=""; fi
 if [ "$CO_FIX" = 1 ]; then
   if open_md 'f16copy\.md' 'fenced_marker'; then
     dump f16copy-ed >/dev/null 2>&1
+    # THE DUMP HAS TO BE THERE BEFORE IT CAN BE COUNTED. `grep -c` on a file that was never written prints 0 and exits
+    # non-zero, and the `|| echo 0` above turns that into the same number a dump full of no fences produces - so a failed
+    # dump and a fixture without a fence were one reading. The existence test is separate, and it is the one that says
+    # the harness failed rather than the control.
+    ED_READ=0; [ -s "$OUT/f16copy-ed.xml" ] && ED_READ=1
     ED_FENCE=$(grep -c '```' "$OUT/f16copy-ed.xml" 2>/dev/null || echo 0)
     ED_TAG=$(grep -c '```python' "$OUT/f16copy-ed.xml" 2>/dev/null || echo 0)
-    if [ "${ED_FENCE:-0}" -lt 2 ] || [ "${ED_TAG:-0}" -lt 1 ]; then
+    if [ "$ED_READ" = 0 ]; then
+      resn F16-PREVIEW-COPY "a copy on a fenced block in the preview puts the block's own text on the clipboard with no fence and no language tag" "the editor dump f16copy-ed.xml was never written, so the control that the fence is in the buffer could not be read at all and nothing about the copy was measured - the harness, not the product"
+    elif [ "${ED_FENCE:-0}" -lt 2 ] || [ "${ED_TAG:-0}" -lt 1 ]; then
       resn F16-PREVIEW-COPY "a copy on a fenced block in the preview puts the block's own text on the clipboard with no fence and no language tag" "the editor tab that holds the fixture does not show the fence it is supposed to strip (fence lines ${ED_FENCE:-0}, tagged opener ${ED_TAG:-0} in f16copy-ed.xml), so this row's own control failed and nothing about the copy was measured - the fixture, not the product"
     else
       cshift v; sleep 4; shot f16copy-pane; texts f16copy-pane >/dev/null
+      CO_PANE_R=0; [ -s "$OUT/f16copy-pane.xml" ] && CO_PANE_R=1
       CO_XY=$(text_attrs_tap "$OUT/f16copy-pane.xml" 'copy python' || true)
-      if [ -z "$CO_XY" ]; then
+      if [ "$CO_PANE_R" = 0 ]; then
+        resn F16-PREVIEW-COPY "a copy on a fenced block in the preview puts the block's own text on the clipboard with no fence and no language tag" "the preview dump f16copy-pane.xml was never written, so no label could be looked for and the clipboard was never touched - the harness, not the product"
+      elif [ -z "$CO_XY" ]; then
         resn F16-PREVIEW-COPY "a copy on a fenced block in the preview puts the block's own text on the clipboard with no fence and no language tag" "the pane drew no node carrying the label MdCodeCopy.labelContaining gives a python block - 'copy python' - so there was nothing to press and the clipboard was never touched (f16copy-pane.xml)"
       else
         adb shell input tap $CO_XY; sleep 2
         ctrl n; sleep 2; ctrl v; sleep 3; shot f16copy-paste; texts f16copy-paste >/dev/null
-        CO_R=0; [ -n "$(texts f16copy-paste)" ] && CO_R=1
+        CO_R=0; [ -s "$OUT/f16copy-paste.xml" ] && CO_R=1
         CO_FENCES=$(grep -c '```' "$OUT/f16copy-paste.xml" 2>/dev/null || echo 0)
         CO_TAG=$(grep -c '```python' "$OUT/f16copy-paste.xml" 2>/dev/null || echo 0)
         CO_BODY=$(grep -c 'fenced_marker' "$OUT/f16copy-paste.xml" 2>/dev/null || echo 0)
