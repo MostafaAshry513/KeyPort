@@ -6942,7 +6942,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun exportMarkdownHtml() {
         val doc = docs.getOrNull(active) ?: run { say("mdhtml.nodoc", "Export HTML: no document open"); return }
         if (doc.scope != "text.html.markdown") { say("mdhtml.notmd", "Export HTML works on .md files"); return }
-        val out = MdHtml.document(doc.content.toString(), title = doc.name.substringBeforeLast('.'))
+        val out = mdHtmlFor(doc)
         val name = MdExport.htmlName(doc.name)
         pendingHtml = out.html; pendingHtmlName = name; pendingHtmlRelative = out.relativeTargets
         val parent = parentDocumentOf(doc)
@@ -7101,10 +7101,31 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         say("mdtoc.done", "Table of contents " + r.reason + " (" + r.entries + " headings)")
     }
 
+    /**
+     * THE EXPORT CARRIES ITS OWN IMAGES, and says so when it cannot.
+     *
+     * [MdHtml] writes the document and leaves every image pointing at the path the markdown used, so an export that
+     * opens perfectly on this phone arrives on a laptop with broken pictures - and a broken picture with no alt text
+     * looks like nothing was ever there. [MdExportImages] puts the bytes inside the file as data: URIs and replaces an
+     * image it could not read with a visible line naming it.
+     *
+     * [MdExportImageReader] is the half that reaches the bytes: a path in the vault, or a document behind a SAF tree the
+     * user granted. Both export paths go through here, the saved file and the copied HTML, because a clipboard full of
+     * HTML pasted into a mail has exactly the same problem as a file sent to someone else.
+     */
+    private fun mdHtmlFor(doc: Doc): MdHtml.Out {
+        val out = MdHtml.document(doc.content.toString(), title = doc.name.substringBeforeLast('.'))
+        val embedded = MdExportImages.embed(out.html, MdExportImageReader.reader(contentResolver, doc.uri))
+        if (embedded.embedded > 0 || embedded.missing.isNotEmpty()) {
+            android.util.Log.i("KeyPort", "mdhtml.images doc='" + doc.name + "' embedded=" + embedded.embedded + " missing=" + embedded.missing.size)
+        }
+        return out.copy(html = embedded.html, notes = out.notes + embedded.notes)
+    }
+
     private fun copyMarkdownHtml() {
         val doc = docs.getOrNull(active) ?: run { say("mdhtml.nodoc", "Copy HTML: no document open"); return }
         if (doc.scope != "text.html.markdown") { say("mdhtml.notmd", "Copy HTML works on .md files"); return }
-        val out = MdHtml.document(doc.content.toString(), title = doc.name.substringBeforeLast('.'))
+        val out = mdHtmlFor(doc)
         setClipboard(out.html)
         val note = if (out.notes.isEmpty()) "" else " (" + out.notes.joinToString("; ") + ")"
         say("mdhtml.copy", "HTML copied: " + out.html.length + " chars" + note)
