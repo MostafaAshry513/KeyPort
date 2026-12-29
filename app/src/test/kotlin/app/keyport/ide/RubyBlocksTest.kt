@@ -59,6 +59,17 @@ class RubyBlocksTest {
         Case("a heredoc body that looks like a block opener", "def m\n  sql = <<~SQL\n    if x\n    select end from t\n  SQL\n  mine = 1\n<C>\nend\n", listOf("mine"), emptyList()),
         Case("two heredocs in one method", "def m\n  a = <<~A\n    end\n  A\n  b = <<~B\n    end\n  B\n  mine = 1\n<C>\nend\n", listOf("a", "b", "mine"), emptyList()),
         Case("a left shift is not a heredoc", "def m\n  bits = flags << 2\n  mine = 1\n<C>\nend\n", listOf("bits", "mine"), emptyList()),
+        // LITERALS AND LINE-BREAK SHAPES, each measured before it was fixed. `%w[end foo]` closed the method it was
+        // written in, so the method's own header and everything above the literal stopped being offered; `%Q{#{x}}`
+        // lost everything from the `#` on because the comment was stripped before the literal was blanked; `while` with
+        // its `do` on the next line opened the loop twice and its single `end` left the method open for ever. Each case
+        // asserts the method's own name, so a walk that fails to find the method fails here.
+        Case("a %w literal holding end", "def m\n  words = %w[end foo]\n  mine = 1\n<C>\nend\n", listOf("m", "mine", "words"), emptyList()),
+        Case("a %q literal holding a brace", "def m\n  s = %q{ end }\n  mine = 1\n<C>\nend\n", listOf("m", "mine", "s"), emptyList()),
+        Case("a %Q literal with an interpolation", "def m\n  s = %Q{#{x} }\n  mine = 1\n<C>\nend\n", listOf("m", "mine", "s"), emptyList()),
+        Case("a while whose do is on the next line", "def m\n  mine = 1\n  while mine < 3\n  do\n    inner = 2\n  end\n<C>\nend\n", listOf("m", "mine"), emptyList()),
+        Case("a character literal", "def m\n  ch = ?e\n  mine = 1\n<C>\nend\n", listOf("m", "mine", "ch"), emptyList()),
+        Case("a regexp with a quantifier brace", "def m\n  re = /{2}/\n  mine = 1\n<C>\nend\n", listOf("m", "mine", "re"), emptyList()),
         Case("two classes", "class A\n  def one\n    alpha = 1\n  end\nend\nclass B\n  def two\n    beta = 2\n<C>\n  end\nend\n", listOf("beta"), listOf("alpha")),
     )
 
