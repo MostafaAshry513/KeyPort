@@ -184,6 +184,21 @@ def after_open_quote(ln, q):
     return None
 
 
+DECLARE_F = re.compile(r'declare\s+-F\s+([A-Za-z_][A-Za-z0-9_]*)')
+
+
+def optional_helpers(text):
+    """Helpers this file asks bash whether it has before calling: `declare -F name`, with or without a `!`.
+
+    A CALL BEHIND `declare -F` IS NOT "COMMAND NOT FOUND". The libs in this tree supply optional hooks - rows.inc.sh asks
+    `if ! declare -F alive` before deciding what a dead app means, and row_cells.inc.sh asks the same about
+    row_window_close - and a driver that does not define them is a driver that chose not to, not a broken one. The check
+    read those calls as undefined and reported two of them as new hits on 2026-12-29, in files whose own comment says the
+    guard is the point.
+    """
+    return set(DECLARE_F.findall(text))
+
+
 def calls_of(text):
     """Command words this script invokes, with heredoc bodies, comments and quoted strings left out."""
     out = set()
@@ -353,9 +368,11 @@ def scan(scripts):
             # still broken in that driver; the entries this rule produced are classified in the baseline rather than
             # argued away here.
             unreachable = set()
+            optional = optional_helpers(text)
             for d in borrowed_by:
                 have_d = defs_of(d)
-                unreachable |= {c for c in calls_of(text) if c in universe and c not in have_d and is_helper_name(c)}
+                unreachable |= {c for c in calls_of(text) if c in universe and c not in have_d
+                                and is_helper_name(c) and c not in optional}
             # ONE ENTRY PER NAME, NOT ONE PER FILE. A file that calls two helpers it cannot resolve used to produce a
             # single entry naming both, and the baseline matched that entry as a whole - so a false positive in the same
             # list kept a true positive from ever being counted, and fixing the false one turned the entry stale while
@@ -366,7 +383,8 @@ def scan(scripts):
         text = open(f, errors='ignore').read()
         del MISSING_INCLUDES[:]
         have = defs_of(f)
-        missing = sorted({c for c in emitter_calls(text) if c not in have})
+        optional = optional_helpers(text)
+        missing = sorted({c for c in emitter_calls(text) if c not in have and c not in optional})
         if missing:
             # A MISSING INCLUDE OUTRANKS THE MISSING DEFINITION. When a file the script sources is not in the tree this
             # scan was pointed at, the definitions that file carries were never read, so "no definition" is a statement
@@ -430,6 +448,39 @@ def load_baseline(path):
     return out
 
 
+DEFAULT_DECISIONS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'helper_defs_decisions.txt')
+
+
+def load_decisions(path):
+    """{('path', 'kind', 'names'): reason} - calls the tree has DECIDED to leave unguarded, with the reason why.
+
+    A DECISION IS NOT A BASELINE LINE, and the difference is what happens to the finding. A baseline entry says "this is
+    a real hit we have not fixed"; a decision says "this hit is not a defect, and here is why" - the call is deliberate,
+    and guarding it would be the bug. row_cells.inc.sh:75 is the case this mechanism was added for: `alive || rc=$?` is
+    unguarded on purpose, because bash's 127 means "that name does not resolve" and every other non-zero means the app is
+    not there, and guarding it with `declare -F` throws that distinction away - six rows once went FAIL "app not running"
+    over a live editor because it had been thrown away.
+
+    The two files have the same shape so a reader can diff them, and both red on an entry that no longer reproduces: a
+    decision whose call has gone is a decision to review, not a line to keep.
+    """
+    return load_baseline(path)
+
+
+def split_decided(bad, decisions):
+    """(hits that still need a verdict, [(hit, reason)] the tree has decided, decision keys that no longer reproduce)."""
+    keyed = {(os.path.normpath(f), k, ', '.join(d)): (f, k, d) for f, k, d in bad}
+    kept, decided = [], []
+    for f, k, d in bad:
+        key = (os.path.normpath(f), k, ', '.join(d))
+        if key in decisions:
+            decided.append(((f, k, d), decisions[key]))
+        else:
+            kept.append((f, k, d))
+    stale = [k for k in decisions if k not in keyed]
+    return kept, decided, stale
+
+
 def apply_baseline(bad, baseline):
     """(hits not in the baseline, baseline entries that no longer reproduce)."""
     keyed = {(os.path.normpath(f), k, ', '.join(d)): (f, k, d) for f, k, d in bad}
@@ -482,6 +533,15 @@ def self_test():
     f = fixture('assign', {'rows.sh': 'screen() { :; }\n',
                            'panel.sh': 'dump_to() { :; }\ndump_to x || { WHY="the screen could not be read: $X"; return 2; }\n'})
     cases.append(('an assignment inside a brace group is not a command', [], brief(f)))
+
+    # 1c. A CALL BEHIND `declare -F` IS NOT A MISSING DEFINITION. The include below asks bash whether it has `alive` before
+    # using it - the shape rows.inc.sh:88 and row_cells.inc.sh:89 use - and a driver that does not define it is a driver
+    # that chose not to. The same include calling a name it never asks about is still a hit.
+    f = fixture('declare_f', {
+        'lib/a.inc.sh': ('if ! declare -F alive >/dev/null; then :; fi\nalive || rc=$?\n'
+                         'if declare -F crashed >/dev/null; then crashed 1; fi\n'),
+        'rows.sh': '. lib/a.inc.sh\n'})
+    cases.append(('a helper asked about with declare -F is not an undefined call', [], brief(f)))
     # AND THE OTHER DIRECTION: a real call beside an assignment is still a call, or "skip assignments" could be
     # implemented by skipping every segment that contains an `=`, and the case above would still pass.
     f = fixture('assign-call', {'rows.sh': 'other_rows() { :; }\n',
@@ -610,6 +670,15 @@ def self_test():
                                        '    *) return 1 ;;\n  esac\n}\nkeycode_of grave\n'})
     cases.append(('a case label is not a call to a helper of the same name', [], brief(f)))
 
+    # 11c. A DECISION IS NOT A BASELINE LINE: the hit it covers is reported with its reason and is not a failure, and a
+    # decision whose call has gone is due for review rather than kept. The two lists have the same shape so they diff.
+    hits = [('lib/a.inc.sh', 'undefined', ['alive'])]
+    kept, decided, stale = split_decided(hits, {(os.path.normpath('lib/a.inc.sh'), 'undefined', 'alive'): 'the 127 distinction'})
+    cases.append(('a decided hit is reported with its reason and is not a failure',
+                  (0, 1, 'the 127 distinction', []), (len(kept), len(decided), decided[0][1], stale)))
+    kept, decided, stale = split_decided([], {(os.path.normpath('lib/a.inc.sh'), 'undefined', 'alive'): 'x'})
+    cases.append(('a decision whose call has gone is due for review', (1, 0), (len(stale), len(decided))))
+
     # 12. the baseline: a hit it covers is not new, and an entry it carries that no longer reproduces is red. The
     #     point of the pair is that the file can only shrink - a fixed entry has to be deleted, not left behind.
     f = fixture('baseline', {'a.sh': 'tapt() { :; }\n', 'b.sh': "tapt anr1 'Wait' || break\n"})
@@ -684,6 +753,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--scripts', default='tools/qa')
     ap.add_argument('--self-test', action='store_true')
+    ap.add_argument('--decisions', default=DEFAULT_DECISIONS,
+                    help='calls the tree has decided to leave unguarded, each with its reason')
     ap.add_argument('--baseline', default=DEFAULT_BASELINE,
                     help='file of hits that predate the rule: anything not in it is a defect, and an entry that no '
                          'longer reproduces is one too, so the file only ever shrinks')
@@ -698,14 +769,22 @@ def main():
               'nothing to read has not read anything' % a.scripts, file=sys.stderr)
         return 2
     baseline = load_baseline(a.baseline)
+    decisions = load_decisions(a.decisions)
+    bad, decided, stale_decisions = split_decided(bad, decisions)
     new, stale = apply_baseline(bad, baseline) if baseline else (bad, [])
     for f, kind, detail in new:
         print(describe(f, kind, detail))
     for path, kind, names in stale:
         print('%s|%s|%s is in the baseline and no longer reproduces; delete the line' % (path, kind, names))
-    print('scanned %d scripts under %s; %d hit(s), %d in the baseline, %d new, %d stale'
-          % (population, a.scripts, len(bad), len(bad) - len(new), len(new), len(stale)))
-    return 1 if (new or stale) else 0
+    for (path, kind, names), reason in decided:
+        print('DECIDED %s|%s|%s - %s' % (path, kind, ', '.join(names), reason or 'no reason recorded'))
+    for path, kind, names in stale_decisions:
+        print('%s|%s|%s is in the decisions file and no longer reproduces; the call it names has gone, so the decision '
+              'is due for review' % (path, kind, names))
+    print('scanned %d scripts under %s; %d hit(s), %d in the baseline, %d decided, %d new, %d stale, %d decision(s) to review'
+          % (population, a.scripts, len(bad) + len(decided), len(bad) - len(new), len(decided), len(new), len(stale),
+             len(stale_decisions)))
+    return 1 if (new or stale or stale_decisions) else 0
 
 
 if __name__ == '__main__':
