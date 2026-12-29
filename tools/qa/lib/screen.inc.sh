@@ -42,11 +42,15 @@ texts() { screen "$1" "${2:-text}"; }
 status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 
 # ready.inc.sh's cold start TYPES A CHARACTER AND SENDS Ctrl+A, and its header names both as helpers it needs from the
-# calling script. They live here, beside the rest of that contract, so a driver sources one file instead of carrying a
-# private copy: 17 drivers had no txt() at all and 4 had no ctrl(), which lib_closure_check could not see until it read
-# the source lines and the command words this tree actually writes. A driver that has its own txt()/ctrl() - most do,
-# some with an error capture - defines it after this file is sourced and keeps it.
-txt() { local t="${1// /%s}"; t="${t//\'/}"; ${ADB:-adb} shell "input text '$t'"; sleep 0.8; }
+# calling script. ctrl() lives here, beside the rest of that contract, so a driver sources one file instead of carrying a
+# private copy: 4 drivers had no ctrl(), which lib_closure_check could not see until it read the source lines and the
+# command words this tree actually writes. A driver that has its own ctrl() defines it after this file is sourced.
+#
+# txt() USED TO BE DEFINED HERE TOO, and that was a second definition of a name lib/type_text.inc.sh owns. Bash takes the
+# last sourced one, so in the 17 drivers that source this file after type_text.inc.sh the copy below won and TXT_WAIT was
+# ignored - nine of them set 0.7 and got 0.8. dupdef_check caught it as `txt is defined 2 times`. This file now sources
+# the owner instead, so a driver that sources only screen.inc.sh still has a txt() and a driver that sets TXT_WAIT keeps it.
+. "$(dirname "${BASH_SOURCE[0]}")/type_text.inc.sh"
 
 # ctrl NAME: the chord's final key is a name (a, tab, enter, ...), never a raw code, because that is what ready.inc.sh
 # passes and what the map in keycodes.inc.sh speaks. CTRL is the modifier code the drivers already set (113).
