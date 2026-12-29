@@ -116,7 +116,11 @@ splitkey() { adb shell input keycombination $CTRL 73; sleep 2; }
 
 install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
-D=/sdcard/DCIM/kpproj; adb shell mkdir -p $D
+# THE FIXTURE WRITES WHERE THE PICKER ACTUALLY LANDS. The picker returns tree/primary%3ADocuments%2Fkpproj on every attempt (measured on
+# b0632afb, leg 08b0be08: "opened primary:Documents/kpproj, pushed primary:DCIM/kpproj"), so the fixture goes to Documents/kpproj and the
+# row's assertion (opened == pushed) can hold. The DCIM move was right about the OS refusing some roots as trees, but wrong about where this
+# picker starts: the assertion now says which folder it opened, so the fixture follows the measurement instead of a guess.
+D=/sdcard/Documents/kpproj; adb shell mkdir -p $D
 printf 'def one():\n    return 1\n\ndef two():\n    return 2\n\nclass A:\n    def m(self):\n        return 3\n' > /tmp/lt.py
 for i in $(seq 1 30); do echo "# line $i" >> /tmp/lt.py; done
 adb push /tmp/lt.py $D/lt.py >/dev/null
