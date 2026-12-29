@@ -22,22 +22,8 @@ object CommentNav {
         if (text.isEmpty()) return null
         val lines = text.split("\n")
         if (lines.isEmpty()) return null
-        val line = CommentSyntax.linePrefix(scope)
-        val block = CommentSyntax.block(scope)
-        if (line == null && block == null) return null
-        fun isComment(s: String): Boolean {
-            val t = s.trimStart()
-            if (t.isEmpty()) return false
-            if (line != null && t.startsWith(line.trim())) return true
-            if (block != null) {
-                val open = block.first.trim()
-                val close = block.second.trim()
-                if (open.isNotEmpty() && t.startsWith(open)) return true
-                if (t.startsWith("*") && !t.startsWith("*/")) return true
-                if (close.isNotEmpty() && t.startsWith(close)) return true
-            }
-            return false
-        }
+        fun isComment(s: String) = CommentLines.isComment(s, scope)
+        if (CommentSyntax.linePrefix(scope) == null && CommentSyntax.block(scope) == null) return null
         if (forward) {
             var i = from + 1
             while (i < lines.size) { if (isComment(lines[i])) return i; i++ }

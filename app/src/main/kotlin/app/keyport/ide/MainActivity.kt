@@ -1033,6 +1033,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Show the Character Codes of the Selection", "") { showCharCodes() },
         Cmd("Edit: Select Line", id = "edit.selectLine", "Ctrl+L") { editOp { EditOps.selectLine(it) } },
         Cmd("Edit: Select the Paragraph at the Caret", "") { selectParagraph() },
+        Cmd("Edit: Select the Comment Block", id = "edit.selectCommentBlock", "") { selectCommentBlock() },
         Cmd("Edit: Select Whole Lines", "") { selectWholeLines() },
         Cmd("Edit: Select Whole Words", "") { selectWholeWords() },
         Cmd("Edit: Select Lines...", "") { selectLinesPrompt() },
@@ -1204,7 +1205,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.addCursorBelow" to { (editor as? KpEditor)?.addCaretLine(true) },
         "edit.addCursorAbove" to { (editor as? KpEditor)?.addCaretLine(false) },
         "edit.clearCursors" to { (editor as? KpEditor)?.clearExtras() }, "edit.caretPerLine" to { addCaretPerLine() },
-        "edit.selectLine" to { editOp { EditOps.selectLine(it) } }, "edit.selectParagraph" to { selectParagraph() }, "edit.selectWholeLines" to { selectWholeLines() }, "edit.selectWords" to { selectWholeWords() }, "edit.selectLines" to { selectLinesPrompt() }, "edit.collapseToStart" to { collapseSelection(true) }, "edit.collapseToEnd" to { collapseSelection(false) }, "edit.ruleUnder" to { insertRuleUnder() }, "edit.insertNameComment" to { insertNameComment() }, "edit.extendLine" to { extendSelectionLine() }, "edit.shrinkLine" to { shrinkSelectionLine() }, "edit.duplicateParagraph" to { duplicateParagraph() }, "edit.deleteParagraph" to { deleteParagraph() }, "edit.moveParagraphUp" to { moveParagraph(true) }, "edit.moveParagraphDown" to { moveParagraph(false) }, "go.nextParagraph" to { stepParagraph(true) }, "go.prevParagraph" to { stepParagraph(false) }, "edit.selectToLineEnd" to { editOp { EditOps.selectToLineEnd(it) } }, "edit.selectToLineStart" to { editOp { EditOps.selectToLineStart(it) } }, "edit.selectToFileEnd" to { editOp { EditOps.selectToFileEnd(it) } }, "edit.selectToFileStart" to { editOp { EditOps.selectToFileStart(it) } }, "go.lineStart" to { editOp { EditOps.moveToLineStart(it) } }, "go.lineEnd" to { editOp { EditOps.moveToLineEnd(it) } }, "edit.complete" to { requestCompletions() },
+        "edit.selectLine" to { editOp { EditOps.selectLine(it) } }, "edit.selectCommentBlock" to { selectCommentBlock() }, "edit.selectParagraph" to { selectParagraph() }, "edit.selectWholeLines" to { selectWholeLines() }, "edit.selectWords" to { selectWholeWords() }, "edit.selectLines" to { selectLinesPrompt() }, "edit.collapseToStart" to { collapseSelection(true) }, "edit.collapseToEnd" to { collapseSelection(false) }, "edit.ruleUnder" to { insertRuleUnder() }, "edit.insertNameComment" to { insertNameComment() }, "edit.extendLine" to { extendSelectionLine() }, "edit.shrinkLine" to { shrinkSelectionLine() }, "edit.duplicateParagraph" to { duplicateParagraph() }, "edit.deleteParagraph" to { deleteParagraph() }, "edit.moveParagraphUp" to { moveParagraph(true) }, "edit.moveParagraphDown" to { moveParagraph(false) }, "go.nextParagraph" to { stepParagraph(true) }, "go.prevParagraph" to { stepParagraph(false) }, "edit.selectToLineEnd" to { editOp { EditOps.selectToLineEnd(it) } }, "edit.selectToLineStart" to { editOp { EditOps.selectToLineStart(it) } }, "edit.selectToFileEnd" to { editOp { EditOps.selectToFileEnd(it) } }, "edit.selectToFileStart" to { editOp { EditOps.selectToFileStart(it) } }, "go.lineStart" to { editOp { EditOps.moveToLineStart(it) } }, "go.lineEnd" to { editOp { EditOps.moveToLineEnd(it) } }, "edit.complete" to { requestCompletions() },
         "edit.toggleComment" to { toggleCommentHere() },
         "edit.insertSnippet" to { insertSnippetPalette() }, "edit.nextSnippetField" to { snippetFieldStep(false) }, "edit.prevSnippetField" to { snippetFieldStep(true) },
         "edit.toggleBlockComment" to { toggleBlockCommentHere() },
@@ -7593,6 +7594,29 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * [CommentSyntax] (the same table the comment commands use) and, for a language with no line prefix, its block
      * delimiters; the search starts at the NEXT line so a caret already on a comment moves on, and it does not wrap.
      */
+    /**
+     * Edit: Select the Comment Block - a docstring, a header or a paragraph of explanation is several lines, and copying
+     * it means dragging two selection handles to exactly the first and last one, in a file that scrolls under the finger.
+     * [CommentBlock.range] answers the contiguous run of comment lines around the caret, a blank line ending the run
+     * because a blank line between two paragraphs is the paragraph break; a caret outside any comment, or a language with
+     * no comment, is refused out loud rather than answered with the line the caret happens to be on.
+     */
+    private fun selectCommentBlock() {
+        val doc = docs.getOrNull(active) ?: run { say("edit.selectCommentBlock", "No file is open"); return }
+        val ed = editor ?: run { say("edit.selectCommentBlock", "No editor to select in"); return }
+        val c = ed.cursor
+        val range = CommentBlock.range(ed.text.toString(), c.leftLine, doc.scope)
+        if (range == null) { say("edit.selectCommentBlock", "The caret is not in a comment"); return }
+        val t = ed.text
+        val start = t.getCharIndex(range.first, 0)
+        val end = t.getCharIndex(range.second, t.getLineString(range.second).length)
+        val p = t.indexer.getCharPosition(start)
+        val q = t.indexer.getCharPosition(end)
+        ed.setSelectionRegion(p.line, p.column, q.line, q.column)
+        ed.ensureSelectionVisible()
+        say("edit.selectCommentBlock", "Selected " + (range.second - range.first + 1) + " comment line(s)")
+    }
+
     private fun stepComment(forward: Boolean) {
         val id = if (forward) "go.nextComment" else "go.prevComment"
         val doc = docs.getOrNull(active) ?: run { say(id, "No file is open"); return }
