@@ -62,6 +62,17 @@ if [ "$#" -ge 2 ]; then
     exit 1
   fi
 fi
+# A LANDING BRANCH IS NAMED gate/*, BECAUSE THAT IS WHAT build.yml TRIGGERS ON. On 2026-12-29 two pushes went to
+# branches called 'c20' and 'dedupe' and NEITHER STARTED A RUN: a branch with no run looks exactly like a branch whose
+# run has not finished, and both look like a branch that is fine. The same commit re-pushed as gate/c20 started a run
+# in seconds. refs/heads/main is not a landing branch and is exempt; everything else has to say gate/.
+if [ "$#" -ge 2 ] && [ "$2" != "main" ]; then
+  case "$2" in
+    gate/*) ;;
+    *) echo "push: REFUSED - a landing branch must be named gate/<something>, and '$2' triggers no workflow: the push would land nothing and look exactly like a push whose run had not finished. Rename the branch (a branch never pushed keeps its name) and push again." >&2
+       exit 1 ;;
+  esac
+fi
 # THE OFFLINE SET FIRST, BECAUSE THREE GATES ON 2026-12-14 WERE DISPATCHED ON TREES THAT FAILED A CHECK RUNNING LOCALLY IN
 # UNDER A SECOND. THE SET IS DERIVED, NOT LISTED. This used to call preflight.sh, a hand-written list of ten checks; it
 # missed table_selftest.sh, and it carried a label called "row-precondition" that ran the ledger generator's self-test
