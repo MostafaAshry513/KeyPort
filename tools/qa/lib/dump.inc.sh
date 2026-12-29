@@ -64,6 +64,10 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 #   DUMP_STATS         per-dump log (default $OUT/dump-stats.txt), one line per dump with its outcome and attempt count
 #   hidekb             if the sourcing script defines it, it runs before each attempt, as the two scripts that had it did
 
+# A DEVICE THAT CANNOT BE READ IS ONE FACT FOR THE WHOLE LEG. The helper names it on every failure and nothing above a
+# single script reads it, so the marker is written here, where the exhaustion happens, and read by the install stop.
+. "$(dirname "${BASH_SOURCE[0]}")/device_mark.inc.sh"
+
 DUMP_ATTEMPTS=${DUMP_ATTEMPTS:-5}
 DUMP_SETTLE=${DUMP_SETTLE:-1}
 DUMP_DEVICE_PATH=${DUMP_DEVICE_PATH:-/sdcard/u.xml}
@@ -224,12 +228,16 @@ dump_to() { # NAME [DEVICE_PATH] : the screen into $OUT/NAME.xml, with nothing o
     _dump_log "$name" ok "$attempt"
     _dump_mark "$name" ok ""
     rm -f "${OUT:-}/dumpfail-$name.txt" 2>/dev/null || true
+    device_mark_clear   # the device answered, so the leg's marker is no longer true
     return 0
   done
   : > "$f"
   DUMP_FAILURES=$((DUMP_FAILURES + 1))
   _dump_log "$name" FAIL "$attempt"
   _dump_mark "$name" FAIL "$DUMP_REASON"
+  # EXHAUSTED, NOT MERELY BAD ONCE. One empty dump on a 12 MB screen is a fact about that screen; every attempt in the
+  # window failing is a fact about the device, and it is the leg's fact, so it outlives this process.
+  device_mark_write "$name"
   return 1
 }
 

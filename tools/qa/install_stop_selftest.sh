@@ -66,5 +66,32 @@ check 'a two-word ADB still reaches the device'               "[ '$rc' = 2 ] && 
 rc=$(run fail "$tmp/bin/adb" unset)
 check 'no output directory is said out loud, not written to /'  "[ '$rc' = 2 ] && grep -q 'install_or_stop:' '$tmp/stderr' && [ ! -e /results.md ]"
 
+# ---- THE DEVICE THAT INSTALLS AND CANNOT DUMP: THE STOP THAT SAVES THE OTHER NINETEEN INSTALLS ----
+# On the MB2 leg (2026-12-29) uiautomator returned a null root node and exit 0 for the whole leg. The dump helper named it
+# 32 times and no script could see the previous script's verdict, so 20 scripts each installed the APK and then abstained
+# for the same cause. The marker is what carries that fact across scripts; these two cases are the pair that makes it
+# evidence - one leg's marker stops the install, another leg's marker does not.
+leg_here="${GITHUB_RUN_ID:-local}:${GITHUB_JOB:-local}"
+mkmark() { # leg -> the marker an exhausted dump leaves
+  printf 'leg=%s\ndevice=%s\ndump=probe1\nattempts=5\nsettle=1\nat=%s\nreason=%s\n' \
+    "$1" "$tmp/bin/adb" "$(date +%s)" \
+    'the dump wrote nothing to /sdcard/u.xml and still exited 0: ERROR: null root node returned by UiTestAutomationBridge.' \
+    > "$tmp/out/device-cannot-dump.txt"
+}
+mkmark "$leg_here"
+rc=$(run ok "$tmp/bin/adb")
+check 'a device that could not be read earlier in the leg stops the install' \
+  "[ '$rc' = 2 ] && ! grep -q ' install ' '$tmp/argv' 2>/dev/null"
+check 'and the cell quotes the dump helper own sentence' \
+  "grep -q 'null root node returned by UiTestAutomationBridge' '$tmp/out/results.md'"
+check 'and it says a re-install cannot change it' \
+  "grep -q 'a re-install cannot change a device that answers adb and cannot dump' '$tmp/out/results.md'"
+mkmark "some-other-run:some-other-job"
+rc=$(run ok "$tmp/bin/adb")
+check 'a marker from another leg does not stop this one' \
+  "[ '$rc' = 0 ] && grep -q 'install -r -t /tmp/fake.apk' '$tmp/argv' && grep -q CONTINUED '$tmp/stdout'"
+check 'and the foreign marker is deleted, so it cannot stop a later leg' \
+  "[ ! -e '$tmp/out/device-cannot-dump.txt' ]"
+
 echo "install stop selftest: $pass passed, $fail failed"
 [ "$fail" = 0 ]

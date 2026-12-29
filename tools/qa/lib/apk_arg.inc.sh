@@ -54,11 +54,12 @@ apk_arg() {
 # THE ADB EXPANSION IS DELIBERATELY UNQUOTED. lib/device_select.inc.sh exports ADB as `adb -s <serial>`, so "$ADB" is
 # one word and the leg measures the host. That is the defect adb_shape_check counts, and it is why this line does not
 # call "$ADB" either.
-install_or_stop() { # [apk] [row id] [feature]
-  local apk=${1:-${APK:-}} id=${2:-install} feat=${3:-APK install} adb=${ADB:-adb} said rc why
-  said=$($adb install -r -t "$apk" 2>&1); rc=$?
-  [ "$rc" = 0 ] && return 0
-  why="the APK never reached the device, so no row below had a subject: adb install -r -t $apk returned $rc and said: $(printf '%s' "$said" | tr '\n' ' ' | cut -c1-400)"
+# THE DEVICE'S OWN STATE, READ BEFORE THE INSTALL. A marker from an earlier script in this leg means the device answers
+# adb and cannot dump; an install cannot change that, and 20 of them over 33 minutes is what the MB2 leg spent on it.
+. "$(dirname "${BASH_SOURCE[0]}")/device_mark.inc.sh"
+
+_install_stop() { # id feature why : the one stop both preconditions use
+  local id=$1 feat=$2 why=$3
   if [ -n "${OUT:-}" ] && [ -d "${OUT:-}" ]; then
     . "$(dirname "${BASH_SOURCE[0]}")/row_precondition.inc.sh"
     precondition_row "$id" "$feat" "$why"
@@ -68,4 +69,26 @@ install_or_stop() { # [apk] [row id] [feature]
   fi
   [ -n "${LCPID:-}" ] && kill "$LCPID" 2>/dev/null
   exit 2
+}
+
+install_or_stop() { # [apk] [row id] [feature]
+  local apk=${1:-${APK:-}} id=${2:-install} feat=${3:-APK install} adb=${ADB:-adb} said rc why
+  # THE MARKER IS A MEMORY, AND A MEMORY IS NOT A MEASUREMENT. A device that failed 40 s ago may be fine now, and stopping
+  # a whole leg on that would cost more than the install it saves - so the marker is re-checked with the read it is about,
+  # one dump and no install. A device that answers it clears the marker and the leg carries on.
+  if device_mark_read; then
+    if declare -F dump_to >/dev/null 2>&1; then
+      if dump_to _device-probe >/dev/null 2>&1; then
+        device_mark_clear
+      else
+        _install_stop "$id" "$feat" "this device could not be read earlier in this leg and cannot be read now, so no install and no row below has a subject: $DEVICE_MARK_REASON (dump ${DEVICE_MARK_NAME:-?}, attempts=${DEVICE_MARK_ATTEMPTS:-?} settle=${DEVICE_MARK_SETTLE:-?}s, ${DEVICE_MARK_AGE}s ago, and the re-check just failed in the same way). A re-install cannot change a device that answers adb and cannot dump, so this is the leg's answer rather than another attempt"
+      fi
+    else
+      _install_stop "$id" "$feat" "an earlier script in this leg found the device could not be read: $DEVICE_MARK_REASON (dump ${DEVICE_MARK_NAME:-?}, attempts=${DEVICE_MARK_ATTEMPTS:-?} settle=${DEVICE_MARK_SETTLE:-?}s, ${DEVICE_MARK_AGE}s ago). This script has no dump helper of its own to re-check it with, so the marker is the whole reading; a re-install cannot change a device that answers adb and cannot dump"
+    fi
+  fi
+  said=$($adb install -r -t "$apk" 2>&1); rc=$?
+  [ "$rc" = 0 ] && return 0
+  why="the APK never reached the device, so no row below had a subject: adb install -r -t $apk returned $rc and said: $(printf '%s' "$said" | tr '\n' ' ' | cut -c1-400)"
+  _install_stop "$id" "$feat" "$why"
 }
