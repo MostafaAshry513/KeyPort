@@ -200,7 +200,32 @@ dump_to() { # NAME [DEVICE_PATH] : the screen into $OUT/NAME.xml, with nothing o
     if ! $A shell test -s "$dev" >/dev/null 2>&1; then
       DUMP_REASON="the dump wrote nothing to $dev and still exited 0: $(printf '%s' "$msg" | tr -d '\r' | head -1)"
       DUMP_LASTFAIL=$DUMP_REASON; _dump_why_keep "$name"
-      sleep "$DUMP_SETTLE"; continue
+      # A NULL ROOT IS A RACE, NOT A VERDICT - POLLED, NOT COUNTED. 61 registered-but-never-fetched dumps in one walk all sat
+      # within 12 s of an app kill, start or close transition. Poll every 500 ms until a root comes back or 15 s elapse, and
+      # return the moment it does; the wait travels in DUMP_WAITED, and DUMP_REASON is cleared because nothing is wrong.
+      case "$msg" in
+        *"null root node returned by UiTestAutomationBridge"*)
+          _nr_t0=$SECONDS
+          _nr_deadline=$(( _nr_t0 + ${DUMP_NULLROOT_POLL_T:-15} ))
+          _nr_got=0; _nr_win=""
+          while [ "$SECONDS" -lt "$_nr_deadline" ]; do
+            sleep "$(awk -v ms="${DUMP_NULLROOT_POLL_MS:-500}" 'BEGIN{printf "%.3f", ms/1000}')"
+            $A shell rm -f "$dev" >/dev/null 2>&1
+            $A shell uiautomator dump "$dev" >/dev/null 2>&1
+            if $A shell test -s "$dev" >/dev/null 2>&1; then _nr_got=1; break; fi
+            _nr_win=$($A shell dumpsys window 2>/dev/null | grep -m1 -E 'mCurrentFocus|mFocusedApp' | tr -d '\r')
+          done
+          _nr_waited=$(( SECONDS - _nr_t0 ))
+          DUMP_WAITED=$_nr_waited
+          if [ "$_nr_got" = 1 ]; then
+            DUMP_REASON=""
+            t0=$($A shell date +%s 2>/dev/null | tr -d '\r')
+          else
+            DUMP_REASON="$DUMP_REASON [polled ${_nr_waited}s for a root every ${DUMP_NULLROOT_POLL_MS:-500}ms; none came back]"
+            sleep "$DUMP_SETTLE"; continue
+          fi ;;
+        *) sleep "$DUMP_SETTLE"; continue ;;
+      esac
     fi
     t1=$($A shell stat -c %Y "$dev" 2>/dev/null | tr -d '\r')
     # No proof is a failure, not a skipped check. A device that cannot answer date or stat leaves nothing to compare the
