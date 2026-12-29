@@ -502,6 +502,11 @@ res F16-PREVIEW-SCROLL "the pane reopens where the reader left it: 'section 1' i
 # row measures pane -> caret in BOTH directions of travel - the pane driven to the end and then home - because one
 # direction working and the other not is exactly the failure that reads as "it works".
 SYNC_DOWN=0; SYNC_UP=0; SYNC_POLLS=0; SYNC_POLLS_DOWN=0; SYNC_POLLS_UP=0
+# A DUMP THAT WAS NEVER WRITTEN IS NOT A PANE THAT DREW NOTHING. The count below tolerates a missing file (`2>/dev/null`),
+# so an absent dump gives 0 - and 0 already means "the pane is not at the top", which turned a dead instrument into a
+# sentence about the product. The existence test comes first and the NO-SIGNAL names which of the two it is.
+SYNC_TOP_DUMP_MISSING=0
+[ -s "$OUT/f16-scroll-top.xml" ] || SYNC_TOP_DUMP_MISSING=1
 SYNC_TOP1=$(grep -o 'text="[^"]*section 1' "$OUT/f16-scroll-top.xml" 2>/dev/null | wc -l | tr -d ' ')
 key end
 if sync_wait f16-sync-down 'section 1' 'section 2[0-4]'; then SYNC_DOWN=1; fi
@@ -514,9 +519,11 @@ if sync_wait f16-sync-up 'section 2[0-4]' 'section 1'; then SYNC_UP=1; fi
 SYNC_POLLS_UP=$SYNC_POLLS
 key esc; sleep 2; texts f16-sync-up-ed >/dev/null 2>&1
 SYNC_LINE_UP=$(status f16-sync-up-ed | sed -n 's/.*Ln \([0-9]*\),.*/\1/p')
-if [ "${SYNC_TOP1:-0}" -eq 0 ] || [ -z "${SYNC_LINE_DOWN:-}" ] || [ -z "${SYNC_LINE_UP:-}" ]; then
+SYNC_WHY="the pane drew no 'section 1' to start from (SYNC_TOP1=${SYNC_TOP1:-0})"
+[ "$SYNC_TOP_DUMP_MISSING" -eq 1 ] && SYNC_WHY="the dump f16-scroll-top.xml was not written or is empty, so SYNC_TOP1=${SYNC_TOP1:-0} is a count of a screen nothing read"
+if [ "$SYNC_TOP_DUMP_MISSING" -eq 1 ] || [ "${SYNC_TOP1:-0}" -eq 0 ] || [ -z "${SYNC_LINE_DOWN:-}" ] || [ -z "${SYNC_LINE_UP:-}" ]; then
   resn F16-PREVIEW-SYNC "the pane and the caret move each other" \
-    "the pane drew no 'section 1' to start from (SYNC_TOP1=${SYNC_TOP1:-0}) or the editor's status line was not readable after closing it (down='${SYNC_LINE_DOWN:-}', up='${SYNC_LINE_UP:-}'), so a caret that did not move is not a reading about the sync - F16-PREVIEW-SCROLL covers the pane opening at all"
+    "$SYNC_WHY or the editor's status line was not readable after closing it (down='${SYNC_LINE_DOWN:-}', up='${SYNC_LINE_UP:-}'), so a caret that did not move is not a reading about the sync - F16-PREVIEW-SCROLL covers the pane opening at all"
 else
   res F16-PREVIEW-SYNC "the pane drives the caret in both directions of travel: 'section 1' was on screen at the top ($SYNC_TOP1), End moved the pane to a late section ($SYNC_DOWN, ${SYNC_POLLS_DOWN} polls) and the caret followed to line $SYNC_LINE_DOWN (expect >=40), then Home brought 'section 1' back ($SYNC_UP, ${SYNC_POLLS_UP} polls) and the caret followed to line $SYNC_LINE_UP (expect 1). PANE -> CARET ONLY: with the pane open every hardware key is eaten by the preview block, so the caret -> pane direction is not reachable from the keyboard in this state and this row does not claim it" \
     $([ "$SYNC_DOWN" -eq 1 ] && [ "$SYNC_UP" -eq 1 ] && [ "${SYNC_LINE_DOWN:-0}" -ge 40 ] && [ "${SYNC_LINE_UP:-0}" -eq 1 ] && echo 1 || echo 0) \
