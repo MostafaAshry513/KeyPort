@@ -948,9 +948,9 @@ T0=$(grep -c 'text="untitled' "$OUT/mb2b.xml")
 MB2NEW=0; [ "$MB2TAP" = 1 ] && { tapt mb2c '^New File$' && MB2NEW=1; }; sleep 1.5
 texts mb2d >/dev/null; T1=$(grep -c 'text="untitled' "$OUT/mb2d.xml")
 if [ "$MB2TAP" != 1 ]; then
-  resn MB2 "File menu opens with shortcut labels and New File adds a tab" "not measured: no node matching ^File\$ was on the bar to tap (mb2a.xml), so no menu was opened - a lost tap and a File group that is not there look the same from here, and this row will not call either one a menu defect"
+  resn MB2 "not measured: no node matching ^File\$ was on the bar to tap" 0 "mb2a.xml; no menu was opened, so a lost tap and a File group that is not there look the same from here, and this row will not call either one a menu defect"
 elif [ "$MB2NEW" != 1 ]; then
-  resn MB2 "File menu opens with shortcut labels and New File adds a tab" "half measured: the File menu opened (Save node $SV, Ctrl+S label $SC in mb2b.xml) but no node matching ^New File\$ was in it to tap (mb2c.xml), so no tab was asked for and the tab count $T0 -> $T1 says nothing about New File"
+  resn MB2 "not measured: the File menu opened but had no New File entry to tap" 0 "mb2b.xml mb2c.xml; the menu opened (Save node $SV, Ctrl+S label $SC) but nothing matching ^New File\$ was in it, so no tab was asked for and the tab count $T0 -> $T1 says nothing about New File"
 else
 res MB2 "File menu opens with shortcut labels (Save node $SV, Ctrl+S label $SC) and New File adds a tab (untitled tabs $T0 -> $T1)" $([ "$SV" -ge 1 ] && [ "$SC" -ge 1 ] && [ "$T1" -gt "$T0" ] && echo 1 || echo 0) "mb2b.xml mb2d.xml MB2-file-menu.png"
 fi
