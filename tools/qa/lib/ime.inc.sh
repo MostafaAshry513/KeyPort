@@ -28,5 +28,50 @@ ime_ensure_up() { # [raise-command ...] : 0 when the IME is up, 1 with the reaso
 # up" mean three different things - the harness could not set the condition, there was nothing for the IME to attach to, or
 # the app had a focused view and did not take the keyboard. The first two are NO-SIGNAL; the third is a FAIL about the
 # product, because at that point the harness has done everything available to it.
+# WHERE THE RAISE TAP LANDED, READ OFF THE SCREEN IT LANDED ON. The raise is a tap at a fraction of the screen, and every
+# row behind it in the four scripts that use this file is key-only: arrows, chords, typed text. So if the tap lands outside
+# the editor - on the tab strip, the toolbar, the IME itself - the caret never goes into the text and every one of those rows
+# types into nothing. Walk 19811d65 showed exactly that in bracket_rows: eleven of twelve rows failed with "chord-never-
+# arrived before=0 after=0" and pre-checks that found the fixture file still empty, while the one row that taps the editor
+# itself passed.
+#
+# NOBODY HAD THE NUMBER. That walk's four dumps were the FILE PICKER, so "was the editor under the tap" could not be
+# answered from any artifact the run kept. These two readers put the fact in the cell instead: the editor's top edge, the
+# node that holds focus, and the focused window - so the next landscape question is answered by the run, not by a re-run.
+#
+# THE CALLER TAKES THE DUMP, because this file defines no dump and shadows none (the same rule as imeup above).
+ime_geo_from_dump() { # <dump-file> : sets IME_GEO_EDGE (editor top edge or "none"), IME_GEO_FOCUS (focused node class/text)
+  local f=${1:-}
+  IME_GEO_EDGE="none"; IME_GEO_FOCUS="none"
+  [ -s "$f" ] || return 1
+  IME_GEO_EDGE=$(python3 - "$f" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read()
+for m in re.finditer(r'<node[^>]*>', x):
+    n=m.group(0)
+    c=re.search(r'class="([^"]*)"', n)
+    if not c or 'CodeEditor' not in c.group(1): continue
+    b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if b: print(int(b.group(2))); raise SystemExit
+print('none')
+PYX
+)
+  IME_GEO_FOCUS=$(python3 - "$f" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read()
+for m in re.finditer(r'<node[^>]*>', x):
+    n=m.group(0)
+    if re.search(r'focused="true"', n):
+        c=re.search(r'class="([^"]*)"', n); t=re.search(r' text="([^"]{0,30})"', n)
+        print('%s%s' % (c.group(1) if c else 'unknown', (' text=' + t.group(1)) if t else '')); raise SystemExit
+print('none')
+PYX
+)
+  return 0
+}
+ime_focus_window() { # the window that holds focus, as dumpsys names it; empty when the device did not answer
+  adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r' | sed 's/^ *//' | cut -c1-120
+}
+
 ime_setting_ok() { [ "$(adb shell settings get secure show_ime_with_hard_keyboard 2>/dev/null | tr -d '\r')" = 1 ]; }
 ime_focus_present() { grep -q 'focused="true"' "${1:-}" 2>/dev/null; }

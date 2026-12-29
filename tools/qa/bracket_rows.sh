@@ -228,6 +228,18 @@ W=2400; H=1080
 # there in the first place.
 ime_raise() { adb shell input tap $((W/2)) $((H/4)); sleep 2; }
 IME_WHY=$(ime_ensure_up ime_raise) || true
+# WHERE THE TAP LANDED, READ OFF THE DEVICE AT THE MOMENT IT LANDED. Every row below is key-only - at() sends Ctrl+Home and
+# arrows, the four jump cases press the chord, the insertion rows type - so if the raise tap at (W/2, H/4) = (1200, 270) is
+# outside the editor, the caret never enters the text and all of them type into nothing. Walk 19811d65 showed exactly that:
+# eleven of twelve failed with "chord-never-arrived before=0 after=0" and pre-checks that found the file still empty, while
+# F18-BRACKET - the one row that taps the editor itself - passed.
+#
+# The readers live in lib/ime.inc.sh, beside the raise, so every script that raises the keyboard can ask the same question;
+# the dump is the caller's because that file defines no dump and shadows none.
+dump brgeo >/dev/null 2>&1; GEO_DUMP_WHY=""; [ -s "$OUT/brgeo.xml" ] || GEO_DUMP_WHY=$(dump_reason)
+ime_geo_from_dump "$OUT/brgeo.xml" || true
+GEO_FOCUS_WIN=$(ime_focus_window)
+GEOCELL="landscape geometry after the raise: editor top edge ${IME_GEO_EDGE:-none} against the raise tap at y=270 (the tap is inside the text only if the edge is above 270), focused node '${IME_GEO_FOCUS:-none}', focused window '${GEO_FOCUS_WIN:-unread}'${GEO_DUMP_WHY:+; the landscape dump was not taken: $GEO_DUMP_WHY}"
 ctrl s; sleep 2; devfile
 PRE=$(grep -c "^i$U(a\[b\]c)\$" "$OUT/dev-br.js")
 RS=$(rotstate)
@@ -244,7 +256,7 @@ BRHARNESS=""
 if [ -n "$BRHARNESS" ]; then
   precondition_row "BRACKET-FIXTURE" "fixture open in landscape with the keyboard up, the device copy of br.js holding this run's unique lines" "$BRHARNESS. This is a harness fact, not a product finding"
 else
-res BRACKET-FIXTURE "fixture open in landscape with the keyboard up ($RS; land=1 and ime=up required), the device copy of br.js holds this run's unique lines (i$U line: $PRE match, expect 1)" $(echo "$RS" | grep -q 'land=1' && echo "$RS" | grep -q 'ime=up' && [ "$PRE" = 1 ] && echo 1 || echo 0) "geo.txt (dumpsys input_method and wm size, appended by the row) and dev-br.js (the device copy of br.js, pulled to the host and grepped)"
+res BRACKET-FIXTURE "fixture open in landscape with the keyboard up ($RS; land=1 and ime=up required), the device copy of br.js holds this run's unique lines (i$U line: $PRE match, expect 1)" $(echo "$RS" | grep -q 'land=1' && echo "$RS" | grep -q 'ime=up' && [ "$PRE" = 1 ] && echo 1 || echo 0) "geo.txt (dumpsys input_method and wm size, appended by the row), brgeo.xml and dev-br.js (the device copy of br.js, pulled to the host and grepped); $GEOCELL"
 fi
 
 # F18-BRACKET, MOVED HERE FROM run_f01_f22.sh AND PLACED AHEAD OF THE FAIL-FAST BELOW. It types its own buffer and
