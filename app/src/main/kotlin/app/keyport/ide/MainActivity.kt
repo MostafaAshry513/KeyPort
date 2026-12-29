@@ -1011,6 +1011,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Toggle Line Comment", id = "edit.toggleComment", "Ctrl+/") { toggleCommentHere() },
         Cmd("Edit: Toggle Block Comment", id = "edit.toggleBlockComment", "Shift+Alt+A") { toggleBlockCommentHere() },
         Cmd("Edit: Duplicate Line", id = "edit.duplicateLine", "Shift+Alt+Down") { duplicateLine() },
+        Cmd("Edit: Duplicate the Selected Lines", id = "edit.duplicateLines", "") { duplicateSelectedLines() },
         Cmd("Edit: Duplicate Selection", id = "edit.duplicateSelection", "Shift+Alt+D") { editOp { EditOps.duplicateSelection(it) } },
         Cmd("Edit: Duplicate the Selection N Times...", "") { duplicateSelectionNTimes() },
         Cmd("Edit: Delete Line", id = "edit.deleteLine", "Ctrl+Shift+K") { deleteLine() },
@@ -1203,7 +1204,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.insertSnippet" to { insertSnippetPalette() }, "edit.nextSnippetField" to { snippetFieldStep(false) }, "edit.prevSnippetField" to { snippetFieldStep(true) },
         "edit.toggleBlockComment" to { toggleBlockCommentHere() },
         "edit.deleteLine" to { deleteLine() },
-        "edit.duplicateLine" to { duplicateLine() },
+        "edit.duplicateLines" to { duplicateSelectedLines() }, "edit.duplicateLine" to { duplicateLine() },
         "edit.duplicateSelection" to { editOp { EditOps.duplicateSelection(it) } }, "edit.duplicateNTimes" to { duplicateSelectionNTimes() },
         "edit.moveLineUp" to { moveLine(false) },
         "edit.moveLineDown" to { moveLine(true) },
@@ -5583,6 +5584,36 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * hard to track, and the fix is one number rather than a new font. The value goes through [changeSettings], so it
      * travels the same path the settings page uses (live state, prefs and settings.json), and both editors get it.
      */
+    /**
+     * Edit: Duplicate the Selected Lines - `Duplicate Line` copies the CARET's line and `Duplicate Selection` copies the
+     * selected TEXT in place, so a reader with three lines selected who wants them again underneath has to copy, move the
+     * caret past the block and paste. [LineDuplicate.plan] answers the block's range and the text that replaces it (the
+     * block, a newline, the block again), so the whole thing is one replacement, one batch edit and one undo, with the
+     * COPY left selected - a second run therefore duplicates the copy, which is what pressing it twice means. A range
+     * that is not a range is refused out loud.
+     */
+    private fun duplicateSelectedLines() {
+        val ed = editor ?: run { say("edit.duplicateLines", "No editor to change"); return }
+        val doc = docs.getOrNull(active) ?: run { say("edit.duplicateLines", "No file is open"); return }
+        val c = ed.cursor
+        val first = minOf(c.leftLine, c.rightLine)
+        val last = maxOf(c.leftLine, c.rightLine)
+        val t = ed.text
+        val plan = LineDuplicate.plan(t.toString(), first, last)
+        if (plan == null) { say("edit.duplicateLines", "Nothing to duplicate: that line range is not in the document"); return }
+        t.beginBatchEdit()
+        try {
+            t.replace(plan.start, plan.end, plan.text)
+        } finally {
+            t.endBatchEdit()
+        }
+        val p = t.indexer.getCharPosition(plan.copyStart)
+        val q = t.indexer.getCharPosition(plan.copyEnd)
+        ed.setSelectionRegion(p.line, p.column, q.line, q.column)
+        doc.dirty = true
+        say("edit.duplicateLines", "Duplicated " + (last - first + 1) + " line(s)")
+    }
+
     private fun setLineSpacing() {
         promptInput("line spacing (" + Settings.SPACING_MIN + "-" + Settings.SPACING_MAX + ")") { spec ->
             val v = spec.trim().toFloatOrNull()

@@ -35,6 +35,7 @@ edit.deleteWordLeft	Edit: Delete Word Left
 edit.deleteWordRight	Edit: Delete Word Right
 edit.detectIndent	Edit: Detect Indentation From This File
 edit.dropLines	Edit: Remove Lines Containing the Selection
+edit.duplicateLines	Edit: Duplicate the Selected Lines
 edit.duplicateNTimes	Edit: Duplicate the Selection N Times...
 edit.duplicateParagraph	Edit: Duplicate the Paragraph
 edit.expandSelection	Edit: Expand Selection (word, brackets, line, all)
