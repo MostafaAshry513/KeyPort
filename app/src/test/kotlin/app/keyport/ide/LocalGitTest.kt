@@ -5,6 +5,7 @@ import java.nio.file.Files
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -61,6 +62,37 @@ class LocalGitTest {
         assertEquals(LocalGit.MISSING, LocalGit.localError("/sdcard/Documents/kpgit", installed = false))
         assertTrue("the sentence names git", LocalGit.MISSING.contains("git"))
         assertTrue("and says it is not installed: " + LocalGit.MISSING, LocalGit.MISSING.contains("isn't installed"))
+    }
+
+    /** The first state says where it looked, so a user whose git is somewhere else can tell it was not seen. */
+    @Test fun theAbsentSentenceNamesWhereItLooked() {
+        LocalGit.SEARCHED.forEach { assertTrue("names " + it + ": " + LocalGit.MISSING, LocalGit.MISSING.contains(it)) }
+    }
+
+    /** The second state: git in Termux, which this app cannot run. Its own sentence, because its own fix. */
+    @Test fun gitInTermuxGetsItsOwnSentence() {
+        val msg = LocalGit.localError("/sdcard/Documents/kpgit", installed = false, termuxInstalled = true)
+        assertEquals(LocalGit.MISSING_TERMUX, msg)
+        assertTrue("names Termux: " + msg, msg!!.contains("Termux"))
+        assertTrue("and says Android is what blocks it: " + msg, msg.contains("Android"))
+        assertNotEquals("and is not the absent sentence", LocalGit.MISSING, msg)
+    }
+
+    /** The control for the second state: it appears only when git really is missing, not whenever Termux is installed. */
+    @Test fun termuxAloneGetsNoSentence() {
+        assertNull("a local folder with git", LocalGit.localError("/sdcard/Documents/kpgit", installed = true, termuxInstalled = true))
+        assertNull("a server folder", LocalGit.localError(null, installed = false, termuxInstalled = true))
+        assertNull("no folder at all", LocalGit.localError("", installed = false, termuxInstalled = true))
+        assertEquals("and Termux absent falls back to the absent sentence", LocalGit.MISSING,
+            LocalGit.localError("/sdcard/Documents/kpgit", installed = false, termuxInstalled = false))
+    }
+
+    /** The probe asks about Termux by name and nothing else. */
+    @Test fun theTermuxProbeAsksAboutTermux() {
+        val asked = mutableListOf<String>()
+        assertTrue(LocalGit.termuxInstalled { asked.add(it); it == "com.termux" })
+        assertFalse("a device without it", LocalGit.termuxInstalled { false })
+        assertEquals(listOf("com.termux"), asked)
     }
 
     /** The control for that sentence: everything that is not "local folder, no git" gets no sentence at all. */
