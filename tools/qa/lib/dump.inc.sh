@@ -254,7 +254,11 @@ dump_to() { # NAME [DEVICE_PATH] : the screen into $OUT/NAME.xml, with nothing o
           _nr_waited=$(( SECONDS - _nr_t0 ))
           DUMP_WAITED=$_nr_waited
           if [ "$_nr_got" = 1 ]; then
-            DUMP_REASON="$DUMP_REASON [waited ${_nr_waited}s for the root, then it came back]"
+            # THE DUMP SUCCEEDED, SO THE REASON MUST BE EMPTY. It used to keep the failure sentence and append the wait, and
+            # rows that build their NO-SIGNAL text from dump_reason then reported a dump that HAD come back as "the screen
+            # could not be read" - the poll worked and the row still abstained. The wait travels in DUMP_WAITED, which a row
+            # can quote, and DUMP_REASON says nothing because nothing is wrong.
+            DUMP_REASON=""
             t0=$($A shell date +%s 2>/dev/null | tr -d '\r')
             # fall through to the freshness proof and the read-back below
           else

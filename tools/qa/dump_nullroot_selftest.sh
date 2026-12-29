@@ -66,7 +66,7 @@ run_dump() { # mode [win] [alive] [nulls]
   mkdir -p "$t/out"
   OUT=$t/out FAKE_STATE=$t/state FAKE_MODE=$mode FAKE_WIN=$win FAKE_ALIVE=$alive FAKE_NULLS=$nulls \
     DUMP_ADB="$t/bin/adb" DUMP_ATTEMPTS=4 DUMP_SETTLE=0 DUMP_NULLROOT_POLL_T=15 DUMP_NULLROOT_POLL_MS=500 \
-    bash -c '. tools/qa/lib/device_mark.inc.sh; . tools/qa/lib/dump.inc.sh; dump_to probe; printf "%s" "${DUMP_WAITED:-}" > "'"$t"'/out/waited.txt"' >/dev/null 2>&1
+    bash -c '. tools/qa/lib/device_mark.inc.sh; . tools/qa/lib/dump.inc.sh; dump_to probe; printf "%s" "${DUMP_WAITED:-}" > "'"$t"'/out/waited.txt"; printf "%s" "${DUMP_REASON:-}" > "'"$t"'/out/reason.txt"' >/dev/null 2>&1
   echo "$t"
 }
 
@@ -77,6 +77,9 @@ check 'and it is not a wedge'                                       "[ ! -s '$t/
 # THE WAITED TIME IS A READING, so the case asserts a number rather than the presence of a phrase: four null polls at
 # 500 ms is at least 2 s, and DUMP_WAITED is what a row prints.
 check 'and the waited time is a real number of seconds'             "[ -n \"\$(cat '$t/out/waited.txt' 2>/dev/null)\" ] && [ \"\$(cat '$t/out/waited.txt')\" -ge 2 ]"
+# THE REASON MUST BE EMPTY AFTER A RECOVERY. A row builds its NO-SIGNAL text from dump_reason, so a reason that keeps the
+# failure sentence makes a dump that came back read as "the screen could not be read" - the poll worked and the row abstained.
+check 'and the reason is empty once the root came back'              "[ ! -s '$t/out/reason.txt' ]"
 rm -rf "$t"
 
 # ---- 2. a null root that persists, window stable, process alive: WEDGED -------------------------------------
