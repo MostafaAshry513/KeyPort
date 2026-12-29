@@ -54,11 +54,33 @@ class GitPanelErrorTest {
         assertEquals("Failed: fatal: not a git repository (or any of the parent directories): .git", GitPanelError.sentence(t))
     }
 
-    /** A result with no status marker means the shell never ran the command, which is not a success. */
-    @Test fun aMissingStatusMarkerIsNotASuccess() {
+    /**
+     * THE THIRD STATE: the shell came back without an exit status, so whether the command ran is not known.
+     *
+     * It is not a success - nothing was confirmed - and it is not a git failure either, because git never said anything.
+     * A command in this state must not arrive as a document titled like the command, which is what "no status" used to
+     * become.
+     */
+    @Test fun aResultWithNoStatusIsUnknownAndNotASuccess() {
         val r = remote("/system/bin/sh: git: not found")
         val t = failureOf { r.unstage("/sdcard/proj", "a.txt") }
-        assertEquals("Failed: /system/bin/sh: git: not found", GitPanelError.sentence(t))
+        assertTrue("it is the unknown state, not a git failure: " + t, t is GitUnknown)
+        assertEquals("Failed: git reset -q HEAD -- 'a.txt' - the shell returned no exit status, so whether it ran is not known",
+            GitPanelError.sentence(t))
+    }
+
+    /** An empty status is the same state as no status: something came back, and it is not an answer. */
+    @Test fun anEmptyStatusIsUnknown() {
+        val r = remote("nothing intelligible here\nKPRC=")
+        val t = failureOf { r.commitStaged("/sdcard/proj", "m") }
+        assertTrue("unknown: " + t, t is GitUnknown)
+        assertTrue(GitPanelError.sentence(t).contains("the exit status came back empty"))
+    }
+
+    /** The control: a zero status is the one case that is a success, and it says nothing. */
+    @Test fun aZeroStatusIsTheOnlySuccess() {
+        val r = remote("KPRC=0")
+        assertEquals("", r.commitStaged("/sdcard/proj", "m"))
     }
 
     /** A failure with no words still says something, and an exception that is not git's keeps its own message. */

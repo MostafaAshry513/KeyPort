@@ -7874,14 +7874,25 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 // A failure opens the same kind of document a success does. A toast is two seconds long, cannot be
                 // scrolled or copied, and in a keyboard flow it is gone before it is read - so the one thing the user
                 // needs when a command fails (git's own sentence about why) was the one thing the screen never held.
+                // THREE OUTCOMES, THREE DOCUMENTS. A failure is git's own refusal; an unknown is this app admitting it
+                // could not read the result, which is a different sentence and must not be titled like a success - a
+                // document that says "git checkout x" over a command nobody knows the end of is the frame this whole
+                // series is about.
                 val git = e as? GitFailure
-                val body = if (git != null) "git ${git.args} exited ${git.code}\n\n${git.words}" else (e.message ?: e.toString())
+                val unknown = e as? GitUnknown
+                val body = when {
+                    git != null -> "git ${git.args} exited ${git.code}\n\n${git.words}"
+                    unknown != null -> "git ${unknown.args}: whether this ran is not known - ${unknown.why}.\n\n" +
+                        "Nothing here says it failed, and nothing says it worked.\n\n" + unknown.out
+                    else -> e.message ?: e.toString()
+                }
                 // git's own first line goes into the log, because the document body is an editor buffer and nothing but a
                 // human reads it: the row that covers this case has to be able to see that git spoke, not only that a tab
                 // opened. One line, newlines folded, so a log reader can grep it.
                 val said = git?.words?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()?.replace('\n', ' ') ?: ""
-                if (perfLog) android.util.Log.i("KeyPort", "git.failure title=$title kind=${if (git != null) "git" else "other"}" + (if (git != null) " args=${git.args} code=${git.code} words=$said" else ""))
-                runOnUiThread { showText("git $title (failed).txt", body.ifBlank { "(no output)" }) }
+                val kind = if (git != null) "git" else if (unknown != null) "unknown" else "other"
+                if (perfLog) android.util.Log.i("KeyPort", "git.failure title=$title kind=$kind" + (if (git != null) " args=${git.args} code=${git.code} words=$said" else "") + (if (unknown != null) " why=${unknown.why}" else ""))
+                runOnUiThread { showText("git $title " + (if (unknown != null) "(unknown)" else "(failed)") + ".txt", body.ifBlank { "(no output)" }) }
             }
         }.start()
     }
