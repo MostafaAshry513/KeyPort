@@ -376,7 +376,15 @@ dbg9() {
   fi
   A=$LC_N
   rfile dbg.py; sleep 2; shot dbg9-other
-  dump dbg9b >/dev/null 2>&1; B=$(grep -c 'Paused at line' "$OUT/dbg9b.xml" 2>/dev/null || true); B=${B:-0}
+  dump dbg9b >/dev/null 2>&1
+  # THE PASSING ANSWER HERE IS ZERO, SO AN UNREAD DUMP PASSES. A and C are read through count_read, which sets VERDICT=0 and
+  # carries LC_WHY's sentence when the dump cannot be read; B was a plain grep with `|| true`, and `B=${B:-0}` turned a
+  # failed read into exactly the number the condition below wants. The row would then report that the breakpoint mark went
+  # away when the dump it was counted in was never read. Read the same way as its neighbours.
+  if ! count_read "$OUT/dbg9b.xml" 'Paused at line'; then
+    VERDICT=0; NOSIG="the dump taken after opening another file could not be read, so whether the breakpoint mark went away was not measured: $LC_WHY"; DETAIL="$NOSIG"
+  fi
+  B=$LC_N
   rfile dbgstep.py; sleep 2; shot dbg9-back
   dump dbg9c >/dev/null 2>&1
   if ! count_read "$OUT/dbg9c.xml" 'Paused at line 5'; then

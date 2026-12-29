@@ -294,8 +294,15 @@ if [ "$ondump" -eq 0 ]; then
 fi
 CELL_PRE=$(anr_stall_pre "${WATCH_FIRES:-0}" "$ANR_TRIGGER_FRAMES" "${WATCH_SECS:-?}" "${WATCH_STALLS:-?}" "${WATCH_MAXF:-none}")
 anr_stall_leg "$ANR_TRIGGER_OFF_FRAMES" "$ARM/ctl-off" "leg 2 (trigger out of reach at $ANR_TRIGGER_OFF_FRAMES frames, ${FREEZE}ms freeze)" "$FREEZE" "$LEAD"
-offdump=$(grep -c "carries this app's stack" "$ARM/ctl-off/dumps.log" 2>/dev/null || true); offdump=${offdump:-0}
-CELL_OFF="$offdump dump(s) with the trigger at $ANR_TRIGGER_OFF_FRAMES frames under the same ${FREEZE}ms hold, while the watcher still saw ${WATCH_STALLS:-?} app stall(s), largest ${WATCH_MAXF:-none} frames (about ${WATCH_MAXMS:-none}ms) on pid ${WATCH_MAXPID:-none}"
+# THE OFF LEG'S ZERO IS THE PASSING ANSWER, SO IT IS READ THE WAY THE ON LEG'S IS. `grep -c ... || true` with `:-0` turned an
+# unread ctl-off dumps.log into the 0 the verdict below wants, and the cell would have printed PASS on a leg whose dump was
+# never read - the ON leg was fixed this way and the OFF leg was left with the swallow.
+if ! count_read "$ARM/ctl-off/dumps.log" "carries this app's stack"; then
+  offdump=0; OFF_UNREAD="$LC_WHY"
+else
+  offdump=$LC_N; OFF_UNREAD=""
+fi
+CELL_OFF="$offdump dump(s) with the trigger at $ANR_TRIGGER_OFF_FRAMES frames under the same ${FREEZE}ms hold, while the watcher still saw ${WATCH_STALLS:-?} app stall(s), largest ${WATCH_MAXF:-none} frames (about ${WATCH_MAXMS:-none}ms) on pid ${WATCH_MAXPID:-none}${OFF_UNREAD:+; the leg-2 dumps.log could not be read ($OFF_UNREAD), so the zero above is the file and not the leg}"
 CELL_DUMPS=$ondump
 # PARTS 1 AND 2: THE HOLD ITSELF. `kill -STOP` failing and a selfcheck that is not ok were both printed and walked past -
 # on 2026-12-23 every leg ran with no watcher at all and still reached a verdict. A leg that cannot say its hold landed has
@@ -416,7 +423,7 @@ fi
 if [ "$CELL_WATCH_SELFCHECK" != ok ]; then
   give_up "the frame source cannot account for the hold this leg applied, so this cell has no reading of the trigger: $CELL_WATCH_SELFCHECK${RETRY}"
 fi
-if [ "$ondump" -gt 0 ] && [ "$offdump" -eq 0 ] && [ -n "${WATCH_MAXF:-}" ]; then
+if [ "$ondump" -gt 0 ] && [ "$offdump" -eq 0 ] && [ -z "${OFF_UNREAD:-}" ] && [ -n "${WATCH_MAXF:-}" ]; then
   CELL_VERDICT=PASS; CELL_REASON=""
   say "PASS: the trigger was proved both ways"
 else
