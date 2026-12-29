@@ -925,6 +925,14 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
         final long thisRequestTime = requestTime;
         publisher = new CompletionPublisher(editor.getHandler(), () -> {
             if (!publishIsCurrent(thisRequestTime, requestTime, completionThread != null)) {
+                // A DROPPED PUBLISH IS NOT AN ABSENT ONE. This callback is the only route from published items to a drawn
+                // list, and it used to return here with nothing written: run 52415117359's throttle window carries
+                // `py-complete published jedi=3 snippets=0 prefix='pr'` and no popup-pos line at all, which reads as
+                // "published and never drawn" and could not say why. The three arguments are printed because they are
+                // what decides it: a newer request (times differ) is the deferral working, and a dead thread with equal
+                // times is a publish that arrived after its own request was cancelled.
+                android.util.Log.i("KeyPort", "popup-publish-dropped this=" + thisRequestTime + " live=" + requestTime
+                        + " threadAlive=" + (completionThread != null));
                 return;
             }
             var items = publisher.getItems();
@@ -1040,6 +1048,11 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
                 if (localPublisher.hasData()) {
                     if (completionThread == Thread.currentThread()) {
                         localPublisher.updateList(true);
+                    } else {
+                        // THE ITEMS WERE PUBLISHED AND THIS THREAD NO LONGER OWNS THE WINDOW. updateList is what posts the
+                        // callback that draws them, so skipping it leaves published items with no route to the screen and
+                        // no line anywhere - the exact shape of a window that carries a publish line and no placement.
+                        android.util.Log.i("KeyPort", "popup-publish-unrouted");
                     }
                 } else {
                     editor.postInLifecycle(EditorAutoCompletion.this::hide);
