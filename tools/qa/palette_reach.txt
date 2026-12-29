@@ -110,6 +110,7 @@ edit.stripInvisible	Edit: Remove Invisible Characters
 edit.stripListMarkers	Edit: Remove the List Markers
 edit.tableColumnDelete	Edit: Delete the Table Column at the Caret
 edit.tableColumnRight	Edit: Insert a Table Column to the Right
+edit.tableRowAbove	Edit: Insert a Table Row Above
 edit.tableRowBelow	Edit: Insert a Table Row Below
 edit.tableRowDelete	Edit: Delete the Table Row at the Caret
 edit.toCamel	Edit: Transform to camelCase
