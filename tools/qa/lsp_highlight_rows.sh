@@ -52,6 +52,7 @@ if [ "${1:-}" = --selftest ]; then
   selftest; exit $?
 fi
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/tab_identity.inc.sh"   # tab_is(), tabdumps(), tabsig(): is the file on screen the file this row measures
 . "$(dirname "$0")/lib/adb_argv.inc.sh"   # adb_argv(): ADB is a command AND its arguments, never one quoted word
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-lsp-highlight-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
@@ -181,73 +182,6 @@ tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $x
 # count of dumps it took, and which one answered, is printed in the cell.
 #
 # The mark is grepped out of the raw dump, so it must carry no character the XML escapes: a quote arrives as &quot;.
-tabsig() { cat "$OUT/tab-signal.txt" 2>/dev/null || true; }
-tabdumps() { cat "$OUT/tab-dumps.txt" 2>/dev/null || true; }
-tab_is() {
-  local tag=$1 want=$2 mark=$3 secs=${4:-15} fo0=${5:-0} sw=${6:-0} end node nodetext names shown fcount last n=0
-  : > "$OUT/tab-signal.txt"; : > "$OUT/tab-dumps.txt"
-  end=$(( $(date +%s) + secs ))
-  while :; do
-    n=$((n + 1))
-    texts "$tag" >/dev/null 2>&1
-    node=$(grep -o '<node[^>]*CodeEditor[^>]*>' "$OUT/$tag.xml" 2>/dev/null | head -1)
-    nodetext=$(printf '%s' "$node" | grep -o 'text="[^"]*"' | head -1 | sed 's/^text="//;s/"$//')
-    if [ -n "$nodetext" ]; then
-      grep -qF -- "$mark" "$OUT/$tag.xml" 2>/dev/null && { printf 'text' > "$OUT/tab-signal.txt"; printf '%s' "$n" > "$OUT/tab-dumps.txt"; return 0; }
-    elif [ "$sw" = 0 ]; then
-      # THE POLL COUNTS NOTHING IT COULD NOT READ: a failed read here used to look like "no new file.open line yet" and
-      # the wait went on to time out against an instrument that was never listening.
-      if ! logcount_capture 'file.open name=' -; then
-        printf 'the logcat capture could not be read while waiting for the open, so the wait was measuring nothing: %s' "$LC_WHY"
-        return 1
-      fi
-      fcount=$LC_N
-      if [ "$fcount" -gt "$fo0" ]; then
-        last=$(grep 'file.open name=' "$OUT/logcat-full.txt" | tail -1)
-        case "$last" in *"file.open name=$want"*) printf 'file.open' > "$OUT/tab-signal.txt"; printf '%s' "$n" > "$OUT/tab-dumps.txt"; return 0 ;; esac
-      fi
-    fi
-    [ "$(date +%s)" -ge "$end" ] && break
-    sleep 1.5
-  done
-  printf '%s' "$n" > "$OUT/tab-dumps.txt"
-  names=$(texts "$tag" 2>/dev/null | grep -oE '[A-Za-z0-9_.-]+\.py' | sort -u | paste -sd, -)
-  shown=$(python3 - "$OUT/$tag.xml" <<'PYX'
-import html, re, sys
-try:
-    x = open(sys.argv[1], errors='ignore').read()
-except OSError:
-    print(''); raise SystemExit
-m = re.search(r'<node[^>]*CodeEditor[^>]*>', x)
-t = re.search(r' text="([^"]*)"', m.group(0)) if m else None
-print(html.unescape(t.group(1)).replace('\n', '\u23ce')[:120] if t else '')
-PYX
-)
-  if [ -n "$shown" ]; then
-    printf 'the editor text after %s dumps in %ss reads "%s" and does not carry %s, which only %s has (the .py names the dump carries: %s)' "$n" "$secs" "$shown" "'$mark'" "$want" "${names:-none}"
-    return 1
-  fi
-  if [ "$sw" = 1 ]; then
-    printf 'no identity signal after %s dumps in %ss: the dump carries no editor text node and a tab switch logs no file.open line, so this row cannot say which tab is in front (the .py names the dump carries: %s)' "$n" "$secs" "${names:-none}"
-    return 1
-  fi
-  # A COUNT IS A READING ONLY WHEN THE READ SUCCEEDED. `grep -c ... || true` with ${fcount:-0} on top turns "the capture
-  # could not be read" into "the app logged no file.open line", which is a product fact this row never observed - and it is
-  # the difference between a NO-SIGNAL and a green. logcount_capture tells a successful zero from a failed read, and the
-  # failed read leaves this function with a sentence instead of a verdict.
-  if ! logcount_capture 'file.open name=' -; then
-    printf 'the logcat capture could not be read, so whether this window holds a file.open line was never observed: %s' "$LC_WHY"
-    return 1
-  fi
-  fcount=$LC_N
-  if [ "$fcount" -eq 0 ]; then
-    printf 'neither signal names a file after %s dumps in %ss: the dump carries no editor text node and the capture holds no file.open line at all in this window, so the app open was never logged (the .py names the dump carries: %s)' "$n" "$secs" "${names:-none}"
-    return 1
-  fi
-  last=$(grep 'file.open name=' "$OUT/logcat-full.txt" | tail -1)
-  printf 'the tap did not open %s after %s dumps in %ss: the editor text node is empty and the capture has no new file.open line for it - the last one reads "%s" (the .py names the dump carries: %s)' "$want" "$n" "$secs" "$last" "${names:-none}"
-  return 1
-}
 alive() { $ADB shell pidof $PKG >/dev/null; }
 # wait_log PATTERN SECONDS: the last line logcat carries matching PATTERN, or non-zero after SECONDS. A row reads the
 # answer the app names instead of sleeping a guessed amount.
