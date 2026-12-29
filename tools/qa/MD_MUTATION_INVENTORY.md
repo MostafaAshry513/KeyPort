@@ -191,6 +191,7 @@ failure has never been seen is not evidence yet.
 | `pasteimage` | the `!` is never read, so a picture becomes a link | 1: aSelectionThatStartsWithABangAsksForAPicture |
 | `retargetnest` | the bracket scan stops counting depth, so a nested label closes at the inner `]` | 4: the three caret cases and theInnermostLinkIsTheOneTheCaretIsIn |
 | `retargetouter` | innermost preference weakened from `>` to `>=` on the label start | 0 - an equivalent mutant, see below |
+| `exportkeys` | the two chords are named whether or not a file was written | 1: theLineCarriesTheTwoKeysThatActOnTheFile |
 
 Five of the six red, which is what a case has to do before it counts.
 
