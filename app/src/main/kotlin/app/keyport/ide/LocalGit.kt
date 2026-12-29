@@ -10,8 +10,10 @@ package app.keyport.ide
  *
  * WHY THIS IS AN EXECUTOR AND NOT A LIBRARY. GitParse already reads status, diff, log and blame, and GitRemote already
  * builds and quotes every command line; what was missing was something to run them. The device's own git is that
- * something when it is installed, at no cost in APK size - a JGit dependency would be 2.7 MB of jar and, at its current
- * release, Java 25 class files that Android cannot load.
+ * something when it is installed, at no cost in APK size - a JGit dependency would be 3.06 MB of jar at 6.10.1, the last
+ * release at class file 55 (Java 11). The numbers here were 2.7 MB and "Java 25", which are both right and about
+ * different releases: 2.72 MB is 5.13.3, and Java 25 is 8.0.0 (class file 69, which no Android toolchain loads). 7.x is
+ * 61 (Java 17), the edge of what this project's AGP 8.7.3 dexes.
  *
  * AND WHEN IT IS NOT INSTALLED, THE PANEL SAYS SO. An absent git must not read as an empty change list: "no changes" and
  * "nothing was read" look identical in a list, and telling them apart is the whole point of [MISSING].
