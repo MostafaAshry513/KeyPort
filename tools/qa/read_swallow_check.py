@@ -89,8 +89,15 @@ def uses(var, line, verdict_helpers=()):
     tok = re.compile(r'\$\{?' + re.escape(var) + r'\}?\b')
     if not tok.search(line):
         return (False, False)
+    # THE SAME QUESTION, ASKED NEGATIVELY. `[ ! -n "$N" ]` and `[ ! -z "$N" ]` ask whether the read produced anything;
+    # `if ! printf %s "$N" | grep -q .` asks it of the value itself. All three are guards, and none was recognised - the
+    # walk reported a row that abstains correctly as a row that grades a read it never made, which is the finding that
+    # teaches people to ignore the checker.
     tested = bool(re.search(r'\[\s*' + TEST_OF + r'\s+"?\$\{?' + re.escape(var) + r'\}?"?\s*\]', line)) \
         or bool(re.search(r'\[\s*"?\$\{?' + re.escape(var) + r'\}?"?\s+' + TEST_OF + r'\s', line)) \
+        or bool(re.search(r'\[\s*!\s*' + TEST_OF + r'\s+"?\$\{?' + re.escape(var) + r'\}?"?\s*\]', line)) \
+        or bool(re.search(r'\[\s*"?\$\{?' + re.escape(var) + r'\}?"?\s*!\s*' + TEST_OF + r'\s', line)) \
+        or bool(re.search(r'\b(if|elif|while)\s+![^;]*\$\{?' + re.escape(var) + r'\}?\b', line)) \
         or bool(re.search(r'case\s+"?\$\{?' + re.escape(var) + r'\}?"?', line))
     if not outside_single_quotes(line, var):
         return (False, tested)
@@ -241,6 +248,23 @@ def selftest():
        len([g for g in got if 'twohop.sh' in g[0]]))
     ck('a swallow inside the callee is a finding', 1,
        len([g for g in got if 'callee.sh' in g[0]]))
+    # AN `if !` GUARD IS A GUARD, AND THE READER DID NOT MODEL IT. The run asks whether the read produced anything and
+    # inverts the answer - `[ ! -n "$N" ]`, `[ ! -z "$N" ]`, or `if ! printf %s "$N" | grep -q .` - which is the same
+    # question the un-negated forms ask. Only those were recognised, so a row that abstains correctly was listed as a
+    # site that grades a read it never made. A checker that lists a correct row teaches people to ignore it, and the row
+    # must not be reshaped around the reader's blind spot.
+    with open(os.path.join(d, 'bang-in.sh'), 'w') as fh:
+        fh.write('N=$(grep -c x f || true)\nif [ ! -n "$N" ]; then\n  resn R4 "no count" "the read failed"\nfi\n'
+                 'resn R4 "the app opened" "$N"\n')
+    with open(os.path.join(d, 'bang-z.sh'), 'w') as fh:
+        fh.write('N=$(grep -c x f || true)\nif [ ! -z "$N" ]; then :; fi\nresn R5 "the app opened" "$N"\n')
+    with open(os.path.join(d, 'bang-cmd.sh'), 'w') as fh:
+        fh.write('N=$(grep -c x f || true)\nif ! printf %s "$N" | grep -q .; then :; fi\n'
+                 'resn R6 "the app opened" "$N"\n')
+    got3 = scan(d)
+    ck('a guard written [ ! -n "$N" ] is a guard', 0, len([g for g in got3 if 'bang-in.sh' in g[0]]))
+    ck('a guard written [ ! -z "$N" ] is a guard', 0, len([g for g in got3 if 'bang-z.sh' in g[0]]))
+    ck('a guard written if ! <command on "$N"> is a guard', 0, len([g for g in got3 if 'bang-cmd.sh' in g[0]]))
     base = os.path.join(d, 'base.txt')
     open(base, 'w').write('tools/qa/gone.sh|X|deadbeef\n')
     stale = load_baseline(base) - set(g[0] for g in got)
