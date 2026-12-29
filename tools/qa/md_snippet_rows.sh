@@ -654,4 +654,47 @@ fi
 res SNIPPET-YAML-TOML-JSON "the yaml, toml and json packs expand in the editor: yaml kv -> 'key: value' ($YOK), toml table -> '[table]' ($TOK), json kv -> '\"key\": value' ($JOK)" \
   $([ "$YOK" = 1 ] && [ "$TOK" = 1 ] && [ "$JOK" = 1 ] && echo 1 || echo 0) "snip-yaml.xml snip-toml.xml snip-json.xml; probe.yaml probe.toml probe.json"
 
+# ===== SNIP-WORD: ${TM_CURRENT_WORD}, the one variable no shipped pack uses =====
+# WHY THIS ROW NEEDS A FIXTURE PACK. SnippetEngine expands ${TM_CURRENT_WORD} from the word the caret is in, and it is
+# JVM-tested, but no snippet in any of the ten built-in packs uses a TM_ variable at all: `grep TM_CURRENT_WORD` across the
+# packs is zero. So there is nothing in the product to type into, and a row that types a prefix anyway measures completion,
+# which is exactly what MD-SNIPPET-WORD, -CTRL and -PY already do - ROW_RENAMES.md says so in as many words.
+#
+# The project's own pack is what makes the row possible: .keyport/snippets.json beside the fixture, read by
+# SnippetPackLoad and passed to SnippetEngine.expandAll's `extra` parameter. That parameter existed and checked `extra`
+# FIRST since it was written, with no call site ever passing it; this row is the first thing to feed it on a device.
+#
+# TWO ARMS, IN THIS ORDER, BECAUSE THE FAILURE MODES DIFFER:
+#   A. prefix `lit` -> body `LITBODY` proves the PROJECT PACK LOADED. Without it, an arm that shows no expansion cannot
+#      tell "the loader never read the file" from "the variable expanded to nothing", and those are different findings
+#      with different owners.
+#   B. prefix `tmword` -> body log.info("${TM_CURRENT_WORD}") proves the variable carries the word the caret was in. The
+#      word at expansion time is the prefix itself, which is what the variable means when a snippet is triggered by its
+#      own prefix: a build where the context was never filled prints log.info("") and this row reds on arm B alone.
+#
+# NEVER RUN: this row has no device result behind it. It landed with the loader it depends on.
+mkdir -p "$PACK_DIR/.keyport" 2>/dev/null
+printf '%s\n' '{"Literal": {"prefix": "lit", "body": ["LITBODY"]}, "Word": {"prefix": "tmword", "body": ["log.info(\"${TM_CURRENT_WORD}\")"]}}' > "$OUT/snippets.json"
+adb push "$OUT/snippets.json" "$PACK_DIR/.keyport/snippets.json" >/dev/null 2>&1
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$PACK_DIR/.keyport/snippets.json" >/dev/null 2>&1
+sleep 2
+if open_fixture 'probe\.kt' 'class Probe'; then
+  key enter; txt "lit"; sleep 1; key tab; sleep 1; texts snip-word-a >/dev/null
+  A_LIT=$(grep -o 'text="[^"]*LITBODY[^"]*"' "$OUT/snip-word-a.xml" | head -1)
+  if [ -z "$A_LIT" ]; then
+    resn MD-SNIP-WORD-PACK "the project's .keyport/snippets.json reaches the editor: a snippet in it expands" "the fixture pack was pushed to $PACK_DIR/.keyport/snippets.json and the prefix 'lit' did not expand to LITBODY in probe.kt, so the project pack never reached the engine and nothing is claimed about \${TM_CURRENT_WORD}. Either the loader did not read the file or the build predates it - not a product finding until the pack is known to load"
+    resn MD-SNIP-WORD "\${TM_CURRENT_WORD} expands to the word the caret was in" "the project pack did not load (see MD-SNIP-WORD-PACK), so there was no snippet using \${TM_CURRENT_WORD} to trigger and nothing was measured"
+  else
+    res MD-SNIP-WORD-PACK "the project's .keyport/snippets.json reaches the editor: a snippet in it expands" 1 "the prefix 'lit' committed LITBODY in probe.kt; see snip-word-a.xml"
+    key enter; txt "tmword"; sleep 1; key tab; sleep 1; shot snip-word-b; texts snip-word-b >/dev/null
+    B_WORD=$(grep -o 'text="[^"]*log\.info([^"]*tmword[^"]*"' "$OUT/snip-word-b.xml" | head -1)
+    B_EMPTY=$(grep -o 'text="[^"]*log\.info(&quot;&quot;)[^"]*"' "$OUT/snip-word-b.xml" | head -1)
+    res MD-SNIP-WORD "\${TM_CURRENT_WORD} expands to the word the caret was in: with the project pack loaded (arm A committed LITBODY), the snippet whose body is log.info(\"\${TM_CURRENT_WORD}\") is triggered by typing 'tmword' and lands as log.info(\"tmword\")" \
+      $([ -n "$B_WORD" ] && echo 1 || echo 0) "arm A: LITBODY committed; arm B: editor carries '${B_WORD:-nothing matching}', and the empty-expansion shape '${B_EMPTY:-none}' is what a build without the context prints. NEVER RUN: no device result behind this row. See snip-word-a.xml snip-word-b.png; file: probe.kt"
+  fi
+else
+  resn MD-SNIP-WORD-PACK "the project's .keyport/snippets.json reaches the editor: a snippet in it expands" "probe.kt could not be opened (the tree route did not reach it), so the pack was never exercised. Not a product finding"
+  resn MD-SNIP-WORD "\${TM_CURRENT_WORD} expands to the word the caret was in" "probe.kt could not be opened, so no snippet was triggered and nothing was measured"
+fi
+
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
