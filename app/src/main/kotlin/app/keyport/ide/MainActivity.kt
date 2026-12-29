@@ -5989,7 +5989,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (behindSnap != null) publishLspBehind(behindSnap)
         runOnUiThread {
             for (doc in listOfNotNull(docs.getOrNull(active), otherDoc).distinct()) {
-            if (doc.remote != null && RemoteLangs.forScope(doc.scope) != null && lspUri(doc) == uri) applyProblems(doc, ds.map { Diag(it.range.start.line, it.range.start.character, if (it.severity == 1) 1 else 2, it.message, it.source, it.code, if (it.code == "E999") "parse" else null) })
+            if (doc.remote != null && RemoteLangs.forScope(doc.scope) != null && lspUri(doc) == uri) applyProblems(doc, ds.map { toDiag(it) })
             }
         }
     }
@@ -7395,7 +7395,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             // Keep the server's copy in step with the typing: its next diagnostics arrive through onServerDiagnostics.
             Thread { try { clientFor(doc, false)?.let { lspSync(it, uri, text, lspLangId(doc)) } } catch (t: Throwable) { noteLspSyncFailure(uri, t) } }.start()
             val ds = lspDiags[uri]
-            applyProblems(doc, ds?.map { Diag(it.range.start.line, it.range.start.character, if (it.severity == 1) 1 else 2, it.message, it.source, it.code, if (it.code == "E999") "parse" else null) } ?: emptyList())
+            applyProblems(doc, ds?.map { toDiag(it) } ?: emptyList())
             return@Runnable
         }
         val text = doc.content.toString()
