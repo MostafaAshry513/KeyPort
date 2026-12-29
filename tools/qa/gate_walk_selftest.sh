@@ -36,7 +36,7 @@ check "rc 2 with a FAIL row -> red" "$(v 1 2)" red
 # text attribute and the reader of its evidence asked whether the dump contained the word - two right answers to two
 # different questions. These cases pin the difference: a dump whose only Editor node says "Editor settings" must answer 0 to
 # an exact-text call and 1 to a substring call, so a row can never again answer a substring question with an exact match.
-for fn in _node_count nodes_text nodes_contains nodes_desc nodes_match; do
+for fn in _node_count nodes_text nodes_contains nodes_desc nodes_desc_exact nodes_match; do
   body=$(awk -v f="$fn" '$0 ~ "^" f "\\(\\)" {on=1} on{print} on && /^}$/{exit}' "$HERE/gate_walk.sh")
   if [ -z "$body" ]; then
     echo "gate_walk_selftest: could not read $fn out of gate_walk.sh; the readers this test exists for are not there"
@@ -51,6 +51,13 @@ printf '%s\n' '<?xml version="1.0"?><hierarchy>' \
   '<node class="android.widget.TextView" text="Editor" />' \
   '</hierarchy>' > "$T/three.xml"
 printf '%s\n' '<?xml version="1.0"?><hierarchy><node class="android.widget.TextView" text="Editor settings" /></hierarchy>' > "$T/one.xml"
+# THE SAME DIFFERENCE, ONE ATTRIBUTE OVER, AND IT IS THE ONE THREE ROWS NEEDED. W1B asks about ONE tab's own close button
+# and W08 asks for 0 close-settings nodes; a substring call counts a tab named "Close tab Welcome back" for the first and a
+# sheet labelled "Close settings and more" for the second. The exact-desc reader is the call those rows' words always meant.
+printf '%s\n' '<?xml version="1.0"?><hierarchy>' \
+  '<node class="android.widget.TextView" content-desc="Close tab Welcome" />' \
+  '<node class="android.widget.TextView" content-desc="Close tab Welcome back" />' \
+  '</hierarchy>' > "$T/descs.xml"
 echo "the node readers:"
 OUT=$T
 check "an exact-text call counts only the node whose text is exactly Editor" "$(nodes_text three Editor)" 1
@@ -64,6 +71,10 @@ check "the same dump answers 1 to the substring call"                      "$(no
 check "a regex call matches a shape the exact and substring calls do not"  "$(nodes_match three '^Editor$')" 1
 check "the same regex call answers 0 where the text is longer"             "$(nodes_match one '^Editor$')" 0
 check "a regex call finds a status-line shape"                            "$(nodes_match three 'Edi[a-z]+ settings')" 1
+echo "the exact content-desc, which three rows needed:"
+check "an exact-desc call counts the tab whose desc is exactly that"       "$(nodes_desc_exact descs 'Close tab Welcome')" 1
+check "and counts the longer name only when it is the whole desc"         "$(nodes_desc_exact descs 'Close tab Welcome back')" 1
+check "a substring desc call counts both, which is the question it asks"   "$(nodes_desc descs 'Close tab Welcome')" 2
 rm -rf "$T"
 echo "gate_walk_selftest: $checks checks, $fails failed"
 [ "$fails" = 0 ]
