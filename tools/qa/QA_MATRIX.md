@@ -227,7 +227,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F16 markdown preview: 51 ids, 106 emissions
 - F14b Python feature commands: 5 ids, 14 emissions
 - F14c Markdown feature commands: 6 ids, 12 emissions
-- F14d Snippet packs and grapheme backspace: 2 ids, 4 emissions
+- F14d Snippet packs and grapheme backspace: 2 ids, 5 emissions
 - F14e Continuation bar side: 1 id, 4 emissions
 - F17b Autosave after a delay: 2 ids, 3 emissions
 - F17 settings.json live apply: 3 ids, 3 emissions
@@ -241,7 +241,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F24 link, room and guest pairing: 12 ids, 12 emissions
 - R01a large file policy: 9 ids, 14 emissions
 - R01b windowed viewer: 7 ids, 19 emissions
-- R02 completion popup, signature: 52 ids, 118 emissions
+- R02 completion popup, signature: 52 ids, 120 emissions
 - R03 tree file operations: 13 ids, 14 emissions
 - R04 remote tree in sidebar: 13 ids, 14 emissions
 - R05 multiple terminals, copy mode: 7 ids, 13 emissions
@@ -260,7 +260,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - R18 keyboard-first landscape workflow on one build: 9 ids, 11 emissions
 - R19 first authorization by finger, and a physical keyboard: 0 ids, 0 emissions
 - R21 release, upgrade and 32-bit arm builds: 11 ids, 15 emissions
-- UX1 chrome (link, welcome, binary, settings, menu): 19 ids, 28 emissions
+- UX1 chrome (link, welcome, binary, settings, menu): 19 ids, 30 emissions
 - UX2 bars and menu bar: 7 ids, 12 emissions
 - GAP scroll behaviour (`gap_rows.sh`): 4 ids, 12 emissions
 - R20 the QA instrument proves itself: 3 ids, 5 emissions
@@ -381,6 +381,6 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - 4 scripts emit ids no feature row touches at all (15 ids), carried by the index: lib/env_precondition.inc.sh, pal_rail_rows.sh, qa_guest2.sh, viewer_fit.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 57 feature rows naming 1027 ids in 2163 emissions; the scripts emit 1129 ids in 2323 emissions, so 102 of the emitted ids are named by no feature row and are listed by script above.
+Counted at this tree: 57 feature rows naming 1027 ids in 2168 emissions; the scripts emit 1129 ids in 2328 emissions, so 102 of the emitted ids are named by no feature row and are listed by script above.
 The count above is emitted-minus-named over the emitters this reader derives: declarations read the way doc_rows_check reads them, including the ones a sourced library makes. It is NOT the wiring census in tools/qa/manual_guard.py, which walks the top-level scripts and follows wrappers, so the two emitter sets differ in both directions - a library emits ids the census never sees, and a self-test script declares ids this reader treats as fixtures. Neither total is the other's subset: compare them by id.
 <!-- END ROW COUNTS -->

@@ -123,7 +123,7 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - MD-INSERT-TOC: md_link_rows.sh:194, md_link_rows.sh:197
 - MD-LINK-CHECK: md_link_rows.sh:220, md_link_rows.sh:223
 - MD-RENAME-HEADING: md_link_rows.sh:209, md_link_rows.sh:212
-- MULTI-BACKSPACE-CLUSTER: arabic_ime_rows.sh:558, arabic_ime_rows.sh:560, arabic_ime_rows.sh:564
+- MULTI-BACKSPACE-CLUSTER: arabic_ime_rows.sh:563, arabic_ime_rows.sh:570, arabic_ime_rows.sh:572, arabic_ime_rows.sh:576
 - MULTI-RTL-CONTINUATION: arabic_ime_rows.sh:520, arabic_ime_rows.sh:522, arabic_ime_rows.sh:524, arabic_ime_rows.sh:526
 - PY-FORMAT-ON-SAVE: python_lsp_rows.sh:742, python_lsp_rows.sh:746
 - PY-INSERT-DOCSTRING: python_lsp_rows.sh:707, python_lsp_rows.sh:710, python_lsp_rows.sh:713

@@ -15,20 +15,20 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 762 carry a guard, 327 derived, 435 proximity (57%), and 20 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2323 rows below, 2132 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 191 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 764 carry a guard, 328 derived, 436 proximity (57%), and 20 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2328 rows below, 2137 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 191 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
-| AB1 | qa_touch.sh | 1178 | asserting | - | - | F03 |
-| AB1 | qa_touch.sh | 1180 | manual | - | - | F03 |
-| AB2 | qa_touch.sh | 1186 | asserting | - | AB2N | F03 |
-| AB2 | qa_touch.sh | 1188 | manual | - | AB2N (proximity) | F03 |
-| AB3 | qa_touch.sh | 1195 | asserting | - | AB3N | F03 |
-| AB3 | qa_touch.sh | 1197 | manual | - | AB3N (proximity) | F03 |
-| AB4 | qa_touch.sh | 1204 | asserting | - | AB3R | F03 |
-| AB4 | qa_touch.sh | 1206 | manual | - | AB3R (proximity) | F03 |
-| AB5 | qa_touch.sh | 1210 | asserting | - | AB3R (proximity) | F03 |
+| AB1 | qa_touch.sh | 1193 | asserting | - | - | F03 |
+| AB1 | qa_touch.sh | 1195 | manual | - | - | F03 |
+| AB2 | qa_touch.sh | 1201 | asserting | - | AB2N | F03 |
+| AB2 | qa_touch.sh | 1203 | manual | - | AB2N (proximity) | F03 |
+| AB3 | qa_touch.sh | 1210 | asserting | - | AB3N | F03 |
+| AB3 | qa_touch.sh | 1212 | manual | - | AB3N (proximity) | F03 |
+| AB4 | qa_touch.sh | 1219 | asserting | - | AB3R | F03 |
+| AB4 | qa_touch.sh | 1221 | manual | - | AB3R (proximity) | F03 |
+| AB5 | qa_touch.sh | 1225 | asserting | - | AB3R (proximity) | F03 |
 | ACCEPT-AL | accept_rows.sh | 211 | asserting | - | - | R02 |
 | ACCEPT-CLEAN | accept_rows.sh | 161 | asserting | - | - | R02 |
 | ACCEPT-DOTENV-SCOPE | completion_ime_rows.sh | 1022 | manual | - | - | F13 |
@@ -36,9 +36,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-DOTENV-SCOPE | completion_ime_rows.sh | 1026 | asserting | - | - | F13 |
 | ACCEPT-ESC | accept_rows.sh | 183 | asserting | - | - | R02 |
 | ACCEPT-ESC-CLOSED | accept_rows.sh | 192 | asserting | - | - | R02 |
-| ACCEPT-ESC-FLIP | merged_flip_rows.sh | 333 | asserting | - | - | R02 |
-| ACCEPT-ESC-TAP | merged_flip_rows.sh | 820 | manual | - | - | R02 |
-| ACCEPT-ESC-TAP | merged_flip_rows.sh | 822 | asserting | - | - | R02 |
+| ACCEPT-ESC-FLIP | merged_flip_rows.sh | 334 | asserting | - | - | R02 |
+| ACCEPT-ESC-TAP | merged_flip_rows.sh | 846 | manual | - | - | R02 |
+| ACCEPT-ESC-TAP | merged_flip_rows.sh | 848 | asserting | - | - | R02 |
 | ACCEPT-FILE | accept_rows.sh | 282 | manual | - | - | R02 |
 | ACCEPT-FILE | accept_rows.sh | 284 | asserting | - | - | R02 |
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 291 | asserting | - | - | R02 |
@@ -77,8 +77,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-PALETTE-RANK-CTRL | completion_ime_rows.sh | 1088 | manual | fuzzy-rank-by-length.patch | PR_FUZZY (proximity) | R02 |
 | ACCEPT-POPUP-ITEMS | completion_ime_rows.sh | 213 | asserting | - | - | R02 |
 | ACCEPT-POPUP-ITEMS | completion_ime_rows.sh | 215 | manual | - | - | R02 |
-| ACCEPT-POPUP-ITEMS-FLIP | merged_flip_rows.sh | 396 | asserting | - | - | R02 |
-| ACCEPT-POPUP-ITEMS-FLIP | merged_flip_rows.sh | 398 | manual | - | - | R02 |
+| ACCEPT-POPUP-ITEMS-FLIP | merged_flip_rows.sh | 397 | asserting | - | - | R02 |
+| ACCEPT-POPUP-ITEMS-FLIP | merged_flip_rows.sh | 399 | manual | - | - | R02 |
 | ACCEPT-PY | accept_rows.sh | 361 | manual | - | AFG (proximity) | F05 |
 | ACCEPT-PY | accept_rows.sh | 377 | manual | - | PYL2 (proximity) | F05 |
 | ACCEPT-PY | accept_rows.sh | 379 | asserting | - | PYL2 (proximity) | F05 |
@@ -98,9 +98,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-PY-OK | accept_rows.sh | 362 | manual | - | AFG (proximity) | F05 |
 | ACCEPT-PY-OK | accept_rows.sh | 394 | manual | - | PYK2 (proximity) | F05 |
 | ACCEPT-PY-OK | accept_rows.sh | 396 | asserting | - | PYK2 (proximity) | F05 |
-| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 408 | manual | - | POPUP_OK | R02 |
-| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 410 | manual | - | POPUP_OK (proximity) | R02 |
-| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 412 | asserting | - | POPUP_OK (proximity) | R02 |
+| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 409 | manual | - | POPUP_OK | R02 |
+| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 411 | manual | - | POPUP_OK (proximity) | R02 |
+| ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 413 | asserting | - | POPUP_OK (proximity) | R02 |
 | ACCEPT-PY-OVER-CAP | completion_ime_rows.sh | 848 | manual | - | - | R02 |
 | ACCEPT-PY-OVER-CAP | completion_ime_rows.sh | 850 | manual | - | - | R02 |
 | ACCEPT-PY-OVER-CAP | completion_ime_rows.sh | 852 | manual | - | - | R02 |
@@ -137,12 +137,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-PY-Z | accept_rows.sh | 407 | manual | - | PYK2 (proximity) | F05 |
 | ACCEPT-PY-Z | accept_rows.sh | 409 | asserting | - | PYK2 (proximity) | F05 |
 | ACCEPT-RESTART | accept_rows.sh | 174 | asserting | - | - | R02 |
-| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 651 | manual | - | RP_UP (proximity) | R02 |
-| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 653 | asserting | - | RP_POS_AFTER | R02 |
-| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 658 | manual | - | RP_POS_AFTER (proximity) | R02 |
-| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 796 | manual | - | FM1 (proximity) | R02 |
-| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 798 | manual | - | FM1 (proximity) | R02 |
-| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 800 | asserting | - | FM1 (proximity) | R02 |
+| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 677 | manual | - | RP_UP (proximity) | R02 |
+| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 679 | asserting | - | RP_POS_AFTER | R02 |
+| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 684 | manual | - | RP_POS_AFTER (proximity) | R02 |
+| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 822 | manual | - | FM1 (proximity) | R02 |
+| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 824 | manual | - | FM1 (proximity) | R02 |
+| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 826 | asserting | - | FM1 (proximity) | R02 |
 | ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 279 | manual | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 281 | asserting | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEUP | stack_restore_rows.sh | 254 | manual | - | - | F17b |
@@ -150,13 +150,15 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-SETTINGS-POPUP-IMEUP-MID | stack_restore_rows.sh | 267 | manual | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEUP-MID | stack_restore_rows.sh | 269 | asserting | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-TS | ts_settings_popup.sh | 142 | asserting | - | - | F17b |
-| ACCEPT-SIDE-BELOW | merged_flip_rows.sh | 438 | asserting | - | - | R02 |
-| ACCEPT-SIDE-RIGHT | merged_flip_rows.sh | 458 | asserting | - | - | R02 |
-| ACCEPT-STICKY-ROWS | merged_flip_rows.sh | 575 | asserting | - | FLOORPX | R02 |
-| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 639 | asserting | - | TALLIDX (proximity) | R02 |
-| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 641 | manual | - | TALLIDX (proximity) | R02 |
+| ACCEPT-SIDE-BELOW | merged_flip_rows.sh | 439 | asserting | - | - | R02 |
+| ACCEPT-SIDE-RIGHT | merged_flip_rows.sh | 469 | manual | - | SRLMARK | R02 |
+| ACCEPT-SIDE-RIGHT | merged_flip_rows.sh | 471 | asserting | - | SRLMARK (proximity) | R02 |
+| ACCEPT-STICKY-ROWS | merged_flip_rows.sh | 598 | manual | - | - | R02 |
+| ACCEPT-STICKY-ROWS | merged_flip_rows.sh | 600 | asserting | - | FLOORPX | R02 |
+| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 665 | asserting | - | TALLIDX (proximity) | R02 |
+| ACCEPT-STICKY-ROWS-TALL | merged_flip_rows.sh | 667 | manual | - | TALLIDX (proximity) | R02 |
 | ACCEPT-TAB | accept_rows.sh | 238 | asserting | - | - | R02 |
-| ACCEPT-TAB-FLIP | merged_flip_rows.sh | 350 | asserting | - | - | R02 |
+| ACCEPT-TAB-FLIP | merged_flip_rows.sh | 351 | asserting | - | - | R02 |
 | ACCEPT-TAB-LIVE | completion_ime_rows.sh | 281 | asserting | - | POPUP_OK | R02 |
 | ACCEPT-TAB-LIVE | completion_ime_rows.sh | 283 | manual | - | POPUP_OK (proximity) | R02 |
 | ACCEPT-Z | accept_rows.sh | 202 | asserting | - | - | R02 |
@@ -405,7 +407,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | DFS13A | diff_frames.sh | 372 | asserting | - | - | F12 |
 | DFS13B | diff_frames.sh | 367 | asserting | - | - | F12 |
 | DIMS | diff_frames.sh | 193 | asserting | - | - | F12 |
-| DIRTY1 | qa_touch.sh | 1160 | asserting | - | - | - |
+| DIRTY1 | qa_touch.sh | 1175 | asserting | - | - | - |
 | DISCARD-ROUTE | r11a_hunk_rows.sh | 560 | manual | - | - | R11 |
 | DISCARD-ROUTE | r11a_hunk_rows.sh | 571 | asserting | - | - | R11 |
 | DJSTEP | diff_frames.sh | 433 | asserting | - | DJFULL | F12 |
@@ -1214,19 +1216,19 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | L9 | landscape_rows.sh | 508 | manual | - | LANDLOG (proximity) | R15 |
 | L9 | landscape_rows.sh | 510 | manual | - | LANDLOG (proximity) | R15 |
 | L9 | landscape_rows.sh | 512 | asserting | - | LANDLOG (proximity) | R15 |
-| LINK0 | qa_touch.sh | 1067 | asserting | - | - | F24 |
-| LINK0b | qa_touch.sh | 1071 | asserting | - | - | F24 |
-| LINK0c | qa_touch.sh | 1075 | asserting | - | - | F24 |
-| LINK1 | qa_touch.sh | 1135 | asserting | - | - | F24 |
-| LINK10 | qa_touch.sh | 1142 | asserting | - | - | F24 |
-| LINK2 | qa_touch.sh | 1136 | asserting | - | - | - |
-| LINK3 | qa_touch.sh | 1137 | asserting | - | - | F24 |
-| LINK4 | qa_touch.sh | 1138 | asserting | - | - | - |
-| LINK5 | qa_touch.sh | 1139 | asserting | - | - | F24 |
-| LINK6 | qa_touch.sh | 1140 | asserting | - | - | - |
-| LINK7 | qa_touch.sh | 1143 | asserting | - | - | F24 |
-| LINK8 | qa_touch.sh | 1076 | asserting | - | - | F24 |
-| LINK9 | qa_touch.sh | 1082 | asserting | - | - | F24 |
+| LINK0 | qa_touch.sh | 1077 | asserting | - | - | F24 |
+| LINK0b | qa_touch.sh | 1081 | asserting | - | - | F24 |
+| LINK0c | qa_touch.sh | 1085 | asserting | - | - | F24 |
+| LINK1 | qa_touch.sh | 1145 | asserting | - | - | F24 |
+| LINK10 | qa_touch.sh | 1157 | asserting | - | - | F24 |
+| LINK2 | qa_touch.sh | 1146 | asserting | - | - | - |
+| LINK3 | qa_touch.sh | 1147 | asserting | - | - | F24 |
+| LINK4 | qa_touch.sh | 1148 | asserting | - | - | - |
+| LINK5 | qa_touch.sh | 1149 | asserting | - | - | F24 |
+| LINK6 | qa_touch.sh | 1150 | asserting | - | - | - |
+| LINK7 | qa_touch.sh | 1158 | asserting | - | - | F24 |
+| LINK8 | qa_touch.sh | 1086 | asserting | - | - | F24 |
+| LINK9 | qa_touch.sh | 1092 | asserting | - | - | F24 |
 | LS-SHOWN | term_pane_facts.sh | 240 | asserting | - | - | F06 |
 | LSP-BEHIND | problems_rows.sh | 235 | manual | lsp-behind-version.patch | - | F14 |
 | LSP-BEHIND | problems_rows.sh | 247 | manual | lsp-behind-version.patch | BEHCRC | F14 |
@@ -1258,9 +1260,11 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MA09 | maestro/run_maestro.sh | 218 | asserting | - | TREE (proximity) | R15 |
 | MA10 | maestro/run_maestro.sh | 224 | asserting | - | TREE (proximity) | R15 |
 | MB1 | qa_touch.sh | 938 | asserting | - | LB (proximity) | UX1 |
-| MB2 | qa_touch.sh | 946 | asserting | - | - | UX1 |
-| MB3-CLOSE | qa_touch.sh | 960 | asserting | - | - | F06 |
-| MB3-OPEN | qa_touch.sh | 955 | asserting | - | - | F06 |
+| MB2 | qa_touch.sh | 951 | manual | - | - | UX1 |
+| MB2 | qa_touch.sh | 953 | manual | - | - | UX1 |
+| MB2 | qa_touch.sh | 955 | asserting | - | - | UX1 |
+| MB3-CLOSE | qa_touch.sh | 970 | asserting | - | - | F06 |
+| MB3-OPEN | qa_touch.sh | 965 | asserting | - | - | F06 |
 | MC-SCROLL | fold_mc_rows.sh | 280 | asserting | - | - | R13 |
 | MD-COPY-HTML | md_link_rows.sh | 181 | asserting | - | - | F14c |
 | MD-COPY-HTML | md_link_rows.sh | 184 | manual | - | - | F14c |
@@ -1377,20 +1381,21 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | MD-TOC-CTL | md_toc_rows.sh | 134 | manual | - | - | F16 |
 | MD-TOC-CTL | md_toc_rows.sh | 141 | manual | - | - | F16 |
 | MD-TOC-CTL | md_toc_rows.sh | 143 | control | - | - | F16 |
-| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 558 | manual | - | - | F14d |
-| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 560 | asserting | - | - | F14d |
-| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 564 | manual | - | - | F14d |
+| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 563 | manual | - | - | F14d |
+| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 570 | manual | - | - | F14d |
+| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 572 | asserting | - | - | F14d |
+| MULTI-BACKSPACE-CLUSTER | arabic_ime_rows.sh | 576 | manual | - | - | F14d |
 | MULTI-RTL-CONTINUATION | arabic_ime_rows.sh | 520 | asserting | - | ALLRC (proximity) | F14e |
 | MULTI-RTL-CONTINUATION | arabic_ime_rows.sh | 522 | manual | - | ALLRC | F14e |
 | MULTI-RTL-CONTINUATION | arabic_ime_rows.sh | 524 | manual | - | ALLRC | F14e |
 | MULTI-RTL-CONTINUATION | arabic_ime_rows.sh | 526 | asserting | - | ALLRC (proximity) | F14e |
-| NAV1 | qa_touch.sh | 976 | manual | - | P2 | - |
-| NAV1 | qa_touch.sh | 978 | asserting | - | P3 | - |
-| NAV2 | qa_touch.sh | 1009 | asserting | - | - | - |
-| NAV2 | qa_touch.sh | 1011 | manual | - | NAV2NODES | - |
-| NAV2 | qa_touch.sh | 1013 | asserting | - | NAV2NODES (proximity) | - |
-| NAV2 | qa_touch.sh | 1016 | manual | - | NAV2NODES (proximity) | - |
-| NAV3 | qa_touch.sh | 1026 | asserting | - | NAV2NODES (proximity) | - |
+| NAV1 | qa_touch.sh | 986 | manual | - | P2 | - |
+| NAV1 | qa_touch.sh | 988 | asserting | - | P3 | - |
+| NAV2 | qa_touch.sh | 1019 | asserting | - | - | - |
+| NAV2 | qa_touch.sh | 1021 | manual | - | NAV2NODES | - |
+| NAV2 | qa_touch.sh | 1023 | asserting | - | NAV2NODES (proximity) | - |
+| NAV2 | qa_touch.sh | 1026 | manual | - | NAV2NODES (proximity) | - |
+| NAV3 | qa_touch.sh | 1036 | asserting | - | NAV2NODES (proximity) | - |
 | PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 642 | manual | - | - | R11 |
 | PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 660 | manual | - | - | R11 |
 | PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 663 | asserting | - | - | R11 |
@@ -1575,7 +1580,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PY6C | python_lsp_selftest.sh | 154 | asserting | - | - | - |
 | PY7 | python_lsp_rows.sh | 652 | asserting | - | - | - |
 | PYCTL | python_lsp_rows.sh | 756 | control | - | LSP_OFF | - |
-| QP1 | qa_touch.sh | 1151 | asserting | - | - | F03 |
+| QP1 | qa_touch.sh | 1166 | asserting | - | - | F03 |
 | R-ARM | qa_release.sh | 107 | asserting | - | - | R21 |
 | R-ARM1 | qa_release.sh | 100 | asserting | - | - | R21 |
 | R-ARM1b | qa_release.sh | 101 | asserting | - | - | R21 |
@@ -1997,20 +2002,20 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | SAVE-OWN-WRITE | bigfile_rows.sh | 1124 | asserting | - | - | F19 |
 | SAVE-OWN-WRITE | bigfile_rows.sh | 1126 | manual | - | - | F19 |
 | SAVE-OWN-WRITE | bigfile_rows.sh | 1128 | asserting | - | - | F19 |
-| SB1 | qa_touch.sh | 1229 | asserting | - | AB3R (proximity) | F03 |
-| SB1 | qa_touch.sh | 1231 | manual | - | - | F03 |
-| SB2 | qa_touch.sh | 1238 | asserting | - | SB1H | F03 |
-| SB2 | qa_touch.sh | 1240 | manual | - | SB1H (proximity) | F03 |
+| SB1 | qa_touch.sh | 1244 | asserting | - | AB3R (proximity) | F03 |
+| SB1 | qa_touch.sh | 1246 | manual | - | - | F03 |
+| SB2 | qa_touch.sh | 1253 | asserting | - | SB1H | F03 |
+| SB2 | qa_touch.sh | 1255 | manual | - | SB1H (proximity) | F03 |
 | SEARCH-PATTERN | landing_rows.sh | 356 | asserting | - | - | F01 |
 | SEARCH-PATTERN | landing_rows.sh | 358 | manual | - | - | F01 |
 | SELECT-WHOLE-LINES | landing_rows.sh | 268 | asserting | - | - | F01 |
 | SELECT-WHOLE-LINES | landing_rows.sh | 270 | manual | - | - | F01 |
 | SESSION-SAME | term_cwd_identity.sh | 247 | asserting | - | - | F06 |
-| SET1 | qa_touch.sh | 1033 | asserting | - | NAV2NODES (proximity) | UX1 |
-| SET2 | qa_touch.sh | 1038 | asserting | - | - | UX1 |
-| SET3 | qa_touch.sh | 1050 | manual | - | - | - |
-| SET3 | qa_touch.sh | 1052 | asserting | - | - | - |
-| SET3 | qa_touch.sh | 1054 | asserting | - | - | - |
+| SET1 | qa_touch.sh | 1043 | asserting | - | NAV2NODES (proximity) | UX1 |
+| SET2 | qa_touch.sh | 1048 | asserting | - | - | UX1 |
+| SET3 | qa_touch.sh | 1060 | manual | - | - | - |
+| SET3 | qa_touch.sh | 1062 | asserting | - | - | - |
+| SET3 | qa_touch.sh | 1064 | asserting | - | - | - |
 | SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 690 | manual | - | NZQ (proximity) | F17b |
 | SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 692 | asserting | - | NZQ (proximity) | F17b |
 | SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 694 | asserting | - | NZQ (proximity) | F17b |
@@ -2342,4 +2347,4 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | WELCOME-TAB | r12_rows.sh | 146 | asserting | - | BOOT_ROWS | - |
 | WELCOME-TAB | r12_rows.sh | 148 | asserting | - | BOOT_ROWS | - |
 | WELCOME-TAB | r12_rows.sh | 150 | asserting | - | - | - |
-| WELROW1 | qa_touch.sh | 1246 | asserting | - | SB1H (proximity) | UX1 |
+| WELROW1 | qa_touch.sh | 1261 | asserting | - | SB1H (proximity) | UX1 |
