@@ -4,6 +4,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK this leg was invoked with, refusing a flag there
+. "$(dirname "$0")/lib/sha.inc.sh"   # sha(): the twelve characters that identify a screen
 . "$(dirname "$0")/lib/type_text.inc.sh"   # txt(): the type, and TXT_WAIT for how long this screen needs
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
 . "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
@@ -164,7 +165,6 @@ PYX
 }
 alive() { adb shell pidof $PKG >/dev/null || { sleep 2; adb shell pidof $PKG >/dev/null; }; }   # one failed pidof is not a death certificate: adb can drop a call under load, and the row must not read that as a crash
 ROWLOG=0    # the log's length at the end of the previous row: the start of this row's own window
-sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 # THE FATAL THAT BELONGS TO THIS APP, BY PID AND NOT BY A "Process:" LINE. This image's AndroidRuntime prints "PID: <pid>"
 # after a FATAL EXCEPTION and no "Process: <name>" line at all - zero such lines in run 49804973384's whole logcat - so a
 # package-name match would find nothing even for a real crash. The app's own pids are read from the window instead: every

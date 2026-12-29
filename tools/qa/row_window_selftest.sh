@@ -1,4 +1,5 @@
 . "$(dirname "$0")/lib/row_evidence.inc.sh"   # row_evidence_missing: a row cannot stand on a file this run never wrote
+. "$(dirname "$0")/lib/sha.inc.sh"   # sha(): the twelve characters that identify a screen
 #!/usr/bin/env bash
 # row_window_selftest.sh - prove the shared crash reader looks at a row's window, and show the defect when it does not.
 #
@@ -59,7 +60,6 @@ crashed_old(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR
   grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
   return 1; }
 helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
-sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED, AND A ROW THAT RECORDS A DEATH SAYS SO. The app-death checks below
 # run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate
 # lib/row_cells.inc.sh's res and resm already carry. A lost emulator leaves the row's own verdict instead of a FAIL

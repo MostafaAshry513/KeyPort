@@ -5,6 +5,7 @@
 # THE TOGGLE IS THE SUBJECT HERE: the Ctrl+` presses below measure the terminal toggle (GT5c-ctrl-backtick and the focus
 # rows that follow it), they are not a way of reaching a state. Read by a state helper they would stop measuring the chord.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK this leg was invoked with, refusing a flag there
+. "$(dirname "$0")/lib/sha.inc.sh"   # sha(): the twelve characters that identify a screen
 . "$(dirname "$0")/lib/type_text.inc.sh"   # txt(): the type, and TXT_WAIT for how long this screen needs
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
@@ -52,7 +53,6 @@ shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 texts() { local _x; _x=$(dump "$1") || return 1; printf '%s\n' "$_x" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$' || true; return 0; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 alive() { adb shell pidof $PKG >/dev/null; }
-sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 raw()  { adb exec-out screencap > "$OUT/$1.raw"; }
 # terminal header: echoes "guard bottom left right" - guard=1 when a 'Terminal N/M' node exists, then its header-row bounds
 termhdr() { dump "$1" >/dev/null || { echo '0 0 0 0'; return 0; }

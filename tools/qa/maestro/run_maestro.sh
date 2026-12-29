@@ -26,6 +26,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 dump_row MAESTRO   # a dump-stats.txt line from this file names the row, not just the file
 . "$(cd "$(dirname "$0")" && pwd)/../lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(cd "$(dirname "$0")" && pwd)/../lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
+. "$(cd "$(dirname "$0")" && pwd)/../lib/sha.inc.sh"   # sha(): the twelve characters that identify a screen
 FLOWS=$HERE/flows
 mkdir -p "$OUT/shots" "$OUT/junit"
 mkdir -p "$OUT/junit" "$OUT/shots"
@@ -56,7 +57,6 @@ texts() { dump "$1"; grep -o 'text="[^"]*"' "$OUT/$1.xml" | sed 's/text="//;s/"$
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 alive() { adb shell pidof $PKG >/dev/null; }
 
-sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED. The app-death checks run only against a device adb can still see, so a
 # lost emulator leaves the row as it was instead of writing a FAIL for an app that never died - run 49091197253 wrote
 # TERM-NOTICE-UNGRANTED as FAIL while its own evidence said NO-SIGNAL, and every such red costs an hour of believing the

@@ -33,6 +33,7 @@
 # with the same id and the same evidence: a leg whose APK did not install has measured nothing, and the rows after it
 # would report NO-SIGNAL about a package that was never there.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/sha.inc.sh"   # sha(): the twelve characters that identify a screen
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-caret-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
@@ -253,7 +254,6 @@ PYX
 
 alive() { adb shell pidof $PKG >/dev/null || { sleep 2; adb shell pidof $PKG >/dev/null; }; }   # one failed pidof is not a death certificate: adb can drop a call under load, and the row must not read that as a crash
 
-sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 
 res_guarded() { # id feature ok evidence
   # A row that could not reach its subject reports NO-SIGNAL, never a verdict on the feature: the guard is here, in the

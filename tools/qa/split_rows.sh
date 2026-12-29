@@ -6,6 +6,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # THE TOGGLE IS THE SUBJECT HERE: the Ctrl+` press in the SH1 block is part of the split/focus row it belongs to, not a way
 # of reaching a state; the same script also uses ensure_panel/ensure_hidden where a state is all it needs.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/sha.inc.sh"   # sha(): the twelve characters that identify a screen
 . "$(dirname "$0")/lib/type_text.inc.sh"   # txt(): the type, and TXT_WAIT for how long this screen needs
 . "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
@@ -55,7 +56,6 @@ want_open()  { tree_open || { ctrl b; sleep 1; }; return 0; }
 want_close() { tree_open && { ctrl b; sleep 1; }; return 0; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 alive() { adb shell pidof $PKG >/dev/null; }
-sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 # NO DOCUMENT, NO READING. FIXTURE-OPEN sets DOCW when the project never opened; the guard lives in the emitter so no row
 # below writes PASS or FAIL about a screen that never held a document (run 48455612919 SP15 PASSed on "0 Z nodes" with
 # nothing open). Same shape as precondition.inc.sh in the row scripts: one place, every caller.
