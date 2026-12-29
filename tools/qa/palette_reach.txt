@@ -15,6 +15,7 @@ edit.collapseSpaces	Edit: Collapse Runs of Spaces
 edit.collapseToEnd	Edit: Collapse the Selection to Its End
 edit.collapseToStart	Edit: Collapse the Selection to Its Start
 edit.complete	Edit: Show Completions
+edit.copyColumn	Edit: Copy the Column...
 edit.copyFence	Edit: Copy the Selection as a Code Block
 edit.copyFlattened	Edit: Copy the Selection as a Single Line
 edit.copyLine	Edit: Copy
