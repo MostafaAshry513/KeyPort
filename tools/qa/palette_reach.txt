@@ -114,6 +114,7 @@ edit.tableColumnRight	Edit: Insert a Table Column to the Right
 edit.tableRowAbove	Edit: Insert a Table Row Above
 edit.tableRowBelow	Edit: Insert a Table Row Below
 edit.tableRowDelete	Edit: Delete the Table Row at the Caret
+edit.tableRowFromSelection	Markdown: Convert Selection to a Table Row
 edit.toCamel	Edit: Transform to camelCase
 edit.toConstant	Edit: Transform to CONSTANT_CASE
 edit.toKebab	Edit: Transform to kebab-case
