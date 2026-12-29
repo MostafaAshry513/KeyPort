@@ -133,9 +133,22 @@ def score():
     return round(earned, 1), rows, floor, len(runs)
 
 
+
+def missing_ledgers(path=LEDGERS):
+    """The reason this cannot compute a bar, or None."""
+    if not os.path.isdir(path):
+        return path + " is not a directory, so no ledger can be read"
+    if not glob.glob(os.path.join(path, "*.tsv")):
+        return path + " holds no *.tsv ledger, so there is no run to score"
+    return None
+
 def main(argv):
     if '--self-test' in argv:
         return self_test()
+    why = missing_ledgers()
+    if why:
+        print("bar_score: cannot compute a bar: " + why)
+        return 2
     earned, rows, floor, nruns = score()
     if '--steps' in argv:
         for step, name, weight, state, run, n in rows:
@@ -169,6 +182,14 @@ def self_test():
     v2 = [('r1', {'A1': 'PASS'}), ('r2', {'A2': 'PASS'})]
     case(not any(all(x.get(i) == 'PASS' for i in ['A1', 'A2']) for _r, x in v2),
          'the same two ids split across two runs earn nothing')
+    import io, contextlib, tempfile
+    _buf = io.StringIO()
+    with contextlib.redirect_stdout(_buf):
+        _rc = main([])
+    case(_rc == 0, "a computable bar exits 0 whatever its value")
+    with tempfile.TemporaryDirectory() as _d:
+        case(missing_ledgers(_d) is not None, "an empty ledger directory cannot produce a number")
+        case(missing_ledgers(os.path.join(_d, "nope")) is not None, "a missing ledger directory cannot produce a number")
     print('bar_score self-test: %d case(s) wrong' % bad)
     return 1 if bad else 0
 
