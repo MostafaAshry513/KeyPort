@@ -5935,6 +5935,17 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             synchronized(lspLock) {
                 lspSyncedText.remove(uri)
                 if (lspOpen.remove(uri)) runCatching { c.didClose(uri) }
+                // A CLIENT WHOSE LAST DOCUMENT CLOSED IS A PROCESS NOBODY IS USING. Until now the map lost an entry only
+                // when the client itself disconnected, so a server outlived its documents: a file moved to another project
+                // starts a second client for the new root and the old one keeps running on the server, holding memory for
+                // a folder no tab has open. The check is on the documents that are still open, by the same key, using
+                // peek - a close path must never start a round trip to answer whether it can stop something.
+                if (key != null) {
+                    val stillUsed = docs.any { d -> RemoteLangs.forScope(d.scope)?.let { l -> remoteRoots.keyFor(l.id, d.remote) } == key }
+                    if (!stillUsed) {
+                        val mine = synchronized(remoteStartLock) { if (remoteLsp[key] === c) remoteLsp.remove(key) else null }
+                        if (mine != null) runCatching { c.stop() }
+                    }
                 // The staged copy exists only while the document is open: one directory per tab, removed with it, so
                 // filesDir does not accumulate a directory per document ever opened.
                 if (uri.startsWith(lspStageRoot)) runCatching { stagedFileOf(uri)?.parentFile?.deleteRecursively() }

@@ -49,4 +49,25 @@ class RemoteRootsTest {
         assertEquals("/srv", roots.peek("py", "/srv/p"))
         assertEquals("peek did not add a round trip", 1, calls)
     }
+
+    // ---- the question a tab close asks: does anything still belong to this client ----
+
+    @Test fun aDocumentInAKnownFolderBelongsToItsKey() {
+        val roots = RemoteRoots()
+        roots.of("py", "/srv/p/src", { "/srv/p" })
+        assertEquals("py|/srv/p", roots.keyFor("py", "/srv/p/src/a.py"))
+    }
+
+    /** A folder nobody has resolved answers null - the same answer as "not mine", and never a round trip. */
+    @Test fun aDocumentInAnUnknownFolderBelongsToNothing() {
+        val roots = RemoteRoots()
+        assertNull(roots.keyFor("py", "/srv/p/src/a.py"))
+        assertNull("no path, no key", roots.keyFor("py", null))
+    }
+
+    @Test fun aFileDirectlyUnderTheRootFolderUsesThatFolder() {
+        val roots = RemoteRoots()
+        roots.of("py", "/srv/p", { "/srv/p" })
+        assertEquals("py|/srv/p", roots.keyFor("py", "/srv/p/a.py"))
+    }
 }
