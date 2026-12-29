@@ -5922,8 +5922,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * open now, so a move (which leaves a client on a root nobody names any more) is covered by the same code as a close.
      * The map is small - one client per language per project root - so this is a handful of comparisons.
      */
-    private fun sweepRemoteLspClients() {
-        val live = docs.mapNotNull { d -> RemoteLangs.forScope(d.scope)?.let { l -> remoteRoots.keyFor(l.id, d.remote) } }.toSet()
+    private fun sweepRemoteLspClients(open: List<Doc> = docs.toList()) {
+        val live = open.mapNotNull { d -> RemoteLangs.forScope(d.scope)?.let { l -> remoteRoots.keyFor(l.id, d.remote) } }.toSet()
         val stopped = synchronized(remoteStartLock) {
             val dead = LspSweep.dead(remoteLsp.keys.toList(), live)
             dead.mapNotNull { k -> remoteLsp.remove(k) }
@@ -5933,6 +5933,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
 
     private fun lspClose(doc: Doc) {
         val uri = lspUri(doc)
+        // A CLOSE THAT CANNOT NAME ITS KEY MUST STILL LEAVE NO ORPHAN. The close path stops the client its key names, and a
+        // remote tab whose root is not known yet names nothing: the entry then lives on until some later client starts, and
+        // if none does it lives until the session ends. The sweep is the only thing that can stop it, and it needs the tabs
+        // that REMAIN - taken here, on the UI thread, because the sweep runs inside the close thread and that thread must
+        // not read the live tab list. The closing tab is excluded: it is not a user of its own client any more.
+        val remaining = docs.filter { it !== doc }
         val lang = if (doc.remote != null) RemoteLangs.forScope(doc.scope) else null
         // peek, not of: this runs on the UI thread from a tab close and must not start a round trip.
         val key = lang?.let { l -> doc.remote?.substringBeforeLast('/', "/")?.ifEmpty { "/" }?.let { d -> remoteRoots.peek(l.id, d)?.let { l.id + "|" + it } } }
@@ -5957,7 +5963,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     android.util.Log.i("KeyPort", "lsp.close target=none remote=true key=null uri=$uri")
                     null
                 }
-            } ?: return@Thread
+            } ?: run {
+                // Nothing to tell: a remote tab whose root is not known yet. The sweep below is the only thing that can
+                // stop the client this close could not name, so it runs here too rather than after the early return.
+                sweepRemoteLspClients(remaining)
+                return@Thread
+            }
             synchronized(lspLock) {
                 lspSyncedText.remove(uri)
                 if (lspOpen.remove(uri)) runCatching { c.didClose(uri) }
@@ -5977,6 +5988,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 // filesDir does not accumulate a directory per document ever opened.
                 if (uri.startsWith(lspStageRoot)) runCatching { stagedFileOf(uri)?.parentFile?.deleteRecursively() }
             }
+            sweepRemoteLspClients(remaining)
         }.start()
     }
 
