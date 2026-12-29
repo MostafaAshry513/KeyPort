@@ -790,6 +790,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("File: Copy as Markdown Link", "") { copyMarkdownLink() },
         Cmd("File: Copy This File's Folder", "") { copyThisFileFolder() },
         Cmd("File: Copy This File's URI", "") { copyThisFileUri() },
+        Cmd("File: Copy the File's Statistics", id = "file.copyStats", "") { copyFileStatistics() },
         Cmd("File: Copy the Open Tabs", "") { copyOpenTabs() },
         Cmd("File: Copy This File's Name Without Extension", "") { copyThisFileStem() },
         Cmd("File: Copy the Selection's Line Range", "") { copySelectionRangeRef() },
@@ -1181,7 +1182,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "find.open" to { openFind(false) }, "find.replace" to { openFind(true) }, "find.fromClipboard" to { findFromClipboard() }, "find.replaceFromClipboard" to { replaceWithClipboard() }, "find.replaceInSelection" to { replaceAllInSelection() }, "find.replaceInSelectionPreview" to { replaceInSelectionPreview() }, "search.fromClipboard" to { searchInFilesFromClipboard() }, "search.forSelection" to { searchInFilesForSelection() }, "search.forWord" to { searchInFilesForWord() }, "search.fileRefs" to { searchFileReferences() }, "search.copyResults" to { copySearchResults() }, "search.again" to { searchAgain() }, "find.inSelection" to { findInSelection() }, "find.inSelectionPrev" to { findInSelectionPrev() }, "find.caseSensitive" to { toggleFindCase() }, "find.regex" to { toggleFindRegex() }, "find.wholeWord" to { toggleFindWholeWord() }, "find.editReplacement" to { editFindReplacement() },
         "search.project" to { searchScope = null; searchNameFilter = null; openPalette(PalMode.SEARCH) }, "search.inFolder" to { searchInThisFolder() }, "search.inPattern" to { searchInFilesMatching() }, "search.replaceInFolder" to { replaceInThisFolder() }, "run.start" to { runCurrentFile() }, "python.runTestsInFile" to { runTestsInFile() }, "python.runTestClass" to { runTestClassAtCaret() }, "python.insertMainGuard" to { insertMainGuard() }, "python.insertShebang" to { insertShebang() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "problems.next" to { problemStep(true) }, "problems.copy" to { copyProblemsAsText() }, "problems.prev" to { problemStep(false) }, "symbols.project" to { openPalette(PalMode.SYMBOLS) }, "search.replaceInFiles" to { searchScope = null; startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { searchScope = null; startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO }, "goto.lineFromClipboard" to { gotoLineFromClipboard() }, "goto.lineFromSelection" to { gotoLineFromSelection() }, "goto.fileStart" to { editOp { (it as? KpEditor)?.gotoFileStart() } }, "goto.fileEnd" to { editOp { (it as? KpEditor)?.gotoFileEnd() } }, "go.nextBlankLine" to { gotoBlankLine(true) }, "go.prevBlankLine" to { gotoBlankLine(false) },
         "file.reopenUtf8" to { reopenAs("UTF-8") }, "file.reopenUtf16le" to { reopenAs("UTF-16LE") }, "file.reopenUtf16be" to { reopenAs("UTF-16BE") }, "file.reopenUtf32le" to { reopenAs("UTF-32LE") }, "file.reopenUtf32be" to { reopenAs("UTF-32BE") }, "file.reopenWin1252" to { reopenAs("windows-1252") }, "file.reopenLatin1" to { reopenAs("ISO-8859-1") },
-        "file.copyPath" to { copyDocPath(false) }, "file.copyShellPath" to { copyShellPath() }, "file.copyMarkdownLink" to { copyMarkdownLink() }, "file.copyFileFolder" to { copyThisFileFolder() }, "file.copyFileUri" to { copyThisFileUri() }, "file.copyTabs" to { copyOpenTabs() }, "file.copyFileStem" to { copyThisFileStem() }, "file.copyRangeRef" to { copySelectionRangeRef() }, "file.copyRelativePath" to { copyDocPath(true) },
+        "file.copyPath" to { copyDocPath(false) }, "file.copyShellPath" to { copyShellPath() }, "file.copyMarkdownLink" to { copyMarkdownLink() }, "file.copyFileFolder" to { copyThisFileFolder() }, "file.copyStats" to { copyFileStatistics() }, "file.copyFileUri" to { copyThisFileUri() }, "file.copyTabs" to { copyOpenTabs() }, "file.copyFileStem" to { copyThisFileStem() }, "file.copyRangeRef" to { copySelectionRangeRef() }, "file.copyRelativePath" to { copyDocPath(true) },
         "file.copyFileName" to { copyFileName() },
         "file.copyLineRef" to { copyLineRef() },
         "file.copyFolderPath" to { copyFolderPath() },
@@ -5600,6 +5601,22 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * folded text and refuses only an empty or all-whitespace selection - text that was already flat is still copied,
      * which is the one case the editing command answers null for.
      */
+    /**
+     * File: Copy the File's Statistics - a commit message, a bug report or a review comment wants a file's size and
+     * shape, and `Edit: Count Words and Characters` counts a SELECTION, not a file: the size on disk is not in the buffer
+     * at all, because the buffer is decoded text while the file carries an encoding, a BOM and a line-ending convention
+     * that change the byte count. [FileStats.line] takes the bytes the caller has (the file's, when there is one) and the
+     * text from the buffer, and answers one sentence. A tab with no file is refused out loud.
+     */
+    private fun copyFileStatistics() {
+        val doc = docs.getOrNull(active) ?: run { say("file.copyStats", "No file is open"); return }
+        val text = doc.content.toString()
+        val bytes = runCatching { doc.uri?.let { contentResolver.openInputStream(it)?.use { s -> s.readBytes().size.toLong() } } }.getOrNull()
+        val line = FileStats.line(bytes ?: text.toByteArray().size.toLong(), text)
+        setClipboard(line)
+        say("file.copyStats", line)
+    }
+
     private fun copySelectionFlat() {
         val ed = editor ?: run { say("edit.copyFlattened", "No editor to read"); return }
         val c = ed.cursor

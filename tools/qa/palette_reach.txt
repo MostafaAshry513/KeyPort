@@ -140,6 +140,7 @@ file.copyPath	File: Copy Path
 file.copyRangeRef	File: Copy the Selection's Line Range
 file.copyRelativePath	File: Copy Relative Path
 file.copyShellPath	File: Copy Shell-Quoted Path
+file.copyStats	File: Copy the File's Statistics
 file.copyTabs	File: Copy the Open Tabs
 file.explorerCollapseAll	File: Collapse All Folders
 file.explorerCopyPath	File: Copy Explorer Path
