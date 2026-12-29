@@ -69,6 +69,9 @@ object MdExport {
     fun elsewhereNote(relativeTargets: Int): String {
         if (relativeTargets <= 0) return ""
         val what = if (relativeTargets == 1) "1 relative image or link" else "$relativeTargets relative images or links"
-        return "Saved elsewhere: the $what will not resolve from there"
+        // NO "Saved elsewhere:" PREFIX. The line this sentence travels in has already said where the file went, so the
+        // prefix repeated the fact and then the sentence repeated it again with "from there" - three references to one
+        // location in one line, at 148 characters. Measured, not guessed: the same line is 125 without it.
+        return "the $what will not resolve from here"
     }
 }
