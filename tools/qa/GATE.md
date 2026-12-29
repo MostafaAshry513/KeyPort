@@ -810,13 +810,13 @@ row is the only place that difference can be recorded.
 - F12-REMOTE-CRLF: run_f01_f22.sh:1675
 - F12-REMOTE-END: run_f01_f22.sh:1665
 - F12-REMOTE-TYPE: run_f01_f22.sh:1671
-- F19-WIN1252: run_f01_f22.sh:2001
+- F19-WIN1252: run_f01_f22.sh:2007
 - GIT-WRAP-PERF: split_rows.sh:384, split_rows.sh:386
 - PY4: python_lsp_rows.sh:589
 - PY6: python_lsp_rows.sh:626
 - PY6C: python_lsp_rows.sh:643, python_lsp_selftest.sh:150, python_lsp_selftest.sh:154
 - R-ENC-16LE-BOM-AFTER-RESTORE: restore_enc_rows.sh:514, restore_enc_rows.sh:519, restore_enc_rows.sh:525, restore_enc_rows.sh:528, restore_enc_rows.sh:547, restore_enc_rows.sh:550, restore_enc_rows.sh:553, restore_enc_rows.sh:556, restore_enc_rows.sh:607, restore_enc_rows.sh:609, restore_enc_rows.sh:614, restore_enc_rows.sh:616
-- R09-REPLACE: run_f01_f22.sh:2422
-- TREE: run_f01_f22.sh:2509, run_f01_f22.sh:2539
+- R09-REPLACE: run_f01_f22.sh:2428
+- TREE: run_f01_f22.sh:2515, run_f01_f22.sh:2545
 - W14-REGRESSION: gate_walk.sh:378
 <!-- END ROW COORDINATES -->
