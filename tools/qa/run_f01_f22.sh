@@ -1676,8 +1676,14 @@ res F12-REMOTE-CRLF "variant D (local CRLF, Ctrl+End, zz) keeps line1/line2 (dia
 # NOTE: the next steps need the ssh session state, so reopen the remote folder as before
 sudo -u qa bash -c 'printf "line1\r\nline2\r\n" > /home/qa/crlf.txt'
 
-cshift g; sleep 5; shot 54-git; G=$(texts s54 | grep -c 'tracked.txt'); key esc
-res F13-GIT-LIST "Ctrl+Shift+G lists changed file tracked.txt (remote git, same session as SFTP)" $([ "$G" -gt 0 ] && echo 1 || echo 0) "tracked.txt nodes: $G; $(texts s54 | grep -m1 'Failed' | cut -c1-80)"
+# ONE DUMP, READ TWICE, AND READ BEFORE THE PANEL CLOSES. `texts s54` is a dump and not a lookup: called in the evidence
+# cell it re-dumped the screen after `key esc`, so the cell judged a frame the verdict never saw AND overwrote s54.xml,
+# which is the artifact 54-git.png is the picture of. The reading is taken once, here, and the cell quotes it.
+cshift g; sleep 5; shot 54-git; texts s54 >/dev/null 2>&1
+G=$(grep -o 'text="[^"]*"' "$OUT/s54.xml" | grep -c 'tracked.txt')
+GFAIL=$(grep -o 'text="[^"]*"' "$OUT/s54.xml" | grep -m1 'Failed' | cut -c1-80)
+key esc
+res F13-GIT-LIST "Ctrl+Shift+G lists changed file tracked.txt (remote git, same session as SFTP)" $([ "$G" -gt 0 ] && echo 1 || echo 0) "tracked.txt nodes: $G, read from s54.xml, the dump 54-git.png is the picture of; the same dump's failure line: ${GFAIL:-none}"
 adb shell input keycombination $ALT ${K[e]}; sleep 4; shot 53-remote-tree; N=$(texts s53 | grep -c 'crlf.txt')
 res R04 "Alt+E shows server folder in sidebar" $([ "$N" -gt 0 ] && echo 1 || echo 0) "crlf.txt nodes: $N"
 # F09 remote grep (Alt+G): a needle on line 3 of a server file must be listed with its line number, and the row must open the file at that line.
