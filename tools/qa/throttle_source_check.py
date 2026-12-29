@@ -46,7 +46,12 @@ THROTTLE_AT = 'System.nanoTime() - requestTime < editor.getProps().cancelComplet
 # Where the branch ends: the post that makes the deferral real. Read from the same anchor forward, never the whole file,
 # because `requireCompletion()` and `hide(` appear in many branches and a whole-file search would pass on any of them.
 POST_AT = 'postDelayed(pendingCompletion, waitMs)'
-WINDOW = 2000  # characters after the anchor; the branch is about 700, and the bound keeps a missing post local
+# WHERE THE BRANCH ENDS: its own return. A fixed character window was the first bound here and it is the wrong kind of
+# bound - it can be outgrown by a comment. Measured at 5ebbcdb2: the post sits 2793 characters after the anchor because
+# the branch carries a documented local-modification marker, so a branch that defers correctly was reported as one that
+# drops the keystroke. The return is structural: nothing after it belongs to the branch, and no comment can move it.
+RETURN_AT = '\n            return;'
+WINDOW = 8000  # fallback only, for a copy whose branch has no return at that indentation
 
 
 def findings_in(text):
@@ -57,6 +62,9 @@ def findings_in(text):
         return ['the throttle branch is gone: no comparison against cancelCompletionNs in this file, so a burst is '
                 'neither deferred nor reported and both throttle rows measure nothing']
     branch = text[i:i + WINDOW]
+    stop = branch.find(RETURN_AT)
+    if stop >= 0:
+        branch = branch[:stop]
     end = branch.find(POST_AT)
     if end < 0:
         # THE POST IS THE DEFERRAL. Without it the branch hides and returns, which is the defect the row was written
@@ -123,6 +131,15 @@ def self_test():
     got = findings_in(anchorless)
     cases.append(('no anchor', len(got) == 1 and 'throttle branch is gone' in got[0],
                   'a copy with no cancelCompletionNs comparison should name exactly that: %s' % got))
+
+    # A COMMENT MUST NOT BE ABLE TO RED IT. The bound used to be a character count, and a documented marker inside the
+    # branch pushed the post past it: the tree's own branch was reported as one that drops the keystroke while the post
+    # was there, 2793 characters after the anchor. This case inserts more prose than the old window and requires the
+    # shipped shape to stay clean.
+    padded = base.replace(POST_AT, ('// a comment line that belongs to nobody\n' * 80) + POST_AT, 1)
+    got = findings_in(padded)
+    cases.append(('prose inside the branch', got == [],
+                  'a long comment before the post was read as a missing post: %s' % got))
 
     bad = [c for c in cases if not c[1]]
     for label, ok, why in cases:
