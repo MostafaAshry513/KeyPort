@@ -76,6 +76,20 @@ tap_text() { dump "$1" >/dev/null 2>&1 || return 1
   text_attrs_center "$OUT/$1.xml" "$2"; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
 palcmd() { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
+
+# palrows QUERY TAG -> the number of rows the palette listed for QUERY, from the app's own line.
+#   THE APP WRITES `palette <where> mode=<mode> index=<i> of <n>` on every change, so the LAST such line after the query is
+#   typed is this query's list, and n=0 means the build carries no command whose label matches. That is the difference
+#   between "the command ran and did nothing" and "the command is not in this build", and a row that cannot tell them
+#   writes the first when the truth is the second.
+palrows() { # QUERY TAG
+  local q=$1 tag=$2 mark line
+  mark=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
+  cshift p; sleep 1; txt "$q"; sleep 1; shot "$tag"
+  line=$(tail -n +$((mark + 1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -o 'palette [a-z]* mode=[A-Za-z]* index=[0-9-]* of [0-9]*' | tail -1)
+  PAL_LAST=$line
+  printf '%s' "$line" | sed -n 's/.* of \([0-9]*\)$/\1/p'
+}
 hasc()   { texts "$2" | grep -cF -- "$1"; }        # text nodes containing a literal string
 hasex()  { texts "$2" | grep -cxF -- "$1"; }       # text nodes exactly equal to a literal string
 park()   { $ADB shell input keycombination $CTRL $(keycode_of end); sleep 0.8; key enter; sleep 0.8; }
@@ -337,7 +351,16 @@ tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 4; park
 $ADB shell input keycombination $CTRL $(keycode_of home); sleep 1                 # Ctrl+Home: the caret to the first line
 $ADB shell input keycombination $SHIFT $(keycode_of end); sleep 1                # Shift+End: that whole line, selected
 SEL0=$(status cf0)
-palcmd "Edit: Copy the Selection as a Code Block"; sleep 2
+CFROWS=$(palrows "Copy the Selection as a Code Block" cf-palette)
+if [ "${CFROWS:-x}" = 0 ]; then
+  # THE COMMAND IS NOT IN THIS BUILD, and that is not the row failing: the row asserts an editor selection wrapped in a
+  # fence carrying the tab's language, and there is no palette command that does it at HEAD - the label is in no Cmd(...)
+  # in app/src/main, and the palette listed 0 rows for the query. The copy that DID ship is the markdown preview's, and it
+  # does the inverse: MdCodeCopy strips the fence and the language tag on purpose. Pointing this row at that one would be a
+  # row asserting something it does not test.
+  resn COPY-FENCE "first line of sym_a.py selected, palette Edit: Copy the Selection as a Code Block, pasted into a new tab: the clipboard carries a fenced block whose tag is the tab's own language" "this build carries no palette command 'Edit: Copy the Selection as a Code Block': the palette listed 0 rows for that query (its own line '${PAL_LAST:-none}'), so the command was never pressed and nothing about the copy was measured. The feature this row asserts has not been built; the copy that shipped is the preview's, which strips the fence rather than adding one"
+else
+sleep 2
 FTO=$(texts cf-toast); FTO1=$(printf '%s' "$FTO" | tr '\n' '|')
 TOK=$(printf '%s\n' "$FTO" | grep -c 'Copied as a .* code block')
 ctrl n; sleep 2; ctrl v; sleep 2; texts cf-paste >/dev/null
@@ -361,10 +384,15 @@ if [ -z "$CFWHY" ]; then
 else
   resn COPY-FENCE "first line of sym_a.py selected, palette Edit: Copy the Selection as a Code Block, pasted into a new tab" "$CFWHY"
 fi
+fi
 # COPY-FENCE-CTL: with nothing selected the same command refuses instead of copying an empty fence, and the clipboard
 # keeps what it held - the control is the fence the row above put there, so it must still be there after the refusal.
 $ADB shell input keycombination $CTRL $(keycode_of home); sleep 1                 # Ctrl+Home collapses the selection
-palcmd "Edit: Copy the Selection as a Code Block"; sleep 2
+CCROWS=$(palrows "Copy the Selection as a Code Block" cf-ctl-palette)
+if [ "${CCROWS:-x}" = 0 ]; then
+  resn COPY-FENCE-CTL "nothing selected, same command: it refuses and says Select the code to copy first, and the clipboard still carries the fence from the row above" "this build carries no palette command 'Edit: Copy the Selection as a Code Block': the palette listed 0 rows for that query (its own line '${PAL_LAST:-none}'), so the refusal this row reads was never produced and nothing about the clipboard was measured"
+else
+sleep 2
 CTO=$(texts cf-ctl-toast); CTO1=$(printf '%s' "$CTO" | tr '\n' '|')
 CREF=$(printf '%s\n' "$CTO" | grep -c 'Select the code to copy first')
 ctrl n; sleep 2; ctrl v; sleep 2; texts cf-ctl >/dev/null
@@ -381,13 +409,18 @@ if [ -z "$CCWHY" ]; then
 else
   resn COPY-FENCE-CTL "nothing selected, same command" "$CCWHY"
 fi
+fi
 #
 # COPY-OUTLINE: "Go: Copy the Outline" puts the file's symbols on the clipboard as one <kind> <name>  :<line> per line,
 # indented by nesting, through the same SymbolOutline.extract the outline list uses. The row reads the clipboard back and
 # counts what it can see: lines carrying the "  :<n>" suffix, and whether that count is the number the toast named. The
 # fixture is Python; the claim under test is the copy, not the Go grammar, and the row says so.
 tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 3; park
-palcmd "Go: Copy the Outline"; sleep 2
+OLROWS=$(palrows "Copy the Outline" ol-palette)
+if [ "${OLROWS:-x}" = 0 ]; then
+  resn COPY-OUTLINE "Go: Copy the Outline puts one <kind> <name>  :<line> per symbol on the clipboard, and the count matches the toast" "this build carries no palette command 'Go: Copy the Outline': the palette listed 0 rows for that query (its own line '${PAL_LAST:-none}'), so the command was never pressed and nothing about the clipboard was measured - found while reading this file for the two fence rows, which have the same defect"
+else
+sleep 2
 OTO=$(texts ol-toast); OTO1=$(printf '%s' "$OTO" | tr '\n' '|')
 OCN=$(printf '%s\n' "$OTO" | grep -o -m1 -E 'Copied [0-9]+ symbol' | grep -o -E '[0-9]+' | head -1)
 ctrl n; sleep 2; ctrl v; sleep 2; texts ol-paste >/dev/null
@@ -403,6 +436,7 @@ if [ -z "$OWHY" ]; then
   res COPY-OUTLINE "palette Go: Copy the Outline on sym_a.py, pasted into a new tab: the clipboard carries one kind-name-line per symbol in the form the outline list uses ($OLINES line(s), the app said $OCN symbol(s))" 1 "toast nodes '$OTO1'; the pasted tab's text nodes are in ol-paste.xml"
 else
   resn COPY-OUTLINE "palette Go: Copy the Outline on sym_a.py, pasted into a new tab" "$OWHY"
+fi
 fi
 #
 # SYMBOL-NEXT / SYMBOL-PREV: the caret jumps to the next or previous symbol's line, through SymbolNav.step. The reading is
