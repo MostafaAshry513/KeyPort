@@ -114,6 +114,21 @@ adb shell am force-stop com.google.android.documentsui; fresh clear; fresh
 # side effect of it.
 if saf_open_folder kpproj openchk; then OPEN_OK=1; OPEN_WHY=""; else OPEN_OK=0; OPEN_WHY="$SAF_WHY"; fi
 OPEN_RET="$SAF_RET"
+  # A PROMPT THAT IS UP IS A SCREEN THE ROW IS NOT MEASURING. The app raises "Allow all files access?" right after a
+  # grant, and on 19811d65 nothing dismissed it, so the tree read and the two later picker launches were all that one
+  # dialog - three rows reading one screen. lib/skipaf.inc.sh was written for exactly this and was called from nowhere.
+  # A row that reads a dialog as a tree is the worst kind of green: it reports a tree it never saw, and the next two
+  # launches inherit the same dialog, so one missed prompt becomes three passes.
+  if ! skipaf; then
+    # THE PROMPT IS A NO-SIGNAL, NOT A SHRUG. Falling through here left every row below measuring a dialog: the palette
+    # opened behind it, the status line carried whatever the dialog left, and the rows read that as the document. The stop
+    # below now tests OPEN_OK and did not before this change - that is the whole point of setting it here - and OPEN_WHY
+    # keeps the grant's own words when the grant also failed: a prompt that stayed up after a grant that failed is two
+    # facts, not one.
+    OPEN_OK=0
+    OPEN_WHY="${OPEN_WHY:+$OPEN_WHY; }the app's all-files prompt stayed up after the folder grant - ${SKIPAF_WHY:-the all-files prompt was not dismissed}"
+    echo "skipaf: ${SKIPAF_WHY:-the all-files prompt was not dismissed}" >&2
+  fi
 # completion_ime_rows: permanent completion rows with the soft keyboard UP (QA permanent set).
 # The popup must work with the IME visible: mid-file (room below), at EOF (flips above the caret when the
 # editor cannot scroll), landscape EOF, the undefined-name negative, and Enter/Esc/Tab through the flipped
@@ -146,7 +161,10 @@ case "$DOC_STATE" in
   nolang) DOC_BLOCK="the status bar shows '${DOC_STS}' with no language in front of it (line='$DOC_LINE'), which is the Welcome-document shape dev E described on 2026-12-24: the scope is null, so the styler has nothing and completion cannot be measured - not a product failure" ;;
   other:*) DOC_BLOCK="the document opened as '${DOC_STATE#other:}', not Python (line='$DOC_LINE'), so these rows would be judging another language's engine - the language comes from the file the palette resolved, not from the product" ;;
 esac
-if [ "$DOC_OK" != 1 ]; then
+# OPEN_OK IS WRITTEN AT THE GRANT AND WAS READ NOWHERE. A prompt that stayed up is the same class as a document that did
+# not open: every row below stands on a screen that was never obtained, so the stop has to fire on it too, and its
+# sentence has to name the prompt rather than say the document was not open - those send a reader to different places.
+if [ "$DOC_OK" != 1 ] || [ "${OPEN_OK:-1}" != 1 ]; then
   # EIGHTEEN ROWS STAND ON THIS DOCUMENT. A row that judges completion in a document that is not open, or not Python, reports
   # something that is not the product, so every one of them says the same sentence once with the reason and the script stops.
   # EVERY ROW THAT STANDS ON THIS DOCUMENT, READ FROM THE SCRIPT'S OWN DECLARATIONS. This list named eighteen and the
@@ -154,7 +172,12 @@ if [ "$DOC_OK" != 1 ]; then
   # ACCEPT-PY-SIG-CTRL, ACCEPT-PY-SIG-PATH, ACCEPT-PY-SIG-ROOT) never reached the ledger at all, so run 51894428011
   # counted them as declared and never emitted. The stop now writes whatever the script declares and has not written,
   # with each row's own feature text where that text is a literal, so the list cannot fall behind the script again.
-  unrun_rows_flush "the document was not sp.py in Python: $DOC_BLOCK${OPEN_WHY:+; the open: $OPEN_WHY}" "sp.py open as a Python document in the editor: $DOC_BLOCK${OPEN_WHY:+; the open: $OPEN_WHY}"
+  if [ "${OPEN_OK:-1}" != 1 ]; then
+    _STOP_WHY="${DOC_BLOCK:+$DOC_BLOCK; }${OPEN_WHY:-the folder grant did not put the project on screen}"
+  else
+    _STOP_WHY="the document was not sp.py in Python: $DOC_BLOCK${OPEN_WHY:+; the open: $OPEN_WHY}"
+  fi
+  unrun_rows_flush "$_STOP_WHY" "$_STOP_WHY"
   printf '\n' >> "$OUT/results.md"
   kill $LCPID 2>/dev/null
   exit 2
