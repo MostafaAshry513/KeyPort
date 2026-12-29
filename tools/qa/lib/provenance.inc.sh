@@ -57,6 +57,21 @@ stamp_provenance() { # appends the Tested build line to $OUT/results.md
   fi
   printf 'rows_head: %s\nrows_tree: %s%s\n\n' \
     "${rows_head:-unknown}" "${rows_tree:-unknown}" "$rows_gap" >> "$OUT/results.md"
+  # WHAT THE LEG READ, AGAINST WHAT THE TICKET BOOKED. rows_head above is measured from the checkout and never from the
+  # environment; observed is that same measurement named as the ticket's field, and it is compared with the sha the ticket
+  # booked. Three cases and only the first is silent: match; differ, which prints STALE with both shas; and unread, which
+  # prints STALE (unread) rather than copying the booked value and looking like a measurement. A tally that counts a STALE
+  # result as PASS or FAIL is the defect this line exists to stop.
+  local booked
+  booked=${QA_PRODUCT_SHA:-${PRODUCT_SHA:-}}
+  if [ -z "${rows_head:-}" ]; then
+    printf 'observed: STALE (unread) - the leg could not read the tree it ran in, so nothing here says what was measured\n' >> "$OUT/results.md"
+  elif [ -n "$booked" ] && [ "$booked" != "$rows_head" ]; then
+    printf 'observed: STALE (%s) - the ticket booked %s and the leg read %s\n' "$rows_head" "$booked" "$rows_head" >> "$OUT/results.md"
+  else
+    printf 'observed: %s\n' "$rows_head" >> "$OUT/results.md"
+  fi
+
 }
 
 # THE LEG THAT CANNOT NAME ITS BUILD DOES NOT GET TO PRINT VERDICTS. stamp_provenance returns 1 when it cannot write the
