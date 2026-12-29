@@ -826,6 +826,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("View: Focus Left Pane", id = "view.focusLeft") { focusPane(false) },
         Cmd("View: Focus Right Pane", id = "view.focusRight") { focusPane(true) },
         Cmd("View: Open Menu Bar", id = "view.menuBar") { openMenuBar() },
+        // THE TREE RE-READS THE FOLDER WHEN SOMEBODY ASKS FOR IT, AND UNTIL NOW ASKING MEANT "LEAVE AND COME BACK".
+        // focusTree() refreshes on entry and a file-changing git command refreshes on its own, but a file that arrived from
+        // another app while the tree was open had no action to reach for. One row, no button, no gesture.
+        Cmd("View: Refresh Tree", id = "view.refreshTree") { refreshTree() },
         Cmd("View: Focus Next Part", id = "view.nextPart") { focusNextPart(1) },
         Cmd("View: Focus Previous Part", id = "view.prevPart") { focusNextPart(-1) },
         Cmd("Terminal: Close Terminal", id = "terminal.close") { closeTerminal() },
@@ -1061,6 +1065,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "view.split" to { toggleSplit() }, "view.focusLeft" to { focusPane(false) }, "view.focusRight" to { focusPane(true) },
         "view.menuBar" to { openMenuBar() }, "view.nextPart" to { focusNextPart(1) }, "view.prevPart" to { focusNextPart(-1) },
         "view.explorerTree" to { focusTree() },
+        "view.refreshTree" to { refreshTree() },
         "settings.open" to { openSettings() }, "settings.ui" to { showSettingsUi = true }, "settings.keybindings" to { openKeybindings() },
         "settings.defaultKeybindings" to { showKeyList() },
         "lsp.gotoDefinition" to { lspDefinition() }, "lsp.typeDefinition" to { lspTypeDefinition() }, "lsp.references" to { lspReferences() }, "lsp.rename" to { lspRename() }, "lsp.quickfix" to { lspQuickFix() },
@@ -3138,8 +3143,18 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 modifier = Modifier.fillMaxWidth().background(Pal.line).padding(8.dp),
             )
             if (ws == null) {
-                Text("Ctrl+Shift+O to open a folder", color = Pal.dim, fontSize = 12.sp, modifier = Modifier.padding(8.dp))
+                // A CHORD IS NOT AN INSTRUCTION ON A DEVICE WITH NO CTRL. The Welcome page's rows are tappable and one of
+                // them opens a folder, and that page is on screen exactly when this column is empty - so the sentence names
+                // the tap first and keeps the chord as the second way, for the keyboards that have one.
+                Text("Tap \"Open folder\" on the Welcome page, or press Ctrl+Shift+O with a keyboard", color = Pal.dim, fontSize = 12.sp, modifier = Modifier.padding(8.dp))
                 return
+            }
+            // A FOLDER THAT COULD NOT BE LISTED IS NOT A SMALLER FOLDER. Workspace.scanNote already knows which it was -
+            // subfolders the provider refused, or the 20000-file cap - and it was only ever read by the quick-open palette,
+            // so the tree drew fewer rows in silence. It is the tree's own sentence, so it sits in the tree.
+            if (ws.scanNote.isNotEmpty()) {
+                Text(ws.scanNote, color = Pal.dim, fontSize = 11.sp, maxLines = 2,
+                    modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 4.dp))
             }
             val state = rememberLazyListState()
             LaunchedEffect(ws.selected) { if (ws.rows.isNotEmpty()) state.animateScrollToItem((ws.selected - 3).coerceAtLeast(0)) }
