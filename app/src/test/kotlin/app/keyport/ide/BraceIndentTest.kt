@@ -45,6 +45,10 @@ class BraceIndentTest {
             "source.python", "source.shell", "source.ruby", "source.lua", "source.yaml", "source.toml", "source.sql",
             "source.dockerfile", "source.makefile", "source.ignore",
             "text.html.basic", "text.xml", "text.html.markdown",
+            // THE TWO OF THE SIX THAT ARE NOT BRACED LANGUAGES: a `{` in a .tex file is an argument (`\command{x}`)
+            // and a `{` in a diff is the text of a changed line, so indenting a body after either moves a caret in
+            // content rather than in a block.
+            "text.tex.latex", "source.diff",
         )
         val reachable = Syntax.scopes() + ConfigNames.scopes()
         val missing = reachable.filter { !BraceIndent.indents(it) && it !in noBrace }

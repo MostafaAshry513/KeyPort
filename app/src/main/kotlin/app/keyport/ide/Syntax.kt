@@ -90,7 +90,27 @@ object Syntax {
         // an included fragment of one, and they resolve to the same grammar the names do.
         "mk" to "source.makefile", "make" to "source.makefile",
         "sh" to "source.shell", "bash" to "source.shell", "zsh" to "source.shell",
-    )
+    
+        // SIX GRAMMARS THAT WERE IN THE TREE AND UNREACHABLE BY ANY FILE. languages-extra.json registered diff, dart,
+        // LaTeX, PowerShell, C# and Swift; this table had no entry for a single one of their extensions, so scopeFor
+        // answered null, the app fell back to plain text and the grammar was loaded, registered and never asked for -
+        // which is why six grammars moved the measured bar by nothing. The extensions are vscode's own at ad79150, the
+        // commit these grammars came from, read from each language's package.json rather than guessed:
+        //   diff .diff .patch .rej; dart .dart; powershell .ps1 .psm1 .psd1 .pssc .psrc; csharp .cs .csx .cake;
+        //   swift .swift; latex .tex .ltx .ctx.
+        // AND THE SEVEN THAT ARE ONE GRAMMAR IN THIS TREE AND TWO IN VSCODE: vscode gives .sty .cls .bbx .cbx to a
+        // "tex" language whose scope is text.tex, a grammar this tree does not ship. They are TeX source, so they take
+        // the LaTeX grammar we do ship - the same decision the INI files got, coloured by the closest grammar there is
+        // rather than left plain.
+        "diff" to "source.diff", "patch" to "source.diff", "rej" to "source.diff",
+        "dart" to "source.dart",
+        "ps1" to "source.powershell", "psm1" to "source.powershell", "psd1" to "source.powershell",
+        "pssc" to "source.powershell", "psrc" to "source.powershell",
+        "cs" to "source.cs", "csx" to "source.cs", "cake" to "source.cs",
+        "swift" to "source.swift",
+        "tex" to "text.tex.latex", "ltx" to "text.tex.latex", "ctx" to "text.tex.latex",
+        "sty" to "text.tex.latex", "cls" to "text.tex.latex", "bbx" to "text.tex.latex", "cbx" to "text.tex.latex",
+)
 
     /**
      * Where Syntax's one-line reports go: two at load time ("tm: <index> -> N grammars") and one per language a file

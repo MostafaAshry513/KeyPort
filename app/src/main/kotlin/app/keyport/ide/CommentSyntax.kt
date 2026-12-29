@@ -35,6 +35,14 @@ object CommentSyntax {
         "source.ruby" to Kind("# ", null),
         "source.ignore" to Kind("# ", null),
         "source.makefile" to Kind("# ", null),
+        // THE SIX GRAMMARS THAT BECAME REACHABLE: five answer the chord and diff does not, which its coverage test
+        // records with the reason. A LaTeX comment is `%`, PowerShell's is `#` with a `<# #>` block, and the three
+        // C-family ones take `//` and `/* */` exactly as their grammars spell them.
+        "source.dart" to Kind("// ", "/*" to "*/"),
+        "source.cs" to Kind("// ", "/*" to "*/"),
+        "source.swift" to Kind("// ", "/*" to "*/"),
+        "source.powershell" to Kind("# ", "<#" to "#>"),
+        "text.tex.latex" to Kind("% ", null),
         "source.kotlin" to Kind("// ", "/*" to "*/"),
         "source.java" to Kind("// ", "/*" to "*/"),
         "source.js" to Kind("// ", "/*" to "*/"),

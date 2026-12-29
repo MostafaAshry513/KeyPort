@@ -66,6 +66,10 @@ class DiagnosticsDispatchTest {
             // LUA HAS NO DIAGNOSTIC CHECKER: the grammar colours it and nothing parses it, so a bracket or syntax
             // diagnostic would be about a language the checkers do not read. Named here rather than silent.
             "source.lua",
+            // THE SIX THAT BECAME REACHABLE HAVE NO CHECKER EITHER: the grammars colour them and nothing parses them,
+            // so a bracket diagnostic in a .cs or a .tex file would be about a language the checkers do not read.
+            // Named here rather than silent, which is what this list is for.
+            "source.diff", "source.dart", "source.powershell", "source.cs", "source.swift", "text.tex.latex",
         )
         val unresolved = Syntax.scopes().filter { Diagnostics.checkerFor(it) == null && it !in checkerless }
         assertEquals(emptyList<String>(), unresolved)
