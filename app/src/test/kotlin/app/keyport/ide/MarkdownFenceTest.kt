@@ -75,7 +75,6 @@ class MarkdownFenceTest {
         "source.objc" to "no Objective-C grammar in the tree",
         "source.perl" to "no Perl grammar in the tree",
         "source.perl.6" to "no Perl 6 grammar in the tree",
-        "source.powershell" to "no PowerShell grammar in the tree",
         "source.r" to "no R grammar in the tree",
         "source.scala" to "no Scala grammar in the tree",
         "source.swift" to "no Swift grammar in the tree",

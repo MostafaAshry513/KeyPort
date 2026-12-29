@@ -144,6 +144,11 @@
    "grammar": "textmate/languages-extra/latex/LaTeX.tmLanguage.json",
    "name": "latex",
    "scopeName": "text.tex.latex"
+  },
+  {
+   "grammar": "textmate/languages-extra/powershell/powershell.tmLanguage.json",
+   "name": "powershell",
+   "scopeName": "source.powershell"
   }
  ]
 }

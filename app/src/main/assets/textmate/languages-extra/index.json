@@ -326,6 +326,19 @@
         "text.html.basic",
         "text.xml"
       ]
+    },
+    {
+      "id": "powershell",
+      "name": "PowerShell",
+      "extensions": [
+        "ps1",
+        "psm1",
+        "psd1"
+      ],
+      "scopeName": "source.powershell",
+      "path": "powershell/powershell.tmLanguage.json",
+      "license": "MIT",
+      "source": "microsoft/vscode at ad79150669ec7bdb26575cddb46783b9c3595d87: extensions/powershell/syntaxes/powershell.tmLanguage.json, copied unmodified"
     }
   ]
 }
