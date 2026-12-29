@@ -19,8 +19,8 @@ if [ -z "$fn" ]; then
   exit 2
 fi
 eval "$fn"
-fails=0
-check() { if [ "$2" = "$3" ]; then echo "  ok   $1"; else echo "  FAIL $1 (want $3, got $2)"; fails=$((fails+1)); fi; }
+fails=0; checks=0
+check() { checks=$((checks+1)); if [ "$2" = "$3" ]; then echo "  ok   $1"; else echo "  FAIL $1 (want $3, got $2)"; fails=$((fails+1)); fi; }
 v() { reg_verdict "$1" "$2" && echo green || echo red; }
 
 echo "a clean script:"
@@ -32,5 +32,32 @@ check "a FAIL row on a script that exited 0 -> red" "$(v 1 0)" red
 echo "a script that died:"
 check "rc 1 with no FAIL row -> red" "$(v 0 1)" red
 check "rc 2 with a FAIL row -> red" "$(v 1 2)" red
-echo "gate_walk_selftest: 4 checks, $fails failed"
+# THE NODE READERS, WHICH NAME THE QUESTION THEY ASK. W07-NODES was read as a miscount because the row asked for an exact
+# text attribute and the reader of its evidence asked whether the dump contained the word - two right answers to two
+# different questions. These cases pin the difference: a dump whose only Editor node says "Editor settings" must answer 0 to
+# an exact-text call and 1 to a substring call, so a row can never again answer a substring question with an exact match.
+for fn in _node_count nodes_text nodes_contains nodes_desc; do
+  body=$(awk -v f="$fn" '$0 ~ "^" f "\\(\\)" {on=1} on{print} on && /^}$/{exit}' "$HERE/gate_walk.sh")
+  if [ -z "$body" ]; then
+    echo "gate_walk_selftest: could not read $fn out of gate_walk.sh; the readers this test exists for are not there"
+    exit 2
+  fi
+  eval "$body"
+done
+T=$(mktemp -d)
+printf '%s\n' '<?xml version="1.0"?><hierarchy>' \
+  '<node class="android.widget.TextView" text="Editor settings" />' \
+  '<node class="android.widget.TextView" content-desc="Editor" text="" />' \
+  '<node class="android.widget.TextView" text="Editor" />' \
+  '</hierarchy>' > "$T/three.xml"
+printf '%s\n' '<?xml version="1.0"?><hierarchy><node class="android.widget.TextView" text="Editor settings" /></hierarchy>' > "$T/one.xml"
+echo "the node readers:"
+OUT=$T
+check "an exact-text call counts only the node whose text is exactly Editor" "$(nodes_text three Editor)" 1
+check "a substring call counts every node whose text contains Editor"      "$(nodes_contains three Editor)" 2
+check "a content-desc call counts the node that carries it there"          "$(nodes_desc three Editor)" 1
+check "an exact-text call answers 0 on a dump whose only Editor is a longer string" "$(nodes_text one Editor)" 0
+check "the same dump answers 1 to the substring call"                      "$(nodes_contains one Editor)" 1
+rm -rf "$T"
+echo "gate_walk_selftest: $checks checks, $fails failed"
 [ "$fails" = 0 ]

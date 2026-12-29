@@ -165,6 +165,39 @@ print('%02x%02x%02x' % (d[o],d[o+1],d[o+2]))
 PYX
 }
 nodes() { grep -o "$2" "$OUT/$1.xml" 2>/dev/null | wc -l | tr -d " "; }   # nodes <dump> <regex>: count of matching lines in the uiautomator dump (one node per line group)
+
+# A COUNT IS ONLY A READING WHEN IT SAYS WHAT IT COUNTED. nodes() above takes a bare regex, so a row that wants "is there a
+# node whose text is exactly Editor" and a row that wants "does any text contain Editor" write the same kind of call and
+# nothing in the call says which question was asked. W07-NODES was read as a miscount for exactly that reason: the row
+# asked `grep -o 'text="Editor"'` (an exact attribute) and the reader of its evidence asked whether the dump contained the
+# word. Both were right about different questions. These three name the question, so the mechanism and the claim are the
+# same thing, and gate_walk_selftest.sh drives them on a dump carrying text="Editor settings" - an exact call must answer 0
+# there and a substring call must answer 1.
+_node_count() { # <dump> <mode: text|contains|desc> <value>
+  python3 - "$OUT/$1.xml" "$2" "$3" <<'PYN'
+import html, re, sys
+try:
+    x = open(sys.argv[1], errors='ignore').read()
+except OSError:
+    print(0); raise SystemExit
+mode, want = sys.argv[2], sys.argv[3]
+n = 0
+for node in re.findall(r'<node\b[^>]*>', x):
+    t = re.search(r' text="([^"]*)"', node)
+    d = re.search(r' content-desc="([^"]*)"', node)
+    if mode == 'text':
+        got = html.unescape(t.group(1)) if t else None
+        if got == want: n += 1
+    elif mode == 'contains':
+        if t and want in html.unescape(t.group(1)): n += 1
+    else:
+        if d and want in html.unescape(d.group(1)): n += 1
+print(n)
+PYN
+}
+nodes_text()     { _node_count "$1" text "$2"; }       # nodes_text <dump> <exact text>
+nodes_contains() { _node_count "$1" contains "$2"; }   # nodes_contains <dump> <substring of text>
+nodes_desc()     { _node_count "$1" desc "$2"; }       # nodes_desc <dump> <substring of content-desc>
 offscreen() { python3 - "$OUT/$1.xml" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); n=0
@@ -218,7 +251,7 @@ else
   resn W06-NODES "Ctrl+backslash splits into two panes that both draw the file, and again merges them back" 0 "not measured: $GWWHY"
 fi
 cshift p; sleep 1; txt "Open Settings"; sleep 1; key enter; sleep 3; texts w7 >/dev/null; keepframe W07-settings W07 "the Settings screen (palette: Open Settings) opens over the window and every section (Appearance, Editor, ...) is readable"
-W7C=$(nodes w7 'content-desc="Close settings"'); W7A=$(nodes w7 'text="Appearance"'); W7E=$(nodes w7 'text="Editor"'); W7O=$(offscreen w7)
+W7C=$(nodes_desc w7 'Close settings'); W7A=$(nodes_text w7 'Appearance'); W7E=$(nodes_text w7 'Editor'); W7O=$(offscreen w7)
 res W07-NODES "the Settings screen is open (Close settings nodes $W7C, expect 1), the section titles Appearance ($W7A) and Editor ($W7E) are drawn (expect 1+ each), no text runs off the window ($W7O, expect 0)" $([ "$W7C" = 1 ] && [ "$W7A" -ge 1 ] && [ "$W7E" -ge 1 ] && [ "$W7O" = 0 ] && [ "$FRAME_OK" = 1 ] && echo 1 || echo 0) "w7.xml W07-settings.png"
 raw th-before; PB=$(px th-before 2200 300)
 calt t; sleep 2; keepframe W08-theme W08 "a theme change repaints the editor AND the settings page, not just the editor"
