@@ -489,7 +489,7 @@ if [ -n "$PY_PRE" ]; then
   precondition_row "ACCEPT-PY-PUBLISHED" "after typing A. in a python tab, the provider publishes its members (published jedi=N with N > 0)" "$PY_PRE"
   precondition_row "ACCEPT-PY-COUNT" "with the member list up, Tab commits from a list the adapter is holding (commit-key ... count=C with C > 0)" "$PY_PRE"
   precondition_row "ACCEPT-PY-THROTTLE" "$PYT_SUBJ" "$PY_PRE"
-  precondition_row "ACCEPT-PY-THROTTLE-COMMIT" "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "$PY_PRE"
+  precondition_row "ACCEPT-PY-THROTTLE-COMMIT" "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and the first popup-hide line after it names commit with an n greater than the hideN the key carried forward)" "$PY_PRE"
   printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 0
 fi
 PYW0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
@@ -620,7 +620,22 @@ PYT_FIRST=$(head -1 "$OUT/accept-py-throttle-window.txt" 2>/dev/null | cut -c1-1
 PYT_LAST=$(tail -1 "$OUT/accept-py-throttle-window.txt" 2>/dev/null | cut -c1-18)
 TK=$(grep -o 'commit-key k=61.*' "$OUT/accept-py-throttle-window.txt" 2>/dev/null | tail -1)
 TKN=$(printf '%s' "$TK" | sed -n 's/.*count=\([0-9]*\).*/\1/p')
-TKH=$(grep -c 'reason=commit' "$OUT/accept-py-throttle-window.txt" 2>/dev/null || true); TKH=${TKH:-0}
+# THE HIDE THAT COUNTS IS THIS KEY'S, AND THE LINE ALREADY SAYS WHICH ONE THAT IS. `hide=` on a commit-key line is the
+# LAST hide before the key, carried forward - this row used to grep `reason=commit` over the whole burst window, which
+# counts a hide from anywhere in the setup and cannot say whether the Tab it just pressed put the list away. The
+# attribution is on the line: hideN is how many showing-hides there had been when that last hide happened, and the
+# window's own popup-hide line carries the same counter (EditorAutoCompletion.hide writes `popup-hide n=<hideCount>`).
+# So the key's own hide is the FIRST popup-hide line after it, and it is this key's work only when its n is greater than
+# the hideN the key carried forward - a number compared against a number, not a word read off a stale field.
+TKL=$(grep -n 'commit-key k=61' "$OUT/accept-py-throttle-window.txt" 2>/dev/null | tail -1 | cut -d: -f1)
+TK_HIDE=""; TK_HIDE_N=""; TK_HIDE_R=""
+if [ -n "${TKL:-}" ]; then
+  TK_HIDE=$(tail -n +$((TKL + 1)) "$OUT/accept-py-throttle-window.txt" 2>/dev/null | grep -m1 'popup-hide n=')
+  TK_HIDE_N=$(printf '%s' "$TK_HIDE" | sed -n 's/.*popup-hide n=\([0-9]*\).*/\1/p')
+  TK_HIDE_R=$(printf '%s' "$TK_HIDE" | sed -n 's/.*reason=\([a-zA-Z-]*\).*/\1/p')
+fi
+TK_HN=$(printf '%s' "$TK" | sed -n 's/.*hideN=\([0-9]*\).*/\1/p')
+TK_SHOW=$(printf '%s' "$TK" | sed -n 's/.*showing=\([a-z]*\).*/\1/p')
 # THE DEFERRED REQUEST IS THE SUBJECT, AND ITS OWN LINE IS THE PROOF IT RAN. `items >= 1` alone is satisfied by the
 # THE BURST IS A PREFIX WITH MEMBERS, NOT A DOT. The row used to send 'A.' and read `prefix=''`, because
 # CompletionHelper.computePrefix stops at the dot (MyCharacter.java:90) and an empty prefix makes the snippet plan publish
@@ -645,16 +660,31 @@ if [ -n "$PYT_KP_WHY" ]; then
   # THE WINDOW WAS NOT READ, SO NOTHING IN IT WAS MEASURED. This arm exists so the two failures never share a sentence:
   # "the window was read and held no KeyPort line" is a verdict on the product, and "the window was not read" is not.
   resn ACCEPT-PY-THROTTLE "$PYT_SUBJ" "not measured: $PYT_KP_WHY"
-  resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "not measured: $PYT_KP_WHY"
+  resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and the first popup-hide line after it names commit with an n greater than the hideN the key carried forward)" "not measured: $PYT_KP_WHY"
 elif [ "${PYT_KP:-0}" -eq 0 ]; then
   res ACCEPT-PY-THROTTLE "$PYT_SUBJ" 0 "THE WINDOW IS THE FAILURE, NOT THE BURST: $OUT/accept-py-throttle-window.txt carries $PYT_N line(s) from ${PYT_FIRST:-?} to ${PYT_LAST:-?} and not one of them is a KeyPort line, so nothing in it is the app's own statement about anything. The row typed into a window the app never logged into - the app was not running or not in front, or the capture was not the app's - and no verdict about the completion can be read from it"
-  resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "the window carried no app line at all ($PYT_N line(s), ${PYT_FIRST:-?} to ${PYT_LAST:-?}), so there was no deferred popup to commit from"
+  resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and the first popup-hide line after it names commit with an n greater than the hideN the key carried forward)" "the window carried no app line at all ($PYT_N line(s), ${PYT_FIRST:-?} to ${PYT_LAST:-?}), so there was no deferred popup to commit from"
 elif [ -z "$PYT_THR" ]; then
   res ACCEPT-PY-THROTTLE "$PYT_SUBJ" 0 "THE ROW COULD NOT MAKE A BURST, so the product path it names was never measured: $PYT_TRY attempt(s) of one 'input text pr' produced no 'reason=require-throttle' line, while the window does carry $PYT_KP KeyPort line(s) from ${PYT_FIRST:-?} to ${PYT_LAST:-?} - so the app was logging and the two characters reached it further apart than cancelCompletionNs. The last three py-complete timestamps in that window are ${PYT_EV:-none}, and the gaps the publish lines report are ${PYT_GAPS} against a throttle window of ${PYT_WIN} ms - so the two keys of the burst were that far apart when the app measured them, and no verdict about the completion can be read from a burst that never happened. This is a failure of the input, not a verdict about the completion"
-  resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "the row could not make a burst in $PYT_TRY attempt(s), so there was no deferred popup to commit from"
+  resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and the first popup-hide line after it names commit with an n greater than the hideN the key carried forward)" "the row could not make a burst in $PYT_TRY attempt(s), so there was no deferred popup to commit from"
 elif [ -z "$PYT_POP" ]; then
-  res ACCEPT-PY-THROTTLE "$PYT_SUBJ" 0 "the throttle ran and no popup-pos line with items >= 1 followed it: the keystroke was dropped, which is the defect this row exists for; accept-py-throttle.png"
-  resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "the adapter never reported a popup showing with a row selected after the throttled burst (the last state line said '${PYT_UP:-no line carrying sel=}'), so Tab was not pressed and there is no commit to judge - the list was drawn, and a drawn list is not a selected popup"
+  # NO LIST REACHED THE SCREEN, AND THREE DIFFERENT FACTS READ THAT WAY. PYT_POP is set only by popup_items_probe, which
+  # wants the list drawn (h>0 and showing), so an empty PYT_POP says the list never reached the screen - it does not say
+  # the keystroke was dropped, and this arm used to name that cause as if it had measured it. The line that separates the
+  # three is already in the window and is read above: the deferred request's own publish line. Present with members is a
+  # display defect, present with nothing is an empty answer, absent is a request that never ran - and only the last of
+  # those is the dropped keystroke this row exists for. No new field, and the window's best evidence is in hand at the
+  # moment the verdict is written.
+  if [ -n "$TPUB" ]; then
+    if [ "${TPUB_J:-0}" -ge 1 ]; then
+      res ACCEPT-PY-THROTTLE "$PYT_SUBJ" 0 "the deferred request answered ${TPUB_J} member(s) ('$TPUB') and no popup-pos line with items >= 1 followed it: the request ran and the list did not reach the screen, which is a display defect and not a dropped keystroke; accept-py-throttle.png"
+    else
+      resn ACCEPT-PY-THROTTLE "$PYT_SUBJ" "the deferred request ran and answered nothing ('$TPUB'), so there was no member list for the burst to show: that is this row's fixture and position, not the throttle - an empty answer and a dropped keystroke read the same on the screen and are not the same fact"
+    fi
+  else
+    res ACCEPT-PY-THROTTLE "$PYT_SUBJ" 0 "the throttle ran and no publish line naming prefix='pr' followed it ($OUT/accept-py-throttle-window.txt): the deferred request never ran, so the keystroke was dropped, which is the defect this row exists for; accept-py-throttle.png"
+  fi
+  resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and the first popup-hide line after it names commit with an n greater than the hideN the key carried forward)" "no list reached the screen after the throttled burst (the last state line said '${PYT_UP:-no line carrying sel=}'), so Tab was not pressed and there is no commit to judge - and a popup that was never drawn cannot say whether a key would have committed from it"
 else
   if [ -z "$TPUB" ]; then
     res ACCEPT-PY-THROTTLE "$PYT_SUBJ" 0 "the throttle ran and a list came up, but no publish line in the window names prefix='pr' ($OUT/accept-py-throttle-window.txt): the list that appeared was not the request this burst started (the publish line names the prefix it answered, and neither key of the burst ran one), so the keystroke may have been served by the earlier request"
@@ -662,9 +692,16 @@ else
     res ACCEPT-PY-THROTTLE "$PYT_SUBJ" $([ "${TPUB_J:-0}" -ge 1 ] && [ "${TPUB_S:-1}" = 0 ] && echo 1 || echo 0) "a throttle line, a popup-pos with items >= 1, and '$TPUB' are all in $OUT/accept-py-throttle-window.txt after $PYT_TRY attempt(s): the deferred request published ${TPUB_J:-no} member(s) and ${TPUB_S:-an unread number of} snippet(s), and snippets must be 0 for this to be a member list rather than the pack; accept-py-throttle.png"
   fi
   if [ -z "$TK" ]; then
-    resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and a hide naming commit)" "no commit-key line for Tab (k=61) in the bounded window, so the adapter's count cannot be read at the key"
+    resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and the first popup-hide line after it names commit with an n greater than the hideN the key carried forward)" "no commit-key line for Tab (k=61) in the bounded window, so the adapter's count cannot be read at the key"
+  elif [ -z "$TK_HN" ]; then
+    # NO-SIGNAL, NOT A VERDICT. Without hideN the key line cannot say whether this Tab hid anything, and a build that
+    # predates the field reads exactly like a commit that hid nothing - which is the confusion the fields were added to
+    # remove, so it is named here instead of being reported as the product's answer.
+    resn ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member (commit-key ... count=C with C > 0, and the first popup-hide line after it names commit with an n greater than the hideN the key carried forward)" "the commit-key line carries no hideN= field ('$TK'), so it cannot say whether this Tab was the thing that put the list away: this build predates the attribution fields, and its silence is the same reading as a key that hid nothing"
   else
-    res ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member: count=$TKN asserted > 0, and $TKH hide line(s) name commit after it" "$([ "${TKN:-0}" -gt 0 ] && [ "${TKH:-0}" -gt 0 ] && echo 1 || echo 0)" "commit-key line: $TK"
+    TKCK=0
+    [ "${TKN:-0}" -gt 0 ] && [ "$TK_HIDE_R" = commit ] && [ -n "$TK_HIDE_N" ] && [ "$TK_HIDE_N" -gt "${TK_HN:-0}" ] && TKCK=1
+    res ACCEPT-PY-THROTTLE-COMMIT "after a throttled burst the first Tab commits a member: count=${TKN:-unread} asserted > 0, and the first popup-hide line after the key names reason=${TK_HIDE_R:-none} with n=${TK_HIDE_N:-none}, against the hideN=${TK_HN:-none} the key carried forward (asserted: count>0, reason=commit, n>hideN)" "$TKCK" "commit-key line: $TK; first popup-hide line after it: ${TK_HIDE:-none}; showing at the key: ${TK_SHOW:-unread}"
   fi
 fi
 
