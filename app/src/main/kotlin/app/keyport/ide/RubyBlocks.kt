@@ -37,19 +37,29 @@ object RubyBlocks {
         // the method short, so a local declared above it was DROPPED - the dangerous direction. The body is skipped
         // here, from the line after the opener to the line holding the terminator.
         var heredoc: String? = null
+        var loopAwaitingDo = false
         for ((i, raw) in text.split('\n').withIndex()) {
             if (heredoc != null) {
                 if (raw.trim() == heredoc) heredoc = null
                 continue
             }
-            val code = strip(raw)
+            // THE LITERAL IS BLANKED BEFORE THE COMMENT IS STRIPPED, because a `#` inside a percent literal is text:
+            // `%Q{#{x}}` lost everything from the `#` on, the literal never closed, and its `{` opened a block that
+            // swallowed the method's `end`. Measured as sample 3, and it was my own ordering that caused it.
+            val code = strip(blankPercentLiterals(raw))
             heredoc = heredocStart(code)
             val toks = tokens(code)
             var first = true
             var loopLine = false
             var prev = ""
+            var sawDo = false
             for (t in toks) {
                 if (first) loopLine = t in LOOP_HEADS
+                // `while cond` followed by `do` ON THE NEXT LINE is one loop, not two blocks: the `do` on a line of its
+                // own belongs to the loop head above it. Without this the loop opened twice and its single `end` left
+                // the enclosing method open for ever, which offered every later line's words - measured, sample 4.
+                if (t == "do" && first && loopAwaitingDo) { loopAwaitingDo = false; sawDo = true; first = false; prev = t; continue }
+                if (t == "do") sawDo = true
                 when {
                     t == "{" -> { out.add(Block("brace", i, -1)); stack.add(out.size - 1) }
                     t == "}" -> stack.removeLastOrNull()?.let { out[it] = out[it].copy(close = i) }
@@ -61,6 +71,7 @@ object RubyBlocks {
                 first = false
                 prev = t
             }
+            loopAwaitingDo = loopLine && !sawDo
         }
         return out
     }
@@ -79,6 +90,48 @@ object RubyBlocks {
             for (i in b.open..last) inside.add(i)
         }
         return (0 until count).filter { it !in inside }.toSet()
+    }
+
+    /**
+     * [code] with ruby's percent literals blanked out: `%w[end foo]`, `%q{ end }`, `%Q{#{x}}`, `%r{...}`, `%i[...]` and
+     * the bare `%{...}` / `%[...]` forms. Their contents are text, not code, and a brace or an `end` inside one used to
+     * count as a block: measured, `words = %w[end foo]` closed the method it was written in, so the method's own header
+     * and everything above the literal stopped being offered - the dangerous direction, and the same shape as the
+     * heredoc. The delimiters are paired, so a literal ends at its matching close.
+     */
+    internal fun blankPercentLiterals(code: String): String {
+        val out = StringBuilder(code)
+        var i = 0
+        while (i + 1 < code.length) {
+            if (code[i] != '%') { i++; continue }
+            var j = i + 1
+            if (j < code.length && (code[j].isLetter())) j++
+            if (j >= code.length) break
+            val open = code[j]
+            val close = when (open) {
+                '(' -> ')'
+                '[' -> ']'
+                '{' -> '}'
+                '<' -> '>'
+                else -> open
+            }
+            if (!open.isLetterOrDigit() && open != '_' || open.isLetter()) {
+                if (j > i + 2) { i++; continue }        // `%word` is a modulo, not a literal
+                var k = j + 1
+                var depth = 1
+                while (k < code.length) {
+                    if (open != close && code[k] == open) depth++
+                    if (code[k] == close) { depth--; if (depth == 0) break }
+                    k++
+                }
+                if (k >= code.length) { i = j + 1; continue }
+                for (m in j until k + 1) out.setCharAt(m, ' ')
+                i = k + 1
+                continue
+            }
+            i++
+        }
+        return out.toString()
     }
 
     /**
