@@ -242,6 +242,84 @@ object KeywordTable {
         "private", "sinclude", "undefine", "unexport", "vpath",
     )
 
+    /**
+     * THE FOUR LANGUAGES WHOSE GRAMMAR DOES NOT ENUMERATE THEIR KEYWORDS, SO THE LANGUAGE'S OWN DOCUMENTATION DOES.
+     *
+     * For css and html the table is the grammar's own list and the test asserts set equality with it. That route is
+     * closed here: reading the keyword- and storage-scoped patterns of these four grammars yields 43 words for C#, 33
+     * for Dart, 9 for Swift and 2 for PowerShell, because most of their keywords are single words inside
+     * lookahead-guarded patterns, live inside begin/end blocks named with a meta scope, or are cmdlet verbs under
+     * support.function rather than keywords. A table built from those would be a hand-written list wearing the
+     * grammar's name, and for Swift and PowerShell it would be missing most of the language.
+     *
+     * SO EACH LIST IS CITED, the way the sql table was, and the URL is beside it. What that buys is a list that cannot
+     * be invented; what it does not buy is the grammar as the authority, and the checker says so where it judges.
+     *
+     * MIXIN IS IN, AND IT IS THE ONE WORD THIS TABLE GOT WRONG FIRST: Dart's page lists it among the words usable as
+     * identifiers in some positions, but `mixin M {}` is a declaration a reader types from scratch, so leaving it out
+     * meant the popup could not start one. The test asserted it and the table did not have it - the test was right.
+     *
+     * WHAT IS LEFT OUT ON PURPOSE, and the pattern is the same in all four: words that are only keywords in position.
+     * C# documents its contextual keywords separately - var, async, await, record, yield, when, where, nameof and
+     * thirty more - and offering `record` inside an expression is a completion that produces a compile error, which is
+     * worse than offering nothing. Dart's table marks 3 of its own as usable as identifiers in some context and those
+     * are out for the same reason. PowerShell's page marks four as reserved for future use and those stay in, because
+     * the page lists them as reserved and a reader who types `class` in a .ps1 gets a real statement.
+     */
+    /** https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/ - the reserved keywords table, four tables of them, and not the contextual list. 77 words. */
+    private val CSHARP = listOf(
+        "abstract", "as", "base", "bool", "break", "byte",
+        "case", "catch", "char", "checked", "class", "const",
+        "continue", "decimal", "default", "delegate", "do", "double",
+        "else", "enum", "event", "explicit", "extern", "false",
+        "finally", "fixed", "float", "for", "foreach", "goto",
+        "if", "implicit", "in", "int", "interface", "internal",
+        "is", "lock", "long", "namespace", "new", "null",
+        "object", "operator", "out", "override", "params", "private",
+        "protected", "public", "readonly", "ref", "return", "sbyte",
+        "sealed", "short", "sizeof", "stackalloc", "static", "string",
+        "struct", "switch", "this", "throw", "true", "try",
+        "typeof", "uint", "ulong", "unchecked", "unsafe", "ushort",
+        "using", "virtual", "void", "volatile", "while",
+    )
+
+    /** https://dart.dev/language/keywords - the words the table marks as reserved in every context. 32 words. */
+    private val DART = listOf(
+        "assert", "break", "case", "catch", "class", "const",
+        "continue", "default", "do", "else", "enum", "extends",
+        "false", "finally", "for", "if", "in", "is", "mixin",
+        "new", "null", "rethrow", "return", "super", "switch",
+        "this", "throw", "true", "try", "var", "void",
+        "while", "with",
+    )
+
+    /** https://docs.swift.org/swift-book/documentation/the-swift-programming-language/lexicalstructure/ - the four "Keywords used in" lists. 58 words, case as the page writes them. */
+    private val SWIFT = listOf(
+        "Any", "Self", "as", "associatedtype", "await", "borrowing",
+        "break", "case", "catch", "class", "consuming", "continue",
+        "default", "defer", "deinit", "do", "else", "enum",
+        "extension", "fallthrough", "false", "fileprivate", "for", "func",
+        "guard", "if", "import", "in", "init", "inout",
+        "internal", "is", "let", "nil", "nonisolated", "open",
+        "operator", "precedencegroup", "private", "protocol", "public", "repeat",
+        "rethrows", "return", "self", "static", "struct", "subscript",
+        "super", "switch", "throw", "throws", "true", "try",
+        "typealias", "var", "where", "while",
+    )
+
+    /** https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_reserved_words - the reserved words, the four marked "for future use" included. 49 words. */
+    private val POWERSHELL = listOf(
+        "assembly", "base", "begin", "break", "catch", "class",
+        "command", "configuration", "continue", "data", "define", "do",
+        "dynamicparam", "else", "elseif", "end", "enum", "exit",
+        "filter", "finally", "for", "foreach", "from", "function",
+        "hidden", "if", "in", "inlinescript", "interface", "module",
+        "namespace", "parallel", "param", "private", "process", "public",
+        "return", "sequence", "static", "switch", "throw", "trap",
+        "try", "type", "until", "using", "var", "while",
+        "workflow",
+    )
+
     /** Every scope this table answers for, so a caller - or a test - can walk the table instead of trusting it. */
     fun scopes(): Set<String> = setOf(
         "source.java", "source.kotlin", "source.js", "source.js.jsx", "source.ts", "source.tsx", "source.shell",
@@ -249,6 +327,15 @@ object KeywordTable {
         // A DOCKERFILE IS THE ONE LANGUAGE WHOSE ENTIRE VOCABULARY IS ITS INSTRUCTION SET: see the table below.
         "source.dockerfile",
         "source.makefile",
+        // THE FOUR TABLES THAT ARE CITED RATHER THAN READ OUT OF A GRAMMAR, listed here because this set is what a
+        // caller - or a test - walks instead of trusting keywordsFor. A table that answers a scope this set does not
+        // name is a table no walk can see, which is the shape of defect this file keeps meeting.
+        "source.cs", "source.dart", "source.swift", "source.powershell",
+        // AND THREE THAT WERE ALREADY ANSWERED AND NEVER WALKED. groovy, php and ruby have had tables since their
+        // grammars landed, and this set did not name them - so every walk that reads scopes() instead of trusting
+        // keywordsFor was blind to three of the tables in the file. Found while adding the four above, which is the only
+        // reason it was looked for at all.
+        "source.groovy", "source.php", "source.ruby",
     )
 
     /**
@@ -267,6 +354,10 @@ object KeywordTable {
         "source.lua" -> LUA
         "source.dockerfile" -> DOCKERFILE
         "source.makefile" -> MAKEFILE
+        "source.cs" -> CSHARP
+        "source.dart" -> DART
+        "source.swift" -> SWIFT
+        "source.powershell" -> POWERSHELL
         "source.rust" -> RUST
         "source.c" -> C
         "source.cpp" -> CPP

@@ -89,6 +89,25 @@ GROUP_EXPANSIONS = {
 UNGROUPED_SPELLINGS = {
     "source.makefile": ["else"],
 }
+# THE FOUR TABLES THAT ARE JUDGED BY CITATION RATHER THAN BY A GRAMMAR SCOPE, with the page each list was read from and
+# the grammar that does not enumerate it. This checker cannot judge them the way it judges php or ruby: reading these
+# grammars' keyword- and storage-scoped patterns yields 43 words for C#, 33 for Dart, 9 for Swift and 2 for PowerShell,
+# because their keywords are single words inside lookahead-guarded patterns, inside begin/end blocks named with a meta
+# scope, or cmdlet verbs under support.function. So the table's authority is the language's own page, and this dict is
+# where that is recorded - a table the checker skips looks exactly like a table the checker passed.
+CITED = {
+    "source.cs": ("CSHARP", "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/",
+                  "languages-extra/csharp/csharp.tmLanguage.json"),
+    "source.dart": ("DART", "https://dart.dev/language/keywords",
+                    "languages-extra/dart/dart.tmLanguage.json"),
+    "source.swift": ("SWIFT",
+                     "https://docs.swift.org/swift-book/documentation/the-swift-programming-language/lexicalstructure/",
+                     "languages-extra/swift/swift.tmLanguage.json"),
+    "source.powershell": ("POWERSHELL",
+                          "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_reserved_words",
+                          "languages-extra/powershell/powershell.tmLanguage.json"),
+}
+
 
 DECIDED_AWAY = {
     "AS": "a clause inside FROM (`FROM base AS build`), never the first token of a line, so it is not an instruction",
@@ -393,6 +412,30 @@ def main():
             bad += 1
     for scope, why in sorted(JUDGED_IN_KOTLIN.items()):
         print("%-18s judged by KeywordTableTest: %s" % (scope, why))
+    # THE CITED TABLES: named with their source, and diffed against the grammar where the grammar enumerates anything.
+    # The diff is INFO rather than a failure because neither source is wrong - the grammar carries words the page marks
+    # as contextual, and the page carries words the grammar handles by pattern. What it is for is drift: a word that
+    # appears in one and not the other is the only signal either list can give that it has rotted.
+    for scope, (val, url, grammar) in sorted(CITED.items()):
+        words = table_words.get(val, [])
+        print("%-18s %3d cited words from %s" % (scope, len(words), url))
+        try:
+            every, scopes = grammar_words(os.path.join(ASSETS, grammar))
+        except Exception as e:  # the grammar is not in this tree yet
+            print("   the grammar is not in the tree (%s), so there is no diff to run" % e.__class__.__name__)
+            continue
+        gw = {w for w, sc in scopes.items() if any(k in sc for k in KEYWORD_SCOPES)}
+        # ONE VERDICT PER TABLE, so a reader can see at a glance which tables can drift silently and which cannot:
+        # "citation only" means there is no second source and therefore no drift signal, "agree" means both sources
+        # were consulted and say the same thing, "differ" names the words. One sentence for all four told a reader
+        # which of the three applied to none of them.
+        if not gw:
+            print("   sources: citation only - the grammar enumerates no keyword-scoped word")
+        elif set(words) == gw:
+            print("   sources: citation and grammar agree (%d words each)" % len(gw))
+        else:
+            print("   sources: citation and grammar differ - only in the grammar %s, only in the table %s"
+                  % (sorted(gw - set(words))[:8], sorted(set(words) - gw)[:8]))
     print()
     print("RESULT:", "FAIL" if bad else "OK")
     return 1 if bad else 0
