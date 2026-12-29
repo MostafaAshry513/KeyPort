@@ -99,7 +99,38 @@ object ScopedWords {
             out.add(Candidate(w, false))
             added++
         }
-        return out
+        return ranked(prefix, out)
+    }
+
+    /**
+     * [candidates] in the order a popup should show them: keywords first, then the closest match first.
+     *
+     * WHY. [matches] accepts a prefix OR a subsequence, and until this existed the list kept whatever order it was built
+     * in - keywords in table order, then the buffer's words in file order. Measured with `re` over a file holding
+     * `rapier` above `readProperties`: the popup led with `rapier`, which only contains r-then-e, and put
+     * `readProperties`, which starts with them, below it. A phone keyboard skips letters constantly, so the subsequence
+     * tier has to exist; it must not outrank the answer that is literally the prefix.
+     *
+     * THE ORDER, in bands: the word that IS the prefix, then words that start with it, then words that only contain it
+     * in order. Inside a band the tie-break is [FuzzyCompletionRank]'s - the narrowest window holding the typed
+     * characters, then where that window starts - and then the order the words arrived in, so two runs agree.
+     */
+    private fun ranked(prefix: String, all: List<Candidate>): List<Candidate> {
+        if (prefix.isEmpty() || all.size < 2) return all
+        val lower = prefix.lowercase()
+        data class Row(val c: Candidate, val index: Int, val band: Int, val width: Int, val start: Int)
+        val rows = ArrayList<Row>(all.size)
+        for ((i, c) in all.withIndex()) {
+            val band = when {
+                c.word == prefix -> 0
+                c.word.startsWith(prefix, ignoreCase = true) -> 1
+                else -> 2
+            }
+            val w = FuzzyCompletionRank.window(lower, c.word.lowercase())
+            rows.add(Row(c, i, band, w?.let { it[1] - it[0] + 1 } ?: Int.MAX_VALUE, w?.get(0) ?: Int.MAX_VALUE))
+        }
+        rows.sortWith(compareBy<Row>({ if (it.c.keyword) 0 else 1 }, { it.band }, { it.width }, { it.start }, { it.index }))
+        return rows.map { it.c }
     }
 
     /** [prefix] as a case-insensitive prefix of [w], or as its subsequence - the two tiers the base's filter used. */
