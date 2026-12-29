@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+# NO CALLER, BY DESIGN, AND A CHECK COMPLAINING THAT NOTHING NAMES IT IS CORRECT HERE. This script's subject is a PATCH
+# SERIES, which no push has: it takes two worktrees per patch and drives the tree twice per entry, so its natural home is a
+# landing step rather than a workflow job, and the landing lane already verifies each patch by hand. wf_lint lists it as a
+# device row with no push-triggered job, which is true and is not a hole - a lint that implied it should run on every push
+# would be asking for minutes per patch to re-prove what the landing already proved. 2026-12-29.
+#
 # ONE CHECK PER PATCH THAT REDS BEFORE IT AND GREENS AFTER IT.
 #
 # A patch that lands with nothing observing the difference cannot be told from a no-op, and this tree has already paid for
