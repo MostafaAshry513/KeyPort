@@ -12,7 +12,14 @@
 # name is how many helper names that file copies (res, resm, resn), so the line numbers add up to 81 today across 47 files
 # and never had to equal 64. 64 was the file count on 2026-12-16, the day the debt was counted.
 #
-# ratchet: start 2026-12-28 copies 64 budget 6 files/week empty-by 2027-02-28
+# ratchet: start 2026-12-28 copies 48 budget 6 files/week empty-by 2027-02-28
+#
+# THE 64 WAS THE WRONG DENOMINATOR AND IT WAS NEVER THE START'S NUMBER. Every line below already said "copy N of 47 from
+# 2026-12-28" while the ratchet line subtracted from 64, so the budget allowed seventeen files that the list did not hold
+# and every allowance date was a date about a population that had stopped existing twelve days before the start. 47 is
+# what the list held on 2026-12-28 (measured from the file at f2a048a7, the commit that wrote this header), plus the one
+# new copy admitted below on 2026-12-29, so the budget now subtracts from 48 - the count this list can actually reach
+# zero from.
 #
 # Five scripts a week get their exit tail - the call sites replaced by the library's emitter - and then their own copy
 # goes. THE COUNT IS PER FILE, because a script is the unit of work: a file with three copies still leaves the list once.
@@ -30,6 +37,7 @@ fold_mc_rows.sh 2  # plain copies of res, resm - the batch has not reached it ye
 fold_open_probe.sh 2  # plain copies of res, resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 6 of 47 from 2026-12-28 - Allowance until 2027-01-04
 gap_rows.sh 1  # plain copies of resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 7 of 47 from 2026-12-28 - Allowance until 2027-01-11
 gate_walk.sh 1  # plain copies of resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 8 of 47 from 2026-12-28 - Allowance until 2027-01-11
+grant_stop_selftest.sh 1  # plain copy of resn - A NEW COPY, NOT A RENEWAL: the grant stop's sabotage arm writes its own row, so it carries the emitter rather than calling it - admitted 2026-12-29 with its own date, and the batch converts it like any other - ratchet turn: new copy from 2026-12-29 - Allowance until 2027-01-04
 host_gate_selftest.sh 1  # plain copies of res - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 9 of 47 from 2026-12-28 - Allowance until 2027-01-11
 land_keyboard_flow.sh 1  # plain copies of resn - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 10 of 47 from 2026-12-28 - Allowance until 2027-01-11
 maestro/run_maestro.sh 2  # plain copies of res, resm - the batch has not reached it yet - re-anchored: the ratchet counted the debt on 2026-12-16 but conversion work began 2026-12-28; 6/week, empty-by unchanged - ratchet turn: copy 11 of 47 from 2026-12-28 - Allowance until 2027-01-11
