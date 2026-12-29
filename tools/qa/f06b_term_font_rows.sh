@@ -159,6 +159,20 @@ grid_unmeasured() { # -> the sentence naming why there is no grid, or nothing wh
     EMPTY)    printf 'the frame carries no terminal text to measure' ;;
   esac
 }
+# THE CALLER, WHICH IS WHAT A FIXTURE CAN ACTUALLY TEST. grid_unmeasured() above is data with a shape - three printf arms
+# and no comparison - so a fixture that asserts only on its strings passes whatever happens to the arms, and the operator
+# that breaks a helper has nothing to break there. What DOES decide something is this: which arm was chosen, whether a
+# reason came back at all, and where the sentence sits in the abstention a reader sees. Both rows below call it, and the
+# self-test drives it.
+grid_why_row() { # <state> <what this row cannot say> -> the abstention sentence, or 1 when the state names no reason
+  local why
+  why=$(grid_unmeasured "$1")
+  # A STATE WITH NO SENTENCE IS NOT AN ABSTENTION, IT IS A HOLE IN THE ROW. An arm that fell through would otherwise emit
+  # "(grid 'X'), so nothing was measured" with nothing in front of it, which reads as a measurement that failed rather
+  # than as a reason that is missing.
+  [ "$why" != "" ] || return 1
+  printf "%s (grid '%s'), so %s" "$why" "$1" "$2"
+}
 P=$(PREF_FONT); S=$(SET_FONT); G=$(GRID f06b-term)
 
 # F06B-TERM-FONT-SIZE: the size the terminal draws at is the size the editor's settings say, and it is a number.
@@ -174,14 +188,14 @@ fi
 
 # F06B-TERM-MONOSPACE: the glyph grid is one width, measured across one terminal line.
 case "$G" in
-  EMPTY|NOEDITOR|NOPNG) resn F06B-TERM-MONOSPACE "the terminal's glyphs sit on one monospace grid" "$(grid_unmeasured "$G") (grid '$G'), so this row cannot say whether the font is monospace" ;;
+  EMPTY|NOEDITOR|NOPNG) resn F06B-TERM-MONOSPACE "the terminal's glyphs sit on one monospace grid" "$(grid_why_row "$G" "this row cannot say whether the font is monospace")" ;;
   *) SH=$(echo "$G" | awk '{print $1}'); NG=$(echo "$G" | awk '{print $2}')
      res F06B-TERM-MONOSPACE "the terminal's glyphs sit on one monospace grid" $(awk -v s="$SH" 'BEGIN{print (s>=0.8)?1:0}') "$NG glyph gaps measured across the terminal's first text line, $SH of them within 20% of the median gap (needs 0.80); a proportional font scatters them (f06b-term.png)" ;;
 esac
 
 # F06B-TERM-CLIP: the last glyph's column does not run into the pane's edge.
 case "$G" in
-  EMPTY|NOEDITOR|NOPNG) resn F06B-TERM-CLIP "no glyph is clipped by the terminal pane's right edge" "$(grid_unmeasured "$G") (grid '$G'), so nothing was measured about clipping" ;;
+  EMPTY|NOEDITOR|NOPNG) resn F06B-TERM-CLIP "no glyph is clipped by the terminal pane's right edge" "$(grid_why_row "$G" "nothing was measured about clipping")" ;;
   *) RM=$(echo "$G" | awk '{print $3}')
      res F06B-TERM-CLIP "no glyph is clipped by the terminal pane's right edge" $([ "$RM" -ge 2 ] && echo 1 || echo 0) "the rightmost text pixel sits $RM px inside the pane's right edge (needs at least 2); a clipped glyph reaches the edge itself (f06b-term.png)" ;;
 esac

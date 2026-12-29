@@ -20,9 +20,16 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 
 awk '/^grid_unmeasured\(\) \{/{on=1} on{print} on && /^\}$/{exit}' "$SRC" > "$tmp/why.sh"
 grep -q '^grid_unmeasured() {' "$tmp/why.sh" || { echo "f06b_grid_why_selftest: could not extract grid_unmeasured from $SRC"; exit 2; }
+# THE CALLER IS THE SUBJECT NOW, NOT ONLY THE ARM IT CALLS. grid_unmeasured is data with a shape - three printf arms and no
+# comparison - so a fixture that asserts only on its strings cannot fail when the thing that CHOOSES an arm is wrong. The
+# caller decides which arm is used, whether a reason came back, and where the sentence sits in the abstention; that is what
+# the cases below drive, and it is what the helper operator can break.
+awk '/^grid_why_row\(\) \{/{on=1} on{print} on && /^\}$/{exit}' "$SRC" >> "$tmp/why.sh"
+grep -q '^grid_why_row() {' "$tmp/why.sh" || { echo "f06b_grid_why_selftest: could not extract grid_why_row from $SRC - the caller this test drives is not there"; exit 2; }
 if [ "${SABOTAGE:-0}" = 1 ]; then
   printf '%s\n' 'grid_unmeasured() { printf "no terminal text was readable to measure"; }' > "$tmp/why.sh"
-  echo "SABOTAGE=1: the four states are one sentence again"
+  printf '%s\n' 'grid_why_row() { printf "%s (grid '"'"'%s'"'"'), so %s" "$(grid_unmeasured "$1")" "$1" "$2"; }' >> "$tmp/why.sh"
+  echo "SABOTAGE=1: the four states are one sentence again, and the caller no longer refuses a state with no reason"
 fi
 # shellcheck disable=SC1090
 . "$tmp/why.sh"
@@ -48,6 +55,18 @@ ck 'and does not claim the screen could not be read' 'case "$t" in *"could not b
 
 t=$(grid_unmeasured EMPTY)
 ck 'an empty frame is named as an empty frame' 'case "$t" in *"no terminal text"*) true;; *) false;; esac' "$t"
+
+# THE CALLER: which arm, whether a reason came back, and where the sentence sits.
+r=$(grid_why_row NOPNG 'this row cannot say whether the font is monospace')
+ck 'the caller puts the reason first and the row own clause last' 'case "$r" in "the frame f06b-term.png could not be read"*"(grid '"'"'NOPNG'"'"'), so this row cannot say whether the font is monospace") true;; *) false;; esac' "$r"
+r=$(grid_why_row EMPTY 'nothing was measured about clipping')
+ck 'and names the state it was given, not one it chose' 'case "$r" in *"(grid '"'"'EMPTY'"'"'), so nothing was measured about clipping") true;; *) false;; esac' "$r"
+# A STATE WITH NO REASON IS A HOLE, NOT AN ABSTENTION. The caller must refuse rather than emit "(grid 'X'), so ..." with
+# nothing in front of it, which reads as a failed measurement instead of a missing reason.
+grid_why_row BOGUS 'x' >/dev/null 2>&1; rc=$?
+ck 'a state with no reason is refused rather than half-written' '[ "$rc" = 1 ]' "rc=$rc"
+out=$(grid_why_row BOGUS 'x' 2>/dev/null); rc=$?
+ck 'and it writes nothing at all' '[ -z "$out" ]' "out=$out"
 
 echo "f06b grid why selftest: $pass passed, $fail failed"
 [ "$fail" = 0 ]

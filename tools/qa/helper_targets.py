@@ -126,6 +126,12 @@ TARGETS = {
     # and answers 2; broken, the self-test's "the sentence carries the count read off the ledger" reds.
     'download_fixture_selftest.sh': ('lib/download_fixture.inc.sh', 'fixture_push and the EXIT trap that removes what it pushed'),
     'grant_stop_selftest.sh':       ('lib/grant_stop.inc.sh', 'grant_stop: the reason, the ledger count and the answer 2'),
+    # THE CALLER, NOT THE ARM IT CALLS. f06b_grid_why_selftest.sh drives grid_why_row(), which picks the arm, refuses a
+    # state that names no reason, and puts the sentence where the reader sees it - grid_unmeasured() underneath it is three
+    # printf arms with no comparison, so a declaration there is one that cannot act (measured: the operator found nothing
+    # to flip and none of its three data mutations redded the fixture). Broken here, the refusal case and the two
+    # composition cases disagree with their expectations.
+    'f06b_grid_why_selftest.sh':    ('f06b_term_font_rows.sh', 'grid_why_row: which arm is chosen, the refusal when a state names no reason, and where the sentence sits in the abstention'),
     # FOUND BY THE SAME WALK ON THE NEXT SHARD, and the same rule: a subject without a declaration is a finding. This one
     # extracts the Aggregate step out of the workflow and drives it with the host job's own HOST value, so its subject is
     # the workflow file rather than a lib.
