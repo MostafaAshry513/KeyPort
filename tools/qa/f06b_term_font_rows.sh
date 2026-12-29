@@ -31,8 +31,13 @@ $ADB logcat -c
 $ADB logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113
-ctrl() { $ADB shell input keycombination $CTRL ${K[$1]}; sleep 1; }
-txt()  { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
+# THE THREE HELPERS ready.inc.sh CONTRACTS FOR COME FROM THE INCLUDE, NOT FROM THREE LINES HERE. Its cold start calls
+# txt, ctrl, status, texts and tapt, and a driver that defines two of the five exits 97 at the readiness gate - the row
+# then dies before it measures anything and the run reads short instead of wrong, which is the failure shape this file's
+# own grid work exists to avoid. lib/screen.inc.sh is the one copy of all five; sourcing it here is what makes this
+# driver's closure whole, and the local ctrl/txt that used to sit below were the two fifths of a copy that made the
+# missing three invisible.
+. "$(dirname "$0")/lib/screen.inc.sh"
 shot() { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 # THE SCREEN COMES FROM THE SHARED HELPER, NOT FROM A LINE COPIED HERE. The copy this replaces discarded uiautomator's exit
 # status and its output, did not delete the device file first, and left whatever was on the device in "$OUT/$1.xml" - so a
