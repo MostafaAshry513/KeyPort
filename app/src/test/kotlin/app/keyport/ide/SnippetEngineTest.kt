@@ -170,16 +170,23 @@ class SnippetEngineTest {
     }
 
     // ---- the packs for the languages the editor highlights but had no snippets for ----
+    /**
+     * EVERY PACK OWES THE SAME FOUR THINGS, AND THE LIST OF PACKS IS NOT WRITTEN HERE.
+     *
+     * This carried a hand-copied map of fourteen packs. A hand-copied population is the same defect as a stale list:
+     * it omits what it was not updated for - python, kotlin, javascript, groovy and php were all missing, so five packs
+     * were unguarded - and it can only confirm that the copy agrees with itself. It walks Snippets.all now, which is
+     * the table forLanguage reads, so a pack that is reachable is a pack that is checked and a pack added later is
+     * measured without anyone remembering to add a line here.
+     *
+     * THE INVARIANTS ARE THE SAME FOR EVERY PACK, which is why one loop can hold them: non-empty, prefixes unique,
+     * reachable by its own id, and every prefix expands to something with a stop. A rule that belongs to ONE pack does
+     * not belong here - the gradle pack's no-block-templates rule is asserted in SnippetGroovyPhpTest, beside the pack
+     * it constrains - because a per-pack difference in this loop is how the hand-copy would start again.
+     */
     @Test fun everyPackIsReachableAndItsPrefixesAreUnique() {
-        val packs = mapOf(
-            "shell" to Snippets.shell, "sql" to Snippets.sql, "go" to Snippets.go,
-            "rust" to Snippets.rust, "java" to Snippets.java, "c" to Snippets.c,
-            "dockerfile" to Snippets.dockerfile, "yaml" to Snippets.yaml,
-            "toml" to Snippets.toml, "json" to Snippets.json,
-            "ruby" to Snippets.ruby, "html" to Snippets.html, "css" to Snippets.css, "xml" to Snippets.xml,
-            "lua" to Snippets.lua
-        )
-        for ((lang, pack) in packs) {
+        assertTrue("the pack table is empty, so this test would pass without checking anything", Snippets.all.isNotEmpty())
+        for ((lang, pack) in Snippets.all) {
             assertTrue("$lang has a pack", pack.isNotEmpty())
             assertEquals("$lang: prefixes are unique, or expandAll's firstOrNull picks one at random",
                 pack.size, pack.map { it.prefix }.distinct().size)

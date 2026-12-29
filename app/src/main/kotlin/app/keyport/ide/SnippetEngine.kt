@@ -886,29 +886,28 @@ object Snippets {
         return lang.lowercase().trimStart('.').substringAfterLast('.')
     }
 
-    fun forLanguage(lang: String): List<Snippet> = when (canonicalLanguage(lang)) {
-        "python" -> python
-        "kotlin" -> kotlin
-        "javascript" -> javascript
-        "shell" -> shell
-        "sql" -> sql
-        "go" -> go
-        "rust" -> rust
-        "java" -> java
-        "c" -> c
-        "dockerfile" -> dockerfile
-        "yaml" -> yaml
-        "toml" -> toml
-        "json" -> json
-        "ruby" -> ruby
-        "lua" -> lua
-        "groovy" -> groovy
-        "php" -> php
-        "html" -> html
-        "css" -> css
-        "xml" -> xml
-        else -> emptyList()
-    }
+    /**
+     * EVERY PACK, BY THE LANGUAGE ID [forLanguage] ANSWERS FOR, AND THE ONLY PLACE THE SET IS WRITTEN DOWN.
+     *
+     * This was a `when` with one branch per language, and the cost was not in the lookup: it was that nothing could
+     * enumerate the packs, so the test that holds the invariants every pack owes carried its own hand-copied list of
+     * fourteen. A hand-copied population is the same defect as a stale list - it omits what it was not updated for
+     * (python, kotlin, javascript, groovy and php were all missing, so five packs were unguarded) and it can only
+     * confirm that the copy agrees with itself. The map is that enumeration: a pack in here is reachable and checked,
+     * and a pack added in six months needs no second edit anywhere.
+     *
+     * A LANGUAGE WITH NO PACK IS STILL ABSENT FROM THIS MAP ON PURPOSE, and its absence is a decision recorded in
+     * SnippetEngineTest's no-pack set with a reason. Empty is the honest answer for a format whose structure is one
+     * line - markdown, makefile, ignore - and a guessed pack is worse than an empty popup.
+     */
+    val all: Map<String, List<Snippet>> = mapOf(
+        "python" to python, "kotlin" to kotlin, "javascript" to javascript, "shell" to shell,
+        "sql" to sql, "go" to go, "rust" to rust, "java" to java, "c" to c, "dockerfile" to dockerfile,
+        "yaml" to yaml, "toml" to toml, "json" to json, "ruby" to ruby, "lua" to lua,
+        "groovy" to groovy, "php" to php, "html" to html, "css" to css, "xml" to xml,
+    )
+
+    fun forLanguage(lang: String): List<Snippet> = all[canonicalLanguage(lang)] ?: emptyList()
 
     /**
      * THE PACK FOLLOWS THE SCOPE THE EDITOR COLOURS THE FILE WITH, not a second extension table.
