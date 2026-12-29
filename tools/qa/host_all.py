@@ -333,6 +333,13 @@ CHECKS = [
     # empty, and cannot be read. SABOTAGE puts the default back and the two read cases must red, which is what makes this
     # a check rather than a ceremony.
     ('the welcome row names a read that failed', bash('bash tools/qa/ux1_welcome_selftest.sh\nSABOTAGE=1 bash tools/qa/ux1_welcome_selftest.sh >/dev/null 2>&1 && exit 1 || true'), {}),
+    # A GUARD THAT EXISTS AND RUNS NOWHERE IS THE DEFECT IT GUARDS AGAINST. tools/qa/skipaf_call_selftest.sh reds when a
+    # skipaf call is commented out or deleted, and it needs no device; but this registry is an explicit list, so a selftest
+    # that nobody adds a line for is invisible to the host gate - wf_lint said exactly that on the branch that added it
+    # ("nothing invokes it ... no push-triggered job names it"). This line is the landing partner for that file: the two go
+    # in together, and neither is worth anything alone. SABOTAGE inverts the reader, so the entry proves the check can
+    # fail as well as pass.
+    ('skipaf call self-test', bash('bash tools/qa/skipaf_call_selftest.sh\nSABOTAGE=1 bash tools/qa/skipaf_call_selftest.sh >/dev/null 2>&1 && exit 1 || true'), {}),
     # THE BRACKET PREDICATE, WHICH WAS A CHECKER NO PUSH-TRIGGERED JOB JUDGED. judging_baseline.txt carried it as "no
     # push-triggered job names it", so its self-test could have been red for months and stopped nothing - and on 40c050b9
     # it WAS red, at the full gate's sabotage walk, for a reason that was not about the predicate at all (it asked for a
