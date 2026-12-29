@@ -435,6 +435,18 @@ object KeywordTable {
         "page", "supports", "viewport",
     )
 
+    /**
+     * WHAT THE POPUP GETS FOR CSS: the three lists together, with a word that is in two of them offered once.
+     *
+     * THE THREE LISTS OVERLAP ON PURPOSE AND THE OVERLAP IS THE LANGUAGE. `grid` and `flex` are property names and value
+     * keywords both, `all`, `color`, `text` and thirty-one others are too, and `page` is a property, a value and an
+     * at-rule. Thirty-five words are shared, which is thirty-six repeats once `page` is counted in all three lists. A
+     * popup that offered `grid` twice would be a defect, so the duplicate is removed here - at the point where the
+     * lists are combined - and not from the lists themselves: each list must stay exactly equal to its grammar rule,
+     * which is what the table test asserts, and deduplicating inside one of them would break that claim.
+     */
+    private val CSS_WORDS = (CSS + CSS_VALUES + CSS_AT_RULES).distinct()
+
     /** Every scope this table answers for, so a caller - or a test - can walk the table instead of trusting it. */
     fun scopes(): Set<String> = setOf(
         "source.java", "source.kotlin", "source.js", "source.js.jsx", "source.ts", "source.tsx", "source.shell",
@@ -464,7 +476,7 @@ object KeywordTable {
         "source.php" -> PHP
         "source.groovy" -> GROOVY
         "source.ruby" -> RUBY
-        "source.css", "source.css.scss", "source.css.less" -> CSS + CSS_VALUES + CSS_AT_RULES
+        "source.css", "source.css.scss", "source.css.less" -> CSS_WORDS
         else -> emptyList()
     }
 }

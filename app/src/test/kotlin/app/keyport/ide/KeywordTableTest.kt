@@ -332,4 +332,22 @@ class KeywordTableTest {
         assertTrue("the caret's own local is offered", "beta" in offered)
         assertFalse("another method's local is not", "alpha" in offered)
     }
+
+    /**
+     * THE CSS LISTS OVERLAP, AND WHAT THE POPUP GETS DOES NOT REPEAT. This is the assertion that names the structure
+     * rather than a flat count: thirty-five words are both a property name and a value keyword, and `page` is in all
+     * three lists, so the combined list is thirty-six entries shorter than the three lists added together - and a word
+     * offered twice would be a defect in the popup, not a property of the language.
+     */
+    @Test fun aWordThatIsAPropertyAndAValueIsOfferedOnce() {
+        val words = KeywordTable.keywordsFor("source.css")
+        assertEquals("the popup repeats a word", words.size, words.toSet().size)
+        val shared = listOf("grid", "flex", "all", "color", "text", "page")
+        for (w in shared) {
+            assertTrue("$w is both a property name and a value keyword in the grammar, so it is the overlap this "
+                    + "test is about", w in words)
+        }
+        assertTrue("the overlap disappeared, which means one of the lists changed",
+            words.size < 668 + 442 + 13)
+    }
 }
