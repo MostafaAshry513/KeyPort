@@ -17,6 +17,20 @@ class ColumnSortTest {
         assertEquals(listOf("c, 1", "b, 2", "a, 3"), ColumnSort.sort(rows, 2, ','))
     }
 
+    @Test fun aColumnOfNumbersSortsAsNumbers() {
+        val rows = listOf("10, a", "2, b", "1, c")
+        assertEquals(listOf("1, c", "2, b", "10, a"), ColumnSort.sort(rows, 1, ','))
+        assertEquals("a negative and a decimal are numbers too", listOf("-1, x", "2.5, y", "10, z"),
+            ColumnSort.sort(listOf("10, z", "2.5, y", "-1, x"), 1, ','))
+    }
+
+    @Test fun oneNonNumberMakesTheWholeColumnText() {
+        // ALL OR NOTHING, so the order is predictable from the data rather than from which rows happened to parse: as
+        // text, "10" sorts before "2".
+        val rows = listOf("x, c", "2, b", "10, a")
+        assertEquals(listOf("10, a", "2, b", "x, c"), ColumnSort.sort(rows, 1, ','))
+    }
+
     @Test fun aTabbedBlockSortsByItsColumn() {
         val rows = listOf("b\t2", "a\t3")
         assertEquals(listOf("a\t3", "b\t2"), ColumnSort.sort(rows, 1, '\t'))
