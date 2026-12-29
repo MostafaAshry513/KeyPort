@@ -345,6 +345,40 @@ def tier_source(root):
     return None, tried
 
 
+# THE ORDER, NOT ONLY THE EXPRESSIONS. Five anchors prove each rule exists; a source that keeps all five and reverses the
+# tiers still ranks differently, and nothing above would say so. So the constants are read with their branches: tier 0 on
+# the split, tier 1 on the contains, and 2 as the ELSE - in that order - and the empty-field rule after all three, because
+# an empty query handled before the tiers is a different ranking that would pass every anchor above.
+ORDER_ANCHORS = [
+    ("tier 0 is the whole-word branch", r"split\(' ', ':', '/', '-', '_'\)\.any \{ it == q \}\s*->\s*0"),
+    ("tier 1 is the contains branch", r'replace\(" ", ""\)\.contains\(q\)\s*->\s*1'),
+    ("tier 2 is the else branch", r"else\s*->\s*2"),
+]
+
+# THE EMPTY QUERY IS THE TIERS' ALTERNATIVE, NOT A RULE INSIDE THEM. In the app the ranked list is
+# `if (q.isEmpty()) commands.take(10) else commands.mapIndexedNotNull { ... }.sortedWith(...)`: an empty field keeps
+# declaration order and never reaches a tier. Asserting "the empty rule comes after the tiers" would be asserting the
+# opposite of what the app does - the first version of this anchor did exactly that and redded the real source - so the
+# anchor is what the shape actually is: the empty field takes the first N in declaration order, and the tiers are the else.
+EMPTY_ANCHOR = ("an empty field keeps declaration order instead of reaching a tier",
+                r"q\.isEmpty\(\)\)\s*commands\.take\(")
+
+
+def tier_order_problems(text):
+    """Every order defect: a tier constant on the wrong branch, or a rule that arrives out of order."""
+    bad, pos = [], []
+    for what, rx in ORDER_ANCHORS:
+        m = re.search(rx, text)
+        if not m:
+            bad.append(what)
+        else:
+            pos.append((m.start(), what))
+    for (p1, w1), (p2, w2) in zip(pos, pos[1:]):
+        if p1 > p2:
+            bad.append("%s comes after %s" % (w1, w2))
+    return bad
+
+
 def tier_problems(root):
     """-> (problems, note): every anchor the source no longer carries, and where the tiers were found."""
     rel, text = tier_source(root)
@@ -356,6 +390,11 @@ def tier_problems(root):
     for what, rx in TIER_ANCHORS:
         if not re.search(rx, text):
             bad.append("the tiers this file copies are no longer the ones in %s: %s" % (rel, what))
+    for what in tier_order_problems(text):
+        bad.append("the tiers in %s are in a different order than this file copies: %s" % (rel, what))
+    what, rx = EMPTY_ANCHOR
+    if not re.search(rx, text):
+        bad.append("the tiers this file copies are no longer the ones in %s: %s" % (rel, what))
     return bad, rel
 
 
@@ -404,7 +443,9 @@ def self_test():
     good_src = ("n.split(' ', ':', '/', '-', '_').any { it == q } -> 0\n"
                 'n.replace(" ", "").contains(q) -> 1\n'
                 'val score = FuzzySearch.score(q, x) ?: return@mapNotNull null\n'
+                "else -> 2\n"
                 "}.sortedWith(compareBy({ it.first }, { it.second }, { it.third }))\n"
+                'val ranked = if (q.isEmpty()) commands.take(10) else x\n' 
                 'private fun strip(query: String) = query.lowercase().replace(" ", "")\n')
     src = os.path.join(d2, "app/src/main/kotlin/app/keyport/ide/MainActivity.kt")
     open(src, "w").write(good_src)
@@ -413,6 +454,13 @@ def self_test():
     cases.append(("a sort that drops the index term is a problem", bool(tier_problems(d2)[0]), tier_problems(d2)[0]))
     open(src, "w").write(good_src.replace("replace(\" \", \"\").contains(q) -> 1", "contains(q) -> 1"))
     cases.append(("a contains tier that stops stripping spaces is a problem", bool(tier_problems(d2)[0]), tier_problems(d2)[0]))
+    open(src, "w").write(good_src.replace(
+        "n.split(' ', ':', '/', '-', '_').any { it == q } -> 0\nn.replace(\" \", \"\").contains(q) -> 1",
+        "n.replace(\" \", \"\").contains(q) -> 1\nn.split(' ', ':', '/', '-', '_').any { it == q } -> 0"))
+    cases.append(("tiers that keep every expression in the wrong order are a problem", bool(tier_problems(d2)[0]), tier_problems(d2)[0]))
+    open(src, "w").write(good_src.replace("if (q.isEmpty()) commands.take(10)", "if (q.isEmpty()) emptyList()"))
+    cases.append(("an empty field that does not keep declaration order is a problem", bool(tier_problems(d2)[0]), tier_problems(d2)[0]))
+    open(src, "w").write(good_src)
     ok = sum(1 for _, good, _ in cases if good)
     for name, good, bad in cases:
         print("  %s %s%s" % ("ok  " if good else "FAIL", name, "" if good else " -> " + "; ".join(bad)))
