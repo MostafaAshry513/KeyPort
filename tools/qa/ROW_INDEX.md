@@ -414,7 +414,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | DOC-INTENT | doc_intent_rows.sh | 61 | asserting | - | - | F03 |
 | DOC-INTENT | doc_intent_rows.sh | 66 | manual | - | - | F03 |
 | DOC-INTENT | doc_intent_rows.sh | 69 | manual | - | - | F03 |
-| DOPEN | lib/openfile.inc.sh | 205 | asserting | - | DOPEN_WRITTEN (proximity) | R13 |
+| DOPEN | lib/openfile.inc.sh | 213 | asserting | - | DOPEN_WRITTEN (proximity) | R13 |
 | DPAGE | diff_frames.sh | 453 | asserting | - | - | F12 |
 | DSTATE1 | diff_frames.sh | 468 | asserting | - | - | F12 |
 | DSTATE2 | diff_frames.sh | 470 | asserting | - | - | F12 |
@@ -747,23 +747,23 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 853 | asserting | - | TABFO (proximity) | F14 |
 | F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 879 | asserting | - | C0 | F14 |
 | F14-RENAME-TAB-CONTROL | lsp_rename_cross_rows.sh | 881 | asserting | - | C0 | F14 |
-| F14-TYPEDEF | lsp_typedef_rows.sh | 283 | manual | - | - | F14 |
-| F14-TYPEDEF | lsp_typedef_rows.sh | 319 | manual | - | - | F14 |
-| F14-TYPEDEF | lsp_typedef_rows.sh | 336 | manual | - | TABFO (proximity) | F14 |
-| F14-TYPEDEF | lsp_typedef_rows.sh | 347 | manual | - | TABFO (proximity) | F14 |
-| F14-TYPEDEF | lsp_typedef_rows.sh | 370 | asserting | - | - | F14 |
-| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 284 | manual | - | - | F14 |
-| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 320 | manual | - | - | F14 |
-| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 337 | manual | - | TABFO (proximity) | F14 |
-| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 348 | manual | - | TABFO (proximity) | F14 |
-| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 383 | manual | - | - | F14 |
-| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 397 | asserting | - | - | F14 |
-| F14-TYPEDEF-ELSEWHERE | lsp_typedef_rows.sh | 285 | manual | - | - | F14 |
-| F14-TYPEDEF-ELSEWHERE | lsp_typedef_rows.sh | 321 | manual | - | - | F14 |
-| F14-TYPEDEF-ELSEWHERE | lsp_typedef_rows.sh | 415 | manual | - | - | F14 |
-| F14-TYPEDEF-ELSEWHERE | lsp_typedef_rows.sh | 421 | manual | - | TDEFO (proximity) | F14 |
-| F14-TYPEDEF-ELSEWHERE | lsp_typedef_rows.sh | 430 | manual | - | TDEFO (proximity) | F14 |
-| F14-TYPEDEF-ELSEWHERE | lsp_typedef_rows.sh | 443 | asserting | - | - | F14 |
+| F14-TYPEDEF | lsp_typedef_rows.sh | 288 | manual | - | - | F14 |
+| F14-TYPEDEF | lsp_typedef_rows.sh | 324 | manual | - | - | F14 |
+| F14-TYPEDEF | lsp_typedef_rows.sh | 341 | manual | - | TABFO (proximity) | F14 |
+| F14-TYPEDEF | lsp_typedef_rows.sh | 352 | manual | - | TABFO (proximity) | F14 |
+| F14-TYPEDEF | lsp_typedef_rows.sh | 375 | asserting | - | - | F14 |
+| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 289 | manual | - | - | F14 |
+| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 325 | manual | - | - | F14 |
+| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 342 | manual | - | TABFO (proximity) | F14 |
+| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 353 | manual | - | TABFO (proximity) | F14 |
+| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 388 | manual | - | - | F14 |
+| F14-TYPEDEF-CONTROL | lsp_typedef_rows.sh | 402 | asserting | - | - | F14 |
+| F14-TYPEDEF-ELSEWHERE | lsp_typedef_rows.sh | 290 | manual | - | - | F14 |
+| F14-TYPEDEF-ELSEWHERE | lsp_typedef_rows.sh | 326 | manual | - | - | F14 |
+| F14-TYPEDEF-ELSEWHERE | lsp_typedef_rows.sh | 420 | manual | - | - | F14 |
+| F14-TYPEDEF-ELSEWHERE | lsp_typedef_rows.sh | 426 | manual | - | TDEFO (proximity) | F14 |
+| F14-TYPEDEF-ELSEWHERE | lsp_typedef_rows.sh | 435 | manual | - | TDEFO (proximity) | F14 |
+| F14-TYPEDEF-ELSEWHERE | lsp_typedef_rows.sh | 448 | asserting | - | - | F14 |
 | F15-PREVIEW | run_f01_f22.sh | 1634 | asserting | - | - | F15 |
 | F15-SNIPPET | run_f01_f22.sh | 1864 | manual | - | RDLG (proximity) | F15 |
 | F15-SNIPPET | run_f01_f22.sh | 1866 | asserting | - | - | F15 |
@@ -2301,33 +2301,33 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | UX2-MENUSCROLL | ux2_rows.sh | 177 | manual | - | MOPEN | UX2 |
 | UX2-MENUSCROLL-PRE | ux2_rows.sh | 173 | asserting | - | MOPEN | UX2 |
 | UX2-SETTINGS | ux2_rows.sh | 296 | manual | - | - | UX2 |
-| W01-NODES | gate_walk.sh | 223 | asserting | - | - | UX1 |
-| W02-NODES | gate_walk.sh | 228 | asserting | - | - | UX1 |
-| W03-NODES | gate_walk.sh | 233 | asserting | - | - | F01 |
-| W04-NODES | gate_walk.sh | 238 | asserting | - | - | F01 |
-| W05-NODES | gate_walk.sh | 256 | asserting | - | - | F19 |
-| W05-NODES | gate_walk.sh | 265 | manual | - | - | F19 |
-| W06-NODES | gate_walk.sh | 263 | asserting | - | - | R06 |
-| W06-NODES | gate_walk.sh | 266 | manual | - | - | R06 |
-| W07-NODES | gate_walk.sh | 270 | asserting | - | - | F17b |
-| W08-SETTINGS-CLOSED | gate_walk.sh | 276 | asserting | - | - | F17b |
-| W08-THEME-PIXELS | gate_walk.sh | 274 | asserting | - | - | F02 |
-| W10 | gate_walk.sh | 285 | asserting | - | - | F06 |
-| W10-BANNER-IME | gate_walk.sh | 287 | asserting | - | - | F06 |
-| W10-BANNER-IME | gate_walk.sh | 305 | manual | - | - | F06 |
-| W10-PTY-NONEWLINE | gate_walk.sh | 295 | manual | - | - | F06 |
-| W10-PTY-NONEWLINE | gate_walk.sh | 298 | asserting | - | - | F06 |
-| W10-PTY-NONEWLINE | gate_walk.sh | 306 | manual | - | - | F06 |
-| W11 | gate_walk.sh | 311 | asserting | - | - | F04 |
-| W11-NODES | gate_walk.sh | 313 | asserting | - | - | F04 |
-| W11-TERMINAL-CLOSED | gate_walk.sh | 309 | asserting | - | - | R20 |
-| W12 | gate_walk.sh | 320 | asserting | - | - | R15 |
-| W12-ARABIC-SAVED | gate_walk.sh | 329 | asserting | - | ARN | R15 |
-| W12-EDITOR-FOCUS | gate_walk.sh | 316 | asserting | - | - | R15 |
-| W13-GAP-ROWS | gate_walk.sh | 447 | manual | - | - | R20 |
-| W13-GAP-ROWS | gate_walk.sh | 449 | asserting | - | - | R20 |
-| W13-GAP-ROWS | gate_walk.sh | 452 | asserting | - | - | R20 |
-| W14-REGRESSION | gate_walk.sh | 426 | asserting | - | - | R20 |
+| W01-NODES | gate_walk.sh | 229 | asserting | - | - | UX1 |
+| W02-NODES | gate_walk.sh | 234 | asserting | - | - | UX1 |
+| W03-NODES | gate_walk.sh | 239 | asserting | - | - | F01 |
+| W04-NODES | gate_walk.sh | 244 | asserting | - | - | F01 |
+| W05-NODES | gate_walk.sh | 262 | asserting | - | - | F19 |
+| W05-NODES | gate_walk.sh | 271 | manual | - | - | F19 |
+| W06-NODES | gate_walk.sh | 269 | asserting | - | - | R06 |
+| W06-NODES | gate_walk.sh | 272 | manual | - | - | R06 |
+| W07-NODES | gate_walk.sh | 276 | asserting | - | - | F17b |
+| W08-SETTINGS-CLOSED | gate_walk.sh | 282 | asserting | - | - | F17b |
+| W08-THEME-PIXELS | gate_walk.sh | 280 | asserting | - | - | F02 |
+| W10 | gate_walk.sh | 291 | asserting | - | - | F06 |
+| W10-BANNER-IME | gate_walk.sh | 293 | asserting | - | - | F06 |
+| W10-BANNER-IME | gate_walk.sh | 311 | manual | - | - | F06 |
+| W10-PTY-NONEWLINE | gate_walk.sh | 301 | manual | - | - | F06 |
+| W10-PTY-NONEWLINE | gate_walk.sh | 304 | asserting | - | - | F06 |
+| W10-PTY-NONEWLINE | gate_walk.sh | 312 | manual | - | - | F06 |
+| W11 | gate_walk.sh | 317 | asserting | - | - | F04 |
+| W11-NODES | gate_walk.sh | 319 | asserting | - | - | F04 |
+| W11-TERMINAL-CLOSED | gate_walk.sh | 315 | asserting | - | - | R20 |
+| W12 | gate_walk.sh | 326 | asserting | - | - | R15 |
+| W12-ARABIC-SAVED | gate_walk.sh | 335 | asserting | - | ARN | R15 |
+| W12-EDITOR-FOCUS | gate_walk.sh | 322 | asserting | - | - | R15 |
+| W13-GAP-ROWS | gate_walk.sh | 453 | manual | - | - | R20 |
+| W13-GAP-ROWS | gate_walk.sh | 455 | asserting | - | - | R20 |
+| W13-GAP-ROWS | gate_walk.sh | 458 | asserting | - | - | R20 |
+| W14-REGRESSION | gate_walk.sh | 432 | asserting | - | - | R20 |
 | WEL1 | qa_touch.sh | 569 | asserting | - | VIEWDOC_OK (proximity) | UX1 |
 | WEL2 | qa_touch.sh | 588 | asserting | - | - | UX1 |
 | WELCOME-TAB | r12_rows.sh | 105 | manual | - | - | - |
