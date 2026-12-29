@@ -58,11 +58,16 @@ jobs:
       - id: n
         # THE NUMBER LIVES IN ONE PLACE. Raising it is a one-line change here, and the coverage job below reads the
         # same output, so the shards and the proof of the shards cannot disagree.
+        # EIGHT, BECAUSE THE QUEUE IS NOT THE ARITHMETIC. Measured on run 52434549401: the partition job takes 8s and the
+        # four shards take 349s, 431s and 445s in parallel, so the run is eight to ten minutes of work and the wait a
+        # landing sees is the time before it starts - run 52435858250 sat pending with zero jobs for ten minutes behind the
+        # run above it. Halving the shard takes the work in half; it does not touch that wait, and this change is not
+        # claimed to.
         # ONE NUMBER, AND THE MATRIX IS BUILT FROM IT. Writing [1,2,3,4] in the matrix as well would be the same
         # number in two places, and the day they disagree the run is short a shard and says nothing.
         run: |
-          echo "count=4" >> "$GITHUB_OUTPUT"
-          echo "shards=[1,2,3,4]" >> "$GITHUB_OUTPUT"
+          echo "count=8" >> "$GITHUB_OUTPUT"
+          echo "shards=[1,2,3,4,5,6,7,8]" >> "$GITHUB_OUTPUT"
       - name: The shards are a partition of the registry
         # THE TOKEN IS MAPPED WHERE THE SUITE COULD RUN, not only where it does. host_all.py's subjects include
         # gate_entry_check, which refuses every entry with "no GITHUB_TOKEN or GH_TOKEN here" when neither is mapped -
@@ -71,7 +76,7 @@ jobs:
         # than a live repair; env_reads_check asked for it because the step names a script that can reach the check.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 tools/qa/host_all.py --verify-shards 4
+        run: python3 tools/qa/host_all.py --verify-shards 8
 
   host:
     needs: shards
