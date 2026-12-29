@@ -43,6 +43,8 @@ GRAMMAR = {
     "source.rust": "languages-extra/rust/rust.tmLanguage.json",
     "source.c": "languages-extra/c/c.tmLanguage.json",
     "source.cpp": "languages-extra/cpp/cpp.tmLanguage.json",
+    "source.php": "languages-extra/php/php.tmLanguage.json",
+    "source.groovy": "languages-extra/groovy/groovy.tmLanguage.json",
 }
 
 KEYWORD_SCOPES = ("keyword", "storage", "constant.language")
@@ -88,6 +90,30 @@ DECIDED_AWAY = {
     "elif": "a preprocessor directive, not a keyword",
     "elifdef": "a preprocessor directive, not a keyword",
     "elifndef": "a preprocessor directive, not a keyword",
+    # PHP's grammar highlights the legacy aliases and the docblock pseudo-types beside the real type names. The
+    # canonical spellings (int, float, bool, string, callable, resource) are in the table; these are the other half of
+    # the same alternation, and offering `integer` next to `int` teaches the wrong one.
+    "boolean": "a legacy alias of bool, which the table carries",
+    "double": "a legacy alias of float, which the table carries",
+    "integer": "a legacy alias of int, which the table carries",
+    "callback": "a docblock pseudo-type, not a name PHP accepts in a signature",
+    "exception": "a docblock pseudo-type, not a name PHP accepts in a signature",
+    "read": "PHP 8.4 property hooks: `read` is only special inside a hook, not a reserved word",
+    "write": "PHP 8.4 property hooks: `write` is only special inside a hook, not a reserved word",
+    # Soft-reserved: usable as a class name today, with the manual discouraging it rather than forbidding it.
+    "enum": "soft-reserved in PHP: legal as a class name today",
+    "resource": "soft-reserved in PHP: legal as a class name today, and a docblock type rather than a declaration",
+    "numeric": "soft-reserved in PHP and not a type PHP accepts in a signature",
+    "non-sealed": "a compound token, not an identifier: a popup row that inserts it as one word is not a name",
+    # The grammar's own spelling of the magic constants: the checker's word extractor splits `__CLASS__` at its
+    # underscores, so it files the inner word. The table carries the spelling a person types.
+    "CLASS": "the grammar's inner word for __CLASS__, which the table carries",
+    "DIR": "the grammar's inner word for __DIR__, which the table carries",
+    "FILE": "the grammar's inner word for __FILE__, which the table carries",
+    "FUNCTION": "the grammar's inner word for __FUNCTION__, which the table carries",
+    "LINE": "the grammar's inner word for __LINE__, which the table carries",
+    "METHOD": "the grammar's inner word for __METHOD__, which the table carries",
+    "NAMESPACE": "the grammar's inner word for __NAMESPACE__, which the table carries",
 }
 
 
@@ -199,6 +225,8 @@ FORBIDDEN = {
     "source.tsx": ["fun", "fn", "func", "impl", "trait", "pub", "self", "mut"],
     "source.c": ["fun", "fn", "func", "val", "impl", "trait", "pub"],
     "source.cpp": ["fun", "fn", "func", "impl", "trait", "pub"],
+    "source.php": ["fun", "func", "val", "let", "mut", "pub", "impl", "def"],
+    "source.groovy": ["fun", "fn", "func", "val", "let", "mut", "pub", "impl", "trait"],
 }
 
 
