@@ -26,7 +26,6 @@ tools/qa/lib/anr_stall_cell.inc.sh|undefined|texts   # static-reader-limit: text
 tools/qa/lib/env_precondition.inc.sh|undefined|exists# static-reader-limit: exists and key are the driver's own readers, named in the lib's header as what it needs
 tools/qa/lib/env_precondition.inc.sh|undefined|key# static-reader-limit: exists and key are the driver's own readers, named in the lib's header as what it needs
 tools/qa/lib/openfile.inc.sh|undefined|res# static-reader-limit: the row writers come from lib/row_cells.inc.sh and lib/row_window.inc.sh in the driver; the lib says so in its header
-tools/qa/lib/openfile.inc.sh|undefined|row_window_close# static-reader-limit: the row writers come from lib/row_cells.inc.sh and lib/row_window.inc.sh in the driver; the lib says so in its header
 tools/qa/lib/ready.inc.sh|undefined|ctrl# static-reader-limit: the cold start names exactly these five in its own header as what the calling script supplies
 tools/qa/lib/ready.inc.sh|undefined|storage_grant# static-reader-limit: the cold start names exactly these five in its own header as what the calling script supplies
 tools/qa/lib/ready.inc.sh|undefined|tapt# static-reader-limit: the cold start names exactly these five in its own header as what the calling script supplies
