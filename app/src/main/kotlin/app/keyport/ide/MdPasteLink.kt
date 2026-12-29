@@ -47,12 +47,15 @@ object MdPasteLink {
         if (scope != MARKDOWN) return Plan.Plain
         val url = clipboard.trim()
         if (!isUrl(url)) return Plan.Plain
-        if (selection.isEmpty()) return Plan.Plain
         if (selection.any { it == '\n' || it == '\r' }) return Plan.Plain
         if (selection.any { it == '[' || it == ']' }) return Plan.Plain
         // A SELECTION THAT STARTS WITH `!` ASKED FOR A PICTURE: the bang is the markdown for one, so it is lifted out of
         // the label and put in front of it, which is where the reader would have typed it.
         val image = selection.startsWith("!")
+        // THE EMPTY LABEL IS WHAT CARRIES "NOTHING SELECTED IS AN ORDINARY PASTE". There used to be an
+        // `if (selection.isEmpty())` above this as well, and a mutation that deleted it red nothing: an empty selection
+        // reaches this line and is refused here, which is the same answer. Two checks where one suffices is a line the
+        // next reader treats as load-bearing and is afraid to touch, so it is gone and this one is named.
         val label = (if (image) selection.drop(1) else selection).trim()
         if (label.isEmpty()) return Plan.Plain
         val text = (if (image) "!" else "") + "[" + label + "](" + url + ")"
