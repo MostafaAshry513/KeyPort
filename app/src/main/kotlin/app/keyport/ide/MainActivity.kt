@@ -781,6 +781,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var filesSrc: List<Entry>? = null
     private var filePaths: List<String> = emptyList()
     private var inputPrompt = ""
+
+    /**
+     * Whether the input line draws its text as dots.
+     *
+     * THE VALUE IS STILL THE VALUE - only what is DRAWN changes - so nothing downstream has to know: the answer is read
+     * from `query` exactly as before. It exists because a token typed on a phone in a public place is the difference
+     * between "on the device" and "on the device safely", and the app had no masked input path at all.
+     */
+    private var inputMask by mutableStateOf(false)
     private var inputAction: (String) -> Unit = {}
     private var remoteAll: List<String> = emptyList()
     /**
@@ -3332,7 +3341,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             else -> ""
         }
         val headerPrefix = when (palMode) { PalMode.COMMANDS -> "> "; PalMode.SEARCH -> "/ "; PalMode.REMOTE -> "sftp "; PalMode.RFILES -> "rfile "; PalMode.RGREP -> "rgrep "; PalMode.INPUT -> "$inputPrompt: "; PalMode.GIT -> "git "; PalMode.LIST -> "> "; PalMode.PROBLEMS -> "problems "; PalMode.SYMBOLS -> "@ "; else -> "" }
-        PaletteView(headerPrefix, query, querySelected, hint, palRows.map { it.label }, paletteSel, onRowTap = { i ->
+        // WHAT IS DRAWN IS NOT ALWAYS WHAT IS HELD: a masked prompt shows one dot per character and nothing else.
+        val shownQuery = if (palMode == PalMode.INPUT && inputMask) "\u2022".repeat(query.length) else query
+        PaletteView(headerPrefix, shownQuery, querySelected, hint, palRows.map { it.label }, paletteSel, onRowTap = { i ->
             paletteSel = i
             paletteCommit("tap", i)
             val r = palRows.getOrNull(i)
@@ -8019,8 +8030,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 }
                 if (gitTokens.has(host)) {
                     runOnUiThread {
-                        promptInput("A token is saved for $host. Type remove to delete it, or paste a new one to replace it") { ans ->
+                        promptInput("A token is saved for $host. Type remove to delete it, or paste a new one to replace it", mask = true) { ans ->
                             query = ""
+                            clearClipboardIf(ans.trim())
                             val a = ans.trim()
                             when {
                                 a.isEmpty() -> toast("Cancelled")
@@ -8031,8 +8043,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     }
                 } else {
                     runOnUiThread {
-                        promptInput("Paste the token for $host - it is stored encrypted on this device and never shown again") { ans ->
+                        promptInput("Paste the token for $host - it is stored encrypted on this device and never shown again", mask = true) { ans ->
                             query = ""
+                            clearClipboardIf(ans.trim())
                             val a = ans.trim()
                             if (a.isEmpty()) toast("Cancelled") else saveAndCheckToken(host, a, dir)
                         }
@@ -8040,6 +8053,25 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 }
             } catch (e: Throwable) { runOnUiThread { toast(GitPanelError.sentence(e)) } }
         }.start()
+    }
+
+    /**
+     * Take a pasted token out of the clipboard, but only when the clipboard still holds exactly that.
+     *
+     * A token pasted from a password manager stays in the clipboard afterwards, where the next app that reads it gets a
+     * credential the user thought they had put away. It is cleared ONLY on a match, so this cannot wipe something the
+     * user copied for a different reason between the paste and the save. Below Android 10 there is no clearPrimaryClip,
+     * so the clipboard is set to an empty clip instead - the text is gone either way.
+     */
+    private fun clearClipboardIf(text: String) {
+        if (text.isEmpty()) return
+        runCatching {
+            val cm = getSystemService(android.content.ClipboardManager::class.java) ?: return
+            val current = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
+            if (current != text) return
+            if (android.os.Build.VERSION.SDK_INT >= 28) cm.clearPrimaryClip()
+            else cm.setPrimaryClip(android.content.ClipData.newPlainText("", ""))
+        }
     }
 
     /**
@@ -8713,7 +8745,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var palReturn = Focus.EDITOR
 
     private fun promptInput(label: String, preset: String = "", allowEmpty: Boolean = false, noTrim: Boolean = false,
-                            selectPreset: Boolean = false, action: (String) -> Unit) {
+                            selectPreset: Boolean = false, mask: Boolean = false, action: (String) -> Unit) {
+        inputMask = mask
         inputAllowEmpty = allowEmpty
         inputNoTrim = noTrim
         inputReturn = Focus.EDITOR
