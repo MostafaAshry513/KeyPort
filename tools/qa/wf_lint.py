@@ -404,6 +404,10 @@ def _host_entries(root):
     for i, (pos, name) in enumerate(hits):
         end = hits[i + 1][0] if i + 1 < len(hits) else len(blk)
         tail = blk[pos + len('tools/qa/') + len(name):min(end, pos + 240)]
+        # THE ENTRY ENDS AT ITS OWN CLOSING BRACE. Running the tail to the next occurrence let one entry's flags decide the
+        # mode of the entry before it: [PY, 'tools/qa/step_map.py', '--check'] was read as a self-test because the NEXT
+        # entry's '--self-test' fell inside its tail, so a checker that judges the tree was counted as one that does not.
+        tail = tail.split('}')[0]
         out.setdefault(name, []).append('self' if NON_JUDGING_FLAG.search(tail) else 'judge')
     # A NAME THE ENTRY BUILDS IS STILL A NAME IT RUNS. The device-free step is `'bash tools/qa/%s.sh' % t for t in
     # ['rt_mc_status_selftest', ...]`, so no literal path appears anywhere and fourteen self-tests read as run by nothing -
