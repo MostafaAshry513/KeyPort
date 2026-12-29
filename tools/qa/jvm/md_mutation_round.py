@@ -21,6 +21,27 @@ import subprocess, sys, os
 D='app/src/main/kotlin/app/keyport/ide'; T='app/src/test/kotlin/app/keyport/ide'
 K='/workspace/kotlinc/kotlinc/bin/kotlinc'; STD='/workspace/kotlinc/kotlinc/lib/kotlin-stdlib.jar'; J='/tmp/kt2/junit.jar:/tmp/kt2/hamcrest.jar'
 MUTS={
+ 'tokenizeonce':('MdPreview: the block is tokenized twice instead of once','MdPreview.kt',
+   '                val blockSpans = tokenize(b.language, b.code)','                val blockSpans = tokenize(b.language, b.code).also { tokenize(b.language, b.code) }'),
+ 'remoteimages':('MdRemoteImages.sampleFor: the sample never follows the smaller side','MdRemoteImages.kt',
+   '    fun sampleFor(width: Int, height: Int, maxPx: Int = MAX_PX): Int {','    fun sampleFor(width: Int, height: Int, maxPx: Int = MAX_PX): Int {\n        if (true) return 1'),
+ 'codecopy':('MdCodeCopy.textOf: the block is copied without the slice at the caret','MdCodeCopy.kt',
+   '        slicesOf(items, at).joinToString("") { it.code }','        slicesOf(items, at).joinToString("\\n") { it.code }'),
+ 'imageonly':('MdPreview: a paragraph that holds only a picture is drawn as an empty row above it','MdPreview.kt',
+   '            is MdBlock.Paragraph -> {\n                val text = pieces(b.spans)\n                if (text.any { it.text.isNotBlank() } || b.spans.none { it is MdSpan.Image })','            is MdBlock.Paragraph -> {\n                val text = pieces(b.spans)\n                if (true)'),
+ 'html':('MdHtml.blocks: the export carries no block at all','MdHtml.kt',
+   '    fun blocks(list: List<MdBlock>, indent: String = ""): String = buildString {','    fun blocks(list: List<MdBlock>, indent: String = ""): String = buildString { if (true) return ""'),
+ 'htmlcomment':('MdHtml.blankComments: comments are never blanked, so they reach the preview as text','MdHtml.kt',
+   '        if (!text.contains("<!--")) return text','        if (true) return text'),
+ 'outline':('MdOutline.entries: a heading never becomes an outline entry','MdOutline.kt',
+   '        if (item is MdItem.Heading) Entry(i, item.level, text(item.pieces)) else null','        if (item is MdItem.Para) Entry(i, 1, text(item.pieces)) else null'),
+ 'rename':('MdHeadingRename.rename: a rename changes nothing','MdHeadingRename.kt',
+   '    fun rename(source: String, line: Int, newText: String): Result {','    fun rename(source: String, line: Int, newText: String): Result {\n        if (true) return Result(source, false, "mutation", 0)'),
+ 'checkbox':('MdPreview: a task item is drawn as a bullet whose marker is the state','MdPreview.kt',
+   '                if (item.checked != null) {','                if (false) {'),
+
+ 'tasktoggle':('MdTaskToggle.toggle: the box is never actually flipped','MdTaskToggle.kt',
+   '        if (line < 0) return null','        if (true) return null'),
  'scroll':('MdScrollSync.itemForLine: an item that starts exactly at the caret line no longer matches','MdScrollSync.kt',
    'if (at <= line) found = i else break','if (at < line) found = i else break'),
  'images':('MdImages.resolve: every target is Unsupported','MdImages.kt','        val t = target.trim()\n        if (t.isEmpty()) return MdImageTarget.Unsupported("the target is empty")','        val t = target.trim()\n        if (true) return MdImageTarget.Unsupported("the target is empty")'),
