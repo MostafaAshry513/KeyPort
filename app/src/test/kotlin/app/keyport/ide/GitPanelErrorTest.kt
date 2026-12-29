@@ -1,0 +1,76 @@
+package app.keyport.ide
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+/**
+ * A git action that failed says why, including when git's refusal carries none of the words the panel used to look for.
+ *
+ * The named case: `git commit` with nothing staged exits 1 and prints "nothing to commit, working tree clean". None of
+ * "fatal", "error:" or "Failed:" is in it, so the user tapped Commit, the command failed, and the panel said nothing at
+ * all - which reads exactly like a tap that worked. The exit status is the answer to "did it happen"; git's words are
+ * the answer to "why not".
+ */
+class GitPanelErrorTest {
+
+    /** A git whose every command answers with [reply], and which records the lines it was asked to run. */
+    private fun remote(reply: String, seen: MutableList<String> = mutableListOf()) = GitRemote { cmd ->
+        seen.add(cmd)
+        reply
+    }
+
+    private fun failureOf(f: () -> Unit): Throwable {
+        try { f() } catch (t: Throwable) { return t }
+        fail("the command was reported as a success")
+        throw IllegalStateException("unreachable")
+    }
+
+    @Test fun aCommitThatChangedNothingSaysWhy() {
+        val r = remote("On branch main\nYour branch is up to date with 'origin/main'.\n\nnothing to commit, working tree clean\nKPRC=1")
+        val t = failureOf { r.commitStaged("/sdcard/proj", "msg") }
+        assertEquals("Failed: nothing to commit, working tree clean", GitPanelError.sentence(t))
+    }
+
+    /** The control: the same command with a zero status is a success, and says nothing. */
+    @Test fun aCommitThatWorkedSaysNothing() {
+        val r = remote("[main abc1234] msg\n 1 file changed\nKPRC=0")
+        val out = r.commitStaged("/sdcard/proj", "msg")
+        assertTrue("the output is still returned for display: " + out, out.contains("1 file changed"))
+    }
+
+    /** Staging is a mutating command too, and fails with the same unremarkable words. */
+    @Test fun stagingThatFailedIsAFailure() {
+        val r = remote("The following paths are ignored by one of your .gitignore files:\nbuild\nKPRC=1")
+        val t = failureOf { r.stage("/sdcard/proj", "build") }
+        assertEquals("Failed: build", GitPanelError.sentence(t))
+    }
+
+    /** When git has a `fatal:` line, that is the refusal, even when other lines follow it. */
+    @Test fun aFatalLineWinsOverTheLastLine() {
+        val r = remote("fatal: not a git repository (or any of the parent directories): .git\nhint: something else\nKPRC=128")
+        val t = failureOf { r.commit("/sdcard/proj", "msg") }
+        assertEquals("Failed: fatal: not a git repository (or any of the parent directories): .git", GitPanelError.sentence(t))
+    }
+
+    /** A result with no status marker means the shell never ran the command, which is not a success. */
+    @Test fun aMissingStatusMarkerIsNotASuccess() {
+        val r = remote("/system/bin/sh: git: not found")
+        val t = failureOf { r.unstage("/sdcard/proj", "a.txt") }
+        assertEquals("Failed: /system/bin/sh: git: not found", GitPanelError.sentence(t))
+    }
+
+    /** A failure with no words still says something, and an exception that is not git's keeps its own message. */
+    @Test fun everyFailureHasASentence() {
+        assertEquals("Failed: git commit exited 1", GitPanelError.sentence(GitFailure("commit", "1", "")))
+        assertEquals("Failed: boom", GitPanelError.sentence(RuntimeException("boom")))
+    }
+
+    /** A read keeps the parse contract: its status marker is stripped from the data a parser reads. */
+    @Test fun readsStillStripTheMarker() {
+        val r = remote(" M a.txt\u0000?? b.txt\u0000KPRC=0")
+        val changes = r.status("/sdcard/proj")
+        assertEquals(listOf("a.txt", "b.txt"), changes.map { it.path })
+    }
+}

@@ -55,21 +55,46 @@ class GitRemote(private val exec: (String) -> String) {
         return r.substring(0, i)
     }
 
+    /**
+     * A command that changes the repository, judged by the status it exited with.
+     *
+     * [git] is the display path, where git's words are the answer and the status is never consulted - and that is what
+     * made a refused commit silent: `git commit` with nothing staged exits 1 and prints "nothing to commit, working tree
+     * clean", which carries none of the words the panel looks for, so the user tapped Commit and nothing happened and
+     * nothing was said. A command that changes the repository asks the question the shell can answer.
+     *
+     * stderr is folded into the output rather than fetched again: on this path the words ARE the message, so one run
+     * already holds both the sentence and the status. [gitOut] cannot do that, because a parser reading the stream would
+     * read a warning as data - which is why the two contracts stay separate and this one is only for commands whose
+     * output nobody parses.
+     *
+     * A result with no status marker is a failure too, not a success: it means the shell never ran the command, and its
+     * own complaint is what came back.
+     */
+    private fun gitChecked(dir: String, args: String): String {
+        val r = exec("git -C ${q(dir)} $args 2>&1; echo KPRC=$?")
+        val i = r.lastIndexOf("KPRC=")
+        if (i < 0) throw GitFailure(args, "?", r.trim())
+        val code = r.substring(i + 5).trim().takeWhile { it.isDigit() }
+        val out = r.substring(0, i).trim()
+        if (code != "0") throw GitFailure(args, code, out)
+        return out
+    }
+
     fun status(dir: String, onSkipped: (List<String>) -> Unit = {}): List<GitChange> =
         parseStatus(gitOut(dir, "status --porcelain=v1 -z"), onSkipped)
 
     fun diffFile(dir: String, path: String): String =
         git(dir, "diff HEAD --no-color -U3 -- ${q(path)}")
 
-    fun commit(dir: String, msg: String): String =
-        git(dir, "commit -a -m ${q(msg)}")
+    fun commit(dir: String, msg: String): String = gitChecked(dir, "commit -a -m ${q(msg)}")
 
     fun log(dir: String, n: Int): List<GitCommit> =
         parseLog(gitOut(dir, "log -n ${n.coerceIn(1, 1000)} --pretty=format:%h%x1f%an%x1f%ad%x1f%s%x1e --date=short"))
 
-    fun stage(dir: String, path: String) = git(dir, "add -- ${q(path)}")
-    fun unstage(dir: String, path: String) = git(dir, "reset -q HEAD -- ${q(path)}")
-    fun commitStaged(dir: String, msg: String) = git(dir, "commit -m ${q(msg)}")
+    fun stage(dir: String, path: String) = gitChecked(dir, "add -- ${q(path)}")
+    fun unstage(dir: String, path: String) = gitChecked(dir, "reset -q HEAD -- ${q(path)}")
+    fun commitStaged(dir: String, msg: String) = gitChecked(dir, "commit -m ${q(msg)}")
 
     /**
      * Rewrite the last commit's message, keeping the tree it recorded.
@@ -79,7 +104,7 @@ class GitRemote(private val exec: (String) -> String) {
      * only runs the command, because a git wrapper that hides a history rewrite behind a successful-looking message is
      * how a user loses a commit they thought they were editing.
      */
-    fun amend(dir: String, msg: String) = git(dir, "commit --amend -m ${q(msg)}")
+    fun amend(dir: String, msg: String) = gitChecked(dir, "commit --amend -m ${q(msg)}")
 
     /**
      * How many commits HEAD is ahead of its upstream, or null when the branch has no upstream at all.

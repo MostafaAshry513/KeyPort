@@ -3121,7 +3121,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 PanelRow(panelCount++, "Commit staged...", "", key = "git:commit") {
                     promptInput("Commit message") { msg ->
                         Thread({
-                            val said = runCatching { gitFor(dir, localDir).commitStaged(dir, msg.trim()) }.getOrElse { "Failed: ${it.message}" }
+                            val said = runCatching { gitFor(dir, localDir).commitStaged(dir, msg.trim()) }.getOrElse { GitPanelError.sentence(it) }
                             runOnUiThread { gitTick++; sayIfFailed(said) }
                         }, "git-commit").start()
                     }
@@ -3143,7 +3143,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                             onTap = {
                                 Thread({
                                     val said = runCatching { if (c.isStaged) gitFor(dir, localDir).unstage(dir, c.path) else gitFor(dir, localDir).stage(dir, c.path) }
-                                        .getOrElse { "Failed: ${it.message}" }
+                                        .getOrElse { GitPanelError.sentence(it) }
                                     runOnUiThread { gitTick++; sayIfFailed(said) }
                                 }, "git-stage").start()
                             },
@@ -7910,7 +7910,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 if (perfLog) android.util.Log.i("KeyPort", "git amend: already-pushed=$pushed ahead=${ahead ?: -1} needs=force-with-lease")
                 val title = if (pushed) "git Amend (already pushed: pushing needs --force-with-lease).txt" else "git Amend.txt"
                 runOnUiThread { showText(title, out.ifBlank { "(no output)" }) }
-            } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+            } catch (e: Throwable) { runOnUiThread { toast(GitPanelError.sentence(e)) } }
         }.start()
     }
 
@@ -8419,7 +8419,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                             Thread {
                                 val said = try {
                                     if (c.isStaged && c.code[1] == ' ') gitNow().unstage(gitRoot, c.path) else gitNow().stage(gitRoot, c.path)
-                                } catch (t: Throwable) { "Failed: ${t.message}" }
+                                } catch (t: Throwable) { GitPanelError.sentence(t) }
                                 val sel = paletteSel
                                 runOnUiThread { loadGit(sel); sayIfFailed(said) }
                             }.start()
