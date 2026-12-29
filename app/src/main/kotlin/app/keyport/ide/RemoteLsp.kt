@@ -66,6 +66,20 @@ object RemoteLangsHint {
  * remote tab's close belongs to the server's client, and when its key is unknown the honest answer is that there is nothing
  * to tell - not the other client.
  */
+/**
+ * Which server clients are no longer anybody's, so the sweep can stop them.
+ *
+ * 0002 stops the client whose key the closing tab belonged to. That covers a close, and it cannot cover a MOVE: a file
+ * renamed into another project leaves a client on the old root, and no close will ever ask about that key, because no tab
+ * belongs to it any more. The sweep asks the general question instead - which keys have no open document - so it covers the
+ * move, and it needs no memory of which key a document used to have, which is the same stored fact that caused the bug in
+ * the first place.
+ */
+object LspSweep {
+    /** The keys among [clients] that no key in [live] belongs to. */
+    fun dead(clients: Collection<String>, live: Set<String>): List<String> = clients.filter { it !in live }
+}
+
 object LspCloseTarget {
     enum class Pick { REMOTE, LOCAL, NONE }
 
