@@ -34,8 +34,6 @@ read|diff_frames.sh|DJFULL|d10.xml  # diff_frames.sh:426 -> use at :433
 read|fold_mc_rows.sh|K1|ikeys1.xml  # fold_mc_rows.sh:183 -> use at :188
 read|fold_mc_rows.sh|K2B|ikeys2.xml  # fold_mc_rows.sh:184 -> use at :188
 counter|folder_open_rows.sh|IA|presence|$(tk_idx tk-move-focus a.py || true); IB=$(t  # folder_open_rows.sh:496 -> use at :498
-read|gap_rows.sh|FLOGS|logcat-full.txt  # gap_rows.sh:191 -> use at :202
-read|gap_rows.sh|LOGJ|logcat-full.txt  # gap_rows.sh:251 -> use at :259
 read|gap_rows.sh|SH|kp-sh.txt  # gap_rows.sh:393 -> use at :397
 counter|gap_rows.sh|FSREVH|presence|$(printf '%s' "$FSREVC" | grep -c fsprobe-co  # gap_rows.sh:736 -> use at :771
 read|gate_walk.sh|W5T|dev-gate5.py  # gate_walk.sh:181 -> use at :182
@@ -47,10 +45,6 @@ read|md_image_rows.sh|NODES_SCREEN|mdi-before.xml  # md_image_rows.sh:170 -> use
 read|md_image_rows.sh|OPEN_LOG|logcat-full.txt  # md_image_rows.sh:171 -> use at :181
 read|md_snippet_rows.sh|IN_PICK|picker.xml  # md_snippet_rows.sh:138 -> use at :148
 read|md_snippet_rows.sh|REFUSED|picker.xml  # md_snippet_rows.sh:139 -> use at :148
-read|merged_flip_rows.sh|RP_POS_BEFORE|logcat-full.txt  # merged_flip_rows.sh:234 -> use at :395
-read|merged_flip_rows.sh|RP_HIDE_BEFORE|logcat-full.txt  # merged_flip_rows.sh:235 -> use at :395
-read|merged_flip_rows.sh|RP_HIDE_COUNT|logcat-full.txt  # merged_flip_rows.sh:281 -> use at :395
-read|merged_flip_rows.sh|RP_POS_AFTER|logcat-full.txt  # merged_flip_rows.sh:282 -> use at :395
 counter|paste_rows.sh|shown|presence|$(printf '%s\n' "$dev" | grep -c "ImeTracker  # paste_rows.sh:103 -> use at :113
 counter|paste_rows.sh|hidden|presence|$(printf '%s\n' "$dev" | grep -c "ImeTracker  # paste_rows.sh:104 -> use at :113
 counter|paste_rows.sh|kp|presence|$(printf '%s\n' "$dev" | grep -c 'KeyPort *:  # paste_rows.sh:105 -> use at :128
@@ -83,11 +77,7 @@ read|rotate_rows.sh|TPRE_LINES|logcat-full.txt  # rotate_rows.sh:338 -> use at :
 counter|row_cells_selftest.sh|ctl_lines|absence|$(grep -c '' "$d/results.md" 2>/dev/null ||  # row_cells_selftest.sh:150 -> use at :152
 counter|row_cells_selftest.sh|n_lines|absence|$(grep -c '' "$ndir/results.md" 2>/dev/null  # row_cells_selftest.sh:192 -> use at :194
 counter|row_cells_selftest.sh|a1_out|absence|$(grep -c "^A1 NO-SIGNAL$" "$adir/stdout.txt  # row_cells_selftest.sh:228 -> use at :229
-counter|row_precondition_selftest.sh|caret_defines|absence|$(grep -c '^resn()' tools/qa/caret_rows.sh |  # row_precondition_selftest.sh:63 -> use at :65
-counter|row_precondition_selftest.sh|caret_sources|absence|$(grep -c '^[[:space:]]*\..*lib/rows.inc.sh'  # row_precondition_selftest.sh:64 -> use at :66
 read|run_f01_f22.sh|FNT|toast-events.txt  # run_f01_f22.sh:933 -> use at :945
-read|run_f01_f22.sh|TB|10-theme-before.png  # run_f01_f22.sh:1003 -> use at :1006
-read|run_f01_f22.sh|TA|10-theme.png  # run_f01_f22.sh:1004 -> use at :1006
 read|run_f01_f22.sh|failed|saf-open-failed.txt  # run_f01_f22.sh:1498 -> use at :1505
 read|run_f01_f22.sh|opened|saf-open-opened.txt  # run_f01_f22.sh:1499 -> use at :1505
 read|run_f01_f22.sh|T|s58.xml  # run_f01_f22.sh:1582 -> use at :993
