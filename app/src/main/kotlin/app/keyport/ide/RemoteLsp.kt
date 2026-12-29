@@ -46,6 +46,33 @@ object RemoteLangsHint {
         else "$bin is not installed on the server. Install it with: $install"
 }
 
+/**
+ * The nearest project root for a language, remembered per FOLDER and not per file.
+ *
+ * `Doc.lspRoot` held this on the document: one write, no clears. A renamed file kept the root of the folder it used to be
+ * in, so its server key stayed the old one and the start command `cd`-ed into a folder that was not there - the editor went
+ * quiet for that file until it was reopened. And because it was stored per document, two files in one folder each paid
+ * their own round trip to find the same root.
+ *
+ * The root is a function of the folder, so it is remembered by the folder. A rename changes the folder and therefore the
+ * key, and the entry is recomputed with no invalidation to remember; two files in one folder share the one answer. [peek]
+ * is what a UI-thread caller uses: it never runs the command, so a tab close cannot block on a round trip.
+ */
+class RemoteRoots {
+    private val byDir = HashMap<String, String>()
+
+    /** The root for this language in this folder, computing it once per folder. */
+    fun of(langId: String, dir: String, compute: (String) -> String): String =
+        byDir.getOrPut(key(langId, dir)) { compute(dir) }
+
+    /** The root already known for this folder, or null. Never computes: this is read from the UI thread. */
+    fun peek(langId: String, dir: String): String? = byDir[key(langId, dir)]
+
+    fun key(langId: String, dir: String): String = langId + "|" + dir
+
+    fun size(): Int = byDir.size
+}
+
 object RemoteLangs {
     val all = listOf(
         // THE REACT SCOPES ARE IN THIS SET because .tsx and .jsx have their own grammars now. Before that they resolved
