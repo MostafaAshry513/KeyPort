@@ -1,3 +1,6 @@
+# WHICH FILE THIS IS: loaded by read_swallow_check.py.
+# Not swallowed_read_check_baseline.txt (swallowed_read_check.py) - same three words, different order. Two files this close by name is how a person hunting a line in the wrong one is told the entry is not
+# there, which reads as a stale line somebody already removed. Measured 2026-12-29.
 # Reads whose exit is swallowed and whose value reaches a verdict, per tools/qa/read_swallow_check.py.
 #
 # THE BASELINE IS EMPTY, AND THAT IS THE RECORD. It was built by hand from the nine sites this check was written

@@ -1,3 +1,6 @@
+# WHICH FILE THIS IS: loaded by helper_defs_check.py.
+# Not helper_targets_baseline.txt (composed_pass.py, mutation_harness.py). Two files this close by name is how a person hunting a line in the wrong one is told the entry is not
+# there, which reads as a stale line somebody already removed. Measured 2026-12-29.
 # Row helpers a QA script calls that it does not define, as they stood when the borrowed-helper rule was added.
 #
 # Format: <script>|<kind>|<names>   # classification

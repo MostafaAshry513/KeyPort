@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Every baseline file is loaded by exactly one caller, and the caller is named.
+
+WHY. Two of these files differ by word order (swallowed_read_check_baseline.txt and read_swallow_check_baseline.txt), belong to two
+different checks, and a person hunting a line in the wrong one is told "the entry is not there" - which reads as a stale
+entry somebody already removed. That cost this lane an hour on 2026-12-29. A file loaded by none is the same trap with an
+extra step: it sits in the tree looking maintained while nothing reads it, and the day it is edited nothing changes.
+
+WHAT IT COUNTS. Every file in tools/qa whose name matches *baseline*, and for each one the number of distinct callers that
+name it: the python and shell scripts under tools/qa, and the workflow files under .github/workflows. WORKFLOWS ARE CALLERS
+TOO, and leaving them out is how this check would have reported a false orphan on its first run: row_ids_baseline.txt is
+named by no script at all and passed as --baseline by qa-multi.yml:1096.
+
+ONE IS THE ANSWER. Zero is an orphan - authored by mistake, or abandoned by the check that used to name it. Two or more is a
+shared ceiling, which is the shape where two checks move the same number and neither owns it.
+
+This is a report, not a gate entry yet: it prints the count and exits 0 while the tree is being read, and its own findings
+are the number the gate would start from.
+"""
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+QA = os.path.join(ROOT, 'tools', 'qa')
+WORKFLOWS = os.path.join(ROOT, '.github', 'workflows')
+
+
+def baseline_files():
+    return sorted(f for f in os.listdir(QA) if 'baseline' in f and os.path.isfile(os.path.join(QA, f)))
+
+
+def callers():
+    """[(name, text)] for every file that could name a baseline: the QA scripts and the workflow steps."""
+    out = []
+    for base in (QA, WORKFLOWS):
+        if not os.path.isdir(base):
+            continue
+        for f in sorted(os.listdir(base)):
+            p = os.path.join(base, f)
+            if not os.path.isfile(p):
+                continue
+            if not (f.endswith('.py') or f.endswith('.sh') or f.endswith('.yml') or f.endswith('.yaml')):
+                continue
+            out.append((os.path.join(os.path.basename(base), f), open(p, errors='ignore').read()))
+    return out
+
+
+def survey():
+    files = baseline_files()
+    who = callers()
+    out = []
+    for f in files:
+        pat = re.compile(r'(?<![\w.-])' + re.escape(f) + r'(?![\w.-])')
+        hits = set()
+        for name, text in who:
+            if os.path.basename(name) == f or os.path.basename(name) == 'baseline_owner_check.py':
+                continue
+            for line in text.splitlines():
+                if not pat.search(line):
+                    continue
+                s = line.strip()
+                # A MENTION IS NOT A LOAD. A comment naming a baseline, or a docstring explaining one, is how this check
+                # first reported twenty-one shared files: host_all.py and apply_patch.sh were counted for sentences about
+                # files they never read. A line is a load when it opens the file, passes it as --baseline, or assigns it to
+                # a path constant.
+                if s.startswith('#'):
+                    continue
+                # A LINE THAT IS JUST A QUOTED FILENAME IS A PATH CONSTANT - the second half of an os.path.join split across
+                # two lines, which is how read_swallow_check.py names its baseline.
+                if re.match(r"^['\"]" + re.escape(f), s):
+                    hits.add(name)
+                    break
+                if not re.search(r'open\(|--baseline|BASELINE\s*=|baseline\s*=|load_baseline|load_decisions|os\.path\.join|DEFAULT|Path\(|cat |<\s|tee ', s):
+                    continue
+                hits.add(name)
+                break
+        hits = sorted(hits)
+        out.append((f, hits))
+    return out
+
+
+def main(argv):
+    rows = survey()
+    orphans = [f for f, hits in rows if not hits]
+    shared = [(f, hits) for f, hits in rows if len(hits) > 1]
+    print('baseline files: %d' % len(rows))
+    for f, hits in rows:
+        if not hits:
+            print('  ORPHAN  %s - no script and no workflow names it' % f)
+        elif len(hits) > 1:
+            print('  SHARED  %s - named by %s' % (f, ', '.join(hits)))
+    print('  %d orphan(s), %d shared, %d with exactly one caller'
+          % (len(orphans), len(shared), len(rows) - len(orphans) - len(shared)))
+    return 0 if '--strict' not in argv else (1 if (orphans or shared) else 0)
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

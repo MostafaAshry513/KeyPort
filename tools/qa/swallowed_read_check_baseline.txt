@@ -1,3 +1,6 @@
+# WHICH FILE THIS IS: loaded by swallowed_read_check.py.
+# Not read_swallow_check_baseline.txt (read_swallow_check.py) - same three words, different order. Two files this close by name is how a person hunting a line in the wrong one is told the entry is not
+# there, which reads as a stale line somebody already removed. Measured 2026-12-29.
 # THE KNOWN SWALLOWED READS, RECORDED RATHER THAN FIXED, WITH THE DATE AND THE REASON.
 #
 # Written 2026-12-25, the day the checker was built: 48 sites in 29 files, which collapse to 41 keys (46 sites in 26

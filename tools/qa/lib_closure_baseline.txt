@@ -1,3 +1,6 @@
+# WHICH FILE THIS IS: loaded by lib_closure_check.py.
+# Not lib_closure_narrowing.md, which is a note and not a baseline. Two files this close by name is how a person hunting a line in the wrong one is told the entry is not
+# there, which reads as a stale line somebody already removed. Measured 2026-12-29.
 # Accepted lib-closure findings, one "driver	lib	helper" per line. A LINE HERE IS DEBT, NOT A PASS:
 # the helper really is called by a lib that driver sources and really is defined nowhere in its closure.
 # Remove lines as the tree is cleaned up. Never add a line to make a new failure quiet - fix the driver.

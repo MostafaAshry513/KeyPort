@@ -1,3 +1,6 @@
+# WHICH FILE THIS IS: loaded by evidence_cell_lint.py.
+# Not evidence_token_baseline.txt (evidence_token_check.py). Two files this close by name is how a person hunting a line in the wrong one is told the entry is not
+# there, which reads as a stale line somebody already removed. Measured 2026-12-29.
 # Rows whose evidence cell is empty or a bare dash.
 #
 # One entry per line: "<file under tools/qa> <row id>". evidence_cell_lint.py reds on a violation that is not listed

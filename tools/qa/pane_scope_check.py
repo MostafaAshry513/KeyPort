@@ -47,7 +47,7 @@ import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 QA = os.path.join(ROOT, 'tools', 'qa')
-BASELINE = os.path.join(QA, 'pane_scope_baseline.txt')
+BASELINE = os.path.join(QA, 'pane_scope_check_baseline.txt')
 WHITELIST = ('texts', 'descs', 'status')
 MIN_POPULATION = 10
 ANCHOR = re.compile(r'^[A-Za-z_-]+="')

@@ -473,13 +473,13 @@ CHECKS = [
     ('a grep whose string prefixes a longer one', [PY, 'tools/qa/grep_prefix_check.py', '--check'], {}),
     # A READ WHOSE STATUS WAS DROPPED AND WHICH REACHES A VERDICT. A failed read becomes "nothing found", which is a
     # product fact the row never observed; `${X:-0}` on top of one asserts the answer is zero. The known sites are
-    # recorded in swallowed_read_baseline.txt with the date and the reason, a NEW one reds here named rather than
+    # recorded in swallowed_read_check_baseline.txt with the date and the reason, a NEW one reds here named rather than
     # counted, and the baseline may only shrink.
     ('a dropped read reaching a verdict', [PY, 'tools/qa/swallowed_read_check.py', '--check'], {}),
     # THE SAME SHAPE, COUNTED BY A SECOND READER, ON THE NINE SITES IT WAS BUILT FROM. read_swallow_check.py was
     # written 2026-12-28 for the F14-RENAME-CROSS family, where nine reads of lsp_rename_cross_rows.sh took a dropped
     # status and decided a rename cell - the cell passed on a number the row never measured. All nine are fixed
-    # (d677fc14, 70981e97, 6b69dcaf), and read_swallow_baseline.txt is EMPTY, which is a different shape from the
+    # (d677fc14, 70981e97, 6b69dcaf), and read_swallow_check_baseline.txt is EMPTY, which is a different shape from the
     # baselines beside it: it records what was PAID, not what is tolerated, so a line appearing in it again is a
     # regression rather than a budget. The entry is scoped with --only to the file that baseline was built for, because
     # that is what the ratchet can say something true about: run over the whole suite it reports 69 sites today, a wider

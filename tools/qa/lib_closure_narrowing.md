@@ -1,3 +1,6 @@
+# WHICH FILE THIS IS: loaded by nothing - it is a reconciliation note, not a baseline.
+# Not lib_closure_baseline.txt (lib_closure_check.py). Two files this close by name is how a person hunting a line in the wrong one is told the entry is not
+# there, which reads as a stale line somebody already removed. Measured 2026-12-29.
 # lib_closure_baseline: what the narrowing removed, and what survived
 
 The check counted five things as calls that are not calls. This is the reconciliation for the commit that
