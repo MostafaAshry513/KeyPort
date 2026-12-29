@@ -260,7 +260,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - arabic_ime_rows.sh: 3 of 10 ids named; unlisted: AR-ARROW-OFFSET, AR-BACKSPACE-LAND, AR-CARET-LAND, AR-FIXTURE, AR-LAND-VIS, AR-SAVE-ARABIC, AR-SOFTKEY-HAND
 - bar_clipboard_rows.sh: 12 of 12 ids named
 - bigfile_rows.sh: 7 of 7 ids named
-- bracket_rows.sh: 5 of 14 ids named; unlisted: BRACKET-AUTOCLOSE, BRACKET-ENCLOSE, BRACKET-ENTER, BRACKET-FIXTURE, BRACKET-NOSTRING, BRACKET-ONECHAR, BRACKET-PLAINCLOSE, BRACKET-SOFTKEY-HAND, BRACKET-SURROUND
+- bracket_rows.sh: 6 of 15 ids named; unlisted: BRACKET-AUTOCLOSE, BRACKET-ENCLOSE, BRACKET-ENTER, BRACKET-FIXTURE, BRACKET-NOSTRING, BRACKET-ONECHAR, BRACKET-PLAINCLOSE, BRACKET-SOFTKEY-HAND, BRACKET-SURROUND
 - breadcrumb_rows.sh: 7 of 7 ids named
 - caret_rows.sh: 33 of 33 ids named
 - clobber_rows.sh: 5 of 5 ids named
@@ -269,7 +269,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - debug_rows.sh: 18 of 18 ids named
 - diff_frames.sh: 29 of 33 ids named; unlisted: D10, D11, D13, D14
 - doc_intent_rows.sh: 1 of 1 ids named
-- f02_theme_rows.sh: 4 of 4 ids named
+- f02_theme_rows.sh: 5 of 5 ids named
 - f06b_term_font_rows.sh: 3 of 3 ids named
 - f13_grammar_rows.sh: 19 of 21 ids named; unlisted: F13BROKEN, F13CTL
 - f16_preview_rows.sh: 25 of 25 ids named
@@ -337,7 +337,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - revert_rows.sh: 4 of 4 ids named
 - rotate_rows.sh: 3 of 3 ids named
 - row_cells_selftest.sh: 1 of 1 ids named
-- run_f01_f22.sh: 94 of 106 ids named; unlisted: ALL, F01-WELCOME-CLOSE, F04-FIND-REQUERY, F09-FROM-TREE, F09-TREE-RESTORE, F19-LOCAL-CRLF, F19-WIN1252, PREREQ-SSH, R01B-FIND-ANSWER, R01B-FIND-FLOOR, R01a, R04
+- run_f01_f22.sh: 92 of 104 ids named; unlisted: ALL, F01-WELCOME-CLOSE, F04-FIND-REQUERY, F09-FROM-TREE, F09-TREE-RESTORE, F19-LOCAL-CRLF, F19-WIN1252, PREREQ-SSH, R01B-FIND-ANSWER, R01B-FIND-FLOOR, R01a, R04
 - save_all_rows.sh: 4 of 4 ids named
 - split_rows.sh: 32 of 32 ids named
 - stack_restore_rows.sh: 17 of 17 ids named
