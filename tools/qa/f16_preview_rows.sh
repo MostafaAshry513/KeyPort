@@ -138,6 +138,7 @@ alive() { adb shell pidof $PKG >/dev/null; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/dump.inc.sh"        # dump(): a failed dump is a named failure, not an empty screen
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_window.inc.sh"  # crashed(): the log window this row owns
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), res(), resm()
+. "$(cd "$(dirname "$0")" && pwd)/lib/expect.inc.sh"      # first_failure(): the first failed condition's sentence, in order
 . "$(cd "$(dirname "$0")" && pwd)/lib/rows.inc.sh"        # resn(): NO-SIGNAL with its cause named, for a row that measured nothing
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"       # fresh(): the cold start, bounded by time and able to fail
 . "$(cd "$(dirname "$0")" && pwd)/lib/anr.inc.sh"         # crashed(): row_cells calls it on every cell and nothing else defines it
@@ -220,6 +221,13 @@ fixture_push "$OUT/f16anchor.md" kpproj/f16anchor.md "$F16_ROOT" || true
 fixture_push "$OUT/f16table.md" kpproj/f16table.md "$F16_ROOT" || true
 fixture_push "$OUT/f16comment.md" kpproj/f16comment.md "$F16_ROOT" || true
 fixture_push "$OUT/f16emoji.md" kpproj/f16emoji.md "$F16_ROOT" || true
+# THE COPY FIXTURE IS FENCED, AND IT HAS TO BE. Every other fixture here uses an INDENTED code block on purpose - backticks
+# in a device shell command are one quoting layer too many - but MdCodeCopy's label and its slice boundaries come from a
+# FENCED block: the language the author named becomes the label ("copy python"), and the fence is what the copy strips. An
+# indented fixture gives the label "copy" with no tag to strip, the row below passes, and it has measured nothing. So this
+# one is written on the HOST, where backticks cost nothing, and pushed like the rest.
+printf 'Intro line.\n\n```python\ndef fenced_marker(a):\n    return a + 1\n```\n\nOutro line.\n' > "$OUT/f16copy.md"
+fixture_push "$OUT/f16copy.md" kpproj/f16copy.md "$F16_ROOT" || true
 # THE PRECONDITION IS A MEASUREMENT OR IT IS NOT A PRECONDITION: adb failing, the file being absent, wc failing and a truly
 # empty file all used to reach the row as 0 bytes there, and the row then reds on its own instrument.
 if ! dev_bytes "$F16_DIR/f16.md"; then DEV_MD=0; DEV_WHY="$LC_WHY"; else DEV_MD=$LC_N; DEV_WHY=""; fi
@@ -703,6 +711,60 @@ if [ -n "$P_XY" ]; then
 fi
 res F16-PREVIEW-ANCHOR-EMOJI "an emoji heading's anchor resolves to that heading and the trimmed spelling does not: tapping '#-utilities' put the emoji section on screen ('emoji body marker' $E_EMOJI) and NOT the plain section above it ('plain body marker' $E_PLAIN, expect 0 - a build that trimmed the hyphen lands on the plain heading first, which is the failure this row exists for); and the other direction holds too, because tapping '#utilities' then put the plain section on screen ('plain body marker' $P_PLAIN) and not the emoji one ('emoji body marker' $P_EMOJI, expect 0), so a build that resolved every anchor to the same heading cannot pass both" "$(anchor_emoji_ok "$E_EMOJI" "$E_PLAIN" "$P_PLAIN" "$P_EMOJI" && echo 1 || echo 0)" "see f16-emoji-top.png, f16-emoji-jump.png, f16-emoji-plain.png; emoji tap: emoji $E_EMOJI plain $E_PLAIN; plain tap: plain $P_PLAIN emoji $P_EMOJI"
 fi
+fi
+
+# F16-PREVIEW-COPY: A COPY ON A FENCED BLOCK GIVES BACK THE CODE, NOT THE MARKDOWN. MdCodeCopy exists because a long block is
+# several Compose items, so a copy that took the item under the finger would hand back a fragment - and because the fences
+# "are not part of the code", so a reader copying a snippet wants what compiles. It had no row at all.
+#
+# IT IS THE INVERSE OF THE THREE DEAD ROWS and says so: COPY-FENCE asserts that an EDITOR selection is wrapped IN a fence
+# carrying the tab's language; this asserts that a PREVIEW copy strips the fence and the tag. The two claims point opposite
+# ways, which is exactly why neither can stand in for the other - and why the three unbuilt rows were left abstaining rather
+# than repointed here.
+#
+# THE CONTROL IS THE EDITOR TAB ITSELF, read before the preview opens: the fence and the tag must be there, or the row would
+# be proving that a copy strips something the fixture never had.
+CO_FIX=0
+if ! dev_bytes "$F16_DIR/f16copy.md"; then CO_FIX=0; CO_WHY="the fenced fixture never reached the device ($LC_WHY)"
+elif [ "$LC_N" -gt 0 ]; then CO_FIX=1; CO_WHY=""; fi
+if [ "$CO_FIX" = 1 ]; then
+  if open_md 'f16copy\.md' 'fenced_marker'; then
+    dump f16copy-ed >/dev/null 2>&1
+    ED_FENCE=$(grep -c '```' "$OUT/f16copy-ed.xml" 2>/dev/null || echo 0)
+    ED_TAG=$(grep -c '```python' "$OUT/f16copy-ed.xml" 2>/dev/null || echo 0)
+    if [ "${ED_FENCE:-0}" -lt 2 ] || [ "${ED_TAG:-0}" -lt 1 ]; then
+      resn F16-PREVIEW-COPY "a copy on a fenced block in the preview puts the block's own text on the clipboard with no fence and no language tag" "the editor tab that holds the fixture does not show the fence it is supposed to strip (fence lines ${ED_FENCE:-0}, tagged opener ${ED_TAG:-0} in f16copy-ed.xml), so this row's own control failed and nothing about the copy was measured - the fixture, not the product"
+    else
+      cshift v; sleep 4; shot f16copy-pane; texts f16copy-pane >/dev/null
+      CO_XY=$(text_attrs_tap "$OUT/f16copy-pane.xml" 'copy python' || true)
+      if [ -z "$CO_XY" ]; then
+        resn F16-PREVIEW-COPY "a copy on a fenced block in the preview puts the block's own text on the clipboard with no fence and no language tag" "the pane drew no node carrying the label MdCodeCopy.labelContaining gives a python block - 'copy python' - so there was nothing to press and the clipboard was never touched (f16copy-pane.xml)"
+      else
+        adb shell input tap $CO_XY; sleep 2
+        ctrl n; sleep 2; ctrl v; sleep 3; shot f16copy-paste; texts f16copy-paste >/dev/null
+        CO_R=0; [ -n "$(texts f16copy-paste)" ] && CO_R=1
+        CO_FENCES=$(grep -c '```' "$OUT/f16copy-paste.xml" 2>/dev/null || echo 0)
+        CO_TAG=$(grep -c '```python' "$OUT/f16copy-paste.xml" 2>/dev/null || echo 0)
+        CO_BODY=$(grep -c 'fenced_marker' "$OUT/f16copy-paste.xml" 2>/dev/null || echo 0)
+        CO_NEIGH=$(grep -c 'Outro line' "$OUT/f16copy-paste.xml" 2>/dev/null || echo 0)
+        COWHY=$(first_failure \
+          "the pasted tab could not be read, so what landed on the clipboard is unknown" "$CO_R" \
+          "the block's own line is not in the paste ($CO_BODY), so either the copy took a fragment or nothing was copied" "$([ "${CO_BODY:-0}" -ge 1 ] && echo 1 || echo 0)" \
+          "the paste carries ${CO_FENCES} fence line(s): MdCodeCopy strips the fence, so a pasted fence means the copy took the markdown and not the code" "$([ "${CO_FENCES:-1}" -eq 0 ] && echo 1 || echo 0)" \
+          "the paste carries the language tag 'python' ($CO_TAG): the tag is part of the fence, not of the code" "$([ "${CO_TAG:-1}" -eq 0 ] && echo 1 || echo 0)" \
+          "text from OUTSIDE the block came with it ($CO_NEIGH 'Outro line'), so the copy took more than the block" "$([ "${CO_NEIGH:-1}" -eq 0 ] && echo 1 || echo 0)")
+        if [ -z "$COWHY" ]; then
+          res F16-PREVIEW-COPY "a copy on a fenced block in the preview puts the block's own text on the clipboard with no fence and no language tag, and the editor tab it came from carries both (fence lines in the editor ${ED_FENCE}, tagged opener ${ED_TAG})" 1 "the pane's label was 'copy python' at $CO_XY; the pasted tab carries the block's own line ($CO_BODY), ${CO_FENCES} fence line(s) and ${CO_TAG} tag(s), and no text from outside the block; see f16copy-pane.png and f16copy-paste.png. DISCOVERY ROW: its driver has never run on a device, so read the artifacts before counting it"
+        else
+          resn F16-PREVIEW-COPY "a copy on a fenced block in the preview puts the block's own text on the clipboard with no fence and no language tag" "$COWHY"
+        fi
+      fi
+    fi
+  else
+    resn F16-PREVIEW-COPY "a copy on a fenced block in the preview puts the block's own text on the clipboard with no fence and no language tag" "the fenced fixture could not be opened through the tree (open_md returned non-zero), so no pane was reached and nothing was measured"
+  fi
+else
+  resn F16-PREVIEW-COPY "a copy on a fenced block in the preview puts the block's own text on the clipboard with no fence and no language tag" "$CO_WHY"
 fi
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
