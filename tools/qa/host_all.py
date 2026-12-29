@@ -843,12 +843,23 @@ CHECKS = [
     ('palette chords have a receiver', bash(
         'python3 tools/qa/palette_chord_check.py --self-test\n'
         'python3 tools/qa/palette_chord_check.py'), {}),
-    ('row self-tests that need no device', bash('\n'.join(
-        'bash tools/qa/%s.sh' % t for t in [
+    # PTY_VLINE IS NOT IN THIS STEP ANY MORE. It sources pty_rows.sh for vline() with PTY_HELPERS_ONLY=1, but that
+    # file requires a device at source time (lib/device_select.inc.sh), so on a device-free host the self-test abstains
+    # rc=2 and prints SUBJECT-ABSTAINED: it can neither pass nor fail here, and its name in this list was a coverage
+    # claim nobody measured. It belongs to the device-side set, and is not given a fixture to make it green - a fixture
+    # invented for it would be measuring the fixture.
+    #
+    # AND THE STEP STOPS AT THE FIRST NON-ZERO, NAMING THE SCRIPT. The names used to be joined into one bash body, so
+    # only the LAST one's exit status reached the step: a self-test that failed or abstained in the middle was a line
+    # in the log and nothing else, and the step still read green over it. A step that cannot tell a pass from an
+    # abstain is not a check.
+    ('row self-tests that need no device', bash(
+        'for t in %s; do\n'
+        '  bash tools/qa/$t.sh || { rc=$?; echo "::error title=$t.sh exited $rc::this self-test returned $rc, and this step stops at the first one so an abstain cannot be swallowed into a passing step. rc=2 is an abstain (SUBJECT-ABSTAINED in its log); any other rc is a verdict about the thing it tests"; exit 1; }\n'
+        'done' % ' '.join([
             'rt_mc_status_selftest', 'sel_band_selftest', 'r12_hover_selftest', 'ux2_exits_selftest',
             'gitwrap_perf_selftest', 'doc_rows_check_selftest', 'python_lsp_selftest', 'debug_row_selftest',
             'pty_texts_selftest',   # the dump reader reads content-desc, and the text-only read it replaced cannot
-            'pty_vline_selftest',   # vline() only lets a row measure what actually arrived, in three worlds
             'fresh_certified_selftest',   # the cold-start wait reads a dump it took, not whatever file is on disk
             'f13_grammar_selftest', 'ux2_menuscroll_selftest', 'bracket_selftest', 'f19_dumpfail_selftest',
             'env_precondition_selftest', 'gate_walk_selftest', 'menubar_seen_selftest',
