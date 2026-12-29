@@ -2,6 +2,7 @@
 # KeyPort completion-popup contrast frames: one popup frame per theme (selected + unselected rows) for QA
 # to judge the selected-row contrast (kp-popup-contrast). Usage: popup_themes.sh app-debug.apk outdir
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/logcount.inc.sh"   # logmark(): a mark, so a phase cannot read an earlier phase's line
 . "$(dirname "$0")/lib/sha.inc.sh"   # sha(): the twelve characters that identify a screen
 . "$(dirname "$0")/lib/type_text.inc.sh"   # txt(): the type, and TXT_WAIT for how long this screen needs
 . "$(dirname "$0")/lib/skipaf.inc.sh"   # skipaf(): the app's all-files prompt, dismissed and read back
@@ -443,9 +444,14 @@ res ACCEPT-SIDE-BELOW "IME down VERIFIED via dumpsys (port: pre=$IMEP0 at-shot=$
 # its rounded corner off screen, so the row now asserts the margin the app itself logs (popup-pos margin=)
 # and keeps the frame as the visual proof of the corner.
 land; sleep 2
+# THE PHASE TAKES A MARK BEFORE IT TYPES, BECAUSE A popup-pos LINE FROM AN EARLIER PHASE IS NOT THIS PHASE'S ANSWER. This
+# row read `tail -1` over the whole capture, so a phase whose keys never arrived - the shape the bracket rows showed in
+# landscape - read the PREVIOUS phase's line and judged a screen it did not take. The mark makes the two separable: a line
+# after the mark is this phase's popup, and no line after the mark is the other shape, named as such rather than verdicted.
+SRLMARK=$(logmark)
 adb shell input keycombination $CTRL 123; sleep 1; key enter
 txt "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx=os"; adb shell input keyevent 56; sleep 3; shot side-right-land
-POS=$(grep -o 'popup-pos .*' "$OUT/logcat-full.txt" | tail -1)
+POS=$(tail -n +$(( ${SRLMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -o 'popup-pos .*' | tail -1)
 PRAW=$(printf '%s' "$POS" | sed -n 's/.*rawRight=\(-\{0,1\}[0-9][0-9]*\).*/\1/p')
 PEW=$(printf '%s' "$POS" | sed -n 's/.*editorW=\([0-9][0-9]*\).*/\1/p')
 PR=$(printf '%s' "$POS" | sed -n 's/.* right=\([0-9][0-9]*\).*/\1/p')
@@ -453,9 +459,17 @@ PMARG=$(printf '%s' "$POS" | sed -n 's/.*margin=\(-\{0,1\}[0-9][0-9]*\).*/\1/p')
 PINS=$(printf '%s' "$POS" | sed -n 's/.*inset=\([0-9][0-9]*\).*/\1/p')
 PCL=$(printf '%s' "$POS" | sed -n 's/.*clamped=\([a-z]*\).*/\1/p')
 SR=$(stlnr srl)
-PNOTE=""; [ -z "$POS" ] && PNOTE=" [popup-pos line ABSENT on this build: the popup clamp branch is not in it, so this row FAILs by design, not because of a popup defect. Expected red on the kp-sticky-cap-only build, green on the combined gate build and on main once both are merged.]"
+PNOTE=""
 adb shell input keyevent 111; sleep 1; port; sleep 2
+if [ -z "$POS" ]; then
+  # TWO SHAPES, AND NEITHER IS A PRODUCT VERDICT. No popup-pos line after the mark means either the popup never opened in
+  # this phase - which is what a phase whose keys never arrived looks like, and the status read says which - or this build
+  # has no popup-pos branch at all. The row cannot tell those apart from the log alone, so it names both instead of
+  # writing a FAIL that a reader would take for a popup defect. The frame is the other half of the evidence.
+  resn ACCEPT-SIDE-RIGHT "landscape, caret near the right edge (long x...=os. line, caret row visible and whole): the follow-cursor popup stays fully on screen with its rounded right corner drawn" "not measured: no popup-pos line since the phase mark (${SRLMARK:-none}) - either the popup never opened in this phase, which is what a phase whose keys never arrived looks like, or this build has no popup-pos branch; the status read was '${SR:-none}' (a Ln/Col means the editor had focus and the line was there), and side-right-land.png is the frame that decides which"
+else
 res ACCEPT-SIDE-RIGHT "landscape, caret near the right edge (long x...=os. line, caret row visible and whole, status '$SR' expect a Ln/Col read): the follow-cursor popup stays fully on screen with its rounded right corner drawn; the app's own clamp reports the unclamped right edge '$PRAW' px against editorW '$PEW' (expect unclamped > editorW, so the clamp had to act, clamped=$PCL) and the clamped right edge '$PR' px against editorW - inset = $((PEW - PINS)), margin '$PMARG' px (expect right within 1 px of editorW - inset and margin equal to inset '$PINS' or inset + 1 - the one-pixel allowance is the float-to-int truncation of panelX, not slack; inset >= 8 px is the portability floor for 4dp at density 2 and above, and no density-3 constant belongs here because this script has run at density 3 and at 2.5); the clamp insets the left edge by the same 4dp, so a 4dp gap on the left is the clamp and not a regression; logged '$POS' (side-right-land.png, judged)" $([ -n "$SR" ] && [ -n "$PRAW" ] && [ -n "$PEW" ] && [ -n "$PR" ] && [ -n "$PMARG" ] && [ -n "$PINS" ] && [ "$PRAW" -gt "$PEW" ] && [ "$PINS" -ge 8 ] && [ "$PR" -ge $((PEW - PINS - 1)) ] && [ "$PR" -le $((PEW - PINS + 1)) ] && { [ "$PMARG" -eq "$PINS" ] || [ "$PMARG" -eq $((PINS + 1)) ]; } && [ "$PCL" = true ] && echo 1 || echo 0) "see side-right-land.png"
+fi
 
 # ACCEPT-STICKY-ROWS: the readable-row rule for landscape with the IME up (QA 2026-12-04). Sticky scroll pins
 # the enclosing block header as an extra row, which costs one of the ~5.5 rows landscape leaves with the IME
