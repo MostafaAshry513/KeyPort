@@ -67,7 +67,6 @@ class MarkdownFenceTest {
         "source.batchfile" to "no batch grammar in the tree",
         "source.clojure" to "no Clojure grammar in the tree",
         "source.coffee" to "no CoffeeScript grammar in the tree",
-        "source.cs" to "no C# grammar in the tree",
         "source.elixir" to "no Elixir grammar in the tree",
         "source.erlang" to "no Erlang grammar in the tree",
         "source.fsharp" to "no F# grammar in the tree",

@@ -149,6 +149,11 @@
    "grammar": "textmate/languages-extra/powershell/powershell.tmLanguage.json",
    "name": "powershell",
    "scopeName": "source.powershell"
+  },
+  {
+   "grammar": "textmate/languages-extra/csharp/csharp.tmLanguage.json",
+   "name": "csharp",
+   "scopeName": "source.cs"
   }
  ]
 }

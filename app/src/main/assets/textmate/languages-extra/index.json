@@ -339,6 +339,17 @@
       "path": "powershell/powershell.tmLanguage.json",
       "license": "MIT",
       "source": "microsoft/vscode at ad79150669ec7bdb26575cddb46783b9c3595d87: extensions/powershell/syntaxes/powershell.tmLanguage.json, copied unmodified"
+    },
+    {
+      "id": "csharp",
+      "name": "C#",
+      "extensions": [
+        "cs"
+      ],
+      "scopeName": "source.cs",
+      "path": "csharp/csharp.tmLanguage.json",
+      "license": "MIT",
+      "source": "microsoft/vscode at ad79150669ec7bdb26575cddb46783b9c3595d87: extensions/csharp/syntaxes/csharp.tmLanguage.json, copied unmodified"
     }
   ]
 }
