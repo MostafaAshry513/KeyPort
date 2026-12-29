@@ -421,6 +421,21 @@ for p in $paths; do
   git cat-file -e "HEAD:$p" 2>/dev/null || { echo "apply_patch: REFUSED - $p is not in the commit just made" >&2; exit 1; }
 done
 echo "apply_patch: every one of the $(echo "$paths" | wc -l | tr -d ' ') path(s) this patch touches is in the commit"
+
+# AN AUTHOR IS A FACT ABOUT THE COMMIT AND A PUBLIC REPO CANNOT TAKE IT BACK. The author of a commit made
+# by this script is whatever the patch's From line says, not what this script's environment says, so a
+# lane's patch can carry an address that is not his and nothing below would notice. The rule is the
+# noreply address because the plain one is linked to a second GitHub account, and work authored with it
+# lands on the wrong account. Refusing here leaves the change staged and uncommitted rather than rewriting
+# a commit that already exists.
+for _sha in $(git rev-list "$base"..HEAD); do
+  _ae=$(git log -1 --format='%ae' "$_sha")
+  if [ "$_ae" != "MostafaAshry513@users.noreply.github.com" ]; then
+    echo "apply_patch: REFUSED - $_sha is authored as $_ae, not MostafaAshry513@users.noreply.github.com; the change is staged and not committed" >&2
+    git reset --soft "$_sha^" >/dev/null 2>&1 || true
+    exit 1
+  fi
+done
 echo "apply_patch: landed $(git rev-parse --short HEAD) - $subject"
 echo "apply_patch: author $(git log -1 --format='%an <%ae>') | committer $(git log -1 --format='%cn <%ce>')"
 echo "apply_patch: regenerated ROW_INDEX, the doc coordinate blocks and the QA_MATRIX counts from this tree"
