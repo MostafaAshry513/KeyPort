@@ -27,7 +27,12 @@ WORKFLOWS = os.path.join(ROOT, '.github', 'workflows')
 
 
 def baseline_files():
-    return sorted(f for f in os.listdir(QA) if 'baseline' in f and os.path.isfile(os.path.join(QA, f)))
+    # A BASELINE FILE IS ONE A CHECK OPENS, NOT ONE WHOSE NAME CONTAINS THE WORD. The first cut matched the name, so it
+    # counted this check's own tools/qa/baseline_owner_check.py as an orphaned baseline. Scripts are excluded here; whether
+    # they are loaded is a different question, asked by a different rule.
+    return sorted(f for f in os.listdir(QA)
+                  if 'baseline' in f and os.path.isfile(os.path.join(QA, f))
+                  and not f.endswith(('.py', '.sh')))
 
 
 def callers():
@@ -71,7 +76,12 @@ def survey():
                 if re.match(r"^['\"]" + re.escape(f), s):
                     hits.add(name)
                     break
-                if not re.search(r'open\(|--baseline|BASELINE\s*=|baseline\s*=|load_baseline|load_decisions|os\.path\.join|DEFAULT|Path\(|cat |<\s|tee ', s):
+                # THE MARKERS MISSED TWO LOADS IN THE FIRST RUN, in opposite directions from the pattern's error: a workflow
+                # flag (--fingerprint, --allow) and a plain variable assignment holding the path (`BASEF=tools/qa/...` in
+                # diff_frames.sh, `R16BASE="$(dirname "$0")/r16_baseline.txt"` in r16_rows.sh). So the test is now the shape
+                # of a line that USES a path: a command with a flag, an open, a join, a redirect, or an assignment.
+                if not re.search(r'open\(|--baseline|--fingerprint|--allow|BASELINE\s*=|baseline\s*=|load_baseline|load_decisions'
+                                 r'|os\.path\.join|DEFAULT|Path\(|cat |<\s|tee |\b[A-Za-z_][A-Za-z0-9_]*\s*=', s):
                     continue
                 hits.add(name)
                 break
