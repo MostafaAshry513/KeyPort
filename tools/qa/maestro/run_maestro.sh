@@ -18,6 +18,12 @@ OUT=${2:-maestro-out}
 PKG=app.keyport.ide
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$(cd "$(dirname "$0")" && pwd)/../lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
+# THE SCREEN COMES FROM THE HELPER, AND THE BYPASS HAD NO REASON. This file ran `uiautomator dump /sdcard/u.xml` itself and
+# cat whatever was there - the helper's own device path, so a failed dump returned the last screen another row had left,
+# and every row below judged a picture of a state that had ended. It is the same shell, the same adb and the same user as
+# the rows that do use the helper, so there was nothing to justify a second reader; raw_dump_check named :47 and :78.
+. "$(cd "$(dirname "$0")" && pwd)/../lib/dump.inc.sh"
+dump_row MAESTRO   # a dump-stats.txt line from this file names the row, not just the file
 . "$(cd "$(dirname "$0")" && pwd)/../lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(cd "$(dirname "$0")" && pwd)/../lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
 FLOWS=$HERE/flows
@@ -44,7 +50,8 @@ key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyeven
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
+# NO LOCAL dump(). The helper defines it with the freshness proof, the timeout, the truncated-tree refusal and the root
+# wait; a second definition here is how this file came to read a screen it had not taken.
 texts() { dump "$1"; grep -o 'text="[^"]*"' "$OUT/$1.xml" | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 alive() { adb shell pidof $PKG >/dev/null; }
@@ -75,7 +82,10 @@ same()  { local a b; a=$(pic "$1" "$2"); b=$(pic "$1" "$3")
   [ -n "$a" ] && [ -n "$b" ] && cmp -s "$a" "$b" && echo 1 || echo 0; }
 differs(){ local v; v=$(same "$1" "$2" "$3"); [ "$v" = 1 ] && echo 0 || echo 1; }
 tap_text() { # tap the first node whose text/content-desc matches the ERE in dump $1
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  # A FAILED DUMP IS NOT A SCREEN TO TAP. This used to carry on with whatever was in $OUT/$1.xml, which after a failed
+  # dump is the previous screen - so the tap landed on coordinates from a state that had ended, or on nothing. The
+  # caller gets 1 and says it did not tap.
+  dump_to "$1" || return 1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])

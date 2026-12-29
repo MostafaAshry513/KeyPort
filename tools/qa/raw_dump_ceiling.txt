@@ -32,7 +32,12 @@
 # rather than swapping a line; that belongs with the ten shadowing files. The rest are rootb() twice, edbounds(), the
 # hand-written probe_dump(), run_maestro's own dump(), and the two top-level dumps in arabic_ime_probe.sh, which pulls
 # rather than cats and is a probe, not a row.
-ceiling=4
-measurement=1: tools/qa/*.sh outside tools/qa/lib, comment lines excluded, ${ADB}/$ADB/adb all counted, taken on 0a277756 with dev B's six applied
+ceiling=3
+measurement=3: tools/qa/*.sh outside tools/qa/lib, comment lines excluded, ${ADB}/$ADB/adb all counted, taken on 0a277756 with dev B's six applied
 arabic_ime_probe.sh: 2
-maestro/run_maestro.sh: 2
+editor_ready.sh: 1
+# 3, LOWERED BY THE maestro CONVERSION. f02_theme_rows.sh:44 left this list in 0043 and run_maestro.sh:47 and :78 leave it
+# here, so what remains is arabic_ime_probe.sh's two probe dumps and editor_ready.sh:73, which is another lane's line. run_maestro.sh:47 and :78 were the last sites writing the helper's own
+# /sdcard/u.xml, so a stale copy at that path could come from a row that had never taken a screen - the collision the
+# path exists to prevent. Both read through dump_to() now, and tap_text returns 1 when the read fails instead of
+# tapping coordinates off the previous screen.
