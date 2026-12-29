@@ -74,6 +74,22 @@ object SignatureText {
         return text.take(max - 1) + "\u2026"
     }
 
+    /**
+     * WHICH SIGNATURE THE SERVER'S INDEX POINTS AT, CHECKED AGAINST THE LIST THE SERVER SENT WITH IT.
+     *
+     * The bar rendered `signatures.getOrNull(activeSignature)` with no upper bound, so an index at or past the end of
+     * the list - which is only ever the server's mistake, since it sends both numbers in the same message - returned
+     * null and the bar went EMPTY while a signature existed. The reader sees the same thing as "not inside a call",
+     * which is a different fact and one they cannot tell apart from a server that answered nothing.
+     *
+     * Measured on pylsp 1.15.0 / jedi 0.19.2: every callable answers exactly one signature and activeSignature is 0,
+     * and asking for the second one through context.activeSignatureHelp still answers 0 - so on this server the index
+     * is always 0 and this can only bite a server that does answer more than one. That is why the rule falls back to
+     * the FIRST signature rather than clamping to the last: an index that does not exist says nothing about which
+     * signature the reader meant, and the first one is what the bar showed before any index was trusted.
+     */
+    fun pick(count: Int, active: Int): Int = if (active in 0 until count) active else 0
+
     fun splitTopLevel(inside: String): List<String> {
         val out = ArrayList<String>()
         var depth = 0
