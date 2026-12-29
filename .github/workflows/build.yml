@@ -42,6 +42,8 @@ jobs:
       # and the push was green. This job triggers on main, master and gate/*, and gate/* is where a landing is compiled
       # before main moves, so the step below refuses a landing rather than reporting one after it. First, because it
       # costs 7.7 seconds and a wiring defect should stop the run before ten minutes of Gradle.
+      - name: The bar score is computed by the gate
+        run: python3 tools/qa/bar_score.py
       - name: Every row script is dispatched by something
         run: python3 tools/qa/wf_lint.py
 
