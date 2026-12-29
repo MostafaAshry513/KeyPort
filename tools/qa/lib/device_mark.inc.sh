@@ -66,3 +66,36 @@ device_mark_read() {
   [ -n "$DEVICE_MARK_REASON" ] || return 1
   return 0
 }
+
+# ---- WEDGED: THE FIRST NULL ROOT IS THE WHOLE LEG'S FACT, AND IT COSTS ONE ROW -------------------------------
+# The exhausted-dump marker above stops the NEXT script's install. That is still one install per script before the stop
+# reads it, and every row in between abstains for the same cause. On the MB2 leg that was 32 rows and 20 installs.
+# A null root node from UiTestAutomationBridge is not a row that saw nothing - it is a device that cannot be read at all,
+# and the first one proves it. So the first null root writes this marker, every row writer checks it before writing, and
+# the rows after it are recorded NOT-RUN with the device's own sentence. NOT-RUN, not NO-SIGNAL: NO-SIGNAL says the row
+# tried and saw nothing, and these rows never tried.
+device_wedged_path() { printf '%s' "${DEVICE_WEDGED:-${OUT:-}/device-wedged.txt}"; }
+
+# device_wedged_write REASON   -> marks the device wedged for the rest of this leg, once
+device_wedged_write() {
+  local f
+  [ -n "${OUT:-}" ] || return 0
+  f=$(device_wedged_path)
+  [ -s "$f" ] && return 0            # the first one is the fact; later ones add nothing
+  mkdir -p "$(dirname "$f")" 2>/dev/null || true
+  { printf 'leg=%s\ndevice=%s\nat=%s\nreason=%s\n' \
+      "$(_device_leg)" "${ADB:-adb}" "$(date +%s)" "$(printf '%s' "$1" | tr '\n' ' ')" > "$f"; } 2>/dev/null || true
+}
+
+# device_wedged -> 0 when this leg's device has been marked unreadable, and sets DEVICE_WEDGED_REASON
+DEVICE_WEDGED_REASON=""
+device_wedged() {
+  local f
+  DEVICE_WEDGED_REASON=""
+  [ -n "${OUT:-}" ] || return 1
+  f=$(device_wedged_path)
+  [ -s "$f" ] || return 1
+  DEVICE_WEDGED_REASON=$(sed -n 's/^reason=//p' "$f" 2>/dev/null | head -1)
+  [ -n "$DEVICE_WEDGED_REASON" ] || DEVICE_WEDGED_REASON="the device could not be read (marked wedged by an earlier dump)"
+  return 0
+}

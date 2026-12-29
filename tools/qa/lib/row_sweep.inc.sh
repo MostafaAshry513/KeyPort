@@ -78,9 +78,15 @@ row_kill_child() {
   return 0
 }
 
+# ROW_RUN_SECS is what the last bounded script actually took, so a caller can print it beside the ceiling. The walk used to
+# report only a total, and a total cannot show which script ate the ceiling: on a solo leg at ROW_RUN_T=1800 one script can
+# take all of it and the summary reads the same as eight scripts sharing it fairly.
+ROW_RUN_SECS=""
+
 row_run_bounded() {
-  local s=$1 a=$2 o=$3 rc=0
+  local s=$1 a=$2 o=$3 rc=0 _t0 _t1
   ROW_RUN_STATE=""
+  _t0=$(date +%s)
   if command -v setsid >/dev/null 2>&1; then
     setsid timeout --signal=TERM --kill-after=30 "$ROW_RUN_T" bash "$s" "$a" "$o" > "$o.log" 2>&1 &
   else
@@ -89,10 +95,15 @@ row_run_bounded() {
   ROW_CHILD_PGID=$!
   wait "$ROW_CHILD_PGID" 2>/dev/null; rc=$?
   ROW_CHILD_PGID=""
+  _t1=$(date +%s)
+  ROW_RUN_SECS=$(( _t1 - _t0 ))
   case "$rc" in
     124|137) ROW_RUN_STATE="timeout" ;;
     143)     ROW_RUN_STATE="killed" ;;
     *)       ROW_RUN_STATE="ok" ;;
   esac
+  # PER SCRIPT, NOT JUST THE TOTAL. The line goes to stderr so it never lands inside a row's own results.md, and it names
+  # the ceiling beside the elapsed time so "which script ate it" is answerable from the log alone.
+  printf 'row_run_bounded: %s %ss of %ss ceiling (%s)\n' "$(basename "$s")" "$ROW_RUN_SECS" "$ROW_RUN_T" "$ROW_RUN_STATE" >&2
   return "$rc"
 }

@@ -232,6 +232,46 @@ dump_to() { # NAME [DEVICE_PATH] : the screen into $OUT/NAME.xml, with nothing o
       tail=$(printf '%s' "$msg" | tr -d '\r')
       DUMP_REASON="uiautomator exited 0 and wrote no dump to $dev: ${out:-no output at all from uiautomator}"
       DUMP_LASTFAIL=$DUMP_REASON; _dump_why_keep "$name"
+      # A NULL ROOT IS A RACE, NOT A VERDICT - AND IT IS POLLED, NOT COUNTED. 61 registered-but-never-fetched dumps in one
+      # walk all sat within 12 s of an app kill, start or close transition: the window is being rebuilt while uiautomator
+      # asks for it. A fixed count of retries is the wrong shape - three attempts is shorter than the measured 13 s tail and
+      # would fail on exactly the pm-clear rows. So: poll for a root every DUMP_NULLROOT_POLL_MS until one comes back or
+      # DUMP_NULLROOT_POLL_T seconds elapse, and RETURN THE MOMENT IT DOES. A dump that would have succeeded costs half a
+      # second; a dump inside a 12-second app start waits exactly that long; a real wedge costs the full 15 s and then takes
+      # the WEDGED branch. The waited time travels in the reason, so a row says how long it waited for its screen.
+      case "$msg" in
+        *"null root node returned by UiTestAutomationBridge"*)
+          _nr_t0=$SECONDS
+          _nr_deadline=$(( _nr_t0 + ${DUMP_NULLROOT_POLL_T:-15} ))
+          _nr_got=0; _nr_win=""
+          while [ "$SECONDS" -lt "$_nr_deadline" ]; do
+            sleep "$(awk -v ms="${DUMP_NULLROOT_POLL_MS:-500}" 'BEGIN{printf "%.3f", ms/1000}')"
+            $A shell rm -f "$dev" >/dev/null 2>&1
+            $A shell uiautomator dump "$dev" >/dev/null 2>&1
+            if $A shell test -s "$dev" >/dev/null 2>&1; then _nr_got=1; break; fi
+            _nr_win=$($A shell dumpsys window 2>/dev/null | grep -m1 -E 'mCurrentFocus|mFocusedApp' | tr -d '\r')
+          done
+          _nr_waited=$(( SECONDS - _nr_t0 ))
+          DUMP_WAITED=$_nr_waited
+          if [ "$_nr_got" = 1 ]; then
+            DUMP_REASON="$DUMP_REASON [waited ${_nr_waited}s for the root, then it came back]"
+            t0=$($A shell date +%s 2>/dev/null | tr -d '\r')
+            # fall through to the freshness proof and the read-back below
+          else
+            _nr_alive=0
+            $A shell pidof app.keyport.ide >/dev/null 2>&1 && _nr_alive=1
+            if [ "$_nr_alive" = 1 ] && [ -n "$_nr_win" ]; then
+              command -v device_wedged_write >/dev/null 2>&1 && \
+                device_wedged_write "$DUMP_REASON [no root in ${_nr_waited}s of polling; window list stable: $_nr_win; process alive]"
+            fi
+            DUMP_REASON="$DUMP_REASON [polled ${_nr_waited}s for a root every ${DUMP_NULLROOT_POLL_MS:-500}ms; none came back]"
+            sleep "$DUMP_SETTLE"; continue
+          fi ;;
+        *) sleep "$DUMP_SETTLE"; continue ;;
+      esac
+      # NO TRAILING sleep/continue HERE. The null-root branch either falls through with a root in hand (the poll won) or
+      # has already continued (the poll timed out). A shared `sleep; continue` after the esac would throw the successful
+      # poll away and dump again, which is the whole wait spent for nothing.
       case "$tail" in
         *'already registered'*)
           # THE RECOVERY, AND ITS LIMIT. Kill the corpse once and retry: the service is re-registered by the next run, and a

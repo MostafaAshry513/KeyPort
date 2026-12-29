@@ -126,6 +126,15 @@ row_post_write() {
 }
 
 res() { # id feature ok evidence
+  # A WEDGED DEVICE COSTS ONE ROW, NOT ELEVEN. The first null root node marks the leg wedged (lib/device_mark.inc.sh);
+  # from then on no row is taken, and each one is recorded NOT-RUN with the device's own sentence. NOT-RUN and not
+  # NO-SIGNAL: NO-SIGNAL says this row tried and saw nothing, and these rows never tried - the device could not be read.
+  if command -v device_wedged >/dev/null 2>&1 && device_wedged; then
+    row_flatten "$1"; local w0=$ROWCELL
+    row_flatten "$2"; local wf=$ROWCELL
+    row_flatten "NOT-RUN: the device is wedged, so this row was not taken - ${DEVICE_WEDGED_REASON}"; local we=$ROWCELL
+    echo "| $w0 | $wf | NOT-RUN | $we |" >> "$OUT/results.md"; echo "$1 NOT-RUN"; mark_written "$1"; row_post_write; return
+  fi
   # A ROW WHOSE OWN KEYSTROKES THE DEVICE REFUSED HAS NOT MEASURED ANYTHING. lib/input_checked.inc.sh sets this when an
   # `adb shell input` came back 255 with the device's parse exception: no event was sent, so whatever the row read
   # afterwards is a screen nobody keyed. It outranks every other branch here because the command, the rc and the device's

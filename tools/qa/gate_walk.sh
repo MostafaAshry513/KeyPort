@@ -51,6 +51,11 @@ device_select_require
 . "$(dirname "$0")/lib/welcome.sh"  # the one copy of the "is this still the start document" guard
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+# A TOTAL THAT INCLUDES THESE ROWS IS A FLOOR, NOT A READING. W01-W04, pal_rail_rows and the four gap rows each read a
+# screen whose content the walk cannot guarantee (first launch, the Welcome close, the palette rail, the five real-device
+# findings), so a PASS among them is "nothing contradicted it", not "it was measured". Saying so in the header means the
+# next person to add up a ledger knows which numbers are counts and which are lower bounds.
+printf '\n> **Every total that includes W01-W04, `pal_rail_rows` or the four gap rows is a FLOOR, not a reading.** Those rows\n> read a screen the walk cannot guarantee; a PASS among them means nothing contradicted it, not that it was measured.\n\n' >> "$OUT/results.md"
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 # BOUNDED, AND IT SAYS SO. adb wait-for-device prints nothing while it waits, so an emulator that never answers makes
@@ -148,7 +153,14 @@ echo "geometry: $(adb shell wm size | tr -d '\r\n') | $(adb shell wm density | t
 # the only difference is that the evidence is prefixed NO-SIGNAL. It is not a stronger or weaker row.
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED: the app-death checks below run only against a device adb can still
 # see, so a lost emulator leaves the row NO-SIGNAL instead of writing a FAIL for an app that never died (run 49091197253).
-resn() { local r=MANUAL; if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
+resn() { local r=MANUAL
+  # A WEDGED DEVICE COSTS ONE ROW, NOT ELEVEN - same rule as lib/row_cells.inc.sh res().
+  if command -v device_wedged >/dev/null 2>&1 && device_wedged; then
+    row_flatten "$1"; local w0=$ROWCELL; row_flatten "$2"; local wf=$ROWCELL
+    row_flatten "NOT-RUN: the device is wedged, so this row was not taken - ${DEVICE_WEDGED_REASON}"; local we=$ROWCELL
+    echo "| $w0 | $wf | NOT-RUN | $we |" >> "$OUT/results.md"; echo "$1 NOT-RUN"; mark_written "$1"; return
+  fi
+  if adb get-state >/dev/null 2>&1; then alive || r=FAIL; crashed "${ROWLOG:-}" && r=FAIL; fi
   # A ROW MAY NOT STAND ON A FILE THIS RUN NEVER WROTE. row_cells' res applies that rule, but this resn is a local
   # copy and never called it; the row keeps its reason and gains the names it could not stand on, so the cell says
   # which file and why the verdict changed.
@@ -379,6 +391,15 @@ for s in $SCRIPTS; do
   # the leftovers keep driving the emulator while this script writes its rows. Recording that as contaminated still leaves
   # a number in the ledger that somebody will read and subtract, so the walk stops here instead and names the process by
   # pid and argv. A script that was not run has no rows, and the W14 row says not-run rather than a count of them.
+  # A WEDGED DEVICE STOPS THE WALK TAKING NEW ROWS. The first null root node marked the leg (lib/device_mark.inc.sh), so
+  # the remaining scripts are not run at all: their rows are not taken, and W14 says not-run with the device's sentence
+  # instead of counting abstentions. One row's cost, not eleven.
+  if command -v device_wedged >/dev/null 2>&1 && device_wedged; then
+    CONTAM=1; CONTSUM="$CONTSUM ${s%.sh}:not-run(wedged)"
+    printf '| GATE-DEVICE | the device can be read | NOT-RUN: %s was not run - the device is wedged: %s |\n' "$s" "$DEVICE_WEDGED_REASON" >> "$OUT/results.md"
+    echo "WEDGED: not running $s - $DEVICE_WEDGED_REASON" >&2
+    continue
+  fi
   FOREIGN=$(row_sweep_names)
   if [ -n "$FOREIGN" ]; then
     printf '| GATE-DEVICE | no other row script is driving the device | NO-SIGNAL: %s was not run: another row script was alive on this device when the step started, so a row it wrote would be a reading of that process and not of the app (%s); the regression loop stopped here and the scripts behind it did not run | ps -eo pid=,args= |\n' "$s" "$FOREIGN" >> "$OUT/results.md"
