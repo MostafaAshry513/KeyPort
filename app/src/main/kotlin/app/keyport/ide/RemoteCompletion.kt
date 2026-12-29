@@ -38,7 +38,16 @@ class RemoteCompletionLanguage(
         extraArguments: Bundle,
     ) {
         val c = runCatching { client() }.getOrNull()
-        if (c == null || !c.isRunning) { base.requireAutoComplete(content, position, publisher, extraArguments); return }
+        if (c == null || !c.isRunning) {
+            // NO SERVER AND A SERVER THAT ANSWERED NOTHING LOOK THE SAME IN THE POPUP. LspClient writes a line when a
+            // completion request fails, and nothing wrote one for the case where no request is made at all - so a
+            // window could not tell "the client was never started", "it exited" and "it is running but this file has no
+            // language server" apart. The two states are named rather than one "no server", because the fixes differ:
+            // one is a lifecycle question and the other is a routing one.
+            android.util.Log.i("KeyPortLsp", "completion skipped: client=" + (if (c == null) "none" else "not-running") +
+                " uri=$uri line=${position.line} col=${position.column}")
+            base.requireAutoComplete(content, position, publisher, extraArguments); return
+        }
         val txt = content.reference.toString()
         if (txt.length > MAX_SOURCE) {
             // A REFUSAL THAT SAYS NOTHING IS THE SAME READING AS A SERVER WITH NO ANSWER. The local python path caps its
