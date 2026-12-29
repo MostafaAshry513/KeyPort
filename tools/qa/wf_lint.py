@@ -749,10 +749,10 @@ def main(argv):
         # THE NAMES COME WITH THE NUMBER. "(run by nothing: 6)" with no list is a line nobody can check, and it was the
         # half of the contradiction that could not be settled without opening the module.
         unrun = [p for p in pop if p not in runs]
-        print('checkers a workflow line names on this tree: %d of %d (not named by any workflow line: %d)'
+        print('checkers a PUSH-TRIGGERED workflow line names on this tree: %d of %d (not named by any push-triggered line: %d)'
               % (len([p for p in pop if p in runs]), len(pop), len(unrun)))
         for n in unrun:
-            print('  NOT-NAMED %s' % n)
+            print('  NOT-NAMED-BY-A-PUSH %s' % n)
         print('checkers judged by a push-triggered job: %d of %d (the rest are named in %s)'
               % (len([p for p in pop if p in judges]), len(pop), JUDGING_BASELINE))
         # A CHECK THAT JUDGES WIRING HAS TO BE WIRED ITSELF, AND THE FIRST VERSION OF THIS ASSERTION PROVED WHY THAT
