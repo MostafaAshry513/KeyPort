@@ -71,6 +71,17 @@ class RemoteRoots {
     fun key(langId: String, dir: String): String = langId + "|" + dir
 
     fun size(): Int = byDir.size
+
+    /**
+     * The key a document belongs to, or null when nothing is known about its folder yet.
+     *
+     * This is the whole "is this client still used" question as a function of plain values, so it can be tested without a
+     * session: a document whose folder has never been resolved answers null, which is the same answer as "not mine".
+     */
+    fun keyFor(langId: String, remotePath: String?): String? {
+        val dir = remotePath?.substringBeforeLast('/', "/")?.ifEmpty { "/" } ?: return null
+        return peek(langId, dir)?.let { langId + "|" + it }
+    }
 }
 
 object RemoteLangs {
