@@ -386,6 +386,13 @@ CHECKS = [
     # THE ENCLOSING-NODE READER IS A CASE BEFORE IT IS A CONVERSION. It answers a box the palette-band row measures
     # with, and its empty answers are the ones a row must name rather than read as zeroes.
     ('enclosing node reader', bash('bash tools/qa/text_attrs_selftest.sh'), {}),
+    # THE CEILING THIS CHECK WAS WRITTEN FOR WAS NEVER READ. row_ids_dynamic.py takes the tree as its first argument and the
+    # baseline as a flag; nothing in the tree supplied either, so it printed a duplicate count on every run with nothing
+    # moderating it and its baseline file (added with it on 2026-12-28) was named by no script and no workflow. First bounded
+    # run on 2026-12-29: 2 same-kind duplicates and 52 unresolved, exactly the baseline's dup=2 unresolved=52 - so nothing
+    # accumulated unwatched, and the two duplicates are the F08-RUN and R06-TERMINAL if/elif chains the file already explains.
+    ('row ids dynamic (ceiling)', [PY, 'tools/qa/row_ids_dynamic.py', 'tools/qa', '--baseline',
+                                   'tools/qa/row_ids_dynamic_baseline.txt'], {}),
     ('row ids self-test', bash('bash -c "python3 tools/qa/row_ids_check.py --self-test"'), {}),
     ('row sweep self-test', bash('bash tools/qa/row_sweep_selftest.sh\nSABOTAGE=1 bash tools/qa/row_sweep_selftest.sh >/dev/null 2>&1 && exit 1 || true'), {}),
     # A SELFTEST WITH NOWHERE TO WRITE MUST SAY SO, NOT JUDGE THE SUBJECT. MKTEMP_SABOTAGE forces the temp dir to be
