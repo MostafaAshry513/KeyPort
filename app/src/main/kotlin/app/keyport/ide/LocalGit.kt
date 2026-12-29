@@ -71,6 +71,16 @@ object LocalGit {
         val done = p.waitFor(timeoutSeconds, java.util.concurrent.TimeUnit.SECONDS)
         if (!done) runCatching { p.destroy() }
         drain.join(1000)
+        if (!done) {
+            // A COMMAND THAT DID NOT FINISH IS NOT A COMMAND THAT SAID NOTHING. The process was stopped, so whatever it
+            // printed is a prefix - and a prefix of `git status` is an empty change list, which reads on screen as "no
+            // changes" over a folder nobody finished reading. The marker is the one GitRemote already reads (KPRC=), so
+            // the parse path turns this into a failure with words instead of an empty list, and 124 is the number a
+            // timed-out command carries everywhere else. The sentence is there for the reader: on the failure path
+            // GitRemote re-runs the command for git's own words, which here answers the same sentence.
+            out.appendLine("git did not finish within ${timeoutSeconds}s and was stopped")
+            out.appendLine("KPRC=124")
+        }
         out.toString()
     } catch (t: Throwable) {
         "could not run $shell: ${t.message ?: t.javaClass.simpleName}"
