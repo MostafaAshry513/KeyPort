@@ -7,7 +7,13 @@
 # disagreeing about what "ready" means.
 #
 # WHAT IT NEEDS FROM THE CALLING SCRIPT: txt (types text), ctrl (a named key combination), status (the dump's "Ln N,
-# Col M" line) and adb. Every script that runs rows against the editor defines all four.
+# Col M" line) and adb. Every script that runs rows against the editor defines all four, and `_ready_needs` below stops the
+# run at exit 97 - a code no row verdict uses - when one is missing.
+#
+# tapt IS NOT IN THAT LIST AND THE MEASUREMENT IS WHY: twenty of the scripts that source this file define no tapt and source
+# no lib that provides one, so putting it in the contract would stop twenty device runs at 97 to fix two call sites. It is
+# called on two paths only - the welcome overlay (:116) and the ANR dialog (:230) - and both handle its absence where they
+# use it, which is what an optional helper looks like when the alternative is stopping the twenty.
 #
 # edready returns 0 once the editor has taken a character AND has been reset to an empty document, 1 when it never did.
 # The reset is Ctrl+A then delete; the rows that use this one assert on the buffer they read after it, so a reset that
@@ -227,7 +233,13 @@ fresh() { # [clear] : force-stop (and optionally clear data), start, wait for th
       # dialog offers OK instead of Wait it is the only way out that does not take the app with it. On a dialog that offers
       # only Close app nothing is tapped and the dialog stays, so the cold start ends by its clock and the rows after it
       # report NO-SIGNAL naming the cold start - which is the honest reading, and not a verdict on an app killed here.
+      # A MISSING tapt IS SAID, NOT SWALLOWED. The `2>&1` here discarded "tapt: command not found", so a driver without the
+      # helper skipped the ANR dismissal and the rows after it reported the dialog as a product state. It is still optional
+      # (see the header), so this does not stop the run - it says which script owes the helper, once, on stderr.
       tapt anr '^Wait$|^OK$' >/dev/null 2>&1
+      if [ "$?" = 127 ]; then
+        printf 'ready.inc.sh: harness: %s does not define tapt(), so the ANR dialog was not dismissed; the rows after this one read a dialog as a product state\n' "$(basename "$0")" >&2
+      fi
       adb shell am start -n "$PKG/.MainActivity" >/dev/null
     fi
   done
