@@ -430,7 +430,15 @@ class LspClient(
         if (method == "textDocument/publishDiagnostics") {
             val p = msg["params"] as? Map<String, Any?> ?: return
             val uri = p["uri"] as? String ?: return
-            val list = (p["diagnostics"] as? List<*>)?.mapNotNull { parseDiagnostic(it) } ?: emptyList()
+            val raw = p["diagnostics"] as? List<*>
+            val list = raw?.mapNotNull { parseDiagnostic(it) } ?: emptyList()
+            // A PUSH THAT LOSES MARKS LOOKS LIKE A FILE WITH FEWER PROBLEMS. parseDiagnostic drops a diagnostic it cannot
+            // read, and mapNotNull hides it, so a push carrying five problems of which two do not parse left three marks
+            // with nothing said - the same partial-list shape as completion, on the marks the user trusts to know what
+            // is wrong. Counted for the push rather than per diagnostic.
+            if (raw != null && list.size != raw.size) {
+                android.util.Log.i("KeyPortLsp", "diagnostics partial: kept=${list.size} of ${raw.size} uri=$uri")
+            }
             // THE VERSION THE SERVER SAYS IT ANSWERED ABOUT, passed through rather than dropped: it is the only way a
             // caller can tell a list about the current buffer from a list about the one before it.
             val version = (p["version"] as? Number)?.toInt()
