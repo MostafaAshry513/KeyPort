@@ -51,6 +51,14 @@ class RubyBlocksTest {
         Case("a ternary and a safe navigation", "def m\n  x = a ? b : c\n  mine = 1\n<C>\nend\n", listOf("mine"), emptyList()),
         Case("a string with a brace and an interpolation", "def m\n  s = \"#{x} { end\"\n  mine = 1\n<C>\nend\n", listOf("mine"), emptyList()),
         Case("an unless block", "def m\n  unless ready\n    inner = 1\n  end\n  mine = 2\n<C>\nend\n", listOf("mine"), emptyList()),
+        // HEREDOCS: the body is not code, and an `end` inside one used to close the method it sat in. Measured before
+        // the fix: a heredoc in an earlier method leaked that method's local into the next, and a heredoc in the caret's
+        // own method cut it short so a local declared above the heredoc was dropped - the dangerous direction.
+        Case("a heredoc in an earlier method", "class A\n  def one\n    text = <<~EOS\n      end\n    EOS\n    alpha = 1\n  end\n  def two\n    beta = 2\n<C>\n  end\nend\n", listOf("beta"), listOf("alpha")),
+        Case("a heredoc in the caret's own method", "def m\n  text = <<~EOS\n    end\n  EOS\n  mine = 1\n<C>\nend\n", listOf("text", "mine"), emptyList()),
+        Case("a heredoc body that looks like a block opener", "def m\n  sql = <<~SQL\n    if x\n    select end from t\n  SQL\n  mine = 1\n<C>\nend\n", listOf("mine"), emptyList()),
+        Case("two heredocs in one method", "def m\n  a = <<~A\n    end\n  A\n  b = <<~B\n    end\n  B\n  mine = 1\n<C>\nend\n", listOf("a", "b", "mine"), emptyList()),
+        Case("a left shift is not a heredoc", "def m\n  bits = flags << 2\n  mine = 1\n<C>\nend\n", listOf("bits", "mine"), emptyList()),
         Case("two classes", "class A\n  def one\n    alpha = 1\n  end\nend\nclass B\n  def two\n    beta = 2\n<C>\n  end\nend\n", listOf("beta"), listOf("alpha")),
     )
 
