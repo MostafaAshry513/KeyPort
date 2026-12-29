@@ -32,8 +32,19 @@ object RubyBlocks {
     fun blocks(text: String): List<Block> {
         val out = ArrayList<Block>()
         val stack = ArrayList<Int>()
+        // A HEREDOC'S BODY IS NOT CODE, and an `end` inside one used to close the method it sits in. Measured: a heredoc
+        // in an earlier method leaked that method's local into the next one, and a heredoc in the caret's own method cut
+        // the method short, so a local declared above it was DROPPED - the dangerous direction. The body is skipped
+        // here, from the line after the opener to the line holding the terminator.
+        var heredoc: String? = null
         for ((i, raw) in text.split('\n').withIndex()) {
-            val toks = tokens(strip(raw))
+            if (heredoc != null) {
+                if (raw.trim() == heredoc) heredoc = null
+                continue
+            }
+            val code = strip(raw)
+            heredoc = heredocStart(code)
+            val toks = tokens(code)
             var first = true
             var loopLine = false
             var prev = ""
@@ -68,6 +79,33 @@ object RubyBlocks {
             for (i in b.open..last) inside.add(i)
         }
         return (0 until count).filter { it !in inside }.toSet()
+    }
+
+    /**
+     * The terminator of a heredoc opened on this line, or null.
+     *
+     * `<<~EOS`, `<<-EOS`, `<<EOS` and their quoted forms open one; `a << b` is a left shift and does not, which is why
+     * the identifier has to follow the `<<` with no space between them.
+     */
+    internal fun heredocStart(code: String): String? {
+        var i = 0
+        while (i + 1 < code.length) {
+            if (code[i] == '<' && code[i + 1] == '<') {
+                var j = i + 2
+                if (j < code.length && (code[j] == '~' || code[j] == '-')) j++
+                val quote = if (j < code.length && (code[j] == '"' || code[j] == '\'')) code[j++] else ' '
+                val start = j
+                while (j < code.length && (code[j].isLetterOrDigit() || code[j] == '_')) j++
+                if (j > start) {
+                    val id = code.substring(start, j)
+                    if (quote != ' ') { if (j < code.length && code[j] == quote) return id else return null }
+                    return id
+                }
+                return null
+            }
+            i++
+        }
+        return null
     }
 
     /** [line] with a `#` comment removed. A quote state keeps a `#` inside a string from truncating the line. */
