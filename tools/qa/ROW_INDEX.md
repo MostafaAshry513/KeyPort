@@ -1048,10 +1048,10 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GITCMD-FETCH | gitcmd_rows.sh | 589 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | gitcmd_rows.sh | 194 | asserting | - | - | F12 |
 | GITCMD-FIXTURE | gitcmd_rows.sh | 197 | asserting | - | - | F12 |
-| GITCMD-FIXTURE | row_cells_selftest.sh | 381 | asserting | - | - | F12 |
-| GITCMD-FIXTURE | row_cells_selftest.sh | 382 | asserting | - | - | F12 |
-| GITCMD-FIXTURE | row_cells_selftest.sh | 383 | asserting | - | - | F12 |
-| GITCMD-FIXTURE | row_cells_selftest.sh | 384 | asserting | - | - | F12 |
+| GITCMD-FIXTURE | row_cells_selftest.sh | 398 | asserting | - | - | F12 |
+| GITCMD-FIXTURE | row_cells_selftest.sh | 399 | asserting | - | - | F12 |
+| GITCMD-FIXTURE | row_cells_selftest.sh | 400 | asserting | - | - | F12 |
+| GITCMD-FIXTURE | row_cells_selftest.sh | 401 | asserting | - | - | F12 |
 | GITCMD-KEY | gitcmd_rows.sh | 213 | asserting | - | - | F12 |
 | GITCMD-LOG-NEWEST | gitcmd_rows.sh | 240 | manual | - | - | F12 |
 | GITCMD-LOG-NEWEST | gitcmd_rows.sh | 243 | asserting | - | - | F12 |
