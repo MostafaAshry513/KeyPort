@@ -104,13 +104,19 @@ want_close() { tree_open && { ctrl b; sleep 1; }; return 0; }
 openf() { want_open; sleep 1; tree_pick lt.py 8; sleep 3
   for i in $(seq 1 6); do texts "of$i" >/dev/null 2>&1; grep -q 'lt\.py' "$OUT/of$i.xml" && return 0; sleep 1; done
   return 1; }
-safopen() { cshift o; sleep 12; dismiss_anr anrw 4; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
+# THE FIXTURE LIVES IN DCIM, AND THE REASON IS THE OS. Android 11+ refuses Documents, Download and the root of internal storage as
+# a tree: the picker draws "Can't use this folder / To protect your privacy, choose another folder" where the contents would have
+# been, so the grant never happens, the tree ends up with kpproj and nothing under it, lt.py is never there, and the four ids that
+# depend on it (R15MENU-411-VIS, R15MENU-LAND-VIS, R15SHORT-LAYOUT, R15TAB-LAYOUT) never get a row - which is why walk fc73d3bb on
+# 7b1bbb9b landed with W14-REGRESSION as its one walk-row FAIL. DCIM is grantable and ExternalStorageProvider reads it directly
+# (folder_open_rows.sh learned the same lesson on 2026-12-28).
+safopen() { cshift o; sleep 12; dismiss_anr anrw 4; tapt a '^DCIM$'; sleep 2; tapt b '^kpproj$'; sleep 2
   tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf; }
 splitkey() { adb shell input keycombination $CTRL 73; sleep 2; }
 
 install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
-D=/sdcard/Documents/kpproj; adb shell mkdir -p $D
+D=/sdcard/DCIM/kpproj; adb shell mkdir -p $D
 printf 'def one():\n    return 1\n\ndef two():\n    return 2\n\nclass A:\n    def m(self):\n        return 3\n' > /tmp/lt.py
 for i in $(seq 1 30); do echo "# line $i" >> /tmp/lt.py; done
 adb push /tmp/lt.py $D/lt.py >/dev/null
