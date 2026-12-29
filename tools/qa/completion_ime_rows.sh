@@ -906,6 +906,13 @@ if [ "${JEDI_PATH_OFF:-0}" = 1 ]; then
   else
     res ACCEPT-PY-SIG-CTRL "control build (the file's real path is not passed, the root still is): the row aimed at by jedi-path-off.patch goes red and the root's row stays green, which is what makes the mutation narrow enough to mean something" "$([ "${C_PATH:-0}" -ge 1 ] && [ "${C_ROOT:-0}" -ge 1 ] && echo 1 || echo 0)" "ACCEPT-PY-SIG-PATH FAIL cells: ${C_PATH:-0} (expect >= 1); ACCEPT-PY-SIG-ROOT PASS cells: ${C_ROOT:-0} (expect >= 1); a NO-SIGNAL in either row is not counted here and is the row's own cell's business"
   fi
+else
+  # A ROW THAT ONLY EXISTS ON A CONTROL BUILD STILL HAS TO SAY SO ON EVERY OTHER BUILD. This cell used to be emitted only
+  # when JEDI_PATH_OFF was set, so on a normal run the id never reached the ledger and the row gate counted it as NOT
+  # MEASURED - "2 of 25 rows were NOT MEASURED - the script exited 0 before they ran" - which is a red about the harness
+  # that reads like a hole in the product. The row is real and its subject is absent here; that is a NO-SIGNAL with the
+  # reason, not silence.
+  resn ACCEPT-PY-SIG-CTRL "control build (the file's real path is not passed, the root still is): the row aimed at by jedi-path-off.patch goes red and the root's row stays green" "NOT MEASURED: this is not the control build (JEDI_PATH_OFF is unset), so the pair this row states cannot exist here - the two rows it compares ran above on their own and their own cells are the reading"
 fi
 
 # ---- ACCEPT-DOTENV-SCOPE: A DOTENV FILE NAMED FOR ITS ENVIRONMENT IS COLOURED AS SHELL ----
@@ -998,6 +1005,9 @@ if [ "${FUZZY_RANK_OFF:-0}" = 1 ]; then
   else
     res ACCEPT-PALETTE-RANK-CTRL "control build (the scorer ranks by length): the row aimed at by fuzzy-rank-by-length.patch goes red and the jedi fuzzy row stays green" "$([ "${PR_RANK:-0}" -ge 1 ] && [ "${PR_FUZZY:-0}" -ge 1 ] && echo 1 || echo 0)" "ACCEPT-PALETTE-RANK FAIL cells: ${PR_RANK:-0} (expect >= 1); ACCEPT-PY-FUZZY PASS cells: ${PR_FUZZY:-0} (expect >= 1)"
   fi
+else
+  # THE SAME HOLE, THE SAME ANSWER: see ACCEPT-PY-SIG-CTRL above.
+  resn ACCEPT-PALETTE-RANK-CTRL "control build (the scorer ranks by length): the row aimed at by fuzzy-rank-by-length.patch goes red and the jedi fuzzy row stays green" "NOT MEASURED: this is not the control build (FUZZY_RANK_OFF is unset), so the pair this row states cannot exist here - the rows it compares ran above on their own and their own cells are the reading"
 fi
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
