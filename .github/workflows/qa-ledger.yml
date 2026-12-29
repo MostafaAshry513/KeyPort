@@ -102,6 +102,22 @@ jobs:
             --days "${{ inputs.days || '2' }}" \
             --work-dir /tmp/ledger-work
 
+      # HOW LONG EACH JOB TOOK, WHICH NOTHING IN THE TREE RECORDED. The ledger's ts is the collection time - all 100 rows
+      # of one qa-emulator run carry one ts - and the workflow carries no timing note, so "can this job carry one more
+      # script inside 45 minutes?" could not be answered from the repository. The budget is per JOB, so this reads GitHub's
+      # own started_at/completed_at for every job of every run the collection just looked at, and writes one line per job
+      # beside the ledger. It runs even when the collection failed: a night that stops still knows how long its jobs ran.
+      - name: Record each job's wall-clock time
+        id: timings
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 tools/qa/run_timings.py \
+            --repo "$GITHUB_REPOSITORY" \
+            --days "${{ inputs.days || '2' }}" \
+            --out ledger/tools/qa/run-timings.jsonl
+
       # A NIGHT THAT STOPS STILL LEAVES WHAT IT READ. The collector now writes each run's records as it
       # reads them and prints a STOPPED line naming the run it stopped at, so this step runs even when the
       # collect step failed: without it a failure discards the partial ledger, and the next night downloads
@@ -131,7 +147,7 @@ jobs:
           # so the newest date and run id are read out of the ledger at write time. The script is in the tree, not on this
           # branch, so it is called from ../ ; the README is committed with the records it describes.
           python3 ../tools/qa/ledger_readme.py --ledger tools/qa/ledger.jsonl --out README.md
-          git add tools/qa/ledger.jsonl tools/qa/ledger-heartbeat.jsonl README.md 2>/dev/null || true
+          git add tools/qa/ledger.jsonl tools/qa/ledger-heartbeat.jsonl tools/qa/run-timings.jsonl README.md 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "no new records tonight"
           else
