@@ -75,6 +75,11 @@ ignored=$(applines 'folder.picker ignored')
 if [ "$one" = 1 ] && [ "$ignored" -ge 1 ]; then
   res PICKER-ONE-LAUNCH "three Ctrl+Shift+O chords in one injection give one folder picker, and the guard says it refused the rest" 1 \
     "OPEN_DOCUMENT_TREE starts=$one folder.picker launched=$launched ignored=$ignored window-one.txt"
+elif [ -n "$(logcap_why)" ]; then
+  # A DEAD CAPTURE IS NOT A GUARD THAT STAYED SILENT. `ignored` is a grep of logcat-full.txt with `|| true`, so a capture
+  # that wrote nothing gives an empty count, and the branch below would say the extra chords reached documentsui - a
+  # statement about the app - when the app's own log was never read. The NO-SIGNAL row names the capture instead.
+  resns PICKER-ONE-LAUNCH "three Ctrl+Shift+O chords in one injection give one folder picker, and the guard says it refused the rest" "$(logcap_why)"
 elif [ "$one" = 1 ]; then
   resns PICKER-ONE-LAUNCH "three Ctrl+Shift+O chords in one injection give one folder picker, and the guard says it refused the rest" \
     "one picker and no guard line: OPEN_DOCUMENT_TREE starts=1 launched=$launched ignored=0, so the extra chords reached documentsui and not the app - the picker count alone does not exercise the guard (window-one.txt)"
