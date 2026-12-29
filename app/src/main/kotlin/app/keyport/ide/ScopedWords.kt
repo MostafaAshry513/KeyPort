@@ -13,12 +13,10 @@ package app.keyport.ide
  * for yaml. Anything it cannot decide keeps the old behaviour - the whole buffer - because a wrong scope is worse than
  * no scope, and every rule here can only REMOVE words from the list that was already there.
  *
- * LUA IS DELIBERATELY NOT IN THIS FILE, and the reason is the shape of its blocks. A Lua block opens with a keyword
- * (`function`, `if`, `for`, `while`, `do`, `repeat`) and closes with `end` or `until`, and the keywords nest: an `if`
- * inside a function closes with its own `end` before the function does. A line-based rule cannot tell those apart, and
- * the two ways to be wrong are not equal - cutting a function short offers FEWER words than are in scope, which is the
- * direction this file exists to avoid. So Lua keeps the whole buffer and gains the keyword table, and the scope rule
- * waits for a block scanner rather than a guess.
+ * LUA NEEDED A BLOCK WALK RATHER THAN A LINE RULE. Its blocks are keyword-delimited and nest - an `if` inside a
+ * function closes with its own `end` before the function does - so the shell rule's shape could not be reused: measured,
+ * it dropped nothing at all, because the shell top-level helper counts brace depth and Lua has none. [LuaBlocks] counts
+ * the keywords instead, and this file asks it where the enclosing function ends.
  *
  * THE LIMITS ARE NAMED RATHER THAN HIDDEN. Strings and comments are not masked, so a brace inside one is counted as a
  * brace; a language not in [BRACE] or in the two other rules keeps the whole buffer. Those are the cases a later patch
@@ -41,12 +39,13 @@ object ScopedWords {
     fun inScope(text: String, line: Int, col: Int, scope: String?): List<String> {
         if (scope != null && scope in BRACE) return dedupe(blockWords(text, line, col) + topLevelWords(text))
         if (scope == "source.shell") return dedupe(shellFunctionWords(text, line) + shellTopLevelWords(text))
+        if (scope == "source.lua") return dedupe(luaWords(text, line))
         if (scope == "source.yaml") return dedupe(yamlLevelWords(text, line))
         return dedupe(words(text))
     }
 
     /** Every scope this object has a rule for, so a caller - or a test - can walk the rule instead of trusting it. */
-    fun rules(): Set<String> = BRACE + setOf("source.shell", "source.yaml")
+    fun rules(): Set<String> = BRACE + setOf("source.shell", "source.yaml", "source.lua")
 
     /** Whether this scope has a scope rule at all. A scope without one keeps the whole buffer. */
     fun handles(scope: String?): Boolean = scope != null && scope in rules()
@@ -279,6 +278,24 @@ object ScopedWords {
         val out = ArrayList<String>()
         var e = open + 1
         while (e < lines.size && lines[e].trim() != "}") { out.addAll(words(lines[e])); e++ }
+        return out
+    }
+
+    /**
+     * The words visible at [line] in a Lua file: the enclosing function's header and body, plus the module's top level.
+     *
+     * The block walk is [LuaBlocks], because a line rule cannot see that an `if` inside a function closes with its own
+     * `end`. Outside every function the whole file is visible, which is what a Lua module's top level is.
+     */
+    private fun luaWords(text: String, line: Int): List<String> {
+        val lines = text.split('\n')
+        if (line !in lines.indices) return words(text)
+        val f = LuaBlocks.enclosingFunction(text, line) ?: return words(text)
+        val out = ArrayList<String>()
+        out.addAll(words(lines[f.open]))
+        val last = if (f.close < 0) lines.size - 1 else f.close
+        for (i in f.open + 1..last) out.addAll(words(lines[i]))
+        for (i in LuaBlocks.topLevelLines(text)) out.addAll(words(lines[i]))
         return out
     }
 
