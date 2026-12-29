@@ -22,6 +22,11 @@
 # column and the selection length BEFORE the key is sent, because a caret that never arrived and a command that never
 # ran look identical from the files on disk - which is what the five earlier row-side causes in the rename rows taught.
 #
+# A DRIVER THAT ASKS BY COORDINATE PRINTS THE LINE IT ASKED ON. Three measurements in this area were wrong before the
+# request ever reached the server - a definition asked on line 1 where the import is line 0, read twice as a server that
+# could not resolve an imported name - and each one looked exactly like a finding. So a driver, or a row, that names a
+# position prints the text the file has at that index and compares it to what it meant to ask about, before it asks.
+#
 # VERDICTS. PASS, FAIL, MANUAL - the shapes tools/qa/lib writes. A row whose precondition was never reached is MANUAL
 # with 'NO-SIGNAL:' in front of its evidence, never a PASS.
 
