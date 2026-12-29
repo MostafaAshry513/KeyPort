@@ -7949,9 +7949,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 val (ok, out) = gitNow().stashApply(root)
                 val count = gitNow().stashEntries(root).size
                 val changed = gitNow().status(root).isNotEmpty()
+                // READ FROM THE INDEX, NOT FROM THE WORD: git's sentence is what the document shows, but whether a
+                // conflict exists is a fact about the tree, and `stash apply` that half-applied one leaves unmerged
+                // entries behind it. Classifying by the word means a reworded git says "refused" over a tree that needs
+                // resolving, and the user goes looking for a conflict they were told is not there.
                 val result = when {
                     ok -> "applied"
-                    out.contains("CONFLICT") -> "conflict"
+                    gitNow().hasConflicts(root) -> "conflict"
                     else -> "refused"
                 }
                 if (perfLog) android.util.Log.i("KeyPort", "git.stash-apply result=$result count=$count tree=${if (changed) "changed" else "unchanged"}")
@@ -8241,10 +8245,16 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 val inIndex = gitNow().indexText(root, rel) != null
                 val inHead = gitExec("git -C ${shq(root)} cat-file -e ${shq("HEAD:$rel")} 2>/dev/null; echo KPRC=$?").contains("KPRC=0")
                 val isNew = GitPatch.needsIntentAdd(inIndex, inHead)
+                // A FAILED INTENT-TO-ADD IS NOT "NO HUNK AT THIS LINE". `git add -N` is what gives a new file a diff at
+                // all; when it is refused, the hunk list comes back empty and the pane said the line had no unstaged
+                // hunk - a sentence about the user's line, over a command that never ran. Its refusal is kept and said
+                // instead, in git's own words.
+                var intentSaid: String? = null
                 fun withHunks(): Pair<List<GitHunk>, Boolean> {
                     val first = gitNow().unstagedHunks(root, rel)
                     if (first.isNotEmpty() || !isNew) return first to false
-                    runCatching { gitNow().addIntent(root, rel) }
+                    intentSaid = try { gitNow().addIntent(root, rel); null } catch (t: Throwable) { GitPanelError.sentence(t) }
+                    if (intentSaid != null) return emptyList<GitHunk>() to false
                     return gitNow().unstagedHunks(root, rel) to true
                 }
                 fun undoIntent(added: Boolean) { if (added) runCatching { gitNow().resetPath(root, rel) } }
@@ -8255,7 +8265,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     applyBlock = { line ->
                         val (hs, added) = withHunks()
                         val i = GitPatch.hunkIndexForNewLine(hs, line)
-                        if (i == null) { undoIntent(added); "no unstaged hunk at line $line" } else {
+                        if (i == null) { undoIntent(added); intentSaid ?: "no unstaged hunk at line $line" } else {
                             val r = try { gitNow().stageHunks(root, rel, setOf(i)) } catch (e: Throwable) { undoIntent(added); throw e }
                             // git refusing without throwing is still a failed press: the intent-to-add must not stay.
                             if (added && r.startsWith("no hunk")) undoIntent(added)
@@ -8267,7 +8277,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     discardBlock = { line ->
                         val (hs, added) = withHunks()
                         val i = GitPatch.hunkIndexForNewLine(hs, line)
-                        if (i == null) { undoIntent(added); "no unstaged hunk at line $line" } else {
+                        if (i == null) { undoIntent(added); intentSaid ?: "no unstaged hunk at line $line" } else {
                             val r = try { gitNow().discardHunks(root, rel, setOf(i)) } catch (e: Throwable) { undoIntent(added); throw e }
                             if (added && r.startsWith("no hunk")) undoIntent(added)
                             runOnUiThread { gitTick++ }

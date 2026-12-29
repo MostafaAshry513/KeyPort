@@ -73,4 +73,29 @@ class GitPanelErrorTest {
         val changes = r.status("/sdcard/proj")
         assertEquals(listOf("a.txt", "b.txt"), changes.map { it.path })
     }
+
+    /** A fake that answers per command, for the questions that are not one command. */
+    private fun answering(f: (String) -> String) = GitRemote { cmd -> f(cmd) }
+
+    /** A conflict is a fact about the index, so it is read there and not from git's word for it. */
+    @Test fun aConflictIsReadFromTheIndexNotFromTheWord() {
+        val unmerged = answering { cmd ->
+            if (cmd.contains("ls-files -u")) "100644 1111111111111111111111111111111111111111 1\ta.txt\nKPRC=0" else "KPRC=0"
+        }
+        assertTrue("unmerged entries are a conflict", unmerged.hasConflicts("/sdcard/proj"))
+
+        // The same failed apply over a clean index is a refusal, whatever git printed.
+        val clean = answering { cmd ->
+            if (cmd.contains("ls-files -u")) "KPRC=0" else "error: Your local changes would be overwritten\nKPRC=1"
+        }
+        assertEquals(false, clean.hasConflicts("/sdcard/proj"))
+        assertTrue("and the apply itself failed", !clean.stashApply("/sdcard/proj").first)
+    }
+
+    /** The control: a successful apply leaves no unmerged entries, and is reported as applied. */
+    @Test fun anApplyThatWorkedHasNoConflicts() {
+        val r = answering { cmd -> if (cmd.contains("ls-files -u")) "KPRC=0" else "On branch main\nKPRC=0" }
+        assertTrue(r.stashApply("/sdcard/proj").first)
+        assertEquals(false, r.hasConflicts("/sdcard/proj"))
+    }
 }
