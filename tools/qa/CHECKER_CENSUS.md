@@ -237,3 +237,30 @@ looked for a script's name in a workflow `run:` line and did not read a Python l
 census's own first sections are about, in the same direction: a reader that parses one form and reports the others as
 absent. The instance is `source_path`'s `$HERE`, `wf_lint`'s comment, and `gen_palette_reach`'s named arguments. A count
 of "runs nowhere" is only worth its reader, which is why both readers are named here and neither number is quoted alone.
+
+## Judged on a push: four groups, not three
+
+**"Runs only as `--self-test`" is two different defects, and most of the host-side list is not a wiring gap at all.** The
+distinction that decides where a checker's home is: does its bare run JUDGE THE TREE, or does it need an artifact only a run
+produces? Measured 2026-12-29 with `python3 tools/qa/wf_lint.py --unjudged` (48 checkers no push-triggered job judges, of
+223 in the population), and then by running each host-side one bare:
+
+- **Judges the tree bare, needs one entry.** `generator_selfread_check.py` was the first: it ran on every push as
+  `--self-test` and judged nothing, and its bare run answers the tree's question ("0 problem(s), 6 note(s)"). Wired, and
+  its baseline line deleted.
+- **Judges the tree bare and is RED today.** `env_reads_check.py` ("24 workflow(s) read, 4 defect(s)"), `palcmd_check.py`,
+  `read_swallow_check.py` ("69 new, 0 stale"), `prepush.py`. These are not wiring gaps: wiring them turns the push red on a
+  finding nobody has read, so the finding comes first and the entry follows it.
+- **Needs a device run's ledger, so its home is the job that writes one.** `allowance_check.py` (`--script`/`--results`),
+  `row_evidence_sweep.py` (`--results`/`--out`), `row_dup_check.py` (a `results.md`), `row_ids_check.py`, `row_gate.py`,
+  `control_assert.py`, `anr_keyline.py`, `anr_window.py`, `anr_stallwatch.py`, `anr_trace_read.py`, `aggregate_counts.py`,
+  `cold_start_split.py`, `gate_entry_block.py`, `evidence_token_check.py`, `mutation_provenance.py`, `patch_base_check.py`,
+  `run_commit.py`, `run_timings.py`, `unit_test_rule_leg.py`, `ledger_collect.py`, `ledger_from_artifacts.py`,
+  `ledger_heartbeat.py`, `hotenc_bytes.py`, `build_guard.py`, `frame_diff.py`, `layout_check.py`. Twenty-seven of the
+  thirty-six. Their reason is the device rows' reason with a different subject, and naming them "not push-judged" is the
+  honest answer rather than a backlog.
+- **Not a checker at all.** `lib_src_lines.py` is a library two checkers import; its bare run is its own self-test.
+
+**The rule that comes out of it: a checker whose subject is a run's artifact is judged by the job that writes the artifact.**
+A push has no ledger, no dump and no logcat, so "no push-triggered job judges it" says nothing about such a checker - and
+counting all 48 as one debt is how a third of them looked fixable where they are.
