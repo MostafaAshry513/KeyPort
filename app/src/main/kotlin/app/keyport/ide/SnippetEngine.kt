@@ -900,11 +900,53 @@ object Snippets {
      * SnippetEngineTest's no-pack set with a reason. Empty is the honest answer for a format whose structure is one
      * line - markdown, makefile, ignore - and a guessed pack is worse than an empty popup.
      */
+    /**
+     * THE FOUR CODE LANGUAGES THE SIX GRAMMARS BROUGHT IN, and every snippet is a construct whose words are already in
+     * that language's keyword table - nothing here invents syntax the table does not have. A C# file could be opened,
+     * coloured, commented, indented and completed and still had no way to type `class` and get a body: the popup offered
+     * keywords, which is a word, not a shape.
+     *
+     * A LITERAL DOLLAR GOES INSIDE A TAB STOP'S DEFAULT, the way the shell pack writes `$x`, because a bare `$` in the
+     * snippet text is the parser's own syntax. That is why PowerShell's variables read `${1:$item}`.
+     */
+    val csharp: List<Snippet> = listOf(
+        s("class", "class", "class \${1:Name}", "{", "    \${0::}", "}"),
+        s("iface", "interface", "interface \${1:Name}", "{", "    \${0::}", "}"),
+        s("ns", "namespace", "namespace \${1:Name}", "{", "    \${0::}", "}"),
+        s("prop", "property", "public \${1:string} \${2:Name} { get; set; }"),
+        s("foreach", "foreach", "foreach (var \${1:item} in \${2:items})", "{", "    \${0::}", "}")
+    )
+
+    val swift: List<Snippet> = listOf(
+        s("func", "function", "func \${1:name}(\${2}) -> \${3:Void} {", "    \${0::}", "}"),
+        s("struct", "struct", "struct \${1:Name} {", "    \${0::}", "}"),
+        s("protocol", "protocol", "protocol \${1:Name} {", "    \${0::}", "}"),
+        s("guard", "guard", "guard \${1:condition} else {", "    \${0::}", "}"),
+        s("enum", "enum", "enum \${1:Name} {", "    case \${2:value}", "}")
+    )
+
+    val dart: List<Snippet> = listOf(
+        s("class", "class", "class \${1:Name} {", "  \${0::}", "}"),
+        s("mixin", "mixin", "mixin \${1:Name} {", "  \${0::}", "}"),
+        s("import", "import", "import '\${1:package}';"),
+        s("for", "for loop", "for (var \${1:i} = 0; \${1:i} < \${2:n}; \${1:i}++) {", "  \${0::}", "}"),
+        s("switch", "switch", "switch (\${1:value}) {", "  case \${2:x}:", "    \${0::}", "}")
+    )
+
+    val powershell: List<Snippet> = listOf(
+        s("func", "function", "function \${1:Name} {", "    param(\${2})", "    \${0::}", "}"),
+        s("foreach", "foreach", "foreach (\${1:$item} in \${2:$collection}) {", "    \${0::}", "}"),
+        s("if", "if", "if (\${1:$condition}) {", "    \${0::}", "}"),
+        s("try", "try/catch", "try {", "    \${0::}", "} catch {", "    \${1:$_.Exception.Message}", "}"),
+        s("param", "param block", "param(", "    [\${1:string}]\${2:$Name}", ")")
+    )
+
     val all: Map<String, List<Snippet>> = mapOf(
         "python" to python, "kotlin" to kotlin, "javascript" to javascript, "shell" to shell,
         "sql" to sql, "go" to go, "rust" to rust, "java" to java, "c" to c, "dockerfile" to dockerfile,
         "yaml" to yaml, "toml" to toml, "json" to json, "ruby" to ruby, "lua" to lua,
         "groovy" to groovy, "php" to php, "html" to html, "css" to css, "xml" to xml,
+        "csharp" to csharp, "swift" to swift, "dart" to dart, "powershell" to powershell,
     )
 
     fun forLanguage(lang: String): List<Snippet> = all[canonicalLanguage(lang)] ?: emptyList()
