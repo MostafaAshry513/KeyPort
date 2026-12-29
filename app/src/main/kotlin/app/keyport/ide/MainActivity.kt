@@ -5875,6 +5875,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         remoteLspSay(key, "started", explicit)
         remoteLspFailedAt.remove(key)
         remoteLsp[key] = c
+        sweepRemoteLspClients()   // a move leaves the old root's client with no documents, and no close will ever ask
         c
     }
 
@@ -5912,6 +5913,22 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Thread {
             try { clientFor(doc, false)?.let { lspSync(it, lspUri(doc), text, lspLangId(doc)) } } catch (t: Throwable) { noteLspSyncFailure(wkey, t) } finally { lspWarmingRemote.remove(wkey) }
         }.start()
+    }
+
+    /**
+     * Stop every server client no open document belongs to.
+     *
+     * One sweep instead of a per-document memory of the key it used to have: the answer is derived from the tabs that are
+     * open now, so a move (which leaves a client on a root nobody names any more) is covered by the same code as a close.
+     * The map is small - one client per language per project root - so this is a handful of comparisons.
+     */
+    private fun sweepRemoteLspClients() {
+        val live = docs.mapNotNull { d -> RemoteLangs.forScope(d.scope)?.let { l -> remoteRoots.keyFor(l.id, d.remote) } }.toSet()
+        val stopped = synchronized(remoteStartLock) {
+            val dead = LspSweep.dead(remoteLsp.keys.toList(), live)
+            dead.mapNotNull { k -> remoteLsp.remove(k) }
+        }
+        for (c in stopped) runCatching { c.stop() }
     }
 
     private fun lspClose(doc: Doc) {
