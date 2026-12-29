@@ -37,7 +37,13 @@ object ScopedWords {
      * [line] and [col] are the editor's: zero-based line, and col in UTF-16 units, which is what the caret reports.
      */
     fun inScope(text: String, line: Int, col: Int, scope: String?): List<String> {
-        if (scope != null && scope in BRACE) return dedupe(blockWords(text, line, col) + topLevelWords(text))
+        // THE BRACE WALK COUNTS CHARACTERS, SO IT COUNTS A BRACE IN A STRING OR A COMMENT UNLESS THEY ARE MASKED.
+        // Measured on a Java class with `"{"` in a string: inside the next method the list fell from 14 words to 2,
+        // losing the caret's own local. BraceMask blanks them without moving a single offset.
+        if (scope != null && scope in BRACE) {
+            val masked = BraceMask.mask(text)
+            return dedupe(blockWords(masked, line, col) + topLevelWords(masked))
+        }
         if (scope == "source.shell") return dedupe(shellWords(text, line))
         if (scope == "source.lua") return dedupe(luaWords(text, line))
         if (scope == "source.yaml") return dedupe(yamlLevelWords(text, line))

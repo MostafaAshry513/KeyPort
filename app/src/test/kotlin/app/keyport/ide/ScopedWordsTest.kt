@@ -182,4 +182,36 @@ class ScopedWordsTest {
         assertEquals("the rule must never drop a key at or above the caret", emptyList<String>(),
             everyKeyAtOrAbove.filter { it !in atIndent4 })
     }
+
+    /**
+     * A BRACE INSIDE A STRING OR A COMMENT IS NOT A BLOCK.
+     *
+     * The brace walk counts characters, and a Java file with `"{"` in a string literal or `// }` in a comment has
+     * braces that are not blocks. Measured on this fixture before masking: inside `one()` the other method's local
+     * `beta` was offered, and inside `two()` the list fell from 14 words to 2 - losing `beta` AND the class field. Both
+     * directions at once, and the missing-words one is the dangerous one.
+     */
+    @Test fun aBraceInsideAStringOrCommentIsNotABlock() {
+        val java = listOf(
+            "class A {",                 // 0
+            "    int field;",            // 1
+            "    void one() {",          // 2
+            "        String s = \"{\";",  // 3
+            "        int alpha = 0;",    // 4
+            "    }",                     // 5
+            "    void two() {",          // 6
+            "        // a comment with }", // 7
+            "        int beta = 1;",     // 8
+            "    }",                     // 9
+            "}",                         // 10
+        ).joinToString("\n")
+        val inOne = ScopedWords.inScope(java, 4, 8, "source.java")
+        assertTrue("its own local", "alpha" in inOne)
+        assertTrue("and the class field", "field" in inOne)
+        assertFalse("the other method's local must not leak through the string's brace", "beta" in inOne)
+        val inTwo = ScopedWords.inScope(java, 8, 8, "source.java")
+        assertTrue("its own local survives the comment's brace", "beta" in inTwo)
+        assertTrue("and the class field", "field" in inTwo)
+        assertFalse("the other method's local", "alpha" in inTwo)
+    }
 }
