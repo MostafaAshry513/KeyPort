@@ -272,21 +272,21 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | BIG-SCROLL | bigfile_rows.sh | 833 | asserting | - | - | R01a |
 | BOOT | r12_rows.sh | 114 | asserting | - | - | - |
 | BOOT | r12_rows.sh | 152 | asserting | - | - | - |
-| BRACKET-AUTOCLOSE | bracket_rows.sh | 357 | asserting | - | - | - |
-| BRACKET-ENCLOSE | bracket_rows.sh | 390 | asserting | - | - | - |
-| BRACKET-ENTER | bracket_rows.sh | 371 | asserting | - | - | - |
-| BRACKET-FIXTURE | bracket_rows.sh | 247 | asserting | - | PRE | - |
-| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 325 | manual | - | CH (proximity) | F18 |
-| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 327 | asserting | - | CH | F18 |
-| BRACKET-JUMP-COMMENT | bracket_rows.sh | 344 | asserting | - | - | F18 |
-| BRACKET-JUMP-NONE | bracket_rows.sh | 348 | asserting | - | - | F18 |
-| BRACKET-JUMP-SAME | bracket_rows.sh | 336 | asserting | - | CH (proximity) | F18 |
-| BRACKET-JUMP-STRING | bracket_rows.sh | 340 | asserting | - | CH (proximity) | F18 |
-| BRACKET-NOSTRING | bracket_rows.sh | 399 | asserting | - | - | - |
-| BRACKET-ONECHAR | bracket_rows.sh | 406 | asserting | - | - | - |
-| BRACKET-PLAINCLOSE | bracket_rows.sh | 412 | asserting | - | - | - |
-| BRACKET-SOFTKEY-HAND | bracket_rows.sh | 414 | manual | - | - | - |
-| BRACKET-SURROUND | bracket_rows.sh | 379 | asserting | - | - | - |
+| BRACKET-AUTOCLOSE | bracket_rows.sh | 369 | asserting | - | - | - |
+| BRACKET-ENCLOSE | bracket_rows.sh | 402 | asserting | - | - | - |
+| BRACKET-ENTER | bracket_rows.sh | 383 | asserting | - | - | - |
+| BRACKET-FIXTURE | bracket_rows.sh | 259 | asserting | - | PRE | - |
+| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 337 | manual | - | CH (proximity) | F18 |
+| BRACKET-JUMP-CHANNEL | bracket_rows.sh | 339 | asserting | - | CH | F18 |
+| BRACKET-JUMP-COMMENT | bracket_rows.sh | 356 | asserting | - | - | F18 |
+| BRACKET-JUMP-NONE | bracket_rows.sh | 360 | asserting | - | - | F18 |
+| BRACKET-JUMP-SAME | bracket_rows.sh | 348 | asserting | - | CH (proximity) | F18 |
+| BRACKET-JUMP-STRING | bracket_rows.sh | 352 | asserting | - | CH (proximity) | F18 |
+| BRACKET-NOSTRING | bracket_rows.sh | 411 | asserting | - | - | - |
+| BRACKET-ONECHAR | bracket_rows.sh | 418 | asserting | - | - | - |
+| BRACKET-PLAINCLOSE | bracket_rows.sh | 424 | asserting | - | - | - |
+| BRACKET-SOFTKEY-HAND | bracket_rows.sh | 426 | manual | - | - | - |
+| BRACKET-SURROUND | bracket_rows.sh | 391 | asserting | - | - | - |
 | CARET-READY | caret_rows.sh | 507 | asserting | - | ED00 (proximity; the row reads ANRROW) | F08 |
 | CLOBBER-CTRL | clobber_rows.sh | 115 | control | - | - | F19 |
 | CLOBBER-CTRL | clobber_rows.sh | 126 | control | - | - | F19 |
@@ -826,8 +826,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F17-WRAP-ZOOM | run_f01_f22.sh | 1030 | asserting | - | - | F10 |
 | F17-WRAP-ZOOM | run_f01_f22.sh | 1032 | asserting | - | - | F10 |
 | F17-WRAP-ZOOM | run_f01_f22.sh | 1034 | asserting | - | - | F10 |
-| F18-BRACKET | bracket_rows.sh | 273 | manual | - | BJ | F18 |
-| F18-BRACKET | bracket_rows.sh | 275 | asserting | - | BJ (proximity) | F18 |
+| F18-BRACKET | bracket_rows.sh | 285 | manual | - | BJ | F18 |
+| F18-BRACKET | bracket_rows.sh | 287 | asserting | - | BJ (proximity) | F18 |
 | F18-OUTLINE | run_f01_f22.sh | 1990 | manual | - | - | F18 |
 | F18-OUTLINE | run_f01_f22.sh | 1992 | manual | - | OFP | F18 |
 | F18-OUTLINE | run_f01_f22.sh | 1996 | asserting | - | OFP | F18 |
