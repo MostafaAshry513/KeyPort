@@ -41,7 +41,12 @@ object MdExportImages {
             get() = buildList {
                 if (embedded > 0) {
                     val what = if (embedded == 1) "1 image" else "$embedded images"
-                    add("embedded $what, the file is now " + humanSize(html.toByteArray(Charsets.UTF_8).size))
+                    val size = html.toByteArray(Charsets.UTF_8).size
+                    add("embedded $what, the file is now " + humanSize(size))
+                    if (size >= BIG_FILE) {
+                        add("a file this size may be refused as a mail attachment; the images can be left as paths instead by " +
+                            "exporting without embedding")
+                    }
                 }
                 if (missing.size == 1) {
                     add("1 image could not be read and is marked as missing in the file: ${missing[0]}")
@@ -50,6 +55,13 @@ object MdExportImages {
                 }
             }
     }
+
+    /**
+     * WHEN THE SIZE ITSELF IS THE PROBLEM. Measured, not guessed: twenty images at 250 KB each produce a 6.5 MB file, and
+     * twenty at 2 MB each produce 52 MB - the first is past what several mail clients accept, the second is past every
+     * one of them. Below this a note would be noise: twenty 50 KB screenshots come to 1.3 MB, which no client refuses.
+     */
+    internal const val BIG_FILE = 5 * 1024 * 1024
 
     /** Image types a browser will draw from a data: URI. An extension outside this list is not embedded, it is reported. */
     private val MIME = mapOf(

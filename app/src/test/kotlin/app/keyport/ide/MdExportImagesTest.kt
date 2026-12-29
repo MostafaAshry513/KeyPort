@@ -111,4 +111,23 @@ class MdExportImagesTest {
         assertFalse(r.html.contains("src=\"a.png\""))
         assertFalse(r.html.contains("src=\"b.jpg\""))
     }
+    @Test fun aFileTooBigToSendSaysSo() {
+        // Measured shape: twenty images at 250 KB each come to 6.5 MB, which several mail clients refuse.
+        val src = buildString { for (i in 1..20) append("![p" + i + "](img/p" + i + ".jpg)\n\n") }
+        val html = MdHtml.document(src).html
+        val r = MdExportImages.embed(html) { ByteArray(250 * 1024) }
+        assertEquals(20, r.embedded)
+        assertEquals(2, r.notes.size)
+        assertTrue(r.notes[1].contains("may be refused as a mail attachment"))
+    }
+
+    @Test fun aFileSmallEnoughToSendDoesNotNag() {
+        // Twenty 50 KB screenshots are 1.3 MB, which no client refuses: a warning there would be noise.
+        val src = buildString { for (i in 1..20) append("![p" + i + "](img/p" + i + ".png)\n\n") }
+        val html = MdHtml.document(src).html
+        val r = MdExportImages.embed(html) { ByteArray(50 * 1024) }
+        assertEquals(1, r.notes.size)
+        assertFalse(r.notes[0].contains("may be refused"))
+    }
+
 }
