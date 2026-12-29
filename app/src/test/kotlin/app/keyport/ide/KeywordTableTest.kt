@@ -16,7 +16,7 @@ class KeywordTableTest {
 
     private val scopesWithATable = listOf(
         "source.java", "source.kotlin", "source.js", "source.js.jsx", "source.ts", "source.tsx", "source.shell",
-        "source.go", "source.rust", "source.c", "source.cpp",
+        "source.go", "source.rust", "source.c", "source.cpp", "source.php", "source.groovy",
     )
 
     private val scopesWithoutATable = listOf(
@@ -151,5 +151,43 @@ class KeywordTableTest {
         val empty = "function f()\nend"
         assertTrue("repeat is not in this file, so only the table can supply it",
             ScopedWords.candidates(empty, 0, 0, "source.lua", "rep").any { it.word == "repeat" })
+    }
+
+    @Test fun phpHasItsReservedWords() {
+        val php = KeywordTable.keywordsFor("source.php")
+        for (w in listOf("foreach", "function", "namespace", "require", "isset", "readonly", "fn", "trait", "match")) {
+            assertTrue("$w must be offered in a .php file", w in php)
+        }
+        // The manual's second list: the type names, which is where a signature is written and where the popup is read.
+        for (w in listOf("string", "int", "bool", "never", "mixed", "void")) assertTrue("$w is a reserved type name", w in php)
+        // The grammar highlights the legacy aliases and the docblock pseudo-types in the same alternation. Offering
+        // `integer` beside `int` teaches the spelling PHP does not accept.
+        for (w in listOf("integer", "boolean", "double", "callback", "exception")) {
+            assertFalse("$w is not the spelling PHP accepts", w in php)
+        }
+        for (w in listOf("fun", "val", "let", "mut", "pub", "impl", "def")) assertFalse("$w is not a PHP word", w in php)
+    }
+
+    @Test fun aPhpFileGetsItsKeywordsAtThePopup() {
+        val php = "<?php\nfunction f() {\n    int\n}"
+        assertTrue("foreach is not in this file, so only the table can supply it",
+            ScopedWords.candidates(php, 2, 7, "source.php", "forea").any { it.word == "foreach" })
+        assertTrue("and a type name a signature needs",
+            ScopedWords.candidates(php, 2, 7, "source.php", "str").any { it.word == "string" })
+        assertTrue("the file's own words are still there", ScopedWords.candidates(php, 2, 7, "source.php", "fun").any { it.word == "function" })
+    }
+
+    @Test fun groovyHasItsReservedWords() {
+        val groovy = KeywordTable.keywordsFor("source.groovy")
+        for (w in listOf("def", "assert", "synchronized", "instanceof", "threadsafe", "strictfp", "true", "false")) {
+            assertTrue("$w must be offered in a .groovy file", w in groovy)
+        }
+        for (w in listOf("fun", "val", "let", "mut", "pub", "impl", "fn", "func")) assertFalse("$w is not a Groovy word", w in groovy)
+    }
+
+    @Test fun aGroovyFileGetsItsKeywordsAtThePopup() {
+        val groovy = "task build {\n    doLast {\n    }\n}"
+        assertTrue("synchronized is not in this file, so only the table can supply it",
+            ScopedWords.candidates(groovy, 1, 4, "source.groovy", "synch").any { it.word == "synchronized" })
     }
 }

@@ -100,6 +100,52 @@ object KeywordTable {
         "while", "yield",
     )
 
+    /**
+     * PHP's keywords, from the manual's own list of keywords (php.net/manual/en/reserved.keywords.php, fetched
+     * 2026-12-29). PHP keywords are case-insensitive and the popup's match is too, so the table is lowercase.
+     *
+     * `yield from` is a phrase rather than a word, so only `yield` is here. The compile-time constants at the end are
+     * not keywords in the manual's table - they are magic constants - but they cannot be redeclared and a person typing
+     * `__CL` wants `__CLASS__`, which is the same argument the language's own reserved words are here on.
+     */
+    private val PHP = listOf(
+        "__halt_compiler", "abstract", "and", "array", "as", "break", "callable", "case", "catch", "class", "clone",
+        "const", "continue", "declare", "default", "die", "do", "echo", "else", "elseif", "empty", "enddeclare",
+        "endfor", "endforeach", "endif", "endswitch", "endwhile", "eval", "exit", "extends", "final", "finally", "fn",
+        "for", "foreach", "function", "global", "goto", "if", "implements", "include", "include_once", "instanceof",
+        "insteadof", "interface", "isset", "list", "match", "namespace", "new", "or", "print", "private", "protected",
+        "public", "readonly", "require", "require_once", "return", "static", "switch", "throw", "trait", "try",
+        "unset", "use", "var", "while", "xor", "yield",
+        // The manual's second list, the other reserved words (reserved.other-reserved-words.php, fetched 2026-12-29):
+        // words that cannot name a class, interface, trait or enum. They are the type names a person writes in a
+        // signature, which is where the popup is read, so they belong here beside the keywords. `array` and `callable`
+        // are on both of the manual's lists and appear once, above.
+        "bool", "false", "float", "int", "iterable", "mixed", "never", "null", "object", "parent",
+        "self", "string", "true", "void",
+        // the magic constants, which are the language's own names rather than a library's
+        "__CLASS__", "__DIR__", "__FILE__", "__FUNCTION__", "__LINE__", "__METHOD__", "__NAMESPACE__", "__PROPERTY__",
+        "__TRAIT__",
+    )
+
+    /**
+     * Groovy's reserved keywords, from the language documentation's own table (groovy-lang.org/syntax.html, "2.
+     * Keywords", fetched 2026-12-29).
+     *
+     * `const`, `goto`, `strictfp` and `threadsafe` are reserved but unused, and the documentation says so; they are kept
+     * because Groovy rejects them as names, which is exactly what "reserved" means for a popup that offers identifiers.
+     */
+    private val GROOVY = listOf(
+        "abstract", "assert", "break", "case", "catch", "class", "const", "continue", "def", "default", "do", "else",
+        "enum", "extends", "final", "finally", "for", "goto", "if", "implements", "import", "instanceof", "interface",
+        "native", "new", "null", "package", "private", "protected", "public", "return", "static",
+        "strictfp", "super", "switch", "synchronized", "this", "threadsafe", "throw", "throws", "transient", "try",
+        "while",
+        // The keyword table above is the documentation's, and the documentation lists literals separately. `true` and
+        // `false` are still words Groovy will not let you use as a name, and the java and lua tables carry theirs, so
+        // leaving them out here would make Groovy the one language whose popup does not finish `tru`.
+        "false", "true",
+    )
+
     /** C11 keywords, the sizeof operator and the three constants the grammar highlights. */
     private val C = listOf(
         "auto", "break", "case", "char", "const", "continue", "default", "do", "double", "else", "enum", "extern",
@@ -140,6 +186,8 @@ object KeywordTable {
         "source.rust" -> RUST
         "source.c" -> C
         "source.cpp" -> CPP
+        "source.php" -> PHP
+        "source.groovy" -> GROOVY
         else -> emptyList()
     }
 }
