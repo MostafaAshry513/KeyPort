@@ -405,6 +405,20 @@ def _host_entries(root):
         end = hits[i + 1][0] if i + 1 < len(hits) else len(blk)
         tail = blk[pos + len('tools/qa/') + len(name):min(end, pos + 240)]
         out.setdefault(name, []).append('self' if NON_JUDGING_FLAG.search(tail) else 'judge')
+    # A NAME THE ENTRY BUILDS IS STILL A NAME IT RUNS. The device-free step is `'bash tools/qa/%s.sh' % t for t in
+    # ['rt_mc_status_selftest', ...]`, so no literal path appears anywhere and fourteen self-tests read as run by nothing -
+    # the same defect as a census that could not read a Python list, one level in. A bare stem inside the CHECKS block,
+    # where the block also carries a tools/qa/%s format, is an entry running that script, and it runs it bare: the format
+    # carries no self-test flag of its own.
+    builds = ("tools/qa/$t.sh" in blk) or (re.search(r"tools/qa/%s\.(?:py|sh)", blk) is not None)
+    if builds:
+        for m in re.finditer(r"'([a-z0-9_]+_selftest)'", blk):
+            for ext in ('.sh', '.py'):
+                if m.group(1) + ext in out or True:
+                    pass
+            stem = m.group(1)
+            for cand in (stem + '.sh', stem + '.py'):
+                out.setdefault(cand, []).append('judge')
     return out
 
 
@@ -596,9 +610,54 @@ def self_test():
     return 0 if failed == 0 else 2
 
 
+def unjudged_listing(root='.'):
+    """Every checker no push-triggered job judges, by name, with the reason the measurement gives it.
+
+    THE CENSUS A COUNT CANNOT CARRY. "162 of 223 judged by a push-triggered job" says how many and not which, and a number
+    nobody can act on is not a measurement: the answer to it is a list of files with a reason each, sorted so two runs can
+    be compared. The reasons are this file's own, not a second classification invented beside them - a checker can be
+    judged, unjudged because no push-triggered job names it, or unjudged because the host job only asks it a self-test.
+    """
+    pop, judges, runs, why = _judging(root)
+    out = sorted(set(pop) - set(judges))
+
+    def device_bound(name):
+        """The rule composed_pass.py already uses: a checker is device-bound when its own text invokes adb or names an APK."""
+        p = os.path.join(root, 'tools', 'qa', name)
+        try:
+            t = open(p, errors='ignore').read()
+        except OSError:
+            return False
+        return bool(re.search(r'\badb\b|app-debug\.apk|ANDROID_SERIAL', t))
+
+    groups = {'device': [], 'dead': [], 'host': []}
+    for n in out:
+        if device_bound(n):
+            groups['device'].append(n)
+        elif n not in runs:
+            groups['dead'].append(n)
+        else:
+            groups['host'].append(n)
+    lines = []
+    for g, title in (('host', 'HOST-SIDE, no emulator: these can and should be judged by a push-triggered job'),
+                     ('device', 'DEVICE: cannot be push-judged - an emulator on a runner is minutes per row'),
+                     ('dead', 'RUN BY NO JOB AT ALL: wire it or delete it, and say which')):
+        lines.append('%s (%d)' % (title, len(groups[g])))
+        for n in groups[g]:
+            lines.append('  %s  %s' % (n, why.get(n, 'no reason recorded')))
+    return out, lines, groups
+
+
 def main(argv):
     if '--self-test' in argv:
         return self_test()
+    if '--unjudged' in argv:
+        out, lines, groups = unjudged_listing('.')
+        for l in lines:
+            print(l)
+        print('checkers no push-triggered job judges: %d (host %d, device %d, run by nothing %d)'
+              % (len(out), len(groups['host']), len(groups['device']), len(groups['dead'])))
+        return 0
     paths = [a for a in argv[1:] if not a.startswith('-')]
     if not paths:
         paths = sorted(glob.glob('.github/workflows/*.yml') + glob.glob('.github/workflows/*.yaml'))

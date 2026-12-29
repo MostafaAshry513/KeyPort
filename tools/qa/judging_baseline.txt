@@ -17,15 +17,11 @@ cold_start_split.py              the host job runs it only as --self-test or --l
 control_assert.py                no push-triggered job names it
 env_reads_check.py               no push-triggered job names it
 evidence_token_check.py          the host job runs it only as --self-test or --list
-f13_grammar_selftest.sh          no push-triggered job names it
 files_tree_arrives_rows.sh       the only job that runs it is the emulator leg added to qa-rows.yml, and no push triggers that workflow
 frame_diff.py                    its judging mode (--judge caret-bar / repaint-text) runs on device frames inside arabic_ime_rows.sh, where its exit status is part of AR-CARET-LAND's and AR-BACKSPACE-LAND's verdict; no host job has a frame to run it on, so the host job can only run --self-test
-fresh_certified_selftest.sh      no push-triggered job names it
 gate_entry_block.py              no push-triggered job names it
-gate_walk_selftest.sh            no push-triggered job names it
 generator_selfread_check.py      the host job runs it only as --self-test or --list
 gitcmd_selftest.sh               no push-triggered job names it
-gitwrap_perf_selftest.sh         no push-triggered job names it
 helper_targets.py                no push-triggered job names it
 hotenc_bytes.py                  no push-triggered job names it
 layout_check.py                  no push-triggered job names it
@@ -41,22 +37,15 @@ palcmd_check.py                  no push-triggered job names it
 patch_base_check.py             the host job runs it only as --self-test or --list
 patch_discrimination.sh          a developer tool: it takes --patch N against a branch holding a patch series, which no push has
 prepush.py                       the host job runs it only as --self-test or --list
-pty_texts_selftest.sh            no push-triggered job names it
 pty_vline_selftest.sh            no push-triggered job names it
-python_lsp_selftest.sh           no push-triggered job names it
 python_tools_rows.sh             the only job that runs it is the emulator leg added to qa-rows.yml, and no push triggers that workflow
-qatouch_nocontrol_selftest.sh    no push-triggered job names it
-r12_hover_selftest.sh            no push-triggered job names it
 release.sh                       the host job runs it only as --self-test or --list: it reads the runs on a sha, and the runs do not exist before the push
 release_gate.sh                  the host job runs it only as --self-test or --list: it reads the runs on a sha, and the runs do not exist before the push
 row_dup_check.py                   its rule needs one run's ledger, which a push does not produce; and its static form - one id declared twice - cannot be told from a legitimate if/else pair without an arm map: 33 sites share an id and an evidence string today and the three opened are all branch pairs, so the static rule reds on correct code until the tree can read arms
 row_evidence_sweep.py            its judgement mode is run-scoped (needs --results and --out); the self-test judges the tree and host_all.CHECKS runs it
 row_gate.py                        its subject is one run's ledger and a push writes none; it judges in qa-rows.yml, where the job fails on it. The half a push can see is row_gate_wiring_check.py, which reds a job that stops calling it
 row_population_check.py            its rule compares a script's declarations with ONE RUN's rows, and a push produces no run; it judges in qa-multi and qa-full-gate, where the job fails on it. A static form would need the arm structure of a row script, which this tree does not read
-rt_mc_status_selftest.sh         no push-triggered job names it
 run_commit.py                    no push-triggered job names it
 run_f01_f22.sh                   no push-triggered job names it
 snippet_gate_check.py           waits on SnippetGate.wanted, which the python completion series lands
 unit_test_rule_leg.py             it runs a JVM test class and needs gradle and the Android SDK, so it cannot run in a push job; unit-leg in qa-control-builds runs it on dispatch, and an abstention there is exit 3, never a green
-ux2_exits_selftest.sh            no push-triggered job names it
-ux2_menuscroll_selftest.sh       no push-triggered job names it
