@@ -19,19 +19,17 @@
 #   ADMITTED today (1): kill_restore_selftest.sh - a NEW subject, added by the same batch, whose subject is the harness's
 #     own Python restore trap and therefore cannot be flipped by the shell operator here. See kind C below.
 #
-# THE 15 LINES BELOW ARE THREE KINDS, counted separately so the next reader can see which kind grew:
+# THE 11 LINES BELOW ARE THREE KINDS, counted separately so the next reader can see which kind grew:
 #
 #   MEASURED 2026-12-29, full helper walk, four shards, 189 of 189 subjects, on 38377be8. The counts this header carried
 #   before were 22 undeclared and 12 declared-but-still-green; the walk says 29 and 2. Six of the 29 were declared and
-#   proved to flip the same night and left with the patch that declared them, so 15 lines remain here. The three lines
+#   proved to flip the same night and left with the patch that declared them, so 11 lines remain here. The three lines
 #   that flip and should not be here at all - matrix_counts.py, hotenc_bytes.py, palcmd_check.py - are removed in a
 #   separate patch, so the walk on this tree still prints them as stale.
 #
-#   A. UNDECLARED (9) - no target declared yet. The debt this file exists for, and the list that shrinks.
+#   A. UNDECLARED (5) - no target declared yet. The debt this file exists for, and the list that shrinks.
 #      This list is kept in step by hand, so a batch that deletes an entry deletes it here too - prose that disagrees
-#      with the entries is the same defect as a count its own walk contradicts:
-#      kill_restore_selftest.sh, sel_band_selftest.sh, term_text_selftest.sh, ux2_exits_selftest.sh,
-#      ux2_menuscroll_selftest.sh, replace_bytes_selftest.sh, throttle_burst_line_selftest.sh,
+#      kill_restore_selftest.sh, replace_bytes_selftest.sh, throttle_burst_line_selftest.sh,
 #      landscape_tabstrip_selftest.sh, row_sweep_selftest.sh
 #   B. DECLARED, TARGET ON THE TREE, STILL GREEN WHEN BROKEN (2: host_gate_selftest.sh on qa-host.yml,
 #      row_window_selftest.sh on lib/anr.inc.sh) - the fixture claims to read the helper and does not
@@ -55,10 +53,6 @@ kill_restore_selftest.sh
 matrix_counts.py
 palcmd_check.py
 row_window_selftest.sh
-sel_band_selftest.sh
-term_text_selftest.sh
-ux2_exits_selftest.sh
-ux2_menuscroll_selftest.sh
 #
 # ADMITTED 2026-12-20, the first time this leg ran on a tree that could reach it. The gate had never got past its
 # entry step, so these were unbroken and unnamed rather than excused. Each is a declaration someone can still

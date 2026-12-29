@@ -58,6 +58,11 @@ USAGE  read by mutation_harness.py --helper
 # one level up.
 
 TARGETS = {
+    # BATCH 4, 2026-12-29. Four more the walk could only call undeclared, each named by the line that reaches the file.
+    'sel_band_selftest.sh':         ('rt_mc_decide.sh', 'rt_mc_decide: the band decision and the colour it returns'),                 # line 70: cp "$HERE/rt_mc_decide.sh" "$OUT/stub/rt_mc_decide.sh"
+    'term_text_selftest.sh':        ('term_text_rows.sh', 'term_text: the predicates that decide how terminal text is shown'),        # line 21: ADB=false TT_PREDICATES_ONLY=1 . "$HERE/term_text_rows.sh"
+    'ux2_exits_selftest.sh':        ('ux2_exits_pred.sh', 'the exits predicate: whether a run reached its exit and what it left'),     # line 9: else . "$HERE/ux2_exits_pred.sh"; fi
+    'ux2_menuscroll_selftest.sh':   ('ux2_menuscroll_pred.sh', 'the menuscroll predicate: whether the menu scrolled as asked'),        # line 9: else . "$HERE/ux2_menuscroll_pred.sh"; fi
     # BATCH 3, 2026-12-29. The python-target family. Two shapes, both already supported and neither declared: a python
     # fixture names a function in its own module plus the number of invertible comparisons there, and the harness runs the
     # fixture against a copy with one comparison inverted; a shell fixture names the .py file it drives, and the shell
