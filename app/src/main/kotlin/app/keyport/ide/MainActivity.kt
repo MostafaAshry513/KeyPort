@@ -8837,6 +8837,26 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             editor?.tag = null
             return
         }
+        // A URL PASTED OVER SELECTED WORDS BECOMES A LINK, in a markdown document only - see [MdPasteLink] for the
+        // refusals and for why a Python file keeps its bare URL. Nothing new to learn and no chord to find: this
+        // changes what a paste does when there is a selection to do it to.
+        val ed = editor
+        val doc = docs.getOrNull(active)
+        if (ed != null && doc != null) {
+            val r = ed.cursor
+            val selected = if (r.isSelected) {
+                val all = ed.text.toString()
+                all.substring(r.left.coerceIn(0, all.length), r.right.coerceIn(0, all.length))
+            } else ""
+            val plan = MdPasteLink.plan(doc.scope.orEmpty(), selected, text)
+            if (plan is MdPasteLink.Plan.Linked) {
+                val line = r.leftLine
+                val col = r.leftColumn
+                ed.text.replace(r.leftLine, r.leftColumn, r.rightLine, r.rightColumn, plan.text)
+                runCatching { ed.setSelection(line, col + plan.caretAfter) }
+                return
+            }
+        }
         editor?.pasteText(text)
     }
 
