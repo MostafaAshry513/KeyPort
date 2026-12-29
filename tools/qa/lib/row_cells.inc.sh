@@ -72,6 +72,14 @@ ROW_GUARD_WHY=${ROW_GUARD_WHY:-}
 # the HELPER, so a reader opens the right file, and res/resm write NO-SIGNAL for it instead of FAIL.
 row_guard_fail() {
   local rc=0
+  # A ROW WITH NO APP UNDER TEST IS A THIRD STATE, NOT A DEAD APP. release_rows.sh reads the release pipeline and never
+  # starts KeyPort; its alive() answered "not running", which is true and useless - a reader sees "app not running" in a
+  # cell and has to know the row has no device to read it correctly. A driver declares ROW_NO_DEVICE=1 and the sentence
+  # says which fact it is, so the same emitter cannot answer two questions with one phrase.
+  if [ "${ROW_NO_DEVICE:-0}" = 1 ]; then
+    ROW_GUARD_WHY="no device: this row does not run the app, so the app's state is not part of its evidence"
+    return 0
+  fi
   alive || rc=$?
   if [ "$rc" = 127 ]; then
     ROW_GUARD_WHY="harness: $(basename "$0") does not define alive(), so the guard cannot tell a dead app from a missing helper"
@@ -88,6 +96,10 @@ row_guard_fail() {
 # Same protocol, same place: 127 is the harness, every other status is an answer.
 row_crash_fail() { # 0 when the crash check could not be trusted, 1 when it answered
   local rc=0
+  if [ "${ROW_NO_DEVICE:-0}" = 1 ]; then
+    ROW_CRASH_WHY="no device: this row does not run the app, so there is no window to read for a crash"
+    return 0
+  fi
   crashed "${ROWLOG:-}" || rc=$?
   if [ "$rc" = 127 ]; then
     ROW_CRASH_WHY="harness: $(basename "$0") does not define crashed(), so this row's crash check could not run"
