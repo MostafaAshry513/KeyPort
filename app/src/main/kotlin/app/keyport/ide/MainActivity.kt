@@ -1002,7 +1002,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Terminal: Go to Error Location in Output", id = "terminal.errors", "F8") { showTerminalErrors() },
         Cmd("Search: Replace in Files (folder)", id = "search.replaceInFiles", "Ctrl+Shift+H") { startReplace(false) },
         Cmd("Search: Replace in Files Again (last find/replace)", "") { repeatReplace() },
-        Cmd("Remote: Replace in Files (server folder)", id = "remote.replaceInFiles", "") { startReplace(true) },
+        // THE ROW CLEARS THE SCOPE TOO, because the command id does: a "find in this folder" scope left set would otherwise be
+        // carried into a server-folder replace run from the palette, and the two routes to this command would mean different
+        // things. The gate reader matches a palette row to its command by the lambda body exactly, which is how the difference
+        // was found; the answer is to make the behaviour agree, not to loosen the match.
+        Cmd("Remote: Replace in Files (server folder)", id = "remote.replaceInFiles", "") { searchScope = null; startReplace(true) },
         Cmd("Search: Undo Last Replace in Files", id = "search.undoReplace", "") { undoReplace() },
         Cmd("Edit: Toggle Line Comment", id = "edit.toggleComment", "Ctrl+/") { toggleCommentHere() },
         Cmd("Edit: Toggle Block Comment", id = "edit.toggleBlockComment", "Shift+Alt+A") { toggleBlockCommentHere() },
