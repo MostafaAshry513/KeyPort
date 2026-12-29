@@ -226,6 +226,18 @@ ck "a prose acronym is not a doc id: doc direction" 0 "$(run "$d" doc)"
 ck "a prose acronym is not a doc id: rows direction" 0 "$(run "$d" rows)"
 ck "the acronym is named as an orphan if it is read as one" 1 "$(named 'URI ')"
 
+# A DOTTED TOKEN IS ID-SHAPED AND REFUSED, AND THE READER SAYS SO. Zero of QA_MATRIX's 778 ids carry a dot (measured
+# 2026-12-29), so widening the pattern would buy nothing and would re-open a shape the tree has stopped using - the first
+# prose "1.0" after a capitalised word would become a claimed id with no row. The blind spot stays; it just names itself
+# now, with the file and line, and points at the declaration that DOES work for a family built at run time.
+d=$OUT/dotted; mkdir -p "$d"
+printf '| Feature | x | kbd | touch | sh | Checks |\n| --- | --- | --- | --- | --- | --- |\n| thing | a | y | - | - | the viewer fits at DOT1.0 and DOT1.3, read by viewer_fit.py |\n' > "$d/doc.md"
+printf '%s\n' 'res DOT1 "d" 1 "e"' > "$d/rows.sh"
+ck "a dotted token is not read as an id" 0 "$(run "$d" doc)"
+ck "the blind spot names itself" 0 "$(named 'DOTTED-NOT-ID DOT1.0')"
+ck "and says where it looked" 0 "$(named 'doc.md:3')"
+ck "and points at the declaration that works" 0 "$(named 'ROW-FAMILY')"
+
 echo
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ] || exit 1

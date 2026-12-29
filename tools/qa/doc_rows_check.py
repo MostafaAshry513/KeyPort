@@ -27,6 +27,13 @@ import argparse, json, os, re, sys
 import time as _time
 
 ID = re.compile(r'^[A-Z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+)*$')
+# A DOT IS NOT PART OF AN ID IN THIS TREE, AND THE BLIND SPOT NAMES ITSELF RATHER THAN WIDENING. Measured on
+# 2026-12-29: QA_MATRIX carries 778 distinct bracketed ids and not one of them contains a dot, so accepting a
+# dotted id would buy nothing today and would re-open a shape the tree has stopped using - the first prose
+# "1.0" or version string after a capitalised word would become a claimed id with no row, which is a gate
+# inventing debt. What a reader CAN do is say when it looked at something id-shaped and refused it, so the next
+# person to write a dotted id is told why it is invisible instead of being silently ignored.
+ID_DOTTED = re.compile(r'^[A-Z][A-Za-z0-9]*(?:[-_.][A-Za-z0-9]+)*$')
 
 # THE EXCLUSION IS PRINTED FOR THE PERSON RUNNING THE CHECK, AND FOR NOBODY ELSE. This module is also imported as a
 # reader by other checks (matrix_counts among them), and a reader that prints is a reader that puts its own lines in
@@ -35,6 +42,26 @@ ID = re.compile(r'^[A-Z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+)*$')
 # So the lines are collected always and printed only when this file is the thing being run.
 PRINT_EXCLUSIONS = False
 EXCLUSIONS = []
+DOTTED = []
+
+
+def _dotted_not_id(tok, path, ln):
+    """Say that this token was id-shaped and refused for its dot, once per token, by file and line.
+
+    THE SENTENCE IS THE FIX. A gate that cannot see a shape and does not say so makes its own blind spot permanent: the
+    next person writes BDFIT-fs1.0, nothing counts it, and the silence reads as agreement. This prints only when this
+    file is the thing being run, for the reason PRINT_EXCLUSIONS exists - it is imported as a reader by other checks.
+    """
+    rec = (tok, os.path.basename(path), ln)
+    if rec in DOTTED:
+        return
+    DOTTED.append(rec)
+    if PRINT_EXCLUSIONS:
+        print('doc: DOTTED-NOT-ID %s at %s:%d - a dot is not part of an id in this tree, so this reader cannot see it in '
+              'either direction: it neither demands a row for it nor counts a script that declares it. A family built at '
+              'run time is declared beside the loop that emits it, "# ROW-FAMILY: <stem><var> in <VARS>", which '
+              'row_population_check.py expands (viewer_fit.sh:80).'
+              % (tok, os.path.basename(path), ln))
 
 
 def _excluded(msg):
@@ -283,6 +310,9 @@ def doc_ids(path, known=None):
                     t = t.rstrip(':')
                     i = is_doc_id(t)
                     if not i:
+                        bare = t.strip().strip('`*')
+                        if '.' in bare and ID_DOTTED.match(bare):
+                            _dotted_not_id(bare, path, ln)
                         continue
                     if not re.search(r'[0-9-]', i) and len(tokens) > 1 and not shaped:
                         continue
