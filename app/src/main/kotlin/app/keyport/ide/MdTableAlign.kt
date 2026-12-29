@@ -35,7 +35,10 @@ object MdTableAlign {
             val separator = MdTableColumn.isSeparator(cells)
             val padded = (0 until columns).map { c ->
                 val text = cells.getOrNull(c)?.trim() ?: ""
-                if (separator) separatorCell(text, widths[c]) else " " + text.padEnd(widths[c]) + " "
+                // THE ESCAPE IS PART OF THE CELL: `cells` unescaped `a\|b` to `a|b`, and re-emitting that unescaped
+                // would turn one cell into two and change the table's shape - the one thing aligning must not do. The
+                // padding is measured on the VISIBLE text and the escape is applied after it.
+                if (separator) separatorCell(text, widths[c]) else " " + text.padEnd(widths[c]).replace("|", "\\|") + " "
             }
             val outerLeft = line.trimStart().startsWith("|")
             val outerRight = line.trimEnd().endsWith("|")

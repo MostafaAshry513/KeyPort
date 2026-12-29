@@ -42,6 +42,17 @@ class MdTableAlignTest {
         assertEquals(listOf("| a   | b   |", "| --- | --- |"), MdTableAlign.align(block))
     }
 
+    @Test fun anEscapedPipeStaysEscaped() {
+        // THE ESCAPE IS PART OF THE CELL, NOT OF THE TABLE: `a\|b` is one cell whose text contains a pipe. Re-emitting it
+        // unescaped would turn one cell into two and change the table's shape, which is the one thing aligning must not do.
+        val block = listOf("| a\\|b | c |", "| --- | --- |", "| d | e |")
+        val out = MdTableAlign.align(block)!!
+        // THE WIDTH IS THE VISIBLE TEXT: `a|b` is three characters, so the column is three wide and the escape does not
+        // widen it.
+        assertEquals(listOf("| a\\|b | c   |", "| --- | --- |", "| d   | e   |"), out)
+        assertEquals("the cell is still one cell", 2, MdTableRow.cells(out[0]).size)
+    }
+
     @Test fun thePaletteRowAndBindableIdExist() {
         val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
         assertTrue(act.contains("Cmd(\"Edit: Align the Table's Columns\", id = \"edit.alignTable\", \"\") { alignTable() }"))
