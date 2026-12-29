@@ -88,26 +88,51 @@ question is gone from the table with it, because there is no longer a line to re
 | `MarkdownFenceTest` | 3 | - | NOT ASKED YET |
 | `MarkdownMemoDiffTest` | 2 | - | NOT ASKED YET |
 | `MarkdownRendererTest` | 2 | - | NOT ASKED YET |
-| `MarkdownThemeTest` | 6 | - | NOT ASKED YET |
+| `MarkdownThemeTest` | 6 | themeheading, themebundled, themedouble, themeforeground (asset edits) | asked: those four -> 4 of 6 cases red, 6 red in all; must run with cwd=`app/` |
 | `MdCodeTokenizerTest` | 6 | - | cannot run on a bare JVM (android/tm4e), so not asked here |
 | `MdExportTest` | 5 | exportname, exportquestion, exportsingular, exportcount | asked: those four -> 5 of 5 cases red, 6 red in all |
 | `MdPreviewTest` | 2 | - | NOT ASKED YET |
 
 ## Not asked yet
 
-5 classes, 15 cases:
+4 classes, 9 cases:
 
-1. `MarkdownThemeTest` (6)
-2. `MarkdownFenceTest` (3)
-3. `MarkdownMemoDiffTest` (2)
-4. `MarkdownRendererTest` (2)
-5. `MdPreviewTest` (2)
+1. `MarkdownFenceTest` (3)
+2. `MarkdownMemoDiffTest` (2)
+3. `MarkdownRendererTest` (2)
+4. `MdPreviewTest` (2)
 
 The four object-`main` suites among them (MarkdownRendererTest, MarkdownFenceTest, MarkdownMemoDiffTest, MdPreviewTest)
 run through their own runner rather than JUnit's, so asking them is a different harness call and not a different question.
 `MdCodeTokenizerTest` cannot run on a bare JVM at all - it imports the tm4e grammar types - so it is asked by the Gradle
 build or not at all. `MdCodeSpansTest` is asked by three mutations and 3 of its 15 cases red: `indexFor` and `runs` have
 not been asked, so that class is partially asked and is not claimed as covered.
+
+## Asset mutations: the theme class
+
+`MarkdownThemeTest` does not test a Kotlin object. It reads the bundled grammar and the theme JSON under
+`app/src/main/assets/textmate` and asks whether every scope a reader can see has a rule, exactly one selector
+claiming it, and a foreground or a font style at the end. So the mutation is an edit to a theme file, and the
+script above does not carry these: it edits Kotlin sources only. Run them by hand, in a scratch copy of the
+assets, with the working directory at `app/` - the test resolves `src/main/assets` relative to the process cwd,
+so run from anywhere else and it reads nothing and says nothing useful.
+
+    mkdir -p /tmp/mt-a/src/main && cp -r app/src/main/assets /tmp/mt-a/src/main/
+    # edit /tmp/mt-a/src/main/assets/textmate/<theme>.json, then:
+    cd /tmp/mt-a && java -cp "<classes>:<stdlib>:<junit>" org.junit.runner.JUnitCore app.keyport.ide.MarkdownThemeTest
+
+| mutation | edit | cases red |
+| --- | --- | --- |
+| `themeheading` | darcula's heading rule loses the `heading.1..6.markdown` scopes, keeping `markup.heading` | 2 |
+| `themebundled` | the same loss in ayu-dark, which is not the default theme | 2 |
+| `themedouble` | `heading.1.markdown` is added to a second rule, so two selectors claim it | 1 |
+| `themeforeground` | darcula's heading rule keeps its scope but loses `foreground` and `fontStyle` | 1 |
+
+Four of the class's six cases red: everyVisibleMarkdownScopeHasARuleInEveryBundledTheme and
+theScopesTheDeviceFoundGreyAreTheOnesWithARuleInEveryTheme (both on `themeheading` and on `themebundled`, which
+is what makes the second one more than a darcula check), oneSelectorClaimsEachVisibleScope (`themedouble`), and
+everyVisibleMarkdownScopeEndsWithAForegroundOrAFontStyle (`themeforeground`). Not asked: everyBundledThemeIsDiscovered
+and aThemeThatOnlyBoldsAHeadingIsReportedByThatCase.
 
 ## Re-running a round
 
