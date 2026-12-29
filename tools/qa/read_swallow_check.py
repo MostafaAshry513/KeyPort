@@ -131,7 +131,10 @@ def findings_for(path, rel):
         if not m:
             continue
         var = m.group(1)
-        swallows = '|| true' in line and not re.search(r'\|\|\s*(exit|return)', line)
+        # THE SWALLOW HAS TO BE THE ASSIGNMENT'S OWN. On a line holding several statements, a `|| true` before the
+        # assignment belongs to the statement before it: only the text from the assignment onward can swallow this read.
+        after = line[m.start():]
+        swallows = '|| true' in after and not re.search(r'\|\|\s*(exit|return)', after)
         if not swallows:
             rhs = line.split('=', 1)[1]
             swallows = any(re.search(r'\b' + re.escape(f) + r'\b', rhs) for f in swallow_fn)
@@ -207,6 +210,13 @@ def selftest():
     ck('a read whose value is tested first is not', 0, len([g for g in got if 'guarded.sh' in g[0]]))
     ck('a read whose value is only printed is not', 0, len([g for g in got if 'noverdict.sh' in g[0]]))
     ck('a read whose value reaches a numeric comparison is', 1, len([g for g in got if 'cmp.sh' in g[0]]))
+    # A `|| true` BEFORE THE ASSIGNMENT BELONGS TO AN EARLIER COMMAND. `fresh; dismiss_welcome 04w || true; B=$(sha)` is
+    # two statements: the swallow is dismiss_welcome's and B's read never failed into it. Read line-wide, the swallow was
+    # attributed to the assignment and caret_rows.sh:513 was reported for a `|| true` eight characters to its left.
+    with open(os.path.join(d, 'earlier.sh'), 'w') as fh:
+        fh.write('true || true; B=$(sha); res R3 "the app opened" "$B"\n')
+    got2 = scan(d)
+    ck('a swallow earlier on the line is not this read\'s', 0, len([g for g in got2 if 'earlier.sh' in g[0]]))
     with open(os.path.join(d, 'helper.sh'), 'w') as fh:
         fh.write('tab_is() {\n  [ "$1" = "$2" ] && res TABOK "the tab"\n}\n'
                  'TABFO=$(grep -c "file.open name=" "$F" || true)\ntab_is app1 app.py "${TABFO:-0}"\n')
