@@ -16,7 +16,16 @@ on:
 jobs:
   qa:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # 75 MINUTES, BECAUSE 45 CANCELLED THE JOB BEFORE ITS SCRIPT COULD FINISH. run_f01_f22.sh is the only row script
+    # this job runs, and the three numbers that matter are: the note in qa-multi.yml records the driver at about 59
+    # minutes; the last run that actually ran it end to end (qa-rows job f01, run 51754119846, 2026-12-25) measured
+    # 47.0 minutes of the script's own time; and this workflow's own last run (50062914990, 2026-12-17) was cancelled
+    # at 45:10 - the timeout below, not the script, ending it. A cancelled job is not a red row: it writes nothing, and
+    # every reader downstream then sees a run that had nothing to say instead of a run that was cut off. 75 is the
+    # 59-minute figure with about 27% headroom, on the same rule qa-full-gate applied to merged_flip_rows.sh (70 for a
+    # measured 45:02). Splitting the driver is the better long-term answer and is a bigger change; this is the line
+    # that stops the job being cancelled every time it runs.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
 
@@ -144,3 +153,42 @@ jobs:
         if: always()
         run: |
           { echo '## KeyPort QA'; echo; echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; cat qa-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
+
+  # A CANCELLED JOB IS ITS OWN STATE, AND NOTHING IN THIS WORKFLOW COULD SAY SO. When `qa` hits its timeout the job is
+  # killed, so none of its own `if: always()` steps run and no results.md is written - the run ends with a conclusion
+  # and no rows, and a reader holding only the artifacts cannot tell "the measurement was cut off" from "the rows said
+  # nothing". The run page's colour is the only place that fact lived, and nothing in the tree reads it.
+  #
+  # THIS JOB IS THE READER. It needs `qa`, it runs on `always()` - which is true for a cancelled dependency, unlike
+  # success() or a bare needs - and it turns the upstream result into a named verdict of its own, in the run's step
+  # summary and in its exit status. A cancelled measurement therefore reaches the run's conclusion as a failure with a
+  # sentence, which is what the gate and the bar need in order not to read it as an empty success.
+  verdict:
+    needs: [qa]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Say what happened to the measurement
+        run: |
+          result='${{ needs.qa.result }}'
+          echo "qa job result: $result"
+          case "$result" in
+            success)
+              echo "the qa job finished; its rows are in the qa-results artifact and the row gate above judged them" ;;
+            cancelled)
+              echo "::error::the qa job was CANCELLED before it finished - it was cut off at its timeout, so it measured nothing and this run is not a measurement of the build"
+              { echo '## KeyPort QA: CANCELLED'; echo
+                echo "The \`qa\` job was cancelled (its 75-minute timeout, or a manual cancel). It wrote no rows."
+                echo "This is not a run that found nothing; it is a run that did not finish. Treat the build as unmeasured."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 1 ;;
+            failure)
+              echo "::error::the qa job failed - a step above it went red; its own log names the step, and its rows (if any) are in the qa-results artifact"
+              { echo '## KeyPort QA: FAILED'; echo; echo "The \`qa\` job failed. Read its log for the step; a row red and a harness red look the same from here on purpose - the row gate is what separates them."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 1 ;;
+            *)
+              echo "::error::the qa job did not run (result: $result) - this run measured nothing"
+              exit 1 ;;
+          esac
