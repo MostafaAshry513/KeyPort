@@ -407,9 +407,13 @@ res PROBLEM-NEXT-WRAP "the step wraps: the second press lands on the second prob
 # ===== PROBLEM-NONE (control) =====
 # pclean.py has no problems. The same key must leave the caret exactly where it was and say so: a build that jumps
 # to line 1 on every press, or that keeps a stale list from the previous file, fails here while the rows above pass.
-TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
+TABFO=$(logcount 'file.open name=' "$OUT/logcat-full.txt"); TABFO_RC=$?
 TP2=""; tree_pick pclean.py 8 || TP2="$TREE_WHY"; sleep 6; shot pclean-open
-TABWHY=$(tab_is tabchk-pclean pclean.py 'y = x + 1' 15 "${TABFO:-0}")
+if [ "$TABFO_RC" = 2 ]; then
+  TABWHY="logcat-full.txt could not be read by the tab count this row compares (logcount status 2), so whether pclean.py opened is not measured"
+else
+  TABWHY=$(tab_is tabchk-pclean pclean.py 'y = x + 1' 15 "${TABFO:-0}")
+fi
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened pclean.py: ${TABWHY} - so nothing below was measured${TP2:+; $TP2}"
   resn PROBLEM-NONE "a file with no problems is left alone and the status line says so" "$WHY"

@@ -370,7 +370,7 @@ AFG=$($ADB shell appops get $PKG MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r
 # older app and abstains forever: the box measured exactly that on typedef, "the capture holds no file.open line at all in
 # this window". openfile() runs the proven sequence, taps td.py in the app's own sidebar, and returns 0 only when the app
 # logged file.open name=td.py - so the palette guess is gone with the copy, and the count below is a fact the app wrote.
-TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
+TABFO=$(logcount 'file.open name=' "$OUT/logcat-full.txt"); TABFO_RC=$?
 OPENED=0; OPEN_WHY=""
 [ "$COLD" = 0 ] && for try in 1 2 3; do
   openfile 'td\.py' kpproj && { OPENED=1; break; }
@@ -396,7 +396,11 @@ fi
 # would have been a second open of the same file, and the palette guess above it a third way of asking the same
 # question.
 sleep 2; shot f14-td-open
-TABWHY=$(tab_is tabchk-td td.py '# a comment line' 15 "${TABFO:-0}")
+if [ "$TABFO_RC" = 2 ]; then
+  TABWHY="logcat-full.txt could not be read by the tab count this row compares (logcount status 2), so whether td.py opened is not measured"
+else
+  TABWHY=$(tab_is tabchk-td td.py '# a comment line' 15 "${TABFO:-0}")
+fi
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened td.py: ${TABWHY} - so nothing below was measured"
   resn F14-TYPEDEF "Ctrl+Shift+Y jumps to the type of the expression under the caret: an instance's class, in the same file" "$WHY"

@@ -358,10 +358,10 @@ txt "x"; sleep 2                                              # an unsaved edit:
 pull skipme.py sk-before.py
 S0=$(sha256sum "$OUT/sk-before.py" | cut -d' ' -f1)
 pull skipalso.py ska-before.py
-K0=$(grep -c 'id=replace.skip' "$OUT/logcat-full.txt" || true)
+K0=$(logcount 'id=replace.skip' "$OUT/logcat-full.txt"); K0RC=$?
 cshift h; sleep 2; txt "token"; key enter; sleep 2; txt "ZZZ"; key enter; sleep 5; shot r09-skip-plan
 key enter; sleep 8; shot r09-skip-applied
-K1=$(grep -c 'id=replace.skip' "$OUT/logcat-full.txt" || true)
+K1=$(logcount 'id=replace.skip' "$OUT/logcat-full.txt"); K1RC=$?
 LME=$(grep 'id=replace.skip' "$OUT/logcat-full.txt" | grep 'skipme' | tail -1)
 LAL=$(grep 'id=replace.skip' "$OUT/logcat-full.txt" | grep 'skipalso' | tail -1)
 pull skipme.py sk-after.py
@@ -372,6 +372,9 @@ ALSO=$(cmp -s "$OUT/skipalso-expect.py" "$OUT/ska-after.py" && echo 1 || echo 0)
 # sentence a NO-SIGNAL row carries when logcat-full.txt wrote nothing and prints nothing when it has lines
 # (lib/row_cells.inc.sh:308), so a row that would have counted zero in a log nobody was reading says so instead.
 cap_why=$(logcap_why)
+if [ -z "$cap_why" ] && { [ "$K0RC" = 2 ] || [ "$K1RC" = 2 ]; }; then
+  cap_why="logcat-full.txt could not be read by the count this row judges (logcount status $K0RC before the command and $K1RC after it), so the id=replace.skip lines this row names were never counted"
+fi
 if [ -n "$cap_why" ]; then
   resn R09-SKIP-NAMED "$cap_why" 0 "logcat-full.txt in this run; r09-skip-open.png r09-skip-plan.png r09-skip-applied.png"
 else
@@ -412,9 +415,9 @@ P1=$(cmp -s "$OUT/again1-expect.py" "$OUT/ag-1.py" && echo 1 || echo 0)
 palcmd "Search: Undo Last Replace in Files" againundo; sleep 6; shot r09-again-undone
 pull again1.py ag-2.py
 U1=$(cmp -s "$OUT/again1-orig.py" "$OUT/ag-2.py" && echo 1 || echo 0)
-B0=$(grep -c 'id=replace.again' "$OUT/logcat-full.txt" || true)
+B0=$(logcount 'id=replace.again' "$OUT/logcat-full.txt"); B0RC=$?
 palcmd "Search: Replace in Files Again (last find/replace)" again1; sleep 6; shot r09-again-plan2
-B1=$(grep -c 'id=replace.again' "$OUT/logcat-full.txt" || true)
+B1=$(logcount 'id=replace.again' "$OUT/logcat-full.txt"); B1RC=$?
 LAG=$(grep 'id=replace.again' "$OUT/logcat-full.txt" | tail -1)
 key enter; sleep 8; shot r09-again-applied2
 pull again1.py ag-3.py
@@ -423,6 +426,9 @@ P2=$(cmp -s "$OUT/again1-expect.py" "$OUT/ag-3.py" && echo 1 || echo 0)
 # sentence a NO-SIGNAL row carries when logcat-full.txt wrote nothing and prints nothing when it has lines
 # (lib/row_cells.inc.sh:308), so a row that would have counted zero in a log nobody was reading says so instead.
 cap_why=$(logcap_why)
+if [ -z "$cap_why" ] && { [ "$B0RC" = 2 ] || [ "$B1RC" = 2 ]; }; then
+  cap_why="logcat-full.txt could not be read by the count this row judges (logcount status $B0RC before the command and $B1RC after it), so the replace.again lines this row compares were never counted"
+fi
 if [ -n "$cap_why" ]; then
   resn R09-REPLACE-AGAIN "$cap_why" 0 "logcat-full.txt in this run; r09-again-*.png"
 else
