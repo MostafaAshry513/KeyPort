@@ -49,8 +49,11 @@ resns() { # id feature why
 # grep -c PRINTS 0 AND EXITS 1 on no match, so `|| echo 0` appended a second 0 and the cell carried "0\n0".
 # The verdict survived that by luck (a non-zero string fails `=` and `-ge`), but bash printed "integer expression
 # expected" to stderr and the evidence cell carried two lines. `|| true` keeps grep's own 0 and nothing else.
-starts() { grep -cE "act=android.intent.action.$1" "$OUT/logcat-full.txt" 2>/dev/null || true; }
-applines() { grep -c "$1" "$OUT/logcat-full.txt" 2>/dev/null || true; }
+# THE HELPERS ANSWER NOTHING WHEN THE CAPTURE CANNOT BE READ, AND THAT IS NOT THE SAME AS A COUNT OF 0. grep -c always
+# prints a number, including 0, so an empty answer out of either helper can only mean the read failed - there is no third
+# possibility. `|| true` collapsed the two into one, and every row below compared the failure as if it were a count.
+starts() { logcount "act=android.intent.action.$1" "$OUT/logcat-full.txt" -E; }
+applines() { logcount "$1" "$OUT/logcat-full.txt"; }
 install_or_stop "$APK"
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
@@ -72,7 +75,12 @@ adb shell dumpsys window > "$OUT/window-one.txt" 2>/dev/null
 one=$(starts OPEN_DOCUMENT_TREE)
 launched=$(applines 'folder.picker launched')
 ignored=$(applines 'folder.picker ignored')
-if [ "$one" = 1 ] && [ "$ignored" -ge 1 ]; then
+if [ -z "$one" ] || [ -z "$launched" ] || [ -z "$ignored" ]; then
+  # THE EMPTY CASE IS TESTED FIRST, because [ "$one" -gt 0 ] on an empty string errors and an error inside a comparison
+  # is how a failed read becomes a verdict. An empty answer here cannot mean "matched nothing": grep -c always prints a
+  # number, so it means logcat-full.txt could not be read.
+  resn PICKER-ONE-LAUNCH "three Ctrl+Shift+O chords in one injection give one folder picker, and the guard says it refused the rest" "logcat-full.txt could not be read by the counts this row judges (starts/applines returned no count: starts='$one', launched='$launched', ignored='$ignored'), so whether the guard refused the extra chords is not measured"
+elif [ "$one" = 1 ] && [ "$ignored" -ge 1 ]; then
   res PICKER-ONE-LAUNCH "three Ctrl+Shift+O chords in one injection give one folder picker, and the guard says it refused the rest" 1 \
     "OPEN_DOCUMENT_TREE starts=$one folder.picker launched=$launched ignored=$ignored window-one.txt"
 elif [ -n "$(logcap_why)" ]; then
@@ -95,9 +103,13 @@ adb logcat -c
 cshift
 sleep 6
 two=$(starts OPEN_DOCUMENT_TREE)
+if [ -z "$two" ]; then
+  resn PICKER-CANCEL-RELEASE "cancelling the folder picker with Back releases the guard, so the next Ctrl+Shift+O opens a picker again" "logcat-full.txt could not be read by the count this row judges (starts returned no count), so whether the second Ctrl+Shift+O opened a picker is not measured"
+else
 res PICKER-CANCEL-RELEASE "cancelling the folder picker with Back releases the guard, so the next Ctrl+Shift+O opens a picker again" \
   $([ "$two" -ge 1 ] && echo 1 || echo 0) \
   "after Back, OPEN_DOCUMENT_TREE starts=$two (expected 1: the flag was cleared by the cancelled result; 0 would mean both open commands are dead for the session) logcat-full.txt"
+fi
 back; sleep 1
 
 # ---- PICKER-FILE-CANCEL-RELEASE: the same for Ctrl+O and the file picker.
@@ -110,9 +122,13 @@ adb logcat -c
 ctrl
 sleep 6
 two_file=$(starts 'OPEN_DOCUMENT([^_]|$)')
+if [ -z "$one_file" ] || [ -z "$two_file" ]; then
+  resn PICKER-FILE-CANCEL-RELEASE "cancelling the file picker with Back releases its guard, so the next Ctrl+O opens a picker again" "logcat-full.txt could not be read by the counts this row judges (starts returned no count: first='$one_file', second='$two_file'), so whether the file picker guard was released is not measured"
+else
 res PICKER-FILE-CANCEL-RELEASE "cancelling the file picker with Back releases its guard, so the next Ctrl+O opens a picker again" \
   $([ "$one_file" -ge 1 ] && [ "$two_file" -ge 1 ] && echo 1 || echo 0) \
   "first Ctrl+O starts=$one_file, after Back the second starts=$two_file (both expected >= 1) logcat-full.txt"
+fi
 back 2>/dev/null
 
 # ---- PICKER-RESTORE-STRANDED: an activity recreation while the folder picker is open restores the flag as true,

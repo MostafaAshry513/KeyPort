@@ -449,6 +449,14 @@ v_gone=$(logcount hit "$lc/absent.txt"); q_gone=$?
 check "a readable file with no match answers 0 and says so with status 0" '[ "$v_zero" = 0 ] && [ "$q_zero" = 0 ]'
 check "a readable file with two matches answers 2" '[ "$v_two" = 2 ] && [ "$q_two" = 0 ]'
 check "a file that cannot be read answers status 2 and no count, which is not a zero" '[ -z "$v_gone" ] && [ "$q_gone" = 2 ]'
+# THE PICKER ROWS' SHAPE, SIDE BY SIDE. starts() and applines() in picker_guard_rows.sh answer a count or nothing, and the
+# rows test the empty case first. These two cases are what makes that safe: grep -c always prints a number, including 0,
+# so an empty answer can only be the read failing - and here is the same helper answering 0 for a readable capture and
+# nothing at all for one that cannot be read.
+v_e0=$(logcount 'nomatch' "$lc/plain.txt" -E); q_e0=$?
+v_eg=$(logcount 'nomatch' "$lc/absent.txt" -E); q_eg=$?
+check "an ERE count on a readable capture with no match answers 0 and status 0" '[ "$v_e0" = 0 ] && [ "$q_e0" = 0 ]'
+check "the same ERE count on an unreadable capture answers nothing and status 2" '[ -z "$v_eg" ] && [ "$q_eg" = 2 ]'
 rm -rf "$lc"
 
 echo "row_cells_selftest: $pass passed, $fail failed"

@@ -311,11 +311,11 @@ qa_adb_version
 # So: a readable file answers its count with status 0, including the count 0, which is a real reading. A file that cannot
 # be read answers nothing and returns 2, and a caller that does not handle 2 is a caller that will still swallow it - so
 # every call site keeps the status and writes a NO-SIGNAL naming the file, the way R09-REPLACE-AGAIN-CONTROL does.
-logcount() { # $1 pattern, $2 file -> count on stdout, 0; nothing on stdout, 2 when the file cannot be read
-  local pat=$1 file=$2 n rc
+logcount() { # $1 pattern, $2 file, [$3 = -E for an ERE] -> count on stdout, 0; nothing on stdout, 2 when unreadable
+  local pat=$1 file=$2 mode=${3:-} n rc
   [ -n "$file" ] || return 2
   [ -r "$file" ] || return 2
-  n=$(grep -c -- "$pat" "$file" 2>/dev/null); rc=$?
+  n=$(grep -c $mode -- "$pat" "$file" 2>/dev/null); rc=$?
   case $rc in
     0|1) printf '%s' "$n"; return 0 ;;   # 1 is grep's "no match", which is a real zero
     *)   return 2 ;;                     # anything else is the read failing, and it is not a zero
