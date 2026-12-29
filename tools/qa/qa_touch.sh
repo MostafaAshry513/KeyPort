@@ -937,13 +937,23 @@ done
 cat $MBD > "$OUT/mb1u.xml" 2>/dev/null
 res MB1 "top menu bar shows all menu groups across its scroll ($MBV; $MBS swipes along the bar's own y=${MBY:-unknown}, union of $(echo $MBD | wc -w) dumps)" $([ "$MBR" = 0 ] && [ -n "$MBY" ] && echo 1 || echo 0) "mb1.xml, union in mb1u.xml"
 # MB2: File menu lists commands with their shortcuts; tapping New File adds a tab
-tapt mb2a '^File$'; sleep 1; shot MB2-file-menu
+# A TAP THAT NEVER LANDED IS NOT A MENU THAT DID NOT OPEN. This row called `tapt` and threw its exit status away twice: if
+# the File item was not on the bar, or New File was not in the menu, the counts came back zero and the row reported a
+# product fact about a menu no finger had touched. tapt's status is kept now, and a lost tap abstains naming it - the two
+# shapes are told apart by which tap failed, and the dumps travel with the sentence either way.
+MB2TAP=0; tapt mb2a '^File$' && MB2TAP=1; sleep 1; shot MB2-file-menu
 texts mb2b >/dev/null
 SV=$(grep -c 'text="Save"' "$OUT/mb2b.xml"); SC=$(grep -c 'text="Ctrl+S"' "$OUT/mb2b.xml")
 T0=$(grep -c 'text="untitled' "$OUT/mb2b.xml")
-tapt mb2c '^New File$'; sleep 1.5
+MB2NEW=0; [ "$MB2TAP" = 1 ] && { tapt mb2c '^New File$' && MB2NEW=1; }; sleep 1.5
 texts mb2d >/dev/null; T1=$(grep -c 'text="untitled' "$OUT/mb2d.xml")
+if [ "$MB2TAP" != 1 ]; then
+  resn MB2 "File menu opens with shortcut labels and New File adds a tab" "not measured: no node matching ^File\$ was on the bar to tap (mb2a.xml), so no menu was opened - a lost tap and a File group that is not there look the same from here, and this row will not call either one a menu defect"
+elif [ "$MB2NEW" != 1 ]; then
+  resn MB2 "File menu opens with shortcut labels and New File adds a tab" "half measured: the File menu opened (Save node $SV, Ctrl+S label $SC in mb2b.xml) but no node matching ^New File\$ was in it to tap (mb2c.xml), so no tab was asked for and the tab count $T0 -> $T1 says nothing about New File"
+else
 res MB2 "File menu opens with shortcut labels (Save node $SV, Ctrl+S label $SC) and New File adds a tab (untitled tabs $T0 -> $T1)" $([ "$SV" -ge 1 ] && [ "$SC" -ge 1 ] && [ "$T1" -gt "$T0" ] && echo 1 || echo 0) "mb2b.xml mb2d.xml MB2-file-menu.png"
+fi
 # MB3: terminal controls on the terminal pane header: + new, x close, panel hides when none left
 # The Terminal group is past the right edge of a portrait bar, so the bar is swiped along its own y first; if the
 # group never comes into view the row reds on that instead of reporting the panel as "none".
