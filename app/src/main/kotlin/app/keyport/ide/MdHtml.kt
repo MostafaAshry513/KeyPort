@@ -58,7 +58,10 @@ object MdHtml {
         is MdSpan.Bold -> "<strong>" + spans(s.children, seen) + "</strong>"
         is MdSpan.Italic -> "<em>" + spans(s.children, seen) + "</em>"
         is MdSpan.Strike -> "<del>" + spans(s.children, seen) + "</del>"
-        is MdSpan.Code -> "<code>" + esc(s.text) + "</code>"
+        // CODE IS ALWAYS LEFT TO RIGHT, whatever the document is. In an RTL page an inline identifier gets its
+        // punctuation mirrored and its tokens reordered, so a snippet renders as something that is not the code the user
+        // wrote. The attribute is written unconditionally: on an LTR page it is what the page already is.
+        is MdSpan.Code -> "<code dir=\"ltr\">" + esc(s.text) + "</code>"
         is MdSpan.Link -> {
             // A FOOTNOTE'S REFERENCE IS THE PLACE THE BACK-LINK RETURNS TO, so the first reference to each note carries
             // the anchor its note will point at. Only the first: a note cited twice has two references and an id used
@@ -86,7 +89,7 @@ object MdHtml {
         is MdBlock.Paragraph -> "$indent<p>" + spans(b.spans, seen) + "</p>\n"
         is MdBlock.CodeBlock -> {
             val cls = b.language?.takeIf { it.isNotBlank() }?.let { " class=\"language-" + esc(it) + "\"" } ?: ""
-            "$indent<pre><code$cls>" + esc(b.code) + "</code></pre>\n"
+            "$indent<pre dir=\"ltr\"><code$cls dir=\"ltr\">" + esc(b.code) + "</code></pre>\n"
         }
         is MdBlock.BlockQuote -> "$indent<blockquote>\n" + blocks(b.blocks, "$indent  ", seen) + "$indent</blockquote>\n"
         is MdBlock.ListBlock -> {
@@ -209,7 +212,11 @@ object MdHtml {
         val t = title?.takeIf { it.isNotBlank() } ?: parsed.filterIsInstance<MdBlock.Heading>().firstOrNull()
             ?.let { Markdown.plainText(it.spans) } ?: "Document"
         val html = buildString {
-            append("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
+            // THE PAGE SAYS WHAT LANGUAGE IT IS IN, which is also what direction it reads: an Arabic document exported
+            // with lang="en" and no dir arrives left-aligned with its punctuation at the wrong end of the line.
+            val lang = MdDocumentLang.of(src)
+            val dir = if (lang.rtl) " dir=\"rtl\"" else ""
+            append("<!DOCTYPE html>\n<html lang=\"" + lang.code + "\"" + dir + ">\n<head>\n<meta charset=\"utf-8\">\n")
             append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
             append("<title>").append(esc(t)).append("</title>\n")
             append("<style>\n")

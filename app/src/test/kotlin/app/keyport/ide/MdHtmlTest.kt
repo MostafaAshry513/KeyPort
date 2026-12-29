@@ -17,7 +17,7 @@ class MdHtmlTest {
         val html = MdHtml.document("# Title\n\ntext\n\n```kotlin\nval x = 1\n```\n").html
         assertTrue(html.contains("<h1>Title</h1>"))
         assertTrue(html.contains("<p>text</p>"))
-        assertTrue(html.contains("<pre><code class=\"language-kotlin\">val x = 1</code></pre>"))
+        assertTrue(html.contains("<pre dir=\"ltr\"><code class=\"language-kotlin\" dir=\"ltr\">val x = 1</code></pre>"))
         assertTrue(html.startsWith("<!DOCTYPE html>"))
         assertTrue(html.trimEnd().endsWith("</html>"))
     }
@@ -34,7 +34,7 @@ class MdHtmlTest {
         assertTrue(html.contains("<strong>b</strong>"))
         assertTrue(html.contains("<em>i</em>"))
         assertTrue(html.contains("<del>s</del>"))
-        assertTrue(html.contains("<code>c</code>"))
+        assertTrue(html.contains("<code dir=\"ltr\">c</code>"))
         assertTrue(html.contains("<a href=\"https://x.test\" title=\"t\">l</a>"))
         assertTrue(html.contains("<img src=\"p.png\" alt=\"a\">"))
     }
