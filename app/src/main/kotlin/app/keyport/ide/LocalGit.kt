@@ -54,6 +54,20 @@ object LocalGit {
     }
 
     /**
+     * How long the process may live: a command that carries its own `timeout N` gets N plus a margin.
+     *
+     * ONE LEASH MUST NOT CUT A LIMIT THAT WAS ASKED FOR. `GitRemote.fetch` is the one command that waits on a network, and
+     * it wraps itself in `timeout 30`; a 20-second process leash here stopped the fetch ten seconds before its own limit
+     * and then reported the stop as if it were the network's answer. So the command's own timeout is read from the line
+     * and the leash sits above it - the command's limit fires first, which is the one the caller chose, and this stays a
+     * backstop for a process that ignores its own timeout.
+     */
+    fun leash(cmd: String, fallback: Long = 20): Long {
+        val n = Regex("\\btimeout\\s+(\\d+)").find(cmd)?.groupValues?.get(1)?.toLongOrNull() ?: return fallback
+        return maxOf(fallback, n + 10)
+    }
+
+    /**
      * Runs one command line through [shell] and returns everything it printed.
      *
      * The shell is the one the terminal uses (lib/LocalShell), so `git` resolves from PATH exactly as it does for a user
@@ -61,7 +75,7 @@ object LocalGit {
      * failure to start the process is returned as its own message rather than thrown: the caller shows it, and a panel
      * that throws while composing shows nothing at all.
      */
-    fun run(shell: String, cmd: String, timeoutSeconds: Long = 20): String = try {
+    fun run(shell: String, cmd: String, timeoutSeconds: Long = leash(cmd)): String = try {
         val pb = ProcessBuilder(shell, "-c", cmd).redirectErrorStream(true)
         pb.environment()["PATH"] = pathFor(shell)
         val p = pb.start()
