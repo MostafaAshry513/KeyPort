@@ -48,16 +48,16 @@ class RemoteCompletionLanguage(
                 " uri=$uri line=${position.line} col=${position.column}")
             base.requireAutoComplete(content, position, publisher, extraArguments); return
         }
-        // THE CAP IS ASKED BEFORE THE COPY. content.length() is O(1) - TextReference's `end - start` - while txt.length
+        // THE CAP IS ASKED BEFORE THE COPY. content.length is O(1) - TextReference's `end - start` - while txt.length
         // was the length of a string that had to be built first, so a 1 MB buffer copied 2 MB per keystroke to discover
         // that it was over a 500k cap. The decision still needs the text, so the copy stays, below the check: only a
         // buffer that passes pays for it.
-        if (content.length() > MAX_SOURCE) {
+        if (content.length > MAX_SOURCE) {
             // A REFUSAL THAT SAYS NOTHING IS THE SAME READING AS A SERVER WITH NO ANSWER. The local python path caps its
             // source and answers from a prefix, and its line now says so with cut=. This path refuses outright past the
             // cap, so on a large file over ssh the popup silently becomes the base language's identifiers and nothing
             // anywhere says the server was never asked. The two numbers are the whole fact.
-            android.util.Log.i("KeyPortLsp", "completion skipped: text=${content.length()} over max=$MAX_SOURCE, server not asked")
+            android.util.Log.i("KeyPortLsp", "completion skipped: text=${content.length} over max=$MAX_SOURCE, server not asked")
             base.requireAutoComplete(content, position, publisher, extraArguments); return
         }
         val txt = content.reference.toString()
