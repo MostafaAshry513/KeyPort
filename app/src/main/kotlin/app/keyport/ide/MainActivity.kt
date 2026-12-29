@@ -5803,9 +5803,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * this exists to find.
      */
     private fun remoteLspSay(key: String, why: String, explicit: Boolean, detail: String = "") {
-        val failed = remoteLspFailedAt[key]
-        val age = failed?.let { System.currentTimeMillis() - it } ?: -1L
-        android.util.Log.i("KeyPort", "remote-lsp key=$key why=$why explicit=$explicit locked=${failed != null && age in 0 until remoteLspRetryMs} failedAgoMs=$age" + (if (detail.isEmpty()) "" else " detail=$detail"))
+        // THE MAP HOLDS A DEADLINE NOW, so the line reports how long the lock still has to run rather than how long ago it
+        // was set: `failedAgoMs` on a deadline reads as a negative age, which is the kind of log line that sends the next
+        // reader looking for a clock bug.
+        val until = remoteLspFailedAt[key]
+        val left = until?.let { it - System.currentTimeMillis() } ?: -1L
+        android.util.Log.i("KeyPort", "remote-lsp key=$key why=$why explicit=$explicit locked=${until != null && left > 0} lockedForMs=$left" + (if (detail.isEmpty()) "" else " detail=$detail"))
     }
 
     /** Passive callers (typing, warm-up) skip a server that failed to start in the last minute; explicit feature use retries at once. */
@@ -5820,14 +5823,16 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         }
         val key = lang.id + "|" + root
         remoteLsp[key]?.let { if (it.isRunning) return it }
-        val failed = remoteLspFailedAt[key]
-        if (!explicit && failed != null && System.currentTimeMillis() - failed < remoteLspRetryMs) { remoteLspSay(key, "locked", explicit); return null }
+        val failed = remoteLspFailedAt[key]   // a deadline, not a timestamp: the window depends on which failure set it
+        if (!explicit && failed != null && System.currentTimeMillis() < failed) { remoteLspSay(key, "locked", explicit); return null }
         val check = runCatching { remoteFs.exec(RemoteLangs.checkCommand(lang)) }
         val present = check.getOrDefault("")
         if (!present.contains("KP_OK")) {
             remoteLspSay(key, if (check.isFailure) "check-threw" else "check-missing", explicit, check.exceptionOrNull()?.javaClass?.simpleName ?: "present=" + present.trim().take(40))
             if (explicit || failed == null) runOnUiThread { toast("${lang.bin} is not installed on the server. Install it with: ${lang.install}") }
-            remoteLspFailedAt[key] = System.currentTimeMillis()
+            // A TIMEOUT AND A MISSING BINARY DO NOT KEEP THE SAME WINDOW: the deadline is stored, so the check that threw
+            // holds the server out for seconds and the check that answered "not installed" holds it out for the minute.
+            remoteLspFailedAt[key] = System.currentTimeMillis() + RemoteLspPolicy.lockMs(check.isFailure)
             return null
         }
         val tsPath = if (lang.id == "ts") {
@@ -5853,7 +5858,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (!c.start()) {
             remoteLspSay(key, "start-failed", explicit, c.lastError?.substringAfter("failed with message: ")?.take(160) ?: "")
             if (explicit || failed == null) runOnUiThread { toast("${lang.bin} did not start on the server" + (c.lastError?.let { ": " + it.substringAfter("failed with message: ").take(140) } ?: "")) }
-            remoteLspFailedAt[key] = System.currentTimeMillis()
+            // The server answered and then did not run: a durable failure, not a transient one.
+            remoteLspFailedAt[key] = System.currentTimeMillis() + RemoteLspPolicy.lockMs(checkThrew = false)
             return null
         }
         remoteLspSay(key, "started", explicit)
