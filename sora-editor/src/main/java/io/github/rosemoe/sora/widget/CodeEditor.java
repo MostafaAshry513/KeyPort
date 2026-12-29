@@ -4350,7 +4350,11 @@ public class CodeEditor extends View implements ContentListener, Formatter.Forma
      */
     public void hideAutoCompleteWindow() {
         if (completionWindow != null) {
-            completionWindow.hide();
+            // KEYPORT LOCAL MODIFICATION - KEEP THIS WHEN BUMPING sora-editor. hide() with no argument is
+            // hide("unspecified"), so a dismissal through this method logged a reason it did not have: the commit-key
+            // line read hide=unspecified at a Tab press and nothing could say why the popup went away. The method is
+            // already named for the reason, so it passes it.
+            completionWindow.hide("hide-auto-complete-window");
         }
     }
 
@@ -4624,7 +4628,9 @@ public class CodeEditor extends View implements ContentListener, Formatter.Forma
      */
     public void hideEditorWindows() {
         completionWindow.cancelCompletion();
-        completionWindow.hide();
+        // KEYPORT LOCAL MODIFICATION - KEEP THIS WHEN BUMPING sora-editor. Same reason as hideAutoCompleteWindow: the
+        // no-argument hide() logs "unspecified" for a dismissal this method knows the reason for.
+        completionWindow.hide("hide-editor-windows");
         textActionWindow.dismiss();
         touchHandler.magnifier.dismiss();
         diagnosticTooltip.dismiss();
