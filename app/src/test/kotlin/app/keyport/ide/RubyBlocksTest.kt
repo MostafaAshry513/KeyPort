@@ -1,0 +1,79 @@
+package app.keyport.ide
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Ruby's block walk, walked over the shapes that make it harder than Lua's.
+ *
+ * THE DEFECT THIS HOLDS SHUT. Ruby had no scope rule, so a .rb file offered the whole buffer: measured on a two-method
+ * class, the local of `def one` was offered inside `def two`, which is the defect the scoped word list exists to remove.
+ *
+ * WHY THE SHAPES AND NOT ONE TYPED CASE. `if`, `unless`, `while` and `until` are modifiers as well as openers; `do`
+ * after a loop head belongs to the loop; `rescue`, `ensure`, `elsif`, `when` and `then` continue a block; `{ }` nests
+ * with `end`. A walk that gets any of them wrong either offers another method's locals - noise - or closes the caret's
+ * own method early and drops its locals, which is the direction that matters.
+ *
+ * THE WALK FOUND ITS OWN BUG TWICE BEFORE THIS FILE EXISTED: a tokenizer that emitted whitespace as a token made every
+ * line's first token a space, so an `if` never opened and sample 2 below lost the caret's own local - and then the fix
+ * for that merged words across spaces. Both were caught by these samples and not by reading the code.
+ */
+class RubyBlocksTest {
+
+    private data class Case(val name: String, val text: String, val mustHave: List<String>, val mustNot: List<String>)
+
+    private fun offered(text: String): List<String> {
+        val i = text.indexOf("<C>")
+        val t = text.removeRange(i, i + 3)
+        val before = t.substring(0, i)
+        val line = before.count { it == '\n' }
+        return ScopedWords.inScope(t, line, 0, "source.ruby")
+    }
+
+    private val cases = listOf(
+        Case("two methods in a class", "class A\n  def one\n    alpha = 1\n  end\n  def two\n    beta = 2\n<C>\n  end\nend\n", listOf("beta"), listOf("alpha")),
+        Case("a nested if inside the method", "def m\n  mine = 1\n  if mine > 0\n    inner = 2\n  end\n<C>\nend\n", listOf("mine"), emptyList()),
+        Case("a modifier if", "def m\n  x = 1 if ready\n  mine = 2\n<C>\nend\n", listOf("x", "mine"), emptyList()),
+        Case("a while ... do ... end", "def m\n  mine = 1\n  while mine < 3 do\n    inner = 2\n  end\n<C>\nend\n", listOf("mine"), emptyList()),
+        Case("a one-line def", "def short; end\ndef m\n  mine = 1\n<C>\nend\n", listOf("mine"), listOf("short")),
+        Case("a brace block over lines", "def m\n  mine = 1\n  list.map { |x|\n    inner = x\n  }\n<C>\nend\n", listOf("mine"), emptyList()),
+        Case("begin rescue ensure", "def m\n  mine = 1\n  begin\n    risky\n  rescue\n    inner = 2\n  ensure\n    last = 3\n  end\n<C>\nend\n", listOf("mine"), emptyList()),
+        Case("a class constant beside a method", "class A\n  LIMIT = 10\n  def m\n    mine = 1\n<C>\n  end\nend\n", listOf("mine", "LIMIT"), emptyList()),
+        Case("case and when", "def m\n  mine = 1\n  case mine\n  when 1\n    one = 1\n  end\n<C>\nend\n", listOf("mine"), emptyList()),
+        Case("a modifier unless and while", "def m\n  a = 1 unless done\n  b = 2 while busy\n  mine = 3\n<C>\nend\n", listOf("a", "b", "mine"), emptyList()),
+        Case("the caret inside a nested block", "def m\n  mine = 1\n  if mine > 0\n    inner = 2\n<C>\n  end\nend\n", listOf("mine", "inner"), emptyList()),
+        Case("a heredoc with an end in it", "def m\n  text = <<~EOS\n    end\n  EOS\n  mine = 1\n<C>\nend\n", listOf("mine"), emptyList()),
+        Case("an endless def", "def answer = 42\ndef m\n  mine = 1\n<C>\nend\n", listOf("mine"), listOf("answer")),
+        Case("class << self", "class A\n  class << self\n    def make\n      mine = 1\n<C>\n    end\n  end\nend\n", listOf("mine"), emptyList()),
+        Case("loop do at the start of a line", "def m\n  loop do\n    inner = 1\n    break\n  end\n  mine = 2\n<C>\nend\n", listOf("mine"), emptyList()),
+        Case("a ternary and a safe navigation", "def m\n  x = a ? b : c\n  mine = 1\n<C>\nend\n", listOf("mine"), emptyList()),
+        Case("a string with a brace and an interpolation", "def m\n  s = \"#{x} { end\"\n  mine = 1\n<C>\nend\n", listOf("mine"), emptyList()),
+        Case("an unless block", "def m\n  unless ready\n    inner = 1\n  end\n  mine = 2\n<C>\nend\n", listOf("mine"), emptyList()),
+        Case("two classes", "class A\n  def one\n    alpha = 1\n  end\nend\nclass B\n  def two\n    beta = 2\n<C>\n  end\nend\n", listOf("beta"), listOf("alpha")),
+    )
+
+    @Test fun everyShapeOffersWhatIsInScopeAndNothingFromAnotherMethod() {
+        for (c in cases) {
+            val words = offered(c.text)
+            for (w in c.mustHave) assertTrue("${c.name}: $w is in scope and must be offered", w in words)
+            for (w in c.mustNot) assertFalse("${c.name}: $w belongs to another method", w in words)
+        }
+    }
+
+    @Test fun rubyHasAScopeRuleAndItOnlyRemovesWords() {
+        assertTrue("ruby has a scope rule", ScopedWords.handles("source.ruby"))
+        val text = "class A\n  def m\n    mine = 1\n    mine\n  end\nend\n"
+        val scoped = ScopedWords.inScope(text, 2, 4, "source.ruby")
+        assertTrue("the scope can only remove words", (scoped.toSet() - ScopedWords.words(text).toSet()).isEmpty())
+        assertTrue("the method's own local survives", "mine" in scoped)
+    }
+
+    @Test fun theWalkNamesItsBlocksAndTheirLines() {
+        val text = "class A\n  def m\n    if x\n      y\n    end\n  end\nend\n"
+        val blocks = RubyBlocks.blocks(text)
+        assertEquals("class, def and if, in that order", listOf("class", "def", "if"), blocks.map { it.kind })
+        assertEquals("the if closes before the def", listOf(6, 5, 4), blocks.map { it.close })
+    }
+}

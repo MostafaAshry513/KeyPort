@@ -210,14 +210,15 @@ class KeywordTableTest {
     }
 
     /**
-     * RUBY HAS NO SCOPE RULE YET, and this case records that as a state rather than letting it look finished: the
-     * keyword table is here, the block walk is not, so a .rb file still offers another method's locals. When the walk
-     * lands this assertion flips, and that flip is the point.
+     * THE ASSERTION THAT WAS WRITTEN TO FLIP. When the table landed, ruby had no scope rule and this case asserted that
+     * a .rb file still offered another method's local - a table without a walk should not read as a finished language.
+     * RubyBlocks landed, so it is flipped: the walk exists, and the other method's local is gone.
      */
-    @Test fun rubyStillOffersTheWholeBufferUntilItsBlockWalkLands() {
-        assertFalse("no scope rule for ruby yet", ScopedWords.handles("source.ruby"))
+    @Test fun rubyHasAScopeRuleAndTheOtherMethodsLocalIsGone() {
+        assertTrue("ruby has a scope rule", ScopedWords.handles("source.ruby"))
         val text = "class A\n  def one\n    alpha = 1\n  end\n  def two\n    beta = 2\n  end\nend\n"
         val offered = ScopedWords.inScope(text, 5, 8, "source.ruby")
-        assertTrue("the whole buffer, including another method's local", "alpha" in offered)
+        assertTrue("the caret's own local is offered", "beta" in offered)
+        assertFalse("another method's local is not", "alpha" in offered)
     }
 }
