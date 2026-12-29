@@ -27,7 +27,8 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> 
 # define alive()" written into its guard cell on every row, which reads as a broken harness rather than as a row that has
 # no device. alive() answers "not running" because on this row nothing is: the emitter's own wording says the app is not
 # up, and that is true here. The alternative - inventing a device - is the shape the rest of this tree keeps paying for.
-alive() { return 1; }
+ROW_NO_DEVICE=1   # row_cells' emitter says "no device" rather than "app not running" (see lib/row_cells.inc.sh)
+alive() { return 1; }   # nothing here starts the app; the declaration above is what the cell says
 stamp_provenance || true
 
 REPO=${GITHUB_REPOSITORY:-MostafaAshry513/KeyPort}
