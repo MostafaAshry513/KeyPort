@@ -18,3 +18,4 @@ settings.defaultKeybindings	Preferences: Keyboard Shortcut Command Ids
 settings.ui	Settings: Open Settings
 task.edit	Tasks: Edit tasks.json
 task.run	Tasks: Run Task...
+view.refreshTree	View: Refresh Tree
