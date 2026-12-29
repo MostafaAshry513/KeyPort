@@ -172,7 +172,7 @@ res() { # id feature ok evidence
     # stays in the cell so nothing is hidden, and an undeclared NO-SIGNAL still reds through the allowance check.
     local measured=$r
     [ "$r" = PASS ] && measured="PASS (a row cannot stand on a file that does not exist)"
-    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
+    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty$(row_dump_why "$ROW_EVIDENCE_MISSING"); the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
   fi
   # THE SAME RULE AS resn BELOW: a device that is gone is not an app that died. Run 49091197253 lost emulator-5554 mid-run and its
   # row was written FAIL with NO-SIGNAL evidence. When adb cannot see the device the row keeps the verdict its measurement gave; the
@@ -229,7 +229,7 @@ res_srv() { # id feature ok evidence
   if ! row_evidence_missing "$4"; then
     local measured=$r
     [ "$r" = PASS ] && measured="PASS (a row cannot stand on a file that does not exist)"
-    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty; the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
+    r=NO-SIGNAL; set -- "$1" "$2" 0 "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty$(row_dump_why "$ROW_EVIDENCE_MISSING"); the row's own measurement said ${measured}. Not a product finding, so this is NO-SIGNAL.]"
   fi
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; mark_written "$1"; row_post_write; }
@@ -264,7 +264,7 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
     elif [ "${CRASH_KIND:-}" = nowindow ]; then r=NO-SIGNAL; set -- "$1" "$2" "$3" "NO-SIGNAL: this row's crash check had no log window (${CRASH_WHY}); $4"; fi
   fi
   if ! row_evidence_missing "$4"; then
-    set -- "$1" "$2" "$3" "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty. Not a product finding.]"
+    set -- "$1" "$2" "$3" "$4 [HARNESS: the evidence names ${ROW_EVIDENCE_MISSING}, which this run did not write or left empty$(row_dump_why "$ROW_EVIDENCE_MISSING"). Not a product finding.]"
   fi
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; mark_written "$1"; row_post_write; }

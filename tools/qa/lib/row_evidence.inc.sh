@@ -114,6 +114,23 @@ sys.exit(0 if d[-8:-4] == b"IEND" else 1)
 PYPNG
 }
 
+row_dump_why() { # comma list of missing names -> "; the dump for X failed: <reason>" for each that the helper recorded
+  # A ROW THAT ABSTAINS BECAUSE ITS SCREEN IS EMPTY SHOULD SAY WHY THE SCREEN IS EMPTY. row_evidence_missing() names the
+  # file the row could not stand on; lib/dump.inc.sh writes $OUT/dumpfail-<name>.txt with the reason it gave up, so the
+  # two together are the sentence a reader needs: not "w1.xml is empty" but "w1.xml is empty because the dump did not
+  # return within 25s" or "...because what came back is truncated". Without this the abstention names the instrument and
+  # not the fault, which is the half of the repair the row still owed after the reader learned to refuse.
+  local n base f why=""
+  for n in $(printf '%s' "$1" | tr ',' ' '); do
+    case "$n" in *.xml) ;; *) continue ;; esac
+    base=${n##*/}; base=${base%.xml}
+    f="${OUT:-}/dumpfail-$base.txt"
+    [ -s "$f" ] || continue
+    why="$why; the dump for $n failed: $(head -c 400 "$f" | tr '\n' ' ' | tr -s ' ')"
+  done
+  printf '%s' "$why"
+}
+
 row_evidence_missing() { # evidence text : sets ROW_EVIDENCE_MISSING to a comma list, returns 0 when nothing is missing
   local tok t
   ROW_EVIDENCE_MISSING=""
