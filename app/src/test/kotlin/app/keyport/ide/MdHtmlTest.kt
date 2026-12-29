@@ -80,4 +80,24 @@ class MdHtmlTest {
         val out = MdHtml.document("![shot](https://x.test/a.png)\n")
         assertTrue("nothing to warn about: " + out.notes, out.notes.isEmpty())
     }
+    @Test fun aFootnoteReferenceLandsOnTheNoteItNames() {
+        val html = MdHtml.document("text[^1] and more[^2]\n\n[^1]: the first note\n\n[^2]: the second note\n").html
+        assertTrue("the reference must be written", html.contains("href=\"#fn-1\""))
+        assertTrue("the first note must define the anchor the reference names", html.contains("id=\"fn-1\""))
+        assertTrue(html.contains("href=\"#fn-2\""))
+        assertTrue(html.contains("id=\"fn-2\""))
+    }
+
+    @Test fun everyFragmentReferenceInTheFileHasATarget() {
+        // The general form of the test above, so a future anchor scheme cannot be added without its target: every
+        // href="#x" in the document must have an id="x" somewhere in the same file.
+        val html = MdHtml.document(
+            "a[^one] b[^two]\n\n[^one]: first\n\n[^two]: second\n"
+        ).html
+        val targets = Regex("href=\"#([^\"]+)\"").findAll(html).map { it.groupValues[1] }.toSet()
+        val ids = Regex("id=\"([^\"]+)\"").findAll(html).map { it.groupValues[1] }.toSet()
+        assertTrue("no fragment references were written, so this test proves nothing", targets.isNotEmpty())
+        assertEquals("a fragment link with no target: " + (targets - ids), emptySet<String>(), targets - ids)
+    }
+
 }

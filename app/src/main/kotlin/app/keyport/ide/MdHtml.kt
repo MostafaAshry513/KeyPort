@@ -54,7 +54,12 @@ object MdHtml {
             val start = if (b.ordered && b.start != 1) " start=\"" + b.start + "\"" else ""
             val open = "$indent<$tag$start>\n"
             val items = buildString {
-                for (it in b.items) {
+                for ((idx, it) in b.items.withIndex()) {
+                    // A FOOTNOTE'S NUMBER IS A LINK TARGET, so the list that carries the notes has to define it. The
+                    // reference in the text is written as <a href="#fn-1">, and without this id that link lands on
+                    // nothing - in the file the reader was told is self-contained. The number is the item's position in
+                    // the ordered list, which is the same number the reference was given.
+                    val anchor = if (b.footnotes) " id=\"fn-" + (b.start + idx) + "\"" else ""
                     // A task item keeps its checkbox state as a disabled input: the tick is information the document
                     // carries, and dropping it would change what the reader sees.
                     val mark = when (it.checked) {
@@ -63,7 +68,7 @@ object MdHtml {
                         false -> "<input type=\"checkbox\" disabled> "
                     }
                     val body = blocks(it.blocks, "$indent  ")
-                    append("$indent  <li>").append(mark).append(body.trimStart().removeSuffix("\n"))
+                    append("$indent  <li$anchor>").append(mark).append(body.trimStart().removeSuffix("\n"))
                     append("</li>\n")
                 }
             }
