@@ -688,7 +688,13 @@ def unjudged_listing(root='.'):
     lines = []
     for g, title in (('host', 'HOST-SIDE, no emulator: these can and should be judged by a push-triggered job'),
                      ('device', 'DEVICE: cannot be push-judged - an emulator on a runner is minutes per row'),
-                     ('dead', 'RUN BY NO JOB AT ALL: wire it or delete it, and say which')):
+                     # THE LABEL SAID "RUN BY NO JOB AT ALL", WHICH READS AS THE SAME PREDICATE AS THE HEADER'S "run by
+                     # nothing: N" - and the two disagreed on 2026-12-29: the header counted six (pop - runs, no workflow
+                     # line names it) while this group printed (0), because it is built from the unreachable walk, which
+                     # sees a script invoked from a matrix entry or from another script. Both numbers were true about
+                     # different questions, which is the defect: one population printed under two labels that read alike.
+                     ('dead', 'NOT INVOKED ANYWHERE IN THE TREE (unreachable walk, matrix and script calls included): wire it '
+                              'or delete it, and say which')):
         lines.append('%s (%d)' % (title, len(groups[g])))
         for n in groups[g]:
             lines.append('  %s  %s' % (n, why.get(n, 'no reason recorded')))
@@ -740,8 +746,13 @@ def main(argv):
         # the one that reds when it is short of the population, and it prints beside it so a reader never reads the first
         # as the defect. The gap between them is the set of checkers whose subject is not a push: they are counted, named
         # in the baseline where they are debt, and green because they measure where their subject lives.
-        print('checkers run by some job on this tree: %d of %d (run by nothing: %d)'
-              % (len([p for p in pop if p in runs]), len(pop), len([p for p in pop if p not in runs])))
+        # THE NAMES COME WITH THE NUMBER. "(run by nothing: 6)" with no list is a line nobody can check, and it was the
+        # half of the contradiction that could not be settled without opening the module.
+        unrun = [p for p in pop if p not in runs]
+        print('checkers a workflow line names on this tree: %d of %d (not named by any workflow line: %d)'
+              % (len([p for p in pop if p in runs]), len(pop), len(unrun)))
+        for n in unrun:
+            print('  NOT-NAMED %s' % n)
         print('checkers judged by a push-triggered job: %d of %d (the rest are named in %s)'
               % (len([p for p in pop if p in judges]), len(pop), JUDGING_BASELINE))
         # A CHECK THAT JUDGES WIRING HAS TO BE WIRED ITSELF, AND THE FIRST VERSION OF THIS ASSERTION PROVED WHY THAT
