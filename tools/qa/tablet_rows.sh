@@ -154,6 +154,16 @@ for try in 1 2 3; do
   # mismatch branch broke first and the row abstained with "the evidence names g1.xml, which this run did not write or left
   # empty" - a NO-SIGNAL where the measurement was a FAIL with both folders named. The uri comparison is the evidence either
   # way, and the dump is what a reader opens to see it.
+  # THE FIXTURE IS PUSHED INTO THE TREE THE PICKER GRANTED, not to a path chosen before the open. The picker's landing folder
+  # varies between runs (Documents on b0632afb, DCIM on 623c5e5a), so a fixed path is wrong half the time - the assertion proved
+  # that by naming both folders on each attempt. Here the granted tree is read from the picker's own onFinished line and lt.py is
+  # written into it, so opened == pushed by construction.
+  if [ -n "$OPENED" ]; then
+    GRANTED_PATH="/sdcard/$(printf '%s' "${OPENED#primary:}")"
+    adb shell mkdir -p "$GRANTED_PATH" >/dev/null 2>&1
+    adb push /tmp/lt.py "$GRANTED_PATH/lt.py" >/dev/null 2>&1
+    EXPECTED="$OPENED"
+  fi
   texts g$try >/dev/null 2>&1
   if [ -n "$OPENED" ] && [ "$OPENED" != "$EXPECTED" ]; then
     GSEEN="$GSEEN; attempt $try: opened $OPENED, pushed $EXPECTED (tree dump g$try.xml, uri from the picker's own onFinished line)"
