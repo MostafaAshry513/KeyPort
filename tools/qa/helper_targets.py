@@ -58,6 +58,28 @@ USAGE  read by mutation_harness.py --helper
 # one level up.
 
 TARGETS = {
+    # ---- TEN DECLARATIONS ADDED WHEN THE WALK NAMED THEM, AND THE COUNT'S METHOD IS THE POINT ----
+    # The ten below were the whole of the walk's first shard on 2026-12-29: subjects that source a helper from the tree and
+    # had no declaration, which the operator reports as a finding rather than a pass. The python counts are CALLS MADE BY
+    # THE SUBJECT'S self_test, measured by wrapping every module-level function and running it (the method this file's
+    # header describes), not call sites.
+    # exec_bit_check.py IS THE EXCEPTION AND ITS ZERO IS MEASURED TOO: its self_test runs the script as a SUBPROCESS against
+    # a temporary git tree, so no in-process call count exists. findings() is the decision the fixture drives - it is what
+    # turns the tracked modes into the list of non-executable scripts - so breaking it is what the walk should do.
+    'exec_bit_check.py':            ('findings', 0),
+    'junit_verdict.py':             ('read_results', 7),
+    'mutual_recursion_check.py':    ('calls', 15),
+    'palette_ids_check.py':         ('measure', 5),
+    'palette_rows_check.py':        ('check', 4),
+    'run_timings.py':               ('seconds_between', 11),
+    'snippet_gate_check.py':        ('enclosing_start', 6),
+    'raw_dump_check.py':            ('sites', 13),
+    # THE TWO SHELL SUBJECTS SOURCE THEIR HELPER, so the entry names the lib and what breaking it means: fixture_push owns the
+    # push and the EXIT trap that removes what it pushed - broken, the fixture is left on the device and the self-test's
+    # "an early exit removes the fixture too" case reds. grant_stop is the run-level stop that counts the abstaining rows
+    # and answers 2; broken, the self-test's "the sentence carries the count read off the ledger" reds.
+    'download_fixture_selftest.sh': ('lib/download_fixture.inc.sh', 'fixture_push and the EXIT trap that removes what it pushed'),
+    'grant_stop_selftest.sh':       ('lib/grant_stop.inc.sh', 'grant_stop: the reason, the ledger count and the answer 2'),
     # chord_problems() IS THE WHOLE SUBJECT: it reads the advertised chords and the branches that claim them,
     # and both findings are one comparison inside it - `len(group) > 1` for a chord assigned twice and
     # `if not missing` for a branch that does not test a modifier the chord carries. Flipping either makes the

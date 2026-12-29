@@ -30,14 +30,19 @@ on:
   pull_request:
   workflow_dispatch:
 
-# THE HOST CHECKS ARE THE LONGEST RUN ON THE TREE AND THE ONE A PUSH MOST OFTEN KILLS. A group keyed on the ref alone
-# with cancel-in-progress true means any push during the twenty-five minutes this takes cancels it, so a landing's host
-# verdict is whatever the last push happened to allow. Measured on 2026-12-20 in build.yml, which already carries this
-# shape: two of five builds cancelled, three completed, nothing that was running was killed. The operating rule that
-# follows is the one already in use: do not push while a host run you need is running - wait for it to finish, then push.
+# WHAT THIS WORKFLOW GUARANTEES, AND WHAT IT DOES NOT. The comment here used to say that a group keyed on the ref with
+# cancel-in-progress false meant a host verdict for every commit on main. It does not: with a concurrency group, one run
+# executes and one stays pending, and a NEW push cancels the PENDING one whatever cancel-in-progress says. cancel-in-progress
+# only decides whether a RUNNING run is killed. Measured on 2026-12-29: runs 52441152715 (02cfc25c) and one on 76744e64 both
+# went completed/cancelled with total_count 0 - no job ever started - while the setting said false.
+#
+# So the guarantee is now stated as what actually happens and the setting is set to match it: THE TIP OF MAIN IS MEASURED,
+# NOT EVERY COMMIT. One run per burst instead of one per push, and no commit left believing it was checked when its run
+# never started. A red is attributed by comparing check NAMES against the last tree with a known reading, not by assuming a
+# run's count belongs to this commit - the shard count changes between runs, so counts are not comparable across it.
 concurrency:
   group: host-checks-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ !(github.ref == 'refs/heads/main' || github.ref == 'refs/heads/qa/land-keyboard-flow') }}
+  cancel-in-progress: true
 
 jobs:
   # THE SUITE IS ONE JOB PER SHARD, AND THE PARTITION IS PROVEN BEFORE ANY OF THEM RUNS. the whole registry on one runner is
