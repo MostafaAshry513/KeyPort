@@ -52,7 +52,7 @@ class MdTableColumnTest {
         val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
         assertTrue(act.contains("Cmd(\"Edit: Insert a Table Column to the Right\", \"\") { insertTableColumnRight() }"))
         assertTrue(act.contains("\"edit.tableColumnRight\" to { insertTableColumnRight() }"))
-        val helper = Regex("private fun insertTableColumnRight\\(\\) \\{([\\s\\S]{0,2200}?)\\n    }").find(act)?.groupValues?.get(1) ?: ""
+        val helper = Regex("private fun insertTableColumnRight\\(\\) \\{([\\s\\S]{0,4000}?)\\n    }").find(act)?.groupValues?.get(1) ?: ""
         assertTrue(helper.contains("MdTableColumn.insert("))
         assertTrue("the block around the caret is the scope", helper.contains("tableBlock"))
         assertTrue("one batch edit, one undo", helper.contains("beginBatchEdit()") && helper.contains("endBatchEdit()"))

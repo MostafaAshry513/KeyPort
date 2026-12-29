@@ -9372,7 +9372,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         }
         // The caret past the last pipe is past the last cell: the new column goes at the end.
         if (caretText.trimStart().startsWith("|")) index--
-        val out = MdTableColumn.insert(tableBlock, index.coerceAtLeast(0))
+        // TO THE RIGHT OF THE CARET'S CELL, WHICH IS ONE PAST IT. `insert` puts the new cell AT the index it is given and
+        // pushes what was there to the right, so passing the caret's own index would put the column to the LEFT of the
+        // cell the reader is standing in - the opposite of what the command's name says. Found while adding the "above"
+        // row command and reading the two column commands side by side.
+        val out = MdTableColumn.insert(tableBlock, (index + 1).coerceAtLeast(0))
         if (out == null) { say("edit.tableColumnRight", "This line is not a table row: it has no pipe"); return }
         val start = t.getCharIndex(first, 0)
         val end = t.getCharIndex(last, t.getLineString(last).length)
