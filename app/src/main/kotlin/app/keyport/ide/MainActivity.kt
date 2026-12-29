@@ -3114,7 +3114,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val hint = when {
             palMode == PalMode.SEARCH -> if (palInfo.isEmpty()) "Type text, Enter to search all files" + flagsLabel() else palInfo
             palMode == PalMode.FILES && ws == null -> "No folder open. Ctrl+Shift+O"
-            palMode == PalMode.FILES && matches.isEmpty() -> if (ws?.scanning == true) "Scanning..." else "No match" + (ws?.scanNote?.takeIf { it.isNotEmpty() }?.let { " ($it)" } ?: "")
+            palMode == PalMode.FILES -> PaletteHint.files(ws?.scanning == true, matches.size, ws?.scanNote.orEmpty())
             palMode == PalMode.GIT -> palInfo
             palMode == PalMode.PROBLEMS && palRows.isEmpty() -> "No problems"
             palMode == PalMode.SYMBOLS && palRows.isEmpty() -> if (symbolsBuilding) "Indexing symbols..." else "No symbols match"

@@ -85,6 +85,12 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St
     fun loadRoot() {
         rows.clear()
         selected = 0
+        // A SCAN STARTS HERE, SO THE PALETTE HAS TO KNOW IT. `scanning` defaulted to true once, for the first open, and
+        // nothing set it back: after any refresh the quick-open palette read a scan in flight as a finished one, so an
+        // empty list printed "No match" over a folder it had not finished reading - and because the flag never changed,
+        // the effect that re-filters the list on it never ran either, so a refreshed index did not reach the palette
+        // until the user typed another character.
+        scanning = true
         val gen = ++scanGen   // a newer scan makes older ones stop publishing
         Thread {
             val top = list(rootDocId, "")
@@ -177,6 +183,7 @@ class Workspace(private val context: Context, val treeUri: Uri, rootOverride: St
 
     /** Reload the tree keeping expanded folders open (re-lists each expanded dir). */
     fun refresh() {
+        scanning = true   // see loadRoot: a refresh is a scan, and the palette has to know one is running
         val open = rows.filter { it.expanded }.map { it.entry.docId }.toSet()
         val sel = rows.getOrNull(selected)?.entry?.docId
         val gen = ++scanGen
