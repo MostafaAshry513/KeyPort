@@ -88,7 +88,14 @@ class RemoteCompletionLanguage(
                 txt[lineStart(txt, position.line) + position.column - 1] == '.'
             val plan0 = if (!snippetsAllowedFor(memberAccess)) null else
                 SnippetEngine.publishPlan(p, Snippets.languageForFile(uri), items.map { it.label })
-            val pref = items.filter { matchesPrefix(it, p) }
+            // THE PREFIX BAND IS ORDERED, NOT LEFT IN THE SERVER ORDER. A language server answers sorted by name, so
+            // inside the band the tightest prefix sits wherever the alphabet puts it: pth answers defpath, fpathconf
+            // and fspath above path, and Enter commits the first row. That is the failure FuzzyCompletionRank was
+            // written for and the python path already asks it; this was the one place the ranker was not consulted.
+            // The subsequence band below stays in server order - it is already the second band, and the ranker's job
+            // here is which prefix match comes first.
+            val prefRows = items.filter { matchesPrefix(it, p) }
+            val pref = FuzzyCompletionRank.order(p, prefRows.map { it.label }).map { prefRows[it] }
             val sub = if (p.length >= 2) items.filter { !matchesPrefix(it, p) && matchesSubsequence(it, p) } else emptyList()
             android.util.Log.i("KeyPortLsp", "completion: ${position.line}:${position.column} prefix='$p' raw=${items.size} prefixHits=${pref.size} subseqHits=${sub.size} textLen=${txt.length} ms=${android.os.SystemClock.uptimeMillis() - t0}")
             for (i in (pref + sub).take(50)) {
