@@ -93,6 +93,7 @@ edit.selectWords	Edit: Select Whole Words
 edit.shrinkLine	Edit: Shrink the Selection by a Line
 edit.shrinkSelection	Edit: Shrink Selection
 edit.sortAsc	Edit: Sort Lines Ascending
+edit.sortByColumn	Edit: Sort the Selected Lines by a Column...
 edit.sortByLastWord	Edit: Sort the Selected Lines by Their Last Word
 edit.sortDesc	Edit: Sort Lines Descending
 edit.sortLength	Edit: Sort Lines by Length
