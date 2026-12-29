@@ -16,12 +16,12 @@ class KeywordTableTest {
 
     private val scopesWithATable = listOf(
         "source.java", "source.kotlin", "source.js", "source.js.jsx", "source.ts", "source.tsx", "source.shell",
-        "source.go", "source.rust", "source.c", "source.cpp", "source.php", "source.groovy",
+        "source.go", "source.rust", "source.c", "source.cpp", "source.php", "source.groovy", "source.ruby",
     )
 
     private val scopesWithoutATable = listOf(
         "source.python", "source.yaml", "source.toml", "source.sql", "source.dockerfile",
-        "text.html.markdown", "source.json", "source.ruby", null,
+        "text.html.markdown", "source.json", null,
     )
 
     @Test fun everyScopeWithATableHasOneAndTheRestAreEmpty() {
@@ -189,5 +189,35 @@ class KeywordTableTest {
         val groovy = "task build {\n    doLast {\n    }\n}"
         assertTrue("synchronized is not in this file, so only the table can supply it",
             ScopedWords.candidates(groovy, 1, 4, "source.groovy", "synch").any { it.word == "synchronized" })
+    }
+
+    @Test fun rubyHasItsReservedWords() {
+        val ruby = KeywordTable.keywordsFor("source.ruby")
+        for (w in listOf("def", "end", "do", "elsif", "ensure", "rescue", "retry", "unless", "until", "yield", "self", "super")) {
+            assertTrue("$w must be offered in a .rb file", w in ruby)
+        }
+        for (w in listOf("BEGIN", "END", "__FILE__", "__LINE__", "__ENCODING__")) assertTrue("$w is a Ruby keyword", w in ruby)
+        // `defined?` is a keyword and not an identifier, so it cannot be offered as a word.
+        assertFalse("defined? is not an identifier", "defined?" in ruby)
+        for (w in listOf("fun", "fn", "func", "val", "let", "mut", "pub", "impl", "trait")) assertFalse("$w is not a Ruby word", w in ruby)
+    }
+
+    @Test fun aRubyFileGetsItsKeywordsAtThePopup() {
+        val ruby = "def build\n  puts 1\nend\n"
+        assertTrue("rescue is not in this file, so only the table can supply it",
+            ScopedWords.candidates(ruby, 1, 4, "source.ruby", "rescu").any { it.word == "rescue" })
+        assertTrue("and retry", ScopedWords.candidates(ruby, 1, 4, "source.ruby", "ret").any { it.word == "retry" })
+    }
+
+    /**
+     * RUBY HAS NO SCOPE RULE YET, and this case records that as a state rather than letting it look finished: the
+     * keyword table is here, the block walk is not, so a .rb file still offers another method's locals. When the walk
+     * lands this assertion flips, and that flip is the point.
+     */
+    @Test fun rubyStillOffersTheWholeBufferUntilItsBlockWalkLands() {
+        assertFalse("no scope rule for ruby yet", ScopedWords.handles("source.ruby"))
+        val text = "class A\n  def one\n    alpha = 1\n  end\n  def two\n    beta = 2\n  end\nend\n"
+        val offered = ScopedWords.inScope(text, 5, 8, "source.ruby")
+        assertTrue("the whole buffer, including another method's local", "alpha" in offered)
     }
 }
