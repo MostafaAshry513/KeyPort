@@ -1153,6 +1153,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Straighten the Selection's Dashes", "") { straightenDashes() },
         Cmd("Edit: Fold Fullwidth Characters", id = "edit.foldFullwidth", "") { foldFullwidth() },
         Cmd("Edit: Remove the List Markers", id = "edit.stripListMarkers", "") { stripListMarkers() },
+        Cmd("Edit: Strip the Selection's Emphasis", id = "edit.stripEmphasis", "") { stripEmphasis() },
         Cmd("Edit: Reverse the Order of the Selected Words", "") { reverseSelectedWords() },
         Cmd("Edit: Trim the Selection's Edges", "") { trimSelectionEdges() },
         Cmd("Edit: Number the Selected Lines From...", "") { numberSelectedLinesFrom() },
@@ -1233,7 +1234,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.joinLines" to { editOp { EditOps.joinLines(it) } }, "edit.splitLines" to { splitSelectionIntoLines() }, "edit.joinWith" to { joinLinesWithSeparator() }, "edit.joinQuoted" to { joinLinesAsQuotedList() }, "edit.flatten" to { flattenSelection() }, "edit.dedentCommon" to { removeCommonIndent() }, "edit.wrapQuotes" to { wrapSelectionInQuotes() }, "edit.numberLines" to { numberSelectedLines() },
         "edit.sortWords" to { sortSelectedWords() }, "edit.sortAsc" to { editOp { EditOps.sortLines(it, false) } }, "edit.sortDesc" to { editOp { EditOps.sortLines(it, true) } }, "edit.sortNumAsc" to { editOp { EditOps.sortLinesNumeric(it, false) } }, "edit.sortNumDesc" to { editOp { EditOps.sortLinesNumeric(it, true) } }, "edit.sortLength" to { editOp { EditOps.sortLinesByLength(it) } }, "edit.sortByLastWord" to { sortLinesByLastWord() }, "edit.sortNatural" to { editOp { EditOps.sortLinesNatural(it) } }, "edit.reverseLines" to { editOp { EditOps.reverseLines(it) } }, "edit.removeDuplicateLines" to { editOp { val n = EditOps.removeDuplicateLines(it); toast(if (n == 0) "No duplicate lines" else "Removed $n duplicate line(s)") } }, "edit.removeBlankLines" to { editOp { val n = EditOps.removeBlankLines(it); toast(if (n == 0) "No blank lines" else "Removed $n blank line(s)") } }, "edit.collapseBlankLines" to { collapseBlankLines() }, "edit.collapseSpaces" to { collapseSpaces() }, "edit.trimEdges" to { trimEdgeBlankLines() }, "edit.filterLines" to { keepLinesContainingSelection() }, "edit.dropLines" to { dropLinesContainingSelection() }, "edit.countStats" to { countTextStats() },
         "edit.upper" to { editOp { EditOps.changeCase(it, true) } }, "edit.lower" to { editOp { EditOps.changeCase(it, false) } }, "edit.toggleCase" to { editOp { EditOps.toggleCase(it) } }, "edit.capitalizeWords" to { editOp { EditOps.capitalizeWords(it) } },
-        "edit.toCamel" to { transformCase("edit.toCamel", CaseConvert.Style.CAMEL) }, "edit.toPascal" to { transformCase("edit.toPascal", CaseConvert.Style.PASCAL) }, "edit.toSnake" to { transformCase("edit.toSnake", CaseConvert.Style.SNAKE) }, "edit.toKebab" to { transformCase("edit.toKebab", CaseConvert.Style.KEBAB) }, "edit.toConstant" to { transformCase("edit.toConstant", CaseConvert.Style.CONSTANT) }, "edit.toSentence" to { transformSentenceCase() }, "edit.dedupeWords" to { removeDuplicateWords() }, "edit.tableRowDelete" to { deleteTableRowAtCaret() }, "edit.tableColumnDelete" to { deleteTableColumnAtCaret() }, "edit.alignTable" to { alignTable() }, "edit.straightQuotes" to { straightenQuotes() }, "edit.stripInvisible" to { stripInvisibleChars() }, "edit.straightDashes" to { straightenDashes() }, "edit.foldFullwidth" to { foldFullwidth() }, "edit.stripListMarkers" to { stripListMarkers() }, "edit.reverseWords" to { reverseSelectedWords() }, "edit.trimSelectionEdges" to { trimSelectionEdges() }, "edit.numberLinesFrom" to { numberSelectedLinesFrom() }, "markdown.listFromSelection" to { markdownListFromSelection() }, "edit.curlyQuotes" to { curlyQuotes() }, "edit.trimTrailingPunct" to { trimTrailingPunctuation() }, "edit.base64Encode" to { editOp { if (!EditOps.base64Encode(it)) say("edit.base64Encode", "No selection or word to encode") } }, "edit.base64Decode" to { editOp { if (!EditOps.base64Decode(it)) say("edit.base64Decode", "Not valid Base64 text (UTF-8)") } }, "edit.urlEncode" to { editOp { if (!EditOps.urlEncode(it)) say("edit.urlEncode", "No selection or word to encode") } }, "edit.urlDecode" to { editOp { if (!EditOps.urlDecode(it)) say("edit.urlDecode", "Not valid URL percent-encoding (UTF-8)") } }, "edit.jsonEscape" to { editOp { if (!EditOps.jsonEscape(it)) say("edit.jsonEscape", "No selection or word to escape") } }, "edit.jsonUnescape" to { editOp { if (!EditOps.jsonUnescape(it)) say("edit.jsonUnescape", "Not valid JSON string escapes") } }, "edit.stripHtml" to { stripHtmlFromSelection() }, "edit.toggleTrailingComma" to { toggleTrailingCommas() }, "edit.wrapBrackets" to { wrapSelectionInBrackets() }, "edit.tableRowBelow" to { insertTableRowBelow() }, "edit.tableColumnRight" to { insertTableColumnRight() }, "edit.stripAnsi" to { editOp { val n = EditOps.stripAnsi(it); toast(if (n == 0) "No ANSI escape codes" else "Removed $n ANSI escape code(s)") } }, "edit.formatJson" to { editOp { if (EditOps.formatJson(it)) toast("Formatted JSON") else say("edit.formatJson", "Invalid JSON") } }, "edit.linesToJsonArray" to { linesAsJsonArray() }, "edit.jsonArrayToLines" to { jsonArrayToLines() }, "edit.minifyJson" to { editOp { if (EditOps.minifyJson(it)) toast("Minified JSON") else say("edit.minifyJson", "Invalid JSON") } },
+        "edit.toCamel" to { transformCase("edit.toCamel", CaseConvert.Style.CAMEL) }, "edit.toPascal" to { transformCase("edit.toPascal", CaseConvert.Style.PASCAL) }, "edit.toSnake" to { transformCase("edit.toSnake", CaseConvert.Style.SNAKE) }, "edit.toKebab" to { transformCase("edit.toKebab", CaseConvert.Style.KEBAB) }, "edit.toConstant" to { transformCase("edit.toConstant", CaseConvert.Style.CONSTANT) }, "edit.toSentence" to { transformSentenceCase() }, "edit.dedupeWords" to { removeDuplicateWords() }, "edit.tableRowDelete" to { deleteTableRowAtCaret() }, "edit.tableColumnDelete" to { deleteTableColumnAtCaret() }, "edit.alignTable" to { alignTable() }, "edit.straightQuotes" to { straightenQuotes() }, "edit.stripInvisible" to { stripInvisibleChars() }, "edit.straightDashes" to { straightenDashes() }, "edit.foldFullwidth" to { foldFullwidth() }, "edit.stripListMarkers" to { stripListMarkers() }, "edit.stripEmphasis" to { stripEmphasis() }, "edit.reverseWords" to { reverseSelectedWords() }, "edit.trimSelectionEdges" to { trimSelectionEdges() }, "edit.numberLinesFrom" to { numberSelectedLinesFrom() }, "markdown.listFromSelection" to { markdownListFromSelection() }, "edit.curlyQuotes" to { curlyQuotes() }, "edit.trimTrailingPunct" to { trimTrailingPunctuation() }, "edit.base64Encode" to { editOp { if (!EditOps.base64Encode(it)) say("edit.base64Encode", "No selection or word to encode") } }, "edit.base64Decode" to { editOp { if (!EditOps.base64Decode(it)) say("edit.base64Decode", "Not valid Base64 text (UTF-8)") } }, "edit.urlEncode" to { editOp { if (!EditOps.urlEncode(it)) say("edit.urlEncode", "No selection or word to encode") } }, "edit.urlDecode" to { editOp { if (!EditOps.urlDecode(it)) say("edit.urlDecode", "Not valid URL percent-encoding (UTF-8)") } }, "edit.jsonEscape" to { editOp { if (!EditOps.jsonEscape(it)) say("edit.jsonEscape", "No selection or word to escape") } }, "edit.jsonUnescape" to { editOp { if (!EditOps.jsonUnescape(it)) say("edit.jsonUnescape", "Not valid JSON string escapes") } }, "edit.stripHtml" to { stripHtmlFromSelection() }, "edit.toggleTrailingComma" to { toggleTrailingCommas() }, "edit.wrapBrackets" to { wrapSelectionInBrackets() }, "edit.tableRowBelow" to { insertTableRowBelow() }, "edit.tableColumnRight" to { insertTableColumnRight() }, "edit.stripAnsi" to { editOp { val n = EditOps.stripAnsi(it); toast(if (n == 0) "No ANSI escape codes" else "Removed $n ANSI escape code(s)") } }, "edit.formatJson" to { editOp { if (EditOps.formatJson(it)) toast("Formatted JSON") else say("edit.formatJson", "Invalid JSON") } }, "edit.linesToJsonArray" to { linesAsJsonArray() }, "edit.jsonArrayToLines" to { jsonArrayToLines() }, "edit.minifyJson" to { editOp { if (EditOps.minifyJson(it)) toast("Minified JSON") else say("edit.minifyJson", "Invalid JSON") } },
         "edit.detectIndent" to { detectIndentation() },
         "edit.indentToSpaces" to { editOp { convertIndent(it, true) } },
         "edit.indentToTabs" to { editOp { convertIndent(it, false) } },
@@ -9661,6 +9662,38 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         }
         doc.dirty = true
         say("edit.sortByLastWord", "Sorted " + sorted.count { it.isNotBlank() } + " line(s) by their last word")
+    }
+
+    /**
+     * Edit: Strip the Selection's Emphasis - the inverse of the emphasis toggles and the paste that needs it: text copied
+     * out of a note arrives as `**bold**`, `_italic_`, `~~struck~~` and a backticked `code`, and pasted into a chat
+     * message, a commit subject or a plain-text field the markers are noise. [EmphasisStrip.of] removes PAIRS only - a
+     * lone `*`, an unclosed `**` and a backtick with no partner are left exactly as they are, because guessing at half a
+     * pair is how a stripper deletes text the reader wanted - and treats `*` and `_` as delimiters only by their
+     * neighbours, so `snake_case_name` and `2*3*4` survive. Selection or whole document, one batch edit and one undo;
+     * nothing removed is refused out loud.
+     */
+    private fun stripEmphasis() {
+        val ed = editor ?: run { say("edit.stripEmphasis", "No editor to change"); return }
+        val doc = docs.getOrNull(active) ?: run { say("edit.stripEmphasis", "No file is open"); return }
+        val c = ed.cursor
+        val selected = c.isSelected
+        val start = if (selected) c.left else 0
+        val end = if (selected) c.right else ed.text.length
+        val out = EmphasisStrip.of(ed.text.subSequence(start, end).toString())
+        if (out == null) { say("edit.stripEmphasis", "No emphasis markers in the selection"); return }
+        val t = ed.text
+        t.beginBatchEdit()
+        try {
+            t.replace(start, end, out)
+        } finally {
+            t.endBatchEdit()
+        }
+        val p = t.indexer.getCharPosition(start)
+        val q = t.indexer.getCharPosition(start + out.length)
+        ed.setSelectionRegion(p.line, p.column, q.line, q.column)
+        doc.dirty = true
+        say("edit.stripEmphasis", "Stripped the emphasis")
     }
 
     private fun stripListMarkers() {

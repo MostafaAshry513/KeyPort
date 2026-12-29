@@ -104,6 +104,7 @@ edit.splitLines	Edit: Split Selection into Lines...
 edit.straightDashes	Edit: Straighten the Selection's Dashes
 edit.straightQuotes	Edit: Straighten the Selection's Quotes
 edit.stripAnsi	Edit: Strip ANSI Escape Codes
+edit.stripEmphasis	Edit: Strip the Selection's Emphasis
 edit.stripHtml	Edit: Strip HTML Tags from the Selection
 edit.stripInvisible	Edit: Remove Invisible Characters
 edit.stripListMarkers	Edit: Remove the List Markers
