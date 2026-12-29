@@ -97,12 +97,18 @@ class PythonLanguage(
         val gapMs = if (previousAt == 0L) -1L else (t0 - previousAt) / 1_000_000L
         val prefix = CompletionHelper.computePrefix(content, position, MyCharacter::isJavaIdentifierPart)
         try {
+            // THE CAP IS ASKED BEFORE THE COPY, and from the document's own index rather than from the text: a buffer
+            // whose caret sits past 500k used to copy itself in full - 2 MB per keystroke on a 1 MB file - only to
+            // return one line later. The truncation below still needs the text, so a buffer under the cap copies once,
+            // exactly as before. A position the document refuses falls through to the old path rather than bailing out
+            // on a guess.
+            val caretAt = runCatching { content.getCharIndex(position.line, position.column) }.getOrNull()
+            if (caretAt != null && caretAt > MAX_SOURCE) { base.requireAutoComplete(content, position, publisher, extraArguments); return }
             val full = content.reference.toString()
             // jedi counts code points, not UTF-16 units: convert the column on the cursor line.
             var ls = 0; var ln = position.line
             while (ln > 0 && ls < full.length) { if (full[ls] == '\n') ln--; ls++ }
             val end = (ls + position.column).coerceAtMost(full.length)
-            if (end > MAX_SOURCE) { base.requireAutoComplete(content, position, publisher, extraArguments); return }
             // jedi re-parses the whole file on every keystroke: cap what we send.
             val source = if (full.length > MAX_SOURCE) full.substring(0, MAX_SOURCE) else full
             val col = full.codePointCount(ls, end)
