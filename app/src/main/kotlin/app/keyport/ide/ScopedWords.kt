@@ -38,7 +38,7 @@ object ScopedWords {
      */
     fun inScope(text: String, line: Int, col: Int, scope: String?): List<String> {
         if (scope != null && scope in BRACE) return dedupe(blockWords(text, line, col) + topLevelWords(text))
-        if (scope == "source.shell") return dedupe(shellFunctionWords(text, line) + shellTopLevelWords(text))
+        if (scope == "source.shell") return dedupe(shellWords(text, line))
         if (scope == "source.lua") return dedupe(luaWords(text, line))
         if (scope == "source.yaml") return dedupe(yamlLevelWords(text, line))
         return dedupe(words(text))
@@ -257,27 +257,22 @@ object ScopedWords {
     private fun headerLine(text: String, open: Int): String = text.substring(text.lastIndexOf('\n', open - 1) + 1, open)
 
     /**
-     * The words in the shell function whose body contains [line], or empty when the caret is at the top level.
+     * The words visible at [line] in a shell script: the enclosing function's body plus the script's top level.
      *
-     * A function is a line ending in `{` whose first word is a name, and its body runs to the first line that is a lone
-     * `}`. That is the shape every script in this repository is written in; a one-line function body keeps the whole
-     * line, which is still narrower than the file.
+     * The boundaries come from [ShellBlocks], because a nested brace group inside a function closes with its own `}`
+     * and the previous rule took that as the function's end - measured, it offered `deploy()`'s locals inside
+     * `other()`, which is the unsafe direction. Outside every function the whole script is visible.
      */
-    private fun shellFunctionWords(text: String, line: Int): List<String> {
+    private fun shellWords(text: String, line: Int): List<String> {
         val lines = text.split('\n')
-        if (line !in lines.indices) return emptyList()
-        var open = -1
-        var k = line
-        while (k >= 0) {
-            val t = lines[k].trim()
-            if (t == "}") return emptyList()   // the caret is between functions
-            if (t.endsWith("{") && Regex("^[A-Za-z_][A-Za-z0-9_]*\\s*\\(\\)\\s*\\{$").containsMatchIn(t)) { open = k; break }
-            k--
-        }
-        if (open < 0) return emptyList()
+        if (line !in lines.indices) return words(text)
         val out = ArrayList<String>()
-        var e = open + 1
-        while (e < lines.size && lines[e].trim() != "}") { out.addAll(words(lines[e])); e++ }
+        val f = ShellBlocks.enclosingFunction(text, line)
+        if (f != null) {
+            val last = if (f.close < 0) lines.size - 1 else f.close
+            for (i in f.open..last) out.addAll(words(lines[i]))
+        }
+        for (i in ShellBlocks.topLevelLines(text)) out.addAll(words(lines[i]))
         return out
     }
 
@@ -296,20 +291,6 @@ object ScopedWords {
         val last = if (f.close < 0) lines.size - 1 else f.close
         for (i in f.open + 1..last) out.addAll(words(lines[i]))
         for (i in LuaBlocks.topLevelLines(text)) out.addAll(words(lines[i]))
-        return out
-    }
-
-    /** The words on lines that no function encloses: the script's own top level. */
-    private fun shellTopLevelWords(text: String): List<String> {
-        val lines = text.split('\n')
-        val out = ArrayList<String>()
-        var depth = 0
-        for (l in lines) {
-            val t = l.trim()
-            if (depth == 0) out.addAll(words(l))
-            if (t.endsWith("{") && Regex("^[A-Za-z_][A-Za-z0-9_]*\\s*\\(\\)\\s*\\{$").containsMatchIn(t)) depth++
-            else if (t == "}" && depth > 0) depth--
-        }
         return out
     }
 
