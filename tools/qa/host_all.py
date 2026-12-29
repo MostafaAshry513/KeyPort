@@ -391,6 +391,11 @@ CHECKS = [
     # moderating it and its baseline file (added with it on 2026-12-28) was named by no script and no workflow. First bounded
     # run on 2026-12-29: 2 same-kind duplicates and 52 unresolved, exactly the baseline's dup=2 unresolved=52 - so nothing
     # accumulated unwatched, and the two duplicates are the F08-RUN and R06-TERMINAL if/elif chains the file already explains.
+    # A BASELINE FILE A CHECK OPENS, NOT ONE WHOSE NAME CONTAINS THE WORD. wf_lint refused this script on the commit that
+    # added it - "no push-triggered job names it" - and the answer is an entry, not a judging_baseline line: an exemption
+    # written for a check nothing runs is the same shape as an empty baseline. It fails on an orphan and says which repair
+    # applies; a shared count is reported and not fatal, because all five shared files were read and each has one subject.
+    ('baseline owner check', [PY, 'tools/qa/baseline_owner_check.py', '--strict'], {}),
     ('row ids dynamic (ceiling)', [PY, 'tools/qa/row_ids_dynamic.py', 'tools/qa', '--baseline',
                                    'tools/qa/row_ids_dynamic_baseline.txt'], {}),
     ('row ids self-test', bash('bash -c "python3 tools/qa/row_ids_check.py --self-test"'), {}),

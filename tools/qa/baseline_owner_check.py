@@ -25,6 +25,7 @@ are the number the gate would start from.
 """
 import os
 import re
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -99,6 +100,16 @@ def survey():
     return out
 
 
+def last_commit(f):
+    """The commit that last touched this file, in one line, so the failure names which repair applies."""
+    try:
+        r = subprocess.run(['git', 'log', '-1', '--format=%h %ad %s', '--date=short', '--',
+                            os.path.join('tools', 'qa', f)], capture_output=True, text=True, timeout=20)
+        return (r.stdout or '').strip().splitlines()[0] if r.stdout.strip() else 'no commit touches it'
+    except Exception as e:
+        return 'the last commit could not be read (%s)' % type(e).__name__
+
+
 def main(argv):
     rows = survey()
     orphans = [f for f, hits in rows if not hits]
@@ -106,12 +117,19 @@ def main(argv):
     print('baseline files: %d' % len(rows))
     for f, hits in rows:
         if not hits:
-            print('  ORPHAN  %s - no script and no workflow names it' % f)
+            # THE SENTENCE HAS TO SAY WHICH REPAIR APPLIES, or a reader has to open the script to find out. An orphan is
+            # either a file whose check was renamed or deleted - wire it or delete it - or one authored by mistake.
+            print('  ORPHAN  %s - no script and no workflow names it; last commit touching it: %s. Either wire it to the '
+                  'check it was written for or delete it' % (f, last_commit(f)))
         elif len(hits) > 1:
             print('  SHARED  %s - named by %s' % (f, ', '.join(hits)))
     print('  %d orphan(s), %d shared, %d with exactly one caller'
           % (len(orphans), len(shared), len(rows) - len(orphans) - len(shared)))
-    return 0 if '--strict' not in argv else (1 if (orphans or shared) else 0)
+    # STRICT FAILS ON AN ORPHAN, NOT ON A SHARED COUNT. Every one of the five shared files was read on 2026-12-29 and each
+    # has exactly one subject: three are a registry entry plus the check it runs, one is a caller passing the owner's own
+    # default, and one is a docstring citing another file as precedent. Failing on "more than one mention" would red this
+    # tree for five sentences that are correct, which is how a new check teaches people to baseline it.
+    return 0 if '--strict' not in argv else (1 if orphans else 0)
 
 
 if __name__ == '__main__':
