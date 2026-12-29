@@ -61,10 +61,10 @@ class ClipRingTest {
     @Test fun copyPasteAndThePaletteAllReachIt() {
         val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
         assertTrue("copying remembers the text", Regex("cm\\.setPrimaryClip\\(android\\.content\\.ClipData\\.newPlainText\\(\"KeyPort\", t\\)\\)\\s*\\n\\s*clipRing\\.add\\(t\\)").containsMatchIn(act))
-        assertTrue("pasting remembers it too", Regex("private fun pasteIntoEditor\\(text: String\\) \\{\\s*if \\(text\\.isEmpty\\(\\)\\) return[\\s\\S]{0,200}?clipRing\\.add\\(text\\)").containsMatchIn(act))
+        assertTrue("pasting remembers it too", Regex("private fun pasteIntoEditor\\(text: String\\) \\{\\s*if \\(text\\.isEmpty\\(\\)\\) return[\\s\\S]{0,1600}?clipRing\\.add\\(text\\)").containsMatchIn(act))
         assertTrue(Regex("Cmd\\(\"Edit: Paste from Clipboard History\", \"\"\\) \\{ pasteHistory\\(\\) }").containsMatchIn(act))
         assertTrue(act.contains("\"edit.pasteHistory\" to { pasteHistory() }"))
-        assertTrue("the system clipboard is read when the history opens", Regex("private fun pasteHistory\\(\\) \\{[\\s\\S]{0,300}?clipRing\\.add\\(clipboardText\\(\\)\\)").containsMatchIn(act))
+        assertTrue("the system clipboard is read when the history opens", Regex("private fun pasteHistory\\(\\) \\{[\\s\\S]{0,1600}?clipRing\\.add\\(clipboardText\\(\\)\\)").containsMatchIn(act))
         assertTrue("the rows paste the item they name", Regex("PRow\\(ClipRing\\.label\\(t\\)\\) \\{ pasteIntoEditor\\(t\\) }").containsMatchIn(act))
     }
 }

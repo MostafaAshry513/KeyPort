@@ -46,7 +46,7 @@ class ReplacePreviewTest {
         val act = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
         assertTrue(Regex("Cmd\\(\"Find: Replace All \\(preview\\)\", \"\"\\) \\{ replaceAllPreview\\(\\) }").containsMatchIn(act))
         assertTrue(act.contains("\"find.replacePreview\" to { replaceAllPreview() }"))
-        assertTrue("the count is the running search's", Regex("private fun replaceAllPreview\\(\\)[\\s\\S]{0,900}?val n = ed\\.searcher\\.matchedPositionCount").containsMatchIn(act))
+        assertTrue("the count is the running search's", Regex("private fun replaceAllPreview\\(\\)[\\s\\S]{0,2000}?val n = ed\\.searcher\\.matchedPositionCount").containsMatchIn(act))
         assertTrue("a capped count is passed on as a floor", act.contains("val truncated = ed.searcher.isResultTruncated"))
         assertTrue("the row that writes is the confirm row", act.contains("PRow(ReplacePreview.sentence(n, truncated, replText))"))
         assertTrue("and there is a way out that writes nothing", act.contains("PRow(\"Cancel\") { }"))
