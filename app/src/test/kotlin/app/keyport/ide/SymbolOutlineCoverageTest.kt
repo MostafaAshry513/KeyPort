@@ -38,12 +38,28 @@ class SymbolOutlineCoverageTest {
      * failed on exactly these four, which is the walk doing its job on its first use - it found a decision the code had
      * made and no coverage test had recorded. A language added without an outline arrives here with its reason instead.
      */
+    /** The one reason the six new languages share, kept as one string so it cannot drift into six different sentences. */
+    private val NO_EXTRACTOR = "the grammar is reachable now and no outline extractor reads it yet"
+
     private val NO_OUTLINE = mapOf(
         ".gitignore" to "a list of globs, so there is no name in it to jump to",
         ".dockerignore" to "a list of globs, so there is no name in it to jump to",
         ".npmignore" to "a list of globs, so there is no name in it to jump to",
         ".eslintignore" to "a list of globs, so there is no name in it to jump to",
+        // SIX GRAMMARS BECAME REACHABLE AND HAVE NO OUTLINE EXTRACTOR YET. The colouring, the comment chord, the brace
+        // indent and the no-pack decision arrived with them; the outline is the next table, and every file below is a
+        // VISIBLE empty breadcrumb rather than a silent one - which is the choice this test was written to make.
+        "probe.diff" to NO_EXTRACTOR, "probe.patch" to NO_EXTRACTOR, "probe.rej" to NO_EXTRACTOR,
+        "probe.dart" to NO_EXTRACTOR,
+        "probe.ps1" to NO_EXTRACTOR, "probe.psm1" to NO_EXTRACTOR, "probe.psd1" to NO_EXTRACTOR,
+        "probe.pssc" to NO_EXTRACTOR, "probe.psrc" to NO_EXTRACTOR,
+        "probe.cs" to NO_EXTRACTOR, "probe.csx" to NO_EXTRACTOR, "probe.cake" to NO_EXTRACTOR,
+        "probe.swift" to NO_EXTRACTOR,
+        "probe.tex" to NO_EXTRACTOR, "probe.ltx" to NO_EXTRACTOR, "probe.ctx" to NO_EXTRACTOR,
+        "probe.sty" to NO_EXTRACTOR, "probe.cls" to NO_EXTRACTOR, "probe.bbx" to NO_EXTRACTOR,
+        "probe.cbx" to NO_EXTRACTOR,
     )
+
 
     @Test fun everyFileTheEditorColoursGetsAnOutline() {
         val missing = probes().filter { SymbolOutline.languageFor(it) == null && it !in NO_OUTLINE }

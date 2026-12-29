@@ -949,6 +949,11 @@ object Snippets {
         "source.ruby" to "ruby",
         "source.lua" to "lua",
         "source.makefile" to "makefile",
+        // THE SIX GRAMMARS THAT BECAME REACHABLE WITH THEIR EXTENSIONS. Each one names a language id with no pack
+        // behind it, so a .cs file asks for csharp and gets an empty list - which is the honest answer and is recorded
+        // in SnippetEngineTest's no-pack list rather than left as an empty popup nobody decided about.
+        "source.diff" to "diff", "source.dart" to "dart", "source.powershell" to "powershell",
+        "source.cs" to "csharp", "source.swift" to "swift", "text.tex.latex" to "latex",
         "source.ignore" to "ignore",
         "text.html.basic" to "html",
         "text.xml" to "xml",

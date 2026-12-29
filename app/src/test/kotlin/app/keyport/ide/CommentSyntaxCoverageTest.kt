@@ -30,6 +30,9 @@ class CommentSyntaxCoverageTest {
      */
     private val NO_COMMENT = mapOf(
         "source.json" to "JSON has no comments",
+        // A DIFF HAS NO COMMENT: every line is a change, `---`/`+++` are the file headers of the format itself, and a
+        // `# ` inserted into a patch body would corrupt it rather than comment it.
+        "source.diff" to "a diff has no comment syntax; every line in it is a change",
     )
 
     /**

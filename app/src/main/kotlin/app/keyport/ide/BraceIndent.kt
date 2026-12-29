@@ -37,6 +37,10 @@ object BraceIndent {
         "source.groovy", "source.php",
         // A PREPROCESSOR'S BLOCK IS STILL A BRACE BLOCK: the nesting a .scss file is written in is the reason it exists.
         "source.css.scss", "source.css.less",
+        // FOUR OF THE SIX THAT BECAME REACHABLE open a block with a brace, so a body typed after `void M() {` in a .cs
+        // file or `func f() {` in a .swift one indents like every other braced language. LaTeX and diff do not, and
+        // their test says why: a `{` in either is content, not a block.
+        "source.dart", "source.cs", "source.swift", "source.powershell",
     )
 
     /** True when this scope opens a block with a brace. */

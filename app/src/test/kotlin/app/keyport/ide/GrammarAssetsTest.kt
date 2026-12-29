@@ -36,6 +36,68 @@ class GrammarAssetsTest {
         }
     }
 
+    /**
+     * EVERY GRAMMAR IN THE INDEX HAS TO BE ONE A FILE CAN REACH.
+     *
+     * This is the assertion that was missing when six grammars landed tonight: languages-extra.json listed diff, dart,
+     * LaTeX, PowerShell, C# and Swift, the loader registered all six, and the test above proved each file exists and
+     * declares the scope the index names - while no extension in Syntax's table named any of them. scopeFor answered
+     * null, the app fell back to plain text, and the grammar was loaded, registered and never asked for. Six grammars,
+     * a green CI, and not one of them usable by opening a file.
+     *
+     * "The index parses" and "the files are there" are statements about files. This one is about a user opening one:
+     * the scope the index registers must be a scope the colouring can produce, from the tables that decide the
+     * colouring rather than from a copy of them.
+     *
+     * THE EXCEPTIONS ARE NAMED WITH THEIR REASONS, and each is a grammar no file should reach - a variant another
+     * grammar embeds, or an alias a fenced code block asks for. The second assertion fails if one of them becomes
+     * reachable, so this list cannot quietly become a place a forgotten language hides.
+     */
+    @Test fun everyGrammarInTheIndexCanBeReachedByAFile() {
+        val reachable = Syntax.scopes() + ConfigNames.scopes()
+        val notALanguageAFileOpens = mapOf(
+            "source.yaml.embedded" to "a fragment the yaml grammar embeds, not a file type",
+            "source.yaml.1.2" to "the yaml dialect the yaml grammar embeds",
+            // THE THREE THAT ARE THE SAME CLASS AS THE SIX, named rather than fixed: they are yaml dialects a user
+            // would pick from a language menu, and this app has no such menu, so .yaml is source.yaml. Dropping them
+            // from the index or giving the app a dialect switch are both decisions above this test's pay grade.
+            "source.yaml.1.0" to "a yaml dialect with no way to choose it: .yaml is source.yaml",
+            "source.yaml.1.1" to "a yaml dialect with no way to choose it: .yaml is source.yaml",
+            "source.yaml.1.3" to "a yaml dialect with no way to choose it: .yaml is source.yaml",
+            "source.ini" to "the alias markdown's fenced ini blocks ask for; a .ini file is coloured by the TOML grammar on purpose",
+        )
+        val unreachable = entries().map { it[3] }.filter { it !in reachable && it !in notALanguageAFileOpens }.sorted()
+        assertEquals("these grammars are in the index and no file can reach them, so they are files and not features: " +
+            unreachable.joinToString(", "), emptyList<String>(), unreachable)
+        val live = notALanguageAFileOpens.keys.filter { it in reachable }
+        assertEquals("these scopes are named as ones no file opens and a file reaches them now: " +
+            live.joinToString(", "), emptySet<String>(), live.toSet())
+    }
+
+    /**
+     * AND THE EXTENSIONS, ONE BY ONE. The walk above proves a grammar can be reached by SOME file; this pins WHICH files,
+     * because "reachable" is satisfied by one extension while a reader opens the other two and gets plain text. Every
+     * pair here is from the language's own package.json in vscode at ad79150, the commit the grammars came from.
+     */
+    @Test fun theSixNewGrammarsAreReachedByTheExtensionsTheirLanguagesDeclare() {
+        val expected = mapOf(
+            "diff" to "source.diff", "patch" to "source.diff", "rej" to "source.diff",
+            "dart" to "source.dart",
+            "ps1" to "source.powershell", "psm1" to "source.powershell", "psd1" to "source.powershell",
+            "pssc" to "source.powershell", "psrc" to "source.powershell",
+            "cs" to "source.cs", "csx" to "source.cs", "cake" to "source.cs",
+            "swift" to "source.swift",
+            "tex" to "text.tex.latex", "ltx" to "text.tex.latex", "ctx" to "text.tex.latex",
+            // the four vscode gives to its "tex" language, which this tree does not ship: TeX source, coloured by the
+            // LaTeX grammar on purpose rather than left plain
+            "sty" to "text.tex.latex", "cls" to "text.tex.latex", "bbx" to "text.tex.latex", "cbx" to "text.tex.latex",
+        )
+        val wrong = expected.filter { (ext, scope) -> Syntax.scopeFor("probe.$ext") != scope }
+            .map { (ext, scope) -> "$ext -> ${Syntax.scopeFor("probe.$ext")}, expected $scope" }
+        assertEquals("these extensions do not resolve to the scope their language declares: " + wrong.joinToString(", "),
+            emptyList<String>(), wrong)
+    }
+
     @Test fun groovyIsIndexedUnderTheScopeThatMakesGradleAColouredFile() {
         // build.gradle is a Groovy build script and the app had no grammar for it: the extension table named neither
         // .gradle nor .groovy, so the file came up plain and Ctrl+/ did nothing in it. Three things have to agree for it

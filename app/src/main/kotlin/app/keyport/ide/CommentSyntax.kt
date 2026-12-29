@@ -35,6 +35,14 @@ object CommentSyntax {
         "source.ruby" to Kind("# ", null),
         "source.ignore" to Kind("# ", null),
         "source.makefile" to Kind("# ", null),
+        // THE SIX GRAMMARS THAT BECAME REACHABLE: five answer the chord and diff does not, which its coverage test
+        // records with the reason. A LaTeX comment is `%`, PowerShell's is `#` with a `<# #>` block, and the three
+        // C-family ones take `//` and `/* */` exactly as their grammars spell them.
+        "source.dart" to Kind("// ", "/*" to "*/"),
+        "source.cs" to Kind("// ", "/*" to "*/"),
+        "source.swift" to Kind("// ", "/*" to "*/"),
+        "source.powershell" to Kind("# ", "<#" to "#>"),
+        "text.tex.latex" to Kind("% ", null),
         "source.kotlin" to Kind("// ", "/*" to "*/"),
         "source.java" to Kind("// ", "/*" to "*/"),
         "source.js" to Kind("// ", "/*" to "*/"),
@@ -98,6 +106,11 @@ object CommentSyntax {
     fun noComment(scope: String?): String = when {
         scope == null -> "This file has no language, so there is no comment to add"
         scope == "source.json" -> "JSON has no comments"
+        // A DIFF HAS NO COMMENT and says so rather than falling to the default sentence: every line in a patch is a
+        // change, and a `# ` inserted into it corrupts the diff instead of commenting it. This is the product's half of
+        // the entry - the coverage test holds the same words, and the two are asserted equal, which is how the split
+        // between "the expectation moved" and "the code moved" gets caught.
+        scope == "source.diff" -> "a diff has no comment syntax; every line in it is a change"
         else -> "No comment syntax is known for this language"
     }
 

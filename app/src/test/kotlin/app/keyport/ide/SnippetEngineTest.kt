@@ -280,7 +280,11 @@ class SnippetEngineTest {
         // commands that calculate it, and a snippet that typed a table could not produce the anchors the preview
         // resolves against. makefile and ignore: a recipe line and an ignore pattern are one line each, with no
         // structure worth a tab stop, and a pack of two-word snippets would be noise in the popup.
-        val noPack = setOf("markdown", "makefile", "ignore")
+        // THE SIX LANGUAGES THAT BECAME REACHABLE HAVE NO PACK EITHER, and the list below is asserted to be exactly the
+        // reachable languages without one, so they are named here with the reason: a C# or Swift snippet pack does not
+        // exist in this tree, and a popup that offers nothing is honest where an invented snippet is not.
+        val noPack = setOf("markdown", "makefile", "ignore",
+            "diff", "dart", "powershell", "csharp", "swift", "latex")
         val files = Syntax.extensions().map { "probe.$it" } + ConfigNames.fileNames()
         val silent = files.filter { Snippets.forLanguage(Snippets.languageForFile(it)).isEmpty() }
         assertEquals("these files can be opened and their popup is empty with no decision recorded: " +
