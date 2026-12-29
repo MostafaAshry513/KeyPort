@@ -487,12 +487,29 @@ class LspClient(
         }
 
         fun parseCompletion(res: Any?): List<CompletionItem> {
+            // A SERVER THAT REFUSED THE REQUEST IS NOT A SERVER WITH NOTHING TO OFFER. A JSON-RPC error answer is a
+            // well-formed Map carrying "error" and no "items", so it fell into the same empty list as an honest empty
+            // answer - and the popup is empty either way. The refusal is named; the return is unchanged.
+            (res as? Map<*, *>)?.get("error")?.let { err ->
+                val code = (err as? Map<*, *>)?.get("code")
+                val msg = ((err as? Map<*, *>)?.get("message") as? String)?.take(120) ?: err.toString().take(120)
+                android.util.Log.w("KeyPortLsp", "completion refused by server: code=$code message=$msg")
+            }
             val items = when (res) {
                 is List<*> -> res
                 is Map<*, *> -> res["items"] as? List<*>
                 else -> null
             } ?: return emptyList()
-            return items.mapNotNull { parseItem(it) }
+            val kept = items.mapNotNull { parseItem(it) }
+            // A SHORT LIST LOOKS EXACTLY LIKE A COMPLETE ONE. parseItem drops an item it cannot read - not a map, or no
+            // label - and the list is built with mapNotNull, so a server answering ten items of which three are shaped
+            // in a way this client does not understand returned seven with nothing said. The count is kept-of-total for
+            // the request rather than per item: it covers every drop path, including ones added later, and it does not
+            // flood a window with a line per item.
+            if (kept.size != items.size) {
+                android.util.Log.i("KeyPortLsp", "completion partial: kept=${kept.size} of ${items.size}")
+            }
+            return kept
         }
 
         private fun parseItem(o: Any?): CompletionItem? {
