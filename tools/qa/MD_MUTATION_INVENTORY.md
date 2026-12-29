@@ -173,6 +173,31 @@ is reached. Each suite therefore has to be run in its own process when it is exp
 runs all four in one JVM reports the first failure and silently omits the rest, which reads exactly like the
 other three passing.
 
+## The export and link layers: six mutations on the decision objects
+
+The two features added after the check work have decision objects with their own tests - MdExportDone (the line
+after a save, and whether there is a file to offer), MdPasteLink (a URL pasted over selected words), MdLinkRetarget
+(an existing link's address changed from the clipboard). Same rule as everywhere else in this file: a green whose
+failure has never been seen is not evidence yet.
+
+| mutation | edit | cases red |
+| --- | --- | --- |
+| `exportnote` | the picker branch never appends the note (`if (false)`) | 1: savedElsewhereCarriesTheCountTheQuestionPromised |
+| `exportoffer` | open and share are true whether or not a file was written | 1: theTwoActionsAreOfferedExactlyWhenAFileWasWritten |
+| `pastescope` | the markdown-only gate is removed | 1: codeIsNeverGivenAMarkdownLink |
+| `pasteempty` | the empty-selection guard is removed | 0 - see below |
+| `retargetsame` | the same-address refusal is removed | 1: theSameAddressIsNoEditAtAll |
+| `retargettitle` | the whitespace/parens refusal narrowed to empty-only | 1: aLinkWithATitleIsRefusedRatherThanLosingTheTitle |
+
+Five of the six red, which is what a case has to do before it counts.
+
+The sixth is the same shape as `codespansnormalise` earlier in this file, and it was answered the same way.
+`pasteempty` deleted `if (selection.isEmpty()) return Plan.Plain` from MdPasteLink.plan and red nothing, because
+an empty selection falls through to the label check, which trims to nothing and refuses it there. The guard was
+redundant rather than untested, so the guard is deleted, the case (nothingSelectedIsAnOrdinaryPaste) stays, and
+the line that carries the floor says so in a comment where the next reader will meet it. Two checks where one
+suffices is a line a reader will later treat as load-bearing and be afraid to touch.
+
 ## Asset mutations: the theme class
 
 `MarkdownThemeTest` does not test a Kotlin object. It reads the bundled grammar and the theme JSON under
