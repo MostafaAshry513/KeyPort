@@ -53,8 +53,9 @@ BASELINE = os.path.join(ROOT, "tools/qa/grammar_include_baseline.txt")
 # The tree this check was written on. Both numbers are exact. A grammar edit that changes either is a change to the
 # population, and updating the number belongs in the same patch as the edit - which is the point: the edit is seen,
 # not absorbed. A missing grammar file, an emptied index and a scan that read nothing all show up here.
-EXPECTED_ENTRIES = 6907
-EXPECTED_EXTERNAL = 275
+EXPECTED_GRAMMARS = 36
+EXPECTED_ENTRIES = 6939
+EXPECTED_EXTERNAL = 277
 
 
 def load(path):
@@ -150,9 +151,9 @@ def self_test():
 
     cases = []
     files, scopes, entries, external, unresolved = scan()
-    cases.append((files == 35 and external == EXPECTED_EXTERNAL and len(unresolved) == len(baseline()),
-                  "the shipped tree scans to 35 grammars, %d external includes and %d unresolved pairs, matching the"
-                  " baseline" % (external, len(unresolved))))
+    cases.append((files == EXPECTED_GRAMMARS and external == EXPECTED_EXTERNAL and len(unresolved) == len(baseline()),
+                  "the shipped tree scans to %d grammars, %d external includes and %d unresolved pairs, matching the"
+                  " baseline" % (files, external, len(unresolved))))
 
     work = tempfile.mkdtemp(prefix="grammar-include-selftest-")
     try:

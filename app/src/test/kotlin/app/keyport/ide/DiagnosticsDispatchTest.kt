@@ -63,6 +63,9 @@ class DiagnosticsDispatchTest {
             // A MAKEFILE'S RECIPE LINES ARE SHELL AND ITS $(...) IS EXPANSION, so a bracket diagnostic would be about a
             // language the checker does not parse. This list is where a scope says so out loud instead of going quiet.
             "source.makefile",
+            // LUA HAS NO DIAGNOSTIC CHECKER: the grammar colours it and nothing parses it, so a bracket or syntax
+            // diagnostic would be about a language the checkers do not read. Named here rather than silent.
+            "source.lua",
         )
         val unresolved = Syntax.scopes().filter { Diagnostics.checkerFor(it) == null && it !in checkerless }
         assertEquals(emptyList<String>(), unresolved)

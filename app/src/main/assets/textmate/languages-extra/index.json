@@ -18,6 +18,7 @@
     {"id":"make","name":"Makefile","extensions":["mk","make"],"filenames":["Makefile","makefile","GNUmakefile"],"scopeName":"source.makefile","path":"make/make.tmLanguage.json","license":"MIT","source":"microsoft/vscode extensions/make"},
     {"id":"scss","name":"SCSS","extensions":["scss"],"scopeName":"source.css.scss","path":"scss/scss.tmLanguage.json","license":"MIT","source":"microsoft/vscode extensions/scss","dependsOn":["source.css"]},
     {"id":"less","name":"Less","extensions":["less"],"scopeName":"source.css.less","path":"less/less.tmLanguage.json","license":"MIT","source":"microsoft/vscode extensions/less"},
+    {"id":"lua","name":"Lua","extensions":["lua"],"scopeName":"source.lua","path":"lua/lua.tmLanguage.json","license":"MIT","source":"microsoft/vscode extensions/lua/syntaxes/lua.tmLanguage.json, copied unmodified"},
     {"id":"ini","name":"INI","extensions":["ini","cfg","conf","service"],"scopeName":"source.ini","path":"ini/ini.tmLanguage.json","license":"written here (not vendored)","source":"alias for source.toml; see ini/PROVENANCE.md","dependsOn":["source.toml"]}
   ]
 }

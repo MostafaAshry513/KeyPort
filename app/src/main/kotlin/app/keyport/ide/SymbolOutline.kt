@@ -65,6 +65,18 @@ object SymbolOutline {
     )
 
     /**
+     * LUA, IN THE SAME CHANGE AS ITS GRAMMAR. Ruby and Groovy each became real in the extension table, the grammar
+     * index and the comment table first, and this file learned them afterwards - so a .rb or .gradle file was coloured,
+     * named in the status line, commentable with Ctrl+/, and had an empty breadcrumb. Lua arrives here with all four at
+     * once. A Lua name is a function, in the three spellings the language allows, and a `--` comment is not one.
+     */
+    private val lua = listOf(
+        Rule("function", Regex("^\\s*local\\s+function\\s+([A-Za-z_][A-Za-z0-9_.:]*)")),
+        Rule("function", Regex("^\\s*function\\s+([A-Za-z_][A-Za-z0-9_.:]*)")),
+        Rule("function", Regex("^\\s*([A-Za-z_][A-Za-z0-9_.:]*)\\s*=\\s*function\\b")),
+    )
+
+    /**
      * GROOVY, WHICH IS WHAT A build.gradle FILE IS. The language became real in three tables tonight - the extension
      * table, the grammar index and the comment table - and not in this one, which is the state Ruby was in before this
      * file learned "rb": coloured, named in the status line, Ctrl+/ working, and Alt+O showing nothing. A Gradle build
@@ -155,6 +167,7 @@ object SymbolOutline {
             "ini", "cfg", "conf", "env", "service" -> "ini"
             "json", "jsonc" -> "json"
             "groovy", "gradle", "gvy" -> "groovy"
+            "lua" -> "lua"
             "php", "phtml" -> "php"
             "makefile", "gnumakefile", "mk", "make" -> "make"
             // A .dockerfile IS A DOCKERFILE WITH A SUFFIX, and it was the one extension the colouring knew that this
@@ -176,7 +189,7 @@ object SymbolOutline {
     private val LANGUAGES: Set<String> = setOf(
         "markdown", "python", "yaml", "toml", "ini", "env", "json",
         "groovy", "php", "make", "css", "html", "xml",
-        "kotlin", "java", "js", "go", "rust", "c", "shell", "sql", "ruby", "docker",
+        "kotlin", "java", "js", "go", "rust", "c", "shell", "sql", "ruby", "docker", "lua",
     )
 
     /** Every language id [extract] dispatches on, for the coverage test. */
@@ -197,6 +210,7 @@ object SymbolOutline {
             "ini", "env" -> ini(lines)
             "json" -> json(lines)
             "groovy" -> generic(lines, groovy, "groovy", maxSymbols)
+            "lua" -> generic(lines, lua, "lua", maxSymbols)
             "php" -> generic(lines, php, "php", maxSymbols)
             "make" -> generic(lines, make, "make", maxSymbols)
             "css" -> css(lines)
@@ -225,7 +239,8 @@ object SymbolOutline {
         val hashComments = lang == "shell" || lang == "docker" || lang == "ruby" || lang == "make"
         // =begin ... =end is Ruby's other comment, and the only one that is not a line prefix
         val rubyDoc = lang == "ruby"
-        val sqlc = lang == "sql"
+        // LUA'S COMMENT IS `--` TOO, and a commented-out function is not a symbol a reader can jump to.
+        val sqlc = lang == "sql" || lang == "lua"
         for ((i, raw) in lines.withIndex()) {
             val l = raw.trimEnd('\r')
             val t = l.trimStart()
@@ -241,7 +256,11 @@ object SymbolOutline {
                 val indent = l.length - t.length
                 // RUBY INDENTS BY TWO. A four-space step collapsed a method inside a class inside a module to level 0,
                 // so the outline showed a flat list for the language whose nesting is the point.
-                out.add(Symbol(name.trim(), r.kind, i, minOf(indent / if (lang == "ruby") 2 else 4, 6)))
+                // RUBY AND LUA INDENT BY TWO. A four-space step collapses a nested function to level 0 in the
+                // language whose nesting is the point; a Lua file written with four spaces over-indents instead, which
+                // is the cheaper of the two errors because the order and the names are still right.
+                val step = if (lang == "ruby" || lang == "lua") 2 else 4
+                out.add(Symbol(name.trim(), r.kind, i, minOf(indent / step, 6)))
                 break
             }
             if (out.size >= max) break

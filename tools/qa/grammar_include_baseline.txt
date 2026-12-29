@@ -31,7 +31,6 @@ source.css.scss	source.sassdoc
 source.groovy	text.html.javadoc
 source.ruby	source.graphql
 source.ruby	source.js.jquery
-source.ruby	source.lua
 source.ruby	text.haml
 source.ruby	text.slim
 text.html.markdown	source.asp.vb.net
@@ -46,7 +45,6 @@ text.html.markdown	source.erlang
 text.html.markdown	source.fsharp
 text.html.markdown	source.js.regexp
 text.html.markdown	source.julia
-text.html.markdown	source.lua
 text.html.markdown	source.objc
 text.html.markdown	source.perl
 text.html.markdown	source.perl.6

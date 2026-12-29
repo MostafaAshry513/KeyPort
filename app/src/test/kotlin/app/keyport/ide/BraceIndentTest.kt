@@ -37,11 +37,12 @@ class BraceIndentTest {
      * column.
      */
     @Test fun everyScopeTheEditorCanOpenIndentsOnABraceOrSaysWhyItDoesNot() {
-        // Each of these has blocks that are not braces: Python's indentation, shell's if/then/fi, Ruby's end, YAML and
-        // TOML's structure, SQL's BEGIN/END, a Dockerfile's instructions, a recipe line, an ignore pattern, and the
-        // markup languages, where an indent after `{` would be moving a caret in data rather than in code.
+        // Each of these has blocks that are not braces: Python's indentation, shell's if/then/fi, Ruby's end, Lua's
+        // then/do/end, YAML and TOML's structure, SQL's BEGIN/END, a Dockerfile's instructions, a recipe line, an
+        // ignore pattern, and the markup languages, where an indent after `{` would be moving a caret in data rather
+        // than in code.
         val noBrace = setOf(
-            "source.python", "source.shell", "source.ruby", "source.yaml", "source.toml", "source.sql",
+            "source.python", "source.shell", "source.ruby", "source.lua", "source.yaml", "source.toml", "source.sql",
             "source.dockerfile", "source.makefile", "source.ignore",
             "text.html.basic", "text.xml", "text.html.markdown",
         )
