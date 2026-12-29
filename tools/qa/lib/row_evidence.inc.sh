@@ -182,21 +182,49 @@ row_evidence_missing() { # evidence text : sets ROW_EVIDENCE_MISSING to a comma 
       # both turned a measured row into NO-SIGNAL naming a file that is a phrase. The rule is the sweep's own: a token
       # with a slash is a device path or a path inside the app unless it carries an artifact extension, which is the only
       # shape this run can have written.
+      *'*'*.xml|*'*'*.png|*'*'*.txt|*'*'*.md|*'*'*.raw|*'*'*.json|*'*'*.log)
+        # A GLOB IS RESOLVED AGAINST THIS RUN'S OUTPUT, NOT REFUSED OUTRIGHT. A cell that names reg-*/results.md is citing
+        # the ledgers the run wrote; refusing it rewrote a real FAIL row as NO-SIGNAL at W14, which is the gate turning a
+        # verdict into an abstention. So the glob is expanded against $OUT with nullglob: if it matches at least one
+        # NON-EMPTY file the citation stands and the row keeps its verdict; if it matches nothing, that is its own reason
+        # and the row fails naming it. An empty file is not a match - a file with no bytes is not a reading.
+        # RESOLVED AGAINST $OUT AND NOTHING ELSE. With `${OUT:-.}` an unset OUT made the glob resolve against the
+        # caller's cwd, which can be an earlier run's directory - a citation satisfied by another run's file is the
+        # defect this whole function exists to catch. No OUT means the glob cannot be resolved, and that is its reason.
+        if [ -z "${OUT:-}" ]; then
+          ROW_EVIDENCE_GLOBS="${ROW_EVIDENCE_GLOBS}${ROW_EVIDENCE_GLOBS:+, }$t (a glob, and this run has no OUT to resolve it against)"
+          continue
+        fi
+        _ge_was=$(shopt -p nullglob 2>/dev/null || echo 'shopt -u nullglob')
+        shopt -s nullglob
+        _ge_hits=( "$OUT"/$t )
+        eval "$_ge_was" 2>/dev/null || shopt -u nullglob
+        _ge_n=${#_ge_hits[@]}
+        _ge_ok=0
+        for _ge_h in ${_ge_hits[@]+"${_ge_hits[@]}"}; do [ -s "$_ge_h" ] && { _ge_ok=1; break; }; done
+        # TWO REASONS, NOT ONE. A glob that matched nothing and a glob that matched only empty files are different facts:
+        # the first is a citation to a file the run never wrote, the second is a citation to a file the run wrote with no
+        # bytes in it - and a file with no bytes is not a reading.
+        if [ "$_ge_ok" = 0 ]; then
+          if [ "$_ge_n" -gt 0 ]; then
+            ROW_EVIDENCE_GLOBS="${ROW_EVIDENCE_GLOBS}${ROW_EVIDENCE_GLOBS:+, }$t (a glob that matched $_ge_n file(s) under $OUT and every one is empty)"
+          else
+            ROW_EVIDENCE_GLOBS="${ROW_EVIDENCE_GLOBS}${ROW_EVIDENCE_GLOBS:+, }$t (a glob that matches no file under $OUT)"
+          fi
+        fi
+        continue ;;
       */*) case "$t" in
              *.xml|*.png|*.txt|*.md|*.raw|*.json|*.log|*.py|*.sh) ;;
              *) continue ;;
            esac ;;
-      # A GLOB IS NOT A CITATION, AND IT USED TO BE A FREE PASS. This line was `*'*'*) continue`, so a cell naming
-      # picker-folder*.xml was skipped whether or not one byte was written, and a cell made only of globs would have
-      # passed against an empty output directory - the same defect as a check satisfied by the thing it exists to rule
-      # out, sitting inside the gate that is supposed to catch it. It is now a failure with its own reason: the cell has
-      # to name the file the run wrote. Across this tree exactly one cell used a glob, so the cost of the rule is one
-      # cell saying what it meant.
+      # A GLOB USED TO BE A FREE PASS AND THEN A GUARANTEED FAILURE, AND BOTH WERE WRONG. The first version was
+      # `*'*'*) continue`, so a cell naming picker-folder*.xml was skipped whether or not one byte was written. The second
+      # refused every glob outright, which rewrote a real FAIL row as NO-SIGNAL at W14 - the gate turning a verdict into an
+      # abstention. Neither is a reading. The rule now is: resolve the glob against this run's own output and let the files
+      # decide.
       # ONLY A FILENAME GLOB IS REFUSED. A '*' inside prose - "~$((ATT*6))s", a wildcard in a sentence - is not a claim
       # about a file, and refusing it would red a row for the way it worded its evidence. A token that carries a '*' AND
       # ends in one of the extensions below is a glob over this run's outputs, and that is what may not stand.
-      *'*'*.xml|*'*'*.png|*'*'*.txt|*'*'*.md|*'*'*.raw|*'*'*.json)
-        ROW_EVIDENCE_GLOBS="${ROW_EVIDENCE_GLOBS}${ROW_EVIDENCE_GLOBS:+, }$t"; continue ;;
       *.xml|*.png|*.txt|*.md|*.raw|*.json) ;;
       *) continue ;;
     esac
@@ -228,7 +256,9 @@ row_evidence_missing() { # evidence text : sets ROW_EVIDENCE_MISSING to a comma 
   fi
   # THE GLOB TOKENS ARE ADDED TO THE MISSING LIST SO THE ROW FAILS AND THE CELL NAMES THEM, and the count travels so a
   # reader can see how many tokens were refused rather than only which files were absent.
-  [ -z "$ROW_EVIDENCE_GLOBS" ] || ROW_EVIDENCE_MISSING="${ROW_EVIDENCE_MISSING}${ROW_EVIDENCE_MISSING:+, }${ROW_EVIDENCE_GLOBS} (a glob is not a citation: name the file this run wrote)"
+  # THE GLOB TOKENS CARRY THEIR OWN REASON NOW (they were resolved against the run's output), so this appends them as they
+  # are instead of pasting a second sentence over them.
+  [ -z "$ROW_EVIDENCE_GLOBS" ] || ROW_EVIDENCE_MISSING="${ROW_EVIDENCE_MISSING}${ROW_EVIDENCE_MISSING:+, }${ROW_EVIDENCE_GLOBS}"
   [ -z "$ROW_EVIDENCE_MISSING" ]
 }
 
@@ -268,6 +298,17 @@ PYSEED
   _c 'a URI in a cell is not a citation'           'OUT=$t row_evidence_missing "the answer named uri=content://com.android.externalstorage.documents/document/primary%3ADownload%2Fx.txt" ; [ -z "$ROW_EVIDENCE_MISSING" ]'
   _c 'and neither is a file:// URI'                'OUT=$t row_evidence_missing "the app opened file:///data/x/app.py and the caret moved" ; [ -z "$ROW_EVIDENCE_MISSING" ]'
   _c 'a relative path with an artifact extension still is' 'OUT=$t row_evidence_missing "see sub/missing.txt" ; [ "$ROW_EVIDENCE_MISSING" = "sub/missing.txt" ]'
+  # THE GLOB RULE, BOTH WAYS. A glob that resolves to a written file is a citation and the row keeps its verdict; a glob
+  # that resolves to nothing is a failure with its own reason. The first case is the one that matters: it is the W14 row
+  # that a blanket refusal rewrote as NO-SIGNAL.
+  _c 'a glob that matches a written file stands'   'mkdir -p "$t/reg-a"; printf x > "$t/reg-a/results.md"; OUT=$t row_evidence_missing "reg-*/results.md" ; [ -z "$ROW_EVIDENCE_MISSING" ]'
+  _c 'a glob that matches nothing is refused'      'OUT=$t row_evidence_missing "reg-*/nothing.md" ; case "$ROW_EVIDENCE_MISSING" in *"matches no file under"*) true;; *) false;; esac'
+  _c 'and an empty match is its own reason'        'mkdir -p "$t/reg-b"; : > "$t/reg-b/results.md"; OUT=$t row_evidence_missing "reg-b/*.md" ; case "$ROW_EVIDENCE_MISSING" in *"every one is empty"*) true;; *) false;; esac'
+  _c 'no OUT means the glob cannot resolve'        'row_evidence_missing "reg-*/results.md" ; case "$ROW_EVIDENCE_MISSING" in *"no OUT to resolve it against"*) true;; *) false;; esac'
+  # THE W14 CELL ITSELF, IN BOTH DIRECTIONS: it cites reg-*/results.md and reg-*.log together, and a blanket refusal of
+  # either one turned a real FAIL row into NO-SIGNAL.
+  _c 'the W14 pair stands when both exist'         'mkdir -p "$t/reg-c"; printf x > "$t/reg-c/results.md"; printf y > "$t/reg-c.log"; OUT=$t row_evidence_missing "reg-*/results.md reg-*.log" ; [ -z "$ROW_EVIDENCE_MISSING" ]'
+  _c 'the W14 pair names the log when it is absent' 'mkdir -p "$t/out-d/reg-d"; printf x > "$t/out-d/reg-d/results.md"; OUT=$t/out-d row_evidence_missing "reg-*/results.md reg-*.log" ; case "$ROW_EVIDENCE_MISSING" in *"reg-*.log (a glob that matches no file under"*) true;; *) false;; esac'
   rm -rf "$t"
   echo "row evidence selftest: $((n-bad)) passed, $bad failed"
   [ "$bad" = 0 ]
