@@ -1853,11 +1853,17 @@ saf_open snp.py 4; adb shell input tap 400 700; sleep 1; CE; txt "for"; key tab;
 # harness made: DSH's dump on this build carries text="MARK1797726340" beside content-desc="Code editor" on one node. If
 # a future change stops that exposure, a count of 0 reads as "the snippet did not expand" when the reader simply saw no
 # text - so the empty read is NO-SIGNAL naming the node, never a FAIL about a marker it never saw.
-EDT85=$(text_attrs_node "$OUT/s85.xml" io.github.rosemoe.sora.widget.CodeEditor "$OUT/s85.edtattr" 2>/dev/null)
+# IT READ A DUMP NOTHING WROTE. The fixture above takes its dumps through snp(), which names them d<tag>.xml -
+# d85a-expanded, d85b-typed-n, d85c-second-tab, d85d-typed-xs - and s85.xml is written nowhere in this script. So the
+# reader asked for a file that does not exist, got nothing, and reported "there was no buffer for the reader to read"
+# about a buffer that was on disk in d85d-typed-xs.xml the whole time. That is the reader being wrong, not the fixture
+# and not the product: the last dump of the row's own sequence is the buffer after the snippet, and it is read here.
+D85="$OUT/d85d-typed-xs.xml"
+EDT85=$(text_attrs_node "$D85" io.github.rosemoe.sora.widget.CodeEditor "$OUT/s85.edtattr" 2>/dev/null)
 if [ -z "$EDT85" ]; then
-  resn F15-SNIPPET "snippet: for<Tab>, n, Tab, xs gives 'for n in xs:'" "the editor node (io.github.rosemoe.sora.widget.CodeEditor) published no text in s85.xml, so a count of 0 says nothing about the snippet: there was no buffer for the reader to read (attribute seen: $(cat "$OUT/s85.edtattr" 2>/dev/null))"
+  resn F15-SNIPPET "snippet: for<Tab>, n, Tab, xs gives 'for n in xs:'" "the editor node (io.github.rosemoe.sora.widget.CodeEditor) published no text in d85d-typed-xs.xml, the last dump of this row's own sequence, so a count of 0 says nothing about the snippet: no buffer was readable (attribute seen: $(cat "$OUT/s85.edtattr" 2>/dev/null))"
 else
-  SN=$(texts s85 | grep -c 'for n in xs'); res F15-SNIPPET "snippet: for<Tab>, n, Tab, xs gives 'for n in xs:'" $([ "$SN" -gt 0 ] && echo 1 || echo 0) "nodes: $SN (editor text ${#EDT85} chars, attr $(cat "$OUT/s85.edtattr" 2>/dev/null))"
+  SN=$(printf '%s\n' "$EDT85" | grep -c 'for n in xs'); res F15-SNIPPET "snippet: for<Tab>, n, Tab, xs gives 'for n in xs:'" $([ "$SN" -gt 0 ] && echo 1 || echo 0) "the editor node's own text carries the marker $SN time(s) (editor text ${#EDT85} chars, attr $(cat "$OUT/s85.edtattr" 2>/dev/null)), read from d85d-typed-xs.xml"
 fi
 # F15 variant B: same keys through `input keyevent` (not `input text`) to tell injection from product; NUL check on the dump
 dl snp2.py '\n'; saf_open snp2.py 4; adb shell input tap 400 700; sleep 1; CE; txt "for"; key tab; sleep 1; adb shell input keyevent 42; sleep 1; snp 86a-B-typed-n; key tab; sleep 1; adb shell input keyevent 52 47; sleep 1; snp 86b-B-typed-xs
@@ -1865,7 +1871,7 @@ EDT86=$(text_attrs_node "$OUT/d86b-B-typed-xs.xml" io.github.rosemoe.sora.widget
 if [ -z "$EDT86" ]; then
   resn F15-SNIPPET-B "variant B (keyevents n, Tab, x s) gives 'for n in xs:' (injection vs product)" "the editor node (io.github.rosemoe.sora.widget.CodeEditor) published no text in d86b-B-typed-xs.xml, so the keyevent leg cannot be told from a leg the reader could not see: no buffer was readable (attribute seen: $(cat "$OUT/d86b.edtattr" 2>/dev/null))"
 else
-  SB=$(texts s86b >/dev/null; grep -c 'for n in xs' $OUT/d86b-B-typed-xs.xml); res F15-SNIPPET-B "variant B (keyevents n, Tab, x s) gives 'for n in xs:' (injection vs product)" $([ "$SB" -gt 0 ] && echo 1 || echo 0) "nodes: $SB; dump bytes $(wc -c < $OUT/d86b-B-typed-xs.xml); editor text ${#EDT86} chars"
+  SB=$(grep -c 'for n in xs' "$OUT/d86b-B-typed-xs.xml"); res F15-SNIPPET-B "variant B (keyevents n, Tab, x s) gives 'for n in xs:' (injection vs product)" $([ "$SB" -gt 0 ] && echo 1 || echo 0) "nodes: $SB; dump bytes $(wc -c < $OUT/d86b-B-typed-xs.xml); editor text ${#EDT86} chars"
 fi
 # F14 format: Alt+Shift+F on x=1 gives x = 1
 dl fmt.py 'x=1\ny  =  2\n'; saf_open fmt.py 4; adb shell input tap 400 700; sleep 1
