@@ -1218,10 +1218,43 @@ def terminate_live_child(grace=8.0):
     return True
 
 
+def subject_path(argv):
+    """The file a check runs, when it runs one; None when its subject is a command line rather than a file.
+
+    A registry entry is either `[python, some/file.py, ...]`, `[bash, some/file.sh]`, or an inline `bash -c '...'`. Only
+    the first two name a file that has to be in the tree, and only those can be absent.
+    """
+    if not argv:
+        return None
+    head = os.path.basename(argv[0])
+    if argv[0] == PY or head.startswith('python'):
+        if len(argv) > 1 and argv[1].endswith(('.py', '.sh')):
+            return argv[1]
+        return None
+    if head in ('bash', 'sh'):
+        if len(argv) > 2 and argv[1] == '-c':
+            return None
+        return argv[1] if len(argv) > 1 else None
+    return argv[0] if head.endswith(('.py', '.sh')) else None
+
+
 def run_checks(checks, stream=True):
     """Run every check, whatever the ones before it did. Returns (rows, failed)."""
     rows = []
     for label, argv, opts in checks:
+        # A SUBJECT THAT IS NOT IN THE TREE IS NOT A CHECK THAT FAILED, AND UNTIL THIS EXISTED THE SUITE COULD NOT TELL.
+        # tools/qa/host_all.py named tools/qa/gate_coverage_check.py for two days and that file has never been in main's
+        # history; the run reported `command not found`, which is a non-zero exit, which is a red - so a missing file read
+        # as a failing check and nobody went looking for the file. Same shape as the nine gap rows, the palette regex and
+        # the census: a count that describes something other than what exists. The row is its own verdict, rc is None so
+        # no exit status can be printed for it, and the run still fails, because a check nobody can run is not a pass.
+        subject = subject_path(argv)
+        if subject and not os.path.exists(subject):
+            if stream:
+                print('\n===== %s' % label, flush=True)
+                print('  MISSING  %s  (no such file: %s)' % (label, subject), flush=True)
+            rows.append((label, False, None, 'MISSING: no such file %s' % subject, False))
+            continue
         env = dict(os.environ)
         if opts.get('tree_ref') and not env.get('TREE_REF'):
             try:
@@ -1317,6 +1350,23 @@ def self_test():
     # total as passes. A case appended after the count is not a case, and the harness named two of them as flips that
     # changed nothing before this line existed - the duplicate-refusal sabotage among them, which is the one that
     # proves a sharding that counts a subject twice is refused.
+    # THE MISSING VERDICT, PROVEN WITH A SUBJECT THAT IS NOT THERE. The case below is the defect that started this: a
+    # registry entry naming a file no commit ever added, reported as a red instead of as an absence.
+    miss = [
+        ('a subject that is not in the tree', [PY, 'tools/qa/this_file_was_never_in_the_tree.py'], {}),
+        ('the check after a missing one still runs', [PY, '-c', 'print("ran")'], {}),
+        ('a subject that is in the tree is not called missing', [PY, 'tools/qa/host_all.py', '--list'], {}),
+    ]
+    mrows, mfailed = run_checks(miss, stream=False)
+    cases.append((mrows[0][2] is None and not mrows[0][1] and 'MISSING' in mrows[0][3],
+                  'a subject that is not in the tree is MISSING, with no exit status and no false red'))
+    cases.append((mrows[1][1], 'the check after a missing one still runs'))
+    cases.append((mrows[2][1], 'a subject that is in the tree is not called missing'))
+    cases.append((mfailed == 1, 'a missing subject fails the run (%d failed)' % mfailed))
+    cases.append((subject_path([PY, 'tools/qa/host_all.py']) == 'tools/qa/host_all.py'
+                  and subject_path(bash('echo hi')) is None,
+                  'the subject reader names a file for a file check and nothing for an inline command'))
+
     bad = 0
     for ok, label in cases:
         print(('  ok   ' if ok else '  FAIL ') + label)
@@ -1393,19 +1443,26 @@ def main(argv):
             return 2
     rows, failed = run_checks(checks)
     nskip = sum(1 for r in rows if len(r) > 4 and r[4])
+    nmissing = sum(1 for r in rows if r[2] is None)
     print('\n===== host checks: %d ran, %d passed, %d failed, %d skipped locally'
           % (len(rows), len(rows) - failed - nskip, failed, nskip))
+    if nmissing:
+        print('  %d subject(s) are named by this registry and are not in the tree' % nmissing)
     for label, ok, rc, _out, *rest in rows:
         skipped = bool(rest and rest[0])
-        print('  %s  %s%s' % ('SKIPPED' if skipped else ('PASS' if ok else 'FAIL'), label,
-                              '' if ok else ' (exit %d)' % rc))
+        # A MISSING SUBJECT HAS NO EXIT STATUS. Printing "(exit None)" or formatting an int from it is how this row would
+        # become a traceback that says less than the fact it stands for.
+        state = 'MISSING' if rc is None else ('SKIPPED' if skipped else ('PASS' if ok else 'FAIL'))
+        print('  %s  %s%s' % (state, label, ' (exit %d)' % rc if state == 'FAIL' else ''))
         # A FAILED SUBJECT IS ANNOTATED BY THE THING THAT DECIDED IT. On 2026-12-23 a run page showed three error
         # annotations - two budget ratchets and the step's own exit code - while the one real failure was a plain FAIL
         # row in the log and nothing on the page. Anyone reading the run summary rather than the log saw a run with two
         # findings when it had three. A subject reds on its own exit status, so that status is what has to speak here;
         # the row stays exactly as it was for every reader and every parser that counts rows.
-        if not ok and not skipped:
+        if state == 'FAIL':
             print('::error title=host check failed::%s (exit %d)' % (label, rc))
+        elif state == 'MISSING':
+            print('::error title=host check missing::%s is named by the registry and is not in the tree' % label)
     return 1 if failed else 0
 
 
