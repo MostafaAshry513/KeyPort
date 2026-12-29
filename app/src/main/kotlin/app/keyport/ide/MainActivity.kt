@@ -1072,6 +1072,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Copy Word at Caret", "") { copyWordAtCaret() },
         Cmd("Edit: Copy the Selection with Line Numbers", "") { copyNumberedSelection() },
         Cmd("Edit: Copy the Selection as a Code Block", "") { copySelectionAsCodeBlock() },
+        Cmd("Edit: Copy the Selection as a Single Line", id = "edit.copyFlattened", "") { copySelectionFlat() },
         Cmd("Go: Copy the Outline", "") { copyOutline() },
         Cmd("Go: Next Symbol", "") { stepSymbol(true) },
         Cmd("Go: Previous Symbol", "") { stepSymbol(false) },
@@ -1187,7 +1188,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "file.copyFolderName" to { copyFolderName() },
         "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
         "edit.cut" to { cutLineOrSelection() }, "edit.copy" to { copyLineOrSelection() },
-        "edit.copyLine" to { copyLineOrSelection() }, "edit.copyWord" to { copyWordAtCaret() }, "edit.copyNumbered" to { copyNumberedSelection() }, "edit.copyFence" to { copySelectionAsCodeBlock() }, "go.copyOutline" to { copyOutline() }, "go.nextSymbol" to { stepSymbol(true) }, "go.prevSymbol" to { stepSymbol(false) }, "edit.selectWord" to { editOp { if (!EditOps.selectWordAt(it)) say("edit.selectWord", "No word at the caret") } }, "edit.selectMatchingBracket" to { editOp { if (!EditOps.selectToMatchingBracket(it)) say("edit.selectMatchingBracket", "No matching bracket at the caret") } }, "edit.cutLine" to { cutLineOrSelection() },
+        "edit.copyLine" to { copyLineOrSelection() }, "edit.copyWord" to { copyWordAtCaret() }, "edit.copyNumbered" to { copyNumberedSelection() }, "edit.copyFlattened" to { copySelectionFlat() }, "edit.copyFence" to { copySelectionAsCodeBlock() }, "go.copyOutline" to { copyOutline() }, "go.nextSymbol" to { stepSymbol(true) }, "go.prevSymbol" to { stepSymbol(false) }, "edit.selectWord" to { editOp { if (!EditOps.selectWordAt(it)) say("edit.selectWord", "No word at the caret") } }, "edit.selectMatchingBracket" to { editOp { if (!EditOps.selectToMatchingBracket(it)) say("edit.selectMatchingBracket", "No matching bracket at the caret") } }, "edit.cutLine" to { cutLineOrSelection() },
         "edit.pasteHistory" to { pasteHistory() },
         "find.replacePreview" to { replaceAllPreview() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
         "edit.selectAll" to { editor?.selectAll() }, "edit.insertFileName" to { insertFileInfo(false) }, "edit.insertFilePath" to { insertFileInfo(true) }, "edit.insertDate" to { insertStamp(false) }, "edit.insertDateTime" to { insertStamp(true) },
@@ -5592,6 +5593,23 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * COPY left selected - a second run therefore duplicates the copy, which is what pressing it twice means. A range
      * that is not a range is refused out loud.
      */
+    /**
+     * Edit: Copy the Selection as a Single Line - the fold `Flatten the Selection to One Line` makes, WITHOUT the edit:
+     * a paragraph pasted into a chat box, a form field or a commit subject wants one line, and the source has to stay as
+     * it was, because an undo in the middle of other work is a way to lose the other work. [CopyFlat.of] answers the
+     * folded text and refuses only an empty or all-whitespace selection - text that was already flat is still copied,
+     * which is the one case the editing command answers null for.
+     */
+    private fun copySelectionFlat() {
+        val ed = editor ?: run { say("edit.copyFlattened", "No editor to read"); return }
+        val c = ed.cursor
+        if (!c.isSelected) { say("edit.copyFlattened", "Select the text to copy first"); return }
+        val out = CopyFlat.of(ed.text.subSequence(c.left, c.right).toString())
+        if (out == null) { say("edit.copyFlattened", "Nothing to copy: the selection is blank"); return }
+        setClipboard(out)
+        say("edit.copyFlattened", "Copied " + out.length + " character(s) on one line")
+    }
+
     private fun duplicateSelectedLines() {
         val ed = editor ?: run { say("edit.duplicateLines", "No editor to change"); return }
         val doc = docs.getOrNull(active) ?: run { say("edit.duplicateLines", "No file is open"); return }
