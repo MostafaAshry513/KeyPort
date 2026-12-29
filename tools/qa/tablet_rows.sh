@@ -131,6 +131,15 @@ for try in 1 2 3; do
     GSEEN="$GSEEN; attempt $try: the grant failed - $SAF_WHY"
     adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3; continue
   fi
+  # A PROMPT THAT IS UP IS A SCREEN THE ROW IS NOT MEASURING. The app raises "Allow all files access?" right after a
+  # grant, and on 19811d65 nothing dismissed it, so the tree read and the two later picker launches were all that one
+  # dialog - three rows reading one screen. lib/skipaf.inc.sh was written for exactly this and was called from nowhere.
+  # A row that reads a dialog as a tree is the worst kind of green: it reports a tree it never saw, and the next two
+  # launches inherit the same dialog, so one missed prompt becomes three passes.
+  if ! skipaf; then
+    GSEEN="$GSEEN; attempt $try: the app's all-files prompt stayed up after the grant - $SKIPAF_WHY"
+    adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3; continue
+  fi
   if openf; then GRANT=1; break; fi
   # WHAT THE ATTEMPT ACTUALLY SHOWED, so the row at the top carries the cause and the block under it carries the reason.
   # The grant is proven by then - the app logged a path ending in /kpproj - so what is left is the listing or the open.
