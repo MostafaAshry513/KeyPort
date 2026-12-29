@@ -45,6 +45,7 @@ GRAMMAR = {
     "source.cpp": "languages-extra/cpp/cpp.tmLanguage.json",
     "source.php": "languages-extra/php/php.tmLanguage.json",
     "source.groovy": "languages-extra/groovy/groovy.tmLanguage.json",
+    "source.ruby": "languages-extra/ruby/ruby.tmLanguage.json",
 }
 
 KEYWORD_SCOPES = ("keyword", "storage", "constant.language")
@@ -105,6 +106,36 @@ DECIDED_AWAY = {
     "resource": "soft-reserved in PHP: legal as a class name today, and a docblock type rather than a declaration",
     "numeric": "soft-reserved in PHP and not a type PHP accepts in a signature",
     "non-sealed": "a compound token, not an identifier: a popup row that inserts it as one word is not a name",
+    # RUBY'S GRAMMAR SCOPES ITS BUILTIN METHODS AS KEYWORDS. Ruby's own keyword list does not include any of them - they
+    # are methods on Kernel, Module or Object, so a program may use the names freely, and a keyword table that absorbed
+    # them would stop being a table of reserved words. Each one is filed here with what it actually is, so the next
+    # reader can see the decision rather than a gap. If a list of Ruby's builtin methods is wanted at the popup, that is
+    # a different list with a different source, not this one.
+    "alias_method": "a Module method, not a reserved word",
+    "attr": "a Module method, not a reserved word",
+    "attr_accessor": "a Module method, not a reserved word",
+    "attr_reader": "a Module method, not a reserved word",
+    "attr_writer": "a Module method, not a reserved word",
+    "module_function": "a Module method, not a reserved word",
+    "private_class_method": "a Module method, not a reserved word",
+    "public_class_method": "a Module method, not a reserved word",
+    "refine": "a Module method, not a reserved word",
+    "using": "a Module method, not a reserved word",
+    "prepend": "a Module method, not a reserved word",
+    "include": "a Module method, not a reserved word",
+    "extend": "a Kernel method, not a reserved word",
+    "initialize": "a method every object has, not a reserved word",
+    "raise": "a Kernel method, not a reserved word",
+    "fail": "a Kernel method, not a reserved word",
+    "throw": "a Kernel method, not a reserved word",
+    "catch": "a Kernel method, not a reserved word",
+    "loop": "a Kernel method, not a reserved word",
+    "block_given": "a Kernel method, not a reserved word",
+    "iterator": "the grammar's word for the iterator methods, not a reserved word",
+    "new": "a class method every class has, not a reserved word",
+    "private": "a Module method in ruby, not a reserved word: the language's own keyword list excludes it",
+    "protected": "a Module method in ruby, not a reserved word",
+    "public": "a Module method in ruby, not a reserved word",
     # The grammar's own spelling of the magic constants: the checker's word extractor splits `__CLASS__` at its
     # underscores, so it files the inner word. The table carries the spelling a person types.
     "CLASS": "the grammar's inner word for __CLASS__, which the table carries",
@@ -227,6 +258,7 @@ FORBIDDEN = {
     "source.cpp": ["fun", "fn", "func", "impl", "trait", "pub"],
     "source.php": ["fun", "func", "val", "let", "mut", "pub", "impl", "def"],
     "source.groovy": ["fun", "fn", "func", "val", "let", "mut", "pub", "impl", "trait"],
+    "source.ruby": ["fun", "fn", "func", "val", "let", "mut", "pub", "impl", "trait"],
 }
 
 

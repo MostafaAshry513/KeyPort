@@ -146,6 +146,23 @@ object KeywordTable {
         "false", "true",
     )
 
+    /**
+     * Ruby's keywords, from the language documentation's own list (docs.ruby-lang.org/en/master/syntax/keywords_rdoc.html,
+     * fetched 2026-12-29). `defined?` is the one word on that list left out: it is not an identifier, so a popup row that
+     * inserts it as a word would insert something the language does not accept as a name - the same call as groovy's
+     * `non-sealed`.
+     *
+     * RUBY HAS NO SCOPE RULE YET, so this table is one half of closing the language: the popup in a .rb file still
+     * offers the whole buffer, and its blocks are `end`-delimited rather than braces, so the rule is a block walk like
+     * Lua's and comes as its own patch rather than being guessed here.
+     */
+    private val RUBY = listOf(
+        "__ENCODING__", "__FILE__", "__LINE__", "BEGIN", "END", "alias", "and", "begin", "break", "case", "class",
+        "def", "do", "else", "elsif", "end", "ensure", "false", "for", "if", "in", "module", "next", "nil", "not",
+        "or", "redo", "rescue", "retry", "return", "self", "super", "then", "true", "undef", "unless", "until", "when",
+        "while", "yield",
+    )
+
     /** C11 keywords, the sizeof operator and the three constants the grammar highlights. */
     private val C = listOf(
         "auto", "break", "case", "char", "const", "continue", "default", "do", "double", "else", "enum", "extern",
@@ -188,6 +205,7 @@ object KeywordTable {
         "source.cpp" -> CPP
         "source.php" -> PHP
         "source.groovy" -> GROOVY
+        "source.ruby" -> RUBY
         else -> emptyList()
     }
 }
