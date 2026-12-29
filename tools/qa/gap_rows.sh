@@ -250,6 +250,10 @@ fresh clear
 PO_RET0=$(adb logcat -d -s KeyPort 2>/dev/null | grep -c 'folder.picker return result=path:' || true)
 for try in 1 2 3; do
   dismiss_anr anrw 4; saf_open_folder "$PROJ" safopen; SAF_OPEN_RC=$?; SAF_OPEN_WHY="$SAF_WHY"
+  # A PROMPT THAT IS UP IS A SCREEN THE ROW IS NOT MEASURING. The app raises "Allow all files access?" right after a
+  # grant, and a dump taken through it reads the dialog as if it were the tree; lib/skipaf.inc.sh exists for exactly
+  # that prompt - dismiss it and read it back before anything below is measured.
+  skipaf || echo "skipaf: ${SKIPAF_WHY:-the all-files prompt was not dismissed}" >&2
   texts o$try >/dev/null 2>&1; grep -q 'fl\.py' "$OUT/o$try.xml" && break
 done
 # THE FILE IS FOUND BY SCROLLING (lib/tree_pick.inc.sh), NOT BY HOPING fl.py IS ABOVE THE FOLD: on 2026-12-25 the
