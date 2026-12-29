@@ -131,4 +131,17 @@ class MdCodeSpansTest {
             assertTrue("$s -> $i is inside 0..${MdCodeSpans.PALETTE_SIZE - 1}", i >= 0 && i < MdCodeSpans.PALETTE_SIZE)
         }
     }
+
+    @Test fun aSpanThatStartsBeforeTheTextIsClampedToItsStart() {
+        // THE CLAMP HAD NO CASE, so a mutation that removed it red nothing and the class read as unguarded when it was
+        // only unasked. A tokenizer can report a run that begins before the slice it belongs to - the block's first run
+        // is clipped from the block's own start - and a negative offset would then be drawn at a position that does not
+        // exist. The clamp is what makes that run start at zero.
+        val kept = MdCodeSpans.normalise(listOf(MdCodeSpan(-5, 3, 2)), 10)
+        assertEquals("a run that starts before the text starts at zero", 0, kept.single().start)
+        assertEquals("and it keeps the part that is inside", 3, kept.single().end)
+        assertEquals("with its own slot", 2, kept.single().colorIndex)
+        // AND THE CASE HAS TO RED WHEN THE CLAMP GOES: with maxOf(0, s.start) removed this assertion sees -5.
+        assertEquals("no negative offset survives normalise", true, kept.all { it.start >= 0 })
+    }
 }

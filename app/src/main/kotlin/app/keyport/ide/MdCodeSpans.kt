@@ -78,7 +78,12 @@ object MdCodeSpans {
         if (length <= 0) return emptyList()
         val kept = ArrayList<MdCodeSpan>(spans.size)
         for (s in spans) {
-            val start = maxOf(0, s.start)
+            // NO CLAMP HERE. The merge loop below starts at reached = 0 and takes maxOf(s.start, reached), so a span
+            // that arrives with a negative start is floored there. Two clamps where one suffices is a line the next
+            // reader treats as load-bearing and is afraid to touch - the mutation that removed this one changed nothing
+            // observable, and MdCodeSpansTest.aSpanThatStartsBeforeTheTextIsClampedToItsStart pins the behaviour that
+            // matters either way.
+            val start = s.start
             val end = minOf(length, s.end)
             if (end > start) kept.add(MdCodeSpan(start, end, s.colorIndex))
         }
