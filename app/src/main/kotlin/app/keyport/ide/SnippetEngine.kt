@@ -489,9 +489,28 @@ object SnippetEngine {
      * unchanged (shortest prefix, then alphabetical), so two runs over the same pack agree, and an empty prefix keeps
      * every row with its old order.
      */
-    internal fun matchRows(prefix: String, pack: List<Snippet>): List<Snippet> =
-        pack.filter { it.prefix.startsWith(prefix, ignoreCase = true) && it.prefix.isNotEmpty() }
-            .sortedWith(compareBy({ if (it.prefix.startsWith(prefix)) 0 else 1 }, { it.prefix.length }, { it.prefix }))
+    internal fun matchRows(prefix: String, pack: List<Snippet>): List<Snippet> {
+        // A SKIPPED LETTER IS NOT A MISSING SNIPPET. This matched on `startsWith` alone, so `fn` found nothing in a pack
+        // that holds `fun` - measured against the kotlin pack, whose labels are fun, class, dclass, object, interface,
+        // when, if, for, try, main, val and pkg: `fn` returned [], `fu` returned [fun]. A phone keyboard skips letters,
+        // and a snippet that disappears because of one is worse than a word that does, because the word can still be
+        // typed out.
+        //
+        // PREFIX MATCHES LEAD, and that is not a taste question: a snippet row INSERTS text, so a subsequence hit that
+        // outranked a prefix hit would insert the wrong body. One character is exempt from the subsequence tier, because
+        // one character matches most of any pack - the remote path draws the same line at two.
+        val lower = prefix.lowercase()
+        fun subseqOnly(p: String): Boolean =
+            prefix.length >= 2 && !p.startsWith(prefix, ignoreCase = true) &&
+                FuzzyCompletionRank.window(lower, p.lowercase()) != null
+        return pack.filter { it.prefix.isNotEmpty() && (it.prefix.startsWith(prefix, ignoreCase = true) || subseqOnly(it.prefix)) }
+            .sortedWith(compareBy(
+                { if (it.prefix.startsWith(prefix, ignoreCase = true)) 0 else 1 },
+                { if (it.prefix.startsWith(prefix)) 0 else 1 },
+                { it.prefix.length },
+                { it.prefix },
+            ))
+    }
 
     /**
      * The text a snippet body inserts when nothing can start a tab-stop session: placeholders become their

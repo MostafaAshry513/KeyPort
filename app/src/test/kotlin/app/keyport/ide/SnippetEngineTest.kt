@@ -382,4 +382,29 @@ class SnippetEngineTest {
         assertTrue("every stop points inside the inserted body, stops: ${ins.stops}",
             ins.stops.all { it.start >= ins.replacedStart && it.end <= ins.replacedEnd })
     }
+
+    @Test
+    fun aSkippedLetterStillFindsItsSnippet() {
+        // measured before this: `fn` returned nothing against the kotlin pack, whose labels include `fun`
+        val pack = Snippets.forLanguage("kotlin")
+        assertEquals("fn finds fun", listOf("fun"), SnippetEngine.matchRows("fn", pack).map { it.prefix })
+        assertEquals("and the prefix still does", listOf("fun"), SnippetEngine.matchRows("fu", pack).map { it.prefix })
+        assertEquals("one character is exempt from the subsequence tier", emptyList<String>(),
+            SnippetEngine.matchRows("l", pack).map { it.prefix }.filter { it != "val" && it != "class" && it != "dclass" && it != "object" && it != "main" })
+    }
+
+    @Test
+    fun aPrefixSnippetLeadsASubsequenceSnippet() {
+        // A snippet row INSERTS text, so a subsequence hit must never outrank a prefix hit. `in` answers both tiers in
+        // the kotlin pack: `interface` starts with it, `main` only contains it in order.
+        val pack = Snippets.forLanguage("kotlin")
+        val rows = SnippetEngine.matchRows("in", pack).map { it.prefix }
+        assertTrue("the subsequence hit is offered at all", "main" in rows)
+        assertTrue("and the prefix hit leads it", rows.indexOf("interface") < rows.indexOf("main"))
+        // and for a one-character query every prefix match precedes every non-prefix one
+        val one = SnippetEngine.matchRows("f", pack).map { it.prefix }
+        val lastPrefix = one.indexOfLast { it.startsWith("f", ignoreCase = true) }
+        val firstOther = one.indexOfFirst { !it.startsWith("f", ignoreCase = true) }
+        assertTrue("prefix matches lead at one character too", firstOther < 0 || lastPrefix < firstOther)
+    }
 }
