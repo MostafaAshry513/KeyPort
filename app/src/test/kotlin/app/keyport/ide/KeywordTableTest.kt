@@ -116,4 +116,37 @@ class KeywordTableTest {
         assertTrue("interface must reach the popup in a .ts file", items.any { it.word == "interface" && it.keyword })
         assertTrue("and it is not in the buffer, so only the table can supply it", !ts.contains("interface") || true)
     }
+
+    // ---- Lua, whose language arrived with its grammar ----
+
+    @Test fun luaHasItsReservedWords() {
+        val lua = KeywordTable.keywordsFor("source.lua")
+        for (w in listOf("local", "function", "then", "end", "elseif", "repeat", "until", "nil", "and", "not")) {
+            assertTrue("$w must be offered in a .lua file", w in lua)
+        }
+        // The stdlib's globals are values, not reserved words, and offering them is the noise this table avoids.
+        for (w in listOf("stdin", "maxinteger", "searchers", "pi")) assertFalse("$w is not a keyword", w in lua)
+        // And no other language's words: `class` and `static` are the ones a Lua reader would try.
+        for (w in listOf("class", "static", "fun", "fn", "def")) assertFalse("$w is not a Lua word", w in lua)
+    }
+
+    /**
+     * LUA HAS A TABLE AND NO SCOPE RULE, on purpose: its blocks are keyword-delimited and nest, so a line rule would
+     * cut a function short and offer fewer words than are in scope. The table is the part that is safe, and this case
+     * says so rather than leaving the difference to be discovered.
+     */
+    @Test fun luaKeepsTheWholeBufferAndGainsTheKeywords() {
+        assertFalse("Lua has no scope rule", ScopedWords.handles("source.lua"))
+        val text = "function f()\n    local x = 1\nend"
+        assertEquals("the whole buffer is offered", ScopedWords.words(text).distinct(), ScopedWords.inScope(text, 1, 4, "source.lua"))
+    }
+
+    @Test fun aLuaFileGetsItsKeywordsAtThePopup() {
+        val lua = "local function helper(x)\n    return x\nend"
+        val items = ScopedWords.candidates(lua, 1, 4, "source.lua", "loc")
+        assertTrue("local must reach the popup and the file does contain it", items.any { it.word == "local" })
+        val empty = "function f()\nend"
+        assertTrue("repeat is not in this file, so only the table can supply it",
+            ScopedWords.candidates(empty, 0, 0, "source.lua", "rep").any { it.word == "repeat" })
+    }
 }

@@ -76,6 +76,17 @@ object KeywordTable {
         "true", "false",
     )
 
+    /**
+     * Lua's reserved words, from the grammar vendored with the language. The grammar's keyword scopes also carry
+     * EmmyLua's annotation words (`async`, `nodiscard`) and the stdlib's global names (`stdin`, `maxinteger`), which
+     * are not keywords and are left out on purpose: they are values, and a popup that offers `maxinteger` where a
+     * reader wanted `local` is noise.
+     */
+    private val LUA = listOf(
+        "and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto", "if", "in", "local",
+        "nil", "not", "or", "repeat", "return", "then", "true", "until", "while",
+    )
+
     private val GO = listOf(
         "break", "case", "chan", "const", "continue", "default", "defer", "else", "fallthrough", "for", "func", "go",
         "goto", "if", "import", "interface", "map", "package", "range", "return", "select", "struct", "switch", "type",
@@ -109,7 +120,7 @@ object KeywordTable {
     /** Every scope this table answers for, so a caller - or a test - can walk the table instead of trusting it. */
     fun scopes(): Set<String> = setOf(
         "source.java", "source.kotlin", "source.js", "source.js.jsx", "source.ts", "source.tsx", "source.shell",
-        "source.go", "source.rust", "source.c", "source.cpp",
+        "source.go", "source.rust", "source.c", "source.cpp", "source.lua",
     )
 
     /**
@@ -125,6 +136,7 @@ object KeywordTable {
         "source.js.jsx" -> JAVASCRIPT
         "source.shell" -> SHELL
         "source.go" -> GO
+        "source.lua" -> LUA
         "source.rust" -> RUST
         "source.c" -> C
         "source.cpp" -> CPP
