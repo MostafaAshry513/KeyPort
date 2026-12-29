@@ -33,13 +33,12 @@ class CommentSyntaxCoverageTest {
     )
 
     /**
-     * Scopes in the comment table that no file can reach. Lua is the only one: Syntax.kt:69 says no Lua grammar ships,
-     * so .lua maps to nothing and the entry waits for the day one does. Naming it here is what keeps it from looking
-     * like a live entry.
+     * Scopes in the comment table that no file can reach. EMPTY NOW, AND IT STAYS AS A PLACE TO NAME THE NEXT ONE:
+     * source.lua was the only entry and it was here because no Lua grammar shipped - the grammar is vendored now, .lua
+     * maps to source.lua, and the entry is live. A scope that becomes unreachable again has somewhere to say so, and
+     * the walk below fails either way rather than letting a dead entry look live.
      */
-    private val UNREACHABLE = mapOf(
-        "source.lua" to "no Lua grammar ships, so no extension maps to it (Syntax.kt:69)",
-    )
+    private val UNREACHABLE = emptyMap<String, String>()
 
     @Test fun everyScopeTheEditorCanOpenAnswersTheCommentChord() {
         val unanswered = reachable().filter {

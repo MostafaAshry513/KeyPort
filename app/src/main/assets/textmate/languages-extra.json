@@ -124,6 +124,11 @@
    "grammar": "textmate/languages-extra/ini/ini.tmLanguage.json",
    "name": "ini",
    "scopeName": "source.ini"
+  },
+  {
+   "grammar": "textmate/languages-extra/lua/lua.tmLanguage.json",
+   "name": "lua",
+   "scopeName": "source.lua"
   }
  ]
 }

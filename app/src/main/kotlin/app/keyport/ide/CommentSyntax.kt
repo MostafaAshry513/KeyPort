@@ -56,11 +56,10 @@ object CommentSyntax {
         "source.css" to Kind(null, "/*" to "*/"),
         "source.json.comments" to Kind("// ", "/*" to "*/"),
         "source.sql" to Kind("-- ", "/*" to "*/"),
-        // LUA IS NOT REACHABLE FROM THIS TREE: it answers "-- " here, and Syntax.kt:69 says why no Lua extension maps
-        // to it - no Lua grammar ships, and mapping .lua to a scope with no grammar would colour it as plain text. It
-        // stays in the table for the day one does, and the coverage test names it as the table's one unreachable scope
-        // rather than letting a dead entry look like a live one.
-        "source.lua" to Kind("-- ", null),
+        // LUA IS REACHABLE NOW, and its block comment came with the grammar. The line prefix was here for a year while
+        // .lua mapped to nothing; `--[[ ]]` was missing, so the block-comment command did nothing in the one language
+        // that uses it, and a Lua reader who selected three lines and pressed the chord got silence.
+        "source.lua" to Kind("-- ", "--[[" to "]]"),
         "text.html.basic" to Kind(null, "<!--" to "-->"),
         "text.xml" to Kind(null, "<!--" to "-->"),
         "text.html.markdown" to Kind(null, "<!--" to "-->"),

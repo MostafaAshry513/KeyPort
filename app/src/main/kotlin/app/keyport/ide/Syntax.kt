@@ -63,11 +63,16 @@ object Syntax {
         "tsx" to "source.tsx", "jsx" to "source.js.jsx",
         "yaml" to "source.yaml", "yml" to "source.yaml", "toml" to "source.toml",
         "sql" to "source.sql", "dockerfile" to "source.dockerfile",
+        // LUA IS THE LAST LANGUAGE THAT WAS ANSWERED FOR EVERYWHERE BUT THE GRAMMAR. CommentSyntax has answered "-- "
+        // for source.lua, SnippetEngine has a Lua pack and the markdown fence rule includes it, but no grammar shipped,
+        // so every .lua file opened as plain text and this table deliberately mapped nothing to it - mapping an
+        // extension to a scope with no grammar would only change which line the app logs. The grammar is vendored now
+        // (vscode's extensions/lua, MIT) and this line is what makes it reachable.
+        "lua" to "source.lua",
         // RUBY WAS IN THE COMMENT TABLE AND NOWHERE ELSE. CommentSyntax has answered "# " for source.ruby since 0068
         // while the app shipped no grammar for it, so every .rb file opened as plain text - the extension mapped to
         // nothing and the status line said "no grammar for .rb". The grammar is vendored now and this line is what makes
-        // it reachable. Lua stays out: CommentSyntax answers "-- " for source.lua, but no Lua grammar ships, and mapping
-        // the extension to a scope with no grammar would only change which line the app logs.
+        // it reachable.
         "rb" to "source.ruby",
         // BUILD.GRADLE IS A GROOVY SCRIPT, AND IT OPENED AS PLAIN TEXT. The extension table named neither .gradle nor
         // .groovy, so the file an Android developer opens most often came up with no colours and no comment chord -
