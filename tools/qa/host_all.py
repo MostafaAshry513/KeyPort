@@ -131,6 +131,10 @@ CHECKS = [
     # nobody dispatches produces no row; a checker nobody gates produces no verdict, and reads as one that is there.
     ('gate coverage', [PY, 'tools/qa/gate_coverage_check.py',
                        '--baseline', 'tools/qa/gate_coverage_baseline.txt'], {}),
+    ('command coverage', [PY, 'tools/qa/cmd_coverage_check.py',
+                          '--baseline', 'tools/qa/cmd_coverage_baseline.txt'], {}),
+    ('palette targets', [PY, 'tools/qa/palcmd_check.py',
+                         '--baseline', 'tools/qa/palcmd_baseline.txt'], {}),
     # A REVIEW-BY DATE THAT HAS ALREADY PASSED. Twice in one night the gate went red on a tree nobody touched, because a
     # file's dates expired together: node_reader_baseline.txt's fifty on one day, and the conversions GAPS' own expired
     # on 2026-12-22 inside converter_tests.py --self-check, which no gate runs. It reports the dates GROUPED, because

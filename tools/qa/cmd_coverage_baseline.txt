@@ -1,0 +1,18 @@
+# Commands in MainActivity.kt that no tools/qa script names, as of the tree that wrote this file. palcmd_check asks ROW ->
+# COMMAND; nothing asked COMMAND -> ROW, and on 2026-12-28 sixteen commands landed in one commit with no row naming any of
+# them. The feature lane shipped, the QA lane did not measure, and neither lane was wrong about its own job.
+#
+# The count may only fall; a new command reds until a row names it.
+# Measured with: python3 tools/qa/cmd_coverage_check.py --baseline tools/qa/cmd_coverage_baseline.txt
+#
+# THE NUMBER IS BIGGER THAN THE SIXTEEN, AND THE DIFFERENCE IS A LIMIT OF THIS READER, STATED RATHER THAN HIDDEN: a command
+# reached by a chord is exercised without its name ever appearing in a row, and this reader does not follow the keymap. So
+# 106 counts both kinds - commands nobody measures, and commands a row measures by chord. The ceiling is the size of the
+# population this instrument can see, and it falls two ways: a row that types the name, or a reader that learns the keymap.
+# Reading this number as "unmeasured features" would be the same mistake as reading a zero from a failed read.
+#
+# 107 AND NOT 106: deleting landing_rows.sh took two command names out of the corpus. They were not rows for those commands
+# - the file was removed because every row in it typed a command the app does not have - but its prose named two real ones,
+# and this reader counts a name anywhere in a script. The ceiling moves up by exactly that, once, with the reason; it does
+# not move up to admit a run.
+norow=107 measured_on=2026-12-28
