@@ -1,10 +1,10 @@
 diff --git a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
-index 757e0dda..e09727f5 100644
+index e7b2563..f855910 100644
 --- a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
 +++ b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
-@@ -4482,19 +4482,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
-                 if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
-                 val out = f().ifBlank { "(no output)" }
+@@ -7527,19 +7527,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
+                 // nothing, and re-listing after it would move the tree under a user whose command failed.
+                 if (refresh) refreshTree()
                  runOnUiThread { showText("git $title.txt", out) }
 -            } catch (e: Throwable) {
 -                // A failure opens the same kind of document a success does. A toast is two seconds long, cannot be
