@@ -3076,6 +3076,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             var changes by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<GitChange>?>(null) }
             var err by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
             var note by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+            // A FOLDER THAT IS NOT A REPOSITORY IS NOT AN ERROR, it is a folder with one thing to do about it. Kept
+            // apart from [err] because the two are drawn differently: an error is a sentence with nothing to press, and
+            // this is one sentence with the one row that changes it.
+            var notRepo by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
             // A FOLDER ON THIS DEVICE IS A GIT FOLDER TOO, and the two questions are asked once, here, so the rows below
             // act on the same folder the header names. This used to ask only about the SFTP cwd, so a real repository in
             // the phone's own storage was told to open a server folder.
@@ -3097,9 +3101,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 // exists to prevent.
                 panelGitDir = dir
                 err = ""; note = ""
+                notRepo = false
                 changes = runCatching {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        gitFor(dir, localDir).status(dir) { skipped ->
+                        val remote = gitFor(dir, localDir)
+                        // ASKED FIRST, SO "NO REPOSITORY" NEVER ARRIVES AS AN EXCEPTION: it is the ordinary state of a
+                        // folder nobody has versioned yet, and the panel's answer to it is a row, not a red sentence.
+                        if (!remote.isRepo(dir)) { notRepo = true; return@withContext emptyList<GitChange>() }
+                        remote.status(dir) { skipped ->
                             runOnUiThread { note = "git printed ${skipped.size} line(s) that are not file entries: ${skipped.first()}" }
                         }
                     }
@@ -3116,7 +3125,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             val list = changes
             // THE PANEL KNOWS IT IS READING, and says so through the state the key handler reads. Set after composition
             // so the write does not happen during it; panelBegin() clears it for every panel that is not reading.
-            androidx.compose.runtime.SideEffect { panelBusy = err.isEmpty() && list == null }
+            androidx.compose.runtime.SideEffect { panelBusy = err.isEmpty() && list == null && !notRepo }
             // THE COMMIT ROW IS ON SCREEN BEFORE THE INDEX IS READ, AND IT HAS TO BE. The row a key sequence reaches is
             // whichever rows exist at that instant, and the status call runs off the UI thread over SFTP: measured at
             // six to eight seconds on the palette route in run 50747346124, where the panel was opened at 07:06:44 and
@@ -3125,7 +3134,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             // reloads a list that was already loading. Enter therefore changed nothing at all and the two dumps either
             // side of it were byte-identical, which reads like a dead row and is really a row that was not there yet.
             // Committing the index does not depend on the list, so this row no longer waits for it.
-            if (err.isEmpty()) {
+            if (notRepo) {
+                // ONE SENTENCE, ONE ACTION, AND NO ERROR DRESSING. The row says what it creates because it writes into
+                // the user's folder; nothing here explains git to somebody who asked for a repository.
+                Text("This folder isn't a repository yet.", color = Pal.dim, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
+                PanelRow(panelCount++, "Make it one", "Creates a .git folder here", key = "git:init") { initRepoRun() }
+            }
+            if (err.isEmpty() && !notRepo) {
                 PanelRow(panelCount++, "Commit staged...", "", key = "git:commit") {
                     promptInput("Commit message") { msg ->
                         Thread({
@@ -3140,7 +3155,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             if (err.isEmpty() && list == null) {
                 Text("Reading the index...", color = Pal.dim, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
             }
-            if (err.isEmpty() && list != null) {
+            if (err.isEmpty() && list != null && !notRepo) {
                 if (list.isEmpty()) Text("Clean working tree", color = Pal.dim, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     for (i in list.indices) {
@@ -7975,7 +7990,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                         Thread {
                             try {
                                 gitNow().init(dir)
-                                runOnUiThread { refreshTree(); toast("Repository created: $dir/.git") }
+                                // THE PANEL RE-READS, so the row that made it a repository is replaced by the changes in
+                                // it without the user pressing Refresh.
+                                runOnUiThread { gitTick++; refreshTree(); toast("Repository created: $dir/.git") }
                             } catch (e: Throwable) { runOnUiThread { toast(GitPanelError.sentence(e)) } }
                         }.start()
                     }
