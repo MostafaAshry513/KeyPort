@@ -102,17 +102,17 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - FOLD7: fold_rows.sh:283
 - FOLD8: fold_rows.sh:289
 - FOLD9: fold_rows.sh:294
-- GT1: qa_touch.sh:810, qa_touch.sh:812, qa_touch.sh:814, qa_touch.sh:816
-- GT3: qa_touch.sh:848
-- GT4: qa_touch.sh:853, qa_touch.sh:855
-- GT5: pty_rows.sh:306, pty_rows.sh:307, qa_touch.sh:873, maestro/run_maestro.sh:247, maestro/run_maestro.sh:249
-- GT6: qa_touch.sh:882, qa_touch.sh:884, qa_touch.sh:886
-- GT7: qa_touch.sh:890
-- GT8: qa_touch.sh:892, maestro/run_maestro.sh:256
-- HF0: qa_touch.sh:896
-- HF1: qa_touch.sh:898
-- HF2: qa_touch.sh:901
-- HF3: qa_touch.sh:903
+- GT1: qa_touch.sh:814, qa_touch.sh:816, qa_touch.sh:818, qa_touch.sh:820
+- GT3: qa_touch.sh:852
+- GT4: qa_touch.sh:857, qa_touch.sh:859
+- GT5: pty_rows.sh:306, pty_rows.sh:307, qa_touch.sh:877, maestro/run_maestro.sh:247, maestro/run_maestro.sh:249
+- GT6: qa_touch.sh:886, qa_touch.sh:888, qa_touch.sh:890
+- GT7: qa_touch.sh:894
+- GT8: qa_touch.sh:896, maestro/run_maestro.sh:256
+- HF0: qa_touch.sh:900
+- HF1: qa_touch.sh:902
+- HF2: qa_touch.sh:905
+- HF3: qa_touch.sh:907
 - IM-OVERLAY: ime_overlay_rows.sh:86, ime_overlay_rows.sh:90, ime_overlay_rows.sh:91, ime_overlay_rows.sh:118, ime_overlay_rows.sh:125, ime_overlay_rows.sh:128, ime_overlay_rows.sh:135
 - L3: landscape_rows.sh:375
 - L4: landscape_rows.sh:415
@@ -163,7 +163,7 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - SNIPPET-YAML-TOML-JSON: md_snippet_rows.sh:654
 - TABS-NEW-IN-VIEW: run_f01_f22.sh:2548
 - TREE: run_f01_f22.sh:2515, run_f01_f22.sh:2545
-- TT5: qa_touch.sh:771, qa_touch.sh:773, qa_touch.sh:775
+- TT5: qa_touch.sh:775, qa_touch.sh:777, qa_touch.sh:779
 - TV1: qa_touch.sh:448, qa_touch.sh:449, qa_touch.sh:450
 - TV2: qa_touch.sh:471, qa_touch.sh:472, qa_touch.sh:473
 - TV3: qa_touch.sh:478, qa_touch.sh:479, qa_touch.sh:480
