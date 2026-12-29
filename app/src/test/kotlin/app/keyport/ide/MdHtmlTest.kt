@@ -100,4 +100,19 @@ class MdHtmlTest {
         assertEquals("a fragment link with no target: " + (targets - ids), emptySet<String>(), targets - ids)
     }
 
+    @Test fun aNoteLinksBackToTheReferenceThatCitedIt() {
+        val html = MdHtml.document("text[^1]\n\n[^1]: the note\n").html
+        assertTrue("the reference must carry the anchor the note returns to", html.contains("id=\"fnref-1\""))
+        assertTrue("the note must link back to it", html.contains("href=\"#fnref-1\""))
+    }
+
+    @Test fun aNoteCitedTwiceIsBackLinkedToOneReferenceAndOnlyOneIdIsWritten() {
+        // Two references, one note. Two elements with one id is invalid HTML that a browser resolves by guessing, so the
+        // FIRST reference carries the anchor and the back-link returns there.
+        val html = MdHtml.document("one[^a] and two[^a]\n\n[^a]: the note\n").html
+        assertEquals("the id must appear exactly once", 1, Regex("id=\"fnref-1\"").findAll(html).count())
+        assertEquals("the note links back once", 1, Regex("href=\"#fnref-1\"").findAll(html).count())
+        assertTrue("both references still point at the note", Regex("href=\"#fn-1\"").findAll(html).count() == 2)
+    }
+
 }

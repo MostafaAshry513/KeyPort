@@ -24,31 +24,54 @@ object MdHtml {
         }
     }
 
-    fun spans(list: List<MdSpan>): String = buildString { for (s in list) append(span(s)) }
+    fun spans(list: List<MdSpan>): String = spans(list, null)
 
-    private fun span(s: MdSpan): String = when (s) {
+    /**
+     * [seen] is the set of footnote numbers whose REFERENCE has already been given an anchor, or null when the caller is
+     * not building a document and no back-links are wanted. It exists because a note cited twice has two references and
+     * only the first can carry the id a back-link points at: two elements with one id is invalid HTML, and a browser
+     * resolves it by guessing.
+     */
+    fun spans(list: List<MdSpan>, seen: MutableSet<Int>? = null): String = buildString { for (s in list) append(span(s, seen)) }
+
+    /** The footnote a link points at, when it points at one: `#fn-3` -> 3. */
+    private fun footnoteOf(url: String): Int? {
+        if (!url.startsWith("#fn-")) return null
+        return url.substring(4).toIntOrNull()
+    }
+
+    private fun span(s: MdSpan, seen: MutableSet<Int>? = null): String = when (s) {
         is MdSpan.Text -> esc(s.text)
-        is MdSpan.Bold -> "<strong>" + spans(s.children) + "</strong>"
-        is MdSpan.Italic -> "<em>" + spans(s.children) + "</em>"
-        is MdSpan.Strike -> "<del>" + spans(s.children) + "</del>"
+        is MdSpan.Bold -> "<strong>" + spans(s.children, seen) + "</strong>"
+        is MdSpan.Italic -> "<em>" + spans(s.children, seen) + "</em>"
+        is MdSpan.Strike -> "<del>" + spans(s.children, seen) + "</del>"
         is MdSpan.Code -> "<code>" + esc(s.text) + "</code>"
-        is MdSpan.Link -> "<a href=\"" + esc(s.url) + "\"" + (s.title?.let { " title=\"" + esc(it) + "\"" } ?: "") + ">" + spans(s.children) + "</a>"
+        is MdSpan.Link -> {
+            // A FOOTNOTE'S REFERENCE IS THE PLACE THE BACK-LINK RETURNS TO, so the first reference to each note carries
+            // the anchor its note will point at. Only the first: a note cited twice has two references and an id used
+            // twice is invalid HTML that a browser resolves by guessing.
+            val fn = footnoteOf(s.url)
+            val anchor = if (fn != null && seen != null && seen.add(fn)) " id=\"fnref-" + fn + "\"" else ""
+            "<a$anchor href=\"" + esc(s.url) + "\"" + (s.title?.let { " title=\"" + esc(it) + "\"" } ?: "") + ">" + spans(s.children, seen) + "</a>"
+        }
         is MdSpan.Image -> "<img src=\"" + esc(s.url) + "\" alt=\"" + esc(s.alt) + "\"" + (s.title?.let { " title=\"" + esc(it) + "\"" } ?: "") + ">"
         is MdSpan.LineBreak -> if (s.hard) "<br>\n" else "\n"
     }
 
-    fun blocks(list: List<MdBlock>, indent: String = ""): String = buildString {
-        for (b in list) append(block(b, indent))
+    fun blocks(list: List<MdBlock>, indent: String = ""): String = blocks(list, indent, null)
+
+    fun blocks(list: List<MdBlock>, indent: String = "", seen: MutableSet<Int>? = null): String = buildString {
+        for (b in list) append(block(b, indent, seen))
     }
 
-    private fun block(b: MdBlock, indent: String): String = when (b) {
-        is MdBlock.Heading -> "$indent<h${b.level}>" + spans(b.spans) + "</h${b.level}>\n"
-        is MdBlock.Paragraph -> "$indent<p>" + spans(b.spans) + "</p>\n"
+    private fun block(b: MdBlock, indent: String, seen: MutableSet<Int>? = null): String = when (b) {
+        is MdBlock.Heading -> "$indent<h${b.level}>" + spans(b.spans, seen) + "</h${b.level}>\n"
+        is MdBlock.Paragraph -> "$indent<p>" + spans(b.spans, seen) + "</p>\n"
         is MdBlock.CodeBlock -> {
             val cls = b.language?.takeIf { it.isNotBlank() }?.let { " class=\"language-" + esc(it) + "\"" } ?: ""
             "$indent<pre><code$cls>" + esc(b.code) + "</code></pre>\n"
         }
-        is MdBlock.BlockQuote -> "$indent<blockquote>\n" + blocks(b.blocks, "$indent  ") + "$indent</blockquote>\n"
+        is MdBlock.BlockQuote -> "$indent<blockquote>\n" + blocks(b.blocks, "$indent  ", seen) + "$indent</blockquote>\n"
         is MdBlock.ListBlock -> {
             val tag = if (b.ordered) "ol" else "ul"
             val start = if (b.ordered && b.start != 1) " start=\"" + b.start + "\"" else ""
@@ -67,8 +90,13 @@ object MdHtml {
                         true -> "<input type=\"checkbox\" checked disabled> "
                         false -> "<input type=\"checkbox\" disabled> "
                     }
-                    val body = blocks(it.blocks, "$indent  ")
-                    append("$indent  <li$anchor>").append(mark).append(body.trimStart().removeSuffix("\n"))
+                    val body = blocks(it.blocks, "$indent  ", seen)
+                    // AND THE WAY BACK. A reader who taps a reference jumps to the note and, in an exported file, has
+                    // only the browser's Back button to return with - which is a different place if the file has been
+                    // scrolled since. The link goes to the first reference of this note, which is the only one that
+                    // carries the id.
+                    val back = if (b.footnotes) " <a href=\"#fnref-" + (b.start + idx) + "\">\u21a9</a>" else ""
+                    append("$indent  <li$anchor>").append(mark).append(body.trimStart().removeSuffix("\n")).append(back)
                     append("</li>\n")
                 }
             }
@@ -80,7 +108,7 @@ object MdHtml {
             for ((i, cell) in b.header.withIndex()) {
                 val a = b.align.getOrNull(i) ?: MdAlign.NONE
                 val st = if (a == MdAlign.NONE) "" else " style=\"text-align:" + a.name.lowercase() + "\""
-                out.append("<th$st>").append(spans(cell)).append("</th>")
+                out.append("<th$st>").append(spans(cell, seen)).append("</th>")
             }
             out.append("</tr>\n").append(indent).append("  </thead>\n")
             if (b.rows.isNotEmpty()) {
@@ -90,7 +118,7 @@ object MdHtml {
                     for ((i, cell) in row.withIndex()) {
                         val a = b.align.getOrNull(i) ?: MdAlign.NONE
                         val st = if (a == MdAlign.NONE) "" else " style=\"text-align:" + a.name.lowercase() + "\""
-                        out.append("<td$st>").append(spans(cell)).append("</td>")
+                        out.append("<td$st>").append(spans(cell, seen)).append("</td>")
                     }
                     out.append("</tr>\n")
                 }
@@ -161,7 +189,7 @@ object MdHtml {
             append("img{max-width:100%}\n")
             append("hr{border:0;border-top:1px solid #ddd;margin:1.5rem 0}\n")
             append("</style>\n</head>\n<body>\n")
-            append(blocks(parsed))
+            append(blocks(parsed, "", HashSet<Int>()))
             append("</body>\n</html>\n")
         }
         val (notes, relative) = notesFor(src, parsed)
