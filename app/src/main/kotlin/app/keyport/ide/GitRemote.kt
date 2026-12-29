@@ -136,7 +136,7 @@ class GitRemote(private val exec: (String) -> String) {
      * change blocks cannot be staged or discarded; with an intent-to-add entry it is a real one-hunk diff like any
      * other file. It changes the index, so [resetPath] is the way back when the action the user asked for fails.
      */
-    fun addIntent(dir: String, path: String) = git(dir, "add -N -- ${q(path)}")
+    fun addIntent(dir: String, path: String) = gitChecked(dir, "add -N -- ${q(path)}")
 
     /** Undo [addIntent]: drop the path from the index without touching the file on disk. */
     fun resetPath(dir: String, path: String) = git(dir, "reset -q -- ${q(path)}")
@@ -152,9 +152,9 @@ class GitRemote(private val exec: (String) -> String) {
      */
     fun branches(dir: String): List<GitBranch> =
         GitParse.parseBranches(gitOut(dir, "for-each-ref --format='%(HEAD)%1f%(refname:short)' refs/heads refs/remotes"))
-    fun checkout(dir: String, name: String) = git(dir, "checkout ${q(name)}")
-    fun checkoutTrack(dir: String, remoteName: String) = git(dir, "checkout --track ${q(remoteName)}")
-    fun createBranch(dir: String, name: String) = git(dir, "checkout -b ${q(name)}")
+    fun checkout(dir: String, name: String) = gitChecked(dir, "checkout ${q(name)}")
+    fun checkoutTrack(dir: String, remoteName: String) = gitChecked(dir, "checkout --track ${q(remoteName)}")
+    fun createBranch(dir: String, name: String) = gitChecked(dir, "checkout -b ${q(name)}")
 
     /**
      * Delete a local branch. [force] is `-D`, which git allows on a branch whose commits are not merged anywhere.
@@ -243,10 +243,10 @@ class GitRemote(private val exec: (String) -> String) {
 
     fun branchUpstream(dir: String, name: String): String? =
         try { gitOut(dir, "rev-parse --abbrev-ref ${q("$name@{u}")}").trim().ifEmpty { null } } catch (e: Throwable) { null }
-    fun stageAll(dir: String) = git(dir, "add -A")
-    fun unstageAll(dir: String) = git(dir, "reset -q")
+    fun stageAll(dir: String) = gitChecked(dir, "add -A")
+    fun unstageAll(dir: String) = gitChecked(dir, "reset -q")
     fun show(dir: String, hash: String) = git(dir, "show --stat --no-color -p ${q(hash)}")
-    fun checkoutCommit(dir: String, hash: String) = git(dir, "checkout ${q(hash)}")
+    fun checkoutCommit(dir: String, hash: String) = gitChecked(dir, "checkout ${q(hash)}")
     fun stashList(dir: String) = git(dir, "stash list")
 
     /** The stash entries, one string per line of `stash list` ("stash@{0}: On master: message"), newest first. */
@@ -264,6 +264,17 @@ class GitRemote(private val exec: (String) -> String) {
      * CONFLICT when the change does not apply cleanly, and the work is then half-applied in the tree. Reporting that as
      * "failed" would tell the user nothing about the state they are in, so the caller names it.
      */
+    /**
+     * True when the index holds unmerged entries: what a conflict IS, as opposed to what git calls it.
+     *
+     * `stash apply` reports a conflict in prose ("CONFLICT (content): Merge conflict in x"), and the caller used to
+     * classify by looking for that word - so a release that reworded it would turn a half-applied tree into "refused",
+     * and a user resolving a conflict would be told there was none. The index is the state the conflict is in, and
+     * `ls-files -u` lists it without reading any sentence.
+     */
+    fun hasConflicts(dir: String): Boolean =
+        try { gitOut(dir, "ls-files -u").isNotBlank() } catch (e: Throwable) { false }
+
     fun stashApply(dir: String, ref: String? = null): Pair<Boolean, String> {
         val args = if (ref == null) "stash apply" else "stash apply ${q(ref)}"
         val r = exec("git -C ${q(dir)} $args 2>&1; echo KPRC=$?")
@@ -275,8 +286,8 @@ class GitRemote(private val exec: (String) -> String) {
 
     /** Drop one stash entry by ref. `-q` because the output of a drop is a hash nobody reads; the caller reports the count. */
     fun stashDrop(dir: String, ref: String) = git(dir, "stash drop -q ${q(ref)}")
-    fun stashPush(dir: String) = git(dir, "stash push -u")
-    fun stashPop(dir: String) = git(dir, "stash pop")
+    fun stashPush(dir: String) = gitChecked(dir, "stash push -u")
+    fun stashPop(dir: String) = gitChecked(dir, "stash pop")
     /**
      * Puts [content] in the index for [path] without touching the working tree, which is what stages a chosen set of
      * lines: `git hash-object -w --stdin` writes the blob and `git update-index --cacheinfo` points the entry at it.
