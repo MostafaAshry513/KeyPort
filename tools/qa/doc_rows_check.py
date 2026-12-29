@@ -335,16 +335,20 @@ def script_rows(root):
             p = os.path.join(dirpath, f)
             rel = os.path.relpath(p, root)
             lines = open(p, errors='ignore').read().split('\n')
-            # A SCRIPT THAT IS NOT MEASURING THE APP IS NOT A ROW POPULATION. Two shapes say so about themselves and both
-            # are excluded here, BY NAME AND WITH THE REASON PRINTED: a script whose header declares MEASUREMENT ONLY
-            # (preview_scale.sh: timings, no verdict), and a self-test (its ids are fixtures for a harness, not rows on a
-            # device). Claiming either in a feature row would rename an id into a passing shape, and leaving them in the
-            # population makes the coverage number describe something the gate does not measure. The exclusion is printed
-            # rather than silent: a script that left the population without a stated reason is a script somebody hid.
+            # A SCRIPT THAT IS NOT MEASURING THE APP IS NOT A ROW POPULATION. One shape says so about itself and is
+            # excluded here, BY NAME AND WITH THE REASON PRINTED: a script whose header declares MEASUREMENT ONLY
+            # (preview_scale.sh: timings, no verdict). Claiming it in a feature row would rename an id into a passing
+            # shape, and leaving it in the population makes the coverage number describe something the gate does not
+            # measure. The exclusion is printed rather than silent: a script that left the population without a stated
+            # reason is a script somebody hid.
+            #
+            # A *_selftest.sh IS NO LONGER EXCLUDED WHOLESALE, and this line is why five of this tool's own cases were
+            # red. The blanket skip was written when a self-test's ids were all fixtures and the reader could not tell a
+            # generated one from a real one; it then ran BEFORE the heredoc rule below and made that rule unreachable in
+            # exactly the files it was written for. A self-test's heredoc bodies are not declarations (generated()), and a
+            # declaration in the self-test's own body is a row of that self-test, which is what fixture 9 asserts. The
+            # fixture-list defect below is how a self-test used to say "these are not mine"; it is retired.
             _head = '\n'.join(lines[:12]).upper()
-            if f.endswith('_selftest.sh'):
-                _excluded('EXCLUDED: %s - a self-test, so its ids are fixtures and not rows on a device' % rel)
-                continue
             if 'MEASUREMENT ONLY' in _head:
                 _excluded('EXCLUDED: %s - declares MEASUREMENT ONLY in its header: it reports timings, not a verdict' % rel)
                 continue
