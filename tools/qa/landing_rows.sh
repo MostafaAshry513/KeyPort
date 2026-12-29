@@ -48,7 +48,8 @@ ADB=${ADB:-adb}
 . "$(dirname "$0")/lib/text_attrs.inc.sh"  # text_attrs_center(): the quote-aware node reader
 . "$(dirname "$0")/lib/provenance.inc.sh"  # stamp_provenance: the ledger names its build
 . "$(dirname "$0")/lib/expect.inc.sh"      # first_failure(): named conditions, first failure reported
-ROW_OUTPUTS="results.md logcat-full.txt openchk.xml sym-open.png sym-palette.png sym-jumped.png symctl-palette.png symctl-after.png"
+. "$(dirname "$0")/lib/palette.inc.sh"      # palrows(): the palette's own row count for a query, so a missing command abstains
+ROW_OUTPUTS="results.md logcat-full.txt openchk.xml sym-open.png sym-palette.png sym-jumped.png symctl-palette.png symctl-after.png cff-palette.png cstem-palette.png cstemctl-palette.png wlines-palette.png junwrap-palette.png junctl-palette.png"
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 anr_suppress "$OUT" setup || true
 . "$(dirname "$0")/lib/ready.inc.sh"       # fresh(): the cold start, in the one place that owns it
@@ -259,6 +260,10 @@ paste_read() { ctrl v; sleep 2; texts "$1" >/dev/null 2>&1; }
 # it reads, which has to end at the folder and carry no file name.
 # opened by quick open, not from the tree: the tree is left where it is, so its selection is NOT this file's folder.
 ctrl p; sleep 2; txt "sym_sub.py"; sleep 2; key enter; sleep 4; park
+CFFROWS=$(palrows "File: Copy This File's Folder" cff-palette)
+if [ "${CFFROWS:-x}" = 0 ]; then
+  resn COPY-FILE-FOLDER "sym_sub.py open by quick open, palette File: Copy This File's Folder, pasted into a new tab: the clipboard holds the folder the open file sits in" "this build carries no palette command 'File: Copy This File's Folder': the palette listed 0 rows for that query (its own line '${PAL_LAST:-none}'), so the command was never pressed and nothing about what landed on the clipboard was measured"
+else
 palcmd "File: Copy This File's Folder"; sleep 2
 FTO=$(texts cfolder-toast); FTO1=$(printf '%s' "$FTO" | tr '\n' '|')
 scratch; paste_read cfolder
@@ -275,9 +280,14 @@ if [ -z "$FFWHY" ]; then
 else
   resn COPY-FILE-FOLDER "sym_a.py open, palette File: Copy This File's Folder, pasted into a new tab" "$FFWHY"
 fi
+fi
 
 # COPY-FILE-STEM: File: Copy This File's Name Without Extension is the name with the extension removed, exactly.
 tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 3; park
+CSROWS=$(palrows "File: Copy This File's Name Without Extension" cstem-palette)
+if [ "${CSROWS:-x}" = 0 ]; then
+  resn COPY-FILE-STEM "sym_a.py open, palette File: Copy This File's Name Without Extension, pasted into a new tab: the clipboard holds exactly 'sym_a'" "this build carries no palette command 'File: Copy This File's Name Without Extension': the palette listed 0 rows for that query (its own line '${PAL_LAST:-none}'), so the command was never pressed and nothing about what landed on the clipboard was measured"
+else
 palcmd "File: Copy This File's Name Without Extension"; sleep 2
 STO=$(texts cstem-toast); STO1=$(printf '%s' "$STO" | tr '\n' '|')
 scratch; paste_read cstem
@@ -292,10 +302,15 @@ if [ -z "$FSWHY" ]; then
 else
   resn COPY-FILE-STEM "sym_a.py open, palette File: Copy This File's Name Without Extension, pasted into a new tab" "$FSWHY"
 fi
+fi
 
 # COPY-FILE-STEM-CTL: an untitled tab has no name, so the command refuses and the clipboard keeps what the row above
 # put there. The control is that leftover value: a refusal that also cleared the clipboard fails here.
 scratch
+CSCTLROWS=$(palrows "File: Copy This File's Name Without Extension" cstemctl-palette)
+if [ "${CSCTLROWS:-x}" = 0 ]; then
+  resn COPY-FILE-STEM-CTL "untitled tab, same command: it refuses and the clipboard keeps the value the row above put there" "this build carries no palette command 'File: Copy This File's Name Without Extension': the palette listed 0 rows for that query (its own line '${PAL_LAST:-none}'), so the command was never pressed and nothing about the refusal was measured"
+else
 palcmd "File: Copy This File's Name Without Extension"; sleep 2
 STC=$(texts cstemctl-toast); STC1=$(printf '%s' "$STC" | tr '\n' '|')
 REF=$(printf '%s\n' "$STC" | grep -c 'This tab has no name')
@@ -313,6 +328,7 @@ if [ -z "$FCWHY" ]; then
 else
   resn COPY-FILE-STEM-CTL "untitled tab, same command" "$FCWHY"
 fi
+fi
 
 # SELECT-WHOLE-LINES: Edit: Select Whole Lines grows a caret or a partial selection to whole lines. Read through the
 # clipboard: the caret is put three characters into the first line of sym_a.py, the command runs, and the copy has to
@@ -321,6 +337,10 @@ tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 3; park
 $ADB shell input keycombination $CTRL $(keycode_of home); sleep 1                 # Ctrl+Home: line 1, column 0
 key dpad_right; key dpad_right; key dpad_right; sleep 1            # three characters in
 S0=$(caretpos wl0)
+WLROWS=$(palrows "Edit: Select Whole Lines" wlines-palette)
+if [ "${WLROWS:-x}" = 0 ]; then
+  resn SELECT-WHOLE-LINES "caret three characters into the first line of sym_a.py, palette Edit: Select Whole Lines, then Ctrl+C and paste: the clipboard holds the whole line 'class Alpha:'" "this build carries no palette command 'Edit: Select Whole Lines': the palette listed 0 rows for that query (its own line '${PAL_LAST:-none}'), so the command was never pressed and nothing about what the selection covered was measured"
+else
 palcmd "Edit: Select Whole Lines"; sleep 2
 ctrl c; sleep 1
 scratch; paste_read wlines
@@ -335,6 +355,7 @@ if [ -z "$WLWHY" ]; then
 else
   resn SELECT-WHOLE-LINES "caret three characters into the first line of sym_a.py, palette Edit: Select Whole Lines, then Ctrl+C and paste" "$WLWHY"
 fi
+fi
 
 # JSON-UNWRAP: Edit: Unwrap a JSON Array into Lines turns a selected array of strings into one item per line. Typed into
 # a scratch tab, so the row owns the text it reads.
@@ -343,6 +364,10 @@ fi
 ctrl p; sleep 2; txt "json_src.txt"; sleep 2; key enter; sleep 4; park
 $ADB shell input keycombination $CTRL $(keycode_of home); sleep 1                  # Ctrl+Home: line 1
 $ADB shell input keycombination $SHIFT $(keycode_of end); sleep 1                 # Shift+End: the array of strings
+JUROWS=$(palrows "Edit: Unwrap a JSON Array into Lines" junwrap-palette)
+if [ "${JUROWS:-x}" = 0 ]; then
+  resn JSON-UNWRAP "an array of two strings in a scratch tab and selected, palette Edit: Unwrap a JSON Array into Lines: the editor holds one item per line and no brackets" "this build carries no palette command 'Edit: Unwrap a JSON Array into Lines': the palette listed 0 rows for that query (its own line '${PAL_LAST:-none}'), so the command was never pressed and nothing about the unwrap was measured"
+else
 palcmd "Edit: Unwrap a JSON Array into Lines"; sleep 2
 JTO=$(texts jtoast); JTO1=$(printf '%s' "$JTO" | tr '\n' '|')
 texts junwrap >/dev/null 2>&1
@@ -360,6 +385,7 @@ if [ -z "$JUWHY" ]; then
 else
   resn JSON-UNWRAP "an array of two strings typed into a scratch tab and selected, palette Edit: Unwrap a JSON Array into Lines" "$JUWHY"
 fi
+fi
 
 # JSON-UNWRAP-CTL: an array of NUMBERS is refused rather than half-converted, and the text is left alone. The command is
 # strict on purpose: it is the other direction of Wrap the Selected Lines, which only ever writes strings.
@@ -367,6 +393,10 @@ ctrl p; sleep 2; txt "json_src.txt"; sleep 2; key enter; sleep 4; park
 $ADB shell input keycombination $CTRL $(keycode_of home); sleep 1                  # Ctrl+Home: line 1
 key dpad_down; sleep 1                                              # line 2: the array of numbers
 $ADB shell input keycombination $SHIFT $(keycode_of end); sleep 1
+JUCTLROWS=$(palrows "Edit: Unwrap a JSON Array into Lines" junctl-palette)
+if [ "${JUCTLROWS:-x}" = 0 ]; then
+  resn JSON-UNWRAP-CTL "an array of two numbers selected, same command: it refuses and the line is left as it was" "this build carries no palette command 'Edit: Unwrap a JSON Array into Lines': the palette listed 0 rows for that query (its own line '${PAL_LAST:-none}'), so the command was never pressed and nothing about the refusal was measured"
+else
 palcmd "Edit: Unwrap a JSON Array into Lines"; sleep 2
 JCT=$(texts jctoast); JCT1=$(printf '%s' "$JCT" | tr '\n' '|')
 JCREF=$(printf '%s\n' "$JCT" | grep -c 'Not a JSON array of strings')
@@ -383,6 +413,7 @@ if [ -z "$JCWHY" ]; then
   res JSON-UNWRAP-CTL "an array of two numbers selected, same command: it refuses with Not a JSON array of strings and the line is left as it was" 1 "toast nodes '$JCT1'; the editor's text nodes are in jctl.xml"
 else
   resn JSON-UNWRAP-CTL "an array of two numbers selected, same command" "$JCWHY"
+fi
 fi
 
 # SEARCH-PATTERN: Search: Find in Files Matching a Pattern... runs the project search narrowed to files whose NAME
