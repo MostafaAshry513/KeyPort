@@ -28,6 +28,7 @@ WHAT IT CANNOT SEE
 
 USAGE
   python3 tools/qa/generated_region_check.py --patch FILE [--patch FILE ...] [--root DIR]
+  python3 tools/qa/generated_region_check.py --range BASE..HEAD     (what a push job judges)
   python3 tools/qa/generated_region_check.py --self-test
 Exit 0 when no patch touches a generated line, 1 otherwise.
 """
@@ -85,15 +86,15 @@ def regions(text):
     return out
 
 
-def check(patch, root, whole):
+def check_lines(lines, root, whole):
     """-> [(file, line, why)]: every added or removed line that lands in a generated region."""
     bad = []
     cur = None
     oldline = 0
     prev_removed = False
     cache = {}
-    with open(patch, encoding="utf-8", errors="replace") as f:
-        for line in f:
+    if True:
+        for line in lines:
             m = re.match(r"^diff --git a/(\S+) b/(\S+)", line)
             if m:
                 cur = m.group(2)
@@ -134,6 +135,17 @@ def check(patch, root, whole):
     return bad
 
 
+def git_diff(rev):
+    """The diff for a git range, as lines. A range this tree cannot resolve is a refusal, not an empty diff: an empty
+    diff reads as a clean patch, which is the one answer this check must never give for a question it did not ask."""
+    import subprocess
+    r = subprocess.run(["git", "diff", "--no-color", rev], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit("generated_region_check: %r is not a range this tree can resolve: %s"
+                         % (rev, r.stderr.strip().splitlines()[-1] if r.stderr.strip() else "no message"))
+    return r.stdout.split("\n")
+
+
 def self_test():
     d = tempfile.mkdtemp()
     os.makedirs(os.path.join(d, "tools", "qa"), exist_ok=True)
@@ -148,7 +160,7 @@ def self_test():
     def case(name, want, patch_text, root):
         p = os.path.join(d, "p.patch")
         open(p, "w").write(patch_text)
-        bad = check(p, root, whole)
+        bad = check_lines(open(p, encoding="utf-8", errors="replace"), root, whole)
         cases.append((name, bool(bad) == want, bad))
 
     case("a hunk in a whole-file table is a problem", True,
@@ -174,18 +186,23 @@ def self_test():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--patch", action="append", default=[])
+    ap.add_argument("--range", action="append", default=[],
+                    help="a git range (BASE..HEAD): the push this job is judging, read as a diff")
     ap.add_argument("--root", default=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
     if a.self_test:
         return self_test()
-    if not a.patch:
-        ap.error("--patch is required (or --self-test)")
+    if not a.patch and not a.range:
+        ap.error("--patch or --range is required (or --self-test)")
     whole = derived_files(a.root)
     bad, files = [], 0
     for p in a.patch:
         files += 1
-        bad += check(p, a.root, whole)
+        bad += check_lines(open(p, encoding="utf-8", errors="replace"), a.root, whole)
+    for r in a.range:
+        files += 1
+        bad += check_lines(git_diff(r), a.root, whole)
     if bad:
         print("FAIL: %d line(s) in %d patch(es) touch what the derivation writes" % (len(bad), files))
         for f, ln, why in bad[:40]:
