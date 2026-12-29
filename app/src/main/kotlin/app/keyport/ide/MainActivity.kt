@@ -5829,7 +5829,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val present = check.getOrDefault("")
         if (!present.contains("KP_OK")) {
             remoteLspSay(key, if (check.isFailure) "check-threw" else "check-missing", explicit, check.exceptionOrNull()?.javaClass?.simpleName ?: "present=" + present.trim().take(40))
-            if (explicit || failed == null) runOnUiThread { toast("${lang.bin} is not installed on the server. Install it with: ${lang.install}") }
+            // A CHECK THAT THREW IS NOT A SERVER WITHOUT THE LANGUAGE: the log line already told the two apart, and the
+            // sentence the user reads has to as well, or they are sent to install something they already have.
+            if (explicit || failed == null) runOnUiThread {
+                toast(RemoteLangsHint.missing(check.isFailure, lang.bin, lang.install,
+                    check.exceptionOrNull()?.message ?: check.exceptionOrNull()?.javaClass?.simpleName))
+            }
             // A TIMEOUT AND A MISSING BINARY DO NOT KEEP THE SAME WINDOW: the deadline is stored, so the check that threw
             // holds the server out for seconds and the check that answered "not installed" holds it out for the minute.
             remoteLspFailedAt[key] = System.currentTimeMillis() + RemoteLspPolicy.lockMs(check.isFailure)
