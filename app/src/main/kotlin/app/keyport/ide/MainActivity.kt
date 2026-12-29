@@ -5926,8 +5926,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             // is the only place a dead server reaches the UI: stop() marks itself and does not come through here.
             val gone = synchronized(lspLock) { val g = lspOpen.toList(); lspOpen.clear(); if (lsp === c) lsp = null; g }
             noteLspServerGone(gone)
+            // A DEATH IS SAID OUT LOUD, NOT ONLY AS STALENESS. See LspServerState: the answers being old and the server
+            // being gone are different facts, and only the second tells the reader that nothing new is coming.
+            LspServerState.sentence(LspServerState.State.STOPPED)?.let { s -> runOnUiThread { toast(s) } }
         }
-        if (!c.start()) { android.util.Log.e("KeyPort", "lsp: start failed"); runOnUiThread { toast("Python language server did not start") }; return null }
+        if (!c.start()) { android.util.Log.e("KeyPort", "lsp: start failed"); LspServerState.sentence(LspServerState.State.NOT_STARTED)?.let { s -> runOnUiThread { toast(s) } }; return null }
         android.util.Log.i("KeyPort", "lsp: ready")
         lsp = c
         c
