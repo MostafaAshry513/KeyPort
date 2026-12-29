@@ -26,6 +26,20 @@ class TodoNavTest {
         assertEquals("TODO(me)", "TODO", TodoNav.markerIn("// TODO(me) x"))
     }
 
+    @Test fun aMarkerInsideAStringLiteralIsNotAMarker() {
+        assertNull("data is not a note", TodoNav.markerIn("val s = \"TODO\""))
+        assertNull(TodoNav.markerIn("val s = 'FIXME'"))
+        assertNull(TodoNav.markerIn("val s = `HACK`"))
+        assertNull("an escaped quote keeps the span open", TodoNav.markerIn("val s = \"a\\\"TODO\""))
+        assertEquals("a marker after the string closes is a marker", "TODO", TodoNav.markerIn("val s = \"x\" // TODO: y"))
+        assertEquals("a marker in a comment with a string in it", "TODO", TodoNav.markerIn("// TODO: use \"x\""))
+    }
+
+    @Test fun theQuotedMaskIsPerLineAndDocumented() {
+        val mask = TodoNav.quotedMask("a \"b\" c")
+        assertEquals(listOf(false, false, true, true, true, false, false), mask.toList())
+    }
+
     @Test fun theCaseIsIgnored() {
         assertEquals("TODO", TodoNav.markerIn("todo"))
         assertEquals("TODO", TodoNav.markerIn("Todo"))

@@ -16,6 +16,13 @@ package app.keyport.ide
  * THE SEARCH STARTS AT THE NEXT LINE AND DOES NOT WRAP, the same rule `Go: Next Comment` follows: a caret already on a
  * marker must move on, and a reader at the last marker is done rather than silently sent back to the top.
  *
+ * A MARKER INSIDE A STRING LITERAL IS NOT A MARKER. `val s = "TODO"` is data, not a note, and a command that reported it
+ * would send the reader to a line that has nothing to do; the same goes for a marker in a single-quoted or backtick
+ * string. The scan tracks quote state per line with backslash escapes, which is exact for the one-line strings that carry
+ * a marker in practice and is stated as an approximation: a string that spans lines, or a language whose quotes mean
+ * something else, is not modelled, and a marker after an unbalanced quote on the same line is treated as inside the
+ * string.
+ *
  * Nothing to find answers null, and the caller says so.
  */
 object TodoNav {
@@ -39,6 +46,7 @@ object TodoNav {
     /** The first marker in [line], or null. Exposed because the caller reports which one it found. */
     fun markerIn(line: String): String? {
         val upper = line.uppercase()
+        val quoted = quotedMask(line)
         for (m in MARKERS) {
             var at = upper.indexOf(m)
             while (at >= 0) {
@@ -47,10 +55,36 @@ object TodoNav {
                 val after = if (afterAt >= upper.length) null else upper[afterAt]
                 val boundedBefore = before == null || !before.isLetterOrDigit()
                 val boundedAfter = after == null || !after.isLetterOrDigit()
-                if (boundedBefore && boundedAfter) return m
+                // A MARKER INSIDE A QUOTED SPAN IS DATA: `val s = "TODO"` is not a note, and reporting it would send the
+                // reader to a line that has nothing to do.
+                if (boundedBefore && boundedAfter && !quoted[at]) return m
                 at = upper.indexOf(m, at + 1)
             }
         }
         return null
+    }
+
+    /**
+     * Which characters of [line] sit inside a quoted span, by a per-line scan of `'`, `"` and the backtick with backslash
+     * escapes. Approximate on purpose and documented as such: a string that spans lines is not modelled, and an
+     * unbalanced quote makes everything after it "inside".
+     */
+    fun quotedMask(line: String): BooleanArray {
+        val mask = BooleanArray(line.length)
+        var quote = ' '
+        var i = 0
+        while (i < line.length) {
+            val c = line[i]
+            if (quote != ' ') {
+                mask[i] = true
+                if (c == '\\' && i + 1 < line.length) { mask[i + 1] = true; i += 2; continue }
+                if (c == quote) quote = ' '
+            } else if (c == '"' || c == '\'' || c == '`') {
+                quote = c
+                mask[i] = true
+            }
+            i++
+        }
+        return mask
     }
 }
