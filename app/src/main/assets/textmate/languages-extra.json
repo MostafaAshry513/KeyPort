@@ -139,6 +139,11 @@
    "grammar": "textmate/languages-extra/dart/dart.tmLanguage.json",
    "name": "dart",
    "scopeName": "source.dart"
+  },
+  {
+   "grammar": "textmate/languages-extra/latex/LaTeX.tmLanguage.json",
+   "name": "latex",
+   "scopeName": "text.tex.latex"
   }
  ]
 }

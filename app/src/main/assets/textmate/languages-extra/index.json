@@ -300,6 +300,32 @@
       "path": "dart/dart.tmLanguage.json",
       "license": "MIT",
       "source": "microsoft/vscode at ad79150669ec7bdb26575cddb46783b9c3595d87: extensions/dart/syntaxes/dart.tmLanguage.json, copied unmodified"
+    },
+    {
+      "id": "latex",
+      "name": "LaTeX",
+      "extensions": [
+        "tex",
+        "latex"
+      ],
+      "scopeName": "text.tex.latex",
+      "path": "latex/LaTeX.tmLanguage.json",
+      "license": "MIT",
+      "source": "microsoft/vscode at ad79150669ec7bdb26575cddb46783b9c3595d87: extensions/latex/syntaxes/LaTeX.tmLanguage.json, copied unmodified",
+      "dependsOn": [
+        "source.css",
+        "source.java",
+        "source.js",
+        "source.lua",
+        "source.python",
+        "source.ruby",
+        "source.rust",
+        "source.shell",
+        "source.ts",
+        "source.yaml",
+        "text.html.basic",
+        "text.xml"
+      ]
     }
   ]
 }

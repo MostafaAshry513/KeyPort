@@ -84,7 +84,6 @@ class MarkdownFenceTest {
         "text.bibtex" to "no BibTeX grammar in the tree",
         "text.html.handlebars" to "no Handlebars grammar in the tree",
         "text.pug" to "no Pug grammar in the tree",
-        "text.tex.latex" to "no LaTeX grammar in the tree",
         "text.xml.xsl" to "no XSL grammar in the tree, and the xml grammar it would extend is",
         "text.log" to "vscode's log grammar for its own log files; a log is not source a reader writes in a fence",
         "text.git-commit" to "vscode's grammar for its own commit-message editor, not a language a fence is written in",

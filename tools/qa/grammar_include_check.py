@@ -54,8 +54,8 @@ BASELINE = os.path.join(ROOT, "tools/qa/grammar_include_baseline.txt")
 # population, and updating the number belongs in the same patch as the edit - which is the point: the edit is seen,
 # not absorbed. A missing grammar file, an emptied index and a scan that read nothing all show up here.
 EXPECTED_GRAMMARS = 36
-EXPECTED_ENTRIES = 6976
-EXPECTED_EXTERNAL = 277
+EXPECTED_ENTRIES = 7284
+EXPECTED_EXTERNAL = 403
 
 
 def load(path):

@@ -58,5 +58,15 @@ text.html.markdown	text.html.derivative
 text.html.markdown	text.html.handlebars
 text.html.markdown	text.log
 text.html.markdown	text.pug
-text.html.markdown	text.tex.latex
 text.html.markdown	text.xml.xsl
+
+text.tex.latex	source.asy
+text.tex.latex	source.asymptote
+text.tex.latex	source.cpp.embedded.latex
+text.tex.latex	source.dot
+text.tex.latex	source.gnuplot
+text.tex.latex	source.haskell
+text.tex.latex	source.julia
+text.tex.latex	source.scala
+text.tex.latex	text.tex
+text.tex.latex	text.tex.markdown_latex_combined
