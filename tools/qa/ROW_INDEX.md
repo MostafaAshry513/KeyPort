@@ -15,8 +15,8 @@ reads. An unmarked guard was read in one of those places. Where the row reads a 
 names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 754 carry a guard, 325 derived, 429 proximity (57%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2304 rows below, 2114 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 190 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+Counts, computed from the rows below: 755 carry a guard, 325 derived, 430 proximity (57%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2306 rows below, 2116 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 190 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -37,8 +37,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-ESC | accept_rows.sh | 183 | asserting | - | - | R02 |
 | ACCEPT-ESC-CLOSED | accept_rows.sh | 192 | asserting | - | - | R02 |
 | ACCEPT-ESC-FLIP | merged_flip_rows.sh | 333 | asserting | - | - | R02 |
-| ACCEPT-ESC-TAP | merged_flip_rows.sh | 813 | manual | - | - | R02 |
-| ACCEPT-ESC-TAP | merged_flip_rows.sh | 815 | asserting | - | - | R02 |
+| ACCEPT-ESC-TAP | merged_flip_rows.sh | 820 | manual | - | - | R02 |
+| ACCEPT-ESC-TAP | merged_flip_rows.sh | 822 | asserting | - | - | R02 |
 | ACCEPT-FILE | accept_rows.sh | 277 | asserting | - | - | R02 |
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 283 | asserting | - | - | R02 |
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 285 | manual | - | - | R02 |
@@ -136,11 +136,12 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ACCEPT-PY-Z | accept_rows.sh | 399 | manual | - | PYK2 (proximity) | F05 |
 | ACCEPT-PY-Z | accept_rows.sh | 401 | asserting | - | PYK2 (proximity) | F05 |
 | ACCEPT-RESTART | accept_rows.sh | 174 | asserting | - | - | R02 |
-| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 646 | asserting | - | RP_POS_AFTER | R02 |
-| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 651 | manual | - | RP_POS_AFTER (proximity) | R02 |
-| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 789 | manual | - | FM1 (proximity) | R02 |
-| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 791 | manual | - | FM1 (proximity) | R02 |
-| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 793 | asserting | - | FM1 (proximity) | R02 |
+| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 651 | manual | - | RP_UP (proximity) | R02 |
+| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 653 | asserting | - | RP_POS_AFTER | R02 |
+| ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 658 | manual | - | RP_POS_AFTER (proximity) | R02 |
+| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 796 | manual | - | FM1 (proximity) | R02 |
+| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 798 | manual | - | FM1 (proximity) | R02 |
+| ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 800 | asserting | - | FM1 (proximity) | R02 |
 | ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 279 | manual | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEDOWN | stack_restore_rows.sh | 281 | asserting | - | - | F17b |
 | ACCEPT-SETTINGS-POPUP-IMEUP | stack_restore_rows.sh | 254 | manual | - | - | F17b |
@@ -509,18 +510,19 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F02-THEME-TOKENS | f02_theme_rows.sh | 161 | asserting | - | - | F02 |
 | F02-THEME-TOKENS | f02_theme_rows.sh | 163 | asserting | - | - | F02 |
 | F03 | run_f01_f22.sh | 2407 | asserting | - | - | F03 |
-| F03-RESTART-CTL | folder_open_rows.sh | 1001 | control | - | WSET_F (proximity) | F03 |
-| F03-RESTART-WELCOME-DOOR | folder_open_rows.sh | 961 | manual | - | - | F03 |
-| F03-RESTART-WELCOME-DOOR | folder_open_rows.sh | 963 | asserting | - | - | F03 |
-| F03-RESTART-WELCOME-NEVER | folder_open_rows.sh | 983 | manual | - | WSET_F | F03 |
-| F03-RESTART-WELCOME-NEVER | folder_open_rows.sh | 985 | asserting | - | WSET_F | F03 |
-| F03-TREE-KB-CTL | folder_open_rows.sh | 897 | control | - | - | F03 |
+| F03-RESTART-CTL | folder_open_rows.sh | 1007 | control | - | WSET_F (proximity) | F03 |
+| F03-RESTART-WELCOME-DOOR | folder_open_rows.sh | 967 | manual | - | - | F03 |
+| F03-RESTART-WELCOME-DOOR | folder_open_rows.sh | 969 | asserting | - | - | F03 |
+| F03-RESTART-WELCOME-NEVER | folder_open_rows.sh | 989 | manual | - | WSET_F | F03 |
+| F03-RESTART-WELCOME-NEVER | folder_open_rows.sh | 991 | asserting | - | WSET_F | F03 |
+| F03-TREE-KB-CTL | folder_open_rows.sh | 903 | control | - | - | F03 |
 | F03-TREE-KB-ENTER | folder_open_rows.sh | 762 | manual | - | IA (proximity) | F03 |
 | F03-TREE-KB-ENTER | folder_open_rows.sh | 765 | asserting | - | IA | F03 |
 | F03-TREE-KB-EXPAND | folder_open_rows.sh | 808 | manual | - | - | F03 |
-| F03-TREE-KB-EXPAND | folder_open_rows.sh | 811 | asserting | - | - | F03 |
+| F03-TREE-KB-EXPAND | folder_open_rows.sh | 815 | manual | - | - | F03 |
+| F03-TREE-KB-EXPAND | folder_open_rows.sh | 817 | asserting | - | - | F03 |
 | F03-TREE-KB-FOCUS | folder_open_rows.sh | 707 | asserting | - | - | F03 |
-| F03-TREE-KB-HIDE | folder_open_rows.sh | 836 | asserting | - | - | F03 |
+| F03-TREE-KB-HIDE | folder_open_rows.sh | 842 | asserting | - | - | F03 |
 | F03-TREE-KB-MOVE | folder_open_rows.sh | 735 | manual | - | - | F03 |
 | F03-TREE-KB-MOVE | folder_open_rows.sh | 738 | asserting | - | - | F03 |
 | F03-TREE-KB-SHOW | folder_open_rows.sh | 684 | asserting | - | - | F03 |
