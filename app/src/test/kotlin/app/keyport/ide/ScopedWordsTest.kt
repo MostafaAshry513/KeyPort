@@ -253,4 +253,38 @@ class ScopedWordsTest {
         assertTrue("and the class field", "field" in inTwo)
         assertFalse("the other method's local", "alpha" in inTwo)
     }
+
+    /**
+     * THE ORDER OF THE POPUP, not just its membership. `matches` accepts a prefix or a subsequence, and until the list
+     * was ranked it kept whatever order it was built in: measured with `re` over a file holding `rapier` above
+     * `readProperties`, the popup led with `rapier` - which only contains r-then-e - and put the word that starts with
+     * them below it.
+     */
+    @Test fun aPrefixMatchLeadsASubsequenceMatch() {
+        val text = "class A {\n    int rapier;\n    int readProperties;\n    int rewrite;\n}\n"
+        val words = ScopedWords.candidates(text, 2, 8, "source.java", "re").map { it.word }
+        assertTrue("a subsequence match is still offered", "rapier" in words)
+        assertTrue("a prefix match is offered", "readProperties" in words)
+        assertTrue("the prefix match leads the subsequence match",
+            words.indexOf("readProperties") < words.indexOf("rapier"))
+    }
+
+    @Test fun theWordAlreadyTypedIsNotOfferedButItsSiblingsAre() {
+        // `candidates` never offers the word that is exactly the prefix - it is already in the buffer at the caret - so
+        // the ranking's first band is reached only by a word the caller did not type in full.
+        val text = "class A {\n    int re;\n    int readProperties;\n}\n"
+        val words = ScopedWords.candidates(text, 1, 8, "source.java", "re").map { it.word }
+        assertFalse("the word already typed is not offered", "re" in words)
+        assertTrue("its prefix sibling is", "readProperties" in words)
+    }
+
+    @Test fun keywordsStillLeadAndAreRankedWithinTheirBand() {
+        val text = "class A {\n    int rapier;\n}\n"
+        val items = ScopedWords.candidates(text, 1, 8, "source.java", "re")
+        assertTrue("a keyword leads the buffer's words", items.first().keyword)
+        val keywords = items.filter { it.keyword }.map { it.word }
+        // `record` starts with `re`; `break` only contains it in order, so the prefix match has to come first
+        assertTrue("record is a keyword here", "record" in keywords)
+        assertTrue("a prefix keyword leads a subsequence keyword", keywords.indexOf("record") < keywords.indexOf("break"))
+    }
 }
