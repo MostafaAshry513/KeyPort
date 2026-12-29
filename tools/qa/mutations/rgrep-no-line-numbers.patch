@@ -1,13 +1,14 @@
-diff --git a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
-index bd98d37..d31e889 100644
---- a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
-+++ b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
-@@ -3828,7 +3828,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
-                 val pcre = useRegex && remoteFs.exec("sh -c " + shq("echo x | grep -P x >/dev/null 2>&1; echo \$?")).trim().lineSequence().lastOrNull() == "0"
-                 val mode = if (!useRegex) "-F" else if (pcre) "-P" else "-E"
-                 val note = if (useRegex && !pcre) " (grep -P is not available on this server, using -E)" else ""
--                val out = remoteFs.exec("grep -rIn $mode ${if (caseSens) "" else "-i"} --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=__pycache__ -m 5 -- '$esc' ${shq(remoteFs.cwd)} 2>/dev/null | head -80")
-+                val out = remoteFs.exec("grep -rIl $mode ${if (caseSens) "" else "-i"} --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=__pycache__ -m 5 -- '$esc' ${shq(remoteFs.cwd)} 2>/dev/null | head -80")
-                 val rows = out.lines().mapNotNull { l ->
-                     val m = Regex("^(.*?):(\\d+):(.*)$").find(l) ?: return@mapNotNull null
-                     val f = m.groupValues[1]; val ln = m.groupValues[2].toIntOrNull() ?: return@mapNotNull null
+diff --git a/app/src/main/kotlin/app/keyport/ide/RemoteGrep.kt b/app/src/main/kotlin/app/keyport/ide/RemoteGrep.kt
+index 08a9f06..bf55a2a 100644
+--- a/app/src/main/kotlin/app/keyport/ide/RemoteGrep.kt
++++ b/app/src/main/kotlin/app/keyport/ide/RemoteGrep.kt
+@@ -29,7 +29,8 @@ object RemoteGrep {
+     /** The command line; [dirQuoted] and [patternQuoted] are already shell-quoted by the caller. */
+     fun command(dirQuoted: String, patternQuoted: String, mode: String, caseSensitive: Boolean): String {
+         val ignore = if (caseSensitive) "" else "-i "
+-        return "out=\$(grep -rIn $mode $ignore--exclude-dir=.git --exclude-dir=node_modules --exclude-dir=__pycache__ " +
++        // QA mutation rgrep-no-line-numbers: -n is gone, so grep prints path:text and the parser has no line to read.
++        return "out=\$(grep -rI $mode $ignore--exclude-dir=.git --exclude-dir=node_modules --exclude-dir=__pycache__ " +
+             "-m 5 -- $patternQuoted $dirQuoted 2>/dev/null); rc=\$?; printf '%s\\n' \"\$out\" | head $CAP; echo KPRC=\$rc"
+     }
+ 
