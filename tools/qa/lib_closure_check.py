@@ -360,6 +360,44 @@ def closure_of(driver):
     return names, seen
 
 
+NEEDS_CALL = re.compile(r'^\s*[a-z_]*_needs\s+([^#\n]+)$', re.M)
+EXIT_CODE = re.compile(r'\bexit\s+(\d+)\b')
+
+
+def caller_supplied(text):
+    """(names a lib declares AND enforces as the caller's, the contract line) - or (set(), None).
+
+    A LIB THAT WRITES DOWN WHAT IT NEEDS AND CHECKS IT IS NOT THE `crashed` DEFECT. ready.inc.sh declares in its header that
+    the calling script supplies txt, ctrl, status and adb, checks every one of them with `command -v` at the point of use,
+    prints them all at once, and exits 97 - a code no row verdict uses - so the failure cannot be read as a device reading.
+    A lib calling a name nothing supplies fails silently into a verdict; this one refuses to run. The check could not tell
+    the two apart and reported six hits against that one file.
+
+    THE EXEMPTION IS EARNED BY THREE FACTS READ FROM THE LIB, and all three are required: the name is passed to the lib's own
+    `_..._needs` contract call, the lib tests names with `command -v` (or `declare -F`), and its failure exits with a code no
+    row verdict uses (0, 1 and 2 are verdict codes; anything else is the script refusing). A lib that says it needs a name
+    and does not check it keeps its hit, because a reader who trusts the header would be wrong.
+    """
+    names, line = set(), None
+    for m in NEEDS_CALL.finditer(text):
+        for n in re.split(r'[\s"]+', m.group(1).strip()):
+            n = n.strip('"\'')
+            if re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', n):
+                names.add(n)
+        line = line or text[:m.start()].count('\n') + 1
+    if not names:
+        return set(), None
+    if 'command -v' not in text and 'declare -F' not in text:
+        return set(), None
+    codes = [int(c) for c in EXIT_CODE.findall(text)]
+    if not any(c not in (0, 1, 2) for c in codes):
+        return set(), None
+    return names, line
+
+
+EXEMPT = []
+
+
 def findings():
     # THE UNIVERSE IS DRIVER-DEFINED HELPERS, not every function in the tree. A helper a lib expects the driver to supply is
     # one some driver defines; names that only a lib defines are already in every closure that sources it, and names that
@@ -404,9 +442,16 @@ def findings():
                 out.append((f, f, call))
         for lp in sorted(libs):
             # The rule: a lib's call must be satisfied by the lib's own closure or by the driver. What neither defines is a
-            # name bash resolves at run time - the "command not found" that started this.
+            # name bash resolves at run time - the "command not found" that started this. A name the lib itself declares and
+            # enforces as the caller's is exempt, and the exemption is printed so the next reader sees why it passed.
+            supplied, contract_line = caller_supplied(open(lp, errors='ignore').read())
             for call in sorted(commands(lp)):
-                if call in universe and call not in names and call not in own:
+                if call in names or call in own:
+                    continue
+                if call in supplied:
+                    EXEMPT.append((f, os.path.basename(lp), call, contract_line))
+                    continue
+                if call in universe:
                     out.append((f, os.path.basename(lp), call))
     return out
 
@@ -771,6 +816,10 @@ def main(argv):
     for driver, lib, helper in stale:
         print('lib closure: STALE - %s / %s / %s is in the baseline and is not a finding any more; remove the line'
               % (driver, lib, helper))
+    for driver, lib, helper, line in sorted(set(EXEMPT)):
+        print('lib closure: CALLER-SUPPLIED - %s sources lib/%s, which calls %s(): %s is declared in that lib\'s own contract '
+              'call (line %s), tested with command -v, and its failure exits with a code no row verdict uses'
+              % (driver, lib, helper, helper, line))
     for driver, lib, helper in new:
         if (driver, lib, helper) in marked:
             print("lib closure: NEW - %s reads its answer with a default (\${%s:-...}), so a call that never ran reaches the"
