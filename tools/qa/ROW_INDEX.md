@@ -346,58 +346,58 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | DBG0 | debug_rows.sh | 151 | manual | - | L1 (proximity) | R14 |
 | DBG0 | debug_rows.sh | 205 | asserting | - | - | R14 |
 | DBG1 | debug_rows.sh | 152 | manual | - | L1 (proximity) | R14 |
-| DBG1 | debug_rows.sh | 397 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG1 | debug_rows.sh | 400 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG1 | debug_rows.sh | 445 | manual | - | - | R14 |
-| DBG1 | debug_rows.sh | 446 | asserting | - | - | R14 |
+| DBG1 | debug_rows.sh | 405 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG1 | debug_rows.sh | 408 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG1 | debug_rows.sh | 453 | manual | - | - | R14 |
+| DBG1 | debug_rows.sh | 454 | asserting | - | - | R14 |
 | DBG1-CONTROL | debug_rows.sh | 153 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG1-CONTROL | debug_rows.sh | 398 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG1-CONTROL | debug_rows.sh | 401 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG1-CONTROL | debug_rows.sh | 406 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG1-CONTROL | debug_rows.sh | 409 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
 | DBG2 | debug_rows.sh | 154 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG2 | debug_rows.sh | 448 | manual | - | - | R14 |
-| DBG2 | debug_rows.sh | 449 | asserting | - | - | R14 |
+| DBG2 | debug_rows.sh | 456 | manual | - | - | R14 |
+| DBG2 | debug_rows.sh | 457 | asserting | - | - | R14 |
 | DBG3 | debug_rows.sh | 155 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG3 | debug_rows.sh | 403 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG3 | debug_rows.sh | 405 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG3 | debug_rows.sh | 451 | manual | - | - | R14 |
-| DBG3 | debug_rows.sh | 452 | asserting | - | - | R14 |
-| DBG3-CONTROL | debug_rows.sh | 406 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG3 | debug_rows.sh | 411 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG3 | debug_rows.sh | 413 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG3 | debug_rows.sh | 459 | manual | - | - | R14 |
+| DBG3 | debug_rows.sh | 460 | asserting | - | - | R14 |
+| DBG3-CONTROL | debug_rows.sh | 414 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
 | DBG4 | debug_rows.sh | 156 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG4 | debug_rows.sh | 410 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG4 | debug_rows.sh | 413 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG4 | debug_rows.sh | 455 | manual | - | - | R14 |
-| DBG4 | debug_rows.sh | 458 | asserting | - | - | R14 |
-| DBG4-CONTROL | debug_rows.sh | 414 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG4 | debug_rows.sh | 418 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG4 | debug_rows.sh | 421 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG4 | debug_rows.sh | 463 | manual | - | - | R14 |
+| DBG4 | debug_rows.sh | 466 | asserting | - | - | R14 |
+| DBG4-CONTROL | debug_rows.sh | 422 | asserting | - | DBG_EXPECT_RED (proximity) | R14 |
 | DBG5 | debug_rows.sh | 157 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG5 | debug_rows.sh | 411 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG5 | debug_rows.sh | 439 | asserting | - | - | R14 |
-| DBG5 | debug_rows.sh | 456 | manual | - | - | R14 |
-| DBG5 | debug_rows.sh | 471 | asserting | - | - | R14 |
-| DBG5-CONTROL | debug_rows.sh | 440 | asserting | - | - | R14 |
+| DBG5 | debug_rows.sh | 419 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG5 | debug_rows.sh | 447 | asserting | - | - | R14 |
+| DBG5 | debug_rows.sh | 464 | manual | - | - | R14 |
+| DBG5 | debug_rows.sh | 479 | asserting | - | - | R14 |
+| DBG5-CONTROL | debug_rows.sh | 448 | asserting | - | - | R14 |
 | DBG6 | debug_rows.sh | 158 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG6 | debug_rows.sh | 416 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
-| DBG6 | debug_rows.sh | 418 | asserting | - | DBG_EXPECT_RED (proximity; the row reads N1) | R14 |
-| DBG6 | debug_rows.sh | 460 | manual | - | - | R14 |
-| DBG6 | debug_rows.sh | 461 | asserting | - | - | R14 |
-| DBG6-CONTROL | debug_rows.sh | 419 | asserting | - | - | R14 |
+| DBG6 | debug_rows.sh | 424 | manual | - | DBG_EXPECT_RED (proximity) | R14 |
+| DBG6 | debug_rows.sh | 426 | asserting | - | DBG_EXPECT_RED (proximity; the row reads N1) | R14 |
+| DBG6 | debug_rows.sh | 468 | manual | - | - | R14 |
+| DBG6 | debug_rows.sh | 469 | asserting | - | - | R14 |
+| DBG6-CONTROL | debug_rows.sh | 427 | asserting | - | - | R14 |
 | DBG7 | debug_rows.sh | 159 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG7 | debug_rows.sh | 422 | manual | - | - | R14 |
-| DBG7 | debug_rows.sh | 424 | asserting | - | - | R14 |
-| DBG7 | debug_rows.sh | 463 | manual | - | - | R14 |
-| DBG7 | debug_rows.sh | 464 | asserting | - | - | R14 |
-| DBG7-CONTROL | debug_rows.sh | 425 | asserting | - | - | R14 |
+| DBG7 | debug_rows.sh | 430 | manual | - | - | R14 |
+| DBG7 | debug_rows.sh | 432 | asserting | - | - | R14 |
+| DBG7 | debug_rows.sh | 471 | manual | - | - | R14 |
+| DBG7 | debug_rows.sh | 472 | asserting | - | - | R14 |
+| DBG7-CONTROL | debug_rows.sh | 433 | asserting | - | - | R14 |
 | DBG8 | debug_rows.sh | 160 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG8 | debug_rows.sh | 428 | manual | - | - | R14 |
-| DBG8 | debug_rows.sh | 430 | asserting | - | - | R14 |
-| DBG8 | debug_rows.sh | 466 | manual | - | - | R14 |
-| DBG8 | debug_rows.sh | 467 | asserting | - | - | R14 |
-| DBG8-CONTROL | debug_rows.sh | 431 | asserting | - | - | R14 |
+| DBG8 | debug_rows.sh | 436 | manual | - | - | R14 |
+| DBG8 | debug_rows.sh | 438 | asserting | - | - | R14 |
+| DBG8 | debug_rows.sh | 474 | manual | - | - | R14 |
+| DBG8 | debug_rows.sh | 475 | asserting | - | - | R14 |
+| DBG8-CONTROL | debug_rows.sh | 439 | asserting | - | - | R14 |
 | DBG9 | debug_rows.sh | 161 | manual | - | DBG_EXPECT_RED | R14 |
-| DBG9 | debug_rows.sh | 434 | manual | - | - | R14 |
-| DBG9 | debug_rows.sh | 436 | asserting | - | - | R14 |
-| DBG9 | debug_rows.sh | 469 | manual | - | - | R14 |
-| DBG9 | debug_rows.sh | 470 | asserting | - | - | R14 |
-| DBG9-CONTROL | debug_rows.sh | 437 | asserting | - | - | R14 |
+| DBG9 | debug_rows.sh | 442 | manual | - | - | R14 |
+| DBG9 | debug_rows.sh | 444 | asserting | - | - | R14 |
+| DBG9 | debug_rows.sh | 477 | manual | - | - | R14 |
+| DBG9 | debug_rows.sh | 478 | asserting | - | - | R14 |
+| DBG9-CONTROL | debug_rows.sh | 445 | asserting | - | - | R14 |
 | DEND | diff_frames.sh | 460 | asserting | - | - | F12 |
 | DF-KEY | diff_frames.sh | 143 | asserting | - | - | F12 |
 | DF-SSH | diff_frames.sh | 148 | asserting | - | - | F12 |
