@@ -484,7 +484,33 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      *  nothing about. */
     private var problemsDoc: Doc? = null
     /** The problems that may be drawn for [doc]: the list is about the document it came from, or there is nothing to say. */
-    private fun problemsFor(doc: Doc?): List<Diag> = ProblemCount.forDoc(problems, problemsDoc, doc)
+    private fun problemsFor(doc: Doc?): List<Diag> = problemsView(doc).first
+
+    // The server's own type in the panel's terms: the palette's rows are [Diag], and lspDiags holds [Diagnostic]. The
+    // conversion the LSP push already does inline, named once so the two readers of that map cannot disagree with it.
+    private fun toDiag(d: Diagnostic): Diag = Diag(
+        d.range.start.line, d.range.start.character, if (d.severity == 1) 1 else 2,
+        d.message, d.source, d.code, if (d.code == "E999") "parse" else null,
+    )
+
+    /**
+     * The problems this document is shown, and whether they are a memory rather than a reading.
+     *
+     * THREE SILENCES, ONE SENTENCE UNTIL NOW. A file never checked, a file whose list belongs to the tab the user left,
+     * and a file checked and found clean all drew an empty palette saying "No problems". Only the third is a reading.
+     * A list that this document's uri still holds from an earlier check is shown instead - labelled, because a count of
+     * what was found in older text is not a count of what is in this text - and the absence of any list is named as what
+     * it is rather than answered.
+     */
+    private fun problemsView(doc: Doc?): Pair<List<Diag>, Boolean> {
+        if (doc != null && problemsDoc === doc) return problems to false
+        val remembered = doc?.let { d -> lspDiags[lspUri(d)] }.orEmpty().map { toDiag(it) }
+        return remembered to remembered.isNotEmpty()
+    }
+
+    /** The Problems palette's sentence when it has no rows: only one of them is a reading. */
+    private fun problemsEmptyNote(doc: Doc?): String =
+        if (doc != null && problemsDoc === doc) "No problems" else "Not checked yet"
     private val git by lazy { GitRemote { remoteFs.exec(it) } }
 
     /**
@@ -2338,7 +2364,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                             if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) { if (oneRow) {
                                 // One chrome row in short landscape: menu groups on the left, file tabs fill the rest.
                                 // Menus, tabs, tab close buttons and every on-screen exit stay; only the second row goes.
-                                MenuBar(LspFreshness.label(problemsFor(docs.getOrNull(active)).size, lspBarBehind(docs.getOrNull(active))).ifEmpty { null }, if (showTerm && !band) null else ({ TabBar() }))
+                                MenuBar(run { val d = docs.getOrNull(active); val v = problemsView(d); LspFreshness.label(v.first.size, lspBarBehind(d), v.second).ifEmpty { null } }, if (showTerm && !band) null else ({ TabBar() }))
                                 androidx.compose.runtime.SideEffect { tabBarBottom = 0 }
                             } else {
                                 MenuBar(if (squeezed) docs.getOrNull(active)?.let { d -> val probs = problemsFor(d); val behind = lspBarBehind(d); (if (d.isWelcome && (d.dirty || d.content.isNotEmpty())) "untitled.txt" else d.name) + (if (d.dirty) " \u25CF" else "") + (if (probs.isNotEmpty() || behind) "  " + LspFreshness.label(probs.size, behind) else "") } else null)
@@ -3135,7 +3161,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             palMode == PalMode.FILES && ws == null -> "No folder open. Ctrl+Shift+O"
             palMode == PalMode.FILES -> PaletteHint.files(ws?.scanning == true, matches.size, ws?.scanNote.orEmpty())
             palMode == PalMode.GIT -> palInfo
-            palMode == PalMode.PROBLEMS && palRows.isEmpty() -> "No problems"
+            palMode == PalMode.PROBLEMS && palRows.isEmpty() -> problemsEmptyNote(docs.getOrNull(active))
             palMode == PalMode.SYMBOLS && palRows.isEmpty() -> if (symbolsBuilding) "Indexing symbols..." else "No symbols match"
             palMode == PalMode.REMOTE -> palInfo + "   Ctrl+N file  Ctrl+Shift+N folder  F2 rename  Del delete"
             palMode == PalMode.RFILES || palMode == PalMode.RGREP -> if (palInfo.isEmpty()) "Type, Enter to search" + (if (palMode == PalMode.RGREP) flagsLabel() else "") else palInfo
@@ -5035,7 +5061,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 palRows = ranked.map { c -> PRow(c.name + chordSuffix(c.id)) { runCmdId(c.name) } }
             }
             PalMode.SEARCH -> {}
-            PalMode.PROBLEMS -> palRows = problems.map { d ->
+            PalMode.PROBLEMS -> palRows = problemsFor(docs.getOrNull(active)).map { d ->
                 PRow((if (d.severity == 1) "E " else "W ") + "${d.line + 1}:${d.col + 1}  ${d.message.take(80)}") {
                     editor?.let { it.jumpToLine(d.line.coerceIn(0, it.text.lineCount - 1)) }
                 }
@@ -5961,8 +5987,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val lang = if (doc.remote != null) RemoteLangs.forScope(doc.scope) else null
         // peek, not of: this runs on the UI thread from a tab close and must not start a round trip.
         val key = lang?.let { l -> doc.remote?.substringBeforeLast('/', "/")?.ifEmpty { "/" }?.let { d -> remoteRoots.peek(l.id, d)?.let { l.id + "|" + it } } }
-        lspDiags.remove(uri)
-        lspDiagBook.forget(uri)   // a closed document has no diagnostics, and must not keep the version it last had
+        // THE VERSION GUARD AND THE MEMORY ARE TWO DIFFERENT QUESTIONS. forget() is the guard: a reopened tab must not
+        // read as behind a buffer it has nothing to do with. The list itself stays, so reopening a file says what was
+        // found in it last time - labelled "(last checked)" - instead of "No problems" about a file nobody has looked at
+        // yet. One list per uri opened in this session, dropped when the process is.
+        lspDiagBook.forget(uri)   // a closed document must not keep the version it last had
         Thread {   // the lock can be held while a server starts, so never take it on the UI thread
             // A CLOSED DOCUMENT IS BEHIND ON NOTHING. Both facts are per uri, so both are dropped with it, and inside this
             // thread rather than above it: lspClose runs on the UI thread from the tab close, and lspLock can be held for
