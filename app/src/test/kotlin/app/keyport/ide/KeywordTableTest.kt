@@ -306,9 +306,27 @@ class KeywordTableTest {
      * produces a compile error.
      */
     @Test fun theCitedTablesOfferTheKeywordsAndNotTheContextualOnes() {
-        for (w in listOf("public", "private", "class", "namespace", "struct", "interface", "return", "foreach")) {
-            assertTrue("a C# file must offer $w", w in KeywordTable.keywordsFor("source.cs"))
-        }
+        // EACH CITED TABLE IS ASSERTED WHOLE, not sampled. A sample named one missing word per CI run in Dart and cost two
+        // rounds; a sample cannot say whether the other 76 words are there. Each list below is the page the table cites,
+        // typed here because no page can be read at test time, with the URL beside the table and the citation recorded by
+        // keyword_table_check.py - so a word dropped from a table reds with its name instead of waiting for a reader.
+        //
+        // C#: the reserved keywords, and NOT the contextual list - `record` inside an expression is a compile error, and a
+        // completion that produces one is worse than offering nothing. 77 words.
+        val csharpFromThePage = setOf(
+            "abstract", "as", "base", "bool", "break", "byte", "case", "catch",
+            "char", "checked", "class", "const", "continue", "decimal", "default", "delegate",
+            "do", "double", "else", "enum", "event", "explicit", "extern", "false",
+            "finally", "fixed", "float", "for", "foreach", "goto", "if", "implicit",
+            "in", "int", "interface", "internal", "is", "lock", "long", "namespace",
+            "new", "null", "object", "operator", "out", "override", "params", "private",
+            "protected", "public", "readonly", "ref", "return", "sbyte", "sealed", "short",
+            "sizeof", "stackalloc", "static", "string", "struct", "switch", "this", "throw",
+            "true", "try", "typeof", "uint", "ulong", "unchecked", "unsafe", "ushort",
+            "using", "virtual", "void", "volatile", "while",
+        )
+        assertEquals("the C# table and the page's reserved keyword list disagree",
+            csharpFromThePage, KeywordTable.keywordsFor("source.cs").toSet())
         for (w in listOf("var", "async", "await", "record", "yield", "when", "where", "nameof")) {
             assertFalse("$w is a CONTEXTUAL keyword in C# and must not be offered as a keyword", w in KeywordTable.keywordsFor("source.cs"))
         }
@@ -332,11 +350,33 @@ class KeywordTableTest {
             assertFalse("$w can be used as an identifier without restriction in Dart, so it is not offered",
                 w in KeywordTable.keywordsFor("source.dart"))
         }
-        for (w in listOf("func", "let", "guard", "protocol", "struct", "throws")) {
-            assertTrue("a Swift file must offer $w", w in KeywordTable.keywordsFor("source.swift"))
-        }
-        for (w in listOf("function", "param", "foreach", "begin", "process", "workflow")) {
-            assertTrue("a PowerShell file must offer $w", w in KeywordTable.keywordsFor("source.powershell"))
-        }
+        // SWIFT: the declaration, statement and expression-and-type keywords from the lexical structure chapter - the
+        // 58 the page lists before the `#` directives and before the "reserved in particular contexts" group, which can
+        // be used as identifiers outside their context and are out for that reason.
+        val swiftFromThePage = setOf(
+            "Any", "Self", "as", "associatedtype", "await", "borrowing", "break", "case",
+            "catch", "class", "consuming", "continue", "default", "defer", "deinit", "do",
+            "else", "enum", "extension", "fallthrough", "false", "fileprivate", "for", "func",
+            "guard", "if", "import", "in", "init", "inout", "internal", "is",
+            "let", "nil", "nonisolated", "open", "operator", "precedencegroup", "private", "protocol",
+            "public", "repeat", "rethrows", "return", "self", "static", "struct", "subscript",
+            "super", "switch", "throw", "throws", "true", "try", "typealias", "var",
+            "where", "while",
+        )
+        assertEquals("the Swift table and the page's keyword list disagree",
+            swiftFromThePage, KeywordTable.keywordsFor("source.swift").toSet())
+        // POWERSHELL: the reserved words page, which lists 49 - the four marked reserved for future use are in, because
+        // the page lists them as reserved and `class` in a .ps1 is a real statement.
+        val powershellFromThePage = setOf(
+            "assembly", "base", "begin", "break", "catch", "class", "command", "configuration",
+            "continue", "data", "define", "do", "dynamicparam", "else", "elseif", "end",
+            "enum", "exit", "filter", "finally", "for", "foreach", "from", "function",
+            "hidden", "if", "in", "inlinescript", "interface", "module", "namespace", "parallel",
+            "param", "private", "process", "public", "return", "sequence", "static", "switch",
+            "throw", "trap", "try", "type", "until", "using", "var", "while",
+            "workflow",
+        )
+        assertEquals("the PowerShell table and the page's reserved word list disagree",
+            powershellFromThePage, KeywordTable.keywordsFor("source.powershell").toSet())
     }
 }
