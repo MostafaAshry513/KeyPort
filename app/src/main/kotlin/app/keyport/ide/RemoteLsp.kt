@@ -31,6 +31,21 @@ object RemoteLspPolicy {
         if (checkThrew) transientMs else durableMs
 }
 
+/**
+ * What the user is told when a language server is not there, which is not the same as "the check could not run".
+ *
+ * `ensureRemoteLsp` runs a check on the server and, when it does not find KP_OK, said "${bin} is not installed on the
+ * server. Install it with: ..." - in both cases. A check that threw - a timeout, a dropped session, a shell that could not
+ * start - is not a server without the language; it is a question that got no answer, and telling a user to install
+ * something they already have sends them to fix the wrong machine. The log line already told the two apart
+ * ("check-threw" against "check-missing"); the sentence the user reads now does too.
+ */
+object RemoteLangsHint {
+    fun missing(isFailure: Boolean, bin: String, install: String, reason: String?): String =
+        if (isFailure) "$bin: the check could not run on the server (" + (reason ?: "no answer") + "), so this says nothing about whether it is installed"
+        else "$bin is not installed on the server. Install it with: $install"
+}
+
 object RemoteLangs {
     val all = listOf(
         // THE REACT SCOPES ARE IN THIS SET because .tsx and .jsx have their own grammars now. Before that they resolved
