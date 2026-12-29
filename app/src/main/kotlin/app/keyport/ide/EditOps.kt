@@ -246,8 +246,9 @@ object EditOps {
         }
         if (b <= a) return
         val lines = (a..b).map { t.getLineString(it) }
-        val sorted = if (desc) lines.sortedByDescending { it.length } else lines.sortedBy { it.length }
-        if (sorted == lines) return
+        // THE ORDERING IS A FUNCTION NOW, so both directions have an ordering test without an editor: [LengthSort] holds
+        // the rule (stable, so equal lengths keep their order) and this only applies it.
+        val sorted = LengthSort.sort(lines, desc) ?: return
         t.beginBatchEdit()
         t.replace(a, 0, b, ed.len(b), sorted.joinToString("\n"))
         t.endBatchEdit()

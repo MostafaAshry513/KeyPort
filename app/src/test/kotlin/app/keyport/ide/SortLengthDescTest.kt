@@ -19,6 +19,6 @@ class SortLengthDescTest {
     @Test fun theTwoDirectionsShareOneSort() {
         val ops = File("src/main/kotlin/app/keyport/ide/EditOps.kt").readText()
         assertTrue("the one-argument form delegates", ops.contains("fun sortLinesByLength(ed: CodeEditor) = sortLinesByLength(ed, false)"))
-        assertTrue("the flag picks the comparator", ops.contains("if (desc) lines.sortedByDescending { it.length } else lines.sortedBy { it.length }"))
+        assertTrue("the ordering is the shared function, not a comparator written twice", ops.contains("LengthSort.sort(lines, desc)"))
     }
 }
