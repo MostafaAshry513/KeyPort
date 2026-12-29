@@ -147,6 +147,9 @@ def findings_for(path, rel):
             swallows = any(re.search(r'\b' + re.escape(f) + r'\b', rhs) for f in swallow_fn)
         if not swallows:
             continue
+        # THE FILE THE READ READS, for the guard that tests the source instead of the value.
+        src_files = {os.path.basename(t.strip('"\'')) for t in
+                     re.findall(r'[^\s"\'|;)]+\.(?:txt|xml|json|log|ts|py|md)', line)}
         seen = {var}
         for j in range(i + 1, len(lines)):
             lj = lines[j]
@@ -158,6 +161,11 @@ def findings_for(path, rel):
             # abstention branch - the branch this whole item is about. That is why the two-hop fixture passed while
             # the six real sites stayed invisible.
             if uses(var, lj)[1]:
+                break
+            # A GUARD ON THE SOURCE IS A GUARD. `[ ! -s /home/qa/foo.ts ]` asks whether the file the count came from can
+            # be read at all, and a row that writes a NO-SIGNAL on it has already handled the swallow - one level up from
+            # the value. accept_rows.sh has done this since the host copy was found missing and the row still graded it.
+            if any(f in lj for f in src_files) and re.search(r'\[\s*!?\s*(-s|-f|-r|-e)\s', lj):
                 break
             if any(uses(v, lj, verdict_helpers)[0] for v in live):
                 # THE KEY CARRIES THE READ'S LINE, BECAUSE THAT IS THE SITE A PERSON FIXES. Keyed on the verdict
@@ -265,6 +273,25 @@ def selftest():
     ck('a guard written [ ! -n "$N" ] is a guard', 0, len([g for g in got3 if 'bang-in.sh' in g[0]]))
     ck('a guard written [ ! -z "$N" ] is a guard', 0, len([g for g in got3 if 'bang-z.sh' in g[0]]))
     ck('a guard written if ! <command on "$N"> is a guard', 0, len([g for g in got3 if 'bang-cmd.sh' in g[0]]))
+    # A GUARD ON THE FILE THE READ READS IS A GUARD, even though the read's own variable is never tested. accept_rows.sh
+    # asks `[ ! -s /home/qa/foo.ts ]` between its greps and its row, and writes a NO-SIGNAL when the host copy is not
+    # there - which is the same protection a test of the variable gives, one level up. The walk only looked for a test of
+    # the variable, so a row that already abstains was listed as one that grades a read it never made.
+    with open(os.path.join(d, 'fileguard.sh'), 'w') as fh:
+        fh.write('N=$(grep -c x /tmp/never-there.txt || true)\n'
+                 'if [ ! -s /tmp/never-there.txt ]; then resn R7 "no file" "the host copy is not there"; '
+                 'else res R7 "the app opened" "$N"; fi\n')
+    # The positive form, with the verdict INSIDE the guard: a test that runs either way is not a guard, and the first
+    # version of this case asserted that it was - which the reader was right to refuse.
+    with open(os.path.join(d, 'fileguard-live.sh'), 'w') as fh:
+        fh.write('N=$(grep -c x /tmp/never-there.txt || true)\n'
+                 'if [ -s /tmp/never-there.txt ]; then resn R8 "the app opened" "$N"; '
+                 'else resn R8 "no file" "the host copy is not there"; fi\n')
+    got4 = scan(d)
+    ck('a file test on the read\'s own source, before the verdict, is a guard', 0,
+       len([g for g in got4 if 'fileguard.sh' in g[0]]))
+    ck('the same file test with the verdict inside it is a guard too', 0,
+       len([g for g in got4 if 'fileguard-live.sh' in g[0]]))
     base = os.path.join(d, 'base.txt')
     open(base, 'w').write('tools/qa/gone.sh|X|deadbeef\n')
     stale = load_baseline(base) - set(g[0] for g in got)
