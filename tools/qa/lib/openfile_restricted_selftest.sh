@@ -59,6 +59,20 @@ ok 'SABOTAGE: with the branch off the same screen falls through to the old sente
 ok 'and the SABOTAGE arm still refuses for a reason of its own, so it is not silence' \
    "$(grep -c 'rc=1 why=.\+' "$OUT/out3")" '1'
 
+# THE DEPENDENCY THIS FILE USES AND DID NOT SOURCE. openfile()'s DOPEN branch calls row_window_close(), and three of its
+# callers never source row_window.inc.sh - so on those the branch calls a function that is not there, in the one path that
+# writes a row instead of abstaining. The check is that a bare shell which sources openfile.inc.sh and nothing else has the
+# function: that is the whole contract a library owes its caller, and it is the same contract the header states for the
+# reader ("THE READER THIS FILE NEEDS IS HERE, NOT IN THE CALLER").
+cat > "$OUT/dep.sh" <<'EOS3'
+set -u
+cd "$1"
+. ./openfile.inc.sh
+declare -F row_window_close >/dev/null && echo present || echo missing
+EOS3
+ok 'openfile.inc.sh sources the row window it calls, so a caller that does not source it still works' \
+   "$(bash "$OUT/dep.sh" "$LIB")" 'present'
+
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 rm -rf "$OUT"
 [ "$fail" = 0 ]
