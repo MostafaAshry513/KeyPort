@@ -190,15 +190,40 @@ object KeywordTable {
         "template", "this", "throw", "try", "typename", "using", "virtual", "wchar_t", "xor",
     )
 
+    /**
+     * DOCKERFILE'S INSTRUCTIONS, FROM THE GRAMMAR'S OWN ALTERNATION.
+     *
+     * A Dockerfile's whole vocabulary is its instruction set, and the grammar spells it out in one alternation:
+     * `(?i:(ADD|ARG|CMD|COPY|ENTRYPOINT|ENV|EXPOSE|FROM|HEALTHCHECK|LABEL|MAINTAINER|RUN|SHELL|STOPSIGNAL|USER|VOLUME|
+     * WORKDIR))`, with `ONBUILD` in its own group because it prefixes another instruction. So this is the css and html
+     * shape - the table equals a list the grammar carries, and the test reads it back out of the asset.
+     *
+     * WHAT IS NOT HERE, and the rule is membership: can the word legally be the FIRST token of a line. `AS` is in that
+     * same alternation and is NOT an instruction - it is a clause inside FROM (`FROM base AS build`) and never starts a
+     * line - so a table holding it would offer a completion that produces a parse error. That is the one word the
+     * grammar lists and this table does not, and the test asserts its absence rather than leaving it to a comment.
+     *
+     * CASE: the grammar matches case-insensitively (`(?i:`) and the convention is uppercase, so the table carries the
+     * uppercase spelling a reader types. The popup's matcher compares lowercase characters, so `fro` finds `FROM`
+     * without a second entry.
+     */
+    private val DOCKERFILE = listOf(
+        "ADD", "ARG", "CMD", "COPY", "ENTRYPOINT", "ENV",
+        "EXPOSE", "FROM", "HEALTHCHECK", "LABEL", "MAINTAINER", "ONBUILD",
+        "RUN", "SHELL", "STOPSIGNAL", "USER", "VOLUME", "WORKDIR",
+    )
+
     /** Every scope this table answers for, so a caller - or a test - can walk the table instead of trusting it. */
     fun scopes(): Set<String> = setOf(
         "source.java", "source.kotlin", "source.js", "source.js.jsx", "source.ts", "source.tsx", "source.shell",
         "source.go", "source.rust", "source.c", "source.cpp", "source.lua",
+        // A DOCKERFILE IS THE ONE LANGUAGE WHOSE ENTIRE VOCABULARY IS ITS INSTRUCTION SET: see the table below.
+        "source.dockerfile",
     )
 
     /**
      * The keywords for a scope, or empty when the language has no table. Empty is the honest answer for yaml, toml,
-     * sql, dockerfile, python and every language without a rule: a guessed list is worse than the buffer's words.
+     * sql, python and every language without a rule: a guessed list is worse than the buffer's words.
      */
     fun keywordsFor(scope: String?): List<String> = when (scope) {
         "source.java" -> JAVA
@@ -210,6 +235,7 @@ object KeywordTable {
         "source.shell" -> SHELL
         "source.go" -> GO
         "source.lua" -> LUA
+        "source.dockerfile" -> DOCKERFILE
         "source.rust" -> RUST
         "source.c" -> C
         "source.cpp" -> CPP
