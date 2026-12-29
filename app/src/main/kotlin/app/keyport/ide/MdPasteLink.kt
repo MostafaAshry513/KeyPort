@@ -60,6 +60,8 @@ object MdPasteLink {
     }
 
     /** A URL for this purpose: a scheme, then something, and no whitespace anywhere in it. */
+    internal fun looksLikeUrl(s: String): Boolean = isUrl(s)
+
     private fun isUrl(s: String): Boolean {
         if (s.isEmpty() || s.any { it == ' ' || it == '\t' || it == '\n' || it == '\r' }) return false
         val scheme = s.substringBefore("://", "")
