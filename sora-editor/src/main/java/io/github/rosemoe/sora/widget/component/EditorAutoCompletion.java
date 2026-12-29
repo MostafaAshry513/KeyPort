@@ -670,6 +670,11 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
     @Override
     public void show() {
         if (cancelShowUp || !isEnabled()) {
+            // THE LAST SILENT STOP BETWEEN A PUBLISHED LIST AND THE SCREEN. The publish route now writes its line and the
+            // throttle writes its deferral, but show() could return here with nothing at all - and this is the call that
+            // turns published items into a visible popup. A request that arrived while the IME was composing left a window
+            // with a publish line, no placement and no way to tell why. The two flags are the whole decision.
+            android.util.Log.i("KeyPort", "popup-show-skipped cancelShowUp=" + cancelShowUp + " enabled=" + isEnabled());
             return;
         }
         requestShow = System.currentTimeMillis();
