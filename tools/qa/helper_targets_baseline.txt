@@ -19,23 +19,20 @@
 #   ADMITTED today (1): kill_restore_selftest.sh - a NEW subject, added by the same batch, whose subject is the harness's
 #     own Python restore trap and therefore cannot be flipped by the shell operator here. See kind C below.
 #
-# THE 23 LINES BELOW ARE THREE KINDS, counted separately so the next reader can see which kind grew:
+# THE 15 LINES BELOW ARE THREE KINDS, counted separately so the next reader can see which kind grew:
 #
 #   MEASURED 2026-12-29, full helper walk, four shards, 189 of 189 subjects, on 38377be8. The counts this header carried
 #   before were 22 undeclared and 12 declared-but-still-green; the walk says 29 and 2. Six of the 29 were declared and
-#   proved to flip the same night and left with the patch that declared them, so 23 lines remain here. The three lines
+#   proved to flip the same night and left with the patch that declared them, so 15 lines remain here. The three lines
 #   that flip and should not be here at all - matrix_counts.py, hotenc_bytes.py, palcmd_check.py - are removed in a
 #   separate patch, so the walk on this tree still prints them as stale.
 #
-#   A. UNDECLARED (17) - no target declared yet. The debt this file exists for, and the list that shrinks.
+#   A. UNDECLARED (9) - no target declared yet. The debt this file exists for, and the list that shrinks.
 #      This list is kept in step by hand, so a batch that deletes an entry deletes it here too - prose that disagrees
 #      with the entries is the same defect as a count its own walk contradicts:
-#      anr_keyline.py, anr_trace_read.py, doc_rows_check_selftest.sh, first_of_many_check.py,
-#      kill_restore_selftest.sh, menubar_seen_selftest.sh, sel_band_selftest.sh, term_text_selftest.sh,
-#      ux2_exits_selftest.sh, ux2_menuscroll_selftest.sh, commit_identity_check.py, replace_bytes_selftest.sh,
-#      workflow_step_lint.py, throttle_burst_line_selftest.sh, landscape_tabstrip_selftest.sh, row_sweep_selftest.sh,
-#      row_exit_check.py
-#
+#      kill_restore_selftest.sh, sel_band_selftest.sh, term_text_selftest.sh, ux2_exits_selftest.sh,
+#      ux2_menuscroll_selftest.sh, replace_bytes_selftest.sh, throttle_burst_line_selftest.sh,
+#      landscape_tabstrip_selftest.sh, row_sweep_selftest.sh
 #   B. DECLARED, TARGET ON THE TREE, STILL GREEN WHEN BROKEN (2: host_gate_selftest.sh on qa-host.yml,
 #      row_window_selftest.sh on lib/anr.inc.sh) - the fixture claims to read the helper and does not
 #      red when it is broken. A finding about the fixture rather than a missing declaration; shrinks the same way.
@@ -51,16 +48,11 @@
 #      else would be a target that cannot act: breaking fold_mc_rows.sh leaves it green because the fixture reads that file's
 #      TEXT, not its comparisons. What it does prove is exact: the four callers' rows are compared character for character,
 #      which is how a changed sentence in any of them fails the fixture.
-anr_keyline.py
-anr_trace_read.py
 debug_row_selftest.sh
-doc_rows_check_selftest.sh
-first_of_many_check.py
 host_gate_selftest.sh
 hotenc_bytes.py
 kill_restore_selftest.sh
 matrix_counts.py
-menubar_seen_selftest.sh
 palcmd_check.py
 row_window_selftest.sh
 sel_band_selftest.sh
@@ -72,9 +64,7 @@ ux2_menuscroll_selftest.sh
 # entry step, so these were unbroken and unnamed rather than excused. Each is a declaration someone can still
 # write in helper_targets.py, and the list may now only shrink - single_line_count_check.py, added tonight,
 # declared its target and flips rather than joining here.
-commit_identity_check.py         # the identity check; its self-test drives the commit walk over fixture commits and nothing in it is invertible
 replace_bytes_selftest.sh        # R09 predicates; it has a SABOTAGE switch now, so the per-case operator can red it, but it declares no helper target
-workflow_step_lint.py            # the workflow step linter; declares no helper target
 #
 # ADMITTED 2026-12-26, a NEW subject in the same stack, with the measurement that made the line necessary rather than
 # convenient. throttle_burst_line_selftest.sh reads a block out of completion_ime_rows.sh (PYT0..PYT_POP) and replays it
@@ -94,4 +84,3 @@ throttle_burst_line_selftest.sh   # the PYT0..PYT_POP burst block; a command seq
 #     fixture's cases turn on the shape of the row text rather than on a decision the operator can turn around.
 landscape_tabstrip_selftest.sh
 row_sweep_selftest.sh
-row_exit_check.py

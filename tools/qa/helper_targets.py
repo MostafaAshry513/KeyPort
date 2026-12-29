@@ -58,6 +58,19 @@ USAGE  read by mutation_harness.py --helper
 # one level up.
 
 TARGETS = {
+    # BATCH 3, 2026-12-29. The python-target family. Two shapes, both already supported and neither declared: a python
+    # fixture names a function in its own module plus the number of invertible comparisons there, and the harness runs the
+    # fixture against a copy with one comparison inverted; a shell fixture names the .py file it drives, and the shell
+    # operator flips a comparison in its text. Each was measured to red on the mutation named in the comment before it was
+    # written. commit_identity_check.py carried a baseline reason saying nothing in it was invertible; line 146 reds it.
+    'anr_keyline.py':               ('self_test', 2),        # self_test(): line 94 if got == want -> if got != want
+    'anr_trace_read.py':            ('self_test', 14),       # self_test(): line 185 rc == 1 inverted
+    'first_of_many_check.py':       ('self_test', 9),        # self_test(): line 143 b[0] == ['a.py:1'] inverted
+    'commit_identity_check.py':     ('introduced_by', 5),    # introduced_by(): line 146 if code != 0 -> if code == 0
+    'workflow_step_lint.py':        ('check_doc', 6),        # check_doc(): line 61 if steps is None -> if steps is not None
+    'row_exit_check.py':            ('self_test', 6),        # self_test(): line 97 the row-write finding case inverted
+    'doc_rows_check_selftest.sh':   ('doc_rows_check.py', 'the rows check: the row shapes it accepts and the reason it prints'),  # line 2: doc_rows_check.py
+    'menubar_seen_selftest.sh':     ('menubar_seen.py', 'menubar_seen: whether a menubar was seen, and what it reports'),        # line 27: HERE/menubar_seen.py
     # BATCH 2, 2026-12-29. The family whose target path is built at runtime - `$HERE/<file>`, a conditional source, or an
     # awk extraction out of the row script - rather than a literal SRC= assignment. The file is still known statically, so
     # it can be declared; the line that names it is quoted here so the declaration can be checked without opening the
