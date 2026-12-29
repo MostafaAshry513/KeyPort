@@ -205,6 +205,44 @@ def assigned_by_setters(text, setters):
     return out
 
 
+# A NAMEREF ASSIGNS THE CALLER'S NAME, AND NO TEXTUAL READER CAN SEE IT. `local -n ref=$1` makes $ref a reference to the
+# variable the caller passed, so everything the function does to $ref is an assignment to a name written in another file -
+# lib/adb_argv.inc.sh:16-23 does exactly this, and every script converted to adb_argv was reported as reading a variable
+# nothing assigns. The check penalised the conversion it was meant to encourage.
+NAMEREF_DECL = re.compile(r'(?:^|[;\s])(?:local|declare|typeset)\s+-n\s+([A-Za-z_][A-Za-z0-9_]*)=\$\{?(\d)\}?')
+
+
+def nameref_setters(text):
+    """{function: argument position} for each function that assigns its caller's variable through a nameref."""
+    out = {}
+    for m in re.finditer(r'(?m)^([A-Za-z_][A-Za-z0-9_]*)\s*\(\)\s*\{', text):
+        name, i, depth = m.group(1), m.end(), 1
+        while i < len(text) and depth:
+            if text[i] == '{':
+                depth += 1
+            elif text[i] == '}':
+                depth -= 1
+            i += 1
+        body = text[m.end():i]
+        d = NAMEREF_DECL.search(body)
+        if d:
+            out[name] = int(d.group(2))
+    return out
+
+
+def assigned_by_nameref(text, setters):
+    """The names this script hands to a helper that assigns through a nameref of that argument."""
+    out = set()
+    for fn, idx in setters.items():
+        for m in re.finditer(r'(?m)(?:^|[;|&(]\s*|\$\()' + re.escape(fn) + r'[ \t]+([^\n;|&)]*)', text):
+            args = m.group(1).split()
+            if len(args) >= idx:
+                cand = args[idx - 1].strip('"\'')
+                if WORD.match(cand):
+                    out.add(cand)
+    return out
+
+
 def assigned_names(text):
     out = set()
     for rgx in ASSIGN:
@@ -258,7 +296,8 @@ def scan(scripts_dir, env_names):
         files = closure(path)
         closure_text = '\n'.join(open(p, errors='ignore').read() for p in files)
         assigned = assigned_names(closure_text) | assigned_by_setters(
-            open(path, errors='ignore').read(), setter_positions(closure_text))
+            open(path, errors='ignore').read(), setter_positions(closure_text)) | assigned_by_nameref(
+            open(path, errors='ignore').read(), nameref_setters(closure_text))
         merged = {}
         for member in files:
             for name, lines in reads(open(member, errors='ignore').read()).items():
