@@ -338,11 +338,16 @@ object LspApply {
         serverBehind: Boolean,
         bufferUnchanged: Boolean,
         what: String,
+        editedVersion: Int? = null,
     ): ApplyRefusal? = when {
         !bufferUnchanged -> ApplyRefusal("stale", "Not " + what + ": the file changed meanwhile. Run it again")
         serverBehind -> ApplyRefusal("behind",
             "Not " + what + ": the language server is on an older copy of this file, so this answer describes text that is " +
                 "no longer here. Run it again")
+        editedVersion != null && requestedVersion != null && editedVersion != requestedVersion ->
+            ApplyRefusal("moved",
+                "Not " + what + ": the server edited version " + editedVersion + " of this file and it is now at " +
+                    requestedVersion + ", so the edit describes text that is no longer here. Run it again")
         requestedVersion != null && currentVersion != null && currentVersion != requestedVersion ->
             ApplyRefusal("moved",
                 "Not " + what + ": the language server re-read this file while the answer was on its way. Run it again")

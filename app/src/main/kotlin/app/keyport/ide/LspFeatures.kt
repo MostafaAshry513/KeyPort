@@ -13,7 +13,19 @@ fun LspClient.asRpc(): LspRpc = LspRpc { m, p, t -> this.requestBlockingInternal
 data class LspLocation(val uri: String, val range: LspRange)
 data class LspTextEdit(val range: LspRange, val newText: String)
 /** uri -> edits. Apply with [LspFeatures.applyEdits]. */
-data class WorkspaceEdit(val changes: Map<String, List<LspTextEdit>>)
+/**
+ * A workspace edit, in either of the two forms a server may answer with.
+ *
+ * [versions] IS THE VERSION THE SERVER SAYS IT COMPUTED EACH FILE'S EDIT AGAINST, and it exists because this parser used
+ * to read it and drop it. pylsp 1.15.0 answers textDocument/rename with documentChanges, each carrying
+ * textDocument.version; the edits were kept and the version was thrown away, so the one operand that can tell a stale
+ * answer from a fresh one never reached the guard that compares versions. A versioned edit against a document that has
+ * moved since is exactly the case LspApply.refusal's "moved" branch was written for, and it could not fire.
+ */
+data class WorkspaceEdit(
+    val changes: Map<String, List<LspTextEdit>>,
+    val versions: Map<String, Int> = emptyMap(),
+)
 data class DocSymbol(val name: String, val kind: Int, val detail: String?, val range: LspRange, val selection: LspRange, val children: List<DocSymbol>) {
     val kindName: String get() = symbolKindName(kind)
 }
@@ -236,13 +248,16 @@ class LspFeatures(private val rpc: LspRpc, private val timeoutMs: Long = 5_000) 
         fun parseWorkspaceEdit(res: Any?): WorkspaceEdit? {
             val m = res as? Map<*, *> ?: return null
             val out = LinkedHashMap<String, List<LspTextEdit>>()
+            val vers = LinkedHashMap<String, Int>()
             (m["changes"] as? Map<*, *>)?.forEach { (k, v) -> out[k.toString()] = edits(v) }
             (m["documentChanges"] as? List<*>)?.forEach {
                 val dc = it as? Map<*, *> ?: return@forEach
-                val uri = (dc["textDocument"] as? Map<*, *>)?.get("uri") as? String ?: return@forEach
+                val td = dc["textDocument"] as? Map<*, *> ?: return@forEach
+                val uri = td["uri"] as? String ?: return@forEach
                 out[uri] = (out[uri] ?: emptyList()) + edits(dc["edits"])
+                (td["version"] as? Number)?.let { v -> vers[uri] = v.toInt() }
             }
-            return WorkspaceEdit(out)
+            return WorkspaceEdit(out, vers)
         }
 
         fun parseSymbols(res: Any?): List<DocSymbol> = (res as? List<*>)?.mapNotNull { sym(it) } ?: emptyList()

@@ -15,8 +15,9 @@ import org.junit.Test
 class LspApplyTest {
 
     private fun refusal(bufferUnchanged: Boolean = true, serverBehind: Boolean = false,
-                        requested: Int? = 7, current: Int? = 7, what: String = "renamed") =
-        LspApply.refusal(requested, current, serverBehind, bufferUnchanged, what)
+                        requested: Int? = 7, current: Int? = 7, what: String = "renamed",
+                        edited: Int? = null) =
+        LspApply.refusal(requested, current, serverBehind, bufferUnchanged, what, edited)
 
     @Test fun `a current answer on an unchanged buffer is applied`() {
         assertNull(refusal())
@@ -33,6 +34,23 @@ class LspApplyTest {
         val r = refusal(serverBehind = true)
         assertEquals("behind", r?.token)
         assertTrue(r!!.sentence.contains("older copy"))
+    }
+
+    @Test fun `an edit the server computed against another version is refused, though the buffer never moved`() {
+        // THE VERSION, NOT THE TEXT. The bytes are identical, so the text comparison says unchanged, and the edit is
+        // applied to a document the server never saw - a save, a revert, or a sync that bumped the version without
+        // changing one byte. Measured on 77bbbb96 before this case existed: the same operands returned null, which is
+        // the apply. This is the case the version carry out of documentChanges exists for.
+        val r = refusal(requested = 7, current = 7, edited = 5)
+        assertEquals("moved", r?.token)
+        assertTrue(r!!.sentence.contains("version 5"))
+        assertTrue(r!!.sentence.contains("now at 7"))
+    }
+
+    @Test fun `an edit with no stated version is judged by the text, not refused for the want of one`() {
+        // THE CONTROL. Servers that answer with `changes` state no version at all, and a missing operand must not
+        // become a refusal: that would red every rename from a server that never claimed a version.
+        assertNull(refusal(requested = 7, current = 7, edited = null))
     }
 
     @Test fun `a version that moved under the answer is refused`() {

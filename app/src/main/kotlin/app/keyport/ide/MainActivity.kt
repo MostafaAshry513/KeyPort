@@ -5734,9 +5734,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         say("lsp.moved", statusMsg.ifEmpty { "Language server has newer text" } + LspApply.note(true))
     }
 
-    private fun applyRefusal(uri: String, requestedVersion: Int?, snapshot: String, current: String, what: String): ApplyRefusal? =
+    private fun applyRefusal(uri: String, requestedVersion: Int?, snapshot: String, current: String, what: String,
+                             editedVersion: Int? = null): ApplyRefusal? =
         LspApply.refusal(requestedVersion, lspSentVersion(uri), synchronized(lspLock) { uri in lspStale },
-            snapshot == current, what)
+            snapshot == current, what, editedVersion)
 
     /**
      * What pylsp is told once, at initialize. Both choices were measured against the real server (python-lsp-server
@@ -7187,7 +7188,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 // second is invisible to a text comparison because the buffer never moved.
                 var refused: ApplyRefusal? = null
                 fun applyBuffer(): Boolean = runOnUiThreadResult {
-                    val r = applyRefusal(uri, reqV, snap, doc.content.toString(), "renamed")
+                    val r = applyRefusal(uri, reqV, snap, doc.content.toString(), "renamed", we?.versions?.get(uri))
                     if (r != null) { refused = r; return@runOnUiThreadResult false }
                     Fresh.ifUnchanged(snap, doc.content.toString()) {
                         doc.content.replace(0, doc.content.length, renamed)
