@@ -81,6 +81,22 @@ row_guard_fail() {
   ROW_GUARD_WHY="app not running"; return 0
 }
 
+# THE CRASH CHECK HAD NO 127 PROTOCOL, AND THE GUARD ABOVE IT DID. row_guard_fail reads bash's own 127 as "that name does
+# not resolve" and writes NO-SIGNAL for a driver that never supplied alive(); crashed() was called bare, so a driver that
+# never supplied it got "crashed: command not found" at verdict time, the `if` took the false branch, and the row went on to
+# write its verdict as though no crash had been looked for - the empty comparison this file's own header calls the defect.
+# Same protocol, same place: 127 is the harness, every other status is an answer.
+row_crash_fail() { # 0 when the crash check could not be trusted, 1 when it answered
+  local rc=0
+  crashed "${ROWLOG:-}" || rc=$?
+  if [ "$rc" = 127 ]; then
+    ROW_CRASH_WHY="harness: $(basename "$0") does not define crashed(), so this row's crash check could not run"
+    return 0
+  fi
+  if [ "$rc" = 0 ]; then ROW_CRASH_WHY="crash in logcat"; return 0; fi
+  ROW_CRASH_WHY=""; return 1
+}
+
 row_post_write() {
   # A MISSING HELPER HERE IS SILENT RATHER THAN WRONG, AND SILENCE IS WORSE. row_window_close() ends the logcat window that
   # crashed() reads; a driver that never supplied it got "row_window_close: command not found" on stderr, no window closed,
@@ -163,8 +179,11 @@ res() { # id feature ok evidence
     # NO WINDOW IS NO-SIGNAL, NOT FAIL. FAIL asserts the app crashed; a row whose reader was given no window has no grounds
     # for that claim, and a status naming something the instrument did not measure is the defect this whole sequence is
     # about. The reason names what was missing so the row is fixable rather than merely quiet.
-    if crashed "${ROWLOG:-}"; then
-      r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"
+    if row_crash_fail; then
+      case "${ROW_CRASH_WHY:-}" in
+        harness:*) r=NO-SIGNAL; set -- "$1" "$2" 0 "NO-SIGNAL: ${ROW_CRASH_WHY}; $4" ;;
+        *) r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4" ;;
+      esac
     elif [ "${CRASH_KIND:-}" = nowindow ]; then
       r=NO-SIGNAL; set -- "$1" "$2" 0 "NO-SIGNAL: this row's crash check had no log window (${CRASH_WHY}); $4"
     fi
@@ -225,7 +244,11 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
         *) r=FAIL ;;
       esac
     fi
-    if crashed "${ROWLOG:-}"; then r=FAIL
+    if row_crash_fail; then
+      case "${ROW_CRASH_WHY:-}" in
+        harness:*) r=NO-SIGNAL; set -- "$1" "$2" "$3" "NO-SIGNAL: ${ROW_CRASH_WHY}; $4" ;;
+        *) r=FAIL ;;
+      esac
     elif [ "${CRASH_KIND:-}" = nowindow ]; then r=NO-SIGNAL; set -- "$1" "$2" "$3" "NO-SIGNAL: this row's crash check had no log window (${CRASH_WHY}); $4"; fi
   fi
   if ! row_evidence_missing "$4"; then
