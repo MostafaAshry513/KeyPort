@@ -18,9 +18,11 @@ import org.junit.Test
  * an id with no branch now reds here instead of borrowing another language's rules - without the walk it would have
  * swapped a loud wrong answer for a silent one.
  *
- * Measured on the tree this landed on: 61 extensions and 36 recognised names all answer a language, and the 23 ids the
- * switch can return are exactly the 23 the dispatch knows. So there was no gap to repair - what was missing was anything
- * that would notice when one appeared.
+ * MEASURED ON THIS TREE (2026-12-29): 62 extensions from the colouring's two tables and 38 recognised names - 100 files
+ * the editor can open - all answer a language, the 24 ids the switch can return are exactly the 24 the dispatch knows,
+ * and the only files with no outline are the four ignore files, whose null is a decision. So there is no gap to repair
+ * here either; what the walk buys is that the next one cannot appear quietly. The counts are in the tests below as
+ * numbers, not in this sentence, so they cannot go stale the way the previous line did (it said 61, 36 and 23).
  */
 class SymbolOutlineCoverageTest {
 
@@ -51,6 +53,21 @@ class SymbolOutlineCoverageTest {
         val wrong = NO_OUTLINE.keys.filter { SymbolOutline.languageFor(it) != null }
         assertEquals("these files are named as having no outline and have one: " + wrong.joinToString(", "),
             emptyList<String>(), wrong)
+    }
+
+    /**
+     * THE SIZE OF THE PLAIN-TEXT GAP, AS A NUMBER. The walk above says which files have no outline; this says how many
+     * there are and that they are exactly the ones the code decided about, so "the fallback is small" is a measurement
+     * and a fifth file arriving there is a red with the file named.
+     */
+    @Test fun thePlainTextFallbackCoversTheseFilesAndNoOthers() {
+        val plain = probes().filter { SymbolOutline.languageFor(it) == null }
+        assertEquals("the number of files with no outline changed - these are they: " + plain.joinToString(", "),
+            NO_OUTLINE.size, plain.size)
+        // AND THEY ARE THE FILES THE CODE DECIDED ABOUT, which is the half that says the unknown-id fallback covers
+        // NOTHING today: every extension the colouring can open answers a language, so the branch that used to hand an
+        // unknown id a Dockerfile's rules is not reached by any file in this tree.
+        assertEquals("and they are the files the code decided about", NO_OUTLINE.keys, plain.toSet())
     }
 
     @Test fun everyOutlineLanguageIsOneAFileAsksForAndTheDispatchKnows() {

@@ -195,7 +195,22 @@ object SymbolOutline {
     /** Every language id [extract] dispatches on, for the coverage test. */
     fun languages(): Set<String> = LANGUAGES
 
+    /**
+     * THE PLAIN-TEXT DEFAULT, NAMED: a file whose language this object does not know gets NO SYMBOLS.
+     *
+     * That is what an editor shows for a language it does not have - a breadcrumb with nothing in it - and it is the
+     * honest answer, because the alternative is borrowing another language's rules. This dispatch used to end
+     * `else -> docker`, so an unknown id was outlined with a DOCKERFILE's rules: a breadcrumb that reads as an answer
+     * about a file it never read. Nothing about that looks wrong on screen, which is why it survived.
+     *
+     * MEASURED ON THIS TREE (2026-12-29): of the 100 files the editor can open - 62 extensions from the colouring's own
+     * two tables and 38 recognised names - ZERO land on an unknown id. The only four with no outline are the ignore
+     * files, and that is a decision recorded in NAME_SCOPE_OUTLINE, not a fallback: a .gitignore is a list of globs with
+     * no name in it to jump to. SymbolOutlineCoverageTest pins both the number and the four, so a fifth file arriving
+     * here is a red rather than a quieter breadcrumb.
+     */
     fun extract(text: String, fileName: String, maxSymbols: Int = 5000): List<Symbol> {
+        // no language, no symbols: plain text, never another language's rules
         val lang = languageFor(fileName) ?: return emptyList()
         val lines = text.split('\n')
         // THE CAP APPLIES TO EVERY LANGUAGE, NOT ONLY PYTHON. Every branch but python() built the whole list and returned
