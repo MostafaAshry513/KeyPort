@@ -43,6 +43,18 @@ before_state() { # <expected file> <actual file> <label> -> empty when the file 
     "$3" "$(md5sum "$1" | cut -d' ' -f1)" "$(basename "$1")" "$( [ -s "$2" ] && md5sum "$2" | cut -d' ' -f1 || echo 'no file')"
 }
 
+# THE CARET IS WALKED TO A COLUMN AND THE WALK IS COUNTED, NOT TYPED OUT PER LEG. Every leg that needed a caret off column 1
+# wrote its own run of `right` presses, so the number of presses and the column the assertion expects were two facts kept in
+# two places - the third leg to do it would have been the one where they disagreed. walk_plan is the arithmetic, caret_want is
+# the status-bar string the app must read, and caret_to presses and then asserts against that same string.
+walk_plan() {  # $1 the column to reach, 1-based -> how many `right` presses after Home
+  local col=${1:-0}
+  case "$col" in ''|*[!0-9]*) echo 0; return 0 ;; esac
+  [ "$col" -gt 1 ] && echo $((col - 1)) || echo 0
+}
+caret_want() {  # $1 line, $2 column -> the status bar as the app writes it
+  echo "Ln ${1:-0}, Col ${2:-0}"
+}
 selftest() {
   # A SELFTEST THAT NEEDS A DEVICE IS A SELFTEST NOBODY READS, and this leg had none at all: running it with --selftest
   # used to run the row against a device that was not there. These cases drive the leg's own readers on a capture this
@@ -64,6 +76,10 @@ selftest() {
   _case 'an absent capture reads nocapture' '[ "$(op_state typedef "$T/missing.txt")" = nocapture ]'
   _case 'an empty capture reads nocapture' '[ "$(op_state typedef "$T/empty.txt")" = nocapture ]'
   _case 'the sentences tell the states apart' '[ "$(op_state_sentence nosend typedef)" != "$(op_state_sentence noanswer typedef)" ]'
+  _case 'the walk to column 5 is four presses after Home' '[ "$(walk_plan 5)" = 4 ]'
+  _case 'the walk to column 1 is no presses at all' '[ "$(walk_plan 1)" = 0 ]'
+  _case 'a column that is not a number walks nowhere rather than pressing' '[ "$(walk_plan x)" = 0 ] && [ "$(walk_plan '')" = 0 ]'
+  _case 'the expected status bar is the app syntax, not a paraphrase' '[ "$(caret_want 4 5)" = "Ln 4, Col 5" ]'
   _case 'the word= and at= patterns match the real line' 'printf "%s" "$L" | grep -q "word=g " && printf "%s" "$L" | grep -q "at=1:7"'
   printf 'class Greeter:\n    def welcome(self):\n        return 1\n' > "$T/orig.py"
   printf 'class Greeter:\n    def welcome(self):\n        return 2\n' > "$T/edited.py"
@@ -248,6 +264,16 @@ wait_log() { local pat=$1 secs=${2:-25} end
 # THE CARET ASSERTION, READ FROM A FIELD THE STATUS BAR ACTUALLY WRITES. statusText() emits 'Ln N, Col M' and, when
 # there is a selection, how many characters it holds - never the word under the caret (that is on the app's op= line,
 # not on this one). 'Ln 7, Col 1' with no selection is the app saying the caret is at the start of 'g = Greeter()'.
+caret_to() {   # $1 dump tag, $2 line, $3 column; prints the status bar read, 1 when the caret did not arrive
+  local tag=$1 ln=$2 col=$3 n i
+  n=$(walk_plan "$col")
+  adb_input "home" input keyevent "$(keycode_checked home)"; sleep 1
+  i=0
+  while [ "$i" -lt "$n" ]; do adb_input "right" input keyevent "$(keycode_checked right)"; i=$((i+1)); done
+  sleep 1
+  shot "$tag"
+  caret_is "$tag" "$(caret_want "$ln" "$col")" -
+}
 caret_is() {   # $1 dump tag, $2 expected caret, $3 expected selection or '-' for none; prints the status bar, 1 on mismatch
   local tag=$1 caret sel
   texts "$tag" >/dev/null 2>&1
@@ -427,10 +453,7 @@ else
   else
     ctrl g; sleep 1
     txt "4"; key enter; sleep 3
-    adb_input "home" input keyevent "$(keycode_checked home)"; sleep 1
-    adb_input "right" input keyevent "$(keycode_checked right)"; adb_input "right" input keyevent "$(keycode_checked right)"; adb_input "right" input keyevent "$(keycode_checked right)"; adb_input "right" input keyevent "$(keycode_checked right)"; sleep 1
-    shot f14-tde-caret
-    TDECARET=$(caret_is tdecaret "Ln 4, Col 5" "-")
+    TDECARET=$(caret_to tdecaret 4 5)
     if [ -n "$TDECARET" ]; then
       resn F14-TYPEDEF-ELSEWHERE "$TDEWHAT" "the caret is not on the instance this row asks about: ${TDECARET} - the walk needs Ln 4, Col 5 ('y = Thing()'), so no type definition was requested and nothing below was measured"
     else
