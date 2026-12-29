@@ -167,9 +167,11 @@ go.copyOutline	Go: Copy the Outline
 go.lineEnd	Go: Go to End of Line
 go.lineStart	Go: Go to Start of Line
 go.nextBlankLine	Go: Next Blank Line
+go.nextComment	Go: Next Comment
 go.nextParagraph	Go: Next Paragraph
 go.nextSymbol	Go: Next Symbol
 go.prevBlankLine	Go: Previous Blank Line
+go.prevComment	Go: Previous Comment
 go.prevParagraph	Go: Previous Paragraph
 go.prevSymbol	Go: Previous Symbol
 go.selectBlock	Go: Select Current Block (repeat for the parent block)

@@ -1077,6 +1077,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Copy the Selection as a Single Line", id = "edit.copyFlattened", "") { copySelectionFlat() },
         Cmd("Go: Copy the Outline", "") { copyOutline() },
         Cmd("Go: Next Symbol", "") { stepSymbol(true) },
+        Cmd("Go: Next Comment", id = "go.nextComment", "") { stepComment(true) },
+        Cmd("Go: Previous Comment", id = "go.prevComment", "") { stepComment(false) },
         Cmd("Go: Previous Symbol", "") { stepSymbol(false) },
         Cmd("Edit: Insert Current File Name", "") { insertFileInfo(false) },
         Cmd("Edit: Insert Current File Path", "") { insertFileInfo(true) },
@@ -1190,7 +1192,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "file.copyFolderName" to { copyFolderName() },
         "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
         "edit.cut" to { cutLineOrSelection() }, "edit.copy" to { copyLineOrSelection() },
-        "edit.copyLine" to { copyLineOrSelection() }, "edit.copyWord" to { copyWordAtCaret() }, "edit.copyNumbered" to { copyNumberedSelection() }, "edit.copyFlattened" to { copySelectionFlat() }, "edit.copyFence" to { copySelectionAsCodeBlock() }, "go.copyOutline" to { copyOutline() }, "go.nextSymbol" to { stepSymbol(true) }, "go.prevSymbol" to { stepSymbol(false) }, "edit.selectWord" to { editOp { if (!EditOps.selectWordAt(it)) say("edit.selectWord", "No word at the caret") } }, "edit.selectMatchingBracket" to { editOp { if (!EditOps.selectToMatchingBracket(it)) say("edit.selectMatchingBracket", "No matching bracket at the caret") } }, "edit.cutLine" to { cutLineOrSelection() },
+        "edit.copyLine" to { copyLineOrSelection() }, "edit.copyWord" to { copyWordAtCaret() }, "edit.copyNumbered" to { copyNumberedSelection() }, "edit.copyFlattened" to { copySelectionFlat() }, "edit.copyFence" to { copySelectionAsCodeBlock() }, "go.copyOutline" to { copyOutline() }, "go.nextSymbol" to { stepSymbol(true) }, "go.nextComment" to { stepComment(true) }, "go.prevComment" to { stepComment(false) }, "go.prevSymbol" to { stepSymbol(false) }, "edit.selectWord" to { editOp { if (!EditOps.selectWordAt(it)) say("edit.selectWord", "No word at the caret") } }, "edit.selectMatchingBracket" to { editOp { if (!EditOps.selectToMatchingBracket(it)) say("edit.selectMatchingBracket", "No matching bracket at the caret") } }, "edit.cutLine" to { cutLineOrSelection() },
         "edit.pasteHistory" to { pasteHistory() },
         "find.replacePreview" to { replaceAllPreview() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
         "edit.selectAll" to { editor?.selectAll() }, "edit.insertFileName" to { insertFileInfo(false) }, "edit.insertFilePath" to { insertFileInfo(true) }, "edit.insertDate" to { insertStamp(false) }, "edit.insertDateTime" to { insertStamp(true) },
@@ -7584,6 +7586,24 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * editor does with a chord, and on a phone the list was the only route. Large-file mode has no outline, the ends do
      * not wrap, and the symbol's kind and name are reported.
      */
+    /**
+     * Go: Next / Previous Comment - a well-commented module has a header block, a paragraph before every function and a
+     * note wherever something is surprising; finding them by scrolling on a phone is one long drag, and `Go: Next
+     * Symbol` jumps to the code rather than to what was written about it. [CommentNav.step] takes the line prefix from
+     * [CommentSyntax] (the same table the comment commands use) and, for a language with no line prefix, its block
+     * delimiters; the search starts at the NEXT line so a caret already on a comment moves on, and it does not wrap.
+     */
+    private fun stepComment(forward: Boolean) {
+        val id = if (forward) "go.nextComment" else "go.prevComment"
+        val doc = docs.getOrNull(active) ?: run { say(id, "No file is open"); return }
+        val ed = editor ?: run { say(id, "No editor to move in"); return }
+        val line = CommentNav.step(ed.text.toString(), ed.cursor.leftLine, forward, doc.scope)
+        if (line == null) { say(id, if (forward) "No comment below this line" else "No comment above this line"); return }
+        ed.jumpToLine(line.coerceIn(0, ed.text.lineCount - 1))
+        ed.ensureSelectionVisible()
+        say(id, "Comment at line " + (line + 1))
+    }
+
     private fun stepSymbol(forward: Boolean) {
         val id = if (forward) "go.nextSymbol" else "go.prevSymbol"
         val doc = docs.getOrNull(active) ?: run { say(id, "No file is open"); return }
