@@ -341,7 +341,12 @@ $ADB shell input keycombination $CTRL $(keycode_of home); sleep 1               
 $ADB shell input keycombination $SHIFT $(keycode_of end); sleep 1                # Shift+End: that whole line, selected
 SEL0=$(status cf0)
 CFROWS=$(palrows "Copy the Selection as a Code Block" cf-palette)
-if [ "${CFROWS:-x}" = 0 ]; then
+if [ -z "$CFROWS" ]; then
+  # NO LINE AT ALL IS A DIFFERENT FACT FROM A LINE THAT SAYS ZERO. The palette writes a line on every change; no line
+  # after the query means the read failed - the log was not written, or the palette never opened - and the build is not
+  # what is in question. Only the branch below is a statement about the product.
+  resn COPY-FENCE "first line of sym_a.py selected, palette Edit: Copy the Selection as a Code Block, pasted into a new tab: the clipboard carries a fenced block whose tag is the tab's own language" "the palette wrote no line for the query 'Edit: Copy the Selection as a Code Block': the last palette line in the log is '${PAL_LAST:-none}', so whether this build carries that command is unknown - the read failed, not the build, and nothing about the copy was measured"
+elif [ "$CFROWS" = 0 ]; then
   # THE COMMAND IS NOT IN THIS BUILD, and that is not the row failing: the row asserts an editor selection wrapped in a
   # fence carrying the tab's language, and there is no palette command that does it at HEAD - the label is in no Cmd(...)
   # in app/src/main, and the palette listed 0 rows for the query. The copy that DID ship is the markdown preview's, and it
@@ -378,7 +383,9 @@ fi
 # keeps what it held - the control is the fence the row above put there, so it must still be there after the refusal.
 $ADB shell input keycombination $CTRL $(keycode_of home); sleep 1                 # Ctrl+Home collapses the selection
 CCROWS=$(palrows "Copy the Selection as a Code Block" cf-ctl-palette)
-if [ "${CCROWS:-x}" = 0 ]; then
+if [ -z "$CCROWS" ]; then
+  resn COPY-FENCE-CTL "nothing selected, same command: it refuses and says Select the code to copy first, and the clipboard still carries the fence from the row above" "the palette wrote no line for the query 'Edit: Copy the Selection as a Code Block': the last palette line in the log is '${PAL_LAST:-none}', so whether this build carries that command is unknown - the read failed, not the build, and nothing about the clipboard was measured"
+elif [ "$CCROWS" = 0 ]; then
   resn COPY-FENCE-CTL "nothing selected, same command: it refuses and says Select the code to copy first, and the clipboard still carries the fence from the row above" "this build carries no palette command 'Edit: Copy the Selection as a Code Block': the palette listed 0 rows for that query (its own line '${PAL_LAST:-none}'), so the refusal this row reads was never produced and nothing about the clipboard was measured"
 else
 sleep 2
@@ -406,7 +413,9 @@ fi
 # fixture is Python; the claim under test is the copy, not the Go grammar, and the row says so.
 tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 3; park
 OLROWS=$(palrows "Copy the Outline" ol-palette)
-if [ "${OLROWS:-x}" = 0 ]; then
+if [ -z "$OLROWS" ]; then
+  resn COPY-OUTLINE "Go: Copy the Outline puts one <kind> <name>  :<line> per symbol on the clipboard, and the count matches the toast" "the palette wrote no line for the query 'Go: Copy the Outline': the last palette line in the log is '${PAL_LAST:-none}', so whether this build carries that command is unknown - the read failed, not the build, and nothing about the clipboard was measured"
+elif [ "$OLROWS" = 0 ]; then
   resn COPY-OUTLINE "Go: Copy the Outline puts one <kind> <name>  :<line> per symbol on the clipboard, and the count matches the toast" "this build carries no palette command 'Go: Copy the Outline': the palette listed 0 rows for that query (its own line '${PAL_LAST:-none}'), so the command was never pressed and nothing about the clipboard was measured - found while reading this file for the two fence rows, which have the same defect"
 else
 sleep 2
@@ -436,7 +445,9 @@ tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 3; park
 $ADB shell input keycombination $CTRL $(keycode_of home); sleep 1                 # Ctrl+Home: line 1, above every symbol
 N0=$(status sn0)
 SNROWS=$(palrows "Go: Next Symbol" sn-palette)
-if [ "${SNROWS:-x}" = 0 ]; then
+if [ -z "$SNROWS" ]; then
+  resn SYMBOL-NEXT "caret on the first line, palette Go: Next Symbol: the caret moves to the next symbol's line and the toast names it" "the palette wrote no line for the query 'Go: Next Symbol': the last palette line in the log is '${PAL_LAST:-none}', so whether this build carries that command is unknown - the read failed, not the build, and nothing about the caret was measured"
+elif [ "$SNROWS" = 0 ]; then
   resn SYMBOL-NEXT "caret on the first line, palette Go: Next Symbol: the caret moves to the next symbol's line and the toast names it" "this build carries no palette command 'Go: Next Symbol': the palette listed 0 rows for that query (its own line '${PAL_LAST:-none}'), so the command was never pressed and nothing about the caret was measured"
 else
 sleep 2
@@ -455,7 +466,9 @@ else
 fi
 fi
 SPROWS=$(palrows "Go: Previous Symbol" sp-palette)
-if [ "${SPROWS:-x}" = 0 ]; then
+if [ -z "$SPROWS" ]; then
+  resn SYMBOL-PREV "from that symbol, palette Go: Previous Symbol: the caret moves back to a different line" "the palette wrote no line for the query 'Go: Previous Symbol': the last palette line in the log is '${PAL_LAST:-none}', so whether this build carries that command is unknown - the read failed, not the build, and nothing about the caret was measured"
+elif [ "$SPROWS" = 0 ]; then
   resn SYMBOL-PREV "from that symbol, palette Go: Previous Symbol: the caret moves back to a different line" "this build carries no palette command 'Go: Previous Symbol': the palette listed 0 rows for that query (its own line '${PAL_LAST:-none}'), so the command was never pressed and nothing about the caret was measured"
 else
 sleep 2

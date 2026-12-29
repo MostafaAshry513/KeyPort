@@ -14,6 +14,11 @@
 #
 # THE CALLER NEEDS: $OUT/logcat-full.txt, a shot() and the ctrl/shift/txt/key helpers, which every row script already has.
 # PAL_LAST carries the line it read, for the caller's evidence cell.
+#
+# THREE ANSWERS, NOT TWO, and the caller must keep them apart: a count, an empty string when no line was written, and 0.
+# "the palette listed 0 rows" is a fact about the build; "no line was written" is a fact about the read, and a row that
+# reported the second as the first would be blaming the product for a log it never got. So every caller tests -z first,
+# then 0, and only the 0 branch may say the command is missing.
 
 palrows() { # QUERY TAG -> the number of palette rows for QUERY on stdout; sets PAL_LAST to the app's own line
   local q=$1 tag=$2 mark line

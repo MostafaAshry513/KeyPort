@@ -261,7 +261,9 @@ paste_read() { ctrl v; sleep 2; texts "$1" >/dev/null 2>&1; }
 # opened by quick open, not from the tree: the tree is left where it is, so its selection is NOT this file's folder.
 ctrl p; sleep 2; txt "sym_sub.py"; sleep 2; key enter; sleep 4; park
 CFFROWS=$(palrows "File: Copy This File's Folder" cff-palette)
-if [ "${CFFROWS:-x}" = 0 ]; then
+if [ -z "$CFFROWS" ]; then
+  resn COPY-FILE-FOLDER "sym_sub.py open by quick open, palette File: Copy This File's Folder, pasted into a new tab: the clipboard holds the folder the open file sits in" "the palette wrote no line for the query 'File: Copy This File': the last palette line in the log is '${PAL_LAST:-none}', so whether this build carries that command is unknown - the read failed, not the build, and nothing about what landed on the clipboard was measured"
+elif [ "$CFFROWS" = 0 ]; then
   resn COPY-FILE-FOLDER "sym_sub.py open by quick open, palette File: Copy This File's Folder, pasted into a new tab: the clipboard holds the folder the open file sits in" "this build carries no palette command 'File: Copy This File's Folder': the palette listed 0 rows for that query (its own line '${PAL_LAST:-none}'), so the command was never pressed and nothing about what landed on the clipboard was measured"
 else
 palcmd "File: Copy This File's Folder"; sleep 2
@@ -285,7 +287,9 @@ fi
 # COPY-FILE-STEM: File: Copy This File's Name Without Extension is the name with the extension removed, exactly.
 tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 3; park
 CSROWS=$(palrows "File: Copy This File's Name Without Extension" cstem-palette)
-if [ "${CSROWS:-x}" = 0 ]; then
+if [ -z "$CSROWS" ]; then
+  resn COPY-FILE-STEM "sym_a.py open, palette File: Copy This File's Name Without Extension, pasted into a new tab: the clipboard holds exactly 'sym_a'" "the palette wrote no line for the query 'File: Copy This File': the last palette line in the log is '${PAL_LAST:-none}', so whether this build carries that command is unknown - the read failed, not the build, and nothing about what landed on the clipboard was measured"
+elif [ "$CSROWS" = 0 ]; then
   resn COPY-FILE-STEM "sym_a.py open, palette File: Copy This File's Name Without Extension, pasted into a new tab: the clipboard holds exactly 'sym_a'" "this build carries no palette command 'File: Copy This File's Name Without Extension': the palette listed 0 rows for that query (its own line '${PAL_LAST:-none}'), so the command was never pressed and nothing about what landed on the clipboard was measured"
 else
 palcmd "File: Copy This File's Name Without Extension"; sleep 2
@@ -308,7 +312,9 @@ fi
 # put there. The control is that leftover value: a refusal that also cleared the clipboard fails here.
 scratch
 CSCTLROWS=$(palrows "File: Copy This File's Name Without Extension" cstemctl-palette)
-if [ "${CSCTLROWS:-x}" = 0 ]; then
+if [ -z "$CSCTLROWS" ]; then
+  resn COPY-FILE-STEM-CTL "untitled tab, same command: it refuses and the clipboard keeps the value the row above put there" "the palette wrote no line for the query 'File: Copy This File': the last palette line in the log is '${PAL_LAST:-none}', so whether this build carries that command is unknown - the read failed, not the build, and nothing about the refusal was measured"
+elif [ "$CSCTLROWS" = 0 ]; then
   resn COPY-FILE-STEM-CTL "untitled tab, same command: it refuses and the clipboard keeps the value the row above put there" "this build carries no palette command 'File: Copy This File's Name Without Extension': the palette listed 0 rows for that query (its own line '${PAL_LAST:-none}'), so the command was never pressed and nothing about the refusal was measured"
 else
 palcmd "File: Copy This File's Name Without Extension"; sleep 2
@@ -338,7 +344,9 @@ $ADB shell input keycombination $CTRL $(keycode_of home); sleep 1               
 key dpad_right; key dpad_right; key dpad_right; sleep 1            # three characters in
 S0=$(caretpos wl0)
 WLROWS=$(palrows "Edit: Select Whole Lines" wlines-palette)
-if [ "${WLROWS:-x}" = 0 ]; then
+if [ -z "$WLROWS" ]; then
+  resn SELECT-WHOLE-LINES "caret three characters into the first line of sym_a.py, palette Edit: Select Whole Lines, then Ctrl+C and paste: the clipboard holds the whole line 'class Alpha:'" "the palette wrote no line for the query 'Edit: Select Whole Lines': the last palette line in the log is '${PAL_LAST:-none}', so whether this build carries that command is unknown - the read failed, not the build, and nothing about what the selection covered was measured"
+elif [ "$WLROWS" = 0 ]; then
   resn SELECT-WHOLE-LINES "caret three characters into the first line of sym_a.py, palette Edit: Select Whole Lines, then Ctrl+C and paste: the clipboard holds the whole line 'class Alpha:'" "this build carries no palette command 'Edit: Select Whole Lines': the palette listed 0 rows for that query (its own line '${PAL_LAST:-none}'), so the command was never pressed and nothing about what the selection covered was measured"
 else
 palcmd "Edit: Select Whole Lines"; sleep 2
@@ -365,7 +373,9 @@ ctrl p; sleep 2; txt "json_src.txt"; sleep 2; key enter; sleep 4; park
 $ADB shell input keycombination $CTRL $(keycode_of home); sleep 1                  # Ctrl+Home: line 1
 $ADB shell input keycombination $SHIFT $(keycode_of end); sleep 1                 # Shift+End: the array of strings
 JUROWS=$(palrows "Edit: Unwrap a JSON Array into Lines" junwrap-palette)
-if [ "${JUROWS:-x}" = 0 ]; then
+if [ -z "$JUROWS" ]; then
+  resn JSON-UNWRAP "an array of two strings in a scratch tab and selected, palette Edit: Unwrap a JSON Array into Lines: the editor holds one item per line and no brackets" "the palette wrote no line for the query 'Edit: Unwrap a JSON Array into Lines': the last palette line in the log is '${PAL_LAST:-none}', so whether this build carries that command is unknown - the read failed, not the build, and nothing about the unwrap was measured"
+elif [ "$JUROWS" = 0 ]; then
   resn JSON-UNWRAP "an array of two strings in a scratch tab and selected, palette Edit: Unwrap a JSON Array into Lines: the editor holds one item per line and no brackets" "this build carries no palette command 'Edit: Unwrap a JSON Array into Lines': the palette listed 0 rows for that query (its own line '${PAL_LAST:-none}'), so the command was never pressed and nothing about the unwrap was measured"
 else
 palcmd "Edit: Unwrap a JSON Array into Lines"; sleep 2
@@ -394,7 +404,9 @@ $ADB shell input keycombination $CTRL $(keycode_of home); sleep 1               
 key dpad_down; sleep 1                                              # line 2: the array of numbers
 $ADB shell input keycombination $SHIFT $(keycode_of end); sleep 1
 JUCTLROWS=$(palrows "Edit: Unwrap a JSON Array into Lines" junctl-palette)
-if [ "${JUCTLROWS:-x}" = 0 ]; then
+if [ -z "$JUCTLROWS" ]; then
+  resn JSON-UNWRAP-CTL "an array of two numbers selected, same command: it refuses and the line is left as it was" "the palette wrote no line for the query 'Edit: Unwrap a JSON Array into Lines': the last palette line in the log is '${PAL_LAST:-none}', so whether this build carries that command is unknown - the read failed, not the build, and nothing about the refusal was measured"
+elif [ "$JUCTLROWS" = 0 ]; then
   resn JSON-UNWRAP-CTL "an array of two numbers selected, same command: it refuses and the line is left as it was" "this build carries no palette command 'Edit: Unwrap a JSON Array into Lines': the palette listed 0 rows for that query (its own line '${PAL_LAST:-none}'), so the command was never pressed and nothing about the refusal was measured"
 else
 palcmd "Edit: Unwrap a JSON Array into Lines"; sleep 2
@@ -425,7 +437,9 @@ tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 3; park
 ctrl f; sleep 2; txt "PATPAT"; sleep 1
 $ADB shell input keyevent 111; sleep 1                              # Esc: the find bar closes, the query stays
 SPROWS=$(palrows "Search: Find in Files Matching a Pattern" sp-palette)
-if [ "${SPROWS:-x}" = 0 ]; then
+if [ -z "$SPROWS" ]; then
+  resn SEARCH-PATTERN "PATPAT in the find bar, palette Search: Find in Files Matching a Pattern with the glob *.py: the list carries pat_a.py and no pat_b.md, and plain Find in Files afterwards lists both" "the palette wrote no line for the query 'Search: Find in Files Matching a Pattern': the last palette line in the log is '${PAL_LAST:-none}', so whether this build carries that command is unknown - the read failed, not the build, and nothing about the filter was measured"
+elif [ "$SPROWS" = 0 ]; then
   resn SEARCH-PATTERN "PATPAT in the find bar, palette Search: Find in Files Matching a Pattern with the glob *.py: the list carries pat_a.py and no pat_b.md, and plain Find in Files afterwards lists both" "this build carries no palette command 'Search: Find in Files Matching a Pattern': the palette listed 0 rows for that query (its own line '${PAL_LAST:-none}'), so the command was never pressed and nothing about the filter was measured"
 else
 palcmd "Search: Find in Files Matching a Pattern..."; sleep 2
