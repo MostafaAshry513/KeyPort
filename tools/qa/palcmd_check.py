@@ -26,6 +26,15 @@ palette list was read out of a UI dump:
   "wrap" -> View: Toggle Word Wrap on top
       run 48672663474 F08-RUN PASS, and 48659090959 F08-RUN FAIL before the fix
 
+WHAT THIS DOES NOT PROVE, and the limit is worth reading before trusting a green. The tiers and the DP below are a COPY
+of the app's ranking, anchored to two runs where the app's own palette list was read out of a UI dump - not a derivation
+from it. The scorer's weights are read out of FuzzySearch.kt, so retuning a constant moves every margin printed here and
+this file stays honest about it. A change to the ranking's SHAPE does not: a fourth tier, a different tiebreak, a
+different floor for the list matcher, and this check goes on ranking queries the way the app used to while the app ranks
+them another way. The anchors are the only thing standing between the two, so a red on an anchor means re-read them
+before believing any other line here, and a green means every query lands where it landed on those two runs - not that
+it lands there today.
+
 Usage:
   python3 tools/qa/palcmd_check.py [--root DIR] [--quiet]
   python3 tools/qa/palcmd_check.py --self-test
