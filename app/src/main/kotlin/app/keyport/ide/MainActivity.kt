@@ -8121,7 +8121,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     }
                 }
                 runOnUiThread { if (rows.isEmpty()) say("git.nobranches", "No branches (not a git repo?)") else showList(rows, "Switch branch (Enter checks out)") }
-            } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+            } catch (e: Throwable) { runOnUiThread { toast(GitPanelError.sentence(e)) } }
         }.start()
     }
 
@@ -8150,7 +8150,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 val cs = gitNow().log(gitDir(), 60)
                 val rows = cs.map { c -> PRow("${c.hash.take(8)} ${c.date} ${c.author}: ${c.subject}") { gitRun("show ${c.hash.take(8)}") { gitNow().show(gitDir(), c.hash) } } }
                 runOnUiThread { if (rows.isEmpty()) say("git.nocommits", "No commits (not a git repo?)") else showList(rows, "${rows.size} commits (Enter shows the commit)") }
-            } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+            } catch (e: Throwable) { runOnUiThread { toast(GitPanelError.sentence(e)) } }
         }.start()
     }
 
@@ -8453,7 +8453,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                         alt = { openHunkDiff(c.path, c.isStaged) },
                     )
                 }
-                runOnUiThread { palRows = rows; paletteSel = keepSel.coerceIn(0, (rows.size - 1).coerceAtLeast(0)); palInfo = "branch $br, ${ch.size} changes" + abText + "  (Enter stages/unstages the file, Ctrl+Enter stages one hunk)" + (if (skipped.isEmpty()) "" else "  -  git printed ${skipped.size} line(s) that are not file entries: ${skipped.first()}") }            } catch (e: Throwable) { runOnUiThread { palInfo = "Failed: ${e.message}" } }
+                runOnUiThread { palRows = rows; paletteSel = keepSel.coerceIn(0, (rows.size - 1).coerceAtLeast(0)); palInfo = "branch $br, ${ch.size} changes" + abText + "  (Enter stages/unstages the file, Ctrl+Enter stages one hunk)" + (if (skipped.isEmpty()) "" else "  -  git printed ${skipped.size} line(s) that are not file entries: ${skipped.first()}") }            } catch (e: Throwable) { runOnUiThread { palInfo = GitPanelError.sentence(e) } }
         }.start()
     }
 
