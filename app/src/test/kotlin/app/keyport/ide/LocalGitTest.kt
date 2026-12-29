@@ -75,6 +75,38 @@ class LocalGitTest {
         assertFalse("no shell, no git", LocalGit.installed("/nonexistent/sh"))
     }
 
+    // ---- a command that hangs is a failure, not silence ----
+
+    @Test fun aCommandThatHangsSaysSoInsteadOfNothing() {
+        assumeTrue("a shell to run", File("/bin/sh").canExecute() || LocalGit.installed(shell()))
+        val t0 = System.currentTimeMillis()
+        val out = LocalGit.run(shell(), "sleep 5; echo never", timeoutSeconds = 1)
+        val took = System.currentTimeMillis() - t0
+        assertTrue("the timeout marker is in the output: $out", out.contains("KPRC=124"))
+        assertTrue("and a sentence a reader can use: $out", out.contains("did not finish"))
+        assertTrue("it returned at the timeout, not after the sleep (took ${took}ms)", took < 4000)
+    }
+
+    /** The control: a command that finishes adds nothing, so the marker cannot be a permanent line. */
+    @Test fun aCommandThatFinishesAddsNothing() {
+        assumeTrue("a shell to run", LocalGit.installed(shell()))
+        val out = LocalGit.run(shell(), "echo hi; echo KPRC=\$?", timeoutSeconds = 5)
+        assertTrue(out.contains("hi"))
+        assertTrue("no timeout marker: $out", !out.contains("KPRC=124"))
+    }
+
+    /**
+     * AND THE PARSE PATH REFUSES INSTEAD OF DRAWING AN EMPTY LIST. This is the case the marker exists for: a status
+     * command that hangs used to come back as "" and read as "no changes" over a folder nobody finished reading.
+     */
+    @Test fun aHangingStatusIsAFailureAndNotAnEmptyChangeList() {
+        assumeTrue("a git to run", LocalGit.installed(shell()))
+        val r = repo()
+        val slow = GitRemote { cmd -> LocalGit.run(shell(), "sleep 3; $cmd", timeoutSeconds = 1) }
+        val threw = try { slow.status(r.absolutePath); false } catch (e: GitFailure) { true }
+        assertTrue("a timed-out status must not answer with an empty list", threw)
+    }
+
     // ---- the path a document id names ----
 
     @Test fun aDocumentIdOnThisDeviceNamesAPath() {
