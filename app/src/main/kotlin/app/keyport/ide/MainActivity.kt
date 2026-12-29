@@ -1079,6 +1079,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Go: Copy the Outline", "") { copyOutline() },
         Cmd("Go: Next Symbol", "") { stepSymbol(true) },
         Cmd("Go: Next Comment", id = "go.nextComment", "") { stepComment(true) },
+        Cmd("Go: Next TODO / FIXME", id = "go.nextTodo", "") { stepTodo(true) },
+        Cmd("Go: Previous TODO / FIXME", id = "go.prevTodo", "") { stepTodo(false) },
         Cmd("Go: Previous Comment", id = "go.prevComment", "") { stepComment(false) },
         Cmd("Go: Previous Symbol", "") { stepSymbol(false) },
         Cmd("Edit: Insert Current File Name", "") { insertFileInfo(false) },
@@ -1193,7 +1195,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "file.copyFolderName" to { copyFolderName() },
         "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
         "edit.cut" to { cutLineOrSelection() }, "edit.copy" to { copyLineOrSelection() },
-        "edit.copyLine" to { copyLineOrSelection() }, "edit.copyWord" to { copyWordAtCaret() }, "edit.copyNumbered" to { copyNumberedSelection() }, "edit.copyFlattened" to { copySelectionFlat() }, "edit.copyFence" to { copySelectionAsCodeBlock() }, "go.copyOutline" to { copyOutline() }, "go.nextSymbol" to { stepSymbol(true) }, "go.nextComment" to { stepComment(true) }, "go.prevComment" to { stepComment(false) }, "go.prevSymbol" to { stepSymbol(false) }, "edit.selectWord" to { editOp { if (!EditOps.selectWordAt(it)) say("edit.selectWord", "No word at the caret") } }, "edit.selectMatchingBracket" to { editOp { if (!EditOps.selectToMatchingBracket(it)) say("edit.selectMatchingBracket", "No matching bracket at the caret") } }, "edit.cutLine" to { cutLineOrSelection() },
+        "edit.copyLine" to { copyLineOrSelection() }, "edit.copyWord" to { copyWordAtCaret() }, "edit.copyNumbered" to { copyNumberedSelection() }, "edit.copyFlattened" to { copySelectionFlat() }, "edit.copyFence" to { copySelectionAsCodeBlock() }, "go.copyOutline" to { copyOutline() }, "go.nextSymbol" to { stepSymbol(true) }, "go.nextComment" to { stepComment(true) }, "go.nextTodo" to { stepTodo(true) }, "go.prevTodo" to { stepTodo(false) }, "go.prevComment" to { stepComment(false) }, "go.prevSymbol" to { stepSymbol(false) }, "edit.selectWord" to { editOp { if (!EditOps.selectWordAt(it)) say("edit.selectWord", "No word at the caret") } }, "edit.selectMatchingBracket" to { editOp { if (!EditOps.selectToMatchingBracket(it)) say("edit.selectMatchingBracket", "No matching bracket at the caret") } }, "edit.cutLine" to { cutLineOrSelection() },
         "edit.pasteHistory" to { pasteHistory() },
         "find.replacePreview" to { replaceAllPreview() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
         "edit.selectAll" to { editor?.selectAll() }, "edit.insertFileName" to { insertFileInfo(false) }, "edit.insertFilePath" to { insertFileInfo(true) }, "edit.insertDate" to { insertStamp(false) }, "edit.insertDateTime" to { insertStamp(true) },
@@ -7615,6 +7617,24 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         ed.setSelectionRegion(p.line, p.column, q.line, q.column)
         ed.ensureSelectionVisible()
         say("edit.selectCommentBlock", "Selected " + (range.second - range.first + 1) + " comment line(s)")
+    }
+
+    /**
+     * Go: Next / Previous TODO / FIXME - `TODO`, `FIXME`, `XXX` and `HACK` are how a codebase says "not finished" and
+     * "do not trust this", and they are scattered by nature: one in a header, one three hundred lines down, one in a
+     * test. `Go: Next Comment` finds comments, not the ones that matter. [TodoNav.step] matches the marker as a WORD
+     * bounded by something that is not a letter or a digit, so `todoCount` is a variable rather than a task, starts at
+     * the next line and does not wrap - the same rules `Go: Next Comment` follows - and reports which marker it found.
+     */
+    private fun stepTodo(forward: Boolean) {
+        val id = if (forward) "go.nextTodo" else "go.prevTodo"
+        val doc = docs.getOrNull(active) ?: run { say(id, "No file is open"); return }
+        val ed = editor ?: run { say(id, "No editor to move in"); return }
+        val hit = TodoNav.step(ed.text.toString(), ed.cursor.leftLine, forward)
+        if (hit == null) { say(id, if (forward) "No TODO below this line" else "No TODO above this line"); return }
+        ed.jumpToLine(hit.first.coerceIn(0, ed.text.lineCount - 1))
+        ed.ensureSelectionVisible()
+        say(id, hit.second + " at line " + (hit.first + 1))
     }
 
     private fun stepComment(forward: Boolean) {
