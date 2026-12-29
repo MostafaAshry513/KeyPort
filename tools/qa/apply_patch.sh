@@ -147,7 +147,16 @@ if [ "${#spec[@]}" -gt 0 ]; then
 else
   cp "$patch" "$filtered"; dropped=""
 fi
-hunks=$(grep -c '^@@ ' "$patch" || true); hunks=${hunks:-0}
+# THE COUNT AND THE READ ARE TWO ANSWERS. `|| true` makes a patch file that cannot be read count as 0 hunks, and the
+# refusal below is written as "hunks > 0 and every one dropped" - so a failed read bypasses the one guard that stops an
+# empty commit from landing, and an empty filtered patch applies cleanly. grep -c exits 1 for no match, which is a real
+# zero; anything else is the read failing and this script refuses rather than landing nothing.
+hunks=$(grep -c '^@@ ' "$patch"); hunks_rc=$?
+if [ "$hunks_rc" -gt 1 ]; then
+  echo "apply_patch: $patch could not be read (grep exit $hunks_rc), so the hunk count this script refuses on was never taken" >&2
+  exit 1
+fi
+hunks=${hunks:-0}
 ndrop=0; [ -n "$dropped" ] && ndrop=$(printf '%s\n' "$dropped" | grep -c '^')
 if [ -n "$dropped" ]; then
   if [ "$fallback" = 1 ]; then
