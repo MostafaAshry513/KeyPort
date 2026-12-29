@@ -38,6 +38,11 @@ class CompletionPathTest {
         // index was written (SnippetEngine's dockerfile pack, reachable through Snippets.languageForScope), so it has
         // reached SnippetLanguage all along and its new keyword table changes the word list, not the wrap.
         "text.html.markdown", // ditto
+        // THE SIX THAT BECAME REACHABLE HAVE NO PACK, NO SCOPE RULE AND NO KEYWORD TABLE, so nothing for
+        // SnippetLanguage to publish and the whole-buffer list is the right answer for them - the same three reasons
+        // this list exists to record. A .cs file's popup is the words in the file, which is what it was before the
+        // grammar was reachable, and now at least the file is coloured.
+        "source.diff", "source.dart", "source.powershell", "source.cs", "source.swift", "text.tex.latex",
         // AN IGNORE FILE IS A LANGUAGE WITH ONE RULE. It arrived in the tree with its own grammar, its name rules in
         // ConfigNames and a line in the pack index - and no pack, no scope rule and no keyword table, so there is
         // nothing for SnippetLanguage to publish and the whole-buffer list is the right answer for it. It is NAMED
