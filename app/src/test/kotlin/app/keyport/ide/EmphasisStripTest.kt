@@ -31,6 +31,15 @@ class EmphasisStripTest {
         assertNull(EmphasisStrip.of("one ` backtick"))
     }
 
+    @Test fun nestedEmphasisIsStrippedFromTheOutsideIn() {
+        // THE SHAPE THE LAST REPORT NAMED AS UNASSERTED. The pair pass runs before the delimiter pass, so `**` goes first
+        // and the `_` inside it is then a delimiter like any other.
+        assertEquals("bold and italic", EmphasisStrip.of("**bold _and italic_**"))
+        assertEquals("bold", EmphasisStrip.of("**_bold_**"))
+        assertEquals("a b c", EmphasisStrip.of("_a **b** c_"))
+        assertEquals("struck code", EmphasisStrip.of("~~struck `code`~~"))
+    }
+
     @Test fun theRestOfTheTextIsUntouched() {
         assertEquals("if (x == 1) { y = 2 }", EmphasisStrip.of("**if** (x == 1) { _y_ = 2 }"))
     }
