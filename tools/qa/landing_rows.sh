@@ -49,7 +49,7 @@ ADB=${ADB:-adb}
 . "$(dirname "$0")/lib/provenance.inc.sh"  # stamp_provenance: the ledger names its build
 . "$(dirname "$0")/lib/expect.inc.sh"      # first_failure(): named conditions, first failure reported
 . "$(dirname "$0")/lib/palette.inc.sh"      # palrows(): the palette's own row count for a query, so a missing command abstains
-ROW_OUTPUTS="results.md logcat-full.txt openchk.xml sym-open.png sym-palette.png sym-jumped.png symctl-palette.png symctl-after.png cff-palette.png cstem-palette.png cstemctl-palette.png wlines-palette.png junwrap-palette.png junctl-palette.png"
+ROW_OUTPUTS="results.md logcat-full.txt openchk.xml sym-open.png sym-palette.png sym-jumped.png symctl-palette.png symctl-after.png sp-palette.png cff-palette.png cstem-palette.png cstemctl-palette.png wlines-palette.png junwrap-palette.png junctl-palette.png"
 provenance_or_abstain || exit 2   # name the build this leg measured, or abstain: a table with no Tested build line is not attributable to a build
 anr_suppress "$OUT" setup || true
 . "$(dirname "$0")/lib/ready.inc.sh"       # fresh(): the cold start, in the one place that owns it
@@ -424,6 +424,10 @@ fi
 tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 3; park
 ctrl f; sleep 2; txt "PATPAT"; sleep 1
 $ADB shell input keyevent 111; sleep 1                              # Esc: the find bar closes, the query stays
+SPROWS=$(palrows "Search: Find in Files Matching a Pattern" sp-palette)
+if [ "${SPROWS:-x}" = 0 ]; then
+  resn SEARCH-PATTERN "PATPAT in the find bar, palette Search: Find in Files Matching a Pattern with the glob *.py: the list carries pat_a.py and no pat_b.md, and plain Find in Files afterwards lists both" "this build carries no palette command 'Search: Find in Files Matching a Pattern': the palette listed 0 rows for that query (its own line '${PAL_LAST:-none}'), so the command was never pressed and nothing about the filter was measured"
+else
 palcmd "Search: Find in Files Matching a Pattern..."; sleep 2
 texts sprompt >/dev/null 2>&1
 SPHEAD=$(texts sprompt | grep -ci 'file name pattern')
@@ -453,6 +457,7 @@ if [ -z "$SPWHY" ]; then
   res SEARCH-PATTERN "PATPAT in the find bar, Search: Find in Files Matching a Pattern with the glob *.py: the list carries pat_a.py and no pat_b.md, and plain Find in Files afterwards lists both" 1 "filtered: pat_a.py=$SPY pat_b.md=$SMD total=${TOTF:-unread}; unfiltered: pat_a.py=$APY pat_b.md=$AMD total=${TOTU:-unread}; the two palettes' text nodes are in sfiltered.xml and sunfiltered.xml"
 else
   resn SEARCH-PATTERN "PATPAT in the find bar, Search: Find in Files Matching a Pattern with the glob *.py" "$SPWHY"
+fi
 fi
 
 printf '\n' >> "$OUT/results.md"
