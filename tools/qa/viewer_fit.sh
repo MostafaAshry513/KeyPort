@@ -72,7 +72,13 @@ python3 -c "open('/tmp/big12.txt','w').write(''.join('line of text %d abcdefghij
 fixture_push /tmp/big12.txt big12.txt || { resn FIXTURE "big12.txt pushed" "the fixture never reached the device, so no row below had a document to fit"; kill $LCPID; exit 2; }
 echo '| FIXTURE | big12.txt is on the device | PASS | 12 MB, 400000 lines |' >> "$OUT/results.md"
 
-for fs in 1.0 1.3 1.5; do
+# THE FAMILY IS DECLARED WHERE IT IS BUILT. BDFIT-fs1.0, BDFIT-fs1.3 and BDFIT-fs1.5 are row ids this loop emits, and no
+# static reader can see a declaration whose id is a variable: ROW_INDEX is built by scanning source, so it could not list
+# them. The list is named once here, the declaration line below it is what row_population_check expands, and the loop
+# iterates the same variable, so the declaration and the loop cannot disagree.
+FS_SCALES="1.0 1.3 1.5"
+# ROW-FAMILY: BDFIT-fs<fs> in FS_SCALES
+for fs in $FS_SCALES; do
   adb shell settings put system font_scale $fs; sleep 4
   fresh clear
   if ! saf_open big12.txt; then

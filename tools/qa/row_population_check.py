@@ -883,6 +883,35 @@ def ledger_evidence(path):
     return out
 
 
+# A FAMILY BUILT AT RUN TIME IS DECLARED, NOT INTERPRETED. viewer_fit.sh emits `res "BDFIT-fs$fs"` inside
+# `for fs in $FS_SCALES`, so its three rows are ids no static reader can see: ROW_INDEX lists nothing and this check used to
+# report them as "3 dynamic call site(s) skipped by name". A script declares the family on a line a reader can parse -
+# `# ROW-FAMILY: BDFIT-fs<fs> in FS_SCALES` - and this expands it from the assignment in the same file, so the declaration
+# and the loop cannot drift. It is deliberately not a shell interpreter: the next loop takes its list from a file and the
+# declaration still names it, while a reader that parsed `for` statements would have to learn the next idiom too.
+FAMILY = re.compile(r'^#\s*ROW-FAMILY:\s*([A-Za-z][A-Za-z0-9._-]*)<(\w+)>\s+in\s+([A-Za-z_][A-Za-z0-9_]*)')
+ASSIGN = re.compile(r'^\s*([A-Za-z_][A-Za-z0-9_]*)=["\']([^"\']*)["\']')
+
+
+def family_ids(text):
+    """{id} a script declares through ROW-FAMILY lines, expanded from the variable the same file assigns."""
+    out = set()
+    lines = (text or '').splitlines()
+    values = {}
+    for line in lines:
+        m = ASSIGN.match(line)
+        if m:
+            values[m.group(1)] = m.group(2).split()
+    for line in lines:
+        m = FAMILY.match(line.strip())
+        if not m:
+            continue
+        prefix, _var, name = m.group(1), m.group(2), m.group(3)
+        for v in values.get(name, ()):
+            out.add('%s%s' % (prefix, v))
+    return out
+
+
 def check(script, results):
     with open(script, errors='ignore') as f:
         raw = f.read()
@@ -899,6 +928,10 @@ def check(script, results):
         defects += ['emitted, not declared (something other than a declaration wrote it): %s' % i for i in emitted]
         return defects, 0, len(emitted), [], []
     declared, dynamic = declared_ids(lines, emitters, composed_emitters(lines), positions)
+    # THE FAMILY THE SCRIPT DECLARES IS PART OF ITS POPULATION. Without this the three BDFIT rows are invisible in both
+    # directions: a ledger carrying them is reported as rows emitted but never declared, and a ledger without them says
+    # nothing about a script that declares them.
+    declared = list(declared) + [i for i in sorted(family_ids(raw)) if i not in declared]
     emitted = ledger_ids(results)
     # THE PROBES THE SCRIPT INVOKES DECLARE THEIR ROWS HERE TOO - see probe_rows(), which the index mode already called.
     dset, eset = set(declared) | probe_rows(script, raw), set(emitted)
