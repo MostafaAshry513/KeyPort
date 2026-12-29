@@ -18,6 +18,7 @@ on:
       - 'tools/qa/pane_scope_check.py'
       - 'tools/qa/f16_preview_rows.sh'
       - 'tools/qa/ROW_INDEX.md'
+      - 'tools/qa/generated_region_check.py'
   # A WORKFLOW NOTHING TRIGGERS IS A ROW NOTHING RUNS, ONE LEVEL UP. This gate has existed with two triggers: a push to
   # the branch kp-qa touching one of eight named paths, and a dispatch that requires a build_run_id. Neither has ever
   # fired - the ledger holds 65,703 records and not one of them names this workflow - so every row in it, term_f5_rows.sh
@@ -58,6 +59,20 @@ jobs:
       - name: Every row a script declares is in ROW_INDEX.md, and the index is not stale
         if: always()
         run: python3 tools/qa/doc_rows_check.py --doc tools/qa/QA_MATRIX.md --scripts tools/qa --direction rows
+      # A PUSH THAT CARRIES A GENERATED TABLE IS THE RULE SECTION 27 HAD NO CHECK FOR. The landing regenerates
+      # ROW_INDEX.md, FEATURE_COVERAGE.md and the row counts whatever the patch says, so a patch that ships them costs a
+      # reader and nothing else - and nothing redded on it. This reads the pushed commits' own diff and fails on any
+      # added or removed line inside a file or a region tools/qa/derived_tables.sh writes, naming the file and the line.
+      # It is a judgement, not a baseline entry: the whole point is that a generated table cannot land quietly.
+      - name: No pushed line touches what the derivation writes
+        if: always()
+        run: |
+          BEFORE='${{ github.event.before }}'
+          case "$BEFORE" in
+            0000000000000000000000000000000000000000|"") RANGE=HEAD~1..HEAD ;;
+            *) RANGE="$BEFORE..${{ github.sha }}" ;;
+          esac
+          python3 tools/qa/generated_region_check.py --range "$RANGE"
       # A SOURCE PATH THAT DOES NOT RESOLVE IS SILENT EVERYWHERE ELSE: bash -n accepts it, the definition counts accept
       # it, and the script dies on a device with every check green. `. "$(dirname "$0")/lib/dump.inc.sh"rds` is valid
       # syntax and reached a patch tonight. This resolves each path the way the shell will, and ratchets the number of
