@@ -142,4 +142,13 @@ class MdHtmlTest {
         assertTrue(html.contains("<title>Document</title>"))
     }
 
+    @Test fun aFootnoteReferenceIsRaisedAboveTheLine() {
+        // Rendered in a browser before this, the reference was a stray "1" in the sentence: a reader cannot tell a note
+        // marker from a digit the author typed.
+        val html = MdHtml.document("text[^1]\n\n[^1]: the note\n").html
+        assertTrue(html.contains("<sup>1</sup>"))
+        assertTrue("the anchor and the link survive the wrapper", html.contains("id=\"fnref-1\""))
+        assertTrue(html.contains("href=\"#fn-1\""))
+    }
+
 }

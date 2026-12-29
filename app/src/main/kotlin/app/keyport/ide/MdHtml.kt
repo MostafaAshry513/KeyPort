@@ -65,7 +65,11 @@ object MdHtml {
             // twice is invalid HTML that a browser resolves by guessing.
             val fn = footnoteOf(s.url)
             val anchor = if (fn != null && seen != null && seen.add(fn)) " id=\"fnref-" + fn + "\"" else ""
-            "<a$anchor href=\"" + esc(s.url) + "\"" + (s.title?.let { " title=\"" + esc(it) + "\"" } ?: "") + ">" + spans(s.children, seen) + "</a>"
+            // AND IT SITS ABOVE THE LINE. Rendered in a browser, the reference was a plain "1" in the middle of a
+            // sentence - a stray digit, not a note marker, and a reader has no way to know it is one. A superscript is
+            // what every document a reader has seen uses for this.
+            val inner = if (fn != null) "<sup>" + spans(s.children, seen) + "</sup>" else spans(s.children, seen)
+            "<a$anchor href=\"" + esc(s.url) + "\"" + (s.title?.let { " title=\"" + esc(it) + "\"" } ?: "") + ">" + inner + "</a>"
         }
         is MdSpan.Image -> "<img src=\"" + esc(s.url) + "\" alt=\"" + esc(s.alt) + "\"" + (s.title?.let { " title=\"" + esc(it) + "\"" } ?: "") + ">"
         is MdSpan.LineBreak -> if (s.hard) "<br>\n" else "\n"
