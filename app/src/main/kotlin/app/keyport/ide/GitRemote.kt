@@ -87,8 +87,11 @@ class GitRemote(private val exec: (String) -> String) {
      * A result with no status marker is a failure too, not a success: it means the shell never ran the command, and its
      * own complaint is what came back.
      */
-    private fun gitChecked(dir: String, args: String): String {
-        val r = exec("git -C ${q(dir)} $args 2>&1; echo KPRC=$?")
+    private fun gitChecked(dir: String, args: String, timeoutSec: Int? = null): String {
+        // A COMMAND THAT WAITS ON A NETWORK GETS A LEASH. `timeout` is the same one fetch uses, and it is the only thing
+        // between a phone on a dead connection and a push that never returns.
+        val prefix = if (timeoutSec != null) "timeout $timeoutSec " else ""
+        val r = exec("${prefix}git -C ${q(dir)} $args 2>&1; echo KPRC=$?")
         val i = r.lastIndexOf("KPRC=")
         // NO STATUS IS NOT A STATUS OF ZERO. Without the marker the shell never reported, so what came back is all there
         // is to know - and calling that a success is the one thing it is not.
@@ -96,6 +99,13 @@ class GitRemote(private val exec: (String) -> String) {
         val code = r.substring(i + 5).trim().takeWhile { it.isDigit() }
         val out = r.substring(0, i).trim()
         if (code.isEmpty()) throw GitUnknown(args, out, "the exit status came back empty")
+        if (code == TIMEOUT && timeoutSec != null) {
+            // WHAT A STOPPED COMMAND CHANGED IS NOT KNOWN, and for pull that is the whole point: it may have fetched,
+            // merged halfway, or done nothing. The sentence says which of those it cannot rule out rather than claiming
+            // nothing happened.
+            throw GitFailure(args, "124 (no answer within ${timeoutSec}s)",
+                out.ifBlank { "the network did not answer within ${timeoutSec}s and the command was stopped; what it changed before it stopped is not known" })
+        }
         if (code != "0") throw GitFailure(args, code, out)
         return out
     }
@@ -243,6 +253,24 @@ class GitRemote(private val exec: (String) -> String) {
             out.ifBlank { "the network did not answer within ${timeoutSec}s; nothing was fetched and nothing in the working tree changed" })
         throw GitFailure("fetch --prune", code, out)
     }
+
+    /**
+     * Send this branch's commits to its upstream, judged by the exit status.
+     *
+     * THIS USED TO BE A RAW COMMAND LINE IN THE APP. `gitExec("git -C ... push 2>&1")` returned git's output with no
+     * status, so a refused push - non-fast-forward, no credentials, no upstream - arrived as a document titled like a
+     * successful push: on the one command whose whole job is to move a user's work off the device. The status is the
+     * answer to "did it go", and the leash is what keeps a phone on a dead connection from waiting forever.
+     */
+    fun push(dir: String, timeoutSec: Int = 60): String = gitChecked(dir, "push", timeoutSec)
+
+    /**
+     * Bring the upstream's commits into this branch, judged by the exit status.
+     *
+     * A pull that fails leaves the working tree in a state nobody can describe from its output - a conflict is half
+     * applied, and a stopped one is worse - so the failure is thrown with git's own words and the caller says them.
+     */
+    fun pull(dir: String, timeoutSec: Int = 60): String = gitChecked(dir, "pull", timeoutSec)
 
     /**
      * How many commits HEAD is behind its upstream and ahead of it, or null when the branch has no upstream.

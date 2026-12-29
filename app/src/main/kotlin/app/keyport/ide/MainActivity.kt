@@ -964,8 +964,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // Fetch before pull: it is the read that tells you whether a pull is what you want, and it touches neither the
         // working tree nor the branch.
         Cmd("Git: Fetch", keys = "") { gitRun("Fetch") { gitNow().fetch(gitDir()) } },
-        Cmd("Git: Pull", keys = "") { gitRun("Pull", refresh = true) { gitExec("git -C ${shq(gitDir())} pull 2>&1") } },
-        Cmd("Git: Push", keys = "") { gitRun("Push") { gitExec("git -C ${shq(gitDir())} push 2>&1") } },
+        // THROUGH GitRemote, WHICH JUDGES THEM BY THEIR EXIT STATUS. These two were the last raw command lines in the
+        // panel, and the ones where "it worked" and "it was refused" looked identical: a rejected push drew a document
+        // titled like a successful one, on the command whose whole job is to move a user's work off the device.
+        Cmd("Git: Pull", keys = "") { gitRun("Pull", refresh = true) { gitNow().pull(gitDir()) } },
+        Cmd("Git: Push", keys = "") { gitRun("Push") { gitNow().push(gitDir()) } },
         Cmd("Git: Log", keys = "") { gitRun("Log") { gitNow().log(gitDir(), 30).joinToString("\n") { "${it.hash.take(8)} ${it.date} ${it.author}: ${it.subject}" } } },
         Cmd("Git: Diff Current File", keys = "") { docs.getOrNull(active)?.remote?.let { r -> gitRun("Diff") { gitNow().diffFile(gitDir(), r) } } },
         Cmd("Git: Diff View (working tree vs HEAD)", id = "git.diff") { openDiffView() },
