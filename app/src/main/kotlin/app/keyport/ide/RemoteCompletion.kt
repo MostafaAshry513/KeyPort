@@ -40,7 +40,14 @@ class RemoteCompletionLanguage(
         val c = runCatching { client() }.getOrNull()
         if (c == null || !c.isRunning) { base.requireAutoComplete(content, position, publisher, extraArguments); return }
         val txt = content.reference.toString()
-        if (txt.length > MAX_SOURCE) { base.requireAutoComplete(content, position, publisher, extraArguments); return }
+        if (txt.length > MAX_SOURCE) {
+            // A REFUSAL THAT SAYS NOTHING IS THE SAME READING AS A SERVER WITH NO ANSWER. The local python path caps its
+            // source and answers from a prefix, and its line now says so with cut=. This path refuses outright past the
+            // cap, so on a large file over ssh the popup silently becomes the base language's identifiers and nothing
+            // anywhere says the server was never asked. The two numbers are the whole fact.
+            android.util.Log.i("KeyPortLsp", "completion skipped: text=${txt.length} over max=$MAX_SOURCE, server not asked")
+            base.requireAutoComplete(content, position, publisher, extraArguments); return
+        }
         try {
             if (c !== lastClient || txt != lastSynced) { sync(txt); lastSynced = txt; lastClient = c }
             val prefix = CompletionHelper.computePrefix(content, position, MyCharacter::isJavaIdentifierPart)
