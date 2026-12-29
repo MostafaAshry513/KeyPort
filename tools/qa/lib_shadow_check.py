@@ -124,8 +124,23 @@ def sites(root):
     # THE POPULATION INCLUDES THE SELFTESTS INSIDE lib/. They were outside the count entirely - the glob stopped at
     # tools/qa/*.sh - and they are the files most likely to hold this defect, because a selftest is where a fixture stands
     # in for a library on purpose. A check whose population excludes the likeliest case reads as coverage and is not.
-    population = sorted(glob.glob(os.path.join(root, 'tools', 'qa', '*.sh'))) + \
-                 sorted(glob.glob(os.path.join(root, 'tools', 'qa', 'lib', '*_selftest.sh')))
+    # AND THE SUBDIRECTORIES, BECAUSE A GLOB THAT STOPS AT ONE LEVEL IS A COUNT OF WHAT ITS AUTHOR PICTURED. Measured on
+    # 2026-12-29: 84 scripts live below tools/qa - grammar-probe/, grammar-probe/load/, maestro/, jvm/ - and three of them
+    # source a library. None of the three shadows anything at this tree, so this widening changes no verdict today; it is
+    # here because the next file will not be so lucky, and because "84 files, 0 findings" and "84 files, 0 of which were
+    # read" are the same sentence until a fixture proves which. The recursive glob is deduplicated against the two above,
+    # since lib/*_selftest.sh matches both.
+    # lib/ IS EXCLUDED FROM THE RECURSIVE HALF AND NAMED ON ITS OWN LINE ABOVE: every *.inc.sh there is a LIBRARY, not a
+    # site, and reading them as sites made each one a "copy" of every other library it happens to share a function body
+    # with - two hundred new findings about the libraries themselves on the first run. The selftests inside lib/ are the
+    # only files there that are sites, and they are already in the population by name.
+    qa_dir = os.path.join(root, 'tools', 'qa')
+    below = [p for p in glob.glob(os.path.join(qa_dir, '*', '**', '*.sh'), recursive=True)
+             if os.path.relpath(p, qa_dir).split(os.sep)[0] != 'lib']
+    population = sorted(set(
+        glob.glob(os.path.join(qa_dir, '*.sh'))
+        + glob.glob(os.path.join(qa_dir, 'lib', '*_selftest.sh'))
+        + below))
     for path in population:
         base = os.path.basename(path)
         if base in EXEMPT:
@@ -340,6 +355,20 @@ def self_test():
     # EXEMPT: a fixture for the function it shadows.
     open(os.path.join(qa, 'row_cells_selftest.sh'), 'w').write(
         '. "$(dirname "$0")/lib/a.inc.sh"\ngreet() {\n  echo fixture\n}\n')
+    # A FILE IN A SUBDIRECTORY IS READ AT ALL, WHICH IS THE FAILURE MODE OF A GLOB WIDENING. Without this case, a pattern
+    # that matched nothing new would report the same "0 new, 0 stale" as a tree with nothing to find, and nobody could
+    # tell the two apart. It shadows, so the check must name it - not merely count it. A tree of its own, because the
+    # cases below count the families of the tree above and a fixture dropped into it would be counted as debt there.
+    root2 = tempfile.mkdtemp()
+    qa2 = os.path.join(root2, 'tools', 'qa')
+    os.makedirs(os.path.join(qa2, 'lib'))
+    os.makedirs(os.path.join(qa2, 'nested', 'deeper'))
+    open(os.path.join(qa2, 'lib', 'a.inc.sh'), 'w').write('greet() {\n  echo hi\n}\n')
+    open(os.path.join(qa2, 'nested', 'deeper', 'nested_shadow_selftest.sh'), 'w').write(
+        '. "$(dirname "$0")/../../lib/a.inc.sh"\ngreet() {\n  echo nested\n}\n')
+    nested = [(os.path.basename(r[0]), r[2]) for r in sites(root2)]
+    ok(('nested_shadow_selftest.sh', 'shadow') in nested,
+       'a script in a SUBDIRECTORY of tools/qa is read, and its shadow is named (%r)' % (nested,))
     rows = sites(root)
     kinds = {(os.path.basename(r[0]), r[2]) for r in rows}
     ok(('shadow_rows.sh', 'shadow') in kinds, 'a definition that shadows a sourced lib function is a shadow')
