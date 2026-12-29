@@ -70,6 +70,12 @@ ROW_GUARD_WHY=${ROW_GUARD_WHY:-}
 # BASH ALREADY DISTINGUISHED THEM AND THE CODE THREW IT AWAY. 127 is "that name does not resolve", which is the driver never
 # supplying a helper its lib calls; any other non-zero status is the app not being there. The sentence names the DRIVER and
 # the HELPER, so a reader opens the right file, and res/resm write NO-SIGNAL for it instead of FAIL.
+#
+# THIS PAIR BELONGS TO THE GATE-CORRECTNESS LANE. row_guard_fail and row_crash_fail decide whether a row's evidence can
+# be trusted, and every row that writes a cell goes through them, so they are the twenty lines two lanes kept meeting in:
+# one landing added the ROW_NO_DEVICE branch above, the other added the declare -F crash guard below, in the same commit's
+# worth of context. A change to either function is asked for, not patched across: send it to the lane that owns the guard
+# protocol with the reason, and it lands there with its own cases. Everything else in this file is fair game.
 row_guard_fail() {
   local rc=0
   # A ROW WITH NO APP UNDER TEST IS A THIRD STATE, NOT A DEAD APP. release_rows.sh reads the release pipeline and never
