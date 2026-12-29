@@ -36,6 +36,14 @@ class ListStripTest {
         assertEquals("one\n\ntwo", ListStrip.strip("- one\n\n- two"))
     }
 
+    @Test fun aTaskBoxIsPartOfTheMarker() {
+        assertEquals("the box is a property of the list, not of the text", "item", ListStrip.strip("- [ ] item"))
+        assertEquals("item", ListStrip.strip("- [x] item"))
+        assertEquals("item", ListStrip.strip("1. [X] item"))
+        assertEquals("  item", ListStrip.strip("  - [ ] item"))
+        assertEquals("a line that is only a box leaves an empty line", "", ListStrip.strip("- [ ]"))
+    }
+
     @Test fun nothingToStripIsRefused() {
         assertNull(ListStrip.strip(""))
         assertNull(ListStrip.strip("plain text"))

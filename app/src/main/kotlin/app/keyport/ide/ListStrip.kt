@@ -15,10 +15,15 @@ package app.keyport.ide
  * forms the list commands write. A hyphen inside a word (`well-known`), a `*` used as emphasis and a number in a sentence
  * (`3.5 kg`) are not at the start of the line's text and are untouched.
  *
+ * A TASK BOX IS PART OF THE MARKER, NOT CONTENT. `- [ ] item` and `- [x] item` strip to `item`: the box says the line is
+ * a task, which is a property of the list rather than of the text, and a reader taking the markers off a task list wants
+ * the items. This was a consequence of the first version's regex rather than a decision; it is a decision now, and the
+ * test says so.
+ *
  * Nothing stripped answers null, and the caller refuses instead of writing an identical buffer.
  */
 object ListStrip {
-    private val MARKER = Regex("^([ \\t]*)(?:[-*+]|[0-9]{1,9}[.)])[ \\t]+")
+    private val MARKER = Regex("^([ \\t]*)(?:[-*+]|[0-9]{1,9}[.)])[ \\t]+(?:\\[[ xX]\\][ \\t]*)?")
 
     fun strip(text: String): String? {
         if (text.isEmpty()) return null
