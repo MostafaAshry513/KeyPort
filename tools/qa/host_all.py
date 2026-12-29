@@ -995,6 +995,7 @@ CHECKS = [
     # judged a commit against a list of snippets. Case 1 is that window; cases 2-4 keep the predicate from passing by
     # refusing everything.
     ('popup items predicate self-test', bash('bash tools/qa/popup_items_selftest.sh'), {}),
+    ('publish route reader self-test', bash('bash tools/qa/popup_publish_selftest.sh'), {}),
     # EVERY DECLARED ID GETS A ROW WHEN A SCRIPT STOPS. Four scripts wrote NO-SIGNAL rows for a hand-kept list of ids and
     # exited, so every id the list forgot never reached the ledger at all: run 51894428011 counted 82 of them, and
     # completion_ime_rows.sh's own list of eighteen was six short. The flush reads the declarations from the script with

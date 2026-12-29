@@ -404,6 +404,7 @@ TARGETS = {
     # THE PREDICATE ITSELF. This one's subject is the library: popup_items_probe, whose answer is whether a window full of
     # MEMBERS was showing. The sabotage switch restores the pre-patch predicate (items and a showing carrier, members never
     # consulted), which is the window a dot publishing the snippet pack draws - case 1 reds on it.
+    'popup_publish_selftest.sh': ('lib/popup_publish.inc.sh', 'the publish-route reader: popup_publish_state, which separates a superseded publish from one whose request was cancelled'),
     'popup_items_selftest.sh':      ('lib/popup_items.inc.sh', 'the popup predicate the completion and popup-items rows stand on: popup_items_probe'),
     'input_checked_selftest.sh':    ('lib/input_checked.inc.sh', 'the input watch the shared writer installs for every row that sources it'),
     'keymap_keycodes_selftest.sh':  ('lib/keycodes.inc.sh', 'the keycode map every chord the keymap row presses is resolved through'),
