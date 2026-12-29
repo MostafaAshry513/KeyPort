@@ -537,7 +537,7 @@ RP_POLL_T1=$(date +%s%3N 2>/dev/null || date +%s)
 RP_POLL_MS=$(( ${RP_POLL_T1:-0} - ${RP_POLL_T0:-0} ))
 # A RED CELL MUST SAY "no hide within the poll" AND NOT "no hide": when no hide line arrived, print how long the poll
 # waited and the last popup-pos line it did see, so a buffered hide and a hide that never happened read differently.
-RP_LAST_POS=$(grep -o 'popup-pos .*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
+RP_LAST_POS=$(tail -n +$(( ${RP_MARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -o 'popup-pos .*' | tail -1)
 RP_NO_HIDE_NOTE=""
 [ -z "$RP_HIDE_LINE" ] && RP_NO_HIDE_NOTE=" [no hide within ${RP_POLL_MS}ms of polling (20 x 0.5s); last popup-pos seen: '${RP_LAST_POS:-none}']"
 RP_HIDE=$(awk -v l="${RP_HIDE_LINE:-0}" 'NR==l' "$OUT/logcat-full.txt" 2>/dev/null | grep -o 'popup-hide n=[0-9]* reason=[a-z-]*')
@@ -556,7 +556,12 @@ SST=$(printf '%s' "$SL" | sed -n 's/.*sticky=\([a-z]*\).*/\1/p')
 #   - the five-row floor in px (5 x rowH) and the shortfall against editorH, both px;
 #   - the chrome above the editor as the IME line's own "leave N height for app" minus editorH, both px, both stamped.
 # Anything a reader could want across the two units is printed as two stamped lines and not as a subtraction.
-STICKY_N=$(grep -n -F 'sticky-rows ' "$OUT/logcat-full.txt" | tail -1 | cut -d: -f1)
+# THE STICKY LINE IS THIS PHASE'S OR THERE IS NONE. `grep -n ... | tail -1` over the whole capture found the last sticky-rows
+# line anywhere in the run, so a phase that never reached its sticky read borrowed the earlier side-right phase's line - the
+# same whole-capture read that made ACCEPT-SIDE-RIGHT judge a screen it did not take. That row passes today only because the
+# phase order happens to put a line where it looks, and a row that reads the whole capture is wrong whether or not it
+# currently passes: if it is left until it fails, the failure gets read as a product defect first.
+STICKY_N=$(grep -n -F 'sticky-rows ' "$OUT/logcat-full.txt" 2>/dev/null | awk -F: -v m="${RP_MARK:-0}" '$1 > m {l=$1} END{print l}')
 WIN=$(head -n "${STICKY_N:-0}" "$OUT/logcat-full.txt" 2>/dev/null)
 SLL=$(printf '%s\n' "$WIN" | grep -F 'sticky-rows ' | tail -1)
 SLT=$(printf '%s' "$SLL" | awk '{print $1" "$2}')
@@ -586,7 +591,14 @@ FLOORPX=""; [ -n "$SROWH" ] && FLOORPX=$(( SROWH * 4 ))
 SHORT=""; [ -n "$FLOORPX" ] && [ -n "$SEDH" ] && SHORT=$(( FLOORPX - SEDH ))
 CHROME=""; [ -n "$APPX" ] && [ -n "$SEDH" ] && CHROME=$(( APPX - SEDH ))
 SNOTE=""; [ -z "$SL" ] && SNOTE="$SLNOTE"
+if [ -z "$SL" ]; then
+  # TWO SHAPES AND NEITHER IS A STICKY VERDICT: the phase never reached its sticky read, which is what a phase whose keys
+  # never arrived looks like, or this build has no sticky-rows branch. Named, not verdicted - the same rule the row above
+  # applies to its popup line.
+  resn ACCEPT-STICKY-ROWS "landscape with the IME up: the app turns sticky scroll off while the viewport is short, so the pinned block header cannot eat a content row" "not measured: no sticky-rows line since the phase mark (${RP_MARK:-none}) - either the phase never reached its sticky read, which is what a phase whose keys never arrived looks like, or this build has no sticky-rows branch; the last popup-pos line this phase saw was '${RP_LAST_POS:-none}' and rotate-popup-land.png is the frame that decides which"
+else
 res ACCEPT-STICKY-ROWS "landscape with the IME up (the frame rotate-popup-land.png is the record of the screen this line was read on - the whole content rows between the stack and the IME, the caret row whole among them, one partial row clipped at the IME edge - and the frame itself is judged by ACCEPT-ROTATE-POPUP below, not here): the app turns sticky scroll off while the viewport is short, so the pinned block header cannot eat a content row; logged '$SL' (expect sticky=false, which can only hold when rows is under nine, and rows >= 4: FOUR whole content rows between the stack and the IME are the floor in this squeezed landscape window, lowered from five on 2026-12-17 by the owner's decision - asked to choose between holding five and taking four he answered that it was for us to judge, and the lead took four here while keeping five in portrait and with the IME down, which ACCEPT-STICKY-ROWS-TALL measures; editorH, rowH and rows are in that line, and at rowH 48 four rows need editorH >= 192)$SNOTE$CONFNOTE" $([ -n "$SL" ] && [ "$SST" = false ] && [ -n "$SROW" ] && [ "${SROW:-0}" -ge 4 ] && [ -n "$SEDH" ] && [ -n "$FLOORPX" ] && [ "${SEDH:-0}" -ge "${FLOORPX:-0}" ] && [ "$CONFOK" = 1 ] && echo 1 || echo 0) "see rotate-popup-land.png (the screen the line was read on). EVERY LINE BELOW IS QUOTED WITH ITS OWN LOGCAT STAMP AND NOTHING IS TAKEN FROM ONE LINE AND COMBINED WITH ANOTHER'S: the sticky line at '${SLT:-no stamp}' reads '${SL:-no sticky line}'; the clamp line nearest before it, at '${CLAMPT:-none in this window}', reads '${CLAMPS:-no popup-pos line before this reading}' - editorW and rawRight are that one line's own fields; the nearest LANDSCAPE layout line before it, at '${LAYLT:-none in this window}', reads '${LAYLS:-none in this window}', and the nearest PORTRAIT one, at '${LAYPT:-none in this window}', reads '${LAYPS:-none in this window}' (h= is dp, cfg.screenHeightDp; chrome= is a COUNT and rail= a width in those lines, so neither says which row grew, and each stamp says how far its line sits from the sticky read); the IME line at '${IMET:-none in this window}' reads '${IMES:-none}', and its 'leave N height for app' is the app's visible height in px in that same second. THE CHROME, DERIVED ONLY BETWEEN TWO PX READINGS: ${APPX:-?} px of app height less editorH ${SEDH:-?} px is ${CHROME:-not computed} px above the editor now, against the 2026-12-11 run 48697629981 whose editorH read 264 px - a 69 px difference, and 69 px of chrome if the app height was the same 354 px then (that run's IME line is not in this ledger, so the premise is named rather than assumed). FOUR ROWS need editorH >= ${FLOORPX:-?} px at rowH ${SROWH:-?} (4 x rowH), which is ${SHORT:-not computed} px more than this build's ${SEDH:-?} px; the five-row floor that still governs portrait and the IME-down case is measured in ACCEPT-STICKY-ROWS-TALL, at 5 x rowH there, and is not asserted here. THE WIDTH MOVED TOO, and each side is one clamp line's own px: that run's quoted line reads 'popup-pos rawRight=2430 editorW=2151', this run's nearest line is above - so the shorter editor is a layout change on both axes, not an IME that grew. COMPARE chrome= BETWEEN THOSE TWO STAMPED LINES: if the landscape line counts one chrome row where the portrait one counts two and landscape still spends more height, the shape to explain is a chrome row TALLER in landscape, not an extra row - a count of 1 cannot grow a row, only a height can"
+fi
 sleep 4; shot rotate-popup-land-late
 port; sleep 3; shot rotate-popup-port; sleep 4; shot rotate-popup-port-late
 adb shell input keyevent 111; sleep 1
