@@ -463,7 +463,32 @@ fi
 
 P=$(grep -c '| PASS |' "$OUT/results.md"); M=$(grep -c '| MANUAL |' "$OUT/results.md"); F=$(grep -c '| FAIL |' "$OUT/results.md")
 FR=$(wc -l < "$OUT/frames.txt" | tr -d ' ')
-echo "gate_walk: $((P+M+F)) rows, $P PASS / $M MANUAL / $F FAIL, $FR frames" | tee -a "$OUT/results.md"
+# THE FOOTER COUNTS FROM THE LEDGER, NOT FROM ITS OWN COUNTERS. On 2026-12-29 the b0d4ded6 walk printed
+# "15 rows, 10 PASS / 4 MANUAL / 1 FAIL" over a results.md that held 25 rows: ten rows - five NO-SIGNAL and five
+# UNRUN - were outside the arithmetic, so the one line a reader skims was the one line that was not the total.
+# Every state is printed now, and when the five do not add up to the row count the footer says so instead of
+# printing a short total. UNRUN is a MANUAL row whose detail begins "NO-SIGNAL: not run", which is how the EXIT
+# trap writes a row the script never reached.
+_frows=$(grep '^| ' "$OUT/results.md" 2>/dev/null | grep -v '^| Step' | grep -vc '^| ---' || echo 0)
+_fp=0; _ff=0; _fm=0; _fu=0; _fs=0
+while IFS= read -r _line; do
+  [ -n "$_line" ] || continue
+  _v=$(printf '%s' "$_line" | awk -F'|' '{gsub(/^ +| +$/,"",$4); print $4}')
+  _d=$(printf '%s' "$_line" | awk -F'|' '{gsub(/^ +| +$/,"",$5); print $5}')
+  case "$_v" in
+    PASS) _fp=$((_fp+1)) ;;
+    FAIL) _ff=$((_ff+1)) ;;
+    MANUAL) case "$_d" in "NO-SIGNAL: not run"*) _fu=$((_fu+1)) ;; *) _fm=$((_fm+1)) ;; esac ;;
+    NO-SIGNAL*) _fs=$((_fs+1)) ;;
+  esac
+done <<EOF_ROWS
+$(grep '^| ' "$OUT/results.md" 2>/dev/null | grep -v '^| Step' | grep -v '^| ---')
+EOF_ROWS
+_ftot=$((_fp+_ff+_fm+_fu+_fs))
+echo "gate_walk: $_frows rows ($_ftot counted): $_fp PASS / $_ff FAIL / $_fm MANUAL / $_fu UNRUN / $_fs NO-SIGNAL, $FR frames" | tee -a "$OUT/results.md"
+if [ "$_ftot" != "$_frows" ]; then
+  echo "gate_walk: SUM MISMATCH - results.md holds $_frows rows and this footer counted $_ftot; the difference is a verdict this footer does not know, and the total above is the ledger's, not the sum's" | tee -a "$OUT/results.md"
+fi
 echo "gate_walk: frames are in $OUT (listed in frames.txt); the MANUAL rows are the walk steps his eye confirms"
 kill $LCPID 2>/dev/null
 # A FAIL ROW IS A RESULT, NOT THIS SCRIPT'S EXIT. The ledger carries it and the workflow's own row gate reds the job on it;
