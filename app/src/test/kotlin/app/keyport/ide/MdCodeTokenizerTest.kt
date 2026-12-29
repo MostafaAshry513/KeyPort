@@ -36,9 +36,28 @@ class MdCodeTokenizerTest {
             middle.any { it.colorIndex == MdCodeSpans.COMMENT })
     }
 
+    /**
+     * THE CLOCK IS THE PRODUCT'S, SO THIS CASE BRINGS ITS OWN BUDGET.
+     *
+     * This used to call tokenize() with the product's 50 ms per-line budget and assert `stoppedEarly == 0`. That
+     * assertion is about wall-clock time on the machine the suite happens to run on, and it red CI on an unchanged
+     * commit: run 52335576526 failed here and passed on an identical re-run of the identical head. Measured by hand
+     * on an idle box, the same three-line block takes about 5 ms and the budget trips at 1 ms (12 spans instead of
+     * 20), so there is roughly a tenfold margin - and the tokenizer's own comment records the first line of the first
+     * block costing about 148 ms while the grammar compiles its regular expressions. A loaded CI box is inside that
+     * window, and this case was measuring the box rather than the code.
+     *
+     * WHAT THIS CASE NO LONGER COVERS: the product's own 50 ms path. Nothing in this class asserts it now, and that is
+     * deliberate rather than an oversight - asserting it needs a grammar that is slow on purpose, and a fake grammar
+     * that ignores its budget would only prove the fake. The budget is a product decision about holding a frame; the
+     * propagation of `stoppedEarly` is covered by the product code and would need that slow grammar to be tested here.
+     *
+     * What remains asserted is the property the case is named for: every span inside the block, in order, and none of
+     * them lost to a budget this case cannot hit.
+     */
     @Test fun everySpanStaysInsideTheBlockAndTheyAreInOrder() {
         val code = "public class A {\n  int x = 1; // one\n}"
-        val got = MdCodeTokenizer.tokenize(java(), code)
+        val got = MdCodeTokenizer.tokenize(java(), code, perLine = java.time.Duration.ofSeconds(30))
         assertTrue("no spans at all", got.spans.isNotEmpty())
         for (s in got.spans) {
             assertTrue("a span outside the block: $s", s.start >= 0 && s.end <= code.length && s.end > s.start)
