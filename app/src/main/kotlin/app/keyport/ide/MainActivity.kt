@@ -7113,6 +7113,47 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * user granted. Both export paths go through here, the saved file and the copied HTML, because a clipboard full of
      * HTML pasted into a mail has exactly the same problem as a file sent to someone else.
      */
+    /** Said once per session: a pack whose entries are skipped must reach the reader, but not on every keystroke. */
+    private var packNotesSaid = false
+
+    /**
+     * THE PROJECT'S SNIPPET PACK, read from `.keyport/snippets.json` at the folder the document lives in.
+     *
+     * A document behind a SAF tree has no path on disk, so the pack is read the same way the document itself was: a real
+     * path through File, anything else by appending to the document's own uri and reading through the resolver.
+     *
+     * A PACK THAT IS NOT WHAT ITS AUTHOR THINKS IT IS SAYS SO ONCE. Entries that were skipped and a file that does not
+     * parse both arrive in [SnippetPackLoad.Loaded.notes], and they are shown rather than logged: a snippet file whose
+     * entries are silently ignored is a file whose author will conclude the feature is broken, and from where they are
+     * standing they will be right.
+     */
+    private fun projectSnippets(doc: Doc): List<Snippet> {
+        val text = readProjectPack(doc)
+        val loaded = SnippetPackLoad.fromText(text)
+        if (loaded.notes.isNotEmpty() && !packNotesSaid) {
+            packNotesSaid = true
+            loaded.notes.forEach { say("snippets.pack", it) }
+            android.util.Log.i("KeyPort", "snippets.pack doc='" + doc.name + "' present=" + loaded.present + " snippets=" + loaded.snippets.size + " notes=" + loaded.notes.size)
+        }
+        return loaded.snippets
+    }
+
+    private fun readProjectPack(doc: Doc): String? {
+        val u = doc.uri ?: return null
+        return runCatching {
+            if (u.scheme == "file") {
+                val path = u.path ?: ""
+                val dir = path.substringBeforeLast('/', "")
+                val f = java.io.File(dir, SnippetPackLoad.RELATIVE)
+                if (f.isFile) f.readText() else null
+            } else {
+                val base = u.toString().substringBeforeLast('/')
+                contentResolver.openInputStream(android.net.Uri.parse(base + "/" + SnippetPackLoad.RELATIVE))
+                    ?.use { it.readBytes().toString(Charsets.UTF_8) }
+            }
+        }.getOrNull()
+    }
+
     private fun mdHtmlFor(doc: Doc): MdHtml.Out {
         val out = MdHtml.document(doc.content.toString(), title = doc.name.substringBeforeLast('.'))
         val embedded = MdExportImages.embed(out.html, MdExportImageReader.reader(contentResolver, doc.uri))
@@ -7507,7 +7548,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         if (back || ed.cursor.isSelected) return false
         val text = doc.content.toString()
         val idx = ed.cursor.left
-        val res = runCatching { SnippetEngine.expandAll(text, idx, Snippets.languageForFile(doc.name), SnippetEngine.contextFor(doc.uri?.path ?: doc.name, text, idx, if (ed.cursor.isSelected) ed.cursor.left..ed.cursor.right else null, indentUnit = IndentStyle.unit)) }.getOrNull() ?: return false
+        // THE PROJECT'S OWN SNIPPETS GO FIRST: expandAll has taken an `extra` list and checked it before the built-in
+        // pack since it was written, and until now no call site passed one - the seam was dead. A project's pack lives
+        // at .keyport/snippets.json beside the folder the document is in.
+        val extra = projectSnippets(doc)
+        val res = runCatching { SnippetEngine.expandAll(text, idx, Snippets.languageForFile(doc.name), SnippetEngine.contextFor(doc.uri?.path ?: doc.name, text, idx, if (ed.cursor.isSelected) ed.cursor.left..ed.cursor.right else null, indentUnit = IndentStyle.unit), extra = extra) }.getOrNull() ?: return false
         val body = res.text.substring(res.replacedStart, res.replacedEnd)
         applyingSnippet = true
         try {
