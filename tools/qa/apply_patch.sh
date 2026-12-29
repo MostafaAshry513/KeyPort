@@ -147,13 +147,23 @@ if [ "${#spec[@]}" -gt 0 ]; then
 else
   cp "$patch" "$filtered"; dropped=""
 fi
+hunks=$(grep -c '^@@ ' "$patch" || true); hunks=${hunks:-0}
+ndrop=0; [ -n "$dropped" ] && ndrop=$(printf '%s\n' "$dropped" | grep -c '^')
 if [ -n "$dropped" ]; then
   if [ "$fallback" = 1 ]; then
-    echo "apply_patch: NOTE the region-precise hunks did not apply, so every hunk for a generated file is dropped:"
+    echo "apply_patch: NOTE the region-precise hunks did not apply, so every hunk for a generated file is dropped: $ndrop of $hunks hunk(s)"
   else
-    echo "apply_patch: dropped hunks that only touch a generated region:"
+    echo "apply_patch: dropped $ndrop of $hunks hunk(s) that only touch a generated region:"
   fi
   echo "$dropped" | sed 's/^/apply_patch:   /'
+fi
+# A DROP THAT TAKES EVERYTHING IS NOT A CLEAN LANDING. A patch whose every hunk touches a generated region applies as an
+# EMPTY commit: the change it was supposed to carry is gone and the log says it landed, which is worse than a refusal
+# because nobody looks again. The landing is not the place to refuse a patch for carrying noise - that is why the hunks
+# are dropped and not failed - but it is the place to refuse one that carries nothing else.
+if [ "$hunks" -gt 0 ] && [ "$ndrop" -ge "$hunks" ]; then
+  echo "apply_patch: REFUSED - every hunk in this patch ($ndrop of $hunks) touches only a generated region, so landing it would commit nothing" >&2
+  exit 1
 fi
 patch=$filtered
 
