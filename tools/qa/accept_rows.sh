@@ -274,7 +274,15 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   XNZT=0; want TAB && XNZT=1; XNBO=0; want MIDO && XNBO=1
   adb shell input keyevent 111; sleep 1; ctrl s; sleep 5
   FZ=$(grep -c '^z$' /home/qa/foo.ts); FA=$(grep -c 'alphafoo' /home/qa/foo.ts || true); NG=$(grep -c 'alphalpha' /home/qa/foo.ts || true); NA=$(grep -c '^foo\.alpha$' /home/qa/foo.ts); NB=$(grep -c '^foo\.beta$' /home/qa/foo.ts); ND=$(grep -c '^foo\.$' /home/qa/foo.ts); NZ=$(grep -c '^foo\.zz$' /home/qa/foo.ts); NZT=$(grep -cE '^foo\.zz[ \t]+$' /home/qa/foo.ts); NBO=$(grep -c '^foo\.betaalpha$' /home/qa/foo.ts)
+  # THE HOST COPY IS THIS ROW'S WHOLE EVIDENCE, AND NOTHING CHECKED IT WAS THERE. Every count below is a grep of
+  # /home/qa/foo.ts, written by the setup above as qa. If that setup did not run, the greps print nothing, and an empty
+  # count is not zero artifacts: it is the same reading a save that wrote no artifacts leaves. The row would then report
+  # "Ctrl+S saved the remote buffer" as failed on a file nobody read. So the file is asked for before its zeroes are.
+  if [ ! -s /home/qa/foo.ts ]; then
+    resn ACCEPT-FILE "Ctrl+S saved the remote buffer; host /home/qa/foo.ts line texts prove it" 0 "not measured: /home/qa/foo.ts is missing or empty, so the host greps this row is made of never ran - and a grep that cannot read its file prints nothing, which is the same zero an artifact-free save leaves"
+  else
   res ACCEPT-FILE "Ctrl+S saved the remote buffer; host /home/qa/foo.ts line texts: z-line=$FZ (expect $XFZ: Z), alphafoo-artifact=$FA (expect 0), alphalpha-artifact=$NG (expect 0), foo.alpha=$NA (expect $XNA: CLEAN+RESTART+AL+MID), foo.beta=$NB (expect $XNB: FUZZY), foo.zz=$NZ (expect $XNZ: ZZ), foo.zz+indent=$NZT (expect $XNZT: TAB), foo.betaalpha=$NBO (expect $XNBO: MID-OTHER)" $([ "$FZ" = "$XFZ" ] && [ "$FA" = 0 ] && [ "$NG" = 0 ] && [ "$NA" = "$XNA" ] && [ "$NB" = "$XNB" ] && [ "$NZ" = "$XNZ" ] && [ "$NZT" = "$XNZT" ] && [ "$NBO" = "$XNBO" ] && echo 1 || echo 0) "tail: $(tail -16 /home/qa/foo.ts | tr '\n' '|')"
+  fi
   # ACCEPT-FILE-FOO-DOT: the text of the line above ESC's newline, as its own row. Its subject is one row's
   # typing, so a shard without ESC used to leave this count at 0 and pass on a measurement nobody took - the
   # line above could have been rewritten and ACCEPT-FILE would still have been green. It reports NO-SIGNAL by
