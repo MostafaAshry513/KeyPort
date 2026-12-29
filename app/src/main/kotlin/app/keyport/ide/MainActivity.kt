@@ -586,6 +586,25 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * what makes a picker-granted folder readable without All-files access - the read the panes could not do before.
      */
     private fun uriFor(path: String): String? = docs.firstOrNull { docGitPath(it) == path }?.uri?.toString()
+        // A FILE NO TAB HAS OPEN. The panes read EVERY changed file and most of them are not open, so an open tab's uri
+        // cannot be the only source: the path is resolved to the provider's document id instead and the read goes through
+        // the grant. Additive on purpose - the tab's own uri still wins, because that is the handle the user actually gave,
+        // and changing the arm that already works is how a fix becomes a regression.
+        ?: documentUriForPath(path)?.toString()
+
+    /**
+     * The document uri for a file no tab has open, or null when the path is not one this app can resolve.
+     *
+     * The tree is built from the path by treeUriForPath and the document id by SafPath; a provider that names documents
+     * with opaque ids answers null in both, and the pane keeps the refusal it had. What a device still has to prove: that
+     * the provider ACCEPTS the id this builds, and that the id is right for the shared volume only - a card or a
+     * third-party provider is out of scope here on purpose.
+     */
+    private fun documentUriForPath(path: String): Uri? {
+        val id = SafPath.docId(path) ?: return null
+        val tree = treeUriForPath(path) ?: return null
+        return runCatching { android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id) }.getOrNull()
+    }
     private var hoverText by mutableStateOf("")
     private var sigText by mutableStateOf("")
     /** A message that has to outlive a toast: it goes on the status line, which persists and is in the a11y tree. */
