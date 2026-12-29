@@ -11,7 +11,14 @@ source, found by walking the tree, with the count printed every run so "0 findin
 definition of publishSnippetRows in SnippetPublish.kt is excluded by name and with the reason printed - a definition is not
 a call site.
 
-WHAT IT ASKS OF EACH SITE. That the call is inside a branch that consults the gate, SnippetGate.wanted(prefix, afterDot).
+WHAT IT ASKS OF EACH SITE. That the call is inside a branch that consults the gate, snippetsAllowedFor(memberAccess) -
+the predicate the app actually has (PythonCompletion.kt:200 defines it as `!memberAccess`, :149 uses it to drop the snippet
+plan after a dot, and the comment above it records the run that produced it: typing o, s, . logged jedi items 6 then 1 then
+0, and the popup after `os.` carried 12 snippets instead of the object's members). THIS CHECK WAS WRITTEN AGAINST
+`SnippetGate.wanted`, a name that has never been in the tree, so on a real tree it could only ever answer NO-SIGNAL.
+Repointed at the real predicate it names four call sites that publish snippet rows with no after-dot check at all
+(RemoteCompletion.kt:61 and :98, SnippetLanguage.kt:35 and :36) - a finding about the app, not about the checker.
+
 The search is the enclosing function body from its declaration to the call: a guard anywhere in that span counts, because a
 guard hoisted to the top of the function is the shape the fix takes, and a call above the guard is the defect.
 
@@ -27,7 +34,7 @@ import os
 import re
 import sys
 
-GATE = 'SnippetGate.wanted'
+GATE = 'snippetsAllowedFor('
 CALLS = (re.compile(r'\bpublishSnippetRows\s*\('), re.compile(r'\bSnippetEngine\.publishPlan\s*\('))
 DEFN = re.compile(r'^\s*fun\s+publishSnippetRows\s*\(')
 FUNC_START = re.compile(r'^\s{0,8}(?:private\s+|internal\s+|public\s+|override\s+|suspend\s+)*fun\s')
@@ -85,11 +92,11 @@ def self_test():
         return d
 
     guarded = tree({
-        'A.kt': 'class A {\n  fun f() {\n    if (SnippetGate.wanted(prefix, afterDot)) {\n      publishSnippetRows(publisher, n, rows)\n    }\n  }\n}\n'})
+        'A.kt': 'class A {\n  fun f() {\n    if (!snippetsAllowedFor(memberAccess)) {\n      publishSnippetRows(publisher, n, rows)\n    }\n  }\n}\n'})
     # THE CASE THAT MATTERS IS A TREE WHERE THE GATE EXISTS AND ONE SITE DOES NOT CONSULT IT - that is what the third
     # publisher was for a week. A fixture with no gate anywhere would only exercise the NO-SIGNAL branch.
     unguarded = tree({
-        'A.kt': 'class A {\n  fun f() {\n    if (SnippetGate.wanted(prefix, afterDot)) {\n      publishSnippetRows(publisher, n, rows)\n    }\n  }\n}\n',
+        'A.kt': 'class A {\n  fun f() {\n    if (!snippetsAllowedFor(memberAccess)) {\n      publishSnippetRows(publisher, n, rows)\n    }\n  }\n}\n',
         'B.kt': 'class B {\n  fun g() {\n    publishSnippetRows(publisher, n, rows)\n  }\n}\n'})
     absent = tree({
         'C.kt': 'class C {\n  fun h() {\n    publishSnippetRows(publisher, n, rows)\n  }\n}\n'})
@@ -111,7 +118,7 @@ def self_test():
     # proof the checker can go red on a real unguarded site rather than on a case somebody added to a list.
     sabotaged = tree({
         'A.kt': 'class A {\n  fun f() {\n    publishSnippetRows(publisher, n, rows)\n  }\n}\n',
-        'B.kt': 'class B {\n  fun g() {\n    if (SnippetGate.wanted(prefix, afterDot)) {\n      publishSnippetRows(publisher, n, rows)\n    }\n  }\n}\n'})
+        'B.kt': 'class B {\n  fun g() {\n    if (!snippetsAllowedFor(memberAccess)) {\n      publishSnippetRows(publisher, n, rows)\n    }\n  }\n}\n'})
     sites, _e, _n, present = scan(sabotaged)
     case('removing the guard from the guarded fixture reds it', (True, 1),
          (present, sum(1 for _p, _l, w in sites if w == 'unguarded')))
