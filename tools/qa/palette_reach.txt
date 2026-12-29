@@ -79,6 +79,7 @@ edit.pasteHistory	Edit: Paste from Clipboard History
 edit.prevSnippetField	Edit: Previous Snippet Field
 edit.removeBlankLines	Edit: Remove Blank Lines
 edit.removeDuplicateLines	Edit: Remove Duplicate Lines
+edit.renumberRows	Edit: Renumber the Rows...
 edit.reverseLines	Edit: Reverse Lines
 edit.reverseWords	Edit: Reverse the Order of the Selected Words
 edit.rowNumberColumn	Edit: Add a Row Number Column

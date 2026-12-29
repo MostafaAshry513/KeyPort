@@ -15,6 +15,36 @@ package app.keyport.ide
  * No rows answers null, and the caller refuses instead of writing an empty block.
  */
 object RowNumbers {
+    /**
+     * The same numbering, REPLACING a leading number cell when the row already has one.
+     *
+     * `prefix` adds a column, so running it twice gives two index columns. A reader who wants the index to be right - after
+     * deleting rows, after pasting a block that came with stale numbers - wants the column REPLACED, not a second one. A
+     * row whose first cell is not a number is treated as having no index and gets one, so a block where only some rows were
+     * numbered comes out uniformly numbered.
+     */
+    fun renumber(lines: List<String>, start: Int, delimiter: Char): List<String>? {
+        val rows = lines.filter { it.isNotBlank() }
+        if (rows.isEmpty()) return null
+        var n = start
+        val out = ArrayList<String>(lines.size)
+        for (line in lines) {
+            if (line.isBlank()) { out.add(line); continue }
+            val cells = CsvRow.split(line, delimiter)
+            val first = cells.firstOrNull()?.trim() ?: ""
+            val rest = if (first.toBigDecimalOrNull() != null && cells.size > 1) {
+                // THE REST IS TRIMMED AT ITS START: the cell after the delimiter carries the space the block was written
+                // with, and re-emitting it after our own `", "` would double the space.
+                cells.drop(1).joinToString(delimiter.toString()).trimStart()
+            } else {
+                line
+            }
+            out.add(n.toString() + (if (delimiter == '\t') "\t" else ", ") + rest)
+            n++
+        }
+        return out
+    }
+
     fun prefix(lines: List<String>, start: Int, delimiter: Char): List<String>? {
         val rows = lines.filter { it.isNotBlank() }
         if (rows.isEmpty()) return null
