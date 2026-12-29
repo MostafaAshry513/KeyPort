@@ -89,6 +89,27 @@ install_or_stop() { # [apk] [row id] [feature]
   fi
   said=$($adb install -r -t "$apk" 2>&1); rc=$?
   [ "$rc" = 0 ] && return 0
+  # A DIFFERENTLY SIGNED PACKAGE IS NOT A DEAD DEVICE. When the device already carries an app.keyport.ide signed with another key, `adb install -r`
+  # answers INSTALL_FAILED_UPDATE_INCOMPATIBLE, the EXIT trap fires with status 2 after the first row, and every row below goes unrun - 25 of them on
+  # 47c82140. That is a precondition the leg can clear: uninstall the old package and retry the install ONCE. The ledger records which path it took and
+  # quotes adb, so a reader can tell a clean install from a repaired one without inferring it.
+  case "$said" in
+    *INSTALL_FAILED_UPDATE_INCOMPATIBLE*)
+      local un said2 rc2
+      un=$($adb uninstall app.keyport.ide 2>&1)
+      said2=$($adb install -r -t "$apk" 2>&1); rc2=$?
+      if [ "$rc2" = 0 ]; then
+        if [ -n "${OUT:-}" ] && [ -d "${OUT:-}" ]; then
+          printf '| INSTALL-PATH | the APK under test is the one on the device | PASS | the first install returned INSTALL_FAILED_UPDATE_INCOMPATIBLE (a differently signed app.keyport.ide was already installed); it was uninstalled (adb said "%s") and the install was retried once and succeeded |\n' \
+            "$(printf '%s' "$un" | tr '\n' ' ')" >> "$OUT/results.md"
+        fi
+        echo "install_or_stop: INSTALL_FAILED_UPDATE_INCOMPATIBLE -> uninstalled and retried once: success" >&2
+        return 0
+      fi
+      why="the APK never reached the device, and the repair did not help: the first install returned INSTALL_FAILED_UPDATE_INCOMPATIBLE, app.keyport.ide was uninstalled (adb said \"$(printf '%s' "$un" | tr '\n' ' ')\"), and the retry returned $rc2 and said: $(printf '%s' "$said2" | tr '\n' ' ')"
+      _install_stop "$id" "$feat" "$why"
+      ;;
+  esac
   why="the APK never reached the device, so no row below had a subject: adb install -r -t $apk returned $rc and said: $(printf '%s' "$said" | tr '\n' ' ' | cut -c1-400)"
   _install_stop "$id" "$feat" "$why"
 }
