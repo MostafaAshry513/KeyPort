@@ -5321,7 +5321,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         return lang
     }
 
-    /** Alt+H: pylsp hover (docs/signature) at the cursor, Python tabs only. */
+    /** True when the caret sits on or immediately after an identifier character, so a hover has a subject. */
+    private fun symbolUnderCaret(lineText: String, col: Int): Boolean {
+        fun id(i: Int): Boolean = i >= 0 && i < lineText.length && (lineText[i].isLetterOrDigit() || lineText[i] == '_')
+        return id(col) || id(col - 1)
+    }
+
+    /** Ctrl+K Ctrl+I (and Alt+H): pylsp hover (docs/signature) at the cursor, Python tabs only. */
     private fun hoverAtCursor() {
         val doc = docs.getOrNull(active) ?: return
         val ed = editor ?: return
@@ -5330,6 +5336,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val text = doc.content.toString()
         val uri = lspUri(doc)
         if (!hasLspFor(doc)) { lspSay("hover", "unsupported", line, col, uri, text); toast("Hover works in Python files, and on the server for TypeScript, JavaScript, Go and Kotlin"); return }
+        // WHETHER THERE IS A SYMBOL UNDER THE CARET IS THE CLIENT'S DECISION, NOT THE SERVER'S. Measured on pylsp
+        // 1.15.0: a hover on a BLANK line answers a real docstring - "A widget." - belonging to a symbol that is not
+        // there, and a position with no symbol answers {"contents": ""}. So a client that shows whatever is non-empty
+        // pops the wrong text with confidence. The caret must be on or beside an identifier before anything is asked;
+        // if it is not, nothing is shown and the log says why.
+        val lineText = try { ed.text.getLineString(line) } catch (_: Throwable) { "" }
+        val symbolUnder = symbolUnderCaret(lineText, col)
+        if (!symbolUnder) { lspSay("hover", "no-symbol", line, col, uri, text); runOnUiThread { hoverText = "" }; return }
         hoverText = "Loading..."
         Thread {
             try {
@@ -5339,7 +5353,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 val reqV = lspSentVersion(uri)
                 val h = kotlinx.coroutines.runBlocking { c.hover(uri, line, col) }
                 val t = h?.text?.trim()
-                lspSay("hover", if (t.isNullOrEmpty()) "empty" else "ok", line, col, uri, text)
+                // THE SHAPE GOES IN THE LOG: a row has to be able to say "asked, symbol under the caret, answer was
+                // empty" and tell it apart from "asked and got a docstring", which is the case the blank line produces.
+                lspSay("hover", if (t.isNullOrEmpty()) "empty" else "ok", line, col, uri, text,
+                    "symbol=1 shape=" + (h?.shape ?: "none"))
                 runOnUiThread { hoverText = (t?.take(600) ?: "No info") + LspApply.note(lspSentVersion(uri) != reqV) }
             } catch (e: Throwable) {
                 lspSay("hover", "error", line, col, uri, text, e.message ?: e.javaClass.simpleName)
@@ -5485,7 +5502,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                         h = kotlinx.coroutines.runBlocking { LspFeatures(c.asRpc(), 15_000).signatureHelp(uri, line, parenCol + 1) }
                         if (h != null || seq != sigSeq) break
                     }
-                    android.util.Log.i("KeyPort", "sig: result sigs=${h?.signatures?.size}")
+                    // THE ACTIVE PARAMETER IS IN THE LOG BECAUSE THE BOUNDARY IS THE SERVER'S, NOT AN OFFSET WE PICK.
+                    // Measured on pylsp 1.15.0: inside render(1, 2) the comma itself reads active=0 and the space
+                    // after it reads 1, so a row has to be able to see which of the two the client used.
+                    android.util.Log.i("KeyPort", "sig: result sigs=${h?.signatures?.size} active=${h?.activeParameter ?: -1} activeSig=${h?.activeSignature ?: -1}")
                     runOnUiThread {
                         if (seq != sigSeq) return@runOnUiThread
                         val sig = h?.signatures?.getOrNull(h.activeSignature.coerceAtLeast(0))

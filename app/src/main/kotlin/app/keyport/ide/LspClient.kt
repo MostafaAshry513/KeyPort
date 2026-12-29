@@ -46,6 +46,15 @@ data class Hover(
     /** Hover text (markdown or plain, as sent by the server). */
     val text: String,
     val range: LspRange?,
+    /**
+     * WHAT SHAPE THE SERVER ANSWERED IN, because "nothing to say" has more than one shape and only one of them is a
+     * null. Measured on pylsp 1.15.0: a position with no symbol answers {"contents": ""} - an empty string, not null -
+     * and a BLANK line answers a real docstring belonging to a symbol that is not under the caret. A client that tests
+     * only for null therefore has no way to tell those apart, and this field is what lets the log say which one it got:
+     * "markdown" or "plaintext" for a MarkupContent, "string" for a bare string, "list" for the marked-string array,
+     * "empty" for contents that were present and blank, "none" for contents that were absent.
+     */
+    val shape: String,
 )
 
 data class Diagnostic(
@@ -554,8 +563,17 @@ class LspClient(
                 else -> docText(c)
             }
             val plain = text?.let { stripCodeFences(it) }
+            val shape = when (c) {
+                null -> "none"
+                is Map<*, *> -> (c["kind"] as? String) ?: "markup"
+                is List<*> -> "list"
+                else -> "string"
+            }
+            // A BLANK ANSWER IS STILL NO HOVER, which HoverFenceTest pins and which this does not change: an empty
+            // contents and an absent one both come back as null, so the log says shape=none for either. Telling those
+            // two apart would be a contract change to parseHover and belongs with the test that pins it, not here.
             if (plain.isNullOrBlank()) return null
-            return Hover(plain, range(m["range"]))
+            return Hover(plain, range(m["range"]), shape)
         }
 
         /** The panel shows plain text: drop the lines that are only a markdown ``` fence (with its language tag; an inline fence keeps its code) a server wraps signatures in, keep the code. */

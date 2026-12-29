@@ -490,7 +490,7 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
             "alt+down" to "edit.moveLineDown", "tab" to "edit.indent", "shift+tab" to "edit.outdent",
             "ctrl+b" to "view.toggleSidebar", "ctrl+`" to "view.toggleTerminal",
             "alt+z" to "view.toggleWrap", "ctrl+plus" to "view.zoomIn",
-            "ctrl+-" to "view.zoomOut", "ctrl+k ctrl+t" to "view.cycleTheme",
+            "ctrl+-" to "view.zoomOut", "ctrl+k ctrl+t" to "view.cycleTheme", "ctrl+k ctrl+i" to "lsp.hover",
             "ctrl+k ctrl+s" to "settings.keybindings", "ctrl+," to "settings.open",
             "f12" to "lsp.gotoDefinition", "shift+f12" to "lsp.references", "f2" to "lsp.rename",
             "f5" to "run.start", "f9" to "debug.toggleBreakpoint", "ctrl+f5" to "debug.start",
