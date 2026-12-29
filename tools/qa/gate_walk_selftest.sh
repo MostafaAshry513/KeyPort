@@ -36,7 +36,7 @@ check "rc 2 with a FAIL row -> red" "$(v 1 2)" red
 # text attribute and the reader of its evidence asked whether the dump contained the word - two right answers to two
 # different questions. These cases pin the difference: a dump whose only Editor node says "Editor settings" must answer 0 to
 # an exact-text call and 1 to a substring call, so a row can never again answer a substring question with an exact match.
-for fn in _node_count nodes_text nodes_contains nodes_desc; do
+for fn in _node_count nodes_text nodes_contains nodes_desc nodes_match; do
   body=$(awk -v f="$fn" '$0 ~ "^" f "\\(\\)" {on=1} on{print} on && /^}$/{exit}' "$HERE/gate_walk.sh")
   if [ -z "$body" ]; then
     echo "gate_walk_selftest: could not read $fn out of gate_walk.sh; the readers this test exists for are not there"
@@ -58,6 +58,12 @@ check "a substring call counts every node whose text contains Editor"      "$(no
 check "a content-desc call counts the node that carries it there"          "$(nodes_desc three Editor)" 1
 check "an exact-text call answers 0 on a dump whose only Editor is a longer string" "$(nodes_text one Editor)" 0
 check "the same dump answers 1 to the substring call"                      "$(nodes_contains one Editor)" 1
+# THE REGEX READER IS THE FOURTH QUESTION, AND IT IS THE ONE A BARE nodes() WAS ALREADY ANSWERING WITHOUT SAYING SO. A row
+# that wants "the text matches Ln <n>, Col <n>" is not asking for a substring and not for an exact value; naming it keeps
+# the two literal readers from being used where a pattern is meant.
+check "a regex call matches a shape the exact and substring calls do not"  "$(nodes_match three '^Editor$')" 1
+check "the same regex call answers 0 where the text is longer"             "$(nodes_match one '^Editor$')" 0
+check "a regex call finds a status-line shape"                            "$(nodes_match three 'Edi[a-z]+ settings')" 1
 rm -rf "$T"
 echo "gate_walk_selftest: $checks checks, $fails failed"
 [ "$fails" = 0 ]

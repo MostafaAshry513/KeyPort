@@ -190,6 +190,8 @@ for node in re.findall(r'<node\b[^>]*>', x):
         if got == want: n += 1
     elif mode == 'contains':
         if t and want in html.unescape(t.group(1)): n += 1
+    elif mode == 'match':
+        if t and re.search(want, html.unescape(t.group(1))): n += 1
     else:
         if d and want in html.unescape(d.group(1)): n += 1
 print(n)
@@ -198,6 +200,7 @@ PYN
 nodes_text()     { _node_count "$1" text "$2"; }       # nodes_text <dump> <exact text>
 nodes_contains() { _node_count "$1" contains "$2"; }   # nodes_contains <dump> <substring of text>
 nodes_desc()     { _node_count "$1" desc "$2"; }       # nodes_desc <dump> <substring of content-desc>
+nodes_match()    { _node_count "$1" match "$2"; }      # nodes_match <dump> <regex the text attribute matches>
 offscreen() { python3 - "$OUT/$1.xml" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); n=0
@@ -213,16 +216,25 @@ hide() { imeup && { adb shell input keyevent 4; sleep 1.5; }; }
 CLOSEB='content-desc="Close tab '
 fresh clear; texts w1 >/dev/null
 keepframe W01-first-launch W01 "fresh install opens on the Welcome tab with the editor visible, nothing overlapping, no dialog"
-W1A=$(nodes w1 'text="Open file by name"'); W1B=$(nodes w1 "${CLOSEB}Welcome\""); W1C=$(nodes w1 'Ln 1, Col 1'); W1D=$(nodes w1 "isn't responding\|has stopped\|text=\"Wait\"\|text=\"Close app\"")
+# EACH COUNT NAMES ITS QUESTION. The Welcome label is an exact text attribute; the tab's close button is a content-desc
+# carrying the tab's name; the status line is a text that CONTAINS 'Ln 1, Col 1'; a dialog is a text that MATCHES an
+# alternation. All four were one bare regex before, and nothing in a call said which of the four it was asking.
+W1A=$(nodes_text w1 'Open file by name'); W1B=$(nodes_desc w1 'Close tab Welcome'); W1C=$(nodes_contains w1 'Ln 1, Col 1'); W1D=$(nodes_match w1 "isn't responding|has stopped|^Wait$|^Close app$")
 res W01-NODES "Welcome content drawn (Open file by name nodes $W1A, expect 1+), Welcome tab has a close button ($W1B, expect 1), status line 'Ln 1, Col 1' ($W1C, expect 1+), no ANR or crash dialog nodes ($W1D, expect 0)" $([ "$W1A" -ge 1 ] && [ "$W1B" = 1 ] && [ "$W1C" -ge 1 ] && [ "$W1D" = 0 ] && [ "$FRAME_OK" = 1 ] && echo 1 || echo 0) "w1.xml W01-first-launch.png"
 keepframe W02-welcome W02 "the Welcome panel lists the real shortcuts (open file by name, open folder, palette) and is fully readable"
-W2=0; for t in 'Ctrl+P' 'Ctrl+Shift+P' 'Ctrl+G' 'Open file by name' 'Command palette (every command)' 'Go to line'; do [ "$(nodes w1 "text=\"$t\"")" -ge 1 ] && W2=$((W2+1)); done; W2O=$(offscreen w1)
+# THE SIX LABELS ARE EXACT TEXT, so nodes_text: a shortcut row whose label IS that string, not a node whose text happens
+# to contain it. 'Go to line' contains nothing else today, and the next label added could.
+W2=0; for t in 'Ctrl+P' 'Ctrl+Shift+P' 'Ctrl+G' 'Open file by name' 'Command palette (every command)' 'Go to line'; do [ "$(nodes_text w1 "$t")" -ge 1 ] && W2=$((W2+1)); done; W2O=$(offscreen w1)
 res W02-NODES "the Welcome shortcut list has its rows ($W2 of 6 key/label nodes present, expect 6) and no text node runs off the 2400x1080 window ($W2O, expect 0)" $([ "$W2" = 6 ] && [ "$W2O" = 0 ] && [ "$FRAME_OK" = 1 ] && echo 1 || echo 0) "w1.xml W02-welcome.png"
 ctrl n; sleep 2; texts w3 >/dev/null; keepframe W03-new-tab W03 "Ctrl+N adds a second tab; the strip shows both names and a close button on each"
-W3C=$(nodes w3 "$CLOSEB"); W3W=$(nodes w3 'text="Welcome"')
+# A CLOSE BUTTON IS A CONTENT-DESC ('Close tab <name>') and the tab's own name is an exact text: two attributes, two
+# questions, one bare regex answering both before.
+W3C=$(nodes_desc w3 'Close tab '); W3W=$(nodes_text w3 'Welcome')
 res W03-NODES "after Ctrl+N the strip has two tabs: close buttons $W3C (expect 2), the Welcome tab name still present ($W3W, expect 1+)" $([ "$W3C" = 2 ] && [ "$W3W" -ge 1 ] && [ "$FRAME_OK" = 1 ] && echo 1 || echo 0) "w3.xml W03-new-tab.png"
 ctrl w; sleep 2; texts w4 >/dev/null; keepframe W04-tab-close W04 "closing the second tab returns to the previous tab with the editor and status line intact"
-W4C=$(nodes w4 "$CLOSEB"); W4S=$(nodes w4 'Ln [0-9]*, Col')
+# The same content-desc close button, and a status line MATCHED rather than contained: the claim is that a Ln/Col read
+# is there, and the numbers are not known in advance.
+W4C=$(nodes_desc w4 'Close tab '); W4S=$(nodes_match w4 'Ln [0-9]+, Col')
 res W04-NODES "after Ctrl+W one tab is left: close buttons $W4C (expect 1), status line present ($W4S, expect 1+)" $([ "$W4C" = 1 ] && [ "$W4S" -ge 1 ] && [ "$FRAME_OK" = 1 ] && echo 1 || echo 0) "w4.xml W04-tab-close.png"
 printf 'def gate():\n    return 1\n\n' > /tmp/gate.py; for i in $(seq 1 40); do echo "gate_$i = $i" >> /tmp/gate.py; done; echo "مرحبا" >> /tmp/gate.py
 adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/gate.py /sdcard/Documents/kpproj/gate.py >/dev/null
@@ -240,11 +252,14 @@ sleep 4
 if [ -z "$GWWHY" ]; then
 adb shell input tap 1200 400; sleep 1; txt "x"; ctrl s; sleep 2; hide; SG=$(status e1)
 keepframe W05-file-edit W05 "gate.py opens from the tree, a keystroke reaches the editor and Ctrl+S saves it (status '$SG')"
-W5T=$(nodes e1 "${CLOSEB}gate.py\""); adb exec-out cat /sdcard/Documents/kpproj/gate.py > "$OUT/dev-gate5.py" 2>/dev/null; W5X=$(grep -c 'x' "$OUT/dev-gate5.py"); W5L=$(wc -l < "$OUT/dev-gate5.py" | tr -d ' ')
+W5T=$(nodes_desc e1 'Close tab gate.py')   # the tab's own close button, by the name it carries; adb exec-out cat /sdcard/Documents/kpproj/gate.py > "$OUT/dev-gate5.py" 2>/dev/null; W5X=$(grep -c 'x' "$OUT/dev-gate5.py"); W5L=$(wc -l < "$OUT/dev-gate5.py" | tr -d ' ')
 res W05-NODES "gate.py is open as a tab (close-button nodes $W5T, expect 1), the status line shows '$SG' (expect Ln/Col), and Ctrl+S wrote the typed x to the device copy ($W5L lines incl. the Arabic fixture line, expect 44; the typed x is the only 'x' and sits in a line that has no x in the fixture: lines with x = $W5X, expect 1)" $([ "$W5T" = 1 ] && [ -n "$SG" ] && [ "$W5L" -ge 44 ] && [ "$W5X" = 1 ] && [ "$FRAME_OK" = 1 ] && echo 1 || echo 0) "e1.xml dev-gate5.py W05-file-edit.png"
 adb shell input keycombination $CTRL 73; sleep 2; texts w6 >/dev/null; keepframe W06-split W06 "Ctrl+backslash splits into two panes that both draw the file, with a status line in the focused pane"
-W6C=$(nodes w6 'text="def gate()'); W6S=$(nodes w6 'Ln [0-9]*, Col')
-adb shell input keycombination $CTRL 73; sleep 2; texts w6b >/dev/null; W6U=$(nodes w6b 'text="def gate()')
+# A pane that draws the file carries a text that CONTAINS the fixture's first line; the status line is a text MATCHING a
+# Ln/Col shape. Two panes are counted by the first, which is why a substring is the right reader and a count of editors
+# would have been a different question.
+W6C=$(nodes_contains w6 'def gate()'); W6S=$(nodes_match w6 'Ln [0-9]+, Col')
+adb shell input keycombination $CTRL 73; sleep 2; texts w6b >/dev/null; W6U=$(nodes_contains w6b 'def gate()')
 res W06-NODES "split gives two panes that both draw the file (editor nodes with the file text $W6C, expect 2), a status line in the focused pane ($W6S, expect 1+); Ctrl+backslash again merges them back (editor nodes $W6U, expect 1)" $([ "$W6C" = 2 ] && [ "$W6S" -ge 1 ] && [ "$W6U" = 1 ] && [ "$FRAME_OK" = 1 ] && echo 1 || echo 0) "w6.xml w6b.xml W06-split.png"
 else
   resn W05-NODES "gate.py opens from the tree, a keystroke reaches the editor and Ctrl+S saves it" 0 "not measured: $GWWHY"
@@ -257,7 +272,7 @@ raw th-before; PB=$(px th-before 2200 300)
 calt t; sleep 2; keepframe W08-theme W08 "a theme change repaints the editor AND the settings page, not just the editor"
 raw th-after; PA=$(px th-after 2200 300); TMOVED=$(diffraw th-before th-after)
 res W08-THEME-PIXELS "the theme change must alter pixels on screen ($TMOVED of sampled pixels, expect > 0.02) AND the settings panel pixel (2200,300) must change colour ($PB -> $PA)" $(python3 -c "print(1 if float('$TMOVED')>0.02 and '$PB'!='$PA' and '$FRAME_OK'=='1' else 0)") "th-before.raw th-after.raw W08-theme.png (the frame this row keeps must exist: FRAME_OK=$FRAME_OK)"
-key esc; sleep 2; texts w8 >/dev/null; W8C=$(nodes w8 'content-desc="Close settings"')
+key esc; sleep 2; texts w8 >/dev/null; W8C=$(nodes_desc w8 'Close settings')   # the settings sheet's own close button, by its content-desc
 res W08-SETTINGS-CLOSED "Esc closes the Settings screen (Close settings nodes $W8C, expect 0)" $([ "$W8C" = 0 ] && echo 1 || echo 0) "w8.xml"
 # W09 fling/drag-back is covered by GAP-FLING-DRAG in the gap_rows job (red on main, green on the fix); no separate walk row.
 PF=/data/data/$PKG/files/kp_in
@@ -290,14 +305,14 @@ else
   resn W10-BANNER-IME "terminal open, project folder open with access missing, keyboard up (expect up): the terminal header is up (expect 1+) and the all-files banner is hidden so the pane keeps its rows (banner nodes, expect 0)" "" "the terminal panel could not be brought up, so the terminal this row reads was never opened: ${PANEL_WHY:-see panel.txt}"
   resn W10-PTY-NONEWLINE "positive control: typed 'ctl' and 'end' must both reach cat's file (ctl x1, end x1) before the keyboard toggle says anything" "" "the terminal panel could not be brought up, so nothing was typed into a terminal and the keyboard toggle was never measured: ${PANEL_WHY:-see panel.txt}"
 fi
-tapt cterm '^Close terminal$'; sleep 1; adb shell input tap 1200 400; sleep 1; texts w11a >/dev/null; TM=$(nodes w11a 'Terminal 1/1')
+tapt cterm '^Close terminal$'; sleep 1; adb shell input tap 1200 400; sleep 1; texts w11a >/dev/null; TM=$(nodes_contains w11a 'Terminal 1/1')   # the terminal's own counter text
 res W11-TERMINAL-CLOSED "the terminal panel is closed and focus is in the editor before the find bar opens (terminal header nodes $TM, expect 0); with the terminal focused Ctrl+F belongs to the shell" $([ "$TM" = 0 ] && echo 1 || echo 0) "w11a.xml"
 ctrl f; sleep 2; txt "gate_17"; sleep 1; texts f1 >/dev/null
 frame W11-find W11 "the find bar takes 'gate_17', highlights the one match and the match count reads 1/1"
 FQ=$(nodes f1 'text="gate_17"'); FC=$(nodes f1 '1/1')
 res W11-NODES "the find field holds the query (text nodes 'gate_17' $FQ, expect 1+) and the count reads 1/1 (nodes $FC, expect 1; gate_17 occurs once in the fixture)" $([ "$FQ" -ge 1 ] && [ "$FC" -ge 1 ] && echo 1 || echo 0) "f1.xml W11-find.png"
 key esc; sleep 1
-adb shell input tap 1200 400; sleep 1; hide; ST=$(status w12a); texts w12b >/dev/null; TM2=$(nodes w12b 'Terminal 1/1')
+adb shell input tap 1200 400; sleep 1; hide; ST=$(status w12a); texts w12b >/dev/null; TM2=$(nodes_contains w12b 'Terminal 1/1')   # the same counter, after the row's own steps
 res W12-EDITOR-FOCUS "focus is in the gate.py editor: status '$ST' present, terminal header nodes $TM2 (expect 0)" $([ -n "$ST" ] && [ "$TM2" = 0 ] && echo 1 || echo 0) "w12a.xml w12b.xml"
 # adb "input text" cannot type Arabic (it types nothing), so the Arabic line is in the pushed fixture; the walk edits and saves through the
 # app and the device copy must still hold the exact bytes (round trip), and the frame shows the line rendered. Soft-keyboard Arabic typing stays MANUAL.
@@ -310,7 +325,7 @@ d=open(sys.argv[1],'rb').read(); w=b'\xd9\x85\xd8\xb1\xd8\xad\xd8\xa8\xd8\xa7'
 print(sum(1 for l in d.split(b'\n') if l.strip(b'\r')==w))
 PYX
 )
-texts w12c >/dev/null; ARN=$(nodes w12c 'مرحبا')
+texts w12c >/dev/null; ARN=$(nodes_contains w12c 'مرحبا')   # the Arabic fixture word, as a text the editor draws
 res W12-ARABIC-SAVED "after an edit and Ctrl+S through the app the device copy of gate.py still holds the Arabic line with exactly the bytes d9 85 d8 b1 d8 ad d8 a8 d8 a7 as its own line ($AR such lines, expect 1) and the editor tree shows the word ($ARN nodes, expect 1+)" $([ "${AR:-0}" = 1 ] && [ "${ARN:-0}" -ge 1 ] && echo 1 || echo 0) "dev-gate.py w12c.xml W12-arabic.png"
 
 # The ledger is the judge, not the exit code: after GATE 20 a script with a FAIL row exits 0, so trusting rc alone
