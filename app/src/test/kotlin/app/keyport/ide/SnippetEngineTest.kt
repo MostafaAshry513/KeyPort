@@ -176,7 +176,8 @@ class SnippetEngineTest {
             "rust" to Snippets.rust, "java" to Snippets.java, "c" to Snippets.c,
             "dockerfile" to Snippets.dockerfile, "yaml" to Snippets.yaml,
             "toml" to Snippets.toml, "json" to Snippets.json,
-            "ruby" to Snippets.ruby, "html" to Snippets.html, "css" to Snippets.css, "xml" to Snippets.xml
+            "ruby" to Snippets.ruby, "html" to Snippets.html, "css" to Snippets.css, "xml" to Snippets.xml,
+            "lua" to Snippets.lua
         )
         for ((lang, pack) in packs) {
             assertTrue("$lang has a pack", pack.isNotEmpty())
@@ -244,11 +245,13 @@ class SnippetEngineTest {
             assertTrue("$file reaches a pack", Snippets.forLanguage(Snippets.languageForFile(file)).isNotEmpty())
         }
         // A language with no pack still returns nothing rather than falling back to another language's snippets:
-        // expanding `for` in a Lua file must not insert a shell loop. YAML was this control, then Ruby, and both have
-        // packs now - so the control MOVES to a language that still has none rather than being deleted, because the
-        // fallback it guards against is still possible. Lua is the honest subject: Syntax.kt maps no extension to it,
-        // because no Lua grammar ships.
-        assertTrue("lua has no pack", Snippets.forLanguage("source.lua").isEmpty())
+        // expanding `for` in a markdown file must not insert a shell loop. YAML was this control, then Ruby, then Lua,
+        // and each left it by gaining a pack - which is the point: the control has to be a language that still has none,
+        // and it has to be asked through the path the product takes. markdown is the one that will not gain one (its
+        // structure is computed, see the coverage test below), and languageForFile is what a file name goes through -
+        // the old line handed forLanguage a SCOPE ("source.lua"), which canonicalLanguage reduces to its last segment
+        // and which would have answered empty for a language that had a pack all along.
+        assertTrue("markdown has no pack", Snippets.forLanguage(Snippets.languageForFile("notes.md")).isEmpty())
         assertTrue("unknown extension has no pack", Snippets.forLanguage(Snippets.languageForFile("notes.zzz")).isEmpty())
     }
 

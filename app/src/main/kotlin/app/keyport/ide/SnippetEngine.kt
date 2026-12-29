@@ -808,6 +808,26 @@ object Snippets {
      * PHP: the definitions and the loops that are written over and over. `<?php` is first because every .php file starts
      * with it, and `?->` is the nullsafe call a reader reaches for on a nullable object.
      */
+    /**
+     * LUA IS THE LAST LANGUAGE WITH A KEYWORD TABLE AND NO PACK. Syntax maps .lua to the grammar, CommentSyntax answers
+     * "-- ", KeywordTable has LUA and ScopedWords walks its blocks, so a .lua file has colours, a comment chord and a
+     * scoped word list - and a popup with no snippet rows in it, while every other language with a keyword table has a
+     * pack. The rows below are the shapes a Lua file repeats: a numeric and a generic for, a named and a local
+     * function, a while, an if, a local and the require line. `if` is here although KeywordTable also publishes it,
+     * because publishPlan already drops a server word the pack carries (the snippet wins), so the row costs no
+     * duplicate and the pack stays the same shape as its siblings.
+     */
+    val lua: List<Snippet> = listOf(
+        s("for", "numeric for", "for \${1:i} = 1, \${2:n} do", "\t\$0", "end"),
+        s("forin", "generic for", "for \${1:k}, \${2:v} in pairs(\${3:t}) do", "\t\$0", "end"),
+        s("fn", "function", "function \${1:name}(\${2:args})", "\t\$0", "end"),
+        s("lfn", "local function", "local function \${1:name}(\${2:args})", "\t\$0", "end"),
+        s("while", "while loop", "while \${1:cond} do", "\t\$0", "end"),
+        s("if", "if", "if \${1:cond} then", "\t\$0", "end"),
+        s("local", "local", "local \${1:name} = \${0:value}"),
+        s("req", "require", "local \${1:m} = require('\${2:module}')"),
+    )
+
     val php: List<Snippet> = listOf(
         s("php", "php open tag", "<?php", "\$0"),
         s("fn", "function", "function \${1:name}(\${2:\$arg}) {", "	\$0", "}"),
@@ -881,6 +901,7 @@ object Snippets {
         "toml" -> toml
         "json" -> json
         "ruby" -> ruby
+        "lua" -> lua
         "groovy" -> groovy
         "php" -> php
         "html" -> html
@@ -927,6 +948,7 @@ object Snippets {
         "source.dockerfile" to "dockerfile",
         "source.shell" to "shell",
         "source.ruby" to "ruby",
+        "source.lua" to "lua",
         "source.makefile" to "makefile",
         "source.ignore" to "ignore",
         "text.html.basic" to "html",
