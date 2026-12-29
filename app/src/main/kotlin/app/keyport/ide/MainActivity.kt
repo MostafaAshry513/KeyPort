@@ -5508,7 +5508,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                     android.util.Log.i("KeyPort", "sig: result sigs=${h?.signatures?.size} active=${h?.activeParameter ?: -1} activeSig=${h?.activeSignature ?: -1}")
                     runOnUiThread {
                         if (seq != sigSeq) return@runOnUiThread
-                        val sig = h?.signatures?.getOrNull(h.activeSignature.coerceAtLeast(0))
+                        // THE INDEX IS CHECKED, NOT TRUSTED: an activeSignature past the list blanked the bar while a
+                        // signature existed. See SignatureText.pick.
+                        val sig = h?.signatures?.getOrNull(SignatureText.pick(h.signatures.size, h.activeSignature))
                         sigText = if (sig == null) "" else {
                             val ap = if (h.activeParameter >= 0) h.activeParameter else commas
                             val p = sig.params.getOrNull(ap)?.label
