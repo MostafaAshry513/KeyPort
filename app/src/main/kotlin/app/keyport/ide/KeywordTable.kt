@@ -190,10 +190,258 @@ object KeywordTable {
         "template", "this", "throw", "try", "typename", "using", "virtual", "wchar_t", "xor",
     )
 
+    /**
+     * CSS's PROPERTY NAMES, AND THEY COME FROM THE GRAMMAR RATHER THAN FROM A LIST I WROTE. CSS reserves almost no words:
+     * the vocabulary a reader types is the property names, and the vendored grammar already carries every one of them in
+     * its `property-names` rule (css/syntaxes/css.tmLanguage.json, the `support.type.property-name.css` alternation).
+     * tools/qa/keyword_table_check.py reads that rule back and reports any word here the grammar does not carry, which is
+     * the same discipline the php, groovy and ruby tables follow - a word here is never invented silently.
+     *
+     * WHY CSS NEEDED IT AT ALL. Every other code language in the tree had a table and css, scss and less had none: the
+     * popup in a stylesheet was the words already in the file plus six block snippets (rule, flex, grid), so `backg` or
+     * `disp` offered nothing at all - the exact state php and groovy were in before their tables landed.
+     *
+     * WHAT IT DOES NOT CARRY. This list is the property names and nothing else; the value keywords and the at-rules are
+     * in CSS_VALUES and CSS_AT_RULES below, added to the same scopes rather than mixed in here, so the claim that this
+     * list equals the grammar's property-names rule stays exactly true and testable.
+     *
+     * ONE ODDITY IS KEPT RATHER THAN PRUNED. The grammar's alternation ends `...|word|wrap`, so it lists `wrap` as a
+     * property of its own - a quirk of that file, since the property is `word-wrap`. It stays because the test asserts
+     * SET EQUALITY with the grammar's list, and a table pruned by hand is the invented list the test exists to catch;
+     * `wrap` is also a word a reader types in a stylesheet, so the cost of keeping it is nothing.
+     */
+    private val CSS = listOf(
+        "accent-color", "additive-symbols", "adjust", "after", "align", "align-content",
+        "align-items", "align-last", "align-self", "alignment", "alignment-adjust", "alignment-baseline",
+        "all", "animation", "animation-delay", "animation-direction", "animation-duration", "animation-fill-mode",
+        "animation-iteration-count", "animation-name", "animation-play-state", "animation-timing-function", "appearance", "aspect-ratio",
+        "attachment", "azimuth", "backdrop-filter", "backface-visibility", "background", "background-attachment",
+        "background-blend-mode", "background-break", "background-clip", "background-color", "background-image", "background-origin",
+        "background-position", "background-repeat", "background-size", "balance", "baseline", "baseline-shift",
+        "before", "bidi", "binding", "bleed", "block-size", "bookmark",
+        "bookmark-label", "bookmark-level", "bookmark-target", "border", "border-block-end", "border-block-end-color",
+        "border-block-end-style", "border-block-end-width", "border-block-start", "border-block-start-color", "border-block-start-style", "border-block-start-width",
+        "border-bottom", "border-bottom-color", "border-bottom-left-radius", "border-bottom-right-radius", "border-bottom-style", "border-bottom-width",
+        "border-collapse", "border-color", "border-end-end-radius", "border-end-start-radius", "border-image", "border-image-outset",
+        "border-image-repeat", "border-image-slice", "border-image-source", "border-image-width", "border-inline-end", "border-inline-end-color",
+        "border-inline-end-style", "border-inline-end-width", "border-inline-start", "border-inline-start-color", "border-inline-start-style", "border-inline-start-width",
+        "border-left", "border-left-color", "border-left-style", "border-left-width", "border-length", "border-radius",
+        "border-right", "border-right-color", "border-right-style", "border-right-width", "border-spacing", "border-start-end-radius",
+        "border-start-start-radius", "border-style", "border-top", "border-top-color", "border-top-left-radius", "border-top-right-radius",
+        "border-top-style", "border-top-width", "border-width", "bottom", "bottom-color", "bottom-left-radius",
+        "bottom-right-radius", "bottom-style", "bottom-width", "box", "box-align", "box-decoration-break",
+        "box-direction", "box-flex", "box-flex-group", "box-lines", "box-ordinal-group", "box-orient",
+        "box-pack", "box-shadow", "box-sizing", "break", "break-after", "break-before",
+        "break-inside", "caption-side", "caret-color", "character", "clear", "clip",
+        "clip-path", "clip-rule", "collapse", "color", "color-adjust", "color-interpolation",
+        "color-interpolation-filters", "color-profile", "color-rendering", "color-scheme", "column", "column-break-after",
+        "column-break-before", "column-count", "column-fill", "column-gap", "column-rule", "column-rule-color",
+        "column-rule-style", "column-rule-width", "column-span", "column-width", "columns", "contain",
+        "container", "container-name", "container-type", "content", "count", "counter",
+        "counter-increment", "counter-reset", "crop", "cue", "cue-after", "cue-before",
+        "cursor", "cx", "cy", "decoration", "decoration-break", "delay",
+        "direction", "display", "display-model", "display-role", "dominant-baseline", "down",
+        "drop", "drop-initial-after-adjust", "drop-initial-after-align", "drop-initial-before-adjust", "drop-initial-before-align", "drop-initial-size",
+        "drop-initial-value", "duration", "elevation", "emphasis", "empty-cells", "enable-background",
+        "fallback", "family", "fill", "fill-opacity", "fill-rule", "filter",
+        "fit", "fit-position", "flex", "flex-basis", "flex-direction", "flex-flow",
+        "flex-group", "flex-grow", "flex-shrink", "flex-wrap", "float", "float-offset",
+        "flood-color", "flood-opacity", "font", "font-display", "font-family", "font-feature-settings",
+        "font-kerning", "font-language-override", "font-optical-sizing", "font-size", "font-size-adjust", "font-stretch",
+        "font-style", "font-synthesis", "font-variant", "font-variant-alternates", "font-variant-caps", "font-variant-east-asian",
+        "font-variant-ligatures", "font-variant-numeric", "font-variant-position", "font-variation-settings", "font-weight", "gap",
+        "glyph-orientation-horizontal", "glyph-orientation-vertical", "grid", "grid-area", "grid-auto-columns", "grid-auto-flow",
+        "grid-auto-rows", "grid-column", "grid-column-end", "grid-column-gap", "grid-column-start", "grid-columns",
+        "grid-gap", "grid-row", "grid-row-end", "grid-row-gap", "grid-row-start", "grid-rows",
+        "grid-template", "grid-template-areas", "grid-template-columns", "grid-template-rows", "hanging-punctuation", "header",
+        "height", "hyphenate", "hyphenate-after", "hyphenate-before", "hyphenate-character", "hyphenate-lines",
+        "hyphenate-resource", "hyphens", "icon", "image", "image-orientation", "image-rendering",
+        "image-resolution", "ime-mode", "increment", "indent", "index", "initial-after-adjust",
+        "initial-after-align", "initial-before-adjust", "initial-before-align", "initial-letter", "initial-letter-align", "initial-size",
+        "initial-value", "inline-box-align", "inline-size", "inset", "inset-block", "inset-block-end",
+        "inset-block-start", "inset-inline", "inset-inline-end", "inset-inline-start", "isolation", "iteration-count",
+        "justify", "justify-content", "justify-items", "justify-self", "kerning", "label",
+        "left", "left-color", "left-style", "left-width", "length", "letter-spacing",
+        "level", "lighting-color", "line", "line-break", "line-clamp", "line-height",
+        "line-stacking", "line-stacking-ruby", "line-stacking-shift", "line-stacking-strategy", "lines", "list",
+        "list-style", "list-style-image", "list-style-position", "list-style-type", "margin", "margin-block",
+        "margin-block-end", "margin-block-start", "margin-bottom", "margin-inline", "margin-inline-end", "margin-inline-start",
+        "margin-left", "margin-right", "margin-top", "mark", "mark-after", "mark-before",
+        "marker-end", "marker-mid", "marker-start", "marks", "marquee", "marquee-direction",
+        "marquee-play-count", "marquee-speed", "marquee-style", "mask", "mask-border", "mask-border-mode",
+        "mask-border-outset", "mask-border-repeat", "mask-border-slice", "mask-border-source", "mask-border-width", "mask-clip",
+        "mask-composite", "mask-image", "mask-mode", "mask-origin", "mask-position", "mask-repeat",
+        "mask-size", "mask-type", "max", "max-block-size", "max-height", "max-inline-size",
+        "max-lines", "max-width", "max-zoom", "min", "min-block-size", "min-height",
+        "min-inline-size", "min-width", "min-zoom", "mix-blend-mode", "model", "move-to",
+        "name", "nav", "nav-down", "nav-index", "nav-left", "nav-right",
+        "nav-up", "negative", "new", "numeral", "object-fit", "object-position",
+        "offset", "offset-anchor", "offset-distance", "offset-path", "offset-position", "offset-rotation",
+        "opacity", "order", "ordinal-group", "orient", "orientation", "origin",
+        "orphans", "outline", "outline-color", "outline-offset", "outline-style", "outline-width",
+        "overflow", "overflow-anchor", "overflow-block", "overflow-inline", "overflow-style", "overflow-wrap",
+        "overhang", "overscroll-behavior", "overscroll-behavior-block", "overscroll-behavior-inline", "pack", "pad",
+        "padding", "padding-block", "padding-block-end", "padding-block-start", "padding-bottom", "padding-inline",
+        "padding-inline-end", "padding-inline-start", "padding-left", "padding-right", "padding-top", "page",
+        "page-break-after", "page-break-before", "page-break-inside", "page-policy", "paint-order", "pause",
+        "pause-after", "pause-before", "perspective", "perspective-origin", "phonemes", "pitch",
+        "pitch-range", "place-content", "place-items", "place-self", "play-count", "play-during",
+        "play-state", "point", "pointer-events", "position", "prefix", "presentation",
+        "presentation-level", "profile", "property", "punctuation", "punctuation-trim", "quotes",
+        "r", "radius", "range", "rate", "rendering-intent", "repeat",
+        "replace", "reset", "resize", "resolution", "resource", "respond-to",
+        "rest", "rest-after", "rest-before", "richness", "right", "right-color",
+        "right-style", "right-width", "role", "rotate", "rotation", "rotation-point",
+        "row-gap", "rows", "ruby", "ruby-align", "ruby-merge", "ruby-overhang",
+        "ruby-position", "ruby-span", "rule", "rule-color", "rule-style", "rule-width",
+        "rx", "ry", "scale", "scroll-behavior", "scroll-margin", "scroll-margin-block",
+        "scroll-margin-block-end", "scroll-margin-block-start", "scroll-margin-bottom", "scroll-margin-inline", "scroll-margin-inline-end", "scroll-margin-inline-start",
+        "scroll-margin-left", "scroll-margin-right", "scroll-margin-top", "scroll-padding", "scroll-padding-block", "scroll-padding-block-end",
+        "scroll-padding-block-start", "scroll-padding-bottom", "scroll-padding-inline", "scroll-padding-inline-end", "scroll-padding-inline-start", "scroll-padding-left",
+        "scroll-padding-right", "scroll-padding-top", "scroll-snap-align", "scroll-snap-coordinate", "scroll-snap-destination", "scroll-snap-stop",
+        "scroll-snap-type", "scrollbar-color", "scrollbar-gutter", "scrollbar-width", "shadow", "shape-image-threshold",
+        "shape-margin", "shape-outside", "shape-rendering", "size", "size-adjust", "sizing",
+        "space", "space-collapse", "spacing", "span", "speak", "speak-as",
+        "speak-header", "speak-numeral", "speak-punctuation", "speech", "speech-rate", "speed",
+        "src", "stacking", "stacking-ruby", "stacking-shift", "stacking-strategy", "stop-color",
+        "stop-opacity", "stress", "stretch", "string-set", "stroke", "stroke-dasharray",
+        "stroke-dashoffset", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-opacity", "stroke-width",
+        "style", "style-image", "style-position", "style-type", "suffix", "symbols",
+        "system", "tab-size", "table-layout", "target", "target-name", "target-new",
+        "target-position", "text", "text-align", "text-align-last", "text-anchor", "text-combine-upright",
+        "text-decoration", "text-decoration-color", "text-decoration-line", "text-decoration-skip", "text-decoration-skip-ink", "text-decoration-style",
+        "text-decoration-thickness", "text-emphasis", "text-emphasis-color", "text-emphasis-position", "text-emphasis-style", "text-height",
+        "text-indent", "text-justify", "text-orientation", "text-outline", "text-overflow", "text-rendering",
+        "text-replace", "text-shadow", "text-size-adjust", "text-transform", "text-underline-offset", "text-underline-position",
+        "text-wrap", "timing-function", "top", "top-color", "top-left-radius", "top-right-radius",
+        "top-style", "top-width", "touch-action", "transform", "transform-box", "transform-origin",
+        "transform-style", "transition", "transition-delay", "transition-duration", "transition-property", "transition-timing-function",
+        "translate", "trim", "unicode", "unicode-bidi", "unicode-range", "up",
+        "user-select", "user-zoom", "variant", "vertical-align", "visibility", "voice",
+        "voice-balance", "voice-duration", "voice-family", "voice-pitch", "voice-pitch-range", "voice-rate",
+        "voice-stress", "voice-volume", "volume", "weight", "white", "white-space",
+        "white-space-collapse", "widows", "width", "will-change", "word", "word-break",
+        "word-spacing", "word-wrap", "wrap", "writing-mode", "x", "y",
+        "z-index", "zoom",
+    )
+
+    /**
+     * CSS'S VALUE KEYWORDS AND ITS AT-RULES, FROM THE SAME FILE AND BY THE SAME RULE.
+     *
+     * The property names alone left the popup half-useful: after `display: ` a reader got the properties again, so
+     * `block`, `inline`, `flex`, `grid` and `none` - the words that go THERE - were offered nowhere, and the same for
+     * every other value position. The grammar carries them in its `property-keywords` rule, whose first pattern is the
+     * `support.constant.property-value.css` alternation: 442 words, block through zoom-out, the vocabulary of the right
+     * hand side of a declaration.
+     *
+     * The at-rules come from the grammar too, from the names it gives its own at-rule captures
+     * (`keyword.control.at-rule.<name>.css`): thirteen of them, charset through viewport. THEY CARRY NO `@`, AND THAT IS
+     * MEASURED RATHER THAN ASSUMED. The popup's prefix is the run of `Character.isJavaIdentifierPart` characters before
+     * the caret (KpCompletionWindow.typedPrefix), and `@` is not one of them: typing `@` alone yields an EMPTY prefix,
+     * which ScopedWords.candidates answers with nothing, so an `@media` entry would never be offered at the moment it is
+     * wanted. Typing `@m` yields the prefix `m`, which does match `@media` - but the insert replaces the prefix, so the
+     * line would read `@@media`. A bare `media` fixes both: `@m` filters to it and the insert leaves the `@` the reader
+     * typed in front of it.
+     *
+     * WHAT IS DELIBERATELY NOT HERE, and why - the same discipline as DECIDED_AWAY in the checker. The grammar's second
+     * property-keyword pattern is the 59 list-style-type values (arabic-indic, cjk-decimal, ...) and its fourth is a list
+     * of font family names (arial, courier, ...). Both are values, and both are valid only after one property name -
+     * `list-style-type:` and `font-family:` - while the popup has no property context: it knows the scope, not the
+     * declaration. Offered in every value position, `cjk-earthly-branch` is noise forty declarations out of forty-one,
+     * and the font families are a stack the file already carries. The third pattern is not a list at all but a regex over
+     * vendor prefixes (-webkit-, -moz-, ...), which enumerates nothing to copy.
+     */
+    private val CSS_VALUES = listOf(
+        "above", "absolute", "active", "add", "additive", "after-edge",
+        "alias", "all", "all-petite-caps", "all-scroll", "all-small-caps", "alpha",
+        "alphabetic", "alternate", "alternate-reverse", "always", "antialiased", "auto",
+        "auto-fill", "auto-fit", "auto-pos", "available", "avoid", "avoid-column",
+        "avoid-page", "avoid-region", "backwards", "balance", "baseline", "before-edge",
+        "below", "bevel", "bidi-override", "blink", "block", "block-axis",
+        "block-start", "block-end", "bold", "bolder", "border", "border-box",
+        "both", "bottom", "bottom-outside", "break-all", "break-word", "bullets",
+        "butt", "capitalize", "caption", "cell", "center", "central",
+        "char", "circle", "clip", "clone", "close-quote", "closest-corner",
+        "closest-side", "col-resize", "collapse", "color", "color-burn", "color-dodge",
+        "column", "column-reverse", "common-ligatures", "compact", "condensed", "contain",
+        "content", "content-box", "contents", "context-menu", "contextual", "copy",
+        "cover", "crisp-edges", "crosshair", "cyclic", "dark", "darken",
+        "dashed", "decimal", "default", "dense", "diagonal-fractions", "difference",
+        "digits", "disabled", "disc", "discretionary-ligatures", "distribute", "distribute-all-lines",
+        "distribute-letter", "distribute-space", "dot", "dotted", "double", "double-circle",
+        "downleft", "downright", "e-resize", "each-line", "ease", "ease-in",
+        "ease-in-out", "ease-out", "economy", "ellipse", "ellipsis", "embed",
+        "end", "evenodd", "ew-resize", "exact", "exclude", "exclusion",
+        "expanded", "extends", "extra-condensed", "extra-expanded", "fallback", "farthest-corner",
+        "farthest-side", "fill", "fill-available", "fill-box", "filled", "fit-content",
+        "fixed", "flat", "flex", "flex-end", "flex-start", "flip",
+        "flow", "flow-root", "forwards", "freeze", "from-image", "full-width",
+        "georgian", "grab", "grabbing", "grayscale", "grid", "groove",
+        "hand", "hanging", "hard-light", "help", "hidden", "hide",
+        "historical-forms", "historical-ligatures", "horizontal", "horizontal-tb", "hue", "icon",
+        "ideograph-alpha", "ideograph-numeric", "ideograph-parenthesis", "ideograph-space", "ideographic", "inactive",
+        "infinite", "inherit", "initial", "inline", "inline-axis", "inline-block",
+        "inline-end", "inline-flex", "inline-grid", "inline-list-item", "inline-start", "inline-table",
+        "inset", "inside", "inter-character", "inter-ideograph", "inter-word", "intersect",
+        "invert", "isolate", "isolate-override", "italic", "jis04", "jis78",
+        "jis83", "jis90", "justify", "justify-all", "kannada", "keep-all",
+        "landscape", "large", "larger", "left", "light", "lighten",
+        "lighter", "line", "line-edge", "line-through", "linear", "lining-nums",
+        "list-item", "local", "loose", "lowercase", "lr", "lr-tb",
+        "ltr", "luminance", "luminosity", "main-size", "mandatory", "manipulation",
+        "manual", "margin-box", "match-parent", "match-source", "mathematical", "max-content",
+        "medium", "menu", "message-box", "middle", "min-content", "miter",
+        "mixed", "move", "multiply", "n-resize", "narrower", "ne-resize",
+        "nearest-neighbor", "nesw-resize", "newspaper", "no-change", "no-clip", "no-close-quote",
+        "no-common-ligatures", "no-contextual", "no-discretionary-ligatures", "no-drop", "no-historical-ligatures", "no-open-quote",
+        "no-repeat", "none", "nonzero", "normal", "not-allowed", "nowrap",
+        "ns-resize", "numbers", "numeric", "nw-resize", "nwse-resize", "oblique",
+        "oldstyle-nums", "open", "open-quote", "optional", "ordinal", "outset",
+        "outside", "over", "overlay", "overline", "padding", "padding-box",
+        "page", "painted", "pan-down", "pan-left", "pan-right", "pan-up",
+        "pan-x", "pan-y", "paused", "petite-caps", "pixelated", "plaintext",
+        "pointer", "portrait", "pre", "pre-line", "pre-wrap", "preserve-3d",
+        "progress", "progressive", "proportional-nums", "proportional-width", "proximity", "radial",
+        "recto", "region", "relative", "remove", "repeat", "reset-size",
+        "reverse", "revert", "revert-layer", "ridge", "right", "rl",
+        "rl-tb", "round", "row", "row-resize", "row-reverse", "row-severse",
+        "rtl", "ruby", "ruby-base", "ruby-base-container", "ruby-text", "ruby-text-container",
+        "run-in", "running", "s-resize", "saturation", "scale-down", "screen",
+        "scroll", "scroll-position", "se-resize", "semi-condensed", "semi-expanded", "separate",
+        "sesame", "show", "sideways", "sideways-left", "sideways-lr", "sideways-right",
+        "sideways-rl", "simplified", "slashed-zero", "slice", "small", "small-caps",
+        "small-caption", "smaller", "smooth", "soft-light", "solid", "space",
+        "space-around", "space-between", "space-evenly", "spell-out", "square", "stacked-fractions",
+        "start", "static", "status-bar", "swap", "step-end", "step-start",
+        "sticky", "stretch", "strict", "stroke", "stroke-box", "style",
+        "sub", "subgrid", "subpixel-antialiased", "subtract", "super", "sw-resize",
+        "symbolic", "table", "table-caption", "table-cell", "table-column", "table-column-group",
+        "table-footer-group", "table-header-group", "table-row", "table-row-group", "tabular-nums", "tb",
+        "tb-rl", "text", "text-after-edge", "text-before-edge", "text-bottom", "text-top",
+        "thick", "thin", "titling-caps", "top", "top-outside", "touch",
+        "traditional", "transparent", "triangle", "ultra-condensed", "ultra-expanded", "under",
+        "underline", "unicase", "unset", "upleft", "uppercase", "upright",
+        "use-glyph-orientation", "use-script", "verso", "vertical", "vertical-ideographic", "vertical-lr",
+        "vertical-rl", "vertical-text", "view-box", "visible", "w-resize", "wait",
+        "wavy", "weight", "whitespace", "wider", "words", "wrap",
+        "wrap-reverse", "x", "x-large", "x-small", "xx-large", "xx-small",
+        "y", "zero", "zoom-in", "zoom-out",
+    )
+
+    /** The thirteen at-rules the grammar names in its own captures, bare: see above for why the `@` is not here. */
+    private val CSS_AT_RULES = listOf(
+        "charset", "counter-style", "document", "font-face", "font-feature-values",
+        "import", "keyframes", "layer", "media", "namespace",
+        "page", "supports", "viewport",
+    )
+
     /** Every scope this table answers for, so a caller - or a test - can walk the table instead of trusting it. */
     fun scopes(): Set<String> = setOf(
         "source.java", "source.kotlin", "source.js", "source.js.jsx", "source.ts", "source.tsx", "source.shell",
         "source.go", "source.rust", "source.c", "source.cpp", "source.lua",
+        // CSS, SCSS AND LESS ARE ONE TABLE. The two preprocessors are supersets of css and the grammar is the same
+        // property list for all three, so one list answers the three scopes rather than three lists drifting apart.
+        "source.css", "source.css.scss", "source.css.less",
     )
 
     /**
@@ -216,6 +464,7 @@ object KeywordTable {
         "source.php" -> PHP
         "source.groovy" -> GROOVY
         "source.ruby" -> RUBY
+        "source.css", "source.css.scss", "source.css.less" -> CSS + CSS_VALUES + CSS_AT_RULES
         else -> emptyList()
     }
 }

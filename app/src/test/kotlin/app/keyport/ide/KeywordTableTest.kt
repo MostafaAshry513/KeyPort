@@ -17,6 +17,7 @@ class KeywordTableTest {
     private val scopesWithATable = listOf(
         "source.java", "source.kotlin", "source.js", "source.js.jsx", "source.ts", "source.tsx", "source.shell",
         "source.go", "source.rust", "source.c", "source.cpp", "source.php", "source.groovy", "source.ruby",
+        "source.css", "source.css.scss", "source.css.less",
     )
 
     private val scopesWithoutATable = listOf(
@@ -41,13 +42,105 @@ class KeywordTableTest {
     }
 
     @Test fun everyWordIsAnIdentifier() {
-        val shape = Regex("[A-Za-z_][A-Za-z0-9_]*")
+        // A CSS PROPERTY NAME CARRIES HYPHENS AND IS STILL ONE WORD: `align-content` is what the language spells it, and
+        // the grammar's own rule lists it that way. Every other table here is a reserved word, and a reserved word in
+        // those languages cannot carry a hyphen - which is why the shape is per language rather than one regex.
+        val keyword = Regex("[A-Za-z_][A-Za-z0-9_]*")
+        val property = Regex("[a-z][a-z0-9-]*")
         for (scope in scopesWithATable) {
+            val shape = if (scope.startsWith("source.css")) property else keyword
             for (w in KeywordTable.keywordsFor(scope)) {
                 assertTrue("$w in $scope is not an identifier", shape.matches(w))
             }
         }
     }
+
+    /**
+     * THE CSS TABLE IS THE GRAMMAR'S OWN LIST, and this is the claim that makes it trustworthy: css reserves almost no
+     * words, so the vocabulary is the property names, and every one of them is already in the vendored grammar's
+     * `property-names` rule. The test reads that rule back out of the asset and requires the table to be exactly it -
+     * not a subset (a word dropped is a word the popup cannot offer) and not a superset (a word added by hand is the
+     * invented list this table exists to avoid).
+     */
+    /**
+     * THE CSS TABLE IS THE GRAMMAR'S OWN LIST, and this is the claim that makes it trustworthy: css reserves almost no
+     * words, so the vocabulary is the property names plus the value keywords plus the at-rules, and every one of them is
+     * already in the vendored grammar. The test reads all three rules back out of the asset and requires the popup's
+     * words to be exactly their union - not a subset (a word dropped is a word the popup cannot offer) and not a
+     * superset (a word added by hand is the invented list this table exists to avoid).
+     */
+    @Test fun theCssTableIsTheGrammarsOwnLists() {
+        val names = cssRuleWords("property-names", 0)
+        val values = cssRuleWords("property-keywords", 0)
+        val atRules = cssAtRuleNames()
+        assertTrue("the property list did not parse out of the grammar (${names.size} words), so this test cannot judge "
+                + "the table", names.size > 100)
+        assertTrue("the value list did not parse out of the grammar (${values.size} words), so this test cannot judge "
+                + "the table", values.size > 100)
+        assertTrue("the at-rule list did not parse out of the grammar (${atRules.size} names)", atRules.size > 5)
+        val returned = KeywordTable.keywordsFor("source.css").toSet()
+        // THE THREE LISTS OVERLAP ON PURPOSE AND THE UNION IS THE CLAIM. `grid` and `flex` are property names and value
+        // keywords both, `all` is a property and a value, so subtracting one list to test another would fail on a word
+        // that is correctly in both. What has to hold is that the popup's words are exactly the three lists together:
+        // nothing missing, nothing invented.
+        assertEquals("the css table is not the grammar's property names, value keywords and at-rules together",
+            names + values + atRules.map { "@" + it }.toSet(), returned)
+        assertTrue("every property name the grammar carries must be offered", returned.containsAll(names))
+        assertTrue("every value keyword the grammar carries must be offered", returned.containsAll(values))
+        // ONE TABLE, THREE SCOPES: scss and less are supersets of css and the grammar is the same lists, so the three
+        // scopes answer the same words rather than three lists drifting apart.
+        assertEquals(KeywordTable.keywordsFor("source.css"), KeywordTable.keywordsFor("source.css.scss"))
+        assertEquals(KeywordTable.keywordsFor("source.css"), KeywordTable.keywordsFor("source.css.less"))
+        for (w in listOf("display", "background", "flex", "grid", "color", "margin", "padding", "position")) {
+            assertTrue("a stylesheet must offer $w", w in KeywordTable.keywordsFor("source.css"))
+        }
+    }
+
+    /**
+     * THE THING A PERSON DOES THAT DID NOT WORK BEFORE, stated as an assertion so it cannot regress quietly: `display: `
+     * and then a letter is a value position, and the words that go there were offered nowhere until the value table
+     * landed. These are the five the commit promises, not a sample of the 442.
+     */
+    @Test fun theValuePositionOffersTheValuesOfThatPosition() {
+        val words = KeywordTable.keywordsFor("source.css")
+        for (w in listOf("block", "inline", "flex", "grid", "none")) {
+            assertTrue("after `display: ` a stylesheet must offer $w", w in words)
+        }
+        // THE AT-RULES ARE BARE, and the reason is the popup's own prefix rule rather than taste: `@` is not an
+        // identifier character, so an `@media` entry is invisible right after `@` and, when matched from `m`, inserts a
+        // second `@`. A bare `media` is offered from `@m` and leaves the typed `@` alone.
+        assertTrue("media must be offered after `@`", "media" in words)
+        assertTrue("supports must be offered", "supports" in words)
+        assertTrue("keyframes must be offered", "keyframes" in words)
+        assertFalse("an at-rule must not carry its @", words.any { it.startsWith("@") })
+        // The two lists are decisions, not leftovers: the list-style-type names and the font families are valid after one
+        // property name only, and the popup knows the scope rather than the declaration, so they stay out.
+        assertFalse("a list-style-type name is not a value everywhere", "cjk-earthly-branch" in words)
+        assertFalse("a font family is not a keyword", "arial" in words)
+    }
+
+    /**
+     * One alternation out of the vendored css grammar, the way the table was built: find the rule, take the given
+     * pattern's `match`, and keep the words in its last parenthesised group. Reading the asset rather than trusting a
+     * copy is the point - a hand-written list is what this table exists to avoid.
+     */
+    private fun cssRuleWords(rule: String, patternIndex: Int): Set<String> {
+        val json = java.io.File("src/main/assets/textmate/css/syntaxes/css.tmLanguage.json").readText()
+        var cursor = json.indexOf("\"" + rule + "\"")
+        assertTrue("the grammar no longer carries a $rule rule, so this test cannot judge the table", cursor > 0)
+        repeat(patternIndex + 1) { cursor = json.indexOf("\"match\"", cursor + 1) }
+        val open = json.indexOf('"', cursor + 7) + 1
+        val close = json.indexOf('"', open)
+        val raw = json.substring(open, close).replace("\\n", "\n").replace("\\t", "\t").replace("\\\"", "\"")
+        return raw.substring(raw.lastIndexOf('(') + 1).substringBeforeLast(')')
+            .split('|').map { it.trim() }.filter { Regex("[a-z][a-z0-9-]*").matches(it) }.toSet()
+    }
+
+    /** The at-rule names the grammar gives its own captures: keyword.control.at-rule.<name>.css. */
+    private fun cssAtRuleNames(): Set<String> =
+        Regex("keyword\\.control\\.at-rule\\.([a-z-]+)\\.css")
+            .findAll(java.io.File("src/main/assets/textmate/css/syntaxes/css.tmLanguage.json").readText())
+            .map { it.groupValues[1] }.toSet()
 
     /** The failure this guards is the one that matters: a shell user who is offered `static` will try it. */
     @Test fun aKeywordFromOneLanguageDoesNotAppearInAnother() {

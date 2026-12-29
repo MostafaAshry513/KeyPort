@@ -54,6 +54,18 @@ DOC_SCOPES = ("doxygen", "gtkdoc", "documentation", "parameter.direction")
 TYPE_SCOPES = ("keyword.operator", "storage.type", "storage.modifier", "support.type", "constant.other")
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
+# CSS IS JUDGED IN KOTLIN, NOT HERE, AND THIS COMMENT IS THE ONLY PLACE THAT SAYS SO. The css table is the grammar's
+# own property-names alternation, its property-keywords alternation and the at-rule names from its own captures, and
+# KeywordTableTest asserts set equality against all three by reading the asset - an exactness this checker cannot
+# express, because css's words live in `support.type` and `support.constant` scopes rather than in a keyword scope, so
+# adding css to GRAMMAR would report every word as undecided. A table the checker skips looks exactly like a table the
+# checker passed; this is the difference written down.
+#
+# DECIDED AWAY FOR CSS, recorded rather than quietly dropped: the grammar's 59 list-style-type values (arabic-indic,
+# cjk-decimal, ...) and its font family names (arial, courier, ...) are values only after one property name, and the
+# popup knows the scope rather than the declaration, so in every other value position they are noise; the vendored
+# property-value pattern is a regex over vendor prefixes (-webkit-, -moz-, ...) and enumerates no words to copy.
+
 # Words this table leaves out on purpose, with the reason. Every one is a word the grammar has in a keyword scope, so
 # leaving it here is a decision and not an oversight.
 DECIDED_AWAY = {
