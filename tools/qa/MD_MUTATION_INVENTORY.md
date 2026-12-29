@@ -85,24 +85,21 @@ question is gone from the table with it, because there is no longer a line to re
 | `MdRemoteImagesTest` | 9 | remoteimages | asked: remoteimages -> 1 red |
 | `MdSourceLinesTest` | 16 | frontmatter | asked: frontmatter -> 1 red |
 | `MdTableCellImageTest` | 3 | images | asked: images -> 1 red |
-| `MarkdownFenceTest` | 3 | - | probed, not asked: four mutations aimed elsewhere left it green |
-| `MarkdownMemoDiffTest` | 2 | - | probed, not asked: four mutations aimed elsewhere left it green |
+| `MarkdownFenceTest` | 3 | fenceblock (a grammar edit) | asked: `fenceblock` -> 1 of 3 cases red |
+| `MarkdownMemoDiffTest` | 3 | hr (a renderer edit) | asked: `hr` -> 1 of 3 cases red (4 of 3524 documents differ) |
 | `MarkdownRendererTest` | 75 | hr (a renderer edit) | asked: `hr` -> 2 of 75 cases red (`hr`, `hr not list`) |
 | `MarkdownThemeTest` | 6 | themeheading, themebundled, themedouble, themeforeground (asset edits) | asked: those four -> 4 of 6 cases red, 6 red in all; must run with cwd=`app/` |
 | `MdCodeTokenizerTest` | 6 | - | cannot run on a bare JVM (android/tm4e), so not asked here |
 | `MdExportTest` | 5 | exportname, exportquestion, exportsingular, exportcount | asked: those four -> 5 of 5 cases red, 6 red in all |
-| `MdPreviewTest` | 2 | - | probed, not asked: four mutations aimed elsewhere left it green |
+| `MdPreviewTest` | 52 | previewalign (a preview edit) | asked: `previewalign` -> 2 of 52 cases red |
 
 ## Not asked yet
 
-3 classes, 7 cases - probed, not asked:
-
-1. `MarkdownFenceTest` (3)
-2. `MarkdownMemoDiffTest` (2)
-3. `MdPreviewTest` (2)
-
-`MarkdownRendererTest` was asked in the same round and is not in this list: one edit to `reHr.matches` in
-MarkdownRenderer.kt reds `hr` and `hr not list`.
+Nothing in this family is unasked. The last three were asked in the round recorded under "The object-main
+suites" below: `fenceblock` reds 1 of MarkdownFenceTest's 3 cases, `hr` reds 1 of MarkdownMemoDiffTest's 3, and
+`previewalign` reds 2 of MdPreviewTest's 52. The counts in the table are the numbers each suite's own runner
+prints, which is why they are larger than the @Test methods JUnit can see - a census of methods is not a count
+of cases.
 
 The three still listed above run through their own runner rather than JUnit's (see "The object-main suites"
 below), so asking them is a different harness call and not a different question.
@@ -152,6 +149,29 @@ A HARNESS MISTAKE WORTH KEEPING. The first two attempts substituted the scratch 
 rather than only the mutated file, and produced 16 compile errors. The fix is one line - substitute the file
 that exists in the scratch directory and nothing else - but a harness that quietly compiled a stale copy
 instead would have printed a green that meant nothing at all.
+
+THREE MORE MUTATIONS, ONE PER SUITE, EACH WRITTEN FOR WHAT THAT SUITE TESTS:
+
+| mutation | edit | cases red |
+| --- | --- | --- |
+| `fenceblock` | one fence block is deleted from the grammar (`fenced_code_block_css` out of markdown.tmLanguage.json) | 1 of 3 |
+| `hr` | `reHr.matches` returns false, so no line can be a thematic break | 1 of 3 (4 of 3524 documents differ) |
+| `previewalign` | the preview's table header is built with `align = emptyList()` instead of the parser's spec | 2 of 52 |
+
+The fence one is an asset edit like the theme's: MarkdownFenceTest reads the bundled grammar, so the way to ask
+it a question is to change the grammar, not the Kotlin. Its guard is the count - the case asserts the grammar
+declares 56 named blocks, and removing one reds it with 55.
+
+The memo one is the differential case: `hr` makes the current parser disagree with the pre-memo one, and the
+suite reports `4 of 3524 differ` with the first document quoted. That is the case working as intended - the
+memo is only allowed to change nothing.
+
+THE HARNESS CAN ONLY REPORT ONE FAILING SUITE PER RUN, and this is why the first probe round looked like it
+stopped early. An object-main suite whose cases fail calls `System.exit(1)` (MarkdownMemoDiffTest's `main` does
+it explicitly, and MarkdownRendererTest exits the same way), so the JVM is gone before the next suite's `main`
+is reached. Each suite therefore has to be run in its own process when it is expected to fail; a harness that
+runs all four in one JVM reports the first failure and silently omits the rest, which reads exactly like the
+other three passing.
 
 ## Asset mutations: the theme class
 
