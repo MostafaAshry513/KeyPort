@@ -256,7 +256,16 @@ def doc_ids(path, known=None):
             continue
         checks = last
         checks = re.sub(r'\([^)]*\)', ' ', checks)          # (f19_rows.sh) is a note, not an id
-        for part in re.split(r'[,+/]| and | or ', checks):
+        # A CLAUSE IN BRACKETS IS A DECLARATION, NOT PROSE, AND THIS READER COULD NOT SEE ONE. The Checks cell's dominant
+        # form is "a clause [ID]; another clause [ID]", and the splitter below hands a bracketed id to is_doc_id with the
+        # bracket still on it, which is not an id's shape - so every criterion-level declaration was invisible here. What
+        # kept the tree green was the inventory: the comparison falls back to ROW_INDEX's ids, which are the SCRIPT's
+        # declarations, so for those rows the document was never checked against the scripts at all. Measured at
+        # d10a4dcc: 978 ids are declared inside brackets, and 91 of them appear nowhere else in the matrix, so 91
+        # declarations were being dropped in silence - one of them per row is what a reader sees as "the last id".
+        brackets = [m.group(1) for m in re.finditer(r'\[([^\]]*)\]', checks)]
+        checks = re.sub(r'\[([^\]]*)\]', ' ', checks)
+        for part in brackets + re.split(r'[,+/]| and | or ', checks):
             # AN ALL-CAPS WORD IS AN ID ONLY WHEN IT STANDS AS ONE. A Checks cell is a sentence as well as a list, and
             # the words in the sentence are acronyms: F03's first clause reads "the picker opens inside the project
             # folder from the launch's own document URI and lists flow.py", and the plain test took URI for a row id.
