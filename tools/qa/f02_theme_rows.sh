@@ -33,6 +33,14 @@ $ADB wait-for-device
 anr_suppress "$OUT" setup || true
 . "$(dirname "$0")/lib/ready.inc.sh"                       # fresh(): the cold start, in the one place that owns it
 . "$(dirname "$0")/lib/provenance.inc.sh"                  # stamp_provenance: the ledger names its build
+# THE SCREEN COMES FROM THE HELPER, NOT FROM A SECOND uiautomator CALL. This script used to shell `uiautomator dump` itself
+# and cat whatever was at /sdcard/u.xml: a dump that failed then returned the PREVIOUS screen, so every row below could
+# measure a frame it never took and report it as a fact about the theme. lib/dump.inc.sh owns the read - a freshness proof
+# against the device clock, a timeout on the invocation, a refusal of a tree that does not close, and the wait for a root
+# that has not composed yet - and `dump NAME` prints $OUT/NAME.xml exactly as the local one did, so the call sites keep
+# their shape. raw_dump_check named this file at :44 for exactly this.
+. "$(dirname "$0")/lib/dump.inc.sh"
+dump_row F02-THEME   # every dump below is this row's, so a failure line in dump-stats.txt says which row broke
 stamp_provenance || true
 $ADB logcat -c
 $ADB logcat -v threadtime > "$OUT/logcat-full.txt" &
@@ -41,7 +49,8 @@ ALT=57
 calt()  { $ADB shell input keycombination $ALT ${K[$1]}; sleep 1; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+# NO LOCAL dump(). The helper defines it, and a second definition here is how this file came to read a screen it had not
+# taken: the local one swallowed the exit status and the copy, so an empty or truncated read looked like a screen.
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status() { texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 
@@ -121,7 +130,7 @@ PYX
 # ---- the fixture: one line carrying a keyword, a string and a comment, so three token kinds are on the same row ----
 fresh
 txt "val s = \"str\" // note"; sleep 1
-S0=$(SETTING); shot f02-theme0; dump f02-theme0 >/dev/null; C0=$(COLS f02-theme0)
+S0=$(SETTING); shot f02-theme0; NOFRAME0=""; dump f02-theme0 >/dev/null || NOFRAME0=$(dump_reason); C0=$(COLS f02-theme0)
 
 # F02-THEME-SETTING: cycling writes each of the four names, in order, to the app's own settings file.
 SEQ="$S0"; shot f02-cycle0; for i in 1 2 3 4; do calt t; sleep 2; SEQ="$SEQ $(SETTING)"; if [ "$i" = 1 ]; then shot f02-cycle1; fi; done
@@ -152,8 +161,8 @@ fi
 
 # F02-THEME-TOKENS: on one frame the keyword, the string and the comment are three distinct colours.
 case "$C0" in
-  EMPTY)    resn F02-THEME-TOKENS "on one frame the keyword, the string and the comment carry three distinct colours" "the editor's first line carried no text to sample (the band was background or absent), so this frame cannot say a token is coloured - it is not a picture of a coloured line" ;;
-  NOEDITOR) resn F02-THEME-TOKENS "on one frame the keyword, the string and the comment carry three distinct colours" "no CodeEditor node was in the dump, so there was no band to sample" ;;
+  EMPTY)    resn F02-THEME-TOKENS "on one frame the keyword, the string and the comment carry three distinct colours" "the editor's first line carried no text to sample (the band was background or absent), so this frame cannot say a token is coloured - it is not a picture of a coloured line${NOFRAME0:+ - and the dump itself failed: $NOFRAME0}" ;;
+  NOEDITOR) resn F02-THEME-TOKENS "on one frame the keyword, the string and the comment carry three distinct colours" "no CodeEditor node was in the dump, so there was no band to sample${NOFRAME0:+ - and the dump itself failed: $NOFRAME0}" ;;
   NOPNG)    resn F02-THEME-TOKENS "on one frame the keyword, the string and the comment carry three distinct colours" "the screenshot was not readable, so no pixel was sampled" ;;
   *)
     T0=$(echo "$C0" | awk '{print $3}')
@@ -165,9 +174,9 @@ case "$C0" in
 esac
 
 # F02-THEME-PALETTE: four themes, four palettes, each paired with the name the setting carried at the time.
-SIG=""; BAND=""; NAMES=""; S=$S0
+SIG=""; BAND=""; NAMES=""; NOFRAME=""; S=$S0
 for i in 1 2 3 4; do
-  calt t; sleep 2; S=$(SETTING); shot f02-theme$i; dump f02-theme$i >/dev/null; C=$(COLS f02-theme$i)
+  calt t; sleep 2; S=$(SETTING); shot f02-theme$i; dump f02-theme$i >/dev/null || NOFRAME="$NOFRAME $i:$(dump_reason)"; C=$(COLS f02-theme$i)
   case "$C" in
     EMPTY|NOEDITOR|NOPNG) SIG="$SIG empty" ;;
     *) B=$(echo "$C" | awk '{print $1}'); T=$(echo "$C" | awk '{print $3}')
@@ -178,7 +187,7 @@ done
 PSIG=$(printf '%s\n' $SIG | grep -v empty | sort -u | wc -l)
 PNAM=$(printf '%s\n' $NAMES | tr ' ' '\n' | grep . | sort -u | wc -l)
 if [ "$(printf '%s\n' $SIG | grep -c .)" -lt 4 ]; then
-  resn F02-THEME-PALETTE "each of the four themes gives its own palette signature" "only $(printf '%s\n' $SIG | grep -vc empty) of four frames gave a readable palette ('$SIG'), so four themes were not read"
+  resn F02-THEME-PALETTE "each of the four themes gives its own palette signature" "only $(printf '%s\n' $SIG | grep -vc empty) of four frames gave a readable palette ('$SIG'), so four themes were not read${NOFRAME:+ - dumps that failed:$NOFRAME}"
 elif [ "$PSIG" -ne 4 ] || [ "$PNAM" -ne 4 ]; then
   res F02-THEME-PALETTE "each of the four themes gives its own palette signature" 0 "four themes ('$NAMES') gave $PSIG distinct palette signatures ('$SIG'), so two themes draw the same palette - the signature is background-plus-token-colour-count"
 else
