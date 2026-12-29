@@ -70,6 +70,16 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 
 DUMP_ATTEMPTS=${DUMP_ATTEMPTS:-5}
 DUMP_SETTLE=${DUMP_SETTLE:-1}
+# A DUMP THAT NEVER RETURNS IS A THIRD FAILURE MODE, AND THE RETRY CANNOT SEE IT. The empty read the marker covers is a
+# dump that writes nothing and exits 0. On the MB2 leg (2026-12-29) the same device then overran its extended TTL by 614
+# seconds with the log frozen and an orphaned `adb shell uiautomator dump` (pid 2665716) that never returned at all - and
+# for that one DUMP_ATTEMPTS never fires, because the FIRST call is still blocked, so the helper never reaches the code that
+# writes a reason or the leg's marker. The timeout makes a wedged uiautomator a failed attempt like any other: same reason
+# path, same retries, same marker, same stop.
+# THE NUMBER IS DELIBERATE. The tests-lane preflight measured a healthy dump at 21,760 bytes returning in well under a
+# second, so 25 s is generous by more than an order of magnitude and still catches a hang inside a leg's TTL. Worst case
+# here is DUMP_ATTEMPTS x DUMP_TIMEOUT = 125 s for a dump that is wedged every time, against the 614 s the orphan cost.
+DUMP_TIMEOUT=${DUMP_TIMEOUT:-25}
 DUMP_DEVICE_PATH=${DUMP_DEVICE_PATH:-/sdcard/u.xml}
 DUMP_REASON=
 DUMP_LASTFAIL=
@@ -183,7 +193,16 @@ dump_to() { # NAME [DEVICE_PATH] : the screen into $OUT/NAME.xml, with nothing o
     $A shell rm -f "$dev" >/dev/null 2>&1
     t0=$($A shell date +%s 2>/dev/null | tr -d '\r')
     t0s=$SECONDS
-    msg=$($A shell uiautomator dump $COMP "$dev" 2>&1); rc=$?
+    # THE TIMEOUT IS ON THE INVOCATION, NOT ON THE LOOP. timeout(1) kills the wedged child and answers 124; the branch below
+    # names a hang, so a reader can tell it from an empty read without opening a process list.
+    msg=$(timeout "$DUMP_TIMEOUT" $A shell uiautomator dump $COMP "$dev" 2>&1); rc=$?
+    if [ "$rc" = 124 ]; then
+      # A HANG, NAMED AS ONE. It is retried like any other failed attempt - a wedged uiautomator sometimes answers the next
+      # time - but the sentence says what happened, and the attempt count and the window travel with it.
+      DUMP_REASON="the dump did not return within ${DUMP_TIMEOUT}s (killed at the timeout, attempt $attempt of $DUMP_ATTEMPTS): uiautomator is wedged rather than answering an empty read, so this attempt was killed and the device held the call for the whole window"
+      DUMP_LASTFAIL=$DUMP_REASON; _dump_why_keep "$name"
+      sleep "$DUMP_SETTLE"; continue
+    fi
     if [ "$rc" -ne 0 ]; then
       local out; out=$(printf '%s' "$msg" | tr -d '\r' | head -1)
       # THE REASON NAMES ITSELF. Run 48237489497 wrote "the dump command failed: " fourteen times with nothing after the
@@ -202,8 +221,35 @@ dump_to() { # NAME [DEVICE_PATH] : the screen into $OUT/NAME.xml, with nothing o
       sleep "$DUMP_SETTLE"; continue
     fi
     if ! $A shell test -s "$dev" >/dev/null 2>&1; then
-      DUMP_REASON="the dump wrote nothing to $dev and still exited 0: $(printf '%s' "$msg" | tr -d '\r' | head -1)"
+      # EXIT 0 AND NO FILE IS NEVER A READING, AND THE TAIL IS WHERE THE REASON IS. On 2026-12-29 the device was answering
+      # `java.lang.IllegalStateException: UiAutomationService ... already registered`, thrown from
+      # registerUiTestAutomationService through UiAutomationShellWrapper.connect at DumpCommand.run: rc 0, nothing written,
+      # the exception on stderr. The head of that stderr was read and the tail was not, so the words "already registered"
+      # - the only words that name the cause - never reached a reason, and every reader downstream read an empty screen and
+      # said "app not running" or "null root node". A hung dump that a supervisor killed leaves the accessibility service
+      # registered, so every dump after it inherits the corpse: this is the mode that made a whole night of walks NO-SIGNAL.
+      local tail out; out=$(printf '%s' "$msg" | tr -d '\r' | grep -v '^$' | tail -2 | tr '\n' ' ' | tr -s '[:space:]' ' ')
+      tail=$(printf '%s' "$msg" | tr -d '\r')
+      DUMP_REASON="uiautomator exited 0 and wrote no dump to $dev: ${out:-no output at all from uiautomator}"
       DUMP_LASTFAIL=$DUMP_REASON; _dump_why_keep "$name"
+      case "$tail" in
+        *'already registered'*)
+          # THE RECOVERY, AND ITS LIMIT. Kill the corpse once and retry: the service is re-registered by the next run, and a
+          # single force-stop is what that needs. If it comes back with the same exception the device needs a REBOOT, and
+          # this says so - the helper does not reboot anything, because a reboot is the supervisor's call, not a row's.
+          if [ -z "${_DUMP_CORPSE_RETRIED:-}" ]; then
+            _DUMP_CORPSE_RETRIED=1
+            $A shell am force-stop com.github.uiautomator >/dev/null 2>&1
+            $A shell pkill -f uiautomator >/dev/null 2>&1
+            DUMP_REASON="uiautomator exited 0 and wrote no dump to $dev, and its accessibility service was already registered ($out): the corpse of an earlier dump was still registered, so it was killed and this is retried once"
+            DUMP_LASTFAIL=$DUMP_REASON; _dump_why_keep "$name"
+            sleep "$DUMP_SETTLE"; continue
+          fi
+          DUMP_REASON="the device cannot dump until it is rebooted: uiautomator keeps answering 'already registered' ($out), and killing the process did not clear it, so every row below would measure nothing. A reboot is the supervisor's call, not a row's"
+          DUMP_LASTFAIL=$DUMP_REASON; _dump_why_keep "$name"
+          break
+          ;;
+      esac
       sleep "$DUMP_SETTLE"; continue
     fi
     t1=$($A shell stat -c %Y "$dev" 2>/dev/null | tr -d '\r')

@@ -34,8 +34,8 @@ device_mark_write() {
   [ -n "${OUT:-}" ] || return 0
   f=$(device_mark_path)
   mkdir -p "$(dirname "$f")" 2>/dev/null || true
-  { printf 'leg=%s\ndevice=%s\ndump=%s\nattempts=%s\nsettle=%s\nat=%s\nreason=%s\n' \
-      "$(_device_leg)" "${ADB:-adb}" "$1" "${DUMP_ATTEMPTS:-?}" "${DUMP_SETTLE:-?}" "$(date +%s)" \
+  { printf 'leg=%s\ndevice=%s\ndump=%s\nattempts=%s\nsettle=%s\ntimeout=%s\nat=%s\nreason=%s\n' \
+      "$(_device_leg)" "${ADB:-adb}" "$1" "${DUMP_ATTEMPTS:-?}" "${DUMP_SETTLE:-?}" "${DUMP_TIMEOUT:-?}" "$(date +%s)" \
       "$(printf '%s' "${DUMP_REASON:-}" | tr '\n' ' ')" > "$f"; } 2>/dev/null || true
 }
 
@@ -46,7 +46,7 @@ device_mark_clear() { rm -f "$(device_mark_path)" 2>/dev/null || true; }
 # deleted and answers 1 - the leg's start is the reset.
 device_mark_read() {
   local f leg at age max
-  DEVICE_MARK_REASON=; DEVICE_MARK_NAME=; DEVICE_MARK_ATTEMPTS=; DEVICE_MARK_SETTLE=; DEVICE_MARK_AGE=
+  DEVICE_MARK_REASON=; DEVICE_MARK_NAME=; DEVICE_MARK_ATTEMPTS=; DEVICE_MARK_SETTLE=; DEVICE_MARK_AGE=; DEVICE_MARK_TIMEOUT=
   [ -n "${OUT:-}" ] || return 1
   f=$(device_mark_path)
   [ -s "$f" ] || return 1
@@ -60,6 +60,7 @@ device_mark_read() {
   DEVICE_MARK_NAME=$(sed -n 's/^dump=//p' "$f" 2>/dev/null | head -1)
   DEVICE_MARK_ATTEMPTS=$(sed -n 's/^attempts=//p' "$f" 2>/dev/null | head -1)
   DEVICE_MARK_SETTLE=$(sed -n 's/^settle=//p' "$f" 2>/dev/null | head -1)
+  DEVICE_MARK_TIMEOUT=$(sed -n 's/^timeout=//p' "$f" 2>/dev/null | head -1)
   DEVICE_MARK_REASON=$(sed -n 's/^reason=//p' "$f" 2>/dev/null | head -1)
   DEVICE_MARK_AGE=$age
   [ -n "$DEVICE_MARK_REASON" ] || return 1

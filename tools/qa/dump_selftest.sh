@@ -33,6 +33,7 @@ case "${1:-}" in
       rm)      if [ "$FAKE_MODE" = stale ]; then exit 0; fi; rm -f "$(map "${!#}")"; exit 0 ;;
       date)    [ "$FAKE_MODE" = dateempty ] && exit 0; date +%s; exit 0 ;;
       test)    [ -s "$(map "${!#}")" ] && exit 0 || exit 1 ;;
+      am|pkill) : > "$st/killed"; exit 0 ;;
       stat)    [ "$FAKE_MODE" = statempty ] && exit 0; [ -e "$(map "${!#}")" ] || exit 1; stat -c %Y "$(map "${!#}")"; exit 0 ;;
       uiautomator)
         # THE LAST ARGUMENT IS THE PATH, because a compressed dump puts --compressed in front of it.
@@ -45,6 +46,18 @@ case "${1:-}" in
           failcmd) printf 'ERROR: could not get idle state.\n' >&2; exit 1 ;;
           nowrite) printf 'UI hierchary dumped to: /sdcard/u.xml\n'; exit 0 ;;
           stale)   printf 'UI hierchary dumped to: /sdcard/u.xml\n'; exit 0 ;;
+          # A WEDGED uiautomator: it never returns and never writes. The MB2 leg's orphan (pid 2665716) was this, and the
+          # retry loop cannot see it because the first call is still blocked - only a timeout on the invocation can.
+          hang)    sleep 30; exit 0 ;;
+          # THE CORPSE OF A KILLED DUMP: the accessibility service is still registered, so uiautomator exits 0, writes
+          # nothing and puts the exception on stderr. This is the mode that made a night of walks read NO-SIGNAL.
+          registered)
+            if [ "${FAKE_REG_ONCE:-0}" = 1 ] && [ -e "$st/killed" ]; then printf '<hierarchy rotation="0"><node text="fresh"/></hierarchy>' > "$out"; exit 0; fi
+            printf 'java.lang.IllegalStateException: UiAutomationService com.android.uiautomator.UiAutomationShellWrapper@6f2a1 already registered!\n\tat com.android.uiautomator.DumpCommand.run(DumpCommand.java:51)\n' >&2
+            exit 0 ;;
+          registered-once)
+            if [ -e "$st/killed" ]; then printf '<hierarchy rotation="0"><node text="fresh"/></hierarchy>' > "$out"; exit 0; fi
+            printf 'java.lang.IllegalStateException: UiAutomationService already registered!\n' >&2; exit 0 ;;
           slow)
             n=$(cat "$st/n" 2>/dev/null || echo 0)
             echo $((n + 1)) > "$st/n"
@@ -63,7 +76,7 @@ pass=0; fail=0
 run() { # mode name [hidekb]
   OUTDIR=$tmp/out-$2; mkdir -p "$OUTDIR"
   HIDEKB=${3:-}
-  OUT=$OUTDIR FAKE_STATE=$tmp/state-$2 FAKE_MODE=$1 DUMP_ADB="$tmp/adb" DUMP_SETTLE=0 DUMP_ATTEMPTS=3 HIDEKB=$HIDEKB DUMP_ROW=${4:-} DUMP_PATH=${5:-} \
+  OUT=$OUTDIR FAKE_STATE=$tmp/state-$2 FAKE_MODE=$1 DUMP_ADB="$tmp/adb" DUMP_SETTLE=0 DUMP_ATTEMPTS=3 DUMP_TIMEOUT=${DT:-25} HIDEKB=$HIDEKB DUMP_ROW=${4:-} DUMP_PATH=${5:-} \
     bash -c '
       . "$1"
       if [ -n "$HIDEKB" ]; then hidekb() { echo ran >> "$OUT/hidekb.txt"; }; fi
@@ -121,9 +134,32 @@ check 'a silent failure that survives the compressed retry names its exit status
 check 'the exit-status assertion does not accept 127 as 1' \
   '! grep -Eq "$EXIT1_RE" <<< "the dump exited exit 127 after the compressed retry" && grep -Eq "$EXIT1_RE" <<< "the dump exited exit 1 after the compressed retry"'
 
+# A DUMP THAT NEVER RETURNS IS A DIFFERENT FAILURE FROM ONE THAT WRITES NOTHING, and the retry cannot reach it: the first
+# call is still blocked. On the MB2 leg this orphaned a uiautomator (pid 2665716) and held the device 614 s past its TTL.
+DT=1 prep hang; DT=1 run hang hang
+check 'a dump that never returns is killed at the timeout, not waited on' \
+  '[ "$rc" = 1 ] && grep -q "did not return within 1s" <<< "$REASON"'
+check 'and it is named as a hang rather than an empty read' \
+  'grep -q "wedged rather than answering an empty read" <<< "$REASON" && ! grep -q "wrote nothing" <<< "$REASON"'
+check 'and the attempt count travels with it, so the window is readable' \
+  'grep -q "attempt 3 of 3" <<< "$REASON" && grep -q "failures=1" <<< "$STATS"'
+
+# EXIT 0 AND NO FILE IS NEVER A READING, and the tail of stderr is where the cause is.
+prep registered; run registered registered
+check 'a dump that exits 0 with a still-registered service names the tail of stderr' \
+  '[ "$rc" = 1 ] && grep -q "already registered" <<< "$REASON" && grep -q "DumpCommand.run" <<< "$REASON"'
+check 'and a still-registered service is named as needing a reboot, not retried for ever' \
+  'grep -q "cannot dump until it is rebooted" <<< "$REASON" && grep -q "reboot is the supervisor" <<< "$REASON" && grep -q "failures=1" <<< "$STATS"'
+prep regonce; run registered-once regonce
+check 'and the corpse is killed once and the dump recovers without a reboot' \
+  '[ "$rc" = 0 ] && grep -q "already registered" <<< "$(cat "$OUTDIR/reason.txt")" && grep -q "retried once" <<< "$(cat "$OUTDIR/reason.txt")" && grep -q "fresh" <<< "$PRINTED"'
+
 prep nowrite; run nowrite nowrite
-check 'a dump that exits 0 and writes nothing is a failure' \
-  '[ "$rc" = 1 ] && grep -q "wrote nothing" <<< "$REASON" && [ ! -s "$OUTDIR/probe.xml" ]'
+# THE SENTENCE MOVED WITH THE REASON: it used to say "wrote nothing" and now says "wrote no dump", because the tail of
+# stderr is carried beside it and "wrote nothing" alone was what hid "already registered" for a whole night. The assertion
+# follows the sentence it asserts.
+check 'a dump that exits 0 and writes no dump is a failure' \
+  '[ "$rc" = 1 ] && grep -q "uiautomator exited 0 and wrote no dump" <<< "$REASON" && [ ! -s "$OUTDIR/probe.xml" ]'
 
 prep stale; run stale stale
 check 'a stale device file that survives the delete is a failure, and the pre-kill screen is never returned' \
