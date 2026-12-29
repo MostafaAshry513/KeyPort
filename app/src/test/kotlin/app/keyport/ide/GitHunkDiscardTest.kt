@@ -28,8 +28,15 @@ class GitHunkDiscardTest {
             "-line 25\n" +
             "+line 25 SECOND\n"
 
-        /** Answers each command the way the server would, including what it does to the file. */
-        fun exec(cmd: String): String = when {
+        /**
+         * Answers each command the way the server would, including what it does to the file.
+         *
+         * THE MARKER IS PART OF THE COMMAND, not of this fake's opinion: GitRemote's read path sends
+         * `... 2>/dev/null; echo KPRC=$?` and reads the exit status off the end of the reply, so a fake that answers
+         * without it is not answering the line it was sent - it is answering a line nobody sends. That went unnoticed
+         * until a read with no status stopped being read as an empty result.
+         */
+        fun exec(cmd: String): String = (when {
             // today's whole-file discard: the working tree goes back to HEAD, both changes with it
             cmd.contains("checkout HEAD --") -> { work = head; "" }
             cmd.contains("diff --no-color -U0") -> diff
@@ -40,7 +47,7 @@ class GitHunkDiscardTest {
                 ""
             }
             else -> ""
-        }
+        }) + if (cmd.contains("echo KPRC=")) "\nKPRC=0" else ""
     }
 
     @Test fun discardingTheFirstChangeLeavesTheSecondOneInTheFile() {

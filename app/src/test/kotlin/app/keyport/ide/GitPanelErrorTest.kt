@@ -120,4 +120,34 @@ class GitPanelErrorTest {
         assertTrue(r.stashApply("/sdcard/proj").first)
         assertEquals(false, r.hasConflicts("/sdcard/proj"))
     }
+
+    /**
+     * THE READ SIDE'S THIRD STATE: a status nobody could read is not an empty change list.
+     *
+     * This is the shape that made a folder with changes in it draw "Clean working tree": the marker was missing, the
+     * output was returned as if it were data, and the parser found no entries in it.
+     */
+    @Test fun aReadWithNoStatusIsUnknownAndNotEmpty() {
+        val r = remote("/system/bin/sh: git: not found")
+        val t = failureOf { r.status("/sdcard/proj") }
+        assertTrue("unknown, not an empty list: " + t, t is GitUnknown)
+    }
+
+    /** The same on the two reads that answer with null: null means what git said, not that nobody asked it. */
+    @Test fun nullMeansGitAnsweredAndUnknownIsNotNull() {
+        val noUpstream = remote("KPRC=128")
+        assertEquals("no upstream is git's answer", null, noUpstream.unpushedCount("/sdcard/proj"))
+        assertEquals("and the same for ahead/behind", null, noUpstream.aheadBehind("/sdcard/proj"))
+
+        val unreadable = remote("/system/bin/sh: git: not found")
+        assertTrue(failureOf { unreadable.unpushedCount("/sdcard/proj") } is GitUnknown)
+        assertTrue(failureOf { unreadable.aheadBehind("/sdcard/proj") } is GitUnknown)
+        assertTrue(failureOf { unreadable.hasConflicts("/sdcard/proj") } is GitUnknown)
+    }
+
+    /** The control: a read that answered is still read. */
+    @Test fun aReadThatAnsweredStillAnswers() {
+        assertEquals(2, remote("2\nKPRC=0").unpushedCount("/sdcard/proj"))
+        assertEquals(1 to 3, remote("1\t3\nKPRC=0").aheadBehind("/sdcard/proj"))
+    }
 }

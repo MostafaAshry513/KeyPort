@@ -51,8 +51,13 @@ class GitRemote(private val exec: (String) -> String) {
     private fun gitOut(dir: String, args: String): String {
         val r = exec("git -C ${q(dir)} $args 2>/dev/null; echo KPRC=$?")
         val i = r.lastIndexOf("KPRC=")
-        if (i < 0) return r
+        // AN UNREAD RESULT IS NOT AN EMPTY ONE. This used to return the text when the marker was missing, which made a
+        // status nobody could read arrive as an empty change list: the panel then drew "Clean working tree" over a folder
+        // with changes in it. The read side has the same three states as the write side, and the third one is an
+        // exception the caller has to answer rather than a value that looks like data.
+        if (i < 0) throw GitUnknown(args, r.trim(), "the shell returned no exit status")
         val code = r.substring(i + 5).trim().takeWhile { it.isDigit() }
+        if (code.isEmpty()) throw GitUnknown(args, r.substring(0, i).trim(), "the exit status came back empty")
         // git's own words, fetched once, only on the failure path: the call above keeps stderr out of the parsed stream on
         // purpose, and a failure the user cannot read is a failure they cannot act on.
         if (code != "0") {
@@ -129,7 +134,7 @@ class GitRemote(private val exec: (String) -> String) {
      * must be able to tell them apart.
      */
     fun unpushedCount(dir: String): Int? =
-        try { gitOut(dir, "rev-list --count @{u}..HEAD").trim().toIntOrNull() } catch (e: Throwable) { null }
+        try { gitOut(dir, "rev-list --count @{u}..HEAD").trim().toIntOrNull() } catch (_: GitFailure) { null }
     fun stagedDiff(dir: String, path: String) = git(dir, "diff --cached --no-color -U3 -- ${q(path)}")
     /** [notInHead]: file is new (untracked, or staged but never committed): unstage it if needed, then delete it. */
     /**
@@ -182,7 +187,7 @@ class GitRemote(private val exec: (String) -> String) {
 
     /** True when refs/heads/[name] exists. Used after a delete to report what actually happened, not what was asked. */
     fun branchExists(dir: String, name: String): Boolean =
-        try { gitOut(dir, "rev-parse --verify --quiet ${q("refs/heads/$name")}").isNotBlank() } catch (e: Throwable) { false }
+        try { gitOut(dir, "rev-parse --verify --quiet ${q("refs/heads/$name")}").isNotBlank() } catch (_: GitFailure) { false }
 
     /**
      * The commits [name] carries that HEAD does not, newest first: what `-D` would leave unreachable.
@@ -229,7 +234,7 @@ class GitRemote(private val exec: (String) -> String) {
             val behind = f.getOrNull(0)?.toIntOrNull()
             val ahead = f.getOrNull(1)?.toIntOrNull()
             if (behind != null && ahead != null) behind to ahead else null
-        } catch (e: Throwable) { null }
+        } catch (_: GitFailure) { null }
 
     /** The branch's upstream, or null when it has none: deleting the local ref leaves that remote branch alone. */
     /**
@@ -253,10 +258,10 @@ class GitRemote(private val exec: (String) -> String) {
 
     /** False on a root commit, where HEAD~1 does not exist and git refuses the undo with its own words. */
     fun hasParent(dir: String): Boolean =
-        try { gitOut(dir, "rev-parse --verify --quiet HEAD~1").isNotBlank() } catch (e: Throwable) { false }
+        try { gitOut(dir, "rev-parse --verify --quiet HEAD~1").isNotBlank() } catch (_: GitFailure) { false }
 
     fun branchUpstream(dir: String, name: String): String? =
-        try { gitOut(dir, "rev-parse --abbrev-ref ${q("$name@{u}")}").trim().ifEmpty { null } } catch (e: Throwable) { null }
+        try { gitOut(dir, "rev-parse --abbrev-ref ${q("$name@{u}")}").trim().ifEmpty { null } } catch (_: GitFailure) { null }
     fun stageAll(dir: String) = gitChecked(dir, "add -A")
     fun unstageAll(dir: String) = gitChecked(dir, "reset -q")
     fun show(dir: String, hash: String) = git(dir, "show --stat --no-color -p ${q(hash)}")
@@ -287,7 +292,7 @@ class GitRemote(private val exec: (String) -> String) {
      * `ls-files -u` lists it without reading any sentence.
      */
     fun hasConflicts(dir: String): Boolean =
-        try { gitOut(dir, "ls-files -u").isNotBlank() } catch (e: Throwable) { false }
+        try { gitOut(dir, "ls-files -u").isNotBlank() } catch (_: GitFailure) { false }
 
     fun stashApply(dir: String, ref: String? = null): Pair<Boolean, String> {
         val args = if (ref == null) "stash apply" else "stash apply ${q(ref)}"

@@ -3100,7 +3100,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                             runOnUiThread { note = "git printed ${skipped.size} line(s) that are not file entries: ${skipped.first()}" }
                         }
                     }
-                }.getOrElse { err = "not a git repo (${it.javaClass.simpleName})"; null }
+                }.getOrElse {
+                    // "NOT A GIT REPO" IS GIT'S ANSWER, NOT OURS TO GUESS. When the read could not be made at all the
+                    // sentence says that instead: a folder whose git nobody could read is not a folder without a repo.
+                    err = if (it is GitUnknown) GitPanelError.sentence(it) else "not a git repo (${it.javaClass.simpleName})"
+                    null
+                }
             }
             PanelRow(panelCount++, "Refresh", key = "git:refresh") { gitTick++ }
             if (err.isNotEmpty()) Text(err, color = Pal.dim, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
