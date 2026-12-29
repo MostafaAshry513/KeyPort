@@ -903,7 +903,18 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
             // no popup until another key was pressed, while A, a two-second pause and then the dot produced it on its own.
             // hide() still supersedes the request that was running for the earlier prefix, so exactly one request runs,
             // and it runs when the keys stop rather than on the first key of the burst.
-            hide("require-throttle");
+            // KEYPORT LOCAL MODIFICATION - KEEP THIS WHEN BUMPING sora-editor. A throttled keystroke used to dismiss the
+            // window and then defer the request, so a burst of typing tore the popup down on every character and rebuilt it
+            // when the keys stopped: from outside, a list that vanishes as you type. The deferral and the supersede are
+            // right and are kept - cancelCompletion() still drops the older request and the deferred run still logs
+            // popup-deferred-ran - but a window that is already showing is now left on screen for the deferred publish to
+            // replace. A window that is NOT showing is dismissed exactly as before, because there is nothing to keep and
+            // the hide is what names the throttle in the log.
+            if (isShowing()) {
+                cancelCompletion();
+            } else {
+                hide("require-throttle");
+            }
             final long waitMs = Math.max(1L,
                     (editor.getProps().cancelCompletionNs - (System.nanoTime() - requestTime)) / 1_000_000L);
             if (pendingCompletion != null) {
