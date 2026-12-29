@@ -641,8 +641,15 @@ else
   resn ACCEPT-STICKY-ROWS-TALL "$TALLFEAT" "" "no portrait, unsqueezed layout line was written after this leg's rotation (waited ${TALLWAIT} for one, and none was found before or after the sticky read either), so this row cannot prove the window it read was portrait with the IME down; the reading is not judged and this is the leg's witness, not a product fact about rows"
 fi
 
+# A DEAD CAPTURE IS NOT A QUIET APP, AND HERE ITS ZEROES POINT AT THE PRODUCT. Every number this cell judges is a count in
+# logcat-full.txt, and each one was read with `|| true`: a capture that wrote nothing gives popup-pos before 0, hides in
+# window 0 and pos after 0, so the cell below would say the layout change did not hide the popup - a product defect - when
+# the truth is that nothing was read. The same sentence the other rows carry for a dead capture comes first.
+RP_CAP_WHY=$(logcap_why)
 RP_OK=$(python3 -c "b=int('${RP_POS_BEFORE:-0}'); a=int('${RP_POS_AFTER:-0}'); n=int('${RP_HIDE_N:-0}'); nb=int('${RP_HIDE_BEFORE:-0}'); r='${RP_HIDE_R:-none}'; c=int('${RP_HIDE_COUNT:-0}'); u=int('${RP_UP:-0}'); print(1 if u==1 and b>=1 and c>=1 and a==0 and n>nb and r=='layout-change' else 0)")
-if [ "${RP_UP:-0}" = 1 ]; then
+if [ -n "$RP_CAP_WHY" ]; then
+  resn ACCEPT-ROTATE-POPUP "popup open mid-file, rotate portrait -> landscape -> portrait: the popup is hidden by the layout change and no popup-pos is written after the hide" 0 "$RP_CAP_WHY"
+elif [ "${RP_UP:-0}" = 1 ]; then
   res ACCEPT-ROTATE-POPUP "popup open mid-file, rotate portrait -> landscape -> portrait: the popup is hidden by the layout change (popup-hide n=${RP_HIDE_N:-none} > previous ${RP_HIDE_BEFORE:-0}, reason=${RP_HIDE_R:-none}, hides in window=${RP_HIDE_COUNT:-0}, expect >= 1 with reason layout-change) and no popup-pos is written strictly after the hide (popup-pos count ${RP_POS_BEFORE:-0} before the rotation, ${RP_POS_AFTER:-0} after the hide, expect 0); the late shots must still match the first (a difference is a transient, a repeat is a layout bug) (judged)$RP_NO_HIDE_NOTE" "$RP_OK" "see rotate-popup-before.png rotate-popup-land.png rotate-popup-land-late.png rotate-popup-port.png rotate-popup-port-late.png; logcat popup-hide and popup-pos lines"
 else
   # NO SUBJECT, NOT A PRODUCT VERDICT. The popup was gone before the rotation was issued, so the layout change had

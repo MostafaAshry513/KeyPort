@@ -807,6 +807,12 @@ f03_tree_expand_ok() { # $1 the focus marker, $2 the child row after RIGHT, $3 t
 if [ "$EXP_MARK" != 1 ]; then
   resn F03-TREE-KB-EXPAND "RIGHT expands the selected folder row and LEFT collapses it" \
     "the tree never took the keyboard: after Ctrl+Shift+E the sidebar header carried no focus marker (tk-expand-focus.xml), so RIGHT and LEFT were never addressed to the tree"
+elif [ -z "$IS" ]; then
+  # THE ROW BELOW PRESSES RIGHT AND LEFT ON THE ROW THAT HAS FOCUS, AND WHICH ROW THAT IS COMES FROM THIS READ. When
+  # `tk_idx tk-expand-focus sub` gives nothing the index is 0, no Down is pressed, and the two keys land on whatever row
+  # the tree happened to select - so the child row that follows is the product's answer to a key nobody aimed at it. The
+  # cell would then say RIGHT does not expand the folder when the truth is that the folder row was never found.
+  resn F03-TREE-KB-EXPAND "RIGHT expands the selected folder row and LEFT collapses it" 0 "not measured: 'tk_idx tk-expand-focus sub' returned nothing from tk-expand-focus.xml, so the sub folder row's index was never read and the RIGHT and LEFT below were pressed on whichever row the tree had selected"
 else
   res F03-TREE-KB-EXPAND "RIGHT on the folder row (sub, index ${IS:-?}) publishes its child and LEFT takes it back: rows after RIGHT '${EXP_ORDER_OPEN% }' with the child row present ($EXP_OPEN rows named c.py in the order the app drew; the count over the space-joined order reads $EXP_OPEN_JOINED, which is this row's old defect and never a product state), rows after LEFT '${EXP_ORDER_CLOSED% }' with it gone ($EXP_CLOSED rows named c.py; joined order $EXP_CLOSED_JOINED); every name once in the order the drive used $EXP_UNIQ" \
     "$(f03_tree_expand_ok "$EXP_MARK" "$EXP_OPEN" "$EXP_CLOSED" "$EXP_UNIQ")" \
