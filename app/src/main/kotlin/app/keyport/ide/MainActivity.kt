@@ -7116,10 +7116,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun mdHtmlFor(doc: Doc): MdHtml.Out {
         val out = MdHtml.document(doc.content.toString(), title = doc.name.substringBeforeLast('.'))
         val embedded = MdExportImages.embed(out.html, MdExportImageReader.reader(contentResolver, doc.uri))
-        if (embedded.embedded > 0 || embedded.missing.isNotEmpty()) {
-            android.util.Log.i("KeyPort", "mdhtml.images doc='" + doc.name + "' embedded=" + embedded.embedded + " missing=" + embedded.missing.size)
+        // A LINK CANNOT BE PUT INSIDE THE FILE the way an image can, so it is checked and named instead: the HTML comes
+        // back untouched and the note says which links will not resolve where the export is going.
+        val links = MdExportLinks.check(embedded.html, MdExportImageReader.exists(contentResolver, doc.uri))
+        if (embedded.embedded > 0 || embedded.missing.isNotEmpty() || links.broken.isNotEmpty()) {
+            android.util.Log.i("KeyPort", "mdhtml.images doc='" + doc.name + "' embedded=" + embedded.embedded +
+                " missing=" + embedded.missing.size + " brokenLinks=" + links.broken.size)
         }
-        return out.copy(html = embedded.html, notes = out.notes + embedded.notes)
+        return out.copy(html = links.html, notes = out.notes + embedded.notes + links.notes)
     }
 
     private fun copyMarkdownHtml() {

@@ -59,6 +59,32 @@ object MdExportImageReader {
         return readUri(resolver, Uri.parse(base + "/" + cleaned))
     }
 
+    /**
+     * THE SAME REFERENCES, ASKED A DIFFERENT QUESTION: is there something there, rather than give me its bytes.
+     *
+     * A link's target is not carried into the export, so the only thing the export can do is say which ones will not
+     * resolve. Reading the whole target to answer that would pull a document through memory to learn one bit, and for a
+     * large file it would fail on size rather than on absence - a wrong reason for the right verdict.
+     */
+    fun exists(resolver: ContentResolver, docUri: Uri?): (String) -> Boolean = { ref ->
+        runCatching {
+            when {
+                ref.startsWith("content://") || ref.startsWith("file://") ->
+                    resolver.openInputStream(Uri.parse(ref))?.use { true } ?: false
+                ref.startsWith("/") -> java.io.File(ref).isFile
+                docUri == null -> false
+                docUri.scheme == "file" -> {
+                    val dir = (docUri.path ?: "").substringBeforeLast('/', "")
+                    java.io.File(dir, ref.removePrefix("./")).isFile
+                }
+                else -> {
+                    val base = docUri.toString().substringBeforeLast('/')
+                    resolver.openInputStream(Uri.parse(base + "/" + ref.removePrefix("./")))?.use { true } ?: false
+                }
+            }
+        }.getOrDefault(false)
+    }
+
     private fun readUri(resolver: ContentResolver, uri: Uri): ByteArray? =
         runCatching { resolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
 }
