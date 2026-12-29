@@ -5931,7 +5931,16 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             }
             publishLspBehind(closed.first)
             publishLspStale(closed.second)
-            val c = (if (key != null) synchronized(remoteStartLock) { remoteLsp[key] } else lsp) ?: return@Thread
+            // A REMOTE TAB'S CLOSE BELONGS TO THE SERVER'S CLIENT. When its key is not known yet there is nothing to tell,
+            // and falling through to the device's client told it that a server uri had closed.
+            val c = when (LspCloseTarget.pick(doc.remote != null, key != null)) {
+                LspCloseTarget.Pick.REMOTE -> synchronized(remoteStartLock) { if (key == null) null else remoteLsp[key] }
+                LspCloseTarget.Pick.LOCAL -> lsp
+                LspCloseTarget.Pick.NONE -> {
+                    android.util.Log.i("KeyPort", "lsp.close target=none remote=true key=null uri=$uri")
+                    null
+                }
+            } ?: return@Thread
             synchronized(lspLock) {
                 lspSyncedText.remove(uri)
                 if (lspOpen.remove(uri)) runCatching { c.didClose(uri) }

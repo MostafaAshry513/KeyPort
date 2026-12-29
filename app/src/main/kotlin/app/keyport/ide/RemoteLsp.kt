@@ -58,6 +58,24 @@ object RemoteLangsHint {
  * key, and the entry is recomputed with no invalidation to remember; two files in one folder share the one answer. [peek]
  * is what a UI-thread caller uses: it never runs the command, so a tab close cannot block on a round trip.
  */
+/**
+ * Which client a closing tab's `didClose` belongs to.
+ *
+ * The close path picked with `if (key != null) remoteLsp[key] else lsp`, so a REMOTE tab whose key was not known yet fell
+ * through to the DEVICE's client and told it that a server uri had closed. That is the wrong client by construction: a
+ * remote tab's close belongs to the server's client, and when its key is unknown the honest answer is that there is nothing
+ * to tell - not the other client.
+ */
+object LspCloseTarget {
+    enum class Pick { REMOTE, LOCAL, NONE }
+
+    fun pick(isRemote: Boolean, hasKey: Boolean): Pick = when {
+        !isRemote -> Pick.LOCAL
+        hasKey -> Pick.REMOTE
+        else -> Pick.NONE
+    }
+}
+
 class RemoteRoots {
     private val byDir = HashMap<String, String>()
 
