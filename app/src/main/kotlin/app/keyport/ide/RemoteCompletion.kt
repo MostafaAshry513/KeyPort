@@ -74,12 +74,25 @@ class RemoteCompletionLanguage(
             val items = c.completionBlocking(uri, position.line, position.column)
             // the same plan the local path uses: snippets to add, and the words they already carry. It needs the
             // server's list, so it is built after the request and before anything is published.
-            val plan0 = SnippetEngine.publishPlan(p, Snippets.languageForFile(uri), items.map { it.label })
+            // AFTER A DOT THE ANSWER IS THE OBJECT'S MEMBERS, NOT THE PACK - the same rule the local python path
+            // applies, through the same predicate, because the two paths answered one question two ways: typing os.
+            // locally published the members, while the same keystroke over ssh published twelve snippets where the
+            // server had members to offer. It is worse here than there: this path has a server that could have
+            // answered, and the pack buried it.
+            //
+            // GATED AT THE PLAN, NOT ONLY AT THE PUBLISH. The plan's covered set is what suppresses a server word that
+            // is also a snippet prefix (the loop below skips those), so publishing nothing while still building the
+            // plan would drop the server's own member and leave the popup emptier than either list.
+            val memberAccess = position.column > 0 &&
+                lineStart(txt, position.line) + position.column - 1 < txt.length &&
+                txt[lineStart(txt, position.line) + position.column - 1] == '.'
+            val plan0 = if (!snippetsAllowedFor(memberAccess)) null else
+                SnippetEngine.publishPlan(p, Snippets.languageForFile(uri), items.map { it.label })
             val pref = items.filter { matchesPrefix(it, p) }
             val sub = if (p.length >= 2) items.filter { !matchesPrefix(it, p) && matchesSubsequence(it, p) } else emptyList()
             android.util.Log.i("KeyPortLsp", "completion: ${position.line}:${position.column} prefix='$p' raw=${items.size} prefixHits=${pref.size} subseqHits=${sub.size} textLen=${txt.length} ms=${android.os.SystemClock.uptimeMillis() - t0}")
             for (i in (pref + sub).take(50)) {
-                if (i.label in plan0.covered) continue   // the snippet carries this text; publishing both lists it twice
+                if (plan0 != null && i.label in plan0.covered) continue   // the snippet carries this text; publishing both lists it twice
                 // LSP: a textEdit is the authoritative commit - it names the range to replace. typescript-
                 // language-server covers the trigger dot itself (range "." -> newText ".alpha"), so using
                 // insertText alone double-inserts the dot ("foo..alpha"). Translate the edit into sora's
@@ -111,10 +124,17 @@ class RemoteCompletionLanguage(
             // derives its pack from the name it is editing, and taking languageId here would give a .ts over
             // ssh a different pack from the same .ts locally - the same defect one layer down. The row
             // commits plain text because the popup cannot start a tab-stop session yet.
-            publishSnippetRows(publisher, prefix.length, plan0.rows)
+            if (plan0 != null) publishSnippetRows(publisher, prefix.length, plan0.rows)
         } catch (_: Exception) {
             base.requireAutoComplete(content, position, publisher, extraArguments)
         }
+    }
+
+    /** The index of the first character of [line] in [text], for reading the character before the caret. */
+    private fun lineStart(text: String, line: Int): Int {
+        var i = 0; var n = line
+        while (n > 0 && i < text.length) { if (text[i] == '\n') n--; i++ }
+        return i
     }
 
     private fun matchesPrefix(i: app.keyport.ide.CompletionItem, p: String): Boolean =
