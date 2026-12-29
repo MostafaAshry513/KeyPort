@@ -457,6 +457,29 @@ def _judging(root):
                 runs.add(m.group(1))
                 if push and not NON_JUDGING_FLAG.search(m.group(2)):
                     judges.add(m.group(1))
+    # A CHECKER A QA SCRIPT NAMES IS RUN BY THAT SCRIPT. `runs` was read from workflows and host_all's registry only, so
+    # a checker invoked from inside a row script - anr_trace_read.py from run_f01_f22.sh, hotenc_bytes.py from
+    # restore_enc_rows.sh - read as run by nothing, and a module another checker imports (lib_src_lines.py) read the same
+    # way. Neither is dead: one is a row's instrument and the other is a library. This pass follows a name into the tree's
+    # own scripts, which is the same fix the census needed one level up.
+    _qa_texts = {}
+    for p_ in glob.glob(os.path.join(root, 'tools', 'qa', '**', '*'), recursive=True):
+        if os.path.isfile(p_) and p_.endswith(('.sh', '.py')):
+            try:
+                _qa_texts[os.path.basename(p_)] = _without_comments(open(p_, errors='ignore').read())
+            except OSError:
+                pass
+    for n in pop:
+        if n in runs:
+            continue
+        stem = n.rsplit('.', 1)[0]
+        for other, text in _qa_texts.items():
+            if other == n:
+                continue
+            if re.search(r'(^|[^A-Za-z0-9_.-])' + re.escape(stem) + r'([^A-Za-z0-9_-]|$)', text, re.M):
+                runs.add(n)
+                why.setdefault(n, 'a qa script names it')
+                break
     entries = _host_entries(root)
     for name, modes in entries.items():
         if name not in pop:
@@ -622,13 +645,33 @@ def unjudged_listing(root='.'):
     out = sorted(set(pop) - set(judges))
 
     def device_bound(name):
-        """The rule composed_pass.py already uses: a checker is device-bound when its own text invokes adb or names an APK."""
+        """A checker is device-bound when it INVOKES adb or names an APK in a command, not when it mentions them.
+
+        THE TEXT RULE ABSORBED HOST CHECKERS. composed_pass.py asks whether a checker's own text invokes adb, and read as a
+        substring that is true of a script that reasons about devices: editor_ready.sh classifies a screen and
+        row_population_check.py reads ledgers, and both were counted as device-bound and parked in the group that can never
+        be push-judged. A heuristic that over-claims the device group makes the honest edge dishonest - the group stops
+        being "cannot be judged on a push" and becomes "names a word".
+
+        The rule now strips comments and quoted strings first, then looks for adb in a command position (bare, or through
+        $ADB/$ADB_BIN), and for an APK named as an argument rather than mentioned in prose.
+        """
         p = os.path.join(root, 'tools', 'qa', name)
         try:
             t = open(p, errors='ignore').read()
         except OSError:
             return False
-        return bool(re.search(r'\badb\b|app-debug\.apk|ANDROID_SERIAL', t))
+        body = _without_comments(t)
+        # SINGLE-QUOTED RUNS ARE PROSE AND FIXTURES, DOUBLE-QUOTED ONES ARE COMMANDS: a shell command may be written
+        # "$ADB" shell ..., and stripping that would hide the very invocation this asks about. So only the single-quoted
+        # text goes.
+        body = re.sub(r"'[^']*'", ' ', body)
+        # A VARIABLE REFERENCE IS AN INVOCATION WHEREVER IT SITS - "$ADB" shell ..., ${ADB_BIN}, $ADB - so it is looked
+        # for without a word boundary, quotes and all. A bare `adb` counts only in a command position, which is what keeps
+        # "the adb call" in a comment or a single-quoted string out.
+        return bool(re.search(r'\$\{?ADB', body)
+                    or re.search(r'(^|[;|&(]\s*|\s)adb\s', body, re.M)
+                    or re.search(r'\.apk\b', body))
 
     groups = {'device': [], 'dead': [], 'host': []}
     for n in out:
