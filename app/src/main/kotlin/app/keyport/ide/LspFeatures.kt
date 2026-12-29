@@ -44,7 +44,24 @@ class LspFeatures(private val rpc: LspRpc, private val timeoutMs: Long = 5_000) 
     // and LspClient waits latch.await(timeoutMs + 500) before it gives up, so a slow server cannot hold a caller past the
     // deadline it named. A caller that can draw without the answer says so by passing a shorter one.
     private suspend fun call(method: String, params: Any?, ms: Long = timeoutMs): Any? = suspendCoroutine { c ->
-        Thread({ c.resume(try { rpc.request(method, params, ms) } catch (_: Throwable) { null }) }, "lsp-feature").also { it.isDaemon = true }.start()
+        Thread({
+            val answer = try { rpc.request(method, params, ms) } catch (e: Throwable) {
+                // A THROW IS ONE OF THREE OUTCOMES, NOT TWO. This catch turned a timeout, a transport failure and a
+                // server that never answered into the same null as an honest empty answer, so "rename is not supported
+                // here" and "there is nothing to rename" reached the user as the same nothing. The throw is named; the
+                // return is unchanged.
+                android.util.Log.w("KeyPortLsp", "$method failed: " + e.javaClass.simpleName + " " + (e.message?.take(120) ?: ""))
+                null
+            }
+            // AND A REFUSAL IS A WELL-FORMED ANSWER. A JSON-RPC error is a Map with "error" and no result, which every
+            // caller below reads as "nothing found" - the fold that made an unsupported request look like an empty one.
+            (answer as? Map<*, *>)?.get("error")?.let { err ->
+                val code = (err as? Map<*, *>)?.get("code")
+                val msg = ((err as? Map<*, *>)?.get("message") as? String)?.take(120) ?: err.toString().take(120)
+                android.util.Log.w("KeyPortLsp", "$method refused by server: code=$code message=$msg")
+            }
+            c.resume(answer)
+        }, "lsp-feature").also { it.isDaemon = true }.start()
     }
 
     private fun pos(uri: String, l: Int, c: Int) = mapOf("textDocument" to mapOf("uri" to uri), "position" to mapOf("line" to l, "character" to c))
