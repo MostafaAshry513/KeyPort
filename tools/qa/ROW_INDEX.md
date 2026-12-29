@@ -16,7 +16,7 @@ names it after the mark - "the row reads X" - so the two disagreeing is stated r
 with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
 Counts, computed from the rows below: 755 carry a guard, 325 derived, 430 proximity (57%), and 19 of the proximity rows name the default the row does read. Of the derived rows, 50 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
-The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2307 rows below, 2117 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 190 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
+The Step column is a lookup: the step whose feature row declares this id as the asserting row for one of its criteria, read by tools/qa/step_map.py from QA_MATRIX.md. Of the 2308 rows below, 2118 name a step, 0 say ambiguous with the rows that name the id and no step, 0 say CONFLICT, and 190 are "-" because no feature row claims the id. A "-" is a row no step evidences; it is not a row assigned to the nearest step.
 
 | Row | Script | Line | Kind | Mutation | Guard | Step |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1437,12 +1437,13 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PERSIST-KILL-KIND | persist_rows.sh | 312 | asserting | - | - | F20 |
 | PERSIST-REOPEN | persist_rows.sh | 344 | asserting | - | LSP_N | F20 |
 | PERSIST-UNSAVED | persist_rows.sh | 376 | asserting | - | - | F20 |
-| PICKER-CANCEL-RELEASE | picker_guard_rows.sh | 93 | asserting | - | - | F03 |
-| PICKER-FILE-CANCEL-RELEASE | picker_guard_rows.sh | 108 | asserting | - | - | F03 |
+| PICKER-CANCEL-RELEASE | picker_guard_rows.sh | 98 | asserting | - | - | F03 |
+| PICKER-FILE-CANCEL-RELEASE | picker_guard_rows.sh | 113 | asserting | - | - | F03 |
 | PICKER-ONE-LAUNCH | picker_guard_rows.sh | 76 | asserting | - | - | F03 |
-| PICKER-ONE-LAUNCH | picker_guard_rows.sh | 79 | asserting | - | - | F03 |
 | PICKER-ONE-LAUNCH | picker_guard_rows.sh | 82 | asserting | - | - | F03 |
-| PICKER-RESTORE-STRANDED | picker_guard_rows.sh | 146 | manual | - | - | F03 |
+| PICKER-ONE-LAUNCH | picker_guard_rows.sh | 84 | asserting | - | - | F03 |
+| PICKER-ONE-LAUNCH | picker_guard_rows.sh | 87 | asserting | - | - | F03 |
+| PICKER-RESTORE-STRANDED | picker_guard_rows.sh | 151 | manual | - | - | F03 |
 | PICKER-URI-ENTER | picker_initial_uri_probe.sh | 101 | manual | - | - | F03 |
 | PICKER-URI-ENTER | picker_initial_uri_probe.sh | 118 | manual | - | - | F03 |
 | PICKER-URI-ENTER | picker_initial_uri_probe.sh | 120 | asserting | - | - | F03 |
