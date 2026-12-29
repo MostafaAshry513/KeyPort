@@ -16,6 +16,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 #
 #   Shift+Tab then has to return the count to exactly where it started: not "smaller", the same number.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+TXT_WAIT=0.7   # this driver waited 0.7 before the lib existed; the number is kept here
+. "$(dirname "$0")/lib/type_text.inc.sh"   # txt(): the type, and TXT_WAIT for how long this screen needs
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -34,7 +36,6 @@ CTRL=113; SHIFT=59
 . "$(dirname "$0")/lib/rows.inc.sh"     # resn(): the one shared NO-SIGNAL emitter text_attrs_row() calls
 ctrl(){ local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL "$k"; sleep 1; }
 key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyevent "$k"; sleep 0.5; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.7; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 alive() { adb shell pidof $PKG >/dev/null; }
 

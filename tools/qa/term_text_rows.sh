@@ -136,6 +136,7 @@ ROWS="TXT-OPEN TXT-ROUTE TXT0 TXT1 TXT2 TXT3 TXT5 TXT4"
 if [ "${TT_PREDICATES_ONLY:-0}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/type_text.inc.sh"   # txt(): the type, and TXT_WAIT for how long this screen needs
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-term-text-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
 
 # THE DUMP HELPER IS QA'S, NOT THIS SCRIPT'S. A dump either returns the screen as it was when it was asked for or it
@@ -170,7 +171,6 @@ declare -F row_evidence_missing >/dev/null || { echo "FATAL: row_evidence_missin
 ctrl()  { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL "$k"; sleep 1; }
 cshift(){ local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL $SHIFT "$k"; sleep 1; }
 key()   { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keyevent "$k"; sleep 0.5; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; }
 texts() { dump_to "$1" || return 0; grep -o 'text="[^"]*"' "$OUT/$1.xml" | sed 's/text="//;s/"$//' | grep -v '^$'; }
 rd()    { adb shell cat "/sdcard/Download/$1" 2>/dev/null | tr -d '\r'; }

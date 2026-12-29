@@ -72,6 +72,8 @@ if [ "${1:-}" = "--self-test" ]; then
 fi
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"
+TXT_WAIT=0.7   # this driver waited 0.7 before the lib existed; the number is kept here
+. "$(dirname "$0")/lib/type_text.inc.sh"   # txt(): the type, and TXT_WAIT for how long this screen needs
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -84,7 +86,6 @@ CTRL=113; SHIFT=59
 ctrl()  { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL "$k"; sleep 1; }
 cshift(){ local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL $SHIFT "$k"; sleep 1; }
 key()   { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keyevent "$k"; sleep 0.5; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.7; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 
 . "$(cd "$(dirname "$0")" && pwd)/lib/dump.inc.sh"

@@ -6,6 +6,7 @@
 # (line endings, encoding, trailing bytes), or a replace that matches nothing and writes the file anyway. Both are
 # judged here by reading the file off the device and comparing it with the exact bytes it should hold.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/type_text.inc.sh"   # txt(): the type, and TXT_WAIT for how long this screen needs
 . "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 . "$(dirname "$0")/lib/safpick.inc.sh"   # picker_list_bounds()/picker_labels(): the tree's own list bounds
 . "$(dirname "$0")/lib/tree_pick.inc.sh"   # tree_pick(): tap a file in the tree, scrolling its own list until the node is on screen
@@ -34,7 +35,6 @@ ctrl(){ local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycombin
 cshift(){ local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycombination $CTRL $SHIFT "$k"; sleep 1; }
 alt(){ local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycombination $ALT "$k"; sleep 1; }
 key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyevent "$k"; sleep 0.6; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 . "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }

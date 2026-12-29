@@ -15,6 +15,7 @@
 # EXPECT=fix (default): the row must pass. EXPECT=norun: the same steps against a build whose localRunner returns null
 # (tools/qa/mutations/local-run-off.patch), where the row must come back RED.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/type_text.inc.sh"   # txt(): the type, and TXT_WAIT for how long this screen needs
 . "$(dirname "$0")/lib/download_fixture.inc.sh"   # fixture_push(): the /sdcard/Download fixture this script plants is removed on every exit path
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-tl-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
 # THE BOX RUNS THIS ROW ALL DAY AND HAS NO CI ENVIRONMENT, so its own two values are put where the ledger reader already
@@ -85,7 +86,6 @@ palrun() { # dumpname : open the palette, type the command, and press Enter only
   grep -q 'Run Current File' "$OUT/$1.xml" || return 1
   key enter; sleep 2
 }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 . "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)
 . "$(dirname "$0")/lib/anr.inc.sh"
 

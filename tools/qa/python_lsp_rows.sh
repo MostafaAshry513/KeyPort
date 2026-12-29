@@ -324,6 +324,7 @@ PYF
 fixpos() { # pattern -> "line col" of the first occurrence in the fixture on disk, col 1-based
   awk -v pat="$1" '{ i=index($0,pat); if (i) { print NR, i; exit } }' "$FIX"; }
 . "$(dirname "$0")/lib/row_window.inc.sh"   # the row window: crashed() reads only the lines written while this row ran
+. "$(dirname "$0")/lib/type_text.inc.sh"   # txt(): the type, and TXT_WAIT for how long this screen needs
 . "$(dirname "$0")/lib/download_fixture.inc.sh"   # fixture_push(): the /sdcard/Download fixture this script plants is removed on every exit path
 if [ "${LSP_PREDICATES_ONLY:-0}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
 
@@ -356,7 +357,6 @@ altk()  { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycomb
 ashift(){ local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keycombination $ALT $SHIFT "$k"; sleep 1; }
 key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyevent "$k"; sleep 0.6; }
 right() { $ADB shell input keyevent 22; sleep 0.4; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 . "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }

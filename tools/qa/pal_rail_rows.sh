@@ -7,6 +7,7 @@
 # baseline column with the keyboard down, because with the keyboard up the status line is not drawn at all.
 # Usage: pal_rail_rows.sh app-debug.apk outdir
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/type_text.inc.sh"   # txt(): the type, and TXT_WAIT for how long this screen needs
 . "$(dirname "$0")/lib/exit_chain.inc.sh"   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
@@ -33,7 +34,6 @@ cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 calt()  { adb shell input keycombination $CTRL $ALT ${K[$1]}; sleep 1; }
 alt()   { adb shell input keycombination $ALT ${K[$1]}; sleep 1; }
 key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
 line()  { txt "$1"; key enter; }                                  # type and submit
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 . "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)

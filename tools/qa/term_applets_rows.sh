@@ -13,6 +13,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # through mkdir/cp/mv/rm/ls, a sort|uniq -c pipeline with awk/sed/cut, and sha256sum against a digest computed on the
 # host. The predicates are in lib/term_applets.inc.sh and tools/qa/term_applets_selftest.sh runs them device-free.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/type_text.inc.sh"   # txt(): the type, and TXT_WAIT for how long this screen needs
 . "$(dirname "$0")/lib/download_fixture.inc.sh"   # fixture_push(): the /sdcard/Download fixture this script plants is removed on every exit path
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-ta-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
@@ -25,7 +26,6 @@ CTRL=113
 declare -A K=([enter]=66 [j]=38)
 ctrl()  { adb shell input keycombination $CTRL "${K[$1]}"; sleep 1; }
 key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; }
 . "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)
 . "$(dirname "$0")/lib/text_attrs.inc.sh"  # text_attrs_node_text(): the quote-aware node reader, one home

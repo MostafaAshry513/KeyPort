@@ -5,6 +5,8 @@
 # v5.0: fixed sleeps replaced with adaptive polling (input helpers send keys with no sleep; every read
 # waits for the condition it asserts). A row now costs the time the app actually needs, not a guess.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+TXT_WAIT=0   # this driver waited 0 before the lib existed; the number is kept here
+. "$(dirname "$0")/lib/type_text.inc.sh"   # txt(): the type, and TXT_WAIT for how long this screen needs
 . "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
@@ -36,7 +38,6 @@ cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; }
 calt()  { adb shell input keycombination $CTRL $ALT ${K[$1]}; }
 alt()   { adb shell input keycombination $ALT ${K[$1]}; }
 key()   { adb shell input keyevent "${K[$1]}"; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; }   # single-quoted for the device shell: ( ) & ; < > are literal
 line()  { txt "$1"; key enter; }                                  # type and submit
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 . "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)

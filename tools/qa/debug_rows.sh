@@ -16,6 +16,7 @@
 # (tools/qa/mutations/pdb-route-off.patch or f9-off.patch). The row must FAIL on that build, and the
 # DBG1-CONTROL row passes only when it does. A build where the row still passes fails the control.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/type_text.inc.sh"   # txt(): the type, and TXT_WAIT for how long this screen needs
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-dbg-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 MARK=/home/qa/dbgm; FIX=/home/qa/dbg.py
 mkdir -p "$OUT"; : > "$OUT/results.md"
@@ -57,7 +58,6 @@ ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ $ADB shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
 fkey()  { $ADB shell input keyevent "$1"; sleep 1; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 # THE SCREEN READ IS THE HELPER'S, NOT THIS SCRIPT'S. The local body ran `uiautomator dump` and `exec-out cat` with their

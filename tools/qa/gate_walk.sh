@@ -7,6 +7,7 @@
 # on the same APK; any FAIL fails the gate.
 # Usage: gate_walk.sh app-debug.apk outdir
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/type_text.inc.sh"   # txt(): the type, and TXT_WAIT for how long this screen needs
 . "$(dirname "$0")/lib/exit_chain.inc.sh"
 . "$(dirname "$0")/lib/row_sweep.inc.sh"   # row_sweep(): stop what a previous step left running; row_run_bounded(): the ceiling on each nested script   # exit_chain: flush the rows the ledger is missing, sweep the evidence, restore the geometry - one handler
 # A CANCELLED JOB SENDS TERM BEFORE IT SENDS KILL, AND THIS IS WHERE THAT TERM IS USED. Without it, stopping the walk kills
@@ -79,7 +80,6 @@ ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 calt()  { adb shell input keycombination $CTRL $ALT ${K[$1]}; sleep 1; }
 key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; }
 shot()  { timeout 60 adb exec-out screencap -p > "$OUT/$1.png" || echo "shot: screencap did not answer within 60s" >&2; echo "$1.png" >> "$OUT/frames.txt"; }
 # THE WALK'S OWN DUMP IS GONE, AND IT WAS THE WORST ONE IN THE TREE. It ran uiautomator, then `adb exec-out cat` on

@@ -32,6 +32,7 @@
 # NO ROW HERE JUDGES A FAIL. The verdict of the run is the ledger's and control_assert.py's; lib/exit_tail.inc.sh ends
 # the run on what it measured, so a mutation leg can ask these rows to go red without the script killing its own job.
 . "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
+. "$(dirname "$0")/lib/type_text.inc.sh"   # txt(): the type, and TXT_WAIT for how long this screen needs
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK this leg was invoked with, refusing a flag there
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-folder-open-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 FOLDER=kp_saf_split           # the folder the picker is sent to, and the name the sidebar has to carry
@@ -95,7 +96,6 @@ CTRL=113; SHIFT=59
 . "$(dirname "$0")/lib/keycodes.inc.sh"
 ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]:-$1}; sleep 1; }
 cshift(){ $ADB shell input keycombination $CTRL $SHIFT ${K[$1]:-$1}; sleep 1; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 alive() { $ADB shell pidof $PKG >/dev/null || { sleep 2; $ADB shell pidof $PKG >/dev/null; }; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 # THE TEXT READER IS THE LIBRARY'S, AND IT DECODES THE WAY THE SCREEN READS. This used to grep text="..." out of the dump

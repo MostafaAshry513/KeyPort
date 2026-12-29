@@ -17,6 +17,8 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 #   The fixture is generated on the device's host by this script rather than shipped as a binary: a 64x64 PNG
 #   is nine lines of zlib and struct, and a generated file cannot be a stale copy of something else.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+TXT_WAIT=0.7   # this driver waited 0.7 before the lib existed; the number is kept here
+. "$(dirname "$0")/lib/type_text.inc.sh"   # txt(): the type, and TXT_WAIT for how long this screen needs
 . "$(dirname "$0")/lib/screen.inc.sh"   # tapt_effect(): the tap, and the screen read that proves it landed
 . "$(dirname "$0")/lib/saf_folder.inc.sh"   # saf_open_folder(): the whole picker grant, with the read-back
 . "$(dirname "$0")/lib/logcount.inc.sh"   # dev_bytes(): a device byte count that can say it was not taken
@@ -41,7 +43,6 @@ CTRL=113; SHIFT=59
 ctrl()  { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL "$k"; sleep 1; }
 cshift(){ local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $CTRL $SHIFT "$k"; sleep 1; }
 key()   { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keyevent "$k"; sleep 0.5; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.7; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 alive() { adb shell pidof $PKG >/dev/null; }
 

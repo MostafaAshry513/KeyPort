@@ -8,6 +8,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # THE TOGGLE IS THE SUBJECT HERE: grave() at the bottom presses Ctrl+` to measure the terminal toggle itself, not to reach
 # a state. Row D-panel/TT-style frames are what judge it; a migration to ensure_panel/ensure_hidden would remove the subject.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/type_text.inc.sh"   # txt(): the type, and TXT_WAIT for how long this screen needs
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-diff-out}; PKG=app.keyport.ide; export KP_PKG=$PKG
 . "$(dirname "$0")/lib_cell.sh"   # cell(): one definition of the table-cell sanitiser, shared with preview_rows.sh
 mkdir -p "$OUT"; : > "$OUT/results.md"
@@ -49,7 +50,6 @@ cshift(){ local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombi
 alt()   { local k; k=$(keycode_checked "$1") || exit 2; adb shell input keycombination $ALT "$k"; sleep 1; }
 key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyevent "$k"; sleep 0.6; }
 grave() { adb shell input keycombination $CTRL 68; sleep 1; }   # Ctrl+` toggles the terminal
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; sleep 1; }
 # The soft keyboard stays up after typing in a palette and covers half the frame; BACK closes it and nothing
 # else while it is shown, so every frame and dump goes through hidekb (off until the app is up, see KBOK).

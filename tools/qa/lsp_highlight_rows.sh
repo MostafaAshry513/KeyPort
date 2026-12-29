@@ -52,6 +52,7 @@ if [ "${1:-}" = --selftest ]; then
   selftest; exit $?
 fi
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/type_text.inc.sh"   # txt(): the type, and TXT_WAIT for how long this screen needs
 . "$(dirname "$0")/lib/tab_identity.inc.sh"   # tab_is(), tabdumps(), tabsig(): is the file on screen the file this row measures
 . "$(dirname "$0")/lib/adb_argv.inc.sh"   # adb_argv(): ADB is a command AND its arguments, never one quoted word
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-lsp-highlight-out}; PKG=app.keyport.ide
@@ -145,7 +146,6 @@ adb_input() { # adb_input <label> <input words...>
 ctrl()  { local k; k=$(keycode_of "$1") || { echo "harness: ctrl() cannot resolve the chord's final key '$1' - the map in lib/keycodes.inc.sh answers ${#K[@]} names and none of them is that; a chord this cannot name is a refusal, not a no-op" >&2; exit 2; }; adb_input "ctrl $1" input keycombination "$CTRL" "$k"; sleep 1; }
 cshift(){ local k; k=$(keycode_of "$1") || { echo "harness: cshift() cannot resolve the chord's final key '$1' - the map in lib/keycodes.inc.sh answers ${#K[@]} names and none of them is that; a chord this cannot name is a refusal, not a no-op" >&2; exit 2; }; adb_input "cshift $1" input keycombination "$CTRL" "$SHIFT" "$k"; sleep 1; }
 key()   { local _k; _k=$(keycode_of "$1") || { echo "harness: key() cannot resolve '$1' - the map in lib/keycodes.inc.sh answers ${#K[@]} names and none of them is that; a key that resolves to nothing presses nothing" >&2; exit 2; }; adb_input "key $1" input keyevent "$_k"; sleep 0.6; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 # A DUMP THAT IS PROVEN TO BE THIS ATTEMPT'S. uiautomator writes /sdcard/u.xml and fails without saying so when it cannot
 # get an idle state; the file from the previous dump then survives, so a reader that simply cats it re-reads the same stale

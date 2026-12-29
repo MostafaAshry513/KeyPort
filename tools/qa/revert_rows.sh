@@ -42,6 +42,7 @@ PROBE_ROWS="ENV-KVM ENV-ADB"
 ALL_ROWS="$PROBE_ROWS $ROWS"
 
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/type_text.inc.sh"   # txt(): the type, and TXT_WAIT for how long this screen needs
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-revert-out}; PKG=app.keyport.ide
 
 . "$(dirname "$0")/lib/dump.inc.sh"
@@ -93,7 +94,6 @@ kc()    { adb shell input keycombination "$@"; sleep 1; }
 ctrl(){ local k; k=$(keycode_checked "$1") || exit 2; kc $CTRL "$k"; }
 cshift(){ local k; k=$(keycode_checked "$1") || exit 2; kc $CTRL $SHIFT "$k"; }
 key()   { local k; k=$(keycode_checked "$1") || exit 2; $ADB shell input keyevent "$k"; sleep 0.6; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 alive() { adb shell pidof $PKG >/dev/null; }
 # The command has no default chord (VS Code has none either), so it is reached the way a user reaches it.
 palcmd() { cshift p; txt "$1"; sleep 1; key enter; sleep 2; }

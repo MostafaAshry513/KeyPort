@@ -15,6 +15,8 @@
 # Signal: the status line text node, "Markdown   Ln 7, Col 1   Alpha > Beta   ...". Every read waits for the
 # line to settle (two agreeing dumps >= 0.6 s apart) because the outline is rebuilt 400 ms after a change.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+TXT_WAIT=0   # this driver waited 0 before the lib existed; the number is kept here
+. "$(dirname "$0")/lib/type_text.inc.sh"   # txt(): the type, and TXT_WAIT for how long this screen needs
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
@@ -44,7 +46,6 @@ OPENFILE_RECORD_TREE=1   # DOPEN: record whether the app received a tree, read f
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; }
 key()   { adb shell input keyevent "${K[$1]}"; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 . "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)
 # THE STATUS LINE IS READ THROUGH lib/text_attrs.inc.sh, NOT WITH A GREP OVER text="...". uiautomator writes the dump as

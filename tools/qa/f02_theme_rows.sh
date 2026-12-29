@@ -28,6 +28,7 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> 
 ADB=${ADB:-adb}
 $ADB wait-for-device
 . "$(dirname "$0")/lib/rows.inc.sh"        # resn(): the shared no-signal writer
+. "$(dirname "$0")/lib/type_text.inc.sh"   # txt(): the type, and TXT_WAIT for how long this screen needs
 . "$(dirname "$0")/lib/row_cells.inc.sh"   # res(), resm(), row_flatten(): the shared writers
 . "$(dirname "$0")/lib/app_alive.inc.sh"  # alive(): lib/row_cells.inc.sh calls it, and the definition lives in one place now
 . "$(dirname "$0")/lib/anr.inc.sh"                        # crashed(): the windowed crash reader
@@ -48,7 +49,6 @@ $ADB logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 ALT=57
 calt()  { $ADB shell input keycombination $ALT ${K[$1]}; sleep 1; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 # NO LOCAL dump(). The helper defines it, and a second definition here is how this file came to read a screen it had not
 # taken: the local one swallowed the exit status and the copy, so an empty or truncated read looked like a screen.

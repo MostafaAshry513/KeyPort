@@ -12,6 +12,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # tools/qa/lib/term_jobs.inc.sh and tools/qa/term_jobs_selftest.sh runs them device-free, including the shape a shell
 # without job control leaves ("jobs: not found") and the near miss where the word Stopped appears in other output.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/type_text.inc.sh"   # txt(): the type, and TXT_WAIT for how long this screen needs
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-tj-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -23,7 +24,6 @@ CTRL=113
 declare -A K=([enter]=66 [j]=38 [z]=54)
 ctrl()  { adb shell input keycombination $CTRL "${K[$1]}"; sleep 1; }
 key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; }
 . "$(dirname "$0")/lib/dump.inc.sh"   # dump(): the screen, or nothing with a reason (see its header for the measurement)
 . "$(dirname "$0")/lib/term_jobs.inc.sh"
