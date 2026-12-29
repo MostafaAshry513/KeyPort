@@ -153,6 +153,11 @@ def findings_for(path, rel):
         seen = {var}
         for j in range(i + 1, len(lines)):
             lj = lines[j]
+            # THE GUARD ON THE SOURCE IS TESTED BEFORE THE VALUE IS FOLLOWED, because a line that asks whether the file can
+            # be read does not mention the variable the read put its answer in - `if [ ! -s "$OUT/winch.txt" ]` is about
+            # the file, and the walk skipped it for having no live variable and then recorded the row three lines later.
+            if any(f in lj for f in src_files) and re.search(r'\[\s*!?\s*(-s|-f|-r|-e)\s', lj):
+                break
             live = [v for v in seen if re.search(r'\$\{?' + re.escape(v) + r'\}?\b', lj)]
             if not live:
                 continue
@@ -162,12 +167,14 @@ def findings_for(path, rel):
             # the six real sites stayed invisible.
             if uses(var, lj)[1]:
                 break
-            # A GUARD ON THE SOURCE IS A GUARD. `[ ! -s /home/qa/foo.ts ]` asks whether the file the count came from can
-            # be read at all, and a row that writes a NO-SIGNAL on it has already handled the swallow - one level up from
-            # the value. accept_rows.sh has done this since the host copy was found missing and the row still graded it.
-            if any(f in lj for f in src_files) and re.search(r'\[\s*!?\s*(-s|-f|-r|-e)\s', lj):
-                break
-            if any(uses(v, lj, verdict_helpers)[0] for v in live):
+            # A HELPER THAT COMPUTES IS NOT A HELPER THAT WRITES THE ROW. A call to a function whose body holds no res is a
+            # value changing hands, not the verdict: termresize_ok() returns a code and the row is written three lines
+            # later, after the row has asked whether the file those counts came from could be read at all. Stopping at the
+            # hand-off listed four correct rows. The walk now continues past a computer, and the TRANSFER below carries the
+            # value into the variable the call assigned - so the shape with no file test still ends at its res and reds.
+            _writes_row = any(re.search(r'\b' + re.escape(h) + r'\b', lj) for h in verdict_helpers)
+            if any(uses(v, lj, verdict_helpers)[0] for v in live) \
+                    and (re.search(VERDICT, lj) or re.search(NUMCMP, lj) or _writes_row):
                 # THE KEY CARRIES THE READ'S LINE, BECAUSE THAT IS THE SITE A PERSON FIXES. Keyed on the verdict
                 # line, six reads that all reach the same row collapsed into one entry and the count lied low.
                 key = '%s|%s|%d|%s' % (rel, var, i + 1, hashlib.sha1(lj.strip().encode()).hexdigest()[:12])
@@ -292,6 +299,28 @@ def selftest():
        len([g for g in got4 if 'fileguard.sh' in g[0]]))
     ck('the same file test with the verdict inside it is a guard too', 0,
        len([g for g in got4 if 'fileguard-live.sh' in g[0]]))
+    # A HELPER THAT COMPUTES IS NOT A HELPER THAT WRITES THE ROW. termresize_ok() takes the counts and returns a code; the
+    # row is written three lines later, after the row has asked whether the file those counts came from can be read at all.
+    # The walk treated the hand-off as the verdict and stopped above the guard, so four rows that abstain correctly were
+    # listed. It now continues past a computer - and STILL STOPS on the same shape without a file test, which is the case
+    # that must not be excused.
+    with open(os.path.join(d, 'compute-guarded.sh'), 'w') as fh:
+        fh.write('N=$(grep -c x /tmp/never-there.txt || true)\n'
+                 'code() {\n  [ "$1" -ge 1 ] && echo 1 || echo 2\n}\n'
+                 'unused() {\n  :\n}\n'
+                 'RV=$(code "$N")\n'
+                 'if [ ! -s /tmp/never-there.txt ]; then resn R9 "no file" "the host copy is not there"; '
+                 'else resn R9 "the app opened" "$RV"; fi\n')
+    with open(os.path.join(d, 'compute-unguarded.sh'), 'w') as fh:
+        fh.write('N=$(grep -c x /tmp/never-there.txt || true)\n'
+                 'code() {\n  [ "$1" -ge 1 ] && echo 1 || echo 2\n}\n'
+                 'unused() {\n  :\n}\n'
+                 'RV=$(code "$N")\nresn R10 "the app opened" "$RV"\n')
+    got5 = scan(d)
+    ck('a computer call, then a file test on the source, then the row: guarded', 0,
+       len([g for g in got5 if 'compute-guarded.sh' in g[0]]))
+    ck('the same computer call with no file test before the row: still a finding', 1,
+       len([g for g in got5 if 'compute-unguarded.sh' in g[0]]))
     base = os.path.join(d, 'base.txt')
     open(base, 'w').write('tools/qa/gone.sh|X|deadbeef\n')
     stale = load_baseline(base) - set(g[0] for g in got)
