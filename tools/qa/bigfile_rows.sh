@@ -1136,10 +1136,18 @@ coverage_gate
 # so the ledger stays whole; what this tail counts is what was written. NO-SIGNAL is counted and printed and does not fail the run,
 # and neither does a FAIL row: the ledger carries it and the workflow's row gate reds the job on it. A coverage red still fails the
 # run as not certifiable. Exit 3 stays reserved for the lib check at the top.
-PASSN=$(grep -c '| PASS |' "$OUT/results.md" || true)
-FAILN=$(grep -c '| FAIL |' "$OUT/results.md" || true)
-NOSIGNN=$(grep -c '| NO-SIGNAL: ' "$OUT/results.md" || true)
-MANN=$(grep -c '| MANUAL |' "$OUT/results.md" || true)
+# THE LEDGER'S OWN READ, BEFORE ITS COUNTS. These four numbers are what the run says it measured, and `|| true` made a
+# ledger that could not be read print as "0 PASS, 0 FAIL, 0 NO-SIGNAL, 0 MANUAL" - a run that measured nothing, described
+# as a run that found nothing. logcount keeps the count 0 (a real reading) separate from a read that failed (status 2),
+# and a failed read stops the run as not certifiable rather than reporting zeroes.
+PASSN=$(logcount '| PASS |' "$OUT/results.md"); PASSN_RC=$?
+FAILN=$(logcount '| FAIL |' "$OUT/results.md"); FAILN_RC=$?
+NOSIGNN=$(logcount '| NO-SIGNAL: ' "$OUT/results.md"); NOSIGNN_RC=$?
+MANN=$(logcount '| MANUAL |' "$OUT/results.md"); MANN_RC=$?
+if [ "$PASSN_RC" = 2 ] || [ "$FAILN_RC" = 2 ] || [ "$NOSIGNN_RC" = 2 ] || [ "$MANN_RC" = 2 ]; then
+  echo "rows: $OUT/results.md could not be read (logcount status $PASSN_RC/$FAILN_RC/$NOSIGNN_RC/$MANN_RC), so this run cannot say what it measured"
+  exit 1
+fi
 echo "rows: $PASSN PASS, $FAILN FAIL, $NOSIGNN NO-SIGNAL, $MANN MANUAL (a NO-SIGNAL row carries MANUAL in its Result cell and its waiting reason in the evidence, so the last two counts overlap)"
 # A COVERAGE RED IS NOT A PRODUCT FAIL AND IT IS NOT A GREEN JOB EITHER: the ledger keeps every row it measured, and the job colour
 # says the run cannot certify. The merge's no-FAIL check never sees a manufactured FAIL from here.

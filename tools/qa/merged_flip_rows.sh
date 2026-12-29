@@ -482,7 +482,9 @@ goto 12; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; slee
 # reason=layout-change and n increasing - with no popup-pos until the next key. This is the machine signal the
 # screenshot used to carry; the late frames stay for the transient/layout-bug judgement.
 RP_MARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
-RP_POS_BEFORE=$(grep -c 'popup-pos ' "$OUT/logcat-full.txt" 2>/dev/null || true)
+RP_POS_BEFORE=$(logcount 'popup-pos ' "$OUT/logcat-full.txt"); RP_POS_RC=$?
+# THE COUNT AND THE READ ARE TWO ANSWERS, and the dead-capture check below cannot see this one: a capture with
+# lines whose count failed arrives as 0 and reads as "no popup-pos line", which is a statement about the app.
 RP_HIDE_BEFORE=$(grep -o 'popup-hide n=[0-9]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1 | sed -n 's/.*n=\([0-9]*\).*/\1/p')
 RP_HIDE_BEFORE=${RP_HIDE_BEFORE:-0}
 # THE POPUP HAS TO BE UP WHEN THE ROTATION IS ISSUED, AND THE LOG SAYS WHETHER IT IS. In run 51444792330 the popup was
@@ -646,6 +648,9 @@ fi
 # window 0 and pos after 0, so the cell below would say the layout change did not hide the popup - a product defect - when
 # the truth is that nothing was read. The same sentence the other rows carry for a dead capture comes first.
 RP_CAP_WHY=$(logcap_why)
+if [ -z "$RP_CAP_WHY" ] && [ "$RP_POS_RC" = 2 ]; then
+  RP_CAP_WHY="logcat-full.txt could not be read by the popup-pos count this row judges (logcount status 2), so whether the layout change hid the popup is not measured"
+fi
 RP_OK=$(python3 -c "b=int('${RP_POS_BEFORE:-0}'); a=int('${RP_POS_AFTER:-0}'); n=int('${RP_HIDE_N:-0}'); nb=int('${RP_HIDE_BEFORE:-0}'); r='${RP_HIDE_R:-none}'; c=int('${RP_HIDE_COUNT:-0}'); u=int('${RP_UP:-0}'); print(1 if u==1 and b>=1 and c>=1 and a==0 and n>nb and r=='layout-change' else 0)")
 if [ -n "$RP_CAP_WHY" ]; then
   resn ACCEPT-ROTATE-POPUP "popup open mid-file, rotate portrait -> landscape -> portrait: the popup is hidden by the layout change and no popup-pos is written after the hide" 0 "$RP_CAP_WHY"

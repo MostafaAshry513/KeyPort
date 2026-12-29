@@ -33,10 +33,6 @@
 # cannot be read the echo prints zeroes, which is a summary that understates the run; it cannot turn a row green or red.
 # They are here, named, rather than in a guard, because the fix is in the emitter that writes the summary and not in the
 # count - and because an echo of a count is the one shape where a swallowed read cannot reach a product verdict.
-qa/bigfile_rows.sh|PASSN|1139|bbdc8d470ba2
-qa/bigfile_rows.sh|FAILN|1140|bbdc8d470ba2
-qa/bigfile_rows.sh|NOSIGNN|1141|bbdc8d470ba2
-qa/bigfile_rows.sh|MANN|1142|bbdc8d470ba2
 qa/persist_rows.sh|PASSN|400|bbdc8d470ba2
 qa/persist_rows.sh|FAILN|401|bbdc8d470ba2
 qa/persist_rows.sh|NOSIGNN|402|bbdc8d470ba2
