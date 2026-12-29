@@ -555,14 +555,14 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F06-SSH | run_f01_f22.sh | 1125 | manual | - | SSHREC | F06 |
 | F06-SSH | run_f01_f22.sh | 1127 | manual | - | SSHREC (proximity) | F06 |
 | F06-SSH | run_f01_f22.sh | 1129 | asserting | - | SSHREC (proximity) | F06 |
-| F06B-TERM-CLIP | f06b_term_font_rows.sh | 152 | manual | - | - | F06b |
-| F06B-TERM-CLIP | f06b_term_font_rows.sh | 154 | asserting | - | - | F06b |
-| F06B-TERM-FONT-SIZE | f06b_term_font_rows.sh | 134 | manual | - | - | F06b |
-| F06B-TERM-FONT-SIZE | f06b_term_font_rows.sh | 136 | asserting | - | - | F06b |
-| F06B-TERM-FONT-SIZE | f06b_term_font_rows.sh | 138 | asserting | - | - | F06b |
-| F06B-TERM-FONT-SIZE | f06b_term_font_rows.sh | 140 | asserting | - | - | F06b |
-| F06B-TERM-MONOSPACE | f06b_term_font_rows.sh | 145 | manual | - | - | F06b |
-| F06B-TERM-MONOSPACE | f06b_term_font_rows.sh | 147 | asserting | - | - | F06b |
+| F06B-TERM-CLIP | f06b_term_font_rows.sh | 179 | manual | - | - | F06b |
+| F06B-TERM-CLIP | f06b_term_font_rows.sh | 181 | asserting | - | - | F06b |
+| F06B-TERM-FONT-SIZE | f06b_term_font_rows.sh | 161 | manual | - | - | F06b |
+| F06B-TERM-FONT-SIZE | f06b_term_font_rows.sh | 163 | asserting | - | - | F06b |
+| F06B-TERM-FONT-SIZE | f06b_term_font_rows.sh | 165 | asserting | - | - | F06b |
+| F06B-TERM-FONT-SIZE | f06b_term_font_rows.sh | 167 | asserting | - | - | F06b |
+| F06B-TERM-MONOSPACE | f06b_term_font_rows.sh | 172 | manual | - | - | F06b |
+| F06B-TERM-MONOSPACE | f06b_term_font_rows.sh | 174 | asserting | - | - | F06b |
 | F07-SFTP-LIST | run_f01_f22.sh | 1646 | asserting | - | - | F07 |
 | F07-SFTP-SAVE | run_f01_f22.sh | 1658 | asserting | - | - | F07 |
 | F08-PALETTE | caret_rows.sh | 564 | manual | - | WN0 (proximity; the row reads PN0) | F08 |
