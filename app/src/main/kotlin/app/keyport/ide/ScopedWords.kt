@@ -13,6 +13,13 @@ package app.keyport.ide
  * for yaml. Anything it cannot decide keeps the old behaviour - the whole buffer - because a wrong scope is worse than
  * no scope, and every rule here can only REMOVE words from the list that was already there.
  *
+ * LUA IS DELIBERATELY NOT IN THIS FILE, and the reason is the shape of its blocks. A Lua block opens with a keyword
+ * (`function`, `if`, `for`, `while`, `do`, `repeat`) and closes with `end` or `until`, and the keywords nest: an `if`
+ * inside a function closes with its own `end` before the function does. A line-based rule cannot tell those apart, and
+ * the two ways to be wrong are not equal - cutting a function short offers FEWER words than are in scope, which is the
+ * direction this file exists to avoid. So Lua keeps the whole buffer and gains the keyword table, and the scope rule
+ * waits for a block scanner rather than a guess.
+ *
  * THE LIMITS ARE NAMED RATHER THAN HIDDEN. Strings and comments are not masked, so a brace inside one is counted as a
  * brace; a language not in [BRACE] or in the two other rules keeps the whole buffer. Those are the cases a later patch
  * would fix, and each of them is a way this can offer too little rather than too much - which is the safe direction.
