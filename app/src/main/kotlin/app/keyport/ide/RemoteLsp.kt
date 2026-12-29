@@ -12,6 +12,25 @@ data class RemoteLang(
     val install: String,
 )
 
+/**
+ * How long a failed language-server attempt keeps the next passive one away, and why the answer is not one number.
+ *
+ * `remoteLspFailedAt` held a timestamp and the window was one constant, so a check that THREW - a timeout, a session that
+ * dropped, a shell that could not start - locked the server out for the same minute as a check that answered "this binary
+ * is not installed". Those are different facts with different lifetimes: a missing binary is missing until someone installs
+ * it, and a timeout is a moment. The long window is right for the first and wrong for the second, because a flaky network
+ * re-arms it on every attempt and completion stays off for a minute at a time over a server that is there.
+ *
+ * So the window is a function of which failure it was, and the caller stores the deadline it produced rather than a
+ * timestamp plus a constant. Nothing here shortens the durable case: a binary that is not installed still waits the full
+ * minute before a passive caller asks again.
+ */
+object RemoteLspPolicy {
+    /** How long a passive caller stays away after [checkThrew]. */
+    fun lockMs(checkThrew: Boolean, durableMs: Long = 60_000, transientMs: Long = 5_000): Long =
+        if (checkThrew) transientMs else durableMs
+}
+
 object RemoteLangs {
     val all = listOf(
         // THE REACT SCOPES ARE IN THIS SET because .tsx and .jsx have their own grammars now. Before that they resolved
