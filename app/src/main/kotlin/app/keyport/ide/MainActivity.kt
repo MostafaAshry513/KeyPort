@@ -975,6 +975,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Search: Find in Files from Clipboard", "") { searchInFilesFromClipboard() },
         Cmd("Search: Find in Files for the Selection", "") { searchInFilesForSelection() },
         Cmd("Search: Find in Files for the Word at the Caret", "") { searchInFilesForWord() },
+        Cmd("Search: Find in Files for the Current Line", id = "search.forLine", "") { searchInFilesForLine() },
         Cmd("Search: Find References to This File", "") { searchFileReferences() },
         Cmd("Search: Copy the Last Find-in-Files Results", "") { copySearchResults() },
         Cmd("Search: Find in Files Again (last query)", "") { searchAgain() },
@@ -1179,7 +1180,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "tab.close" to { closeActive() }, "tab.next" to { switchBy(1) }, "tab.prev" to { switchBy(-1) },
         "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
         "palette.recent" to { showRecentFiles() }, "palette.problems" to { openPalette(PalMode.PROBLEMS) },
-        "find.open" to { openFind(false) }, "find.replace" to { openFind(true) }, "find.fromClipboard" to { findFromClipboard() }, "find.replaceFromClipboard" to { replaceWithClipboard() }, "find.replaceInSelection" to { replaceAllInSelection() }, "find.replaceInSelectionPreview" to { replaceInSelectionPreview() }, "search.fromClipboard" to { searchInFilesFromClipboard() }, "search.forSelection" to { searchInFilesForSelection() }, "search.forWord" to { searchInFilesForWord() }, "search.fileRefs" to { searchFileReferences() }, "search.copyResults" to { copySearchResults() }, "search.again" to { searchAgain() }, "find.inSelection" to { findInSelection() }, "find.inSelectionPrev" to { findInSelectionPrev() }, "find.caseSensitive" to { toggleFindCase() }, "find.regex" to { toggleFindRegex() }, "find.wholeWord" to { toggleFindWholeWord() }, "find.editReplacement" to { editFindReplacement() },
+        "find.open" to { openFind(false) }, "find.replace" to { openFind(true) }, "find.fromClipboard" to { findFromClipboard() }, "find.replaceFromClipboard" to { replaceWithClipboard() }, "find.replaceInSelection" to { replaceAllInSelection() }, "find.replaceInSelectionPreview" to { replaceInSelectionPreview() }, "search.fromClipboard" to { searchInFilesFromClipboard() }, "search.forSelection" to { searchInFilesForSelection() }, "search.forWord" to { searchInFilesForWord() }, "search.forLine" to { searchInFilesForLine() }, "search.fileRefs" to { searchFileReferences() }, "search.copyResults" to { copySearchResults() }, "search.again" to { searchAgain() }, "find.inSelection" to { findInSelection() }, "find.inSelectionPrev" to { findInSelectionPrev() }, "find.caseSensitive" to { toggleFindCase() }, "find.regex" to { toggleFindRegex() }, "find.wholeWord" to { toggleFindWholeWord() }, "find.editReplacement" to { editFindReplacement() },
         "search.project" to { searchScope = null; searchNameFilter = null; openPalette(PalMode.SEARCH) }, "search.inFolder" to { searchInThisFolder() }, "search.inPattern" to { searchInFilesMatching() }, "search.replaceInFolder" to { replaceInThisFolder() }, "run.start" to { runCurrentFile() }, "python.runTestsInFile" to { runTestsInFile() }, "python.runTestClass" to { runTestClassAtCaret() }, "python.insertMainGuard" to { insertMainGuard() }, "python.insertShebang" to { insertShebang() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "problems.next" to { problemStep(true) }, "problems.copy" to { copyProblemsAsText() }, "problems.prev" to { problemStep(false) }, "symbols.project" to { openPalette(PalMode.SYMBOLS) }, "search.replaceInFiles" to { searchScope = null; startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { searchScope = null; startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO }, "goto.lineFromClipboard" to { gotoLineFromClipboard() }, "goto.lineFromSelection" to { gotoLineFromSelection() }, "goto.fileStart" to { editOp { (it as? KpEditor)?.gotoFileStart() } }, "goto.fileEnd" to { editOp { (it as? KpEditor)?.gotoFileEnd() } }, "go.nextBlankLine" to { gotoBlankLine(true) }, "go.prevBlankLine" to { gotoBlankLine(false) },
         "file.reopenUtf8" to { reopenAs("UTF-8") }, "file.reopenUtf16le" to { reopenAs("UTF-16LE") }, "file.reopenUtf16be" to { reopenAs("UTF-16BE") }, "file.reopenUtf32le" to { reopenAs("UTF-32LE") }, "file.reopenUtf32be" to { reopenAs("UTF-32BE") }, "file.reopenWin1252" to { reopenAs("windows-1252") }, "file.reopenLatin1" to { reopenAs("ISO-8859-1") },
         "file.copyPath" to { copyDocPath(false) }, "file.copyShellPath" to { copyShellPath() }, "file.copyMarkdownLink" to { copyMarkdownLink() }, "file.copyFileFolder" to { copyThisFileFolder() }, "file.copyStats" to { copyFileStatistics() }, "file.copyFileUri" to { copyThisFileUri() }, "file.copyTabs" to { copyOpenTabs() }, "file.copyFileStem" to { copyThisFileStem() }, "file.copyRangeRef" to { copySelectionRangeRef() }, "file.copyRelativePath" to { copyDocPath(true) },
@@ -5214,6 +5215,27 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * to one line (the palette's field is single-line), the scope is cleared so this is the whole workspace, and the
      * existing runSearch does the work. No selection or a selection that folds to nothing is refused.
      */
+    /**
+     * Search: Find in Files for the Current Line - a reader looking at a line that looks familiar is asking where else it
+     * appears: a duplicated helper, a copied config row, the same sentence in two notes. `Find in Files for the
+     * Selection` needs a selection first, and on a phone selecting a whole line exactly is a drag of two handles; the
+     * caret is already there. [LineQuery.of] trims the ends and leaves the inside exactly as it is - collapsing runs of
+     * spaces would turn a literal search into a different search - and refuses a blank line, which is the one line that
+     * appears everywhere. The scope is cleared so this is the whole workspace, and the existing runSearch does the work.
+     */
+    private fun searchInFilesForLine() {
+        val ed = editor ?: run { say("search.forLine", "No editor to search from"); return }
+        val c = ed.cursor
+        val q = LineQuery.of(ed.text.getLineString(c.leftLine))
+        if (q == null) { say("search.forLine", "This line is blank: there is nothing to search for"); return }
+        searchScope = null
+        openPalette(PalMode.SEARCH)
+        query = q
+        paletteSel = 0
+        searchedQuery = ""
+        runSearch()
+    }
+
     private fun searchInFilesForSelection() {
         val ed = editor ?: run { say("search.forSelection", "No editor to search from"); return }
         val c = ed.cursor

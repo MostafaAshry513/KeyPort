@@ -223,6 +223,7 @@ remote.treeRename	Remote: Rename Selected in Server Tree
 search.again	Search: Find in Files Again (last query)
 search.copyResults	Search: Copy the Last Find-in-Files Results
 search.fileRefs	Search: Find References to This File
+search.forLine	Search: Find in Files for the Current Line
 search.forSelection	Search: Find in Files for the Selection
 search.forWord	Search: Find in Files for the Word at the Caret
 search.fromClipboard	Search: Find in Files from Clipboard
