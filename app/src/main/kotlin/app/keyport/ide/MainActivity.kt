@@ -959,9 +959,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Git: Status / Changes", id = "git.status") { openPalette(PalMode.GIT) },
         // THE FIRST COMMAND A NEW PROJECT NEEDS, and the only one the panel could not offer: every other entry here
         // assumes a repository, so a folder of files had no way to become one.
-        Cmd("Git: Init Repository Here", ) { initRepoRun() },
+        Cmd("Git: Init Repository Here", keys = "") { initRepoRun() },
         // THE OTHER HALF: a repository that already exists somewhere else, brought onto this device.
-        Cmd("Git: Clone Repository...", ) { cloneRepoRun() },
+        Cmd("Git: Clone Repository...", keys = "") { cloneRepoRun() },
         Cmd("Git: Commit All Tracked", keys = "") { promptInput("Commit message") { m -> gitRun("Commit") { gitNow().commit(gitDir(), m) } } },
         // Fetch before pull: it is the read that tells you whether a pull is what you want, and it touches neither the
         // working tree nor the branch.
