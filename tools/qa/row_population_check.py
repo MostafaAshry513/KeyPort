@@ -294,6 +294,34 @@ def _callee_re(name):
     return pat
 
 
+ID_SLOT = re.compile(r"\|([^|]*)\|")
+
+
+def _id_slot(line):
+    """The text between the first two pipes of a row-writing line: where the id lives in the ledger it writes."""
+    m = ID_SLOT.search(line)
+    return m.group(1).strip() if m else ''
+
+
+def _id_slot_is_positional(line):
+    """True when the wrapper writes the CALLER's id there rather than a literal of its own.
+
+    A printf FORMAT IS ALSO A PARAMETER: env_precondition.inc.sh's env_row writes '| %s | %s | ...' "$1" "$2" ..., so the
+    id slot reads %s and the id arrives as an argument. Reading only '$' there dropped ENV-KVM, ENV-ADB, ENV-APP and
+    ENV-SSHD out of the population - four real rows lost to a rule aimed at a wrapper that writes a literal.
+    """
+    slot = _id_slot(line)
+    return '$' in slot or '%s' in slot
+
+
+def _literal_id(line):
+    """The id a row-writing line writes as a literal, or None. The first cell of a ledger line, when it is an id."""
+    slot = _id_slot(line)
+    if not slot or '$' in slot:
+        return None
+    return slot if re.fullmatch(r'[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*', slot) else None
+
+
 def emitter_positions(lines, path=None, _seen=None, extra=None):
     """{emitter name: the argument position its own id arrives in}.
 
@@ -321,7 +349,19 @@ def emitter_positions(lines, path=None, _seen=None, extra=None):
                 continue
             bodies.extend(_include_parsed(inc)[1])
             seen.add(os.path.abspath(inc))
-    pos = {name: 1 for name, body in bodies if any(writes_row(l) for l in body)}
+    # A ROW-WRITING WRAPPER THAT WRITES A LITERAL ID DECLARES THAT ID ONCE, NOT ONE PER CALL SITE. This line used to give
+    # every row-writing function position 1, so gate_walk.sh's adb() - a timeout wrapper that writes one GATE-DEVICE row
+    # when a call hangs - made every `adb <subcommand>` call site a row: logcat, shell, exec-out, get-state,
+    # wait-for-device, and the words inside their quoted arguments ("the", "a", "can", "is", "under") all became declared
+    # ids, and the gate then reported five of them as NOT MEASURED. The row id a wrapper writes is read off its own body:
+    # a bare positional parameter is a position, a quoted literal is the id it declares.
+    pos = {}
+    for name, body in bodies:
+        rows = [l for l in body if writes_row(l)]
+        if not rows:
+            continue
+        if any(_id_slot_is_positional(l) for l in rows):
+            pos[name] = 1
     for name, k in (extra or {}).items():
         pos.setdefault(name, k)
     if path:
@@ -457,6 +497,17 @@ def declared_ids(lines, emitters, composed=(), positions=None):
     pos = positions or {}
     ids, dynamic = [], []
     for n, line in enumerate(lines, 1):
+        # A COMMENT IS NOT A CALL SITE. "Each step writes a frame and a row" declares nothing, and neither does "resn is
+        # resm under a second name": gate_walk.sh's own commentary named five words the reader counted as rows.
+        if line.lstrip().startswith('#'):
+            continue
+        # AND A WRAPPER'S OWN LITERAL ROW IS DECLARED BY THE WRAPPER, not by its call sites: adb() writes GATE-DEVICE when
+        # a call hangs, and that row belongs in the population even though no call site names it.
+        # AN APPEND IS A WRITE. `grep -c '| PASS |' "$OUT/results.md"` matches writes_row's shape without writing
+        # anything, and its first cell is a verdict word, so the id is taken only from a line that appends.
+        lit = _literal_id(line) if (writes_row(line) and '>>' in line) else None
+        if lit:
+            ids.append(lit)
         spans = _quoted_spans(line)
         for name in emitters:
             k = pos.get(name, 1)
