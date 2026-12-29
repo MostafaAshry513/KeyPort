@@ -556,7 +556,18 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
             "ctrl+shift+h" to "search.replaceInFiles",
             "ctrl+alt+w" to "file.closeOthers", "ctrl+alt+s" to "file.saveAll",
             "f8" to "terminal.errors", "alt+h" to "lsp.hover", "alt+o" to "go.outline",
-            "ctrl+alt+]" to "go.encloseBrackets", "alt+e" to "remote.tree", "ctrl+shift+r" to "remote.browse"
+            "ctrl+alt+]" to "go.encloseBrackets", "alt+e" to "remote.tree", "ctrl+shift+r" to "remote.browse",
+            // TWO NEW CHORDS, AND THE GROUP ABOVE IS THE REASON THEY ARE NOT IN IT. That group's comment says "NOT ONE
+            // OF THEM IS A NEW KEY", and it means it: every chord there was already answered by a branch and already
+            // advertised by the palette, so the table was the third place that did not know about it. These two are the
+            // opposite - the export's completion had no key at all - and appending them there would make that sentence
+            // false while the code still compiled.
+            //
+            // Neither is a VS Code default: Ctrl+Alt+O is not Extensions (Ctrl+Shift+X is, which is why X was left
+            // alone), and Ctrl+Alt+X is nothing there at all. Both are a modifier pair plus one letter, the shape the
+            // phone constraint above asks for, and both take the export's own letter: x opens the file, Ctrl+Alt+X
+            // sends it.
+            "ctrl+alt+o" to "mdhtml.open", "ctrl+alt+x" to "mdhtml.send"
         ).map { (k, c) -> Binding(KeySeq.parse(k)!!, c) }
             // Alt+D is the diff view only where the editor has focus: in the terminal Alt+D is readline kill-word,
             // and it has to reach the shell instead of opening a pane over it.

@@ -873,6 +873,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // export: one standalone HTML file from the same parse, with what it could not carry over said out loud.
         Cmd("Markdown: Copy HTML", keys = "") { copyMarkdownHtml() },
         Cmd("Markdown: Export HTML...", keys = "") { exportMarkdownHtml() },
+        // THE OTHER END OF THE EXPORT. A file the reader cannot open or send is an export that stopped one step short,
+        // and on a phone that step is the difference between a document that left the app and one they have to go find
+        // with another app. Both chords are in the keymap table, so the palette shows them and keybindings.json can move
+        // them; the ids are in cmdIds so a user binding reaches the same two functions.
+        Cmd("Markdown: Open Exported HTML", id = "mdhtml.open", keys = "Ctrl+Alt+O") { openLastExport() },
+        Cmd("Markdown: Send Exported HTML", id = "mdhtml.send", keys = "Ctrl+Alt+X") { sendLastExport() },
         // A CONTENTS LIST IS THE CHORE EVERY LONG README HAS: every heading copied, every anchor spelled the way the
         // preview spells it. MdToc builds it from the preview's own slug function and updates its own block.
         Cmd("Markdown: Insert Table of Contents", keys = "") { insertToc() },
@@ -1044,6 +1050,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private val cmdIds: Map<String, () -> Unit> by lazy { mapOf(
         "file.save" to { save(false) }, "file.saveAs" to { save(true) }, "file.new" to { newDoc() }, "file.reopenClosed" to { reopenClosed() }, "file.closeOthers" to { closeTabs(true) }, "file.closeAll" to { closeTabs(false) }, "file.revert" to { revertActive() }, "file.saveAll" to { saveAll() },
         "file.open" to { launchFilePicker() }, "file.openFolder" to { launchFolderPicker(null) },
+        "mdhtml.open" to { openLastExport() }, "mdhtml.send" to { sendLastExport() },
         "tab.close" to { closeActive() }, "tab.next" to { switchBy(1) }, "tab.prev" to { switchBy(-1) },
         "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
         "palette.recent" to { showRecentFiles() }, "palette.problems" to { openPalette(PalMode.PROBLEMS) },
@@ -2377,7 +2384,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 // The status line is drawn only if (!showTerm && !squeezed), so with a terminal open - or the window
                 // squeezed - this is the only thing that can carry a message. termNotice outlives keystrokes; statusMsg
                 // does not, and it is still what everything else writes.
-                val notice = termNotice.ifEmpty { statusMsg }
+                val notice = termNotice.ifEmpty { statusMsg.ifEmpty { exportNotice } }
                 Box(Modifier.fillMaxSize().background(bg).then(if (landscapeTop) Modifier.displayCutoutPadding() else Modifier.statusBarsPadding()).navigationBarsPadding().imePadding()
                     .onGloballyPositioned { contentTop = it.positionInRoot().y.toInt(); contentBottom = it.positionInRoot().y.toInt() + it.size.height }) {
                     Row(Modifier.fillMaxSize()) {
@@ -3668,6 +3675,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             if (ctrl && alt && !shift && event.keyCode == KeyEvent.KEYCODE_T) { keyRan("view.cycleTheme"); cycleTheme(); return true }
             if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_S) { keyRan("file.saveAll"); saveAll(); return true }
             if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_W) { keyRan("file.closeOthers"); closeTabs(true); return true }
+            // THE EXPORT'S COMPLETION, on the two chords the keymap table carries. Shift is tested for the same reason
+            // the T branch below tests it: Ctrl+Shift+Alt+O is not this command and must not be answered as if it were.
+            if (ctrl && alt && !shift && event.keyCode == KeyEvent.KEYCODE_O) { keyRan("mdhtml.open"); openLastExport(); return true }
+            if (ctrl && alt && !shift && event.keyCode == KeyEvent.KEYCODE_X) { keyRan("mdhtml.send"); sendLastExport(); return true }
             if (ctrl && alt && !shift && event.repeatCount == 0 && event.keyCode == KeyEvent.KEYCODE_RIGHT_BRACKET && focus == Focus.EDITOR) { keyRan("go.encloseBrackets"); selectEnclosingBrackets(); return true }
             if (alt && !ctrl && event.keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9) {
                 val idx = event.keyCode - KeyEvent.KEYCODE_1
@@ -6827,6 +6838,21 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var pendingHtmlName = "document.html"
     private var pendingHtmlRelative = 0
 
+    /** The last file the export wrote. The Uri used to be used for the write and then dropped, which is why nothing
+     *  could offer to open or send it afterwards. */
+    private var exportedUri: Uri? = null
+    private var exportedName = ""
+
+    /**
+     * THE EXPORT'S LINE, AND WHY IT IS NOT A `say`.
+     *
+     * statusMsg is cleared by the next ACTION_DOWN, so an offer to open or send the file would vanish on the first
+     * keystroke - and in a keyboard-first editor a keystroke is the only way the reader was ever going to reach those
+     * two actions. So the line is cleared when it stops being true rather than by the next key: the next export
+     * replaces it, and Open or Send replaces it with what it did. Same shape as termNotice, for the same reason.
+     */
+    private var exportNotice by mutableStateOf("")
+
     private val htmlSaveLauncher =
         registerForActivityResult(ActivityResultContracts.CreateDocument("text/html")) { uri ->
             val html = pendingHtml
@@ -6835,10 +6861,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             if (html == null) { say("mdhtml.failed", "Export: there was nothing to write"); return@registerForActivityResult }
             val ok = runCatching { contentResolver.openOutputStream(uri, "wt")?.use { it.write(html.toByteArray()) } }.isSuccess
             if (!ok) { say("mdhtml.failed", "Could not write " + pendingHtmlName); return@registerForActivityResult }
-            // A NO IS NOT A SILENCE: the note the question promised is said here, where the file actually went.
-            val note = MdExport.elsewhereNote(pendingHtmlRelative)
-            say("mdhtml.saved", "HTML saved: " + pendingHtmlName + (if (note.isEmpty()) "" else " - " + note))
-            android.util.Log.i("KeyPort", "mdhtml.saved to=picker name='" + pendingHtmlName + "' relative=" + pendingHtmlRelative)
+            // A NO IS NOT A SILENCE: the note the question promised is said here, where the file actually went - and
+            // the file is kept, so the line can offer to open or send it instead of leaving the reader to find it.
+            exportedUri = uri
+            exportedName = pendingHtmlName
+            sayExport(MdExportDone.Where.PICKER, pendingHtmlName, pendingHtmlRelative)
         }
 
     /** The folder a document sits in, as a document uri the provider can create a sibling in. */
@@ -6863,7 +6890,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         }
         val ok = runCatching { contentResolver.openOutputStream(created, "wt")?.use { it.write(html.toByteArray()) } }.isSuccess
         if (!ok) { say("mdhtml.failed", "Could not write $name"); return }
-        say("mdhtml.saved", "HTML saved beside the markdown: $name")
+        exportedUri = created
+        exportedName = name
+        sayExport(MdExportDone.Where.BESIDE, name, pendingHtmlRelative)
         android.util.Log.i("KeyPort", "mdhtml.saved to=beside name='" + name + "' bytes=" + html.length)
     }
 
@@ -6892,6 +6921,52 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 .setNeutralButton("Cancel") { _, _ -> say("mdhtml.cancel", "Export cancelled, nothing written") }
                 .create())
         }
+    }
+
+    /**
+     * WHAT THE READER DOES WITH THE FILE NEXT, from the line that says where it went.
+     *
+     * Both go through the Uri the write actually returned, with a read grant attached, because a content:// the app
+     * cannot grant is a file the receiving app cannot open. Neither is proved here: the intents and the provider's
+     * grant are the platform's, a bare JVM cannot assert them, and only a device read settles whether the share sheet
+     * or the browser actually opens.
+     */
+    private fun openLastExport() {
+        val u = exportedUri ?: run { say("mdhtml.none", "No exported HTML yet - Markdown: Export HTML writes one"); return }
+        val i = android.content.Intent(android.content.Intent.ACTION_VIEW)
+            .setDataAndType(u, "text/html")
+            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val ok = runCatching { startActivity(i) }.isSuccess
+        if (!ok) { say("mdhtml.noopen", "No app on this device opens HTML, so " + exportedName + " stays where it is"); return }
+        exportNotice = "Opened " + exportedName
+        android.util.Log.i("KeyPort", "mdhtml.open name='" + exportedName + "'")
+    }
+
+    private fun sendLastExport() {
+        val u = exportedUri ?: run { say("mdhtml.none", "No exported HTML yet - Markdown: Export HTML writes one"); return }
+        val i = android.content.Intent(android.content.Intent.ACTION_SEND)
+            .setType("text/html")
+            .putExtra(android.content.Intent.EXTRA_STREAM, u)
+            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val ok = runCatching { startActivity(android.content.Intent.createChooser(i, "Send " + exportedName)) }.isSuccess
+        if (!ok) { say("mdhtml.nosend", "No app on this device accepts an HTML file"); return }
+        exportNotice = "Sending " + exportedName
+        android.util.Log.i("KeyPort", "mdhtml.send name='" + exportedName + "'")
+    }
+
+    /**
+     * The line after a successful write: where it went, and the two keys that act on it. The wording and whether there
+     * is a file to offer are [MdExportDone]'s, so the sentence is asserted on a bare JVM; what is here is the state the
+     * two actions read and the log line the device rows read.
+     */
+    private fun sayExport(where: MdExportDone.Where, name: String, relativeTargets: Int) {
+        val done = MdExportDone.done(where, name, relativeTargets, openKey = "Ctrl+Alt+O", sendKey = "Ctrl+Alt+X")
+        exportNotice = done.line
+        if (!done.open) exportedUri = null
+        // The line is the newest news, so the two messages it outlives are cleared rather than shown over it.
+        statusMsg = ""
+        termNotice = ""
+        android.util.Log.i("KeyPort", "mdhtml.saved to=" + (if (where == MdExportDone.Where.BESIDE) "beside" else "picker") + " name='" + name + "' relative=" + relativeTargets)
     }
 
     /**
