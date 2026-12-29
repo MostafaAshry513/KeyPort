@@ -126,14 +126,32 @@ class KeywordTableTest {
      */
     private fun cssRuleWords(rule: String, patternIndex: Int): Set<String> {
         val json = java.io.File("src/main/assets/textmate/css/syntaxes/css.tmLanguage.json").readText()
-        var cursor = json.indexOf("\"" + rule + "\"")
-        assertTrue("the grammar no longer carries a $rule rule, so this test cannot judge the table", cursor > 0)
+        val ruleAt = json.indexOf("\"" + rule + "\"")
+        assertTrue("the grammar no longer carries a $rule rule, so this test cannot judge the table", ruleAt > 0)
+        var cursor = ruleAt
         repeat(patternIndex + 1) { cursor = json.indexOf("\"match\"", cursor + 1) }
-        val open = json.indexOf('"', cursor + 7) + 1
-        val close = json.indexOf('"', open)
-        val raw = json.substring(open, close).replace("\\n", "\n").replace("\\t", "\t").replace("\\\"", "\"")
-        return raw.substring(raw.lastIndexOf('(') + 1).substringBeforeLast(')')
-            .split('|').map { it.trim() }.filter { Regex("[a-z][a-z0-9-]*").matches(it) }.toSet()
+        assertTrue("$rule has no match at pattern $patternIndex, so this test cannot judge the table", cursor > 0)
+        val open = json.indexOf('"', cursor + 7)
+        assertTrue("the match value of $rule is not a string literal", open > 0)
+        // THE STRING IS READ WITH ITS ESCAPES, which is the whole of this fix. It used to take the substring up to the
+        // next quote character and then cut at the LAST parenthesis, and both were wrong for this grammar: the value
+        // contains \" nowhere but it does contain \n and a trailing lookbehind, so the naive read produced a fragment
+        // the word filter rejected - the test reported "0 words" on the runner while the file was always there and
+        // always readable. Reading the literal escape by escape and stripping the grammar's own # comments gives
+        // exactly the words the table was built from, which is the property this test exists to hold.
+        val sb = StringBuilder()
+        var i = open + 1
+        while (i < json.length) {
+            val c = json[i]
+            if (c == '\\') { sb.append(c); if (i + 1 < json.length) sb.append(json[i + 1]); i += 2; continue }
+            if (c == '"') break
+            sb.append(c)
+            i++
+        }
+        val raw = sb.toString().replace("\\n", "\n").replace("\\t", "\t")
+            .replace("\\\"", "\"").replace("\\\\", "\\")
+        val body = raw.split('\n').joinToString("|") { it.substringBefore('#') }
+        return body.split('|').map { it.trim() }.filter { Regex("[a-z][a-z0-9-]*").matches(it) }.toSet()
     }
 
     /** The at-rule names the grammar gives its own captures: keyword.control.at-rule.<name>.css. */
