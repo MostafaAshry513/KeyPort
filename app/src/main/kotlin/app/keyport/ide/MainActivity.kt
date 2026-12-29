@@ -508,6 +508,27 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         return remembered to remembered.isNotEmpty()
     }
 
+    /**
+     * Every file's problems, for the palette: the reading the current document has, and what each uri still holds.
+     *
+     * THE PANEL SHOWED ONE FILE BECAUSE IT ASKED ONE LIST. lspDiags already holds a list per uri - the server's last push
+     * for each file opened this session - so the panel asks all of them, and the reading for the current document wins
+     * for the uri it was taken for, because that is the one the squiggles and the status bar are showing.
+     *
+     * Ordered by uri so the rows do not move between two openings of the same palette. The name travels with each row and
+     * the caller prints it only when there is more than one file to tell apart.
+     */
+    private fun problemsEverywhere(): List<Triple<String, String, Diag>> {
+        val byUri = LinkedHashMap<String, List<Diag>>()
+        for ((u, ds) in lspDiags) if (ds.isNotEmpty()) byUri[u] = ds.map { toDiag(it) }
+        docs.getOrNull(active)?.let { d ->
+            val rows = problemsView(d).first
+            if (rows.isNotEmpty()) byUri[lspUri(d)] = rows
+        }
+        return byUri.entries.sortedBy { it.key }
+            .flatMap { (u, ds) -> ds.map { Triple(UriName.of(android.net.Uri.decode(u)), u, it) } }
+    }
+
     /** The Problems palette's sentence when it has no rows: only one of them is a reading. */
     private fun problemsEmptyNote(doc: Doc?): String =
         if (doc != null && problemsDoc === doc) "No problems" else "Not checked yet"
@@ -5061,9 +5082,17 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 palRows = ranked.map { c -> PRow(c.name + chordSuffix(c.id)) { runCmdId(c.name) } }
             }
             PalMode.SEARCH -> {}
-            PalMode.PROBLEMS -> palRows = problemsFor(docs.getOrNull(active)).map { d ->
-                PRow((if (d.severity == 1) "E " else "W ") + "${d.line + 1}:${d.col + 1}  ${d.message.take(80)}") {
-                    editor?.let { it.jumpToLine(d.line.coerceIn(0, it.text.lineCount - 1)) }
+            PalMode.PROBLEMS -> {
+                val all = problemsEverywhere()
+                val showFile = all.map { it.first }.distinct().size > 1
+                val here = docs.getOrNull(active)?.let { lspUri(it) }
+                palRows = all.map { (name, uri, d) ->
+                    PRow((if (d.severity == 1) "E " else "W ") + (if (showFile) "$name:" else "") + "${d.line + 1}:${d.col + 1}  ${d.message.take(80)}") {
+                        // A ROW ABOUT ANOTHER FILE JUMPS NOTHING. The jump is this editor's caret, so a line number from
+                        // a file that is not open would move the caret in the wrong document - the wrong-answer shape this
+                        // panel exists to avoid. Opening the file from here would be a new action, and that is not this.
+                        if (uri == here) editor?.let { it.jumpToLine(d.line.coerceIn(0, it.text.lineCount - 1)) }
+                    }
                 }
             }
             PalMode.SYMBOLS -> palRows = symbolRows(query)
