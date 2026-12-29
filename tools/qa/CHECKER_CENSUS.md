@@ -167,3 +167,73 @@ fixture, a switch left set in a file is a wound, and the tree carries a check fo
   passed to `res`/`resm`/`resn` across the tree. Every consumer of that population multiplies whatever the reader cannot
   see; `control_legs_check` already inherits it. The fix is not a fourth grammar, it is one form and the others made
   impossible.
+
+## Reachability: which checkers a push can stop
+
+**A checker that runs nowhere a push can be stopped by it is not a check on a landing, however well it is wired.** The
+census above counts checkers and judges their readers. This section counts where they RUN, because the two questions have
+different answers and the second one is the one a landing depends on.
+
+**Measured 2026-12-29 at `d10a4dcc`, and the reader is named so the count can be checked rather than believed.**
+Population: every `.sh` and `.py` under `tools/qa`, 373 files. Roots, in two classes:
+
+- **A root a push to main can reach.** `.github/workflows/build.yml`, `identity-on-push.yml` and `qa-host.yml` each
+  declare a `push:` trigger whose branch filter includes `main` (read from the `on:` block itself, not from a summary),
+  and the local push path `tools/qa/push.sh` plus `.githooks/pre-push` and `tools/qa/hooks/pre-push` runs before any
+  push leaves.
+- **A root only a deliberate run reaches.** The nineteen `workflow_dispatch`-only workflows, `qa-full-gate.yml` among
+  them, and the two that trigger on a push to `kp-qa` alone with a narrow path filter (`qa-gate.yml`, `qa-maestro.yml`).
+
+From a root the reader follows a script's name into any `tools/qa` file that is itself reached, transitively, matching
+the name with and without its `.sh`/`.py`. It reports:
+
+| where it runs | files |
+| --- | --- |
+| a root a push to main can reach | 347 |
+| only a root a deliberate run reaches | 17 |
+| nothing reaches it | 9 |
+
+**The 347 over-states and the 9 under-states, and both directions are the reader's, not the tree's.** A name mentioned
+anywhere in a reached file, in a comment as much as in a command, counts as reachability, so a script nothing runs can
+be counted as reachable. A script whose name is built at run time from a variable cannot be seen at all, so a script
+something does run can be counted as unreached. The two numbers are a ceiling and a floor; neither is a verdict.
+
+**The 17 are all device row scripts, and that is the structural fact this section exists to record.** `build.yml` builds
+the APK and runs no rows; the workflow that runs device rows, `qa-full-gate.yml`, triggers on `workflow_dispatch` only.
+So a landing's push proves the app compiles and proves nothing about a row, and the wiring of a row script decides how it
+runs when somebody dispatches - never whether a push can be stopped by it. `close_tabs_rows.sh`,
+`f06b_term_font_rows.sh`, `files_tree_arrives_rows.sh`, `md_linkcheck_rows.sh`, `md_rename_rows.sh`, `md_toc_rows.sh`,
+`parse_notice_rows.sh`, `picker_initial_uri_probe.sh`, `python_tools_rows.sh`, `r11a_partial_rows.sh`, `reopen_rows.sh`,
+`revert_rows.sh`, `save_all_rows.sh`, `symbol_rows.sh`, `term_notice_ungranted.sh`, `terminal_exec_probe.sh`,
+`terminal_switch_control.sh`.
+
+**THE 17 ARE NOT A WIRING BACKLOG, AND THIS IS THE SENTENCE THAT SHOULD STOP SOMEONE SPENDING A NIGHT ON THEM.** Device
+rows cannot stop a push at all - not because they are unwired, but because the only workflow that runs them is
+`workflow_dispatch`-only and an emulator run cannot sit in front of a push. Wiring one of them into a push-triggered
+workflow would not make it able to refuse a landing; it would only make the push wait for an emulator. Their wiring
+decides how they run when somebody dispatches, and that is the whole of what it decides.
+
+**So the push gate is the host-side checks, and those are the ones worth getting right.** Of the nine, two read the tree,
+answer a question, and need no device, argument or ledger - so they are now steps in the push-triggered host job:
+`wiring_tests.py` ("every sourced file a script names exists") and `row_ids_dynamic.py` ("a row id is a name, not an
+English word in the id position"). Each is its own step entry, not one joined body, so the runner's table names which one
+failed. The other seven stay where they are, each with its reason: `arabic_ime_probe.sh` and `ime_dbg.sh` need a device;
+`patch_discrimination.sh` takes `--patch N`, so it is a tool and not a check; `ledger_count_compare.py` needs a ledger a
+run writes, and the run writes none at the path it reads - that is the same gap as the per-job run duration, a tool that
+reads something the run does not write, and it is noted against that item; `bare_evidence.py` and `pre_push.sh` are
+reporters, and `composed_pass.py` is the composed pass itself, 62 seconds over the readers on a clean tree with rc=0 -
+long, not hung, and it belongs in a deliberate run rather than in front of a push.
+
+**The 9, and what running each one by hand says about it:** `wiring_tests.py` rc=0, `row_ids_dynamic.py` rc=0,
+`bare_evidence.py` rc=0, `arabic_ime_probe.sh` rc=0 on a device-less host with "latin nodes: 0 arabic nodes: 0" (its
+subject is a device, so that rc is not a verdict), `pre_push.sh` rc=0 and silent; `ime_dbg.sh` rc=2 with a NO-SIGNAL row
+naming the missing device, `ledger_count_compare.py` rc=1 for a ledger that is not there, `patch_discrimination.sh` rc=2
+asking for `--patch N` (a tool, not a check), `composed_pass.py` killed at 20 seconds with no output. None of the nine is
+named by a push-triggered root, so none of them executes in a push - which is the whole finding.
+
+**WHY THE EARLIER COUNT SAID 18 AND NOT 9.** A previous reader reported "18 run nowhere" out of a 220-file population. It
+looked for a script's name in a workflow `run:` line and did not read a Python list, so every script a registry names -
+`host_all.py`'s device-free self-test step is the largest of them - read as unreached. That is the same defect this
+census's own first sections are about, in the same direction: a reader that parses one form and reports the others as
+absent. The instance is `source_path`'s `$HERE`, `wf_lint`'s comment, and `gen_palette_reach`'s named arguments. A count
+of "runs nowhere" is only worth its reader, which is why both readers are named here and neither number is quoted alone.

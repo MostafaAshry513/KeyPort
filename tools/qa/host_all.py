@@ -843,6 +843,13 @@ CHECKS = [
     ('palette chords have a receiver', bash(
         'python3 tools/qa/palette_chord_check.py --self-test\n'
         'python3 tools/qa/palette_chord_check.py'), {}),
+    # TWO CHECKERS THAT READ THE TREE AND ANSWER A QUESTION, AND THAT NOTHING RAN. They were two of the nine a reachability
+    # census found reached by no root at all: wiring_tests.py asks whether every file a script sources exists, and
+    # row_ids_dynamic.py asks whether a row id is a name or an English word in the id position. Neither needs a device, an
+    # argument or a ledger, so a push-triggered host step is where they belong - and each is its own entry rather than one
+    # joined body, so the runner's table names which one failed.
+    ('every sourced file a script names exists', bash('python3 tools/qa/wiring_tests.py'), {}),
+    ('a row id is a name, not an English word in the id position', bash('python3 tools/qa/row_ids_dynamic.py'), {}),
     # PTY_VLINE IS NOT IN THIS STEP ANY MORE. It sources pty_rows.sh for vline() with PTY_HELPERS_ONLY=1, but that
     # file requires a device at source time (lib/device_select.inc.sh), so on a device-free host the self-test abstains
     # rc=2 and prints SUBJECT-ABSTAINED: it can neither pass nor fail here, and its name in this list was a coverage
