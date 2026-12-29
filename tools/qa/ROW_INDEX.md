@@ -491,18 +491,18 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F01-TYPING | run_f01_f22.sh | 901 | asserting | - | - | F01 |
 | F01-WELCOME-CLOSE | run_f01_f22.sh | 882 | manual | - | FRESH_RC (proximity) | - |
 | F01-WELCOME-CLOSE | run_f01_f22.sh | 884 | asserting | - | FRESH_RC (proximity) | - |
-| F02-THEME-PALETTE | f02_theme_rows.sh | 178 | manual | - | - | F02 |
-| F02-THEME-PALETTE | f02_theme_rows.sh | 180 | asserting | - | - | F02 |
-| F02-THEME-PALETTE | f02_theme_rows.sh | 182 | asserting | - | - | F02 |
-| F02-THEME-PALETTE-CTL | f02_theme_rows.sh | 193 | control | - | - | F02 |
+| F02-THEME-PALETTE | f02_theme_rows.sh | 181 | manual | - | - | F02 |
+| F02-THEME-PALETTE | f02_theme_rows.sh | 183 | asserting | - | - | F02 |
+| F02-THEME-PALETTE | f02_theme_rows.sh | 185 | asserting | - | - | F02 |
+| F02-THEME-PALETTE-CTL | f02_theme_rows.sh | 196 | control | - | - | F02 |
 | F02-THEME-SETTING | f02_theme_rows.sh | 130 | manual | - | - | F02 |
 | F02-THEME-SETTING | f02_theme_rows.sh | 132 | asserting | - | - | F02 |
 | F02-THEME-SETTING | f02_theme_rows.sh | 134 | asserting | - | - | F02 |
-| F02-THEME-TOKENS | f02_theme_rows.sh | 152 | manual | - | - | F02 |
-| F02-THEME-TOKENS | f02_theme_rows.sh | 153 | manual | - | - | F02 |
-| F02-THEME-TOKENS | f02_theme_rows.sh | 154 | manual | - | - | F02 |
-| F02-THEME-TOKENS | f02_theme_rows.sh | 158 | asserting | - | - | F02 |
-| F02-THEME-TOKENS | f02_theme_rows.sh | 160 | asserting | - | - | F02 |
+| F02-THEME-TOKENS | f02_theme_rows.sh | 155 | manual | - | - | F02 |
+| F02-THEME-TOKENS | f02_theme_rows.sh | 156 | manual | - | - | F02 |
+| F02-THEME-TOKENS | f02_theme_rows.sh | 157 | manual | - | - | F02 |
+| F02-THEME-TOKENS | f02_theme_rows.sh | 161 | asserting | - | - | F02 |
+| F02-THEME-TOKENS | f02_theme_rows.sh | 163 | asserting | - | - | F02 |
 | F03 | run_f01_f22.sh | 2421 | asserting | - | - | F03 |
 | F03-RESTART-CTL | folder_open_rows.sh | 1001 | control | - | WSET_F (proximity) | F03 |
 | F03-RESTART-WELCOME-DOOR | folder_open_rows.sh | 961 | manual | - | - | F03 |
@@ -803,8 +803,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F16-PREVIEW-TABLE-WIDTH | f16_preview_rows.sh | 611 | manual | - | - | F16 |
 | F16-PREVIEW-TABLE-WIDTH | f16_preview_rows.sh | 623 | asserting | - | SW | F16 |
 | F17-SETTINGS | run_f01_f22.sh | 1013 | asserting | - | TQB1 (proximity) | F17 |
-| F17-THEME | f02_theme_rows.sh | 145 | manual | - | - | F02 |
-| F17-THEME | f02_theme_rows.sh | 147 | asserting | - | - | F02 |
+| F17-THEME | f02_theme_rows.sh | 148 | manual | - | - | F02 |
+| F17-THEME | f02_theme_rows.sh | 150 | asserting | - | - | F02 |
 | F17-WRAP-ZOOM | run_f01_f22.sh | 1028 | manual | - | TQB1 (proximity) | F10 |
 | F17-WRAP-ZOOM | run_f01_f22.sh | 1030 | asserting | - | - | F10 |
 | F17-WRAP-ZOOM | run_f01_f22.sh | 1032 | asserting | - | - | F10 |
