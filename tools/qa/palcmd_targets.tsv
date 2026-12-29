@@ -13,7 +13,7 @@ ime_dbg.sh	Settings: Open Settings	Settings: Open Settings
 popup_themes.sh	Settings: Open Settings	Settings: Open Settings
 pty_rows.sh	Settings: Open Settings	Settings: Open Settings
 qa_features.sh	Edit: Sort Lines Ascending	Edit: Sort Lines Ascending
-qa_features.sh	toggle auto save	File: Toggle Auto Save (on focus loss)
+qa_features.sh	File: Toggle Auto Save (on focus loss)	File: Toggle Auto Save (on focus loss)
 qa_matrix.sh	Settings: Open Settings	Settings: Open Settings
 qa_matrix.sh	Remote: Pair Devices	Remote: Pair Devices (room code)
 qa_matrix.sh	Remote: Linked Devices	Remote: Linked Devices (view / access / kick)
@@ -62,3 +62,18 @@ md_toc_rows.sh	Markdown: Insert Table of Contents	Markdown: Insert Table of Cont
 python_tools_rows.sh	File: Toggle Format on Save (Python)	File: Toggle Format on Save (Python)
 python_tools_rows.sh	Python: Insert Docstring	Python: Insert Docstring
 md_linkcheck_rows.sh	Markdown: Check Links	Markdown: Check Links
+# THE COMMANDS THIS BUILD DOES NOT CARRY, AND THE ROWS THAT SAY SO. A target of "-" is the other direction: the query
+# matches no command in MainActivity.kt at all, and the row asks the palette for its row count and abstains instead of
+# pressing Enter on an empty list. palcmd_check.py verifies both halves - that the query really matches nothing, and
+# that the same script carries a palrows() guard for the same query - so this file cannot be used to excuse a command
+# that exists under a different name, and it cannot excuse a row that still presses.
+symbol_rows.sh	Copy the Selection as a Code Block	-
+symbol_rows.sh	Copy the Outline	-
+symbol_rows.sh	Go: Next Symbol	-
+symbol_rows.sh	Go: Previous Symbol	-
+landing_rows.sh	File: Copy This File's Folder	-
+landing_rows.sh	File: Copy This File's Name Without Extension	-
+landing_rows.sh	Edit: Select Whole Lines	-
+landing_rows.sh	Edit: Unwrap a JSON Array into Lines	-
+landing_rows.sh	Search: Find in Files Matching a Pattern...	-
+landing_rows.sh	Search: Find in Files	Search: Find in Files

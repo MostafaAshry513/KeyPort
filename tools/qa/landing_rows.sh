@@ -436,7 +436,7 @@ fi
 tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 3; park
 ctrl f; sleep 2; txt "PATPAT"; sleep 1
 $ADB shell input keyevent 111; sleep 1                              # Esc: the find bar closes, the query stays
-SPROWS=$(palrows "Search: Find in Files Matching a Pattern" sp-palette)
+SPROWS=$(palrows "Search: Find in Files Matching a Pattern..." sp-palette)
 if [ -z "$SPROWS" ]; then
   resn SEARCH-PATTERN "PATPAT in the find bar, palette Search: Find in Files Matching a Pattern with the glob *.py: the list carries pat_a.py and no pat_b.md, and plain Find in Files afterwards lists both" "the palette wrote no line for the query 'Search: Find in Files Matching a Pattern': the last palette line in the log is '${PAL_LAST:-none}', so whether this build carries that command is unknown - the read failed, not the build, and nothing about the filter was measured"
 elif [ "$SPROWS" = 0 ]; then

@@ -178,7 +178,12 @@ CMD_RE = re.compile(r'\bCmd\("((?:[^"\\]|\\.)*)"')
 # palette query can be, and the check reded the gate-entry job with "types 'Terminal 1/1' with no declared target": a
 # red about a reader, not about a script and not about the product. The lookbehind admits a call after a space, a
 # semicolon, a pipe, && or the start of a line, and refuses one that ends a hyphenated or dotted name.
-CALL_RE = re.compile(r'(?m)^(?!\s*#).*?(?<![\w.-])(palcmd|pal|palette_cmd)\s+"([^"]*)"')
+CALL_RE = re.compile(r'(?m)^(?!\s*#).*?(?<![\w.-])(palcmd|pal|palette_cmd|palrows)\s+"([^"]*)"')
+# THE QUERIES A ROW ASKS THE PALETTE ABOUT BEFORE IT PRESSES ANYTHING. palrows() types the query and reads the palette's
+# own row count instead of pressing Enter, so its argument is a palette query like any other - and a query this check
+# does not read is a query nobody verified. Reading it is what lets a row that names a command the build does not carry
+# be checked rather than excused: see the "-" target in palcmd_targets.tsv.
+GUARD_RE = re.compile(r'(?m)^(?!\s*#).*?(?<![\w.-])palrows\s+"([^"]*)"')
 DEF_RE = re.compile(r'^\s*(palcmd|pal|palette_cmd)\s*\(\s*\)')
 SCRIPT_EXCLUDE = {"fold_open_probe.sh"}  # a probe build's script, not a gate row
 
@@ -191,9 +196,9 @@ def command_names(root):
 
 
 def calls(root):
-    """([(script, query, line)] literal queries, [(script, line, arg)] variable ones)."""
+    """([(script, query, line)] literal queries, [(script, line, arg)] variable ones, {(script, query)} guard queries)."""
     qadir = os.path.join(root, "tools/qa")
-    literal, variable = [], []
+    literal, variable, guards = [], [], set()
     for name in sorted(os.listdir(qadir)):
         if not name.endswith(".sh") or name in SCRIPT_EXCLUDE:
             continue
@@ -201,11 +206,13 @@ def calls(root):
             for lineno, line in enumerate(f, 1):
                 if DEF_RE.match(line):
                     continue
+                for m in GUARD_RE.finditer(line):
+                    guards.add((name, m.group(1)))
                 for m in CALL_RE.finditer(line):
                     q = m.group(2)
                     (variable if "$" in q else literal).append(
                         (name, lineno, q) if "$" in q else (name, q, lineno))
-    return literal, variable
+    return literal, variable, guards
 
 
 def palette_helpers(root):
@@ -250,8 +257,15 @@ def targets(root):
     return rows, malformed
 
 
-def validate(names, literal, tbl):
-    """-> (problems, rows checked). Pure: no filesystem, so the self-test can drive it."""
+def validate(names, literal, tbl, guards=()):
+    """-> (problems, rows checked). Pure: no filesystem, so the self-test can drive it.
+
+    A target of "-" is a claim in the other direction: this build carries NO command for this query, and the row says
+    so instead of pressing Enter on whatever the palette listed. It is checked, not believed: the query must match no
+    command at all, and the same script must carry a palrows() guard for the same query, because an absent command
+    with no guard is a row that still presses Enter on an empty list.
+    """
+    guards = set(guards)
     bad, lines, seen = [], [], set()
     for script, query, lineno in literal:
         key = (script, query)
@@ -263,6 +277,16 @@ def validate(names, literal, tbl):
                        % (where, query, script, query))
             continue
         r = rank(query, names)
+        if target == "-":
+            if r:
+                bad.append("%s declares %r absent, but the palette carries %r for it: name that command as the target"
+                           % (where, query, r[0][3]))
+            elif (script, query) not in guards:
+                bad.append("%s declares %r absent with no palrows() guard for the same query: the row would still press "
+                           "Enter on an empty list" % (where, query))
+            else:
+                lines.append((where, query, "(absent, guarded)", -1))
+            continue
         if target not in names:
             bad.append("%s declares %r, which is not a command in MainActivity.kt" % (where, target))
             continue
@@ -303,8 +327,8 @@ def self_test():
              "Settings: Open Settings", "Preferences: Open Settings (JSON)"]
     cases = []
 
-    def case(name, want_problem, literal, tbl):
-        bad, _ = validate(names, literal, tbl)
+    def case(name, want_problem, literal, tbl, guards=()):
+        bad, _ = validate(names, literal, tbl, guards)
         cases.append((name, bool(bad) == want_problem, bad))
 
     case("wrong target on an ambiguous query is a problem", True,
@@ -313,6 +337,14 @@ def self_test():
          [("s.sh", "Open Settings", 1)], {("s.sh", "Open Settings"): "Settings: Open Settings"})
     case("the full name with room under it passes", False,
          [("s.sh", "Settings: Open Settings", 1)], {("s.sh", "Settings: Open Settings"): "Settings: Open Settings"})
+    case("an absent command with a guard passes", False,
+         [("s.sh", "Edit: Select Whole Lines", 1)], {("s.sh", "Edit: Select Whole Lines"): "-"},
+         {("s.sh", "Edit: Select Whole Lines")})
+    case("an absent command with no guard is a problem", True,
+         [("s.sh", "Edit: Select Whole Lines", 1)], {("s.sh", "Edit: Select Whole Lines"): "-"}, set())
+    case("calling an existing command absent is a problem", True,
+         [("s.sh", "Settings: Open Settings", 1)], {("s.sh", "Settings: Open Settings"): "-"},
+         {("s.sh", "Settings: Open Settings")})
     case("an undeclared query is a problem", True,
          [("s.sh", "Show Welcome", 1)], {})
     case("a declared query no script types is a problem", True,
@@ -328,7 +360,7 @@ def self_test():
     open(os.path.join(d, 'tools', 'qa', 'hyphen.sh'), 'w').write(
         'if buffer_has remote-pal "Terminal 1/1"; then\n  echo no\nfi\n'
         'pal "Settings: Open Settings"\n')
-    lit, _var = calls(d)
+    lit, _var, _g = calls(d)
     cases.append(("a hyphenated name ending in pal is not a palette call, and the real call after it is",
                   lit == [('hyphen.sh', 'Settings: Open Settings', 4)], lit))
     ok = sum(1 for _, good, _ in cases if good)
@@ -354,7 +386,7 @@ def main():
               "nothing was checked" % ", ".join(missing))
         return 2
     names = command_names(root)
-    literal, variable = calls(root)
+    literal, variable, guards = calls(root)
     tbl, malformed = targets(root)
     if len(names) < 50:
         bad.append("parsed only %d commands out of MainActivity.kt: the command table did not parse" % len(names))
@@ -379,7 +411,7 @@ def main():
         bad.append("%s:%d defines %s(), which types %r into the palette: it names no command exactly, so every row "
                    "that calls it rides a prefix. Type the full command name, or route it through palcmd"
                    % (script, lineno, name, lit.group(1) if lit else "(a variable)"))
-    problems, lines = validate(names, literal, tbl)
+    problems, lines = validate(names, literal, tbl, guards)
     bad += problems
 
     if not a.quiet:
@@ -387,7 +419,8 @@ def main():
               % (len({(s, q) for s, q, _ in literal}), len(tbl), len(names), len(variable)))
         for where, query, target, margin in lines:
             print("  %-28s %-46r -> %s (margin %s)"
-                  % (where, query, target, "inf" if margin > 10 ** 5 else margin))
+                  % (where, query, target, "absent, guarded" if margin < 0 else
+                     "inf" if margin > 10 ** 5 else margin))
         for script, lineno, arg in variable:
             print("  %-28s takes %r: not checkable here" % ("%s:%d" % (script, lineno), arg))
     if bad:
