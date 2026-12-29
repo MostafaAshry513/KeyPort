@@ -55,3 +55,41 @@ def one_line_break(text):
 def lines_of(text):
     """The lines the editor counts: split on '\\n' only, after one_line_break has normalised the rest."""
     return one_line_break(text).split('\n')
+
+# A POSITION OUTSIDE THE SOURCE IS NOT A POSITION TO MOVE. The editor sends a position into the source it also sends,
+# and jedi raises for a position outside the line it names - the caller turns that into a fallback, so the popup closes.
+# Clamping into range keeps the popup, but it answers for a position the user is not at, and that answer looks exactly
+# like a right one: same popup, same shape, no exception, nothing in the log. For an off-by-one on the caret's own line
+# that is the right trade. It is the wrong trade for a source shorter than the buffer, where the clamped answer belongs
+# to a different line entirely.
+#
+# So the decision is a fact and not a distance: when the caller knows the source it sent is shorter than the buffer the
+# user is looking at, nothing is answered. Otherwise one line past the end is allowed only when the source ends with a
+# line break, because that empty line is where the caret legitimately sits after a newline; further than that cannot be
+# a caret inside this text at all.
+CLAMP_LOST_TAIL = "the source is shorter than the buffer this request came from, so no position in it is the caret"
+CLAMP_PAST_END = "the position is past the end of the source and the source does not end with a line break"
+
+
+def clamp_position(lines, line, column, source_shorter=False):
+    """(line, column, why) for jedi, clamped only where clamping still names the caret.
+
+    why is "" when the position can be answered, and a sentence when it cannot - in which case the caller answers
+    nothing rather than answering for a nearby position.
+    """
+    rows = lines or [""]
+    if source_shorter:
+        return 0, 0, CLAMP_LOST_TAIL
+    ln = line if line >= 1 else 1
+    if ln > len(rows):
+        # ONE PAST THE END IS THE EMPTY LAST LINE, AND ONLY AFTER A LINE BREAK. lines_of() drops a trailing empty line,
+        # so a caret after a final newline arrives as len(rows) + 1; the source itself says whether that line exists.
+        ends_with_break = rows[-1].endswith("\n") or rows[-1].endswith("\r")
+        if ln > len(rows) + 1 or not ends_with_break:
+            return 0, 0, CLAMP_PAST_END
+        ln = len(rows)
+    text = rows[ln - 1]
+    col = column if column >= 0 else 0
+    if col > len(text):
+        col = len(text)
+    return ln, col, ""

@@ -69,6 +69,7 @@ CHECKS = [
     # device's screencap header never matches.
     ('row evidence frame self-test', bash('ROW_EVIDENCE_SELFTEST=1 bash tools/qa/lib/row_evidence.inc.sh'), {}),
     ('duplicate definitions self-test', [PY, 'tools/qa/dupdef_selftest.py'], {}),
+    ('clamp position self-test', [PY, 'tools/qa/clamp_position_selftest.py'], {}),
     # THE SAME QUESTION ONE LANGUAGE OVER. dupdef_check reads bash includes and cannot see inside a .py file, so a
     # Python reader that defines a top-level name twice was outside every check on the tree until this one: ast.Module.body
     # is exactly what runs at import, so the second definition wins and the first is dead code nothing calls.

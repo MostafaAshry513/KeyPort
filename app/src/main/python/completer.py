@@ -7,13 +7,23 @@ import jedi
 # members after a dot were asked for. keyport_lines holds the normalisation and its own reasons; the import is guarded so
 # a build whose python assets are older than this file still completes instead of failing to import at all.
 try:
-    from keyport_lines import one_line_break, lines_of
+    from keyport_lines import one_line_break, lines_of, clamp_position
 except Exception:                                                # pragma: no cover - only an older asset set
     def one_line_break(text):
         return text
 
     def lines_of(text):
         return text.splitlines() or [""]
+
+    def clamp_position(rows, line, column, source_shorter=False):
+        # The guarded import is for a build whose python assets predate this file; without it there is no policy to
+        # apply, so the old clamping behaviour is kept rather than failing every request.
+        rows = rows or [""]
+        ln = line if line >= 1 else 1
+        if ln > len(rows):
+            ln = len(rows)
+        col = column if column >= 0 else 0
+        return ln, min(col, len(rows[ln - 1])), ""
 
 
 SIG_MAX = 90
@@ -39,7 +49,7 @@ def _description(c):
     return c.description
 
 
-def _clamp(source, line, column):
+def _clamp(source, line, column, source_shorter=False):
     """jedi's line/column for a position inside this source, clamped to what the source actually has.
 
     jedi REJECTS a position outside the line it names - "column 9 is not in a valid range (0-4) for line 2" - and it
@@ -51,15 +61,10 @@ def _clamp(source, line, column):
     Measured on jedi 0.19.2: complete('import os\\nos.p', 2, 9) raises ValueError; clamped, it answers the 32 items
     column 4 answers.
     """
-    lines = lines_of(source) or [""]
-    ln = line if line >= 1 else 1
-    if ln > len(lines):
-        ln = len(lines)
-    text = lines[ln - 1]
-    col = column if column >= 0 else 0
-    if col > len(text):
-        col = len(text)
-    return ln, col
+    # THE POLICY LIVES IN keyport_lines SO IT CAN BE DRIVEN WITHOUT jedi. A position that clamping cannot honestly
+    # name comes back as a reason instead of a moved position, and complete() then answers nothing: an empty popup is
+    # obvious, while members for a line the user is not on look right.
+    return clamp_position(lines_of(source), line, column, source_shorter)
 
 
 def _script(source, path, root):
@@ -85,7 +90,7 @@ def _script(source, path, root):
     return jedi.Script(source, path=path or None, project=project)
 
 
-def complete(source, line, column, path, fuzzy=False, root=None):
+def complete(source, line, column, path, fuzzy=False, root=None, source_shorter=False):
     """line is 1-based, column is 0-based. Returns a list of (name, type, description).
 
     fuzzy=True asks jedi to match a subsequence rather than a prefix. It is a SECOND question, asked by the caller only
@@ -99,7 +104,9 @@ def complete(source, line, column, path, fuzzy=False, root=None):
     root rather than its own directory, which is why this is a project and not a path.
     """
     source = one_line_break(source)          # jedi must count the same lines the editor counted
-    line, column = _clamp(source, line, column)
+    line, column, why = _clamp(source, line, column, source_shorter)
+    if why:
+        return []
     script = _script(source, path, root)
     out = []
     for c in script.complete(line, column, fuzzy=fuzzy)[:80]:
