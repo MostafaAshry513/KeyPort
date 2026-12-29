@@ -47,6 +47,7 @@ edit.filterLines	Edit: Keep Only Lines Containing the Selection
 edit.findNextSelection	Edit: Find the Next Occurrence of the Selection
 edit.findPrevSelection	Edit: Find the Previous Occurrence of the Selection
 edit.flatten	Edit: Flatten the Selection to One Line
+edit.foldFullwidth	Edit: Fold Fullwidth Characters
 edit.formatJson	Edit: Format JSON
 edit.indentSelectionToSpaces	Edit: Convert Selection Indentation to Spaces
 edit.indentSelectionToTabs	Edit: Convert Selection Indentation to Tabs
