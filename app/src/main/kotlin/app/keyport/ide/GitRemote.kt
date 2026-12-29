@@ -269,6 +269,39 @@ class GitRemote(private val exec: (String) -> String) {
         gitChecked(parentDir, "clone -- ${q(url)}", timeoutSec)
 
     /**
+     * The URL of this folder's upstream, or null when it has none or it could not be read.
+     *
+     * Read before credentials are chosen: a token belongs to a host, and the host is in here. It is never displayed
+     * without [GitToken.redact], because a repository cloned with a password in its URL keeps it in .git/config.
+     */
+    fun remoteUrl(dir: String): String? =
+        try { gitOut(dir, "remote get-url origin").trim().ifEmpty { null } } catch (_: GitFailure) { null }
+
+    /**
+     * Whether a stored token works for [url], answered as one of three things and never as git's words.
+     *
+     * A token that was saved and is wrong is worse than no token, because the user believes they fixed it. This asks the
+     * remote whether it accepts the credentials - `ls-remote` authenticates and lists refs, and its exit status is the
+     * answer - and the caller says "works", "the server refused it", or "could not check", with nothing else shown.
+     *
+     * It runs with whatever credentials the caller put in the environment, so the token is used and never printed: the
+     * output of a successful ls-remote is refs and the output of a failed one is git's complaint about authentication,
+     * and neither is returned here.
+     */
+    fun checkRemote(url: String, timeoutSec: Int = 30): RemoteCheck {
+        val r = exec("timeout $timeoutSec git ls-remote ${q(url)} 2>&1; echo KPRC=${'$'}?")
+        val i = r.lastIndexOf("KPRC=")
+        if (i < 0) return RemoteCheck.Unknown
+        val code = r.substring(i + 5).trim().takeWhile { it.isDigit() }
+        return when {
+            code.isEmpty() -> RemoteCheck.Unknown
+            code == "0" -> RemoteCheck.Valid
+            code == TIMEOUT -> RemoteCheck.Unknown
+            else -> RemoteCheck.Rejected
+        }
+    }
+
+    /**
      * Send this branch's commits to its upstream, judged by the exit status.
      *
      * THIS USED TO BE A RAW COMMAND LINE IN THE APP. `gitExec("git -C ... push 2>&1")` returned git's output with no

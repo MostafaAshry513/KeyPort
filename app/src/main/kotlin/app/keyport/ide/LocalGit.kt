@@ -114,9 +114,19 @@ object LocalGit {
      * failure to start the process is returned as its own message rather than thrown: the caller shows it, and a panel
      * that throws while composing shows nothing at all.
      */
+    /**
+     * The environment one command needs beyond the shell's own: credentials, and nothing else.
+     *
+     * Set once by the app and read at every command, so the token is decrypted for the child process and lives nowhere
+     * else. It is a supplier rather than a map because the value has to be read fresh each time - a decrypted token kept
+     * in a field is a token kept in memory for the life of the process, which is the thing this avoids.
+     */
+    @Volatile var credentials: (() -> Map<String, String>)? = null
+
     fun run(shell: String, cmd: String, timeoutSeconds: Long = leash(cmd)): String = try {
         val pb = ProcessBuilder(shell, "-c", cmd).redirectErrorStream(true)
         pb.environment()["PATH"] = pathFor(shell)
+        credentials?.invoke()?.forEach { (k, v) -> pb.environment()[k] = v }
         val p = pb.start()
         val out = StringBuilder()
         val drain = Thread { runCatching { p.inputStream.bufferedReader().forEachLine { out.appendLine(it) } } }

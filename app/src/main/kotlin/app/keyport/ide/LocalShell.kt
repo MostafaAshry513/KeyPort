@@ -90,8 +90,16 @@ object LocalShell {
         }
     } catch (_: Throwable) { null }
 
+    /**
+     * The environment a command runs with.
+     *
+     * [extra] exists for credentials: a git token travels in the environment of ONE child process, never on a command
+     * line (which the app logs), never in a config file, and never in a URL. It is empty for everything else, so no
+     * other command in the app has anything to leak.
+     */
     fun env(shell: String, home: String, rcPath: String, appletDir: String? = null,
-            searchable: (String) -> Boolean = { dir -> java.io.File(dir).let { !it.exists() || it.canExecute() } }): Array<String> {
+            searchable: (String) -> Boolean = { dir -> java.io.File(dir).let { !it.exists() || it.canExecute() } },
+            extra: Map<String, String> = emptyMap()): Array<String> {
         val termuxBin = "/data/data/com.termux/files/usr/bin"
         // THE DEFAULT ASKS ABOUT DIRECTORIES THAT EXIST, because only those can answer EACCES. A directory that is not
         // there resolves nothing and costs nothing, and dropping it would change PATH on every host that has no
@@ -109,7 +117,7 @@ object LocalShell {
         return arrayOf(
             "TERM=xterm-256color", "COLORTERM=truecolor", "LANG=en_US.UTF-8",
             "HOME=$home", "TMPDIR=$home/tmp", "PATH=$path", "ENV=$rcPath", "SHELL=$shell",
-        )
+        ) + extra.map { (k, v) -> "$k=$v" }
     }
 
     fun args(shell: String, rcPath: String): Array<String> =

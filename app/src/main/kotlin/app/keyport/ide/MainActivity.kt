@@ -574,6 +574,46 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      */
     private var gitCheck by mutableStateOf<LocalGit.Check?>(null)
 
+    /** Git host tokens: AES-GCM under a Keystore key, one entry per host. The value is never shown anywhere. */
+    private val gitTokens by lazy { GitTokenVault(this) }
+
+    /**
+     * The askpass script git calls for credentials. It carries no secret - it answers from the environment of the one
+     * child process that runs the command - so writing it once at startup is enough, and it is written again only if it
+     * went missing.
+     */
+    private val askpassPath: String by lazy {
+        val f = java.io.File(filesDir, "git-askpass.sh")
+        if (!f.exists() || f.readText() != GitToken.askpassScript()) f.writeText(GitToken.askpassScript())
+        f.setExecutable(true, true)
+        f.absolutePath
+    }
+
+    /**
+     * The credentials one git command needs, or nothing at all.
+     *
+     * THREE THINGS HAVE TO AGREE before a token is handed over: the folder has an upstream, the upstream's host is one a
+     * token was saved for, and the token decrypts. The script checks the host a second time, so a mistake here cannot
+     * send it anywhere else.
+     */
+    private fun gitCredentialsFor(dir: String): Map<String, String> {
+        val url = runCatching { gitNow().remoteUrl(dir) }.getOrNull() ?: return emptyMap()
+        val host = GitToken.hostFor(url, gitTokens.hosts()) ?: return emptyMap()
+        val token = runCatching { gitTokens.token(host) }.getOrNull() ?: return emptyMap()
+        return GitToken.credentialEnv(host, token, askpassPath)
+    }
+
+    /**
+     * Run [f] with the credentials in the environment of the git commands it starts, and take them out again.
+     *
+     * The decrypted token lives for the length of one command: [LocalGit.credentials] is a supplier, so nothing keeps a
+     * decrypted token in a field, and the finally clears the supplier even when the command throws.
+     */
+    private fun <T> withGitCredentials(dir: String, f: () -> T): T {
+        LocalGit.credentials = { gitCredentialsFor(dir) }
+        try { return f() } finally { LocalGit.credentials = null }
+    }
+
     /**
      * Whether Termux is installed - the one place a git this app cannot run is likely to be.
      *
@@ -962,6 +1002,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Git: Init Repository Here", keys = "") { initRepoRun() },
         // THE OTHER HALF: a repository that already exists somewhere else, brought onto this device.
         Cmd("Git: Clone Repository...", keys = "") { cloneRepoRun() },
+        // THE CREDENTIALS PUSH AND PULL NEED. One entry for all three states: none saved, one saved, remove it.
+        Cmd("Git: Host Token...", keys = "") { gitTokenRun() },
         Cmd("Git: Commit All Tracked", keys = "") { promptInput("Commit message") { m -> gitRun("Commit") { gitNow().commit(gitDir(), m) } } },
         // Fetch before pull: it is the read that tells you whether a pull is what you want, and it touches neither the
         // working tree nor the branch.
@@ -969,8 +1011,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // THROUGH GitRemote, WHICH JUDGES THEM BY THEIR EXIT STATUS. These two were the last raw command lines in the
         // panel, and the ones where "it worked" and "it was refused" looked identical: a rejected push drew a document
         // titled like a successful one, on the command whose whole job is to move a user's work off the device.
-        Cmd("Git: Pull", keys = "") { gitRun("Pull", refresh = true) { gitNow().pull(gitDir()) } },
-        Cmd("Git: Push", keys = "") { gitRun("Push") { gitNow().push(gitDir()) } },
+        Cmd("Git: Pull", keys = "") { gitRun("Pull", refresh = true) { withGitCredentials(gitDir()) { gitNow().pull(gitDir()) } } },
+        Cmd("Git: Push", keys = "") { gitRun("Push") { withGitCredentials(gitDir()) { gitNow().push(gitDir()) } } },
         Cmd("Git: Log", keys = "") { gitRun("Log") { gitNow().log(gitDir(), 30).joinToString("\n") { "${it.hash.take(8)} ${it.date} ${it.author}: ${it.subject}" } } },
         Cmd("Git: Diff Current File", keys = "") { docs.getOrNull(active)?.remote?.let { r -> gitRun("Diff") { gitNow().diffFile(gitDir(), r) } } },
         Cmd("Git: Diff View (working tree vs HEAD)", id = "git.diff") { openDiffView() },
@@ -7955,6 +7997,69 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
 
 
     /**
+     * Save, replace, or remove the token for this folder's host, then say whether it works.
+     *
+     * THE HOST IS THE FOLDER'S OWN UPSTREAM, not something the user types: a token is for a host, and the host is
+     * already in the remote. A folder with no upstream gets no prompt, because there is nothing to authenticate to.
+     *
+     * THE FIELD IS NOT MASKED, and that is the app's limitation rather than a choice: there is no masked input path
+     * anywhere in it. What the token does not do is leave the device - it is encrypted under a Keystore key and handed
+     * to one child process at a time - and the input line is cleared as soon as it is read.
+     */
+    private fun gitTokenRun() {
+        val dir = gitDir()
+        if (dir.isEmpty()) { toast("Open a folder first"); return }
+        Thread {
+            try {
+                val url = gitNow().remoteUrl(dir)
+                val host = if (url == null) "" else GitToken.hostOf(url)
+                if (host.isEmpty()) {
+                    runOnUiThread { toast("This folder has no upstream to authenticate to") }
+                    return@Thread
+                }
+                if (gitTokens.has(host)) {
+                    runOnUiThread {
+                        promptInput("A token is saved for $host. Type remove to delete it, or paste a new one to replace it") { ans ->
+                            query = ""
+                            val a = ans.trim()
+                            when {
+                                a.isEmpty() -> toast("Cancelled")
+                                a.equals("remove", ignoreCase = true) -> { gitTokens.remove(host); toast("Token removed for $host") }
+                                else -> saveAndCheckToken(host, a, dir)
+                            }
+                        }
+                    }
+                } else {
+                    runOnUiThread {
+                        promptInput("Paste the token for $host - it is stored encrypted on this device and never shown again") { ans ->
+                            query = ""
+                            val a = ans.trim()
+                            if (a.isEmpty()) toast("Cancelled") else saveAndCheckToken(host, a, dir)
+                        }
+                    }
+                }
+            } catch (e: Throwable) { runOnUiThread { toast(GitPanelError.sentence(e)) } }
+        }.start()
+    }
+
+    /**
+     * Store [token] for [host] and ask the remote whether it works.
+     *
+     * A SAVED TOKEN THAT IS WRONG IS WORSE THAN NO TOKEN, because the user believes they fixed it. The answer is one of
+     * three sentences and never git's output: a wrong token, an expired one and one without permission are the same
+     * authentication failure to git, and a phone with no signal is not a refusal.
+     */
+    private fun saveAndCheckToken(host: String, token: String, dir: String) {
+        gitTokens.save(host, token)
+        Thread {
+            val url = runCatching { gitNow().remoteUrl(dir) }.getOrNull()
+            val check = if (url == null) RemoteCheck.Unknown else
+                try { withGitCredentials(dir) { gitNow().checkRemote(url) } } catch (t: Throwable) { RemoteCheck.Unknown }
+            runOnUiThread { toast(GitToken.checkSentence(check)) }
+        }.start()
+    }
+
+    /**
      * Copy a repository into the open folder, saying where it will land before it lands.
      *
      * The prompt names the folder that will be created ("a folder named after it is created here") because the name is
@@ -7975,7 +8080,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             if (name.isEmpty()) { toast("That URL has no repository name in it"); return@promptInput }
             Thread {
                 try {
-                    gitNow().clone(u, dir)
+                    withGitCredentials(dir) { gitNow().clone(u, dir) }
                     runOnUiThread { gitTick++; refreshTree(); toast("Cloned into $dir/$name") }
                 } catch (e: Throwable) { runOnUiThread { toast(GitPanelError.sentence(e)) } }
             }.start()
