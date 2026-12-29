@@ -528,6 +528,11 @@ fi
 
 # ===== MULTI-BACKSPACE-CLUSTER: two carets remove the same grapheme cluster as one (2026-12-26 feature) =====
 # The fixture is two lines of base letter + combining fatha (U+0628 U+064E), pushed as bytes because adb cannot type a
+# THE SECOND PASS IS NOT GIVEN THE SAME TREATMENT, DELIBERATELY. After the undo the row expects the two-caret delete to take
+# BOTH lines (C2 = 0), so C2 = C1 = 1 is ambiguous: it can be a second caret that was never placed, or one caret acting and
+# the other not, which is the product defect this row exists to catch. A zero delta there stays a FAIL, because turning it
+# into an abstention would hide the one-caret case behind a harness excuse. The first pass has no such ambiguity - C1 = C0
+# means the key changed nothing at all - so that one is a NO-SIGNAL.
 # combining mark. One Backspace at the end of a line must take the WHOLE cluster - the base letter goes with the mark,
 # so the base's occurrence count drops. Then the same keystroke with two carets must do it on both lines.
 printf '\xd8\xa8\xd9\x8e\n\xd8\xa8\xd9\x8e\n' > /tmp/cluster.txt
@@ -556,6 +561,13 @@ if tree_pick cluster.txt 8; then
   [ -n "$CLWHY" ] || C2=$(grep -o 'ب' "$OUT/cl2.xml" | wc -l | tr -d ' ')
   if [ -n "$CLWHY" ]; then
     resn MULTI-BACKSPACE-CLUSTER "Backspace removes the whole grapheme cluster with two carets as with one" "$CLWHY - the counts are not a reading of the product"
+  elif [ "${C1:-}" = "${C0:-}" ]; then
+    # A BACKSPACE THAT CHANGED NOTHING IS NOT A BACKSPACE THAT BEHAVED BADLY. If the base-letter count is the same before and
+    # after the keystroke, the key never reached the buffer - the shape a phase whose focus went elsewhere shows, and the same
+    # one the bracket rows showed in landscape. The row would otherwise report "the cluster was not removed", which is a
+    # sentence about the product built on a key that was never delivered. The counts stay in the cell so a reader can see the
+    # zero delta rather than take this row word for it.
+  resn MULTI-BACKSPACE-CLUSTER "Backspace removes the whole grapheme cluster with two carets as with one" "not measured: the first Backspace changed nothing - base letters before $C0 and after $C1, a delta of zero, so the keystroke did not reach the buffer and this is not a reading about the cluster; the same three dumps say whether the fixture was on screen (cl0.xml $C0 base letters, cl1.xml $C1)"
   else
   res MULTI-BACKSPACE-CLUSTER "Backspace removes the whole grapheme cluster with two carets as with one: base letters before $C0 (expect 2), after one caret $C1 (expect 1), after two carets $C2 (expect 0)" \
     $([ "$C0" = 2 ] && [ "$C1" = 1 ] && [ "$C2" = 0 ] && echo 1 || echo 0) "cl0.xml cl1.xml cl2.xml; /tmp/cluster.txt"
