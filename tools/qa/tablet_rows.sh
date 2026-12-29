@@ -146,11 +146,16 @@ for try in 1 2 3; do
   safopen
   OPENED=$(opened_tree_uri) || OPENED=""
   # THE REPAIR: the tree the picker returned against the tree the fixture pushed into. A mismatch ends the retry with both names.
+  # THE DUMP IS WRITTEN BEFORE THE MISMATCH IS JUDGED, so the row never cites a file it did not write. On 2026-12-29 the
+  # mismatch branch broke first and the row abstained with "the evidence names g1.xml, which this run did not write or left
+  # empty" - a NO-SIGNAL where the measurement was a FAIL with both folders named. The uri comparison is the evidence either
+  # way, and the dump is what a reader opens to see it.
+  texts g$try >/dev/null 2>&1
   if [ -n "$OPENED" ] && [ "$OPENED" != "$EXPECTED" ]; then
-    GSEEN="$GSEEN; attempt $try: opened $OPENED, pushed $EXPECTED"
+    GSEEN="$GSEEN; attempt $try: opened $OPENED, pushed $EXPECTED (tree dump g$try.xml, uri from the picker's own onFinished line)"
     break
   fi
-  texts g$try >/dev/null 2>&1; grep -q 'lt\.py' "$OUT/g$try.xml" && { GRANT=1; break; }
+  grep -q 'lt\.py' "$OUT/g$try.xml" && { GRANT=1; break; }
   # WHAT THE ATTEMPT ACTUALLY SHOWED, so the row at the top carries the cause and the block under it carries the reason.
   # Without this the fixture says "not granted" and every reader has to open a dump to learn whether the picker never came
   # up, the folder was never chosen, or the tree listed the folder without lt.py in it - three different defects.
