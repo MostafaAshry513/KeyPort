@@ -5793,6 +5793,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private val remoteLspFailedAt = HashMap<String, Long>()
     private val remoteLspRetryMs = 60_000L
 
+    /** The remote project root per (language, folder): see RemoteRoots for why it is not on the Doc. */
+    private val remoteRoots = RemoteRoots()
+
     /**
      * EVERY WAY OUT OF ensureRemoteLsp THAT HANDS BACK NULL, SAID OUT LOUD. Four routes return null there and every one of
      * them reported only through a toast guarded by `explicit || failed == null`, so a passive caller inside the
@@ -5816,10 +5819,12 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val path = doc.remote
         if (path == null) { remoteLspSay("-", "no-path", explicit, "lang=${lang.id}"); return null }
         val dir = path.substringBeforeLast('/', "/").ifEmpty { "/" }
-        val root = doc.lspRoot ?: run {
-            val r = runCatching { remoteFs.exec(RemoteLangs.rootCommand(lang, dir)) }
-            r.exceptionOrNull()?.let { remoteLspSay(lang.id + "|" + dir, "root-threw", explicit, it.javaClass.simpleName) }
-            (r.getOrDefault("").trim().lineSequence().lastOrNull { it.startsWith("/") } ?: dir).also { doc.lspRoot = it }
+        // THE ROOT IS A FACT ABOUT THE FOLDER, so it is remembered by the folder: a renamed file changes folder, gets a
+        // new key and is computed again, with no invalidation to forget. Two files in one folder share one round trip.
+        val root = remoteRoots.of(lang.id, dir) { d ->
+            val r = runCatching { remoteFs.exec(RemoteLangs.rootCommand(lang, d)) }
+            r.exceptionOrNull()?.let { remoteLspSay(lang.id + "|" + d, "root-threw", explicit, it.javaClass.simpleName) }
+            r.getOrDefault("").trim().lineSequence().lastOrNull { it.startsWith("/") } ?: d
         }
         val key = lang.id + "|" + root
         remoteLsp[key]?.let { if (it.isRunning) return it }
@@ -5912,7 +5917,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private fun lspClose(doc: Doc) {
         val uri = lspUri(doc)
         val lang = if (doc.remote != null) RemoteLangs.forScope(doc.scope) else null
-        val key = lang?.let { it.id + "|" + doc.lspRoot }
+        // peek, not of: this runs on the UI thread from a tab close and must not start a round trip.
+        val key = lang?.let { l -> doc.remote?.substringBeforeLast('/', "/")?.ifEmpty { "/" }?.let { d -> remoteRoots.peek(l.id, d)?.let { l.id + "|" + it } } }
         lspDiags.remove(uri)
         lspDiagBook.forget(uri)   // a closed document has no diagnostics, and must not keep the version it last had
         Thread {   // the lock can be held while a server starts, so never take it on the UI thread
