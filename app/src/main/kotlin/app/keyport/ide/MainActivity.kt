@@ -583,6 +583,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      */
     private var gitPushFailed by mutableStateOf(false)
 
+    /** The one remote this panel reads and writes. Every git command here already assumes it. */
+    private val ORIGIN = "origin"
+
     /** Git host tokens: AES-GCM under a Keystore key, one entry per host. The value is never shown anywhere. */
     private val gitTokens by lazy { GitTokenVault(this) }
 
@@ -1022,6 +1025,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Git: Clone Repository...", keys = "") { cloneRepoRun() },
         // THE CREDENTIALS PUSH AND PULL NEED. One entry for all three states: none saved, one saved, remove it.
         Cmd("Git: Host Token...", keys = "") { gitTokenRun() },
+        // WHERE THIS FOLDER PUSHES TO. Without it a repository created here had no remote and no way to get one, so the
+        // init this app just learned to do produced a repository that could not leave the device.
+        Cmd("Git: Set Remote URL...", keys = "") { remoteSetRun() },
+        Cmd("Git: Remove Remote...", keys = "") { remoteRemoveRun() },
         Cmd("Git: Commit All Tracked", keys = "") { promptInput("Commit message") { m -> gitRun("Commit") { gitNow().commit(gitDir(), m) } } },
         // Fetch before pull: it is the read that tells you whether a pull is what you want, and it touches neither the
         // working tree nor the branch.
@@ -8039,6 +8046,66 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         }.start()
     }
 
+
+    /**
+     * Point this folder's origin at a URL, saying where and what before it is written.
+     *
+     * ONE REMOTE, NAMED origin, because that is what a repository created here needs and what every other command in the
+     * panel already reads. The prompt carries the folder and the fact that it will point there; a folder that already has
+     * an origin is shown the URL it has now (redacted, because a clone can carry a password in it) and the same prompt
+     * changes it instead of adding a second one.
+     *
+     * THREE THINGS ARE REFUSED BEFORE ANYTHING IS WRITTEN, each with its own sentence: a URL that is not a URL, an origin
+     * that already points there, and an empty answer. Everything else is git's to refuse, in git's words.
+     */
+    private fun remoteSetRun() {
+        val dir = gitDir()
+        if (dir.isEmpty()) { toast("Open a folder first"); return }
+        Thread {
+            try {
+                val current = gitNow().remotes(dir).firstOrNull { it.first == ORIGIN }
+                runOnUiThread {
+                    val prompt = if (current == null) "Remote URL for origin in $dir - this folder will point there"
+                        else "New URL for origin in $dir - it points at ${GitToken.redact(current.second)} now"
+                    promptInput(prompt) { ans ->
+                        val url = ans.trim()
+                        when {
+                            url.isEmpty() -> toast("Cancelled")
+                            !GitRemote.looksLikeGitUrl(url) -> toast("That is not a git URL or a path")
+                            current != null && current.second == url -> toast("origin already points there")
+                            else -> Thread {
+                                try {
+                                    if (current == null) gitNow().addRemote(dir, ORIGIN, url) else gitNow().setRemoteUrl(dir, ORIGIN, url)
+                                    runOnUiThread { gitTick++; toast("origin -> ${GitToken.redact(url)}") }
+                                } catch (e: Throwable) { runOnUiThread { toast(GitPanelError.sentence(e)) } }
+                            }.start()
+                        }
+                    }
+                }
+            } catch (e: Throwable) { runOnUiThread { toast(GitPanelError.sentence(e)) } }
+        }.start()
+    }
+
+    /** Forget this folder's origin, in two presses: the URL is shown and has to be confirmed. */
+    private fun remoteRemoveRun() {
+        val dir = gitDir()
+        if (dir.isEmpty()) { toast("Open a folder first"); return }
+        Thread {
+            try {
+                val current = gitNow().remotes(dir).firstOrNull { it.first == ORIGIN }
+                if (current == null) { runOnUiThread { toast("This folder has no origin remote") }; return@Thread }
+                runOnUiThread {
+                    promptInput("Type yes to remove origin (${GitToken.redact(current.second)}) from $dir") { ans ->
+                        if (!ans.trim().equals("yes", ignoreCase = true)) { toast("Cancelled"); return@promptInput }
+                        Thread {
+                            try { gitNow().removeRemote(dir, ORIGIN); runOnUiThread { gitTick++; toast("origin removed") } }
+                            catch (e: Throwable) { runOnUiThread { toast(GitPanelError.sentence(e)) } }
+                        }.start()
+                    }
+                }
+            } catch (e: Throwable) { runOnUiThread { toast(GitPanelError.sentence(e)) } }
+        }.start()
+    }
 
     /**
      * Save, replace, or remove the token for this folder's host, then say whether it works.

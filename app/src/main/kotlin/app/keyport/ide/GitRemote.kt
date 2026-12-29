@@ -274,6 +274,28 @@ class GitRemote(private val exec: (String) -> String) {
      * Read before credentials are chosen: a token belongs to a host, and the host is in here. It is never displayed
      * without [GitToken.redact], because a repository cloned with a password in its URL keeps it in .git/config.
      */
+    /** Every remote as name to URL, read from git each time rather than remembered. */
+    fun remotes(dir: String): List<Pair<String, String>> =
+        gitOut(dir, "remote -v").lines().map { it.trim() }.filter { it.endsWith("(fetch)") }.mapNotNull { line ->
+            val m = Regex("^(\\S+)\\s+(.+)\\s+\\(fetch\\)$").find(line) ?: return@mapNotNull null
+            m.groupValues[1] to m.groupValues[2].trim()
+        }
+
+    /**
+     * Point this folder at a server.
+     *
+     * THE COMMAND THAT MAKES init AND clone USEFUL. A repository created on the phone has no remote at all, and this app
+     * could read one and not write one - so push was impossible on a repository that started here. It writes one line in
+     * .git/config and touches nothing in the working tree.
+     */
+    fun addRemote(dir: String, name: String, url: String) = gitChecked(dir, "remote add ${q(name)} ${q(url)}")
+
+    /** Change where a remote points, leaving the rest of .git/config alone. */
+    fun setRemoteUrl(dir: String, name: String, url: String) = gitChecked(dir, "remote set-url ${q(name)} ${q(url)}")
+
+    /** Forget a remote. The branches and the objects stay; only the name and its URL go. */
+    fun removeRemote(dir: String, name: String) = gitChecked(dir, "remote remove ${q(name)}")
+
     fun remoteUrl(dir: String): String? =
         try { gitOut(dir, "remote get-url origin").trim().ifEmpty { null } } catch (_: GitFailure) { null }
 
@@ -528,6 +550,31 @@ class GitRemote(private val exec: (String) -> String) {
          * does for both shapes a URL comes in, `https://host/me/proj.git` and `git@host:me/proj.git`. It lives here, not
          * on an instance, because it is a fact about the string and not about any repository.
          */
+        /**
+         * A remote name git will accept as one path component: no spaces, no slashes, no leading dot, no `.lock` ending.
+         *
+         * git validates this itself and refuses with its own words, and this is here so the panel can refuse before
+         * anything is written - not to replace git's rule with a different one.
+         */
+        fun validRemoteName(name: String): Boolean =
+            name.isNotBlank() && name.length <= 100 && !name.startsWith(".") && !name.endsWith(".lock") &&
+                name.all { it.isLetterOrDigit() || it == '-' || it == '_' || it == '.' }
+
+        /**
+         * A URL git can fetch from: a scheme, an scp-like `user@host:path`, or a path on this device.
+         *
+         * Deliberately loose - git knows better than this does, and a new transport should not need a change here. What
+         * it rejects is the shape a user gets wrong: a bare `github.com/me/proj`, which git reads as a local path and
+         * then fails on with a message about a directory that does not exist.
+         */
+        fun looksLikeGitUrl(url: String): Boolean {
+            val u = url.trim()
+            if (u.isEmpty() || u.contains(' ')) return false
+            if (u.contains("://")) return true
+            if (u.startsWith("/") || u.startsWith("./") || u.startsWith("../") || u.startsWith("~/")) return true
+            return Regex("^[^\\s@]+@[^\\s:]+:.+$").matches(u)
+        }
+
         fun cloneDirName(url: String): String =
             url.trim().trimEnd('/').substringAfterLast('/').removeSuffix(".git")
 
