@@ -16,3 +16,12 @@
 tools/qa/qa_guest2.sh|ANDROID_HOME|qa_guest2.sh:69   # env: the SDK path the emulator is run from
 tools/qa/qa_touch.sh|QA_GEOM|qa_touch.sh:13,qa_touch.sh:13   # guarded: [ -n "$QA_GEOM" ] then used, so empty keeps the default geometry
 tools/qa/rt_mc_decide.sh|SEL_RGB|rt_mc_decide.sh:21,rt_mc_decide.sh:21   # guarded: [ -n "$SEL_RGB" ] picks the colour or falls through to the default
+tools/qa/ux2_rows.sh|EH0|ux2_rows.sh:237   # helper: ebread assigns it with `read -r "$2" "$3" "$4"` (ux2_rows.sh:199-204), which writes the name the caller passes, so this scanner cannot see the assignment
+tools/qa/ux2_rows.sh|EH1|ux2_rows.sh:237   # helper: ebread assigns it with `read -r "$2" "$3" "$4"` (ux2_rows.sh:199-204), which writes the name the caller passes, so this scanner cannot see the assignment
+tools/qa/ux2_rows.sh|H0|ux2_rows.sh:237   # helper: ebread assigns it with `read -r "$2" "$3" "$4"` (ux2_rows.sh:199-204), which writes the name the caller passes, so this scanner cannot see the assignment
+tools/qa/ux2_rows.sh|H1|ux2_rows.sh:237   # helper: ebread assigns it with `read -r "$2" "$3" "$4"` (ux2_rows.sh:199-204), which writes the name the caller passes, so this scanner cannot see the assignment
+tools/qa/ux2_rows.sh|PE1|ux2_rows.sh:216   # helper: ebread assigns it with `read -r "$2" "$3" "$4"` (ux2_rows.sh:199-204), which writes the name the caller passes, so this scanner cannot see the assignment
+tools/qa/ux2_rows.sh|PT1|ux2_rows.sh:216,ux2_rows.sh:216   # helper: ebread assigns it with `read -r "$2" "$3" "$4"` (ux2_rows.sh:199-204), which writes the name the caller passes, so this scanner cannot see the assignment
+tools/qa/ux2_rows.sh|T0|ux2_rows.sh:237,ux2_rows.sh:237   # helper: ebread assigns it with `read -r "$2" "$3" "$4"` (ux2_rows.sh:199-204), which writes the name the caller passes, so this scanner cannot see the assignment
+tools/qa/ux2_rows.sh|T1|ux2_rows.sh:237   # helper: ebread assigns it with `read -r "$2" "$3" "$4"` (ux2_rows.sh:199-204), which writes the name the caller passes, so this scanner cannot see the assignment
+tools/qa/release_rows.sh|DUMP_REASON|row_cells.inc.sh:127   # guarded: only read as ${DUMP_REASON:-see ...}, so an unset name keeps the default and the evidence cell still says which dump to look at
