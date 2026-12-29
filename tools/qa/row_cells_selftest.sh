@@ -269,6 +269,23 @@ check "the default guard writes today's sentence (row: ${d1:-missing})" \
   'printf "%s" "$d1" | grep -q "| FAIL | app not running; no evidence file named |"'
 check "a caller's row_guard_fail writes its own sentence (row: ${d2:-missing})" \
   'printf "%s" "$d2" | grep -q "| FAIL | the app was launched in this row.s window and is not running at its verdict; no evidence file named |"'
+# THE CRASH CHECK HAD NO 127 PROTOCOL AND THE GUARD ABOVE IT DID. A driver that never supplied crashed() got "command not
+# found", the `if` took the false branch, and the row wrote its verdict as though no crash had been looked for. Same fixture
+# as above with crashed() removed: the row must be NO-SIGNAL and must say which helper the driver owes.
+ndir="$tmp/nocrash"; mkdir -p "$ndir"; : > "$ndir/results.md"; printf 'a\nb\n' > "$ndir/logcat-full.txt"
+cat > "$ndir/run.sh" <<'EOS'
+set -u
+OUT="$1"
+. "tools/qa/lib/row_cells.inc.sh"
+adb() { return 0; }
+alive() { return 1; }
+res N1 "a feature" 1 "no evidence file named"
+EOS
+( cd "$(pwd)" && bash "$ndir/run.sh" "$ndir" > "$ndir/stdout.txt" 2>&1 )
+n1=$(grep '^| N1 ' "$ndir/results.md" 2>/dev/null | head -1)
+check "a driver with no crashed() writes NO-SIGNAL naming the helper (row: ${n1:-missing})" \
+  'printf "%s" "$n1" | grep -q "| NO-SIGNAL | NO-SIGNAL: harness: .*does not define crashed()"'
+
 check "the default post-write closes the window (seen: $(tr '\n' ' ' < "$hdir/seen.txt" 2>/dev/null))" \
   'grep -q "default_close=3" "$hdir/seen.txt"'
 check "a caller's row_post_write runs instead, and the window is left where it was (own ran: $(wc -l < "$hdir/post.txt" 2>/dev/null | tr -d " "))" \
