@@ -498,18 +498,18 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F01-TYPING | run_f01_f22.sh | 901 | asserting | - | - | F01 |
 | F01-WELCOME-CLOSE | run_f01_f22.sh | 882 | manual | - | FRESH_RC (proximity) | - |
 | F01-WELCOME-CLOSE | run_f01_f22.sh | 884 | asserting | - | FRESH_RC (proximity) | - |
-| F02-THEME-PALETTE | f02_theme_rows.sh | 181 | manual | - | - | F02 |
-| F02-THEME-PALETTE | f02_theme_rows.sh | 183 | asserting | - | - | F02 |
-| F02-THEME-PALETTE | f02_theme_rows.sh | 185 | asserting | - | - | F02 |
-| F02-THEME-PALETTE-CTL | f02_theme_rows.sh | 196 | control | - | - | F02 |
-| F02-THEME-SETTING | f02_theme_rows.sh | 130 | manual | - | - | F02 |
-| F02-THEME-SETTING | f02_theme_rows.sh | 132 | asserting | - | - | F02 |
-| F02-THEME-SETTING | f02_theme_rows.sh | 134 | asserting | - | - | F02 |
-| F02-THEME-TOKENS | f02_theme_rows.sh | 155 | manual | - | - | F02 |
-| F02-THEME-TOKENS | f02_theme_rows.sh | 156 | manual | - | - | F02 |
-| F02-THEME-TOKENS | f02_theme_rows.sh | 157 | manual | - | - | F02 |
-| F02-THEME-TOKENS | f02_theme_rows.sh | 161 | asserting | - | - | F02 |
-| F02-THEME-TOKENS | f02_theme_rows.sh | 163 | asserting | - | - | F02 |
+| F02-THEME-PALETTE | f02_theme_rows.sh | 190 | manual | - | - | F02 |
+| F02-THEME-PALETTE | f02_theme_rows.sh | 192 | asserting | - | - | F02 |
+| F02-THEME-PALETTE | f02_theme_rows.sh | 194 | asserting | - | - | F02 |
+| F02-THEME-PALETTE-CTL | f02_theme_rows.sh | 205 | control | - | - | F02 |
+| F02-THEME-SETTING | f02_theme_rows.sh | 139 | manual | - | - | F02 |
+| F02-THEME-SETTING | f02_theme_rows.sh | 141 | asserting | - | - | F02 |
+| F02-THEME-SETTING | f02_theme_rows.sh | 143 | asserting | - | - | F02 |
+| F02-THEME-TOKENS | f02_theme_rows.sh | 164 | manual | - | - | F02 |
+| F02-THEME-TOKENS | f02_theme_rows.sh | 165 | manual | - | - | F02 |
+| F02-THEME-TOKENS | f02_theme_rows.sh | 166 | manual | - | - | F02 |
+| F02-THEME-TOKENS | f02_theme_rows.sh | 170 | asserting | - | - | F02 |
+| F02-THEME-TOKENS | f02_theme_rows.sh | 172 | asserting | - | - | F02 |
 | F03 | run_f01_f22.sh | 2419 | asserting | - | - | F03 |
 | F03-RESTART-CTL | folder_open_rows.sh | 1007 | control | - | WSET_F (proximity) | F03 |
 | F03-RESTART-WELCOME-DOOR | folder_open_rows.sh | 967 | manual | - | - | F03 |
@@ -820,8 +820,8 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | F16-PREVIEW-TABLE-WIDTH | f16_preview_rows.sh | 626 | manual | - | - | F16 |
 | F16-PREVIEW-TABLE-WIDTH | f16_preview_rows.sh | 638 | asserting | - | SW | F16 |
 | F17-SETTINGS | run_f01_f22.sh | 1013 | asserting | - | TQB1 (proximity) | F17 |
-| F17-THEME | f02_theme_rows.sh | 148 | manual | - | - | F02 |
-| F17-THEME | f02_theme_rows.sh | 150 | asserting | - | - | F02 |
+| F17-THEME | f02_theme_rows.sh | 157 | manual | - | - | F02 |
+| F17-THEME | f02_theme_rows.sh | 159 | asserting | - | - | F02 |
 | F17-WRAP-ZOOM | run_f01_f22.sh | 1028 | manual | - | TQB1 (proximity) | F10 |
 | F17-WRAP-ZOOM | run_f01_f22.sh | 1030 | asserting | - | - | F10 |
 | F17-WRAP-ZOOM | run_f01_f22.sh | 1032 | asserting | - | - | F10 |
@@ -1089,9 +1089,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GT5 | pty_rows.sh | 306 | asserting | - | - | F06 |
 | GT5 | pty_rows.sh | 307 | manual | - | - | F06 |
 | GT5 | qa_touch.sh | 873 | asserting | - | C1B (proximity) | F06 |
-| GT5 | maestro/run_maestro.sh | 237 | manual | - | - | F06 |
-| GT5 | maestro/run_maestro.sh | 239 | asserting | - | - | F06 |
-| GT5b | maestro/run_maestro.sh | 242 | asserting | - | - | - |
+| GT5 | maestro/run_maestro.sh | 247 | manual | - | - | F06 |
+| GT5 | maestro/run_maestro.sh | 249 | asserting | - | - | F06 |
+| GT5b | maestro/run_maestro.sh | 252 | asserting | - | - | - |
 | GT5c | qa_touch.sh | 862 | asserting | - | C1B | F06 |
 | GT5c | qa_touch.sh | 865 | manual | - | C1B | F06 |
 | GT5d | qa_touch.sh | 863 | asserting | - | C1B | F06 |
@@ -1101,7 +1101,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GT6 | qa_touch.sh | 886 | asserting | - | TP6 | F06 |
 | GT7 | qa_touch.sh | 890 | asserting | - | B7 | F06 |
 | GT8 | qa_touch.sh | 892 | manual | - | B7 | F06b |
-| GT8 | maestro/run_maestro.sh | 246 | manual | - | - | F06b |
+| GT8 | maestro/run_maestro.sh | 256 | manual | - | - | F06b |
 | GUEST0 | qa_touch.sh | 605 | asserting | - | - | F24 |
 | GUEST1 | qa_touch.sh | 613 | asserting | - | - | F24 |
 | HF0 | qa_touch.sh | 896 | asserting | - | B7 | F01 |
@@ -1112,7 +1112,7 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | HF4 | pty_rows.sh | 314 | manual | - | - | F06 |
 | HF4 | qa_touch.sh | 911 | manual | - | LB | F06 |
 | HF4 | qa_touch.sh | 913 | asserting | - | LB | F06 |
-| HF4 | maestro/run_maestro.sh | 241 | asserting | - | - | F06 |
+| HF4 | maestro/run_maestro.sh | 251 | asserting | - | - | F06 |
 | HF5 | qa_touch.sh | 916 | manual | - | LB (proximity) | F06 |
 | HF6 | qa_touch.sh | 918 | asserting | - | LB (proximity) | F08 |
 | IDENT-COMPLETE-CONTROL | md_ident_complete_rows.sh | 126 | asserting | - | - | F15 |
@@ -1245,18 +1245,18 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | LSP-STALE-REFUSE | lsp_rename_cross_rows.sh | 1003 | asserting | lsp-answer-window.patch | - | F14 |
 | LSP-STALE-REFUSE | lsp_rename_cross_rows.sh | 1020 | manual | - | SAYRC | F14 |
 | LSP-STALE-REFUSE | lsp_rename_cross_rows.sh | 1034 | asserting | lsp-answer-window.patch | OKALL | F14 |
-| MA01 | maestro/run_maestro.sh | 125 | asserting | - | - | F01 |
-| MA02 | maestro/run_maestro.sh | 133 | asserting | - | - | F06 |
-| MA03 | maestro/run_maestro.sh | 140 | asserting | - | - | F06 |
-| MA04 | maestro/run_maestro.sh | 148 | asserting | - | - | F06 |
-| MA04b | maestro/run_maestro.sh | 149 | asserting | - | - | - |
-| MA05 | maestro/run_maestro.sh | 166 | asserting | - | - | - |
-| MA06 | maestro/run_maestro.sh | 173 | asserting | - | - | F01 |
-| MA06b | maestro/run_maestro.sh | 174 | manual | - | - | - |
-| MA07 | maestro/run_maestro.sh | 181 | asserting | - | - | F08 |
-| MA08 | maestro/run_maestro.sh | 201 | asserting | - | TREE | F03 |
-| MA09 | maestro/run_maestro.sh | 208 | asserting | - | TREE (proximity) | R15 |
-| MA10 | maestro/run_maestro.sh | 214 | asserting | - | TREE (proximity) | R15 |
+| MA01 | maestro/run_maestro.sh | 135 | asserting | - | - | F01 |
+| MA02 | maestro/run_maestro.sh | 143 | asserting | - | - | F06 |
+| MA03 | maestro/run_maestro.sh | 150 | asserting | - | - | F06 |
+| MA04 | maestro/run_maestro.sh | 158 | asserting | - | - | F06 |
+| MA04b | maestro/run_maestro.sh | 159 | asserting | - | - | - |
+| MA05 | maestro/run_maestro.sh | 176 | asserting | - | - | - |
+| MA06 | maestro/run_maestro.sh | 183 | asserting | - | - | F01 |
+| MA06b | maestro/run_maestro.sh | 184 | manual | - | - | - |
+| MA07 | maestro/run_maestro.sh | 191 | asserting | - | - | F08 |
+| MA08 | maestro/run_maestro.sh | 211 | asserting | - | TREE | F03 |
+| MA09 | maestro/run_maestro.sh | 218 | asserting | - | TREE (proximity) | R15 |
+| MA10 | maestro/run_maestro.sh | 224 | asserting | - | TREE (proximity) | R15 |
 | MB1 | qa_touch.sh | 938 | asserting | - | LB (proximity) | UX1 |
 | MB2 | qa_touch.sh | 946 | asserting | - | - | UX1 |
 | MB3-CLOSE | qa_touch.sh | 960 | asserting | - | - | F06 |
@@ -1452,17 +1452,17 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | PICKER-ONE-LAUNCH | picker_guard_rows.sh | 84 | asserting | - | - | F03 |
 | PICKER-ONE-LAUNCH | picker_guard_rows.sh | 87 | asserting | - | - | F03 |
 | PICKER-RESTORE-STRANDED | picker_guard_rows.sh | 151 | manual | - | - | F03 |
-| PICKER-URI-ENTER | picker_initial_uri_probe.sh | 101 | manual | - | - | F03 |
-| PICKER-URI-ENTER | picker_initial_uri_probe.sh | 118 | manual | - | - | F03 |
-| PICKER-URI-ENTER | picker_initial_uri_probe.sh | 120 | asserting | - | - | F03 |
+| PICKER-URI-ENTER | picker_initial_uri_probe.sh | 107 | manual | - | - | F03 |
 | PICKER-URI-ENTER | picker_initial_uri_probe.sh | 124 | manual | - | - | F03 |
-| PICKER-URI-OPEN | picker_initial_uri_probe.sh | 92 | manual | - | - | F03 |
-| PICKER-URI-OPEN | picker_initial_uri_probe.sh | 97 | asserting | - | - | F03 |
-| PICKER-URI-OPEN | picker_initial_uri_probe.sh | 99 | manual | - | - | F03 |
-| PICKER-URI-USE | picker_initial_uri_probe.sh | 100 | manual | - | - | F03 |
-| PICKER-URI-USE | picker_initial_uri_probe.sh | 107 | manual | - | - | F03 |
-| PICKER-URI-USE | picker_initial_uri_probe.sh | 114 | asserting | - | - | F03 |
-| PICKER-URI-USE | picker_initial_uri_probe.sh | 123 | manual | - | - | F03 |
+| PICKER-URI-ENTER | picker_initial_uri_probe.sh | 126 | asserting | - | - | F03 |
+| PICKER-URI-ENTER | picker_initial_uri_probe.sh | 130 | manual | - | - | F03 |
+| PICKER-URI-OPEN | picker_initial_uri_probe.sh | 98 | manual | - | - | F03 |
+| PICKER-URI-OPEN | picker_initial_uri_probe.sh | 103 | asserting | - | - | F03 |
+| PICKER-URI-OPEN | picker_initial_uri_probe.sh | 105 | manual | - | - | F03 |
+| PICKER-URI-USE | picker_initial_uri_probe.sh | 106 | manual | - | - | F03 |
+| PICKER-URI-USE | picker_initial_uri_probe.sh | 113 | manual | - | - | F03 |
+| PICKER-URI-USE | picker_initial_uri_probe.sh | 120 | asserting | - | - | F03 |
+| PICKER-URI-USE | picker_initial_uri_probe.sh | 129 | manual | - | - | F03 |
 | PREREQ-SSH | run_f01_f22.sh | 1644 | asserting | - | - | - |
 | PROBLEM-NEXT | problems_rows.sh | 241 | manual | - | - | F11 |
 | PROBLEM-NEXT | problems_rows.sh | 253 | manual | - | TABFO (proximity) | F11 |
@@ -2301,33 +2301,33 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | UX2-MENUSCROLL | ux2_rows.sh | 177 | manual | - | MOPEN | UX2 |
 | UX2-MENUSCROLL-PRE | ux2_rows.sh | 173 | asserting | - | MOPEN | UX2 |
 | UX2-SETTINGS | ux2_rows.sh | 296 | manual | - | - | UX2 |
-| W01-NODES | gate_walk.sh | 184 | asserting | - | - | UX1 |
-| W02-NODES | gate_walk.sh | 187 | asserting | - | - | UX1 |
-| W03-NODES | gate_walk.sh | 190 | asserting | - | - | F01 |
-| W04-NODES | gate_walk.sh | 193 | asserting | - | - | F01 |
-| W05-NODES | gate_walk.sh | 211 | asserting | - | - | F19 |
-| W05-NODES | gate_walk.sh | 217 | manual | - | - | F19 |
-| W06-NODES | gate_walk.sh | 215 | asserting | - | - | R06 |
-| W06-NODES | gate_walk.sh | 218 | manual | - | - | R06 |
-| W07-NODES | gate_walk.sh | 222 | asserting | - | - | F17b |
-| W08-SETTINGS-CLOSED | gate_walk.sh | 228 | asserting | - | - | F17b |
-| W08-THEME-PIXELS | gate_walk.sh | 226 | asserting | - | - | F02 |
-| W10 | gate_walk.sh | 237 | asserting | - | - | F06 |
-| W10-BANNER-IME | gate_walk.sh | 239 | asserting | - | - | F06 |
-| W10-BANNER-IME | gate_walk.sh | 257 | manual | - | - | F06 |
-| W10-PTY-NONEWLINE | gate_walk.sh | 247 | manual | - | - | F06 |
-| W10-PTY-NONEWLINE | gate_walk.sh | 250 | asserting | - | - | F06 |
-| W10-PTY-NONEWLINE | gate_walk.sh | 258 | manual | - | - | F06 |
-| W11 | gate_walk.sh | 263 | asserting | - | - | F04 |
-| W11-NODES | gate_walk.sh | 265 | asserting | - | - | F04 |
-| W11-TERMINAL-CLOSED | gate_walk.sh | 261 | asserting | - | - | R20 |
-| W12 | gate_walk.sh | 272 | asserting | - | - | R15 |
-| W12-ARABIC-SAVED | gate_walk.sh | 281 | asserting | - | ARN | R15 |
-| W12-EDITOR-FOCUS | gate_walk.sh | 268 | asserting | - | - | R15 |
-| W13-GAP-ROWS | gate_walk.sh | 399 | manual | - | - | R20 |
-| W13-GAP-ROWS | gate_walk.sh | 401 | asserting | - | - | R20 |
-| W13-GAP-ROWS | gate_walk.sh | 404 | asserting | - | - | R20 |
-| W14-REGRESSION | gate_walk.sh | 378 | asserting | - | - | R20 |
+| W01-NODES | gate_walk.sh | 223 | asserting | - | - | UX1 |
+| W02-NODES | gate_walk.sh | 228 | asserting | - | - | UX1 |
+| W03-NODES | gate_walk.sh | 233 | asserting | - | - | F01 |
+| W04-NODES | gate_walk.sh | 238 | asserting | - | - | F01 |
+| W05-NODES | gate_walk.sh | 256 | asserting | - | - | F19 |
+| W05-NODES | gate_walk.sh | 265 | manual | - | - | F19 |
+| W06-NODES | gate_walk.sh | 263 | asserting | - | - | R06 |
+| W06-NODES | gate_walk.sh | 266 | manual | - | - | R06 |
+| W07-NODES | gate_walk.sh | 270 | asserting | - | - | F17b |
+| W08-SETTINGS-CLOSED | gate_walk.sh | 276 | asserting | - | - | F17b |
+| W08-THEME-PIXELS | gate_walk.sh | 274 | asserting | - | - | F02 |
+| W10 | gate_walk.sh | 285 | asserting | - | - | F06 |
+| W10-BANNER-IME | gate_walk.sh | 287 | asserting | - | - | F06 |
+| W10-BANNER-IME | gate_walk.sh | 305 | manual | - | - | F06 |
+| W10-PTY-NONEWLINE | gate_walk.sh | 295 | manual | - | - | F06 |
+| W10-PTY-NONEWLINE | gate_walk.sh | 298 | asserting | - | - | F06 |
+| W10-PTY-NONEWLINE | gate_walk.sh | 306 | manual | - | - | F06 |
+| W11 | gate_walk.sh | 311 | asserting | - | - | F04 |
+| W11-NODES | gate_walk.sh | 313 | asserting | - | - | F04 |
+| W11-TERMINAL-CLOSED | gate_walk.sh | 309 | asserting | - | - | R20 |
+| W12 | gate_walk.sh | 320 | asserting | - | - | R15 |
+| W12-ARABIC-SAVED | gate_walk.sh | 329 | asserting | - | ARN | R15 |
+| W12-EDITOR-FOCUS | gate_walk.sh | 316 | asserting | - | - | R15 |
+| W13-GAP-ROWS | gate_walk.sh | 447 | manual | - | - | R20 |
+| W13-GAP-ROWS | gate_walk.sh | 449 | asserting | - | - | R20 |
+| W13-GAP-ROWS | gate_walk.sh | 452 | asserting | - | - | R20 |
+| W14-REGRESSION | gate_walk.sh | 426 | asserting | - | - | R20 |
 | WEL1 | qa_touch.sh | 569 | asserting | - | VIEWDOC_OK (proximity) | UX1 |
 | WEL2 | qa_touch.sh | 588 | asserting | - | - | UX1 |
 | WELCOME-TAB | r12_rows.sh | 105 | manual | - | - | - |

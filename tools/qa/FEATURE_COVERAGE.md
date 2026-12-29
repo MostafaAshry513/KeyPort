@@ -105,10 +105,10 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - GT1: qa_touch.sh:810, qa_touch.sh:812, qa_touch.sh:814, qa_touch.sh:816
 - GT3: qa_touch.sh:848
 - GT4: qa_touch.sh:853, qa_touch.sh:855
-- GT5: pty_rows.sh:306, pty_rows.sh:307, qa_touch.sh:873, maestro/run_maestro.sh:237, maestro/run_maestro.sh:239
+- GT5: pty_rows.sh:306, pty_rows.sh:307, qa_touch.sh:873, maestro/run_maestro.sh:247, maestro/run_maestro.sh:249
 - GT6: qa_touch.sh:882, qa_touch.sh:884, qa_touch.sh:886
 - GT7: qa_touch.sh:890
-- GT8: qa_touch.sh:892, maestro/run_maestro.sh:246
+- GT8: qa_touch.sh:892, maestro/run_maestro.sh:256
 - HF0: qa_touch.sh:896
 - HF1: qa_touch.sh:898
 - HF2: qa_touch.sh:901
