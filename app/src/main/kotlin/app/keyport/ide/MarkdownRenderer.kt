@@ -245,7 +245,10 @@ class MarkdownParser {
     }
 
     private fun parseBlocks(lines: List<String>, base: Int = 0): List<MdBlock> {
-        if (blockDepth >= 32) return listOf(MdBlock.CodeBlock(null, lines.joinToString("\n"), false))
+        // THE GUARD STILL KNOWS WHERE IT IS. This block replaces everything past 32 levels of nesting, and the line the
+        // replaced text starts on is [base], in this scope and one argument away. Built without it, every line inside 32
+        // levels of quoting reached the preview with line = -1 and the pane could not name the item a caret was on.
+        if (blockDepth >= 32) return listOf(MdBlock.CodeBlock(null, lines.joinToString("\n"), false, base))
         blockDepth++
         try { return parseBlocksInner(lines, base) } finally { blockDepth-- }
     }
