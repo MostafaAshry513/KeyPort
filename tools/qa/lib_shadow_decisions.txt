@@ -25,3 +25,4 @@ tools/qa/lib/welcome_selftest.sh|tools/qa/lib/dump.inc.sh|stub dump_to|the guard
 # fifteen are deletable without a decision, with no judgement in it at all; they are free cleanup for whoever wants them.
 # The widening itself found one real case the old glob could not see - tools/qa/maestro/run_maestro.sh, a copy of
 # screen.inc.sh's status() with the lib never sourced - and it is in the debt file rather than fixed here.
+tools/qa/lib/dump_abstain_selftest.sh|tools/qa/lib/app_alive.inc.sh|stub alive|a stand-in for the device: each case decides whether the app is dead from a logcat the fixture writes, so alive() must answer without a phone, and the real body is proven against a fake device elsewhere
