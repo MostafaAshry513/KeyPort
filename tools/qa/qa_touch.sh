@@ -1036,10 +1036,17 @@ res SET2 "tapping a theme in the picker applies it (quietlight visible after clo
 # are kept: the second is what the row judges, the first is there to tell "written late" from "never written".
 adb shell cat /data/data/app.keyport.ide/files/settings.json 2>/dev/null | tr -d '\r' > "$OUT/set-json-after-close.txt" || true
 JS=$(grep -c quietlight "$OUT/set-json-after-close.txt" || true)
-if [ -s "$OUT/set-json-after-close.txt" ] && head -c 1 "$OUT/set-json-after-close.txt" | grep -q '{'; then
-  res SET3 "the theme change persists to settings.json on disk (quietlight matches $JS)" $([ "$JS" -ge 1 ] && echo 1 || echo 0) "set-json-after-close.txt (read after the picker closed) set-json.txt (the same file read with the picker open, for comparison)"
+# THREE STATES, AND ONLY TWO OF THEM ARE ABOUT THE HARNESS. A file that is not there could not be read: that is NO-SIGNAL.
+# A file that IS there and is empty, or does not start with '{', is a reading - the app wrote a settings file that cannot
+# carry the theme - and the old condition folded it into "could not be read", so the one outcome a broken writer
+# produces would have been reported as the harness's failure. That is the same defect as an abstention that absorbs a
+# product FAIL, one layer down from the rows that had it.
+if [ ! -s "$OUT/set-json-after-close.txt" ]; then
+  resn SET3 "the theme change persists to settings.json on disk, read after the picker closed" 0 "settings.json could not be read off the device after the picker closed (set-json-after-close.txt is $(wc -c < "$OUT/set-json-after-close.txt" 2>/dev/null || echo 0) bytes), so this row cannot say whether the theme persisted - set-files.txt lists what the app's files dir held"
+elif ! head -c 1 "$OUT/set-json-after-close.txt" | grep -q '{'; then
+  res SET3 "the theme change persists to settings.json on disk (the file it wrote is not JSON: '$(head -c 80 "$OUT/set-json-after-close.txt" | tr '\n' ' ')' of $(wc -c < "$OUT/set-json-after-close.txt") bytes)" 0 "set-json-after-close.txt was read after the picker closed and does not start with '{', so the settings file the app wrote cannot carry the theme at all; set-json.txt is the same file with the picker open, set-files.txt lists the dir"
 else
-  resn SET3 "the theme change persists to settings.json on disk, read after the picker closed" 0 "settings.json could not be read off the device after the picker closed (set-json-after-close.txt is '$(head -c 80 "$OUT/set-json-after-close.txt" 2>/dev/null)' of $(wc -c < "$OUT/set-json-after-close.txt" 2>/dev/null || echo 0) bytes), so this row cannot say whether the theme persisted - set-files.txt lists what the app's files dir held"
+  res SET3 "the theme change persists to settings.json on disk (quietlight matches $JS)" $([ "$JS" -ge 1 ] && echo 1 || echo 0) "set-json-after-close.txt (read after the picker closed) set-json.txt (the same file read with the picker open, for comparison)"
 fi
 tapt set1f '^Settings$'; sleep 1
 tapt set1g '^Open Settings$'; sleep 1.5
