@@ -192,6 +192,34 @@ class LocalGitTest {
         assertEquals(listOf("quoted.txt"), local().status(quoted.absolutePath).map { it.path })
     }
 
+    /**
+     * A TIMED-OUT COMMAND IS NOT RE-RUN FOR ITS WORDS. GitRemote fetches git's own words by running the command again on
+     * the failure path; for a timeout that would spend the whole timeout a second time to print the same sentence, so the
+     * panel would take two timeouts to say one thing. One invocation, and the words come from the stopped run.
+     */
+    @Test fun aTimedOutCommandIsNotRunAgain() {
+        assumeTrue("a shell to run", LocalGit.installed(shell()))
+        val r = repo()
+        var calls = 0
+        val slow = GitRemote { cmd -> calls++; LocalGit.run(shell(), "sleep 3; $cmd", timeoutSeconds = 1) }
+        val failure = try { slow.status(r.absolutePath); null } catch (e: GitFailure) { e }
+        assertTrue("a timeout must be a failure", failure != null)
+        assertEquals("the command ran once, not twice", 1, calls)
+        assertEquals("and the status says it timed out", GitRemote.TIMEOUT, failure!!.code)
+        assertTrue("the words carry the sentence: ${failure.words}", failure.words.contains("did not finish"))
+    }
+
+    /** The control: an ordinary failure still fetches git's own words with a second run, which is why that path exists. */
+    @Test fun anOrdinaryFailureStillFetchesTheWords() {
+        assumeTrue("a git to run", LocalGit.installed(shell()))
+        var calls = 0
+        val remote = GitRemote { cmd -> calls++; LocalGit.run(shell(), cmd) }
+        val failure = try { remote.status("/nonexistent-directory-for-kp") ; null } catch (e: GitFailure) { e }
+        assertTrue("not a repo is a failure", failure != null)
+        assertEquals("two runs: the read and the words", 2, calls)
+        assertTrue("and git's words are there: ${failure!!.words}", failure.words.isNotEmpty())
+    }
+
     /** The other direction: a device that has git is never told it hasn't. */
     @Test fun aDeviceWithGitHasNothingToSay() {
         assumeTrue("a git to run", LocalGit.installed(shell()))

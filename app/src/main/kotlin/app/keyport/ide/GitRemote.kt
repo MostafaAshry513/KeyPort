@@ -44,7 +44,14 @@ class GitRemote(private val exec: (String) -> String) {
         val code = r.substring(i + 5).trim().takeWhile { it.isDigit() }
         // git's own words, fetched once, only on the failure path: the call above keeps stderr out of the parsed stream on
         // purpose, and a failure the user cannot read is a failure they cannot act on.
-        if (code != "0") throw GitFailure(args, code, git(dir, args).trim())
+        if (code != "0") {
+            // A TIMED-OUT COMMAND IS NOT RE-RUN FOR ITS WORDS. The 124 comes from LocalGit, which stopped the process at
+            // its timeout and left the sentence in the output; re-running the same command would spend the whole timeout
+            // again to print the same sentence, so the panel would take two timeouts to say one thing. The words are what
+            // the stopped run already left.
+            if (code == TIMEOUT) throw GitFailure(args, code, r.substring(0, i).trim())
+            throw GitFailure(args, code, git(dir, args).trim())
+        }
         return r.substring(0, i)
     }
 
@@ -358,6 +365,9 @@ class GitRemote(private val exec: (String) -> String) {
     }
 
     companion object {
+        /** The status LocalGit leaves when it stopped a command at its timeout: a timed-out command carries 124. */
+        const val TIMEOUT = "124"
+
         /**
          * The largest file [stageLines] will hand to one command line. The content travels as a shell argument, and a
          * command line is not a file transport: past this the press is refused by name, never truncated.
