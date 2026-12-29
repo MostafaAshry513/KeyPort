@@ -58,6 +58,16 @@ USAGE  read by mutation_harness.py --helper
 # one level up.
 
 TARGETS = {
+    # BATCH 1, 2026-12-29. Six fixtures the walk could only report as "declares no target", each declared against the
+    # file its own body names - the SRC= assignment or the source statement is quoted with its line number, so a reader
+    # can check a declaration without opening the fixture. Every one was measured to red on a comparison inside the
+    # declared target before it was written here: a declaration nobody proved is a green fixture marked proven.
+    'verdict_selftest.sh':          ('run_f01_f22.sh', 'the runner: the ordered f01..f22 steps and the exit status they leave'),        # line 36: SRC=tools/qa/run_f01_f22.sh
+    'row_cells_selftest.sh':        ('lib/row_cells.inc.sh', 'row_cells: the cells a row carries and the reason column it fills'),     # line 167: . "tools/qa/lib/row_cells.inc.sh"
+    'table_selftest.sh':            ('../../.github/workflows/qa-full-gate.yml', 'the full gate workflow: the job graph and the steps that carry it'),  # line 28: SRC=${1:-.github/workflows/qa-full-gate.yml}
+    'dump_selftest.sh':             ('lib/dump.inc.sh', 'dump: the frame capture, and the attempts and settle knobs that gate it'),     # line 19: INC=tools/qa/lib/dump.inc.sh
+    'term_applets_selftest.sh':     ('lib/term_applets.inc.sh', 'the terminal applet band: which applets are shown and how they lay out'),  # line 4: . "$(dirname "$0")/lib/term_applets.inc.sh"
+    'term_jobs_selftest.sh':        ('lib/term_jobs.inc.sh', 'the terminal jobs panel: the job rows and the state each carries'),      # line 4: . "$(dirname "$0")/lib/term_jobs.inc.sh"
     # ---- TEN DECLARATIONS ADDED WHEN THE WALK NAMED THEM, AND THE COUNT'S METHOD IS THE POINT ----
     # The ten below were the whole of the walk's first shard on 2026-12-29: subjects that source a helper from the tree and
     # had no declaration, which the operator reports as a finding rather than a pass. The python counts are CALLS MADE BY

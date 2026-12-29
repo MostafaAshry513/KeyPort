@@ -19,16 +19,23 @@
 #   ADMITTED today (1): kill_restore_selftest.sh - a NEW subject, added by the same batch, whose subject is the harness's
 #     own Python restore trap and therefore cannot be flipped by the shell operator here. See kind C below.
 #
-# THE 35 LINES BELOW ARE THREE KINDS, counted separately so the next reader can see which kind grew:
+# THE 29 LINES BELOW ARE THREE KINDS, counted separately so the next reader can see which kind grew:
 #
-#   A. UNDECLARED (22) - no target declared yet. The debt this file exists for, and the list that shrinks:
-#      anr_keyline.py, anr_trace_read.py, debug_row_selftest.sh, doc_rows_check_selftest.sh, dump_selftest.sh,
+#   MEASURED 2026-12-29, full helper walk, four shards, 189 of 189 subjects, on 38377be8. The counts this header carried
+#   before were 22 undeclared and 12 declared-but-still-green; the walk says 29 and 2. Six of the 29 were declared and
+#   proved to flip the same night and left with the patch that declared them, so 29 lines remain here. The three lines
+#   that flip and should not be here at all - matrix_counts.py, hotenc_bytes.py, palcmd_check.py - are removed in a
+#   separate patch, so the walk on this tree still prints them as stale.
+#
+#   A. UNDECLARED (23) - no target declared yet. The debt this file exists for, and the list that shrinks:
+#      anr_keyline.py, anr_trace_read.py, debug_row_selftest.sh, doc_rows_check_selftest.sh,
 #      env_precondition_selftest.sh, f13_grammar_selftest.sh, first_of_many_check.py, fresh_def_lint.py,
 #      gate_walk_selftest.sh, gitwrap_perf_selftest.sh, host_gate_selftest.sh, menubar_seen_selftest.sh,
-#      qatouch_nocontrol_selftest.sh, row_cells_selftest.sh, rt_mc_status_selftest.sh, sel_band_selftest.sh,
-#      table_selftest.sh, term_text_selftest.sh, ux2_exits_selftest.sh, ux2_menuscroll_selftest.sh, verdict_selftest.sh
+#      qatouch_nocontrol_selftest.sh, rt_mc_status_selftest.sh, sel_band_selftest.sh,
+#      term_text_selftest.sh, ux2_exits_selftest.sh, ux2_menuscroll_selftest.sh
 #
-#   B. DECLARED, TARGET ON THE TREE, STILL GREEN WHEN BROKEN (12) - the fixture claims to read the helper and does not
+#   B. DECLARED, TARGET ON THE TREE, STILL GREEN WHEN BROKEN (2: host_gate_selftest.sh on qa-host.yml,
+#      row_window_selftest.sh on lib/anr.inc.sh) - the fixture claims to read the helper and does not
 #      red when it is broken. A finding about the fixture rather than a missing declaration; shrinks the same way.
 #
 #   C. NO DECLARATION COULD ACT (2) - kill_restore_selftest.sh checks that the mutation harness puts back every file it
@@ -46,7 +53,6 @@ anr_keyline.py
 anr_trace_read.py
 debug_row_selftest.sh
 doc_rows_check_selftest.sh
-dump_selftest.sh
 f13_grammar_selftest.sh
 first_of_many_check.py
 gate_walk_selftest.sh
@@ -58,15 +64,12 @@ matrix_counts.py
 menubar_seen_selftest.sh
 palcmd_check.py
 qatouch_nocontrol_selftest.sh
-row_cells_selftest.sh
 row_window_selftest.sh
 rt_mc_status_selftest.sh
 sel_band_selftest.sh
-table_selftest.sh
 term_text_selftest.sh
 ux2_exits_selftest.sh
 ux2_menuscroll_selftest.sh
-verdict_selftest.sh
 #
 # ADMITTED 2026-12-20, the first time this leg ran on a tree that could reach it. The gate had never got past its
 # entry step, so these were unbroken and unnamed rather than excused. Each is a declaration someone can still
@@ -74,8 +77,6 @@ verdict_selftest.sh
 # declared its target and flips rather than joining here.
 commit_identity_check.py         # the identity check; its self-test drives the commit walk over fixture commits and nothing in it is invertible
 replace_bytes_selftest.sh        # R09 predicates; it has a SABOTAGE switch now, so the per-case operator can red it, but it declares no helper target
-term_applets_selftest.sh         # dev E terminal applets fixture; declares no helper target
-term_jobs_selftest.sh            # dev E terminal jobs fixture; declares no helper target
 term_scroll_selftest.sh          # dev E terminal scroll fixture; declares no helper target
 workflow_step_lint.py            # the workflow step linter; declares no helper target
 #
