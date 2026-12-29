@@ -255,6 +255,20 @@ class GitRemote(private val exec: (String) -> String) {
     }
 
     /**
+     * Copy a repository onto this device, judged by the exit status and given a long leash.
+     *
+     * THE OTHER HALF OF "GET IT OFF THE DEVICE". Without this the only way a repository got onto a phone was to create
+     * it there, so a user with a project on GitHub had no way to open it at all.
+     *
+     * It runs in [parentDir] and lets git derive the directory name, because that is the name the user was shown; the
+     * clone itself is one network command, so it gets the longest leash here - a phone on a slow connection fetching a
+     * repository is not the same wait as a status read. A stopped clone may have left a partial directory, and the
+     * sentence says so instead of claiming nothing happened.
+     */
+    fun clone(url: String, parentDir: String, timeoutSec: Int = 120): String =
+        gitChecked(parentDir, "clone -- ${q(url)}", timeoutSec)
+
+    /**
      * Send this branch's commits to its upstream, judged by the exit status.
      *
      * THIS USED TO BE A RAW COMMAND LINE IN THE APP. `gitExec("git -C ... push 2>&1")` returned git's output with no
@@ -473,6 +487,16 @@ class GitRemote(private val exec: (String) -> String) {
     companion object {
         /** The status LocalGit leaves when it stopped a command at its timeout: a timed-out command carries 124. */
         const val TIMEOUT = "124"
+
+        /**
+         * The directory `git clone <url>` will create: the last path segment, without a trailing `.git`.
+         *
+         * The panel names the folder before the command runs, so this has to agree with git's own derivation - which it
+         * does for both shapes a URL comes in, `https://host/me/proj.git` and `git@host:me/proj.git`. It lives here, not
+         * on an instance, because it is a fact about the string and not about any repository.
+         */
+        fun cloneDirName(url: String): String =
+            url.trim().trimEnd('/').substringAfterLast('/').removeSuffix(".git")
 
         /**
          * The largest file [stageLines] will hand to one command line. The content travels as a shell argument, and a

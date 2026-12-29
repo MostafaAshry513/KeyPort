@@ -960,6 +960,8 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // THE FIRST COMMAND A NEW PROJECT NEEDS, and the only one the panel could not offer: every other entry here
         // assumes a repository, so a folder of files had no way to become one.
         Cmd("Git: Init Repository Here", ) { initRepoRun() },
+        // THE OTHER HALF: a repository that already exists somewhere else, brought onto this device.
+        Cmd("Git: Clone Repository...", ) { cloneRepoRun() },
         Cmd("Git: Commit All Tracked", keys = "") { promptInput("Commit message") { m -> gitRun("Commit") { gitNow().commit(gitDir(), m) } } },
         // Fetch before pull: it is the read that tells you whether a pull is what you want, and it touches neither the
         // working tree nor the branch.
@@ -7951,6 +7953,34 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         }.start()
     }
 
+
+    /**
+     * Copy a repository into the open folder, saying where it will land before it lands.
+     *
+     * The prompt names the folder that will be created ("a folder named after it is created here") because the name is
+     * not known until the URL is typed, and the toast afterwards names it exactly. A clone that is refused - the
+     * directory exists, the URL is wrong, there are no credentials - comes back as git's own words through
+     * GitPanelError, and a clone that was stopped says what it cannot rule out: a partial directory may be left behind.
+     */
+    private fun cloneRepoRun() {
+        val dir = gitDir()
+        if (dir.isEmpty()) { toast("Open a folder first"); return }
+        // THE DESTINATION IS IN THE QUESTION, not in the toast afterwards: the folder that will be created is inside the
+        // folder the panel is already on, and the prompt names that folder so the user knows where the work will land
+        // before anything is written.
+        promptInput("Clone into $dir - a folder named after the URL is created there. URL:") { url ->
+            val u = url.trim()
+            if (u.isEmpty()) { toast("Cancelled"); return@promptInput }
+            val name = GitRemote.cloneDirName(u)
+            if (name.isEmpty()) { toast("That URL has no repository name in it"); return@promptInput }
+            Thread {
+                try {
+                    gitNow().clone(u, dir)
+                    runOnUiThread { gitTick++; refreshTree(); toast("Cloned into $dir/$name") }
+                } catch (e: Throwable) { runOnUiThread { toast(GitPanelError.sentence(e)) } }
+            }.start()
+        }
+    }
 
     /**
      * Make the open folder a repository, saying what that writes before it writes it.
