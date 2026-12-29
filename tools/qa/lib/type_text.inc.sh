@@ -1,5 +1,9 @@
 # type_text.inc.sh - type a string into the app, and the one place that knows how.
 #
+# ON THE FILE NAME. The file is called type_text because thirteen drivers define a function called type_text()
+# that wraps this one; the function it exports is txt(). Naming it txt.inc.sh would read better and would put a
+# second name on a patch that is already counted, so the name stays and this line explains it instead.
+#
 # WHY THIS IS AN INCLUDE. txt() was defined in 85 drivers in eight shapes, and the differences were not decisions:
 # whether the call goes through adb, $ADB or ${ADB:-adb}; whether the apostrophe is stripped; and how long it waits
 # after the text lands - 0.8 in most, 0.7 in nine, nothing at all in two. The wait is the one that matters: a driver
