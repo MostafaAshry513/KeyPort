@@ -46,12 +46,13 @@ object ScopedWords {
         }
         if (scope == "source.shell") return dedupe(shellWords(text, line))
         if (scope == "source.lua") return dedupe(luaWords(text, line))
+        if (scope == "source.ruby") return dedupe(rubyWords(text, line))
         if (scope == "source.yaml") return dedupe(yamlLevelWords(text, line))
         return dedupe(words(text))
     }
 
     /** Every scope this object has a rule for, so a caller - or a test - can walk the rule instead of trusting it. */
-    fun rules(): Set<String> = BRACE + setOf("source.shell", "source.yaml", "source.lua")
+    fun rules(): Set<String> = BRACE + setOf("source.shell", "source.yaml", "source.lua", "source.ruby")
 
     /** Whether this scope has a scope rule at all. A scope without one keeps the whole buffer. */
     fun handles(scope: String?): Boolean = scope != null && scope in rules()
@@ -298,6 +299,20 @@ object ScopedWords {
      * The block walk is [LuaBlocks], because a line rule cannot see that an `if` inside a function closes with its own
      * `end`. Outside every function the whole file is visible, which is what a Lua module's top level is.
      */
+    private fun rubyWords(text: String, line: Int): List<String> {
+        val lines = text.split('\n')
+        if (line !in lines.indices) return words(text)
+        val out = ArrayList<String>()
+        val d = RubyBlocks.enclosingDef(text, line)
+        if (d != null) {
+            out.addAll(words(lines[d.open]))
+            val last = if (d.close < 0) lines.size - 1 else d.close
+            for (i in d.open + 1..last) out.addAll(words(lines[i]))
+        }
+        for (i in RubyBlocks.outsideEveryDef(text)) out.addAll(words(lines[i]))
+        return out
+    }
+
     private fun luaWords(text: String, line: Int): List<String> {
         val lines = text.split('\n')
         if (line !in lines.indices) return words(text)
