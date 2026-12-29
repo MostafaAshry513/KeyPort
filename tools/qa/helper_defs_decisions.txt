@@ -5,4 +5,3 @@
 # an entry here whose call has gone reds the check: a decision is due for review when the code it was made about moves.
 #
 # path | kind | names   # the reason
-tools/qa/lib/row_cells.inc.sh|undefined|alive   # DELIBERATE, AND THE DISTINCTION IS THE POINT: `alive || rc=$?` at :75 reads bash's own 127 as "that name does not resolve" and every other non-zero as the app not being there, so the row writes NO-SIGNAL for a missing helper and FAIL for a dead app. Guarding the call with `declare -F` would collapse the two back into one, which is the defect six rows already paid for (run 49340527279: a missing helper and a dead app produced byte-identical rows).
