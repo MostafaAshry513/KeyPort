@@ -63,6 +63,7 @@ IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 # so the difference is written down here.
 JUDGED_IN_KOTLIN = {
     "source.dockerfile": "the instructions are an uppercase (?i:) alternation, not a keyword-scoped word list",
+    "source.makefile": "the directives are keyword.control captures with $1 names, so no word list is scoped",
 }
 
 

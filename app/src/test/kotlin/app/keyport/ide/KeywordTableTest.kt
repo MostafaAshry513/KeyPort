@@ -17,7 +17,7 @@ class KeywordTableTest {
     private val scopesWithATable = listOf(
         "source.java", "source.kotlin", "source.js", "source.js.jsx", "source.ts", "source.tsx", "source.shell",
         "source.go", "source.rust", "source.c", "source.cpp", "source.php", "source.groovy", "source.ruby",
-        "source.dockerfile",
+        "source.dockerfile", "source.makefile",
     )
 
     private val scopesWithoutATable = listOf(
@@ -259,5 +259,24 @@ class KeywordTableTest {
         for (w in listOf("FROM", "RUN", "COPY", "ENTRYPOINT", "WORKDIR", "ONBUILD")) {
             assertTrue("a Dockerfile must offer $w", w in words)
         }
+    }
+
+    /**
+     * THE MAKEFILE TABLE, asserted for the words a reader types and for the two things that are easy to get wrong.
+     *
+     * `include` and `-include` are two directives, not one with a decoration: the dash means "do not error if the file
+     * is missing". Both are in the table, and `-include` is only offerable because the prefix is derived from the
+     * candidates - `-` is in that set, so `-i` keeps the hyphen. And `vpath` is the directive while `VPATH` is a
+     * variable, so the table carries one lowercase entry rather than two spellings.
+     */
+    @Test fun theMakefileTableCarriesItsDirectivesAndTheTwoSpellingsOfInclude() {
+        val words = KeywordTable.keywordsFor("source.makefile")
+        for (w in listOf("include", "-include", "sinclude", "define", "endef", "ifeq", "ifneq", "ifdef", "ifndef",
+                "else", "endif", "export", "override", "private", "unexport", "undefine", "vpath")) {
+            assertTrue("a Makefile must offer $w", w in words)
+        }
+        assertFalse("VPATH is a variable, not the directive - only the lowercase spelling is in the table",
+            "VPATH" in words)
+        assertEquals("the table must not carry a spelling it was not given", 17, words.size)
     }
 }
