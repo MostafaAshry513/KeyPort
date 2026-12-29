@@ -97,4 +97,24 @@ class MdFrontMatterTest {
         assertEquals("an opener and a closer with nothing between is an empty block", 2, MdFrontMatter.count(listOf("---", "---", "x")))
         assertEquals(0, MdFrontMatter.count(listOf("---")))
     }
+    @Test fun aTitleInTheFrontMatterIsRead() {
+        assertEquals("Weekly review", MdFrontMatter.title(listOf("---", "title: Weekly review", "tags: [a]", "---", "# x")))
+        assertEquals("Quoted name", MdFrontMatter.title(listOf("---", "title: \"Quoted name\"", "---")))
+        assertEquals("Single quoted", MdFrontMatter.title(listOf("---", "title: 'Single quoted'", "---")))
+    }
+
+    @Test fun aNestedTitleBelongsToItsParent() {
+        // Only a top-level key names the document; an indented one belongs to the mapping above it.
+        assertEquals(null, MdFrontMatter.title(listOf("---", "meta:", "  title: not the document's", "---")))
+    }
+
+    @Test fun aTitleThatIsNotAScalarIsRefused() {
+        assertEquals(null, MdFrontMatter.title(listOf("---", "title: [a, b]", "---")))
+        assertEquals(null, MdFrontMatter.title(listOf("---", "title:", "---")))
+    }
+
+    @Test fun noFrontMatterMeansNoTitle() {
+        assertEquals(null, MdFrontMatter.title(listOf("# Heading", "body")))
+    }
+
 }

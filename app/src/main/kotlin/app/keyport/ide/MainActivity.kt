@@ -7182,7 +7182,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var exportNoEmbed = false
 
     private fun mdHtmlFor(doc: Doc): HtmlExport {
-        val out = MdHtml.document(doc.content.toString(), title = doc.name.substringBeforeLast('.'))
+        // THE DOCUMENT'S OWN NAME WINS WHEN IT HAS ONE. A note that says `title: Weekly review` in its front matter has
+        // named itself, and exporting it as "weekly-review" - the file name with its extension stripped - throws that away.
+        val ownTitle = MdFrontMatter.title(doc.content.toString().lines())
+        val out = MdHtml.document(doc.content.toString(), title = ownTitle ?: doc.name.substringBeforeLast('.'))
         // THE READER CHOSE A FILE THAT ARRIVES over a file that is complete and bounced, so the images stay paths and the
         // document is exported as it was written. The LINK CHECK still runs: a relative image is now one of the things
         // that will not resolve where the file is going, and the reader chose that, but the links are a separate answer

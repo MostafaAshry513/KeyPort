@@ -209,7 +209,11 @@ object MdHtml {
         // ".md" or ".markdown" that leaves an empty string - which is not null, so the fallback below never ran and the
         // exported page had <title></title>. A browser tab with no name is a file the reader cannot tell from the next
         // one, which is the same failure "Document" would be.
-        val t = title?.takeIf { it.isNotBlank() } ?: parsed.filterIsInstance<MdBlock.Heading>().firstOrNull()
+        // WHAT NAMES THE PAGE, in order: the caller's title, then the document's own front matter, then its first heading,
+        // then the word Document. The front matter sits above the heading because it is the name the author wrote as a
+        // name, where a heading is content that happens to come first.
+        val fmTitle = MdFrontMatter.title(src.lines())
+        val t = title?.takeIf { it.isNotBlank() } ?: fmTitle ?: parsed.filterIsInstance<MdBlock.Heading>().firstOrNull()
             ?.let { Markdown.plainText(it.spans) } ?: "Document"
         val html = buildString {
             // THE PAGE SAYS WHAT LANGUAGE IT IS IN, which is also what direction it reads: an Arabic document exported

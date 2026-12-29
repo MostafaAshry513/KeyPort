@@ -40,6 +40,37 @@ object MdFrontMatter {
      */
     const val LIMIT = 64
 
+    /**
+     * THE DOCUMENT'S OWN TITLE, from a `title:` line in the block.
+     *
+     * The block is metadata the author wrote on purpose, and a note that says `title: Weekly review` has already named
+     * itself. Until now that name reached nothing: the export fell back to the first heading and then to "Document", so a
+     * note with no heading exported as a page called Document while its own front matter said otherwise.
+     *
+     * ONLY A TOP-LEVEL `title:` COUNTS, and only the simple form: `title: something`, quoted or not. A nested key under
+     * another mapping is that mapping's, and a list or a folded block is not a name a page can carry - all three are
+     * refused rather than half-read.
+     */
+    fun title(all: List<String>): String? {
+        val n = count(all)
+        if (n == 0) return null
+        for (i in 1 until n - 1) {
+            val line = all[i]
+            if (line.isEmpty() || line[0] == ' ' || line[0] == '\t') continue   // a nested key is its parent's
+            if (!line.startsWith("title:")) continue
+            val raw = line.removePrefix("title:").trim()
+            if (raw.isEmpty()) return null
+            val unquoted = when {
+                raw.length >= 2 && raw.first() == '"' && raw.last() == '"' -> raw.substring(1, raw.length - 1)
+                raw.length >= 2 && raw.first() == '\'' && raw.last() == '\'' -> raw.substring(1, raw.length - 1)
+                raw.startsWith("[") || raw.startsWith("|") || raw.startsWith(">") -> return null
+                else -> raw
+            }
+            return unquoted.trim().ifEmpty { null }
+        }
+        return null
+    }
+
     /** The number of leading lines the block occupies, or 0 when the document has no front matter. */
     fun count(all: List<String>): Int {
         if (all.size < 2) return 0
