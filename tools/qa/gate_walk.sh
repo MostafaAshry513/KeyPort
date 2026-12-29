@@ -179,6 +179,38 @@ PYX
 hide() { imeup && { adb shell input keyevent 4; sleep 1.5; }; }
 CLOSEB='content-desc="Close tab '
 fresh clear; texts w1 >/dev/null
+if [ -z "$GATE_WALK_ONLY" ]; then
+# ---- THE GAP LEG RUNS FIRST. W13 failed on a missing gap_rows.sh when the harness worktree had vanished - a harness
+# defect wearing a row's clothes. Measuring it before every other row means the tree is proved present before
+# anything else is spent, and a PASS after the repair says the harness was the whole story.
+if [ -f "$(dirname "$0")/gap_rows.sh" ]; then
+  # THE GAP RUN IS BOUNDED TOO, AND ITS OWN ROW CARRIES THE STATE. W14 above has already been written by the time this
+  # runs, so a contamination flag raised here would reach no row - the state is folded into GAPSTATE instead, which W13
+  # names in its evidence and in its verdict.
+  row_run_bounded "$(dirname "$0")/gap_rows.sh" "$APK" "$OUT/gap"; GRC=$?
+  GAPSTATE="$ROW_RUN_STATE"
+  GF=$(grep -c '| FAIL |' "$OUT/gap/results.md" 2>/dev/null); GP=$(grep -c '| PASS |' "$OUT/gap/results.md" 2>/dev/null); GM=$(grep -c '| MANUAL |' "$OUT/gap/results.md" 2>/dev/null)
+  # gap_rows' last act is the revoke, and a revoke can restart the process, so the app is put back on its feet before
+  # this row is judged: restore the grant, relaunch, wait for it. Without this the row called a green nested run
+  # (30 rows, 25 PASS / 5 MANUAL / 0 FAIL) a FAIL with "app not running" - run 47971703503.
+  adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1; sleep 1
+  adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1
+  for i in 1 2 3 4 5 6 7 8 9 10; do alive && break; sleep 1; done
+  AL=$([ "$(adb shell pidof $PKG 2>/dev/null | tr -d '\r\n ')" != "" ] && echo yes || echo no)
+  # A LEDGER THAT WAS NEVER WRITTEN HAS ZERO FAILs. This row's verdict is "${GF:-1}" = 0, so a gap_rows that died before
+  # writing its ledger read as a clean nested run - and this is the gate's own verdict about a whole script, which is
+  # trusted further than any single product row. The nested ledger is checked as a read first; a missing or empty one is
+  # NO-SIGNAL naming it and the nested script's exit code, with gap.log's tail for the next reader.
+  if [ ! -s "$OUT/gap/results.md" ]; then
+    resn W13-GAP-ROWS "the five real-device findings (Welcome close, settings full screen, theme app-wide, fling rebound, terminal IME newline, split on a non-text tab) all pass: gap_rows exit $GRC" 0 "not measured: gap_rows wrote no ledger at gap/results.md (nested exit $GRC), so the FAIL count this row judges would be a file that was never written; gap.log tail: $(tail -3 "$OUT/gap.log" 2>/dev/null | tr '\n' '|')"
+  else
+  res W13-GAP-ROWS "the five real-device findings (Welcome close, settings full screen, theme app-wide, fling rebound, terminal IME newline, split on a non-text tab) all pass: gap_rows exit $GRC, $GP PASS / $GM MANUAL / $GF FAIL; the grant its last row revoked is restored and the app relaunched before this row was judged (alive=$AL; how it ended: ${GAPSTATE:-ok} against a ${ROW_RUN_T}s ceiling)" $([ "${GF:-1}" = 0 ] && [ "${GAPSTATE:-ok}" = ok ] && echo 1 || echo 0) "gap/results.md gap.log"
+  fi
+else
+  res W13-GAP-ROWS "gap_rows.sh must sit beside gate_walk.sh; it was not found" 0 "missing gap_rows.sh"
+fi
+fi
+
 keepframe W01-first-launch W01 "fresh install opens on the Welcome tab with the editor visible, nothing overlapping, no dialog"
 W1A=$(nodes w1 'text="Open file by name"'); W1B=$(nodes w1 "${CLOSEB}Welcome\""); W1C=$(nodes w1 'Ln 1, Col 1'); W1D=$(nodes w1 "isn't responding\|has stopped\|text=\"Wait\"\|text=\"Close app\"")
 res W01-NODES "Welcome content drawn (Open file by name nodes $W1A, expect 1+), Welcome tab has a close button ($W1B, expect 1), status line 'Ln 1, Col 1' ($W1C, expect 1+), no ANR or crash dialog nodes ($W1D, expect 0)" $([ "$W1A" -ge 1 ] && [ "$W1B" = 1 ] && [ "$W1C" -ge 1 ] && [ "$W1D" = 0 ] && [ "$FRAME_OK" = 1 ] && echo 1 || echo 0) "w1.xml W01-first-launch.png"
@@ -377,32 +409,6 @@ for s in $SCRIPTS; do
 done
 res W14-REGRESSION "every prior feature's row script runs on this same build and none reports a FAIL (PASS/FAIL per script:$REGSUM), every nested ledger carries every row its script declares (nested population:$REGPOP), each one started from the emulator's own geometry with a cleared app on the Welcome tab (reset per script:$RESETSUM), and no step ran on a device a previous step was still driving or past its own ceiling (contamination:${CONTSUM:-none})" $([ "$REGRC" = 0 ] && [ "$RESETBAD" = 0 ] && [ "$CONTAM" = 0 ] && echo 1 || echo 0) "reg-*/results.md reg-*.log population-short.log gwboot.xml"
 
-if [ -f "$(dirname "$0")/gap_rows.sh" ]; then
-  # THE GAP RUN IS BOUNDED TOO, AND ITS OWN ROW CARRIES THE STATE. W14 above has already been written by the time this
-  # runs, so a contamination flag raised here would reach no row - the state is folded into GAPSTATE instead, which W13
-  # names in its evidence and in its verdict.
-  row_run_bounded "$(dirname "$0")/gap_rows.sh" "$APK" "$OUT/gap"; GRC=$?
-  GAPSTATE="$ROW_RUN_STATE"
-  GF=$(grep -c '| FAIL |' "$OUT/gap/results.md" 2>/dev/null); GP=$(grep -c '| PASS |' "$OUT/gap/results.md" 2>/dev/null); GM=$(grep -c '| MANUAL |' "$OUT/gap/results.md" 2>/dev/null)
-  # gap_rows' last act is the revoke, and a revoke can restart the process, so the app is put back on its feet before
-  # this row is judged: restore the grant, relaunch, wait for it. Without this the row called a green nested run
-  # (30 rows, 25 PASS / 5 MANUAL / 0 FAIL) a FAIL with "app not running" - run 47971703503.
-  adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1; sleep 1
-  adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1
-  for i in 1 2 3 4 5 6 7 8 9 10; do alive && break; sleep 1; done
-  AL=$([ "$(adb shell pidof $PKG 2>/dev/null | tr -d '\r\n ')" != "" ] && echo yes || echo no)
-  # A LEDGER THAT WAS NEVER WRITTEN HAS ZERO FAILs. This row's verdict is "${GF:-1}" = 0, so a gap_rows that died before
-  # writing its ledger read as a clean nested run - and this is the gate's own verdict about a whole script, which is
-  # trusted further than any single product row. The nested ledger is checked as a read first; a missing or empty one is
-  # NO-SIGNAL naming it and the nested script's exit code, with gap.log's tail for the next reader.
-  if [ ! -s "$OUT/gap/results.md" ]; then
-    resn W13-GAP-ROWS "the five real-device findings (Welcome close, settings full screen, theme app-wide, fling rebound, terminal IME newline, split on a non-text tab) all pass: gap_rows exit $GRC" 0 "not measured: gap_rows wrote no ledger at gap/results.md (nested exit $GRC), so the FAIL count this row judges would be a file that was never written; gap.log tail: $(tail -3 "$OUT/gap.log" 2>/dev/null | tr '\n' '|')"
-  else
-  res W13-GAP-ROWS "the five real-device findings (Welcome close, settings full screen, theme app-wide, fling rebound, terminal IME newline, split on a non-text tab) all pass: gap_rows exit $GRC, $GP PASS / $GM MANUAL / $GF FAIL; the grant its last row revoked is restored and the app relaunched before this row was judged (alive=$AL; how it ended: ${GAPSTATE:-ok} against a ${ROW_RUN_T}s ceiling)" $([ "${GF:-1}" = 0 ] && [ "${GAPSTATE:-ok}" = ok ] && echo 1 || echo 0) "gap/results.md gap.log"
-  fi
-else
-  res W13-GAP-ROWS "gap_rows.sh must sit beside gate_walk.sh; it was not found" 0 "missing gap_rows.sh"
-fi
 else
   echo "gate_walk: GATE_WALK_ONLY set, gap_rows (W13) and the regression scripts (W14) run as separate parallel jobs; the aggregator job computes W13/W14" >> "$OUT/frames.txt.note"
 fi
