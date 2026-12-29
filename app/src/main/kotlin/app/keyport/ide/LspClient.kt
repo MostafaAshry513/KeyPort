@@ -143,6 +143,21 @@ object LspFraming {
  * // on completion: val items = lsp.completion(uri, line, col)
  * ```
  *
+ * WHAT THIS CLIENT DOES NOT ASK FOR, AND WHY. A comparison of the protocol against this file will find these three
+ * absent; each is a decision, and a decision recorded only in somebody's notes is indistinguishable from an oversight
+ * to the next person who reads the protocol and starts filling gaps.
+ *
+ * codeLens: REFUSED. Both halves already exist as commands with keys - a reference count is the references list - and
+ * the cost is a line of screen per one-tap action that already has a key, on a 6-inch display.
+ *
+ * documentLink: REFUSED, and it would fight the editor. A tap inside text places the caret, so a document link makes
+ * one gesture mean two things with no way to know which until it happens.
+ *
+ * semanticTokens: NOT NOW, and the only one of the three that could matter later. Server tokens are more accurate than
+ * a grammar, but it is a full token stream decoded on every edit, on the typing path. THE CONDITION TO REVISIT IS A
+ * DEVICE MEASUREMENT showing that highlighting is what makes typing feel slow - not a general sense that accuracy is
+ * good. Until that number exists this is a preference, and it stays out.
+ *
  * @param transportFactory creates the connection to the server; called once by [start]
  *        (see [LspServers.socket], [LspServers.process], [LspServers.localSocketServer]).
  * @param rootUri workspace root as a file:// URI (null if none).
