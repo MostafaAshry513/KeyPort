@@ -82,4 +82,23 @@ class SignatureTextTest {
         val label = "join(a, b)"
         assertEquals(label, SignatureText.withActive(label, 2))
     }
+
+    @Test fun anIndexInsideTheListIsKept() {
+        assertEquals(1, SignatureText.pick(2, 1))
+        assertEquals(0, SignatureText.pick(1, 0))
+    }
+
+    @Test fun anIndexPastTheListFallsBackToTheFirstSignature() {
+        // pylsp sends one signature and index 0; a server that answers two and points past them must not blank the bar.
+        assertEquals(0, SignatureText.pick(1, 1))
+        assertEquals(0, SignatureText.pick(2, 7))
+    }
+
+    @Test fun aNegativeIndexFallsBackToTheFirstSignature() {
+        assertEquals(0, SignatureText.pick(1, -1))
+    }
+
+    @Test fun anEmptyListHasNoIndexAtAll() {
+        assertEquals(0, SignatureText.pick(0, 0))
+    }
 }
