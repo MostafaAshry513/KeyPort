@@ -289,6 +289,17 @@
       "path": "diff/diff.tmLanguage.json",
       "license": "MIT",
       "source": "microsoft/vscode at ad79150669ec7bdb26575cddb46783b9c3595d87: extensions/diff/syntaxes/diff.tmLanguage.json, copied unmodified"
+    },
+    {
+      "id": "dart",
+      "name": "Dart",
+      "extensions": [
+        "dart"
+      ],
+      "scopeName": "source.dart",
+      "path": "dart/dart.tmLanguage.json",
+      "license": "MIT",
+      "source": "microsoft/vscode at ad79150669ec7bdb26575cddb46783b9c3595d87: extensions/dart/syntaxes/dart.tmLanguage.json, copied unmodified"
     }
   ]
 }

@@ -68,7 +68,6 @@ class MarkdownFenceTest {
         "source.clojure" to "no Clojure grammar in the tree",
         "source.coffee" to "no CoffeeScript grammar in the tree",
         "source.cs" to "no C# grammar in the tree",
-        "source.dart" to "no Dart grammar in the tree - the fence tag is right, the grammar is missing",
         "source.elixir" to "no Elixir grammar in the tree",
         "source.erlang" to "no Erlang grammar in the tree",
         "source.fsharp" to "no F# grammar in the tree",

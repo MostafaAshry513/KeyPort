@@ -134,6 +134,11 @@
    "grammar": "textmate/languages-extra/diff/diff.tmLanguage.json",
    "name": "diff",
    "scopeName": "source.diff"
+  },
+  {
+   "grammar": "textmate/languages-extra/dart/dart.tmLanguage.json",
+   "name": "dart",
+   "scopeName": "source.dart"
   }
  ]
 }

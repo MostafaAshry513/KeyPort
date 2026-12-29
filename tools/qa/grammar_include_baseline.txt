@@ -38,7 +38,6 @@ text.html.markdown	source.batchfile
 text.html.markdown	source.clojure
 text.html.markdown	source.coffee
 text.html.markdown	source.cs
-text.html.markdown	source.dart
 text.html.markdown	source.elixir
 text.html.markdown	source.erlang
 text.html.markdown	source.fsharp
