@@ -1134,10 +1134,10 @@ LK10=$(logcount 'link-mirror ok' "$LMARK")
 # measured nothing, so it is NO-SIGNAL naming what stopped the run, and only an area that reported and did not succeed
 # is FAIL.
 lkr() { logcount "link-$1 FAILED" "$LMARK"; }
-linkrow() { # id feature area ok-count
-  local rep; rep=$(( ${4:-0} + $(lkr "$3") ))
+linkrow() { # id feature area ok-count [extra-evidence]
+  local rep extra=${5:-}; rep=$(( ${4:-0} + $(lkr "$3") ))
   if [ "${rep:-0}" -ge 1 ] 2>/dev/null; then
-    resl "$1" "$2" "${4:-0}" "$LKRAN" "keyport-logcat.txt: link-$3 ok x${4:-0}, link-$3 FAILED x$(lkr "$3"), link-selftest x$LKRAN" "$rep"
+    resl "$1" "$2" "${4:-0}" "$LKRAN" "keyport-logcat.txt: link-$3 ok x${4:-0}, link-$3 FAILED x$(lkr "$3"), link-selftest x$LKRAN${extra:+; $extra}" "$rep"
   else
     resl "$1" "$2" 0 "$LKRAN" "NO-SIGNAL: subcheck-never-reached; keyport-logcat.txt: the self-test never reported link-$3 (no ok line and no FAILED line for it): $(if [ -n "$LINKABORT" ]; then printf 'the app stopped at "%s"' "$LINKABORT"; elif [ "$LINKCUT" = 1 ]; then printf 'the capture was cut at the %s-second wait ceiling' "$LINK_CEIL"; else printf 'the self-test ended without reaching it'; fi); link-selftest x$LKRAN, link-$3 x0" 0
   fi
@@ -1148,8 +1148,13 @@ linkrow LINK3 "room takes a second device; terminal-only refused project files, 
 linkrow LINK4 "access changes apply to live sessions: promoted device reads files, demoted device refused again" multi "$LK4"
 linkrow LINK5 "transport is protected: a wrong HMAC proof after pairing is rejected (no plain-TCP session)" crypto "$LK5"
 linkrow LINK6 "kick revokes: the room code rotates and the kicked device cannot rejoin on the old code" revoke "$LK6"
-adb pull /sdcard/Android/data/app.keyport.ide/files/link-mirror.jpg "$OUT/LINK10-guest-view.jpg" >/dev/null 2>&1
-linkrow LINK10 "Project mode: a promoted guest is told its level, receives a JPEG of the host window, its touch and key frames are accepted, demotion re-routes it to the terminal screen" mirror "$LK10"
+# THE IMAGE IS EVIDENCE, SO IT HAS TO BE THIS RUN'S IMAGE. link-mirror.jpg lives in the app's external files dir and is not
+# removed by the app, so a pull of it succeeds even when this run's mirror phase wrote nothing - the row would attach last
+# run's picture of the host window to a run that never produced one, under a name that says it did. The file is deleted
+# before the phase and the pull's status travels with the row, so a missing image reads as a missing image.
+adb shell rm -f /sdcard/Android/data/app.keyport.ide/files/link-mirror.jpg >/dev/null 2>&1
+LINK10P=0; adb pull /sdcard/Android/data/app.keyport.ide/files/link-mirror.jpg "$OUT/LINK10-guest-view.jpg" >/dev/null 2>&1 && LINK10P=1
+linkrow LINK10 "Project mode: a promoted guest is told its level, receives a JPEG of the host window, its touch and key frames are accepted, demotion re-routes it to the terminal screen" mirror "$LK10" "mirror jpeg pulled x$LINK10P (0 = no image of this run exists; the row's verdict is the log line, the image is evidence)"
 linkrow LINK7 "pairing is attempt-limited: five wrong codes lock new joins for a minute even with the right code" lockout "$LK7"
 # ===== QP: quick open with a folder open and a query typed (screenshot for review) =====
 fresh; sleep 2
