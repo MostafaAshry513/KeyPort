@@ -255,9 +255,17 @@ fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "x(ab)"; sleep
 # The bracket has to be in the buffer before the chord means anything: with an empty buffer every status reads
 # "Ln 1, Col 1", the three statuses are equal, and the row reports FAIL about a jump it never had a target for.
 BJ=$(texts s91pre | grep -c 'x(ab)')
-adb shell input keycombination $CTRL 122; adb shell input keyevent 22; adb shell input keyevent 22; sleep 1; S0=$(status s91a)
-adb shell input keycombination $CTRL $SHIFT 73; sleep 1; S1=$(status s91b)
-adb shell input keycombination $CTRL $SHIFT 73; sleep 1; S2=$(status s91c); shot 91b-bracket
+# THE THREE KEYS THIS ROW SENDS ARE NAMED, NOT NUMBERED. A bare 122 / 22 / 73 is a second copy of lib/keycodes.inc.sh
+# that nothing checks: the map can be corrected and these lines keep pressing whatever those numbers happen to mean. And
+# the numbers were one reading away from being wrong - 122 is KEYCODE_MOVE_HOME, so the chord is Ctrl+Home and the caret
+# goes to the top of the buffer; KEYCODE_MOVE_END is 123 and would leave the caret after ')' where the jump has no
+# bracket ahead of it. A number loses exactly that distinction, a name keeps it.
+BJK_HOME=$(keycode_checked home)    # Ctrl+Home: the caret to the top of the buffer, before 'x('
+BJK_RIGHT=$(keycode_checked right)  # two steps right: the caret between 'x' and '(', the bracket ahead of it
+BJK_BSL=$(keycode_checked bsl)      # the chord's own key: Ctrl+Shift+\ jumps to the match
+adb shell input keycombination $CTRL "$BJK_HOME"; adb shell input keyevent "$BJK_RIGHT"; adb shell input keyevent "$BJK_RIGHT"; sleep 1; S0=$(status s91a)
+adb shell input keycombination $CTRL $SHIFT "$BJK_BSL"; sleep 1; S1=$(status s91b)
+adb shell input keycombination $CTRL $SHIFT "$BJK_BSL"; sleep 1; S2=$(status s91c); shot 91b-bracket
 # THE EVIDENCE CELL HAS TO BE ABLE TO CARRY THE FAILURE. It said "see 91b-bracket.png" while the verdict depended on
 # three status strings that lived in the feature column, so a reader could not see why the row was red. The statuses
 # are in the evidence now, and a buffer that never received the bracket is a NO-SIGNAL rather than a verdict.
