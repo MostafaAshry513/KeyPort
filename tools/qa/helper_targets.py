@@ -58,6 +58,16 @@ USAGE  read by mutation_harness.py --helper
 # one level up.
 
 TARGETS = {
+    # BATCH 2, 2026-12-29. The family whose target path is built at runtime - `$HERE/<file>`, a conditional source, or an
+    # awk extraction out of the row script - rather than a literal SRC= assignment. The file is still known statically, so
+    # it can be declared; the line that names it is quoted here so the declaration can be checked without opening the
+    # fixture. Each was measured to red on the mutation shown before it was written.
+    'term_scroll_selftest.sh':      ('lib/term_scroll.inc.sh', 'the scroll band: the lines the window keeps and the row it scrolls to'),  # line 5: . "$(dirname "$0")/lib/term_scroll.inc.sh"
+    'f13_grammar_selftest.sh':      ('f13_grammar_rows.sh', 'f13 grammar: the predicates that decide what the row prints'),          # line 15: ADB=false F13_PREDICATES_ONLY=1 . "$HERE/f13_grammar_rows.sh"
+    'gate_walk_selftest.sh':        ('gate_walk.sh', 'reg_verdict(): the verdict a gate walk records for a step'),                    # line 16: awk '/^reg_verdict\(\)/...' "$HERE/gate_walk.sh"
+    'gitwrap_perf_selftest.sh':     ('gitwrap_perf_pred.sh', 'the perf predicate: how long a wrapped git call is allowed to take'),    # line 13: else . "$HERE/gitwrap_perf_pred.sh"; fi
+    'qatouch_nocontrol_selftest.sh': ('qatouch_pred.sh', 'the no-control predicate: whether a tap reached the app'),                  # line 16: else . "$HERE/qatouch_pred.sh"; fi
+    'rt_mc_status_selftest.sh':     ('rt_mc_status_pred.sh', 'the status predicate: the carets and sel it reads off a status line'),  # line 10: else . "$HERE/rt_mc_status_pred.sh"; fi
     # BATCH 1, 2026-12-29. Six fixtures the walk could only report as "declares no target", each declared against the
     # file its own body names - the SRC= assignment or the source statement is quoted with its line number, so a reader
     # can check a declaration without opening the fixture. Every one was measured to red on a comparison inside the
