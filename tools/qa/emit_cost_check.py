@@ -24,8 +24,21 @@ THE ROW COUNT IS NOT IN THE BUDGET, AND THAT IS A KNOWN GAP RATHER THAN AN OVERS
 seconds scaled by the control and by nothing else, so a tree with more rows reads a higher ratio for a reason that is
 not a regression: on 2026-12-28 a tree of 1118 rows measured 6.17s against an accepted 3.85s at 1095 rows, ratio 1.55.
 Twenty-three rows at the accepted per-row cost is about 80 ms, a twentieth of that ratio, so the rows explain almost
-none of it and the rest is the emitter's own work. Scaling the budget by rows was considered and rejected for now: it
-would hide a real per-row regression behind a bigger tree, which is the failure this file exists to catch.
+none of it. Scaling the budget by rows was considered and rejected for now: it would hide a real per-row regression
+behind a bigger tree, which is the failure this file exists to catch.
+
+AND THE REST OF THAT RATIO IS NOT THE EMITTER'S OWN WORK EITHER. This paragraph used to end by saying it was, and on
+2026-12-29 that was measured and it was wrong. b8749636 (1095 rows) read 3.102s and 7924cc90 (1126 rows) read 5.522s,
+interleaved on one box: x1.78 in seconds, x1.73 in ms per row, x1.03 for the row count. The same scripts directory
+through both trees' emitters, and the reverse, put the emitter's own code within noise of itself - 3.06s against 3.26s
+on the same input - while swapping the scripts moved 2.8s. Per script, with the reader held fixed, the 40 new scripts
+are 154 ms of a +2124 ms rise in the scripts that were already there: 30-37 ms more each, on x1.087 the bytes, 546 ->
+953 ms per MB. The mechanism is what a script pulls in rather than what it contains. term_probe_rows.sh got smaller
+(15602 -> 13669 bytes) and 3.2x more expensive (16.9 -> 53.8 ms) because it sources four more lib/*.inc.sh, and this
+reader follows sources per script: _sourced_files 36 -> 98 calls on that one file, emitter_positions 18 -> 49 as it
+recurses into each sourced file. Corpus-wide, 1329 -> 1585 source lines and 389798 -> 478882 bytes of lib. So the
+figure that tracks this emitter's cost is ms per script with the bytes read beside it, which is what the line now
+leads with; the row count stays because it is the population, not because it is the unit.
 
 WHAT THE FACTOR CAN AND CANNOT CATCH. It catches the 13x this file was written for. It cannot catch anything under
 3x - a 2.9x regression is a pass, and before the watch word it was a silent one. The size of the band belongs to
