@@ -28,7 +28,7 @@ on:
         # EVERY GROUP IN THE PREP TABLE IS LISTED HERE. A choice input rejects a value it does not list, so a group the
         # table knows and this list does not is a group no dispatch can name - the same unreachable-script shape wf_lint
         # exists to catch, one layer out. The two lists are one edit.
-        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'r07', 'replace', 'rename', 'refs', 'highlight', 'typedef', 'problems', 'landings', 'parsenotice', 'files', 'cert', 'cert2', 'term', 'termb', 'probe', 'picker', 'persist', 'bigfile', 'remote', 'rotate', 'anrcell', 'docintent', 'f5', 'keymap', 'clobber']
+        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret', 'r07', 'replace', 'rename', 'refs', 'highlight', 'typedef', 'problems', 'landings', 'parsenotice', 'files', 'cert', 'cert2', 'term', 'termb', 'probe', 'picker', 'persist', 'bigfile', 'remote', 'rotate', 'anrcell', 'docintent', 'f5', 'keymap', 'clobber', 'dd71']
       scripts:
         description: Space-separated QA scripts under tools/qa, each runs in its own parallel job (max 4); ignored when group is not none
         required: true
@@ -302,6 +302,85 @@ jobs:
           import json,os,sys
           # One line per group. A script named here is dispatched by this workflow, which is what makes it reachable.
           GROUPS = {
+          # dd71: the row scripts the dedupe series rewrote, as one dispatchable population.
+          # THE LIST IS A SNAPSHOT OF ONE SERIES, NOT A STANDING GROUP. It is
+          #   git diff --name-only bb9f8f3a 7936582e | grep -E '^tools/qa/.*_rows\.sh$'
+          # - the 71 drivers that moved onto shared libs - and it exists so the reading of
+          # that change is one dispatch instead of eighteen at four names each. Delete it
+          # when the series is old enough that nobody reads it any more.
+          'dd71': [
+            'accept_rows.sh',
+            'arabic_ime_rows.sh',
+            'bar_clipboard_rows.sh',
+            'bracket_rows.sh',
+            'breadcrumb_rows.sh',
+            'caret_rows.sh',
+            'close_tabs_rows.sh',
+            'completion_ime_rows.sh',
+            'debug_rows.sh',
+            'f02_theme_rows.sh',
+            'f16_preview_rows.sh',
+            'f19_pair_rows.sh',
+            'files_tree_arrives_rows.sh',
+            'fold_mc_rows.sh',
+            'fold_rows.sh',
+            'folder_open_rows.sh',
+            'gap_rows.sh',
+            'indent_sel_rows.sh',
+            'landing_rows.sh',
+            'landscape_rows.sh',
+            'lsp_highlight_rows.sh',
+            'lsp_rename_cross_rows.sh',
+            'lsp_typedef_rows.sh',
+            'md_ident_complete_rows.sh',
+            'md_image_rows.sh',
+            'md_link_rows.sh',
+            'md_linkcheck_rows.sh',
+            'md_rename_rows.sh',
+            'md_snippet_rows.sh',
+            'md_toc_rows.sh',
+            'merged_flip_rows.sh',
+            'pal_rail_rows.sh',
+            'parse_notice_rows.sh',
+            'paste_rows.sh',
+            'problems_rows.sh',
+            'pty_resize_rows.sh',
+            'pty_rows.sh',
+            'python_lsp_rows.sh',
+            'python_tools_rows.sh',
+            'r03_tab_rows.sh',
+            'r04_rows.sh',
+            'r05_copy_rows.sh',
+            'r06_focus_rows.sh',
+            'r07_rows.sh',
+            'r11a_newfile_rows.sh',
+            'r11a_partial_rows.sh',
+            'r12_rows.sh',
+            'r15a_rows.sh',
+            'r16_rows.sh',
+            'reopen_rows.sh',
+            'replace_bytes_rows.sh',
+            'restore_enc_rows.sh',
+            'revert_rows.sh',
+            'rotate_rows.sh',
+            'save_all_rows.sh',
+            'split_rows.sh',
+            'stack_restore_rows.sh',
+            'symbol_rows.sh',
+            'tablet_rows.sh',
+            'term_applets_rows.sh',
+            'term_chords_rows.sh',
+            'term_jobs_rows.sh',
+            'term_probe_rows.sh',
+            'term_run_local_rows.sh',
+            'term_scroll_rows.sh',
+            'term_text_rows.sh',
+            'term_zoom_rows.sh',
+            'tree_rows.sh',
+            'ts_rows.sh',
+            'ux1_rows.sh',
+            'ux2_rows.sh',
+          ],
               'sftp': ['r04_rows.sh', 'tree_rows.sh', 'debug_rows.sh'],
               'lsp': ['ts_rows.sh', 'r12_kotlin_rows.sh'],
               # The F14 highlight rows read the editor's own answer for the identifier under the caret; python_lsp_rows.sh
