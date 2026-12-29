@@ -128,6 +128,14 @@ def signature(source, line, column, path, root=None):
     """
     try:
         source = one_line_break(source)      # the same numbering fix as complete(): parso breaks where the editor does not
+        # THE SAME POSITION RULE AS THE POPUP. Without a clamp, jedi raises for a column past the end of the caret's own
+        # line and the catch below turns that into an empty bar - so a one-character off-by-one cost the signature in
+        # exactly the files where the popup answered, the shape this file has already recorded once for the project root.
+        # Clamped, that case answers; a position the clamp cannot honestly name still answers nothing, because the reason
+        # comes back and there is no signature for a position that is not the caret.
+        line, column, why = _clamp(source, line, column)
+        if why:
+            return ""
         sigs = _script(source, path, root).get_signatures(line, column)
     except Exception:
         return ""
