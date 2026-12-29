@@ -44,6 +44,7 @@ edit.duplicateNTimes	Edit: Duplicate the Selection N Times...
 edit.duplicateParagraph	Edit: Duplicate the Paragraph
 edit.expandSelection	Edit: Expand Selection (word, brackets, line, all)
 edit.extendLine	Edit: Extend the Selection by a Line
+edit.filterByColumn	Edit: Filter the Selected Lines by a Column...
 edit.filterLines	Edit: Keep Only Lines Containing the Selection
 edit.findNextSelection	Edit: Find the Next Occurrence of the Selection
 edit.findPrevSelection	Edit: Find the Previous Occurrence of the Selection

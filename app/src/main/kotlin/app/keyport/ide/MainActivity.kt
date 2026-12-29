@@ -1115,6 +1115,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Edit: Sort the Selected Lines by Their Last Word", id = "edit.sortByLastWord", "") { sortLinesByLastWord() },
         Cmd("Edit: Sort the Selected Lines by a Column...", id = "edit.sortByColumn", "") { sortLinesByColumn() },
         Cmd("Edit: Copy the Column...", id = "edit.copyColumn", "") { copyColumn() },
+        Cmd("Edit: Filter the Selected Lines by a Column...", id = "edit.filterByColumn", "") { filterLinesByColumn() },
         Cmd("Edit: Sort Lines Naturally (numbers inside text)", "") { editOp { EditOps.sortLinesNatural(it) } },
         Cmd("Edit: Reverse Lines", "") { editOp { EditOps.reverseLines(it) } },
         Cmd("Edit: Remove Duplicate Lines", "") { editOp { val n = EditOps.removeDuplicateLines(it); toast(if (n == 0) "No duplicate lines" else "Removed $n duplicate line(s)") } },
@@ -1237,7 +1238,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         "edit.duplicateSelection" to { editOp { EditOps.duplicateSelection(it) } },
         "edit.insertLineBelow" to { editOp { EditOps.insertLine(it, true) } }, "edit.insertLineAbove" to { editOp { EditOps.insertLine(it, false) } },
         "edit.joinLines" to { editOp { EditOps.joinLines(it) } }, "edit.splitLines" to { splitSelectionIntoLines() }, "edit.joinWith" to { joinLinesWithSeparator() }, "edit.joinQuoted" to { joinLinesAsQuotedList() }, "edit.flatten" to { flattenSelection() }, "edit.dedentCommon" to { removeCommonIndent() }, "edit.wrapQuotes" to { wrapSelectionInQuotes() }, "edit.numberLines" to { numberSelectedLines() },
-        "edit.sortWords" to { sortSelectedWords() }, "edit.sortAsc" to { editOp { EditOps.sortLines(it, false) } }, "edit.sortDesc" to { editOp { EditOps.sortLines(it, true) } }, "edit.sortNumAsc" to { editOp { EditOps.sortLinesNumeric(it, false) } }, "edit.sortNumDesc" to { editOp { EditOps.sortLinesNumeric(it, true) } }, "edit.sortLength" to { editOp { EditOps.sortLinesByLength(it) } }, "edit.sortByLastWord" to { sortLinesByLastWord() }, "edit.sortByColumn" to { sortLinesByColumn() }, "edit.copyColumn" to { copyColumn() }, "edit.sortNatural" to { editOp { EditOps.sortLinesNatural(it) } }, "edit.reverseLines" to { editOp { EditOps.reverseLines(it) } }, "edit.removeDuplicateLines" to { editOp { val n = EditOps.removeDuplicateLines(it); toast(if (n == 0) "No duplicate lines" else "Removed $n duplicate line(s)") } }, "edit.removeBlankLines" to { editOp { val n = EditOps.removeBlankLines(it); toast(if (n == 0) "No blank lines" else "Removed $n blank line(s)") } }, "edit.collapseBlankLines" to { collapseBlankLines() }, "edit.collapseSpaces" to { collapseSpaces() }, "edit.trimEdges" to { trimEdgeBlankLines() }, "edit.filterLines" to { keepLinesContainingSelection() }, "edit.dropLines" to { dropLinesContainingSelection() }, "edit.countStats" to { countTextStats() },
+        "edit.sortWords" to { sortSelectedWords() }, "edit.sortAsc" to { editOp { EditOps.sortLines(it, false) } }, "edit.sortDesc" to { editOp { EditOps.sortLines(it, true) } }, "edit.sortNumAsc" to { editOp { EditOps.sortLinesNumeric(it, false) } }, "edit.sortNumDesc" to { editOp { EditOps.sortLinesNumeric(it, true) } }, "edit.sortLength" to { editOp { EditOps.sortLinesByLength(it) } }, "edit.sortByLastWord" to { sortLinesByLastWord() }, "edit.sortByColumn" to { sortLinesByColumn() }, "edit.copyColumn" to { copyColumn() }, "edit.filterByColumn" to { filterLinesByColumn() }, "edit.sortNatural" to { editOp { EditOps.sortLinesNatural(it) } }, "edit.reverseLines" to { editOp { EditOps.reverseLines(it) } }, "edit.removeDuplicateLines" to { editOp { val n = EditOps.removeDuplicateLines(it); toast(if (n == 0) "No duplicate lines" else "Removed $n duplicate line(s)") } }, "edit.removeBlankLines" to { editOp { val n = EditOps.removeBlankLines(it); toast(if (n == 0) "No blank lines" else "Removed $n blank line(s)") } }, "edit.collapseBlankLines" to { collapseBlankLines() }, "edit.collapseSpaces" to { collapseSpaces() }, "edit.trimEdges" to { trimEdgeBlankLines() }, "edit.filterLines" to { keepLinesContainingSelection() }, "edit.dropLines" to { dropLinesContainingSelection() }, "edit.countStats" to { countTextStats() },
         "edit.upper" to { editOp { EditOps.changeCase(it, true) } }, "edit.lower" to { editOp { EditOps.changeCase(it, false) } }, "edit.toggleCase" to { editOp { EditOps.toggleCase(it) } }, "edit.capitalizeWords" to { editOp { EditOps.capitalizeWords(it) } },
         "edit.toCamel" to { transformCase("edit.toCamel", CaseConvert.Style.CAMEL) }, "edit.toPascal" to { transformCase("edit.toPascal", CaseConvert.Style.PASCAL) }, "edit.toSnake" to { transformCase("edit.toSnake", CaseConvert.Style.SNAKE) }, "edit.toKebab" to { transformCase("edit.toKebab", CaseConvert.Style.KEBAB) }, "edit.toConstant" to { transformCase("edit.toConstant", CaseConvert.Style.CONSTANT) }, "edit.toSentence" to { transformSentenceCase() }, "edit.dedupeWords" to { removeDuplicateWords() }, "edit.tableRowDelete" to { deleteTableRowAtCaret() }, "edit.tableColumnDelete" to { deleteTableColumnAtCaret() }, "edit.alignTable" to { alignTable() }, "edit.straightQuotes" to { straightenQuotes() }, "edit.stripInvisible" to { stripInvisibleChars() }, "edit.straightDashes" to { straightenDashes() }, "edit.foldFullwidth" to { foldFullwidth() }, "edit.stripListMarkers" to { stripListMarkers() }, "edit.stripEmphasis" to { stripEmphasis() }, "edit.reverseWords" to { reverseSelectedWords() }, "edit.trimSelectionEdges" to { trimSelectionEdges() }, "edit.numberLinesFrom" to { numberSelectedLinesFrom() }, "markdown.listFromSelection" to { markdownListFromSelection() }, "edit.tableRowFromSelection" to { markdownTableRowFromSelection() }, "edit.curlyQuotes" to { curlyQuotes() }, "edit.trimTrailingPunct" to { trimTrailingPunctuation() }, "edit.base64Encode" to { editOp { if (!EditOps.base64Encode(it)) say("edit.base64Encode", "No selection or word to encode") } }, "edit.base64Decode" to { editOp { if (!EditOps.base64Decode(it)) say("edit.base64Decode", "Not valid Base64 text (UTF-8)") } }, "edit.urlEncode" to { editOp { if (!EditOps.urlEncode(it)) say("edit.urlEncode", "No selection or word to encode") } }, "edit.urlDecode" to { editOp { if (!EditOps.urlDecode(it)) say("edit.urlDecode", "Not valid URL percent-encoding (UTF-8)") } }, "edit.jsonEscape" to { editOp { if (!EditOps.jsonEscape(it)) say("edit.jsonEscape", "No selection or word to escape") } }, "edit.jsonUnescape" to { editOp { if (!EditOps.jsonUnescape(it)) say("edit.jsonUnescape", "Not valid JSON string escapes") } }, "edit.stripHtml" to { stripHtmlFromSelection() }, "edit.toggleTrailingComma" to { toggleTrailingCommas() }, "edit.wrapBrackets" to { wrapSelectionInBrackets() }, "edit.tableRowBelow" to { insertTableRowBelow() }, "edit.tableRowAbove" to { insertTableRowAbove() }, "edit.tableColumnRight" to { insertTableColumnRight() }, "edit.tableColumnLeft" to { insertTableColumnLeft() }, "edit.stripAnsi" to { editOp { val n = EditOps.stripAnsi(it); toast(if (n == 0) "No ANSI escape codes" else "Removed $n ANSI escape code(s)") } }, "edit.formatJson" to { editOp { if (EditOps.formatJson(it)) toast("Formatted JSON") else say("edit.formatJson", "Invalid JSON") } }, "edit.linesToJsonArray" to { linesAsJsonArray() }, "edit.jsonArrayToLines" to { jsonArrayToLines() }, "edit.minifyJson" to { editOp { if (EditOps.minifyJson(it)) toast("Minified JSON") else say("edit.minifyJson", "Invalid JSON") } },
         "edit.detectIndent" to { detectIndentation() },
@@ -9772,6 +9773,45 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      * quoted cell keeps its delimiter. The selection is the block, the column is asked for, and a value that is not a
      * whole number is refused before anything is copied.
      */
+    /**
+     * Edit: Filter the Selected Lines by a Column... - `Keep Only Lines Containing the Selection` matches the whole LINE, so
+     * filtering a pasted table by its second column also keeps every row whose other columns happen to contain the text.
+     * This is the same filter with the column named: [ColumnFilter.keep] takes a ONE-BASED column, matches case-insensitively
+     * as a CONTAINS (a column of `Apple`, `apple pie` and `pineapple` is one the reader filtering for `apple` wants all
+     * three of), drops blank lines because they are spacing rather than rows, and uses the block's own delimiter through
+     * [CsvRow] so a quoted cell keeps its delimiter. Nothing kept, or everything kept, is refused rather than replacing
+     * the block with itself or with nothing; the block is replaced in one batch edit and one undo.
+     */
+    private fun filterLinesByColumn() {
+        val ed = editor ?: run { say("edit.filterByColumn", "No editor to change"); return }
+        val doc = docs.getOrNull(active) ?: run { say("edit.filterByColumn", "No file is open"); return }
+        val t = ed.text
+        val c = ed.cursor
+        var first = minOf(c.leftLine, c.rightLine)
+        var last = maxOf(c.leftLine, c.rightLine)
+        if (!c.isSelected) { first = 0; last = t.lineCount - 1 }
+        if (last > first && t.getLineString(last).isEmpty()) last--
+        val lines = (first..last).map { t.getLineString(it) }
+        promptInput("filter by column (1 is the first)") { colAnswer ->
+            val column = colAnswer.trim().toIntOrNull()
+            if (column == null || column < 1) { say("edit.filterByColumn", "Use a whole number, 1 or more"); return@promptInput }
+            promptInput("keep lines whose column " + column + " contains") { needle ->
+                val kept = ColumnFilter.keep(lines, column, needle, ColumnSort.delimiterOf(lines))
+                if (kept == null) { say("edit.filterByColumn", "Nothing to filter: no match, every line matched, or the block is too short"); return@promptInput }
+                val start = t.getCharIndex(first, 0)
+                val end = t.getCharIndex(last, t.getLineString(last).length)
+                t.beginBatchEdit()
+                try {
+                    t.replace(start, end, kept.joinToString("\n"))
+                } finally {
+                    t.endBatchEdit()
+                }
+                doc.dirty = true
+                say("edit.filterByColumn", "Kept " + kept.size + " of " + lines.count { it.isNotBlank() } + " line(s)")
+            }
+        }
+    }
+
     private fun copyColumn() {
         val ed = editor ?: run { say("edit.copyColumn", "No editor to read"); return }
         val doc = docs.getOrNull(active) ?: run { say("edit.copyColumn", "No file is open"); return }
