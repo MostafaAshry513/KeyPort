@@ -72,14 +72,23 @@ TARGETS = {
     'palette_ids_check.py':         ('measure', 5),
     'palette_rows_check.py':        ('check', 4),
     'run_timings.py':               ('seconds_between', 11),
-    'snippet_gate_check.py':        ('enclosing_start', 6),
-    'raw_dump_check.py':            ('sites', 13),
+    # scan() IS THE DECISION - it decides which call sites are guarded - and enclosing_start() was the wrong target: the walk
+    # found no invertible comparison in it, which is a declaration that cannot be broken rather than a fixture that cannot fail.
+    'snippet_gate_check.py':        ('scan', 5),
+    # report() HOLDS THE CEILING COMPARISON, and sites() was the wrong target: the walk found no invertible comparison in it
+    # ("no invertible comparison inside the declared helper sites()"), which is a declaration that cannot be broken rather
+    # than a fixture that cannot fail. report() decides the red on a ceiling that rose and on a count that fell.
+    'raw_dump_check.py':            ('report', 6),
     # THE TWO SHELL SUBJECTS SOURCE THEIR HELPER, so the entry names the lib and what breaking it means: fixture_push owns the
     # push and the EXIT trap that removes what it pushed - broken, the fixture is left on the device and the self-test's
     # "an early exit removes the fixture too" case reds. grant_stop is the run-level stop that counts the abstaining rows
     # and answers 2; broken, the self-test's "the sentence carries the count read off the ledger" reds.
     'download_fixture_selftest.sh': ('lib/download_fixture.inc.sh', 'fixture_push and the EXIT trap that removes what it pushed'),
     'grant_stop_selftest.sh':       ('lib/grant_stop.inc.sh', 'grant_stop: the reason, the ledger count and the answer 2'),
+    # FOUND BY THE SAME WALK ON THE NEXT SHARD, and the same rule: a subject without a declaration is a finding. This one
+    # extracts the Aggregate step out of the workflow and drives it with the host job's own HOST value, so its subject is
+    # the workflow file rather than a lib.
+    'host_gate_selftest.sh':        ('../../.github/workflows/qa-host.yml', 'the Aggregate step: the host job HOST value turned into the run colour'),
     # chord_problems() IS THE WHOLE SUBJECT: it reads the advertised chords and the branches that claim them,
     # and both findings are one comparison inside it - `len(group) > 1` for a chord assigned twice and
     # `if not missing` for a branch that does not test a modifier the chord carries. Flipping either makes the
