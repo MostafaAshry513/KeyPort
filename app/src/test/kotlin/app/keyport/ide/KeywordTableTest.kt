@@ -296,4 +296,47 @@ class KeywordTableTest {
         assertEquals("exactly one directive is spelled with a leading hyphen", listOf("-include"),
             words.filter { it.startsWith("-") })
     }
+
+    /**
+     * THE FOUR CITED TABLES, asserted for the thing a person does and for the thing the citation excludes.
+     *
+     * The list of keywords is the language's own documentation, so this test cannot assert set equality the way the css
+     * and html tests do - what it can assert is that the words a reader types are there, and that the contextual words
+     * the documentation lists separately are NOT, because offering `record` inside an expression is a completion that
+     * produces a compile error.
+     */
+    @Test fun theCitedTablesOfferTheKeywordsAndNotTheContextualOnes() {
+        for (w in listOf("public", "private", "class", "namespace", "struct", "interface", "return", "foreach")) {
+            assertTrue("a C# file must offer $w", w in KeywordTable.keywordsFor("source.cs"))
+        }
+        for (w in listOf("var", "async", "await", "record", "yield", "when", "where", "nameof")) {
+            assertFalse("$w is a CONTEXTUAL keyword in C# and must not be offered as a keyword", w in KeywordTable.keywordsFor("source.cs"))
+        }
+        // DART IS ASSERTED WHOLE RATHER THAN SAMPLED, because sampling is what let two reds through: a spot-check named
+        // mixin, the table gained mixin, and the next run named import. This list is dart.dev/language/keywords - its 65
+        // words, less the nine it marks usable as an identifier without restriction, with `final` counted once. It is
+        // typed here because the page cannot be read at test time; the URL is beside the table and the checker records
+        // the citation, so the two lists are the page's and not each other's.
+        val dartFromThePage = setOf(
+            "abstract", "as", "assert", "await", "break", "case", "catch", "class", "const", "continue",
+            "covariant", "default", "deferred", "do", "dynamic", "else", "enum", "export", "extends",
+            "extension", "external", "factory", "false", "final", "finally", "for", "Function", "get", "if",
+            "implements", "import", "in", "interface", "is", "late", "library", "mixin", "new", "null",
+            "operator", "part", "required", "rethrow", "return", "set", "static", "super", "switch", "this",
+            "throw", "true", "try", "type", "typedef", "var", "void", "while", "with", "yield",
+        )
+        assertEquals("the dart table and the page's keyword list disagree",
+            dartFromThePage, KeywordTable.keywordsFor("source.dart").toSet())
+        // AND THE NINE THE PAGE ALLOWS AS IDENTIFIERS WITHOUT RESTRICTION ARE THE ONLY ONES OUT.
+        for (w in listOf("async", "base", "hide", "of", "on", "sealed", "show", "sync", "when")) {
+            assertFalse("$w can be used as an identifier without restriction in Dart, so it is not offered",
+                w in KeywordTable.keywordsFor("source.dart"))
+        }
+        for (w in listOf("func", "let", "guard", "protocol", "struct", "throws")) {
+            assertTrue("a Swift file must offer $w", w in KeywordTable.keywordsFor("source.swift"))
+        }
+        for (w in listOf("function", "param", "foreach", "begin", "process", "workflow")) {
+            assertTrue("a PowerShell file must offer $w", w in KeywordTable.keywordsFor("source.powershell"))
+        }
+    }
 }
