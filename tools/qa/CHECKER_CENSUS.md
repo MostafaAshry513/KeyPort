@@ -270,3 +270,16 @@ from the member you happened to look at.
 **The rule that comes out of it: a checker whose subject is a run's artifact is judged by the job that writes the artifact.**
 A push has no ledger, no dump and no logcat, so "no push-triggered job judges it" says nothing about such a checker - and
 counting all 48 as one debt is how a third of them looked fixable where they are.
+
+**TWO THINGS THE LAST TWO READINGS LEFT THAT ARE ITEMS, NOT MEMORY.** Both are the same class as the rest of this file:
+a check that cannot refuse, and a row that cannot hold its answer.
+
+- **A self-test that cannot be made to fail is a test that cannot refuse.** `prepush.py`'s red on 9359d143 is
+  `mutation harness: 1 subject(s), 0 flipped, 1 could not be made to fail: row_gate_wiring_check.py (baseline)`. The
+  subject is a self-test, the mutation harness could not produce a change it rejects, and a self-test in that state
+  passes whatever the tree does. Its baseline is where that gets judged, and until it is, `row_gate_wiring_check.py`'s
+  green is not evidence.
+- **A fixture that picks its target by 0 points will pick a different one when anything else moves.** `palcmd_check.py`
+  reports `qa_features.sh:220` typing "toggle auto save" and landing on the after-a-delay entry by 0 points over the
+  on-focus-loss one. A margin of zero is not a passing row; it is a row whose verdict is decided by whichever ranking
+  tweak comes next. It needs a declared target, like the seven rows missing one.
