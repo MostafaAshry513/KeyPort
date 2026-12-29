@@ -18,6 +18,7 @@ HOW TO READ IT. One item per line: `- [x| ] <id> <what it is> | evidence: <a gre
 - [x] 3D BRACKET-JUMP-CHANNEL computes its own verdict | evidence: CH_OK=$([ "${CH:-0}" -ge 1 ] && echo 1 || echo 0)
 - [ ] 3C COLD-TYPE-NOWAIT stays MANUAL with its reason written into the row | evidence: COLD-TYPE-NOWAIT is MANUAL because
 - [ ] 4 the soft-keyboard rows, one a day | evidence: SOFTKEYS-ROW-1
+- [ ] 5 the adb drop recovery time is measured, not guessed | evidence: ADB-DROP-RECOVERY
 
 ## Standing rules for this lane
 
