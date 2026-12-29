@@ -105,6 +105,7 @@ edit.straightQuotes	Edit: Straighten the Selection's Quotes
 edit.stripAnsi	Edit: Strip ANSI Escape Codes
 edit.stripHtml	Edit: Strip HTML Tags from the Selection
 edit.stripInvisible	Edit: Remove Invisible Characters
+edit.stripListMarkers	Edit: Remove the List Markers
 edit.tableColumnDelete	Edit: Delete the Table Column at the Caret
 edit.tableColumnRight	Edit: Insert a Table Column to the Right
 edit.tableRowBelow	Edit: Insert a Table Row Below
