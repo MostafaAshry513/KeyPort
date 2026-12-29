@@ -533,7 +533,13 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             // the last time that file was open - the close-and-reopen case - and the row says so. The current document's
             // own list is live and carries no label.
             val lastChecked = !(fresh && u == liveUri)
-            ds.map { ProblemRow(UriName.of(android.net.Uri.decode(u)), u, it, lastChecked) }
+            // THE LIST OPENS AT THE CARET, NOT AT LINE 2: see ProblemRows.fromCaret. Only the live document's own list is
+            // rotated - a remembered list from another file has no caret in it to start from.
+            val ordered = if (!lastChecked) {
+                val caret = editor?.cursor?.leftLine ?: 0
+                ProblemRows.fromCaret(ds.map { it.line }, caret).map { ds[it] }
+            } else ds
+            ordered.map { ProblemRow(UriName.of(android.net.Uri.decode(u)), u, it, lastChecked) }
         }
     }
 

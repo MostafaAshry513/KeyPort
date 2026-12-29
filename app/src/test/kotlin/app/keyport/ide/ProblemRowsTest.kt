@@ -35,4 +35,21 @@ class ProblemRowsTest {
         // compile error rather than a sentence nobody chose.
         assertEquals("No problems", ProblemRows.emptyNote(ProblemCount.State.LAST_CHECKED))
     }
+
+    @Test fun theListOpensAtTheFirstProblemAtOrBelowTheCaret() {
+        assertEquals(listOf(1, 2, 0), ProblemRows.fromCaret(listOf(2, 5, 9), 5))
+        assertEquals(listOf(2, 0, 1), ProblemRows.fromCaret(listOf(2, 5, 9), 6))
+    }
+
+    @Test fun aCaretAboveEveryProblemLeavesFileOrder() {
+        assertEquals(listOf(0, 1, 2), ProblemRows.fromCaret(listOf(2, 5, 9), 0))
+    }
+
+    @Test fun aCaretPastTheLastProblemWrapsRatherThanEmptying() {
+        assertEquals(listOf(0, 1, 2), ProblemRows.fromCaret(listOf(2, 5, 9), 99))
+    }
+
+    @Test fun anEmptyListHasNoOrderToChange() {
+        assertEquals(emptyList<Int>(), ProblemRows.fromCaret(emptyList(), 4))
+    }
 }

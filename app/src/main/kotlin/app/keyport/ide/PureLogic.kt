@@ -444,6 +444,25 @@ object ProblemRows {
      * answered here rather than folded into an else, so a fourth state is a compile error instead of a sentence that is
      * silently wrong.
      */
+    /**
+     * THE ORDER THE PALETTE READS IN WHEN THE CARET IS SOMEWHERE IN THE FILE: the first problem at or below the caret
+     * line, then the ones after it, then the ones above it.
+     *
+     * The list was in file order, so a reader on line 40 of a 200-line file opened the panel on line 2 and had to scan
+     * down past everything already read. Rotating rather than filtering keeps the whole list - a reader still wants the
+     * ones above the caret - and keeps every row in file order inside the two halves, so the list is a cycle rather
+     * than a sort and nothing moves between two openings at the same caret.
+     *
+     * Returns the INDICES into [lines], so the caller reorders whatever it holds beside the line numbers and the two
+     * cannot come apart. An empty list and a caret past the last problem both fall back to file order.
+     */
+    fun fromCaret(lines: List<Int>, caretLine: Int): List<Int> {
+        if (lines.isEmpty()) return emptyList()
+        val first = lines.indexOfFirst { it >= caretLine }
+        if (first <= 0) return lines.indices.toList()
+        return lines.indices.toList().let { it.drop(first) + it.take(first) }
+    }
+
     fun emptyNote(state: ProblemCount.State): String = when (state) {
         ProblemCount.State.FRESH -> "No problems"
         ProblemCount.State.LAST_CHECKED -> "No problems"
