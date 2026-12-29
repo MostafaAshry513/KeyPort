@@ -7121,9 +7121,10 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         val links = MdExportLinks.check(embedded.html, MdExportImageReader.exists(contentResolver, doc.uri))
         if (embedded.embedded > 0 || embedded.missing.isNotEmpty() || links.broken.isNotEmpty()) {
             android.util.Log.i("KeyPort", "mdhtml.images doc='" + doc.name + "' embedded=" + embedded.embedded +
-                " missing=" + embedded.missing.size + " brokenLinks=" + links.broken.size)
+                " missing=" + embedded.missing.size + " brokenLinks=" + links.broken.size +
+                " dangling=" + links.dangling.size)
         }
-        return out.copy(html = links.html, notes = out.notes + embedded.notes + links.notes)
+        return out.copy(html = links.html, notes = out.notes + embedded.notes + links.notes + links.danglingNotes)
     }
 
     private fun copyMarkdownHtml() {

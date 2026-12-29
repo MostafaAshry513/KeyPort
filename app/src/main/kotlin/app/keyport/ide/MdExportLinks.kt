@@ -29,9 +29,15 @@ object MdExportLinks {
     /**
      * @param html the document, after the images have been embedded
      * @param broken references that will not resolve where the file is going, in document order
+     * @param dangling `#fragment` references with no `id` anywhere in the same file
      * @param checked how many references were actually asked about
      */
-    data class Result(val html: String, val broken: List<String>, val checked: Int) {
+    data class Result(
+        val html: String,
+        val broken: List<String>,
+        val checked: Int,
+        val dangling: List<String> = emptyList(),
+    ) {
 
         /** What the export tells the reader. Empty when every link still resolves. */
         val notes: List<String>
@@ -41,6 +47,22 @@ object MdExportLinks {
                 val rest = if (broken.size > NAMED) " and ${broken.size - NAMED} more" else ""
                 val what = if (broken.size == 1) "1 link points at something that is not beside this file and will not resolve: "
                 else "${broken.size} links point at something that is not beside this file and will not resolve: "
+                return listOf(what + named + rest)
+            }
+
+        /**
+         * The other half, and the one a footnote found the hard way: a `#fragment` needs no file beside it, so it is
+         * never asked about - but it still has to land somewhere INSIDE the file, and an anchor the export never wrote
+         * is a link that looks perfect and goes nowhere. Said separately from [notes] because it is a different fault
+         * with a different fix: the missing file is the reader's to move, the missing anchor is ours to write.
+         */
+        val danglingNotes: List<String>
+            get() {
+                if (dangling.isEmpty()) return emptyList()
+                val named = dangling.take(NAMED).joinToString(", ")
+                val rest = if (dangling.size > NAMED) " and ${dangling.size - NAMED} more" else ""
+                val what = if (dangling.size == 1) "1 link points at a place this file does not define: "
+                else "${dangling.size} links point at places this file does not define: "
                 return listOf(what + named + rest)
             }
     }
@@ -54,6 +76,8 @@ object MdExportLinks {
      */
     fun check(html: String, exists: (String) -> Boolean): Result {
         val broken = ArrayList<String>()
+        val dangling = ArrayList<String>()
+        val ids = Regex("id=\"([^\"]+)\"").findAll(html).map { it.groupValues[1] }.toSet()
         var checked = 0
         var i = 0
         while (i < html.length) {
@@ -63,13 +87,17 @@ object MdExportLinks {
             if (end < 0) break
             val tag = html.substring(start, end + 1)
             val raw = href(tag)?.let { unescape(it) }
-            if (raw != null && !standsAlone(raw)) {
+            if (raw != null && raw.startsWith("#")) {
+                // A FRAGMENT IS RESOLVED BY THE FILE ITSELF, so it is checked against the file's own ids rather than
+                // asked of the disk: this is the one kind of reference an export can get wrong on its own.
+                if (raw.length > 1 && raw.substring(1) !in ids) dangling.add(raw)
+            } else if (raw != null && !standsAlone(raw)) {
                 checked++
                 if (!exists(raw)) broken.add(raw)
             }
             i = end + 1
         }
-        return Result(html, broken, checked)
+        return Result(html, broken, checked, dangling)
     }
 
     private fun standsAlone(ref: String): Boolean =

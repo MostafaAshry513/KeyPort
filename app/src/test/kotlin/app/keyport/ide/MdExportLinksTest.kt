@@ -74,4 +74,22 @@ class MdExportLinksTest {
         assertEquals(html, r.html)
         assertEquals(listOf("b.md"), r.broken)
     }
+    @Test fun aFragmentWithNoTargetInTheFileIsDangling() {
+        // The footnote defect, as a check rather than as a test of one document: the reference is written and the anchor
+        // never is, so the link looks perfect and lands on nothing.
+        val html = MdHtml.document("see [the notes](#the-notes)\n").html
+        val r = MdExportLinks.check(html) { true }
+        assertEquals(listOf("#the-notes"), r.dangling)
+        assertEquals(1, r.danglingNotes.size)
+        assertTrue(r.danglingNotes[0].contains("#the-notes"))
+        assertTrue("a fragment is not a missing file", r.notes.isEmpty())
+    }
+
+    @Test fun aFootnoteReferenceResolvesInsideTheFile() {
+        val html = MdHtml.document("text[^1]\n\n[^1]: the note\n").html
+        val r = MdExportLinks.check(html) { true }
+        assertTrue("the export writes the anchor the reference names", r.dangling.isEmpty())
+        assertTrue(r.danglingNotes.isEmpty())
+    }
+
 }
