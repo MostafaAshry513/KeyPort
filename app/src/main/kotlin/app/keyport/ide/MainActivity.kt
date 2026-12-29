@@ -5321,12 +5321,6 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         return lang
     }
 
-    /** True when the caret sits on or immediately after an identifier character, so a hover has a subject. */
-    private fun symbolUnderCaret(lineText: String, col: Int): Boolean {
-        fun id(i: Int): Boolean = i >= 0 && i < lineText.length && (lineText[i].isLetterOrDigit() || lineText[i] == '_')
-        return id(col) || id(col - 1)
-    }
-
     /** Ctrl+K Ctrl+I (and Alt+H): pylsp hover (docs/signature) at the cursor, Python tabs only. */
     private fun hoverAtCursor() {
         val doc = docs.getOrNull(active) ?: return
@@ -5342,8 +5336,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         // pops the wrong text with confidence. The caret must be on or beside an identifier before anything is asked;
         // if it is not, nothing is shown and the log says why.
         val lineText = try { ed.text.getLineString(line) } catch (_: Throwable) { "" }
-        val symbolUnder = symbolUnderCaret(lineText, col)
+        val symbolUnder = HoverTarget.underCaret(lineText, col)
         if (!symbolUnder) { lspSay("hover", "no-symbol", line, col, uri, text); runOnUiThread { hoverText = "" }; return }
+        // THE BAR NAMES WHAT IT IS ANSWERING ABOUT, ALWAYS. On pylsp the answer for a name that infers to int is int's
+        // documentation, so the reply alone cannot say which name produced it - see HoverTarget.bar.
+        val hoverName = LspOutcome.wordAt(text, line, col)
         hoverText = "Loading..."
         Thread {
             try {
@@ -5357,7 +5354,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 // empty" and tell it apart from "asked and got a docstring", which is the case the blank line produces.
                 lspSay("hover", if (t.isNullOrEmpty()) "empty" else "ok", line, col, uri, text,
                     "symbol=1 shape=" + (h?.shape ?: "none"))
-                runOnUiThread { hoverText = (t?.take(600) ?: "No info") + LspApply.note(lspSentVersion(uri) != reqV) }
+                runOnUiThread { hoverText = HoverTarget.bar(hoverName, t?.take(600) ?: "No info") + LspApply.note(lspSentVersion(uri) != reqV) }
             } catch (e: Throwable) {
                 lspSay("hover", "error", line, col, uri, text, e.message ?: e.javaClass.simpleName)
                 runOnUiThread { hoverText = "Hover failed: ${e.message}" }
