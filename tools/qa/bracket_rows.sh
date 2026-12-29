@@ -247,6 +247,26 @@ else
 res BRACKET-FIXTURE "fixture open in landscape with the keyboard up ($RS; land=1 and ime=up required), the device copy of br.js holds this run's unique lines (i$U line: $PRE match, expect 1)" $(echo "$RS" | grep -q 'land=1' && echo "$RS" | grep -q 'ime=up' && [ "$PRE" = 1 ] && echo 1 || echo 0) "geo.txt (dumpsys input_method and wm size, appended by the row) and dev-br.js (the device copy of br.js, pulled to the host and grepped)"
 fi
 
+# F18-BRACKET, MOVED HERE FROM run_f01_f22.sh AND PLACED AHEAD OF THE FAIL-FAST BELOW. It types its own buffer and
+# reads three status strings, so it does not need the landscape fixture - and the fail-fast that skips the twelve rows
+# behind it would otherwise skip this one too, for a fixture it never uses. Id, claim and verdict are unchanged.
+# F18 bracket jump
+fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "x(ab)"; sleep 1
+# The bracket has to be in the buffer before the chord means anything: with an empty buffer every status reads
+# "Ln 1, Col 1", the three statuses are equal, and the row reports FAIL about a jump it never had a target for.
+BJ=$(texts s91pre | grep -c 'x(ab)')
+adb shell input keycombination $CTRL 122; adb shell input keyevent 22; adb shell input keyevent 22; sleep 1; S0=$(status s91a)
+adb shell input keycombination $CTRL $SHIFT 73; sleep 1; S1=$(status s91b)
+adb shell input keycombination $CTRL $SHIFT 73; sleep 1; S2=$(status s91c); shot 91b-bracket
+# THE EVIDENCE CELL HAS TO BE ABLE TO CARRY THE FAILURE. It said "see 91b-bracket.png" while the verdict depended on
+# three status strings that lived in the feature column, so a reader could not see why the row was red. The statuses
+# are in the evidence now, and a buffer that never received the bracket is a NO-SIGNAL rather than a verdict.
+if [ "${BJ:-0}" -eq 0 ]; then
+  resn F18-BRACKET "Ctrl+Shift+\\ jumps to the matching bracket and back" "the typed 'x(ab)' is not in the buffer (s91pre), so the chord had no bracket to jump to; statuses ${S0:-none} / ${S1:-none} / ${S2:-none}"
+else
+  res F18-BRACKET "Ctrl+Shift+\\ jumps to the matching bracket and back: from '$S0' to '$S1' (must differ) and a second jump returns to '$S2' (must equal the start)" $([ -n "$S0" ] && [ "$S1" != "$S0" ] && [ "$S2" = "$S0" ] && echo 1 || echo 0) "from ${S0:-none} to ${S1:-none}, back to ${S2:-none}; see 91b-bracket.png"
+fi
+
 # A FIXTURE THAT FAILED ENDS THE SCRIPT. On the box's twelve-script run BRACKET-FIXTURE failed - the app was not in
 # landscape with the keyboard up - and the twelve rows behind it ran anyway, ten of them reporting "landscape, keyboard
 # down (must be up)" as if that were a fact about the feature. The fixture row stays above as its own FAIL and already

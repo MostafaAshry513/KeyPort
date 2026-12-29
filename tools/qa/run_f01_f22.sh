@@ -1958,22 +1958,8 @@ texts s90 >/dev/null; RP=$(grep -c 'XX beta XX' $OUT/s90.xml); res F04-REPLACE-A
 saf_open f.py 4; adb shell input tap 400 700; sleep 1; adb shell input keycombination $CTRL 122; sleep 1
 ctrl f; sleep 2; txt "return"; key enter; sleep 2; shot 96-find; FS=$(status s96)
 res F04-FIND "Ctrl+F 'return' moves the caret to the only match (status '$FS', expect Ln 2)" $(case "$FS" in "Ln 2,"*) echo 1;; *) echo 0;; esac) "status after find: $FS"
-# F18 bracket jump
-fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "x(ab)"; sleep 1
-# The bracket has to be in the buffer before the chord means anything: with an empty buffer every status reads
-# "Ln 1, Col 1", the three statuses are equal, and the row reports FAIL about a jump it never had a target for.
-BJ=$(texts s91pre | grep -c 'x(ab)')
-adb shell input keycombination $CTRL 122; adb shell input keyevent 22; adb shell input keyevent 22; sleep 1; S0=$(status s91a)
-adb shell input keycombination $CTRL $SHIFT 73; sleep 1; S1=$(status s91b)
-adb shell input keycombination $CTRL $SHIFT 73; sleep 1; S2=$(status s91c); shot 91b-bracket
-# THE EVIDENCE CELL HAS TO BE ABLE TO CARRY THE FAILURE. It said "see 91b-bracket.png" while the verdict depended on
-# three status strings that lived in the feature column, so a reader could not see why the row was red. The statuses
-# are in the evidence now, and a buffer that never received the bracket is a NO-SIGNAL rather than a verdict.
-if [ "${BJ:-0}" -eq 0 ]; then
-  resn F18-BRACKET "Ctrl+Shift+\\ jumps to the matching bracket and back" "the typed 'x(ab)' is not in the buffer (s91pre), so the chord had no bracket to jump to; statuses ${S0:-none} / ${S1:-none} / ${S2:-none}"
-else
-  res F18-BRACKET "Ctrl+Shift+\\ jumps to the matching bracket and back: from '$S0' to '$S1' (must differ) and a second jump returns to '$S2' (must equal the start)" $([ -n "$S0" ] && [ "$S1" != "$S0" ] && [ "$S2" = "$S0" ] && echo 1 || echo 0) "from ${S0:-none} to ${S1:-none}, back to ${S2:-none}; see 91b-bracket.png"
-fi
+# F18-BRACKET MOVED OUT to tools/qa/bracket_rows.sh, ahead of its fail-fast block so a landscape fixture that
+# fails cannot swallow a row that does not need it. The id, its claim and its verdict are unchanged there.
 dl f.py 'def hello(a):\n    return a\nhello(1)\n'   # F14-RENAME renamed hello to greet above: put the fixture back
 saf_open f.py 4; adb shell input tap 400 700; sleep 1; texts s91cpre >/dev/null
 # The outline can only list f.py's symbol if f.py is the file on screen: the row reads that first, so an open that
