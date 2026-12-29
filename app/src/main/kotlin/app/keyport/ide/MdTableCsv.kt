@@ -19,7 +19,20 @@ package app.keyport.ide
  */
 object MdTableCsv {
     /** The CSV for the Markdown table in [text], or null when there is no table to convert. */
-    fun of(text: String): String? {
+    fun of(text: String): String? = delimited(text, ',')
+
+    /**
+     * The same table as TAB-separated text, for a spreadsheet that wants tabs.
+     *
+     * TSV HAS NO QUOTING STANDARD, so a cell cannot carry a tab or a line break and stay one cell: the tab would end the
+     * cell and the line break would end the row. Those two characters become a SPACE here, which is the least lossy thing
+     * that keeps the shape - the alternative, quoting, is a CSV convention a TSV reader does not honour. A cell that
+     * carries a comma is left alone, because a tab-separated reader does not care about commas.
+     */
+    fun tsv(text: String): String? = delimited(text, '\t')
+
+    /** The table in [text] as [separator]-separated text, or null when there is no table. */
+    fun delimited(text: String, separator: Char): String? {
         val rows = ArrayList<List<String>>()
         for (raw in text.split("\n")) {
             val line = raw.trim()
@@ -30,7 +43,7 @@ object MdTableCsv {
             rows.add(cells)
         }
         if (rows.isEmpty()) return null
-        return rows.joinToString("\n") { r -> r.joinToString(",") { csvCell(it) } }
+        return rows.joinToString("\n") { r -> r.joinToString(separator.toString()) { cell(it, separator) } }
     }
 
     /** Split one table line into trimmed cells, honouring `\|` and dropping the empty ends the outer pipes create. */
@@ -58,6 +71,12 @@ object MdTableCsv {
     /** `---`, `:--`, `--:` and `:-:` are the separator row, and it is syntax rather than data. */
     private fun isSeparator(cells: List<String>): Boolean = cells.isNotEmpty() && cells.all { c ->
         c.isNotEmpty() && c.all { it == '-' || it == ':' } && c.count { it == '-' } >= 1
+    }
+
+    /** A cell as [separator]-separated text: RFC 4180 quoting for a comma, tabs and breaks folded to a space for a tab. */
+    private fun cell(cell: String, separator: Char): String {
+        if (separator == '\t') return cell.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ')
+        return csvCell(cell)
     }
 
     private fun csvCell(cell: String): String {

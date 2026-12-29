@@ -225,6 +225,7 @@ markdown.selectSection	Markdown: Select the Current Section
 markdown.strikethrough	Markdown: Toggle Strikethrough
 markdown.tableFromSelection	Markdown: Convert Selection to Table
 markdown.tableToCsv	Markdown: Copy the Table as CSV
+markdown.tableToTsv	Markdown: Copy the Table as TSV
 markdown.toggleTask	Markdown: Toggle Task Checkbox at Caret
 markdown.toggleTasks	Markdown: Toggle Every Task in the Selection
 problems.copy	Problems: Copy as Text
