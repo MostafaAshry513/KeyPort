@@ -697,9 +697,27 @@ MDT_J0=$(printf '%s' "$MDT_PUB" | sed -n 's/.*jedi=\([0-9]*\).*/\1/p')
 # keystroke's list on screen - 11 globals still up after a dot - so "no items" is not the same reading as "no list".
 # The app writes popup-empty when it dismisses a list because the request answered nothing; a build that predates that
 # line is NO-SIGNAL here, not a pass, because a popup that closed for some other reason reads the same without it.
-MDT_EMPTY=$(grep -c 'popup-empty' "$OUT/accept-py-dot-window.txt" 2>/dev/null || true)
+# THE WINDOW IS NOT THE REQUEST, AND THIS ROW WAS FAILING ON ITS OWN SETUP. The window opens before the row types: it
+# holds `key enter`, then `txt "A"`, then `key period` (the three lines above), so the member keystroke is inside it.
+# `A` is a member prefix that answers, so on any build where completion works at all that window carries popup-pos lines
+# with items>=1 before the dot is ever sent, and a count over the whole window can never be 0 - the dot half was red on
+# a clause its own input guarantees (device row: "the dot publishes snippets=0 (asserted 0) with 5 popup-pos line(s)
+# carrying items>=1"). The dot request's own publish line is inside the same window, so the split needs no new log field:
+# everything from the LAST `prefix=''` publish line on is the dot's, and everything before it belongs to the keystrokes
+# that set the row up. The publish line itself STAYS in the slice: this file is the one the row counts in and the one the
+# route reader will be handed, so both walk the same bytes and a disagreement between them is about the product rather
+# than about where a slice was cut. It costs the count nothing - a publish line is not a popup-pos line. The whole-window
+# count still travels, because the difference between the two is the evidence.
+MDT_REQ=$OUT/accept-py-dot-request.txt
+: > "$MDT_REQ" 2>/dev/null || true
+if [ -n "$MDT_PUB" ]; then
+  awk -v want="$MDT_PUB" '{ line[NR] = $0 } index($0, want) { last = NR } END { for (i = last; i <= NR; i++) print line[i] }' \
+    "$OUT/accept-py-dot-window.txt" > "$MDT_REQ" 2>/dev/null
+fi
+MDT_POP_ALL=$(popup_items_lines "$OUT/accept-py-dot-window.txt"); MDT_POP_ALL_RC=$?
+MDT_EMPTY=$(grep -c 'popup-empty' "$MDT_REQ" 2>/dev/null || true)
 [ -n "$MDT_EMPTY" ] || MDT_EMPTY=0
-MDT_POP=$(popup_items_lines "$OUT/accept-py-dot-window.txt"); MDT_POP_RC=$?   # the count from the reader that answers the boolean
+MDT_POP=$(popup_items_lines "$MDT_REQ"); MDT_POP_RC=$?   # the count from the reader that answers the boolean, over the dot's own lines
 # the other half, from a fresh line so the prefix is the member name and not the dot line's tail
 MDT_W1=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
 key enter; sleep 1
@@ -728,7 +746,7 @@ else
   # AN EMPTY ANSWER MUST BE A CLOSED LIST, not a stale one. Only required when the dot request really answered nothing;
   # a build whose dot request answers members does not need this line at all.
   if [ "${MDT_J0:-1}" = 0 ] && [ "$MDT_EMPTY" -lt 1 ]; then MDT_OK=0; MDT_NOEMPTY=1; fi
-  res ACCEPT-PY-MEMBER-DOT "$MDT_SUBJ: the dot publishes snippets=$MDT_S (asserted 0) with $MDT_POP popup-pos line(s) carrying items>=1 (asserted 0), and the member prefix publishes jedi=$MDT_J1 (asserted > 0) with $MDT_POP1 such line(s) (asserted >= 1), both in the same document" "$MDT_OK" "dot: $MDT_FULL (popup-empty lines: $MDT_EMPTY); member: $MDT_FULL1;${MDT_NOEMPTY:+ the dot request answered nothing and no popup-empty line says the list closed, so the previous keystroke list may still be up;} accept-py-dot-window.txt accept-py-member-window.txt accept-py-member-dot.png"
+  res ACCEPT-PY-MEMBER-DOT "$MDT_SUBJ: the dot publishes snippets=$MDT_S (asserted 0) with $MDT_POP popup-pos line(s) carrying items>=1 after the dot's own publish line (asserted 0; the whole window carries $MDT_POP_ALL, and the difference is the 'A' keystroke's list, which sits in the window because the window opens before the dot), and the member prefix publishes jedi=$MDT_J1 (asserted > 0) with $MDT_POP1 such line(s) (asserted >= 1), both in the same document" "$MDT_OK" "dot: $MDT_FULL (popup-empty lines: $MDT_EMPTY); member: $MDT_FULL1;${MDT_NOEMPTY:+ the dot request answered nothing and no popup-empty line says the list closed, so the previous keystroke list may still be up;} accept-py-dot-window.txt accept-py-dot-request.txt accept-py-member-window.txt accept-py-member-dot.png"
 fi
 
 # ---- ACCEPT-PY-OVER-CAP: THE ONE FALLBACK THAT USED TO SAY NOTHING ----
