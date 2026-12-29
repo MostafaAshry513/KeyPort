@@ -179,14 +179,10 @@ private class KpTailCompletionItem(
 ) : SimpleCompletionItem(label, desc, prefixLength, commit) {
     override fun performCompletion(editor: io.github.rosemoe.sora.widget.CodeEditor, text: io.github.rosemoe.sora.text.Content, line: Int, column: Int) {
         val commit = commitText ?: return
-        var endCol = column
-        if (tailEnd > column) {
-            val tail = commit.substring(prefixLength.coerceAtMost(commit.length))
-            val lineText = text.getLine(line).toString()
-            val want = tail.length.coerceAtMost(lineText.length - column).coerceAtMost(tailEnd - column)
-            if (want > 0 && lineText.regionMatches(column, tail, 0, want)) endCol = column + want
-        }
-        text.replace(line, column - prefixLength, line, endCol, commit)
+        // THE ARITHMETIC LIVES IN TailInsert SO A BARE-JVM TEST CAN SEE IT: the insert is relative to the caret, and the
+        // overtype tail is re-checked against the live line. Both are pinned by TailInsertTest.
+        val endCol = TailInsert.end(text.getLine(line).toString(), column, commit, prefixLength, tailEnd)
+        text.replace(line, TailInsert.start(column, prefixLength), line, endCol, commit)
     }
 }
 
