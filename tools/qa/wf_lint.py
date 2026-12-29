@@ -753,6 +753,13 @@ def main(argv):
               % (len([p for p in pop if p in runs]), len(pop), len(unrun)))
         for n in unrun:
             print('  NOT-NAMED-BY-A-PUSH %s' % n)
+        if unrun:
+            # THE DECISION, PRINTED WHERE THE QUESTION IS ASKED. Five of these are device rows named only in qa-rows.yml,
+            # which is dispatch-only on purpose: a push does not reliably have an emulator, and a row that runs against the
+            # wrong device or no device produces a verdict-shaped nothing. That is a decision, not a gap, and a reader who
+            # has just been handed six names will otherwise re-open it every time.
+            print('  a device row named only in a dispatch-only workflow is a decision, not a gap: a push has no emulator, '
+                  'and a row that runs against the wrong device or none produces a verdict-shaped nothing')
         print('checkers judged by a push-triggered job: %d of %d (the rest are named in %s)'
               % (len([p for p in pop if p in judges]), len(pop), JUDGING_BASELINE))
         # A CHECK THAT JUDGES WIRING HAS TO BE WIRED ITSELF, AND THE FIRST VERSION OF THIS ASSERTION PROVED WHY THAT
