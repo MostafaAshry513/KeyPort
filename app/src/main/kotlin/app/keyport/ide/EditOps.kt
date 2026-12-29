@@ -230,7 +230,14 @@ object EditOps {
      * twice gives the same answer and a reader can still find their place. Indentation travels with its line, the same
      * rule the alphabetical sort follows.
      */
-    fun sortLinesByLength(ed: CodeEditor) {
+    fun sortLinesByLength(ed: CodeEditor) = sortLinesByLength(ed, false)
+
+    /**
+     * The same sort with a direction, because every other sort in the palette has both: `Sort Lines Ascending` and
+     * `Descending`, `Numerically Ascending` and `Descending`, and length was the one that only went one way. A reader
+     * sorting a list of names by length wants the longest first as often as the shortest.
+     */
+    fun sortLinesByLength(ed: CodeEditor, desc: Boolean) {
         val t = ed.text
         var (a, b) = ed.range()
         if (!ed.cursor.isSelected) {
@@ -239,7 +246,7 @@ object EditOps {
         }
         if (b <= a) return
         val lines = (a..b).map { t.getLineString(it) }
-        val sorted = lines.sortedBy { it.length }
+        val sorted = if (desc) lines.sortedByDescending { it.length } else lines.sortedBy { it.length }
         if (sorted == lines) return
         t.beginBatchEdit()
         t.replace(a, 0, b, ed.len(b), sorted.joinToString("\n"))

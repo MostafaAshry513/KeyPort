@@ -103,6 +103,7 @@ edit.sortByColumn	Edit: Sort the Selected Lines by a Column...
 edit.sortByLastWord	Edit: Sort the Selected Lines by Their Last Word
 edit.sortDesc	Edit: Sort Lines Descending
 edit.sortLength	Edit: Sort Lines by Length
+edit.sortLengthDesc	Edit: Sort Lines by Length Descending
 edit.sortNatural	Edit: Sort Lines Naturally (numbers inside text)
 edit.sortNumAsc	Edit: Sort Lines Numerically Ascending
 edit.sortNumDesc	Edit: Sort Lines Numerically Descending
