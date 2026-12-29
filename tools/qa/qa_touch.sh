@@ -246,7 +246,8 @@ logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" &
 # the line it is counting and a row whose verdict is "this line exists" would red for the buffer, not the app.
 . "$(dirname "$0")/lib/logcount.inc.sh"   # logmark / logcount / logcount_whole; a count without a mark refuses
 . "$(dirname "$0")/lib/panel_named.inc.sh"   # panel_named(): which section the app is on, from its own window-focus line
-. "$(dirname "$0")/lib/row_precondition.inc.sh"   # precondition_row(): the NO-SIGNAL rows, one shape
+. "$(dirname "$0")/lib/row_precondition.inc.sh"
+. "$(dirname "$0")/lib/fgsnap.inc.sh"   # fg_wait(): is the app the resumed activity, read live   # precondition_row(): the NO-SIGNAL rows, one shape
 # EVERY ROW READS ITS OWN WINDOW, NOT THE WHOLE RUN. A verdict used to read the whole streaming capture and a live pidof, so
 # evidence from outside the row could decide it: on the qa_touch solo that blocked the merge, TV1 and TV5 came back FAIL with
 # "app not running" for a process the suite's own `pm clear; force-stop` setup had stopped before the row began, and the launch
@@ -465,11 +466,22 @@ else res TV5 "VIEW content:// text: tab named ta.txt (nodes $TN) and the Ctrl+E 
 # TV2: VIEW with an existing saved session (audit #7 race): open ta, edit so a session exists, kill, then VIEW tb cold
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 5
 txt "session"; ctrl s 2>/dev/null; sleep 1; adb shell am force-stop $PKG; sleep 1
+# THE APP HAS TO BE THE RESUMED ACTIVITY, TWICE: once before the VIEW intent is sent, and once before the verdict. The row's
+# own dump is taken 7s after the intent, and a dump taken while KeyPort is not on screen cannot tell "the VIEW intent opened no
+# tab" from "the app was not up" - the two readings the TV2 red of walk fc73d3bb could not separate (tab nodes 0, KeyPort on
+# screen 0). fg_wait reads the live activity state; it is not a screenshot.
+TV2PRE=$(fg_wait app.keyport.ide focus); case "$TV2PRE" in *app.keyport.ide*) TV2PREOK=1;; *) TV2PREOK=0;; esac
 viewi tb.txt tv2; sleep 7; texts tv2 >/dev/null; shot TV2
+TV2FG=$(fg_wait app.keyport.ide focus); case "$TV2FG" in *app.keyport.ide*) TV2UP=1;; *) TV2UP=0;; esac
 S=$(selected tv2 tb.txt); N=$(grep -c 'tb.txt' "$OUT/tv2.xml")
-if [ "$N" -ge 1 ] && [ "$S" = 1 ]; then res TV2 "VIEW tb.txt with a restored session: tab present ($N) and ACTIVE (selected=$S)" 1 "tv2.xml TV2.png"
+if [ "${TV2UP:-0}" != 1 ]; then
+  # NOT RESUMED AT VERDICT TIME: the dump is not a reading of the product. The kill line this row's window can hold is its own
+  # `am force-stop` (this block runs it at the start and again before the intent), so the cause names that rather than claiming a
+  # crash the capture does not carry.
+  resn TV2 "VIEW tb.txt with a restored session: the tab is present and ACTIVE" "KeyPort was not the resumed activity when the verdict was taken (before the intent: ${TV2PRE:-nothing}; at the verdict: ${TV2FG:-nothing}), so this dump cannot tell 'the VIEW intent opened no tab' from 'the app was not up'; the only kill this row's window can hold is its own am force-stop"
+elif [ "$N" -ge 1 ] && [ "$S" = 1 ]; then res TV2 "VIEW tb.txt with a restored session: tab present ($N) and ACTIVE (selected=$S), KeyPort resumed (${TV2FG:-nothing})" 1 "tv2.xml TV2.png"
 elif [ "$(chooser_verdict 0 "${CHOOSER_STUCK:-0}" "${LAUNCHED:-0}")" = MANUAL ]; then resnc TV2 "VIEW tb.txt with a restored session: KeyPort was never shown tb.txt, so this row measured the resolver and not the app - ${VIEW_WHY:-the chooser state was not recorded}" "TV2.png chooser-tv2-taps.txt vchkfinal-tv2.xml"
-else res TV2 "VIEW tb.txt with a restored session: no tab carrying the file, or the tab is not ACTIVE (tab nodes $N, selected=$S; chooser still on screen=${CHOOSER_STUCK:-0}, launched by the VIEW intent=${LAUNCHED:-0}, an enabled Just once was tapped=${TAP_SENT:-0}; ${VIEW_WHY:-no chooser state recorded})" 0 "TV2.png chooser-tv2-taps.txt vchkfinal-tv2.xml"
+else res TV2 "VIEW tb.txt with a restored session: no tab carrying the file, or the tab is not ACTIVE (KeyPort resumed: ${TV2FG:-nothing}; tab nodes $N, selected=$S; chooser still on screen=${CHOOSER_STUCK:-0}, launched by the VIEW intent=${LAUNCHED:-0}, an enabled Just once was tapped=${TAP_SENT:-0}; ${VIEW_WHY:-no chooser state recorded})" 0 "TV2.png chooser-tv2-taps.txt vchkfinal-tv2.xml"
 fi
 # TV3: VIEW immediately after launch (no sleep), warm and racing restoreSession
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; viewi ta.txt tv3; sleep 7; texts tv3 >/dev/null; shot TV3

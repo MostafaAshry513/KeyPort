@@ -102,17 +102,17 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - FOLD7: fold_rows.sh:285
 - FOLD8: fold_rows.sh:291
 - FOLD9: fold_rows.sh:296
-- GT1: qa_touch.sh:805, qa_touch.sh:807, qa_touch.sh:809, qa_touch.sh:811
-- GT3: qa_touch.sh:843
-- GT4: qa_touch.sh:848, qa_touch.sh:850
-- GT5: pty_rows.sh:307, pty_rows.sh:308, qa_touch.sh:868, maestro/run_maestro.sh:237, maestro/run_maestro.sh:239
-- GT6: qa_touch.sh:877, qa_touch.sh:879, qa_touch.sh:881
-- GT7: qa_touch.sh:885
-- GT8: qa_touch.sh:887, maestro/run_maestro.sh:246
-- HF0: qa_touch.sh:891
-- HF1: qa_touch.sh:893
-- HF2: qa_touch.sh:896
-- HF3: qa_touch.sh:898
+- GT1: qa_touch.sh:817, qa_touch.sh:819, qa_touch.sh:821, qa_touch.sh:823
+- GT3: qa_touch.sh:855
+- GT4: qa_touch.sh:860, qa_touch.sh:862
+- GT5: pty_rows.sh:307, pty_rows.sh:308, qa_touch.sh:880, maestro/run_maestro.sh:237, maestro/run_maestro.sh:239
+- GT6: qa_touch.sh:889, qa_touch.sh:891, qa_touch.sh:893
+- GT7: qa_touch.sh:897
+- GT8: qa_touch.sh:899, maestro/run_maestro.sh:246
+- HF0: qa_touch.sh:903
+- HF1: qa_touch.sh:905
+- HF2: qa_touch.sh:908
+- HF3: qa_touch.sh:910
 - IM-OVERLAY: ime_overlay_rows.sh:86, ime_overlay_rows.sh:90, ime_overlay_rows.sh:91, ime_overlay_rows.sh:118, ime_overlay_rows.sh:125, ime_overlay_rows.sh:128, ime_overlay_rows.sh:135
 - L3: landscape_rows.sh:377
 - L4: landscape_rows.sh:417
@@ -163,10 +163,10 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - SNIPPET-YAML-TOML-JSON: md_snippet_rows.sh:609
 - TABS-NEW-IN-VIEW: run_f01_f22.sh:2558
 - TREE: run_f01_f22.sh:2525, run_f01_f22.sh:2555
-- TT5: qa_touch.sh:766, qa_touch.sh:768, qa_touch.sh:770
-- TV1: qa_touch.sh:447, qa_touch.sh:448, qa_touch.sh:449
-- TV2: qa_touch.sh:470, qa_touch.sh:471, qa_touch.sh:472
-- TV3: qa_touch.sh:477, qa_touch.sh:478, qa_touch.sh:479
-- TV4: qa_touch.sh:495, qa_touch.sh:496
-- TV5: qa_touch.sh:462, qa_touch.sh:463, qa_touch.sh:464
+- TT5: qa_touch.sh:778, qa_touch.sh:780, qa_touch.sh:782
+- TV1: qa_touch.sh:448, qa_touch.sh:449, qa_touch.sh:450
+- TV2: qa_touch.sh:481, qa_touch.sh:482, qa_touch.sh:483, qa_touch.sh:484
+- TV3: qa_touch.sh:489, qa_touch.sh:490, qa_touch.sh:491
+- TV4: qa_touch.sh:507, qa_touch.sh:508
+- TV5: qa_touch.sh:463, qa_touch.sh:464, qa_touch.sh:465
 <!-- END ROW COORDINATES -->
