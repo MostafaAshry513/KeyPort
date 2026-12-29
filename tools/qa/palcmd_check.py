@@ -294,12 +294,69 @@ def validate(names, literal, tbl):
     return bad, lines
 
 
+# TWO RUNS, AND ONLY ONE OF THEM IS A FIX. 'wrap' is the fix: a whole word leads, and before it the ranking did not.
+# 'showwelcome' is NOT - the app still puts "File: Show Welcome" above "Settings: Show Welcome on launch (toggle)" by 5
+# points, which is the near-tie this check refuses. The anchor records what the app DOES so a change to it has to be
+# deliberate; a comment that read it as a fix would be believed, and the app would go on ranking a toggle below a tab.
 ANCHORS = [
     ("showwelcome", "File: Show Welcome",
-     "run 48684064791 wr-c0: the palette ran File: Show Welcome, which opened the tab"),
+     "run 48684064791 wr-c0: the palette ran File: Show Welcome, which opened the tab - the app's order, NOT a fix"),
     ("wrap", "View: Toggle Word Wrap",
      "run 48672663474 F08-RUN PASS: the ranking puts Word Wrap on top for 'wrap'"),
 ]
+
+# ---- the tiers, ASSERTED AGAINST THE SOURCE THAT OWNS THEM -----------------------------------
+# rank() below re-implements the app's three tiers. A re-implementation drifts the day the app's shape changes, and
+# nothing would say so: the check would keep ranking queries the way the app used to and stay green. So the source is
+# read, and each expression this file copies is required to still be there, in the file that defines it.
+#
+# LOCATED BY CONTENT, NOT BY LINE OR BY FILE. The tiers were in MainActivity.kt and are moving to PaletteRank.kt; a check
+# anchored to either address rots on the move, which is the tree-noop header's mistake in a different costume. The
+# anchors are the expressions themselves, searched in every file that could hold them.
+TIER_SOURCES = ("app/src/main/kotlin/app/keyport/ide/PaletteRank.kt",
+                "app/src/main/kotlin/app/keyport/ide/MainActivity.kt")
+TIER_ANCHORS = [
+    ("the whole-word tier splits on space colon slash hyphen underscore and compares EQUALITY per token",
+     r"split\(' ', ':', '/', '-', '_'\)\.any \{ it == q \}\s*->\s*0"),
+    ("the contains tier strips spaces and nothing else",
+     r'replace\(" ", ""\)\.contains\(q\)\s*->\s*1'),
+    ("the query is lowered and space-stripped before it is compared",
+     r'lowercase\(\)\.replace\(" ", ""\)'),
+    ("the scorer runs BEFORE the tiers and drops a name it cannot match, so tier 2 means the scorer matched",
+     r"FuzzySearch\.score\(q, [^)]*\) \?: return@[A-Za-z]+ null"),
+    ("the sort's third term is the command's own index, so a tie keeps declaration order",
+     r"sortedWith\(compareBy\(\{ it\.first \}, \{ it\.second \}, \{ it\.third \}\)\)"),
+]
+
+
+def tier_source(root):
+    """(path, text) of the file that carries every tier anchor, or (None, the files it looked in)."""
+    tried = []
+    for rel in TIER_SOURCES:
+        p = os.path.join(root, rel)
+        tried.append(rel)
+        try:
+            with open(p, encoding="utf-8") as f:
+                text = f.read()
+        except OSError:
+            continue
+        if all(re.search(rx, text) for _, rx in TIER_ANCHORS):
+            return rel, text
+    return None, tried
+
+
+def tier_problems(root):
+    """-> (problems, note): every anchor the source no longer carries, and where the tiers were found."""
+    rel, text = tier_source(root)
+    if rel is None:
+        return (["the tiers this file copies are no longer in any file it knows (%s): the app's ranking changed shape, "
+                 "so every margin this check prints is about a ranking the app may not have - read the new tiers and "
+                 "update rank() and TIER_ANCHORS together" % ", ".join(text)], "")
+    bad = []
+    for what, rx in TIER_ANCHORS:
+        if not re.search(rx, text):
+            bad.append("the tiers this file copies are no longer the ones in %s: %s" % (rel, what))
+    return bad, rel
 
 
 def self_test():
@@ -340,6 +397,22 @@ def self_test():
     lit, _var = calls(d)
     cases.append(("a hyphenated name ending in pal is not a palette call, and the real call after it is",
                   lit == [('hyphen.sh', 'Settings: Open Settings', 4)], lit))
+    # THE ANCHORS, DRIVEN THE WAY THE DEFECT WOULD ARRIVE: a source that carries four of the five expressions is a
+    # ranking that changed shape, and it has to red rather than pass quietly.
+    d2 = tempfile.mkdtemp()
+    os.makedirs(os.path.join(d2, "app/src/main/kotlin/app/keyport/ide"), exist_ok=True)
+    good_src = ("n.split(' ', ':', '/', '-', '_').any { it == q } -> 0\n"
+                'n.replace(" ", "").contains(q) -> 1\n'
+                'val score = FuzzySearch.score(q, x) ?: return@mapNotNull null\n'
+                "}.sortedWith(compareBy({ it.first }, { it.second }, { it.third }))\n"
+                'private fun strip(query: String) = query.lowercase().replace(" ", "")\n')
+    src = os.path.join(d2, "app/src/main/kotlin/app/keyport/ide/MainActivity.kt")
+    open(src, "w").write(good_src)
+    cases.append(("a source carrying every tier anchor passes", not tier_problems(d2)[0], tier_problems(d2)[0]))
+    open(src, "w").write(good_src.replace("compareBy({ it.first }, { it.second }, { it.third })", "compareBy({ it.first }, { it.second })"))
+    cases.append(("a sort that drops the index term is a problem", bool(tier_problems(d2)[0]), tier_problems(d2)[0]))
+    open(src, "w").write(good_src.replace("replace(\" \", \"\").contains(q) -> 1", "contains(q) -> 1"))
+    cases.append(("a contains tier that stops stripping spaces is a problem", bool(tier_problems(d2)[0]), tier_problems(d2)[0]))
     ok = sum(1 for _, good, _ in cases if good)
     for name, good, bad in cases:
         print("  %s %s%s" % ("ok  " if good else "FAIL", name, "" if good else " -> " + "; ".join(bad)))
@@ -373,6 +446,8 @@ def main():
         if got != want:
             bad.append("the scorer does not reproduce a real run: for %r it ranks %r on top, the app had %r (%s)"
                        % (q, got, want, why))
+    tier_bad, tier_at = tier_problems(root)
+    bad += tier_bad
     for line in malformed:
         bad.append("tools/qa/palcmd_targets.tsv has a malformed line %r (want script<TAB>query<TAB>target)" % line)
     # An unjudged query is not a pass: a query this check cannot resolve fails like one with no declared target.
@@ -394,6 +469,12 @@ def main():
     if not a.quiet:
         print("palette queries: %d literal calls, %d declared targets, %d commands parsed, %d calls take a variable"
               % (len({(s, q) for s, q, _ in literal}), len(tbl), len(names), len(variable)))
+        if tier_at:
+            print("tiers asserted against %s: every expression rank() copies is still there" % tier_at)
+        print("  scores below include FuzzySearch's flat FILENAME_BONUS (+40) on every command name, because a command "
+              "label carries no slash; margins are unaffected, absolute numbers are not")
+        print("  EXACT_CASE is inert here and in the app: both sides are lowered before the scorer sees them, so it can "
+              "never fire - this copy omits it on purpose")
         for where, query, target, margin in lines:
             print("  %-28s %-46r -> %s (margin %s)"
                   % (where, query, target, "inf" if margin > 10 ** 5 else margin))
