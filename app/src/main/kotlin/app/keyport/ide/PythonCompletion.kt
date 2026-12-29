@@ -165,7 +165,17 @@ class PythonLanguage(
             // object's members carried 12 snippets instead. A member access therefore gets no snippet rows: the popup
             // carries what the engine answered. An explicit completion with nothing typed still gets the pack, which is
             // the case that makes an empty prefix legitimate.
-            val memberAccess = position.column > 0 && ls + position.column - 1 < full.length && full[ls + position.column - 1] == '.'
+            // A MEMBER ACCESS IS THE WHOLE RUN BACK TO THE DOT, NOT THE SINGLE CHARACTER BEFORE THE CARET. This read
+            // `full[caret - 1] == '.'`, which is true only on the keystroke that types the dot: one character later the
+            // caret sits after an identifier and the flag flipped to false, so `os.` reported member=true and `os.pa`
+            // reported member=false for the same member access. Measured on the device at 0bbbd30c: "jedi=80 ... member=true"
+            // for os. and then "jedi=6 ... prefix='pa' member=false" for the next keystroke. The list did not stop being
+            // members - jedi answered the same object's six - but the request stopped SAYING it was one, which re-enabled
+            // the snippet plan and made the log describe a word request. Walk back over the identifier run instead: the
+            // character before the run is what says whether the run is a member.
+            var runStart = end
+            while (runStart > ls && (full[runStart - 1].isLetterOrDigit() || full[runStart - 1] == '_')) runStart--
+            val memberAccess = runStart > ls && full[runStart - 1] == '.'
             val plan = if (!snippetsAllowedFor(memberAccess)) null else runCatching {
                 SnippetEngine.publishPlan(prefix.toString(), Snippets.languageForFile(filePath ?: ""), items.map { it[0].toString() })
             }.getOrElse {
