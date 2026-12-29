@@ -230,9 +230,15 @@ if [ "$COLD" = 1 ] || [ "$OPENED" = 0 ]; then
 fi
 
 # ===== PARSE-NOTICE: pnbad.py, caret on the blank line 3, Ctrl+Shift+Y =====
-TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
+# THE COUNT AND THE READ ARE TWO ANSWERS. logcount returns 2 when logcat-full.txt cannot be read, and a count of 0 is
+# a reading rather than a failure, so a capture nobody could read does not arrive here as a zero the tab check accepts.
+TABFO=$(logcount 'file.open name=' "$OUT/logcat-full.txt"); TABFO_RC=$?
 TP1=""; tree_pick pnbad.py 8 || TP1="$TREE_WHY"; sleep 6; shot pn-open
-TABWHY=$(tab_is tabchk-pnbad pnbad.py 'x = (' 15 "${TABFO:-0}")
+if [ "$TABFO_RC" = 2 ]; then
+  TABWHY="logcat-full.txt could not be read by the tab count this row compares (logcount status 2), so whether pnbad.py opened is not measured"
+else
+  TABWHY=$(tab_is tabchk-pnbad pnbad.py 'x = (' 15 "${TABFO:-0}")
+fi
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened pnbad.py: ${TABWHY} - so nothing below was measured${TP1:+; $TP1}"
   resn PARSE-NOTICE "an empty type-definition answer on a file that does not parse names the parse error and its line instead of claiming the symbol does not exist" "$WHY"
@@ -265,9 +271,13 @@ WHY=$(first_failure \
 res PARSE-NOTICE "an empty type-definition answer on a file that does not parse names the parse error and its line: the app logged '$DEF' and the status line reads '$SAID' while the checker reports $PN" "$OK1" "the op=def result=empty line and the status line's own text${WHY:+; FIRST FAILURE: $WHY}; pn-open.png, pn-before.png, pn-after.png; tab identity: $(tabsig) in $(tabdumps) dump(s)"
 
 # ===== PARSE-NOTICE-CTRL: pnctl.py parses, has one ordinary problem, caret on its blank line 3 =====
-TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
+TABFO=$(logcount 'file.open name=' "$OUT/logcat-full.txt"); TABFO_RC=$?
 TP2=""; tree_pick pnctl.py 8 || TP2="$TREE_WHY"; sleep 6; shot pnctl-open
-TABWHY=$(tab_is tabchk-pnctl pnctl.py 'print(missing_thing)' 15 "${TABFO:-0}")
+if [ "$TABFO_RC" = 2 ]; then
+  TABWHY="logcat-full.txt could not be read by the tab count this row compares (logcount status 2), so whether pnctl.py opened is not measured"
+else
+  TABWHY=$(tab_is tabchk-pnctl pnctl.py 'print(missing_thing)' 15 "${TABFO:-0}")
+fi
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened pnctl.py: ${TABWHY} - so nothing below was measured${TP2:+; $TP2}"
   resn PARSE-NOTICE-CTRL "an empty type-definition answer on a file that parses and carries an ordinary problem still says No definition found" "$WHY"

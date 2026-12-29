@@ -247,9 +247,13 @@ if [ "$COLD" = 1 ] || [ "$OPENED" = 0 ]; then
 fi
 
 # ===== FIXTURE: sym_a.py on screen, caret away from line 1 =====
-TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
+TABFO=$(logcount 'file.open name=' "$OUT/logcat-full.txt"); TABFO_RC=$?
 TPWHY=""; tree_pick sym_a.py 8 || TPWHY="$TREE_WHY"; sleep 5; shot sym-open
-TABWHY=$(tab_is tabchk-syma sym_a.py 'class Alpha:' 15 "${TABFO:-0}")
+if [ "$TABFO_RC" = 2 ]; then
+  TABWHY="logcat-full.txt could not be read by the tab count this row compares (logcount status 2), so whether sym_a.py opened is not measured"
+else
+  TABWHY=$(tab_is tabchk-syma sym_a.py 'class Alpha:' 15 "${TABFO:-0}")
+fi
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened sym_a.py: ${TABWHY} - so nothing below was measured${TPWHY:+; $TPWHY}"
   resn SYMBOL-OPEN "Ctrl+T lists the project's definitions and opens the one you name, from a file that is not the one on screen" "$WHY"

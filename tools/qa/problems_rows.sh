@@ -245,9 +245,13 @@ if [ "$COLD" = 1 ] || [ "$OPENED" = 0 ]; then
 fi
 
 # ===== FIXTURE: pstep.py, caret at 1:1, file checked =====
-TABFO=$(grep -c 'file.open name=' "$OUT/logcat-full.txt" 2>/dev/null || true)
+TABFO=$(logcount 'file.open name=' "$OUT/logcat-full.txt"); TABFO_RC=$?
 TP1=""; tree_pick pstep.py 8 || TP1="$TREE_WHY"; sleep 6; shot pstep-open
-TABWHY=$(tab_is tabchk-pstep pstep.py 'undefined_two' 15 "${TABFO:-0}")
+if [ "$TABFO_RC" = 2 ]; then
+  TABWHY="logcat-full.txt could not be read by the tab count this row compares (logcount status 2), so whether pstep.py opened is not measured"
+else
+  TABWHY=$(tab_is tabchk-pstep pstep.py 'undefined_two' 15 "${TABFO:-0}")
+fi
 if [ -n "$TABWHY" ]; then
   WHY="the app never opened pstep.py: ${TABWHY} - so nothing below was measured${TP1:+; $TP1}"
   resn PROBLEM-NEXT "Alt+F8 moves the caret to the next problem in the open file" "$WHY"
