@@ -28,7 +28,15 @@ class CompletionPathTest {
      */
     private val neverWrapped = setOf(
         "source.python",      // PythonLanguage, before this is consulted: jedi owns its publishing
-        "source.makefile",    // no pack, no rule, no table: a Makefile keeps the whole-buffer list
+        // MAKEFILE WAS HERE AND LEFT BY GAINING A TABLE, not by a test edit - the same way ruby left by gaining a rule.
+        // It still has no snippet pack (SnippetEngineTest names it as one of the three), but a Makefile's directives are
+        // now a keyword table, so CompletionPath.wraps is true and its word list is scoped instead of being the whole
+        // buffer. Leaving it here would have pinned a behaviour the tree stopped having, which is exactly the assertion
+        // that teaches people to edit this list without looking.
+        //
+        // DOCKERFILE WAS NEVER ON THIS LIST, and the evidence is not the list: it has had a snippet pack since the pack
+        // index was written (SnippetEngine's dockerfile pack, reachable through Snippets.languageForScope), so it has
+        // reached SnippetLanguage all along and its new keyword table changes the word list, not the wrap.
         "text.html.markdown", // ditto
         // AN IGNORE FILE IS A LANGUAGE WITH ONE RULE. It arrived in the tree with its own grammar, its name rules in
         // ConfigNames and a line in the pack index - and no pack, no scope rule and no keyword table, so there is

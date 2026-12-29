@@ -213,12 +213,42 @@ object KeywordTable {
         "RUN", "SHELL", "STOPSIGNAL", "USER", "VOLUME", "WORKDIR",
     )
 
+    /**
+     * MAKE'S DIRECTIVES, FROM THE GRAMMAR'S `directives` RULE.
+     *
+     * A Makefile is coloured and outlined in this tree and its popup offered nothing, so `incl` or `ifn` gave a reader
+     * no word at all. The grammar anchors every directive on the start of a line and names them in its `directives` rule,
+     * so this is a grammar-derived table like css and dockerfile: define, export, ifdef, ifeq, ifndef, ifneq, override,
+     * private, undefine, unexport and vpath come straight out of its alternations, and include, sinclude, else, endif
+     * and endef out of the same rule's own patterns.
+     *
+     * THREE SPELLINGS OF include, AND THE DASH IS NOT DECORATION: `include` errors when the file is missing,
+     * `-include` and `sinclude` do not. They are three entries because they are three directives, and `-include` can be
+     * offered at all only because the prefix is derived from the candidates - `-` is in that set, so `-i` keeps the
+     * hyphen and matches it. That is the rule CompletionPrefix records, doing the job it was written for.
+     *
+     * THE MEMBERSHIP RULE HERE IS NOT THE DOCKERFILE ONE, and saying which rule was used matters: a Dockerfile
+     * instruction has to start a line, while `else`, `endif` and `endef` are only legal INSIDE a conditional or a define
+     * block. They are in the table anyway, because a reader who types `end` in a Makefile is asking for `endif` and
+     * `endef`, and the popup does not know which block the caret is in - so the rule used here is "a word that opens or
+     * closes a directive the grammar names", not "a word that can start any line".
+     *
+     * `vpath` IS THE DIRECTIVE AND `VPATH` IS A VARIABLE: one entry, lowercase, and the case-insensitive matcher matching
+     * the typed `VP` against it is a match on that one entry rather than a second spelling in the list.
+     */
+    private val MAKEFILE = listOf(
+        "-include", "define", "else", "endef", "endif", "export",
+        "ifeq", "ifdef", "ifndef", "ifneq", "include", "override",
+        "private", "sinclude", "undefine", "unexport", "vpath",
+    )
+
     /** Every scope this table answers for, so a caller - or a test - can walk the table instead of trusting it. */
     fun scopes(): Set<String> = setOf(
         "source.java", "source.kotlin", "source.js", "source.js.jsx", "source.ts", "source.tsx", "source.shell",
         "source.go", "source.rust", "source.c", "source.cpp", "source.lua",
         // A DOCKERFILE IS THE ONE LANGUAGE WHOSE ENTIRE VOCABULARY IS ITS INSTRUCTION SET: see the table below.
         "source.dockerfile",
+        "source.makefile",
     )
 
     /**
@@ -236,6 +266,7 @@ object KeywordTable {
         "source.go" -> GO
         "source.lua" -> LUA
         "source.dockerfile" -> DOCKERFILE
+        "source.makefile" -> MAKEFILE
         "source.rust" -> RUST
         "source.c" -> C
         "source.cpp" -> CPP
