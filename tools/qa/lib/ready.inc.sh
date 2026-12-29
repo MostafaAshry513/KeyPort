@@ -55,6 +55,8 @@ _ready_needs() { # NAME... : the calling script's functions this file calls
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/dump.inc.sh"
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fgsnap.inc.sh"   # fg_wait(): the foreground probe _fresh_fg() is, one copy, and it never reads a dump it did not just take
 
+. "$(dirname "${BASH_SOURCE[0]}")/editor_ready.inc.sh"   # screen_state/screen_state_sentence: which screen the cold start died on
+
 _fresh_dump() { # NAME : the screen as this call took it, or non-zero with _FRESH_DUMP_WHY set
   local name=$1
   _FRESH_DUMP_WHY=""
@@ -256,7 +258,11 @@ fresh() { # [clear] : force-stop (and optionally clear data), start, wait for th
   if [ -n "$why" ]; then
     FRESH_FAILED="no dump could be certified in ${FRESH_SECONDS}s over $i attempt(s), so this row has no reading of the feature: $why"
   else
-    FRESH_FAILED="the app never reached the editor in ${FRESH_SECONDS}s over $i dump(s), so this row has no reading of the feature"
+    # AND WHICH SCREEN IT WAS, BECAUSE THE ROW IS NOT THE THING THAT FAILED. "the app never reached the editor" points at
+    # the row; "the welcome overlay was still up" points at the first-run setup the harness never did, which is a fact the
+    # dumps already carry. lib/editor_ready.inc.sh classifies the last dump and supplies the clause.
+    local st; st=$(screen_state "${OUT:-}/boot.xml" 2>/dev/null || echo unknown)
+    FRESH_FAILED="the app never reached the editor in ${FRESH_SECONDS}s over $i dump(s) - $(screen_state_sentence "${st:-unknown}") - so this row has no reading of the feature"
   fi
   return 1
 }
