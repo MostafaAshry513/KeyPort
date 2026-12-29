@@ -9,6 +9,7 @@ APK=$(apk_arg "$@") || exit 2; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
+. "$(dirname "$0")/lib/skipaf.inc.sh"   # skipaf(): the app's all-files prompt, dismissed and read back
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail
 . "$(dirname "$0")/lib/provenance.inc.sh"   # stamp_provenance: the ledger names the build it measured, in its own words
@@ -558,6 +559,10 @@ else
 fi
 # WEL/CLOSE/TABX: the Welcome tab, Ctrl+W close, and the per-tab close button
 fresh clear; sleep 1
+  # A PROMPT THAT IS UP IS A SCREEN THE ROW IS NOT MEASURING. The app raises "Allow all files access?" right after a
+  # grant, and a dump taken through it reads the dialog as if it were the tree; lib/skipaf.inc.sh exists for exactly
+  # that prompt - dismiss it and read it back before anything below is measured.
+  skipaf || echo "skipaf: ${SKIPAF_WHY:-the all-files prompt was not dismissed}" >&2
 texts wel1 >/dev/null
 WT=$(grep -c 'text="Welcome"' "$OUT/wel1.xml"); WN=$(grep -c 'Open file by name' "$OUT/wel1.xml")
 shot WEL1
