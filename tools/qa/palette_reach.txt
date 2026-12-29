@@ -81,6 +81,7 @@ edit.removeBlankLines	Edit: Remove Blank Lines
 edit.removeDuplicateLines	Edit: Remove Duplicate Lines
 edit.reverseLines	Edit: Reverse Lines
 edit.reverseWords	Edit: Reverse the Order of the Selected Words
+edit.rowNumberColumn	Edit: Add a Row Number Column
 edit.ruleUnder	Edit: Insert a Rule Under This Line
 edit.selectAllOccurrences	Edit: Select All Occurrences
 edit.selectCommentBlock	Edit: Select the Comment Block
