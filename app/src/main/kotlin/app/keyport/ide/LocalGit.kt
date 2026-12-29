@@ -17,8 +17,39 @@ package app.keyport.ide
  * "nothing was read" look identical in a list, and telling them apart is the whole point of [MISSING].
  */
 object LocalGit {
-    /** The one sentence a device without git gets, named here so the panel and its test cannot drift. */
-    const val MISSING = "git isn't installed on this device"
+    /** The directories a search actually covers, in the order [LocalShell.env] puts them on PATH. */
+    val SEARCHED = listOf("/system/bin", "/system/xbin", "/vendor/bin")
+
+    /**
+     * The one sentence a device without git gets, named here so the panel and its test cannot drift.
+     *
+     * IT NAMES WHERE IT LOOKED, because "git isn't installed on this device" is a claim about the whole device and the app
+     * only ever looked at [SEARCHED] plus whatever the zygote put on PATH. A user whose git is somewhere else was told
+     * the device has none - which is false, and leaves them nothing to act on.
+     */
+    val MISSING = "git isn't installed on this device - looked on " + SEARCHED.joinToString(", ")
+
+    /**
+     * The sentence for a device that HAS git, in Termux, where this app cannot run it.
+     *
+     * Android does not let one app read or execute another app's data files, so /data/data/com.termux/files/usr/bin is
+     * unreachable however much is installed in it (termux/termux-app#918). That user is not missing a program, they are
+     * blocked by the platform, and the sentence says which: [MISSING] would send them to install a git they already have.
+     */
+    const val MISSING_TERMUX = "git isn't installed where this app can run it - the git you installed in Termux can't be " +
+        "run from another app on Android"
+
+    /** Termux's package: the one install a git this app cannot run is likely to be inside. */
+    const val TERMUX_PACKAGE = "com.termux"
+
+    /**
+     * Whether Termux is installed, asked through a probe so this stays a decision instead of an Android call.
+     *
+     * The panel cannot look for Termux's git directly - its data directory is unreadable, which is the whole problem - so
+     * the package is the only honest question left, and the sentence it picks says "the git you installed in Termux"
+     * rather than claiming one is there.
+     */
+    fun termuxInstalled(hasPackage: (String) -> Boolean): Boolean = hasPackage(TERMUX_PACKAGE)
 
     /** The folder the panel's git commands name: the local one when it is open, the remote cwd otherwise. */
     fun dir(localFolder: String?, remoteCwd: String): String =
@@ -34,8 +65,11 @@ object LocalGit {
      * A remote folder never reaches this: the server's git is the server's business and this app has always assumed it
      * is there. Only a local folder with no git on the device gets the sentence.
      */
-    fun localError(localFolder: String?, installed: Boolean): String? =
-        if (!localFolder.isNullOrEmpty() && !installed) MISSING else null
+    fun localError(localFolder: String?, installed: Boolean, termuxInstalled: Boolean = false): String? = when {
+        localFolder.isNullOrEmpty() || installed -> null
+        termuxInstalled -> MISSING_TERMUX
+        else -> MISSING
+    }
 
     /**
      * The PATH a command runs with: the terminal's own, asked of [LocalShell] rather than written out again.

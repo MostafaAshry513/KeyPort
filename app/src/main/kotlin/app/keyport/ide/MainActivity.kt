@@ -575,6 +575,16 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
     private var gitCheck by mutableStateOf<LocalGit.Check?>(null)
 
     /**
+     * Whether Termux is installed - the one place a git this app cannot run is likely to be.
+     *
+     * Not cached: it is a package-manager read with no shell behind it, and it answers a question whose answer changes
+     * only when the user installs or removes an app.
+     */
+    private fun termuxInstalled(): Boolean = LocalGit.termuxInstalled { p ->
+        runCatching { packageManager.getPackageInfo(p, 0) }.isSuccess
+    }
+
+    /**
      * The open folder as a device path, or null when what is open is a server folder.
      *
      * The mapping is lspRootPath()'s: both questions are "where is this project on this device", and a second copy of
@@ -3076,7 +3086,7 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 // that re-run this effect do not spawn a shell each time.
                 val installed = LocalGit.Check.fresh(gitCheck, System.currentTimeMillis())
                     ?: LocalGit.installed(localShell()).also { gitCheck = LocalGit.Check(it, System.currentTimeMillis()) }
-                LocalGit.localError(localDir, installed)?.let { msg ->
+                LocalGit.localError(localDir, installed, termuxInstalled())?.let { msg ->
                     panelGitDir = dir; err = msg; changes = null; return@LaunchedEffect
                 }
                 // THE TREE THESE ROWS COME FROM, RECORDED WHERE THE READ HAPPENS. Reading remoteFs.cwd at draw time would
