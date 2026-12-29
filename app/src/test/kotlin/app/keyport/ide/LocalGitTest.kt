@@ -87,6 +87,24 @@ class LocalGitTest {
         assertTrue("it returned at the timeout, not after the sleep (took ${took}ms)", took < 4000)
     }
 
+    /** THE LEASH MUST NOT CUT A LIMIT THE COMMAND ASKED FOR: fetch wraps itself in `timeout 30`. */
+    @Test fun theLeashSitsAboveACommandsOwnTimeout() {
+        assertEquals(40L, LocalGit.leash("timeout 30 git -C '/x' fetch --prune 2>&1; echo KPRC=\$?"))
+        assertEquals(20L, LocalGit.leash("git -C '/x' status --porcelain=v1 -z"))
+        assertEquals(20L, LocalGit.leash("timeout notanumber git status"))
+    }
+
+    /** And it is the command's own limit that fires, not the leash: the shell stops it and says 124 by itself. */
+    @Test fun aCommandsOwnTimeoutFiresBeforeTheLeash() {
+        assumeTrue("a shell to run", LocalGit.installed(shell()))
+        val t0 = System.currentTimeMillis()
+        val out = LocalGit.run(shell(), "timeout 1 sleep 5; echo KPRC=\$?")
+        val took = System.currentTimeMillis() - t0
+        assertTrue("the command's own timeout answered: $out", out.contains("KPRC=124"))
+        assertTrue("the leash did not fire: $out", !out.contains("did not finish"))
+        assertTrue("and it returned in about a second, not eleven (took ${took}ms)", took < 4000)
+    }
+
     /** The control: a command that finishes adds nothing, so the marker cannot be a permanent line. */
     @Test fun aCommandThatFinishesAddsNothing() {
         assumeTrue("a shell to run", LocalGit.installed(shell()))
