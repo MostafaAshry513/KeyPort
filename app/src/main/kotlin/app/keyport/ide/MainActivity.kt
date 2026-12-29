@@ -8036,13 +8036,21 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 val pcre = useRegex && remoteFs.exec("sh -c " + shq("echo x | grep -P x >/dev/null 2>&1; echo \$?")).trim().lineSequence().lastOrNull() == "0"
                 val mode = if (!useRegex) "-F" else if (pcre) "-P" else "-E"
                 val note = if (useRegex && !pcre) " (grep -P is not available on this server, using -E)" else ""
-                val out = remoteFs.exec("grep -rIn $mode ${if (caseSens) "" else "-i"} --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=__pycache__ -m 5 -- '$esc' ${shq(remoteFs.cwd)} 2>/dev/null | head -80")
-                val rows = out.lines().mapNotNull { l ->
-                    val m = Regex("^(.*?):(\\d+):(.*)$").find(l) ?: return@mapNotNull null
-                    val f = m.groupValues[1]; val ln = m.groupValues[2].toIntOrNull() ?: return@mapNotNull null
-                    PRow("${f.removePrefix(remoteFs.cwd).trimStart('/')}:$ln  ${m.groupValues[3].trim().take(70)}") { openRemote(f, ln) }
+                // GREP'S STATUS COMES BACK WITH THE HITS: exit 1 is "no lines selected" and exit 2 is "could not run",
+                // and exec drops both, so a search that never ran used to read as a search that found nothing.
+                val listing = RemoteGrep.parse(remoteFs.exec(RemoteGrep.command(shq(remoteFs.cwd), "'$esc'", mode, caseSens)))
+                val rows = listing.hits.map { h ->
+                    PRow("${h.path.removePrefix(remoteFs.cwd).trimStart('/')}:${h.line}  ${h.text.trim().take(70)}") { openRemote(h.path, h.line) }
                 }
-                runOnUiThread { if (searchedQuery == q) { palRows = rows; paletteSel = 0; palInfo = (if (rows.isEmpty()) "No results" else "${rows.size} results") + note } }
+                runOnUiThread {
+                    if (searchedQuery == q) {
+                        palRows = rows
+                        paletteSel = 0
+                        palInfo = (if (!listing.ok) listing.refusal
+                                   else (if (rows.isEmpty()) "No results" else "${rows.size} results") +
+                                       (if (listing.note.isEmpty()) "" else "  -  ${listing.note}")) + note
+                    }
+                }
             } catch (e: Throwable) { runOnUiThread { palInfo = "Failed: ${e.message}" } }
         }.start()
     }
