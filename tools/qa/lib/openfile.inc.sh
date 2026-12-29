@@ -18,7 +18,8 @@
 # on stderr. A library that requires the caller to define a function is a library with a hidden contract, and the failure
 # is silent at the call site.
 #
-# The dump comes from lib/dump.inc.sh, and the reader from lib/text_attrs_reader.inc.sh - the node reader on its own, with
+# The dump comes from lib/dump.inc.sh, the row window from lib/row_window.inc.sh, and the reader from
+# lib/text_attrs_reader.inc.sh - the node reader on its own, with
 # no row writers in it. Not lib/text_attrs.inc.sh, which has the same reader and also calls res() and resn():
 # lib_closure_check refused that ("diff_frames.sh sources lib/text_attrs.inc.sh, which calls resn(), and resn() is defined
 # nowhere in that driver's closure"), and a private copy of the parse here was refused by window_lint, because
@@ -27,6 +28,13 @@
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/dump.inc.sh"
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/text_attrs_reader.inc.sh"
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/logcount.inc.sh"   # count_read(): a capture that can say it was not read
+# ROW_WINDOW_CLOSE IS THE SAME KIND OF DEPENDENCY AND WAS THE ONE NOBODY SOURCED. The DOPEN branch below calls it, and
+# three of this file's callers never source row_window.inc.sh - completion_ime_rows.sh, files_tree_arrives_rows.sh and
+# lsp_highlight_rows.sh - so on those the one path that writes a row instead of abstaining called a function that was not
+# there. res() is NOT sourced here and must not be: the caller supplies the row emitter, which the header above states and
+# which ready.inc.sh:13-16 and row_cells.inc.sh:83-85 keep for the same reason. A dependency this file calls itself is
+# this file's to source; an emitter the caller owns is not.
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/row_window.inc.sh"   # row_window_close(): the DOPEN branch's row window
 _openfile_xy() { # dumpname ERE -> "x y" on stdout, 1 when the dump could not be read or nothing matched
   local tag=$1 pat=$2
   dump_to "$tag" || return 1
