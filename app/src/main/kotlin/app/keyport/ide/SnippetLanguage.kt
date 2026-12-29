@@ -34,8 +34,18 @@ class SnippetLanguage(private val base: TextMateLanguage, private val filePath: 
         extraArguments: Bundle,
     ) {
         val prefix = CompletionHelper.computePrefix(content, position, MyCharacter::isJavaIdentifierPart)
-        val plan = SnippetEngine.publishPlan(prefix.toString(), Snippets.languageForFile(filePath ?: ""), emptyList())
-        publishSnippetRows(publisher, prefix.length, plan.rows)
+        // THE THIRD PUBLISHER, AND THE ONLY ONE THAT WAS NOT GATED. PythonCompletion asks snippetsAllowedFor before it
+        // builds a plan, and the comment there records why: after `os.` the prefix is empty, an empty prefix matches
+        // every snippet, and the popup that should have carried the object's members carried 12 snippets instead. This
+        // path published the pack unconditionally, so the same defect was live in the nine languages that take it -
+        // 62 rows measured for `foo.` across those scopes, none of them a member.
+        //
+        // The predicate is the shared one, not a second way to ask the same question; what this file adds is the
+        // after-dot read, SnippetDot, which touches one character of the document instead of copying it.
+        if (snippetsAllowedFor(SnippetDot.afterDot(position.column) { content.charAt(position.line, it) })) {
+            val plan = SnippetEngine.publishPlan(prefix.toString(), Snippets.languageForFile(filePath ?: ""), emptyList())
+            publishSnippetRows(publisher, prefix.length, plan.rows)
+        }
         // THE BASE'S WORD LIST IS THE WHOLE BUFFER, AND THIS REPLACES IT. TextMateLanguage's identifier completion
         // collects every word in the file: measured on a 35-line Java file it offered getName()'s own `name` inside
         // hostCount, and every local of every method everywhere. What replaces it is ScopedWords, and the whole
