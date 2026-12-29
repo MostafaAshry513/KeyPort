@@ -1,6 +1,7 @@
 package app.keyport.ide
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /**
@@ -20,10 +21,19 @@ class SnippetLanguageTest {
 
     // AN EXTENSION NOTHING MAPS HAS NO LANGUAGE, and the empty answer is the contract now. It used to pass the
     // extension through as if it were a language id - "notes.lua" answered "lua" - which read like an answer and was
-    // the same silence as no pack at all, one layer earlier. .lua is still the subject: Syntax.kt maps no extension to
-    // it because no Lua grammar ships, so the file is coloured by nothing and the popup is empty, which is true.
+    // the same silence as no pack at all, one layer earlier.
+    //
+    // THE FIXTURE IS DELIBERATELY AN EXTENSION NO LANGUAGE CLAIMS. That is what this line is about: the unmapped case,
+    // not .bak, and not whichever file it names. It was .lua until lua got a grammar and a pack - at which point the
+    // file WAS mapped and this went red, correctly and about the fixture rather than about the code. .bak is chosen
+    // from the tables rather than by eye: no extToScope entry, no CONFIG_BY_EXT entry, no ConfigNames name, no
+    // LANGUAGE_BY_SCOPE line, and no vendored grammar declares it, so nothing claims it today. The premise is asserted
+    // below rather than left in a comment, so the next language that claims it produces a sentence saying what to do
+    // instead of a red that reads like a regression.
     @Test fun anUnmappedExtensionHasNoLanguage() {
-        assertEquals("", Snippets.languageForFile("lib/notes.lua"))
+        assertFalse("'bak' is a mapped extension now, so this fixture no longer tests the unmapped case - pick an "
+                + "extension no table claims", "bak" in Syntax.extensions())
+        assertEquals("", Snippets.languageForFile("lib/notes.bak"))
         assertEquals("", Snippets.languageForFile("notes.zzz"))
         // the bare id is still an id: a caller that knows the language asks for it, and canonicalLanguage answers it
         assertEquals("lua", Snippets.canonicalLanguage("lua"))
