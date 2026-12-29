@@ -34,9 +34,18 @@ class MainActivityTextOpsTest {
         m.invoke(a)
     }
 
+    /**
+     * BOTH THE EDITOR AND THE DOCUMENT, deliberately. Some handlers read `ed.text` and some read `doc.content` (the copy
+     * commands do), so a test that sets only one of them passes or fails for a reason that has nothing to do with the
+     * handler. `MainActivityClipboardOpsTest` learned this the hard way: five cases failed with an untouched clipboard
+     * because the document was empty while the editor was not.
+     */
     private fun run(text: String, handler: String): String {
         val a = activity()
         ed(a).setText(text)
+        @Suppress("UNCHECKED_CAST") val docs = field(a, "docs") as List<Doc>
+        val c = docs[0].content
+        c.replace(0, c.length, text)
         call(a, handler)
         return ed(a).text.toString()
     }

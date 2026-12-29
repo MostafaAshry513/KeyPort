@@ -26,6 +26,14 @@ class MainActivityMarkdownOpsTest {
 
     private fun ed(a: MainActivity): KpEditor = field(a, "ed1") as KpEditor
 
+    /** Both the editor and the document: a handler may read either, and a test should not depend on which. */
+    private fun setText(a: MainActivity, text: String) {
+        ed(a).setText(text)
+        @Suppress("UNCHECKED_CAST") val docs = field(a, "docs") as List<Doc>
+        val c = docs[0].content
+        c.replace(0, c.length, text)
+    }
+
     private fun call(a: MainActivity, name: String) {
         val m = a.javaClass.getDeclaredMethod(name)
         m.isAccessible = true
@@ -34,14 +42,14 @@ class MainActivityMarkdownOpsTest {
 
     @Test fun theListMarkersComeOffTheWholeDocument() {
         val a = activity()
-        ed(a).setText("- one\n- two\n")
+        setText(a, "- one\n- two\n")
         call(a, "stripListMarkers")
         assertEquals("one\ntwo\n", ed(a).text.toString())
     }
 
     @Test fun aDocumentWithNoMarkerIsLeftAlone() {
         val a = activity()
-        ed(a).setText("plain text\n")
+        setText(a, "plain text\n")
         call(a, "stripListMarkers")
         assertEquals("plain text\n", ed(a).text.toString())
     }
@@ -49,7 +57,7 @@ class MainActivityMarkdownOpsTest {
     @Test fun theSelectionBecomesAList() {
         val a = activity()
         val e = ed(a)
-        e.setText("a, b, c\n")
+        setText(a, "a, b, c\n")
         e.setSelectionRegion(0, 0, 0, 7)
         call(a, "markdownListFromSelection")
         assertEquals("- a\n- b\n- c\n", e.text.toString())
@@ -58,7 +66,7 @@ class MainActivityMarkdownOpsTest {
     @Test fun aHandlerThatNeedsASelectionRefusesWithoutOne() {
         val a = activity()
         val e = ed(a)
-        e.setText("a, b, c\n")
+        setText(a, "a, b, c\n")
         e.setSelectionRegion(0, 0, 0, 0)
         call(a, "markdownListFromSelection")
         assertEquals("the document is untouched by a refusal", "a, b, c\n", e.text.toString())
@@ -67,7 +75,7 @@ class MainActivityMarkdownOpsTest {
     @Test fun theSelectionBecomesATable() {
         val a = activity()
         val e = ed(a)
-        e.setText("a,b\n1,2\n")
+        setText(a, "a,b\n1,2\n")
         e.setSelectionRegion(0, 0, 1, 3)
         call(a, "markdownTableFromSelection")
         assertEquals("| a | b |\n| --- | --- |\n| 1 | 2 |\n", e.text.toString())
