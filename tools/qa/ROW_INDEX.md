@@ -230,9 +230,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | ASP-TAB-GUARD | stack_restore_rows.sh | 343 | asserting | - | - | F17b |
 | ASP-WARMUP | stack_restore_rows.sh | 241 | manual | - | - | F17b |
 | ASP-WARMUP | stack_restore_rows.sh | 243 | asserting | - | - | F17b |
-| AUTOSAVE-AFTER-DELAY | qa_features.sh | 250 | asserting | - | DLY (proximity) | F17b |
-| AUTOSAVE-AFTER-DELAY | qa_features.sh | 253 | manual | - | DLY (proximity) | F17b |
-| AUTOSAVE-REMOTE-ARMED | qa_features.sh | 258 | asserting | - | DLY (proximity) | F17b |
+| AUTOSAVE-AFTER-DELAY | qa_features.sh | 253 | asserting | - | DLY (proximity) | F17b |
+| AUTOSAVE-AFTER-DELAY | qa_features.sh | 256 | manual | - | DLY (proximity) | F17b |
+| AUTOSAVE-REMOTE-ARMED | qa_features.sh | 261 | asserting | - | DLY (proximity) | F17b |
 | BAR-CLIP-COPY | bar_clipboard_rows.sh | 76 | manual | - | - | F08 |
 | BAR-CLIP-COPY | bar_clipboard_rows.sh | 268 | asserting | - | CC2 | F08 |
 | BAR-CLIP-PASTE | bar_clipboard_rows.sh | 77 | manual | - | - | F08 |
@@ -446,9 +446,9 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | EF15 | qa_features.sh | 207 | manual | - | - | F08 |
 | EF16 | qa_features.sh | 217 | asserting | - | - | - |
 | EF17 | qa_features.sh | 219 | asserting | - | - | F17 |
-| EF18 | qa_features.sh | 221 | asserting | - | - | F17 |
-| EF19 | qa_features.sh | 224 | asserting | - | - | F01 |
-| EF20 | qa_features.sh | 226 | asserting | - | - | F01 |
+| EF18 | qa_features.sh | 224 | asserting | - | - | F17 |
+| EF19 | qa_features.sh | 227 | asserting | - | - | F01 |
+| EF20 | qa_features.sh | 229 | asserting | - | - | F01 |
 | EF24 | qa_features.sh | 107 | asserting | - | - | - |
 | EF24-CTL | qa_features.sh | 117 | control | - | - | F20 |
 | EF24-hot | qa_features.sh | 119 | asserting | - | - | - |

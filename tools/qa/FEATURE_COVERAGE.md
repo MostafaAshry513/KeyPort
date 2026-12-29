@@ -72,9 +72,9 @@ New in this pass: qa_features.sh (the keyboard sweep: indent, go to line, find, 
 - EF15: qa_features.sh:207
 - EF16: qa_features.sh:217
 - EF17: qa_features.sh:219
-- EF18: qa_features.sh:221
-- EF19: qa_features.sh:224
-- EF20: qa_features.sh:226
+- EF18: qa_features.sh:224
+- EF19: qa_features.sh:227
+- EF20: qa_features.sh:229
 - F03: run_f01_f22.sh:2419
 - F04-GOTO: caret_rows.sh:826, caret_rows.sh:828, caret_rows.sh:873, caret_rows.sh:875
 - F06-FOCUS: run_f01_f22.sh:1042
