@@ -1763,7 +1763,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(c.name.substringAfter(": "), Modifier.weight(1f), color = Pal.text, fontSize = 13.sp, maxLines = 1)
-                        if (c.keys.isNotEmpty()) Text(c.keys, color = Pal.dim, fontSize = 11.sp, maxLines = 1)
+                        // THE CHORD COMES FROM THE TABLE, AT DRAW TIME - the same source the palette row reads (chordSuffix above).
+                        // It used to be `c.keys`, a literal written beside the label: `Cmd("File: Save", id = "file.save")` passes no
+                        // keys at all, so the File menu drew "Save" and nothing else while the table held ctrl+s for it, and the two
+                        // spellings drifted (the table's `ctrl+s` against the reader's `Ctrl+S`). One change at the row fixes the
+                        // empty literal and the casing together, and it fixes the next menu item with the same gap (File: Save As,
+                        // File: Save All) without a literal being added per command. prettyChord renders the table's spelling as a
+                        // reader writes it, which is what the row looks for.
+                        val menuChord = chordLabel(c.id)
+                        if (menuChord.isNotEmpty()) Text(menuChord, color = Pal.dim, fontSize = 11.sp, maxLines = 1)
                     }
                 }
             }
