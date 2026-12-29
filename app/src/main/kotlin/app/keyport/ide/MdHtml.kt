@@ -110,7 +110,13 @@ object MdHtml {
                         true -> "<input type=\"checkbox\" checked disabled$name> "
                         false -> "<input type=\"checkbox\" disabled$name> "
                     }
-                    val body = blocks(it.blocks, "$indent  ", seen)
+                    // A ONE-PARAGRAPH ITEM IS ITS TEXT, NOT A PARAGRAPH INSIDE AN ITEM. Emitting <p> here put the item's
+                    // words on a line of their own below the bullet - and below the task checkbox, which then looked
+                    // like a tick with nothing after it. Seen in a browser: the checkbox on one line, "ship the release"
+                    // on the next. An item with more than one block keeps its paragraphs, because that is what they are.
+                    val single = it.blocks.singleOrNull()
+                    val body = if (single is MdBlock.Paragraph) spans(single.spans, seen) + "\n"
+                               else blocks(it.blocks, "$indent  ", seen)
                     // AND THE WAY BACK. A reader who taps a reference jumps to the note and, in an exported file, has
                     // only the browser's Back button to return with - which is a different place if the file has been
                     // scrolled since. The link goes to the first reference of this note, which is the only one that
