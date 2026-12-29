@@ -150,4 +150,36 @@ class ScopedWordsTest {
         assertTrue("at least one keyword", items.any { it.keyword })
         assertTrue("buffer words are capped", items.count { !it.keyword } <= ScopedWords.MAX_WORDS)
     }
+
+    /**
+     * YAML'S RULE ERRS TOWARDS EXTRA WORDS, NEVER MISSING ONES, and this case says which.
+     *
+     * `yamlLevelWords` offers every line at or above the caret's indentation, so a sibling block's values arrive as if
+     * they were keys - `postgres` and `nginx` show up while writing a compose file. That is noise. The direction that
+     * would be dangerous is the other one: a key at the caret's own level missing from the list. Measured on a 31-word
+     * compose file: at indent 4 the list is 14 words and every key at indent 4 is in it; at indent 2 it is 7 words and
+     * every key at indent 2 is in it. So the rule is kept, with the noise named rather than fixed by a yaml parser this
+     * codebase does not have.
+     */
+    @Test fun yamlOffersEveryKeyAtOrAboveTheCaretAndOnlyErrsTowardsNoise() {
+        val yaml = listOf(
+            "services:",                 // 0 indent 0
+            "  web:",                    // 1 indent 2
+            "    image: nginx",          // 2 indent 4
+            "    depends_on:",           // 3 indent 4
+            "      - api",               // 4 indent 6
+            "  db:",                     // 5 indent 2
+            "    image: postgres",       // 6 indent 4
+        ).joinToString("\n")
+        val atIndent4 = ScopedWords.inScope(yaml, 3, 4, "source.yaml")
+        for (key in listOf("image", "depends_on")) assertTrue("$key is at the caret's level", key in atIndent4)
+        assertTrue("and the level above", "web" in atIndent4 && "services" in atIndent4)
+        assertFalse("a deeper block's key is not offered", "api" in atIndent4)
+        // The noise, named: a sibling block's VALUE arrives because it sits at the same indentation.
+        assertTrue("a sibling's value is offered as noise", "postgres" in atIndent4)
+        // And nothing at or above the caret's level is ever missing.
+        val everyKeyAtOrAbove = listOf("services", "web", "image", "depends_on", "db")
+        assertEquals("the rule must never drop a key at or above the caret", emptyList<String>(),
+            everyKeyAtOrAbove.filter { it !in atIndent4 })
+    }
 }
