@@ -188,8 +188,17 @@ failure has never been seen is not evidence yet.
 | `pasteempty` | the empty-selection guard is removed | 0 - see below |
 | `retargetsame` | the same-address refusal is removed | 1: theSameAddressIsNoEditAtAll |
 | `retargettitle` | the whitespace/parens refusal narrowed to empty-only | 1: aLinkWithATitleIsRefusedRatherThanLosingTheTitle |
+| `pasteimage` | the `!` is never read, so a picture becomes a link | 1: aSelectionThatStartsWithABangAsksForAPicture |
+| `retargetnest` | the bracket scan stops counting depth, so a nested label closes at the inner `]` | 4: the three caret cases and theInnermostLinkIsTheOneTheCaretIsIn |
+| `retargetouter` | innermost preference weakened from `>` to `>=` on the label start | 0 - an equivalent mutant, see below |
 
 Five of the six red, which is what a case has to do before it counts.
+
+`retargetouter` is the one silent mutation here that is NOT a redundant line and NOT a gap. `labelStart > bestLabelStart`
+and `labelStart >= bestLabelStart` differ only when two links share a label start, and no document can produce that - a
+label start is the index of a `[`, and one index cannot open two labels. No case could distinguish the two, so no case is
+missing; the mutation is equivalent, which is a different finding from "nobody asked". Recorded so the next reader does
+not spend a round rediscovering it.
 
 The sixth is the same shape as `codespansnormalise` earlier in this file, and it was answered the same way.
 `pasteempty` deleted `if (selection.isEmpty()) return Plan.Plain` from MdPasteLink.plan and red nothing, because
