@@ -111,6 +111,41 @@ open class KpEditor(ctx: Context) : CodeEditor(ctx) {
         applyBracketEdit(e, w.base); return true
     }
 
+    /**
+     * EVERY PASTE GOES THROUGH HERE, WHICH IS THE POINT OF OVERRIDING IT.
+     *
+     * Sora has six entry points that paste, and all six call `pasteText`: the long-press menu
+     * (EditorContextMenuCreator), the text action window (EditorTextActionWindow), the system paste command
+     * (EditorInputConnection), Sora's own Ctrl+V and KEYCODE_PASTE (EditorKeyEventHandler, twice), and the app's own
+     * branch in MainActivity. The link decision was first wired into the app's branch alone - a function with two
+     * callers when the feature's real entry points were six - so it worked on a desktop chord and did nothing on the
+     * long-press gesture a phone actually uses. Overriding the method all six funnel through is the fix, and the reason
+     * it is here rather than in the activity is that here is where the funnel is.
+     *
+     * WHEN THERE IS NO DECISION THIS DELEGATES TO SUPER AND CHANGES NOTHING. A superclass every editor instance uses is
+     * the wrong place to be clever: a paste that is not a URL over a selection, or any paste at all in a file that is
+     * not markdown, behaves exactly as it did before this override existed.
+     *
+     * `tag` is the Doc this pane is showing (the pane update assigns it), so the scope comes from the document rather
+     * than from a second copy kept in step here.
+     */
+    override fun pasteText(text: CharSequence?) {
+        val r = cursor
+        val selected = if (r.isSelected) {
+            val all = this.text.toString()
+            all.substring(r.left.coerceIn(0, all.length), r.right.coerceIn(0, all.length))
+        } else ""
+        val plan = MdPasteLink.plan((tag as? Doc)?.scope.orEmpty(), selected, text?.toString().orEmpty())
+        if (plan is MdPasteLink.Plan.Linked) {
+            val line = r.leftLine
+            val col = r.leftColumn
+            this.text.replace(r.leftLine, r.leftColumn, r.rightLine, r.rightColumn, plan.text)
+            runCatching { setSelection(line, col + plan.caretAfter) }
+            return
+        }
+        super.pasteText(text)
+    }
+
     override fun commitText(text: CharSequence, applyAutoIndent: Boolean, applySymbolCompletion: Boolean) {
         // A chord such as Ctrl+Alt+] can reach the editor as a control character (U+001D) committed by the keyboard: never insert one over the selection.
         if (text.isNotEmpty() && text.all { it < ' ' && it != '\n' && it != '\t' }) return
