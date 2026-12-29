@@ -35,6 +35,27 @@ class TodoNavTest {
         assertEquals("a marker in a comment with a string in it", "TODO", TodoNav.markerIn("// TODO: use \"x\""))
     }
 
+    @Test fun aMarkerInsideAMultiLineStringIsNotAMarker() {
+        val py = "s = \"\"\"\nTODO: not a task\n\"\"\"\n# TODO: a task\n"
+        assertEquals("the marker after the block is the first task", 3 to "TODO", TodoNav.step(py, 0, true))
+        // THE STATED APPROXIMATION, PINNED: a backtick template literal is tracked like a single quote, so it does NOT
+        // span lines and the marker inside it IS reported. The test says so rather than pretending otherwise.
+        val js = "const t = `\nFIXME: not a task\n`;\n// FIXME: a task\n"
+        assertEquals("a backtick literal spanning lines is not modelled, and this is the documented limit",
+            1 to "FIXME", TodoNav.step(js, 0, true))
+    }
+
+    @Test fun aSingleQuoteDoesNotSwallowTheRestOfTheFile() {
+        val code = "x = 'unterminated\n// TODO: a task\n"
+        assertEquals(1 to "TODO", TodoNav.step(code, 0, true))
+    }
+
+    @Test fun theFileMaskIsPerLineAndTripleAware() {
+        val masks = TodoNav.masks(listOf("a \"b\"", "\"\"\"", "TODO", "\"\"\""))
+        assertEquals(listOf(false, false, true, true, true), masks[0].toList())
+        assertEquals("the line inside a triple-quoted block is all inside", listOf(true, true, true, true), masks[2].toList())
+    }
+
     @Test fun theQuotedMaskIsPerLineAndDocumented() {
         val mask = TodoNav.quotedMask("a \"b\" c")
         assertEquals(listOf(false, false, true, true, true, false, false), mask.toList())

@@ -33,20 +33,25 @@ object TodoNav {
     fun step(text: String, from: Int, forward: Boolean): Pair<Int, String>? {
         if (text.isEmpty()) return null
         val lines = text.split("\n")
+        // THE MASK IS PER FILE, NOT PER LINE: a marker inside a string that opened on an earlier line is data too, and a
+        // line-local scan cannot see that it is inside anything.
+        val masks = masks(lines)
         if (forward) {
             var i = from + 1
-            while (i < lines.size) { markerIn(lines[i])?.let { return i to it }; i++ }
+            while (i < lines.size) { markerIn(lines[i], masks[i])?.let { return i to it }; i++ }
         } else {
             var i = minOf(from - 1, lines.size - 1)
-            while (i >= 0) { markerIn(lines[i])?.let { return i to it }; i-- }
+            while (i >= 0) { markerIn(lines[i], masks[i])?.let { return i to it }; i-- }
         }
         return null
     }
 
-    /** The first marker in [line], or null. Exposed because the caller reports which one it found. */
-    fun markerIn(line: String): String? {
+    /** The first marker in [line] on its own, or null. For a file, pass the file mask: see [masks]. */
+    fun markerIn(line: String): String? = markerIn(line, quotedMask(line))
+
+    /** The first marker in [line] that is outside the quoted spans [quoted] marks, or null. */
+    fun markerIn(line: String, quoted: BooleanArray): String? {
         val upper = line.uppercase()
-        val quoted = quotedMask(line)
         for (m in MARKERS) {
             var at = upper.indexOf(m)
             while (at >= 0) {
@@ -62,6 +67,66 @@ object TodoNav {
             }
         }
         return null
+    }
+
+    /**
+     * Which characters of each line sit inside a quoted span, tracked ACROSS lines.
+     *
+     * A TRIPLE QUOTE SPANS LINES AND A SINGLE ONE DOES NOT. The three-times-repeated double quote and single quote are how
+     * Python and several other languages write a multi-line string, and a marker inside one is data for the whole block;
+     * a single-quoted string still open at the end of a line is treated as closed there, because most languages do not let
+     * it span lines and carrying it forward would swallow the rest of the file after one stray quote.
+     *
+     * Backticks are tracked like single quotes, so a template literal that spans lines is NOT modelled - the same
+     * approximation the line-local scan makes, stated rather than hidden.
+     */
+    fun masks(lines: List<String>): List<BooleanArray> {
+        val out = ArrayList<BooleanArray>(lines.size)
+        var quote = ' '
+        var triple = false
+        for (line in lines) {
+            val mask = BooleanArray(line.length)
+            var i = 0
+            while (i < line.length) {
+                val c = line[i]
+                if (quote != ' ') {
+                    mask[i] = true
+                    if (c == '\\' && !triple && i + 1 < line.length) { mask[i + 1] = true; i += 2; continue }
+                    if (triple) {
+                        if (c == quote && i + 2 < line.length && line[i + 1] == quote && line[i + 2] == quote) {
+                            mask[i + 1] = true
+                            mask[i + 2] = true
+                            i += 3
+                            quote = ' '
+                            triple = false
+                            continue
+                        }
+                    } else if (c == quote) {
+                        quote = ' '
+                    }
+                    i++
+                    continue
+                }
+                if (c == '"' || c == '\'' || c == '`') {
+                    if (i + 2 < line.length && line[i + 1] == c && line[i + 2] == c) {
+                        mask[i] = true
+                        mask[i + 1] = true
+                        mask[i + 2] = true
+                        quote = c
+                        triple = true
+                        i += 3
+                        continue
+                    }
+                    quote = c
+                    mask[i] = true
+                }
+                i++
+            }
+            // A single-line quote does not survive the newline; a triple one does.
+            if (!triple) quote = ' '
+            out.add(mask)
+        }
+        return out
     }
 
     /**
