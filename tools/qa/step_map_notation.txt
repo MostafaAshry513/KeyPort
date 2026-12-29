@@ -10,3 +10,4 @@ TXT0-TXT5 :: a range: TXT0 through TXT5
 # A HYPHENATED WORD is prose that happens to look like an id. These two are the only ones the reader finds.
 Files-app :: prose: the words "Files app" hyphenated in a sentence, not a row
 GT8-font :: prose: a sentence about the GT8 font, not a row
+BDFIT-fs1 :: prose about an id the script builds from a loop variable (viewer_fit.sh emits BDFIT-fs1.0/.3/.5), so ROW_INDEX cannot list it and no ledger record carries the literal string - R01a's clause says so and says the clause stays unassertable until the script emits literal ids

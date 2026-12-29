@@ -558,9 +558,20 @@ def main(argv):
     # upper-case only, so `R16a-QUICKOPEN-1S` was read as `QUICKOPEN-1S` - the `a` ends the first segment and the match
     # restarts after the hyphen. Sixteen ids looked like drift against the index when the matrix had been naming them
     # correctly all along, and the reader was the thing that was wrong.
+    # THE PERMISSIVE SCANNER IS PERMISSIVE ABOUT ONE THING ONLY: a mixed-case part. R16a-COLD-MEDIAN is a real id whose
+    # first part carries a lower-case letter, which ID_RE cannot read, and this list exists to find ids the shape cannot
+    # read. It was permissive about everything, so it read the prose "MANUAL-only" as an id and reported it as a claim on
+    # a row that has no row - two of them, in F04 and F08. A token is an id here when every hyphen part is upper-case, OR
+    # when it carries a digit: MANUAL-only has a lower-case part and no digit, so it is prose, and R16a-COLD-MEDIAN has
+    # digits so it stays.
     RAW_ID = re.compile(r'(?<![A-Za-z0-9_-])([A-Z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+)(?![A-Za-z0-9_-])')
+
+    def _raw_is_id(tok):
+        if re.search(r'[0-9]', tok):
+            return True
+        return all(part == part.upper() for part in tok.split('-'))
     for _s, _n, checks in rows:
-        raw.update(RAW_ID.findall(checks))
+        raw.update(t for t in RAW_ID.findall(checks) if _raw_is_id(t))
     # THE EXCLUSIONS ARE A FILE, NOT A TOLERANCE. Everything taken out of this count is named in step_map_notation.txt
     # with the reason it is not a row, so a reader can argue with the rule instead of with a number.
     NOTATION = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'step_map_notation.txt')
