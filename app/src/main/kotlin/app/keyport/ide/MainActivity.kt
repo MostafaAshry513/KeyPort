@@ -8328,6 +8328,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 val note = if (useRegex && !pcre) " (grep -P is not available on this server, using -E)" else ""
                 // GREP'S STATUS COMES BACK WITH THE HITS: exit 1 is "no lines selected" and exit 2 is "could not run",
                 // and exec drops both, so a search that never ran used to read as a search that found nothing.
+                // WHAT RAN, AND WHERE. palInfo carries "Searching <dir> ..." only until the answer replaces it, and nothing
+                // else recorded the directory or the pattern - so a run could not tell a search of the wrong tree from a
+                // search of the right one that found nothing, and F09-SERVER-GREP's run 52544519606 was undecidable for
+                // exactly that reason. One line, before the search, naming the three things that decide it.
+                android.util.Log.i("KeyPort", "grep dir=${remoteFs.cwd} mode=$mode pattern=${q.take(80)}")
                 val listing = RemoteGrep.parse(remoteFs.exec(RemoteGrep.command(shq(remoteFs.cwd), "'$esc'", mode, caseSens)))
                 val rows = listing.hits.map { h ->
                     PRow("${h.path.removePrefix(remoteFs.cwd).trimStart('/')}:${h.line}  ${h.text.trim().take(70)}") { openRemote(h.path, h.line) }

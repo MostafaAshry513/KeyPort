@@ -50,6 +50,29 @@ class RemoteGrepTest {
         assertTrue("names what it could not read: ${l.note}", l.note.contains("Binary file /srv/p/x.bin matches"))
     }
 
+    /**
+     * THE THREE ANSWERS ARE THREE DIFFERENT SENTENCES.
+     *
+     * Found-nothing, never-ran and failed are three states, and the defect this pins is that two of them printed the same
+     * words: an empty body with no status fell through to "No results", so a search that never ran was indistinguishable
+     * from a search that found nothing. A test per state would pass on a build where all three say "No results", so the
+     * assertion here is that the sentences DIFFER - which is the property, not a wording.
+     */
+    @Test fun theThreeAnswersAreThreeSentences() {
+        val foundNothing = RemoteGrep.parse("KPRC=1\n")
+        val neverRan = RemoteGrep.parse("")
+        val failed = RemoteGrep.parse("KPRC=2\n")
+        val sentences = listOf(
+            if (foundNothing.ok) "No results" else foundNothing.refusal,
+            if (neverRan.ok) "No results" else neverRan.refusal,
+            if (failed.ok) "No results" else failed.refusal,
+        )
+        assertEquals("the three states must not share a sentence: $sentences", 3, sentences.toSet().size)
+        assertTrue("names the absence: ${neverRan.refusal}", neverRan.refusal.contains("did not answer"))
+        assertTrue("names the status: ${failed.refusal}", failed.refusal.contains("exited 2"))
+        assertTrue("no hits claimed: ${neverRan.hits}", neverRan.hits.isEmpty())
+    }
+
     /** No marker at all is not a refusal: an older server, or output with no status, still lists what came back. */
     @Test fun noStatusIsNotARefusal() {
         val l = RemoteGrep.parse("/srv/p/a.kt:1:x\n")

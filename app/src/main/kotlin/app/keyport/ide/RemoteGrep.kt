@@ -44,6 +44,16 @@ object RemoteGrep {
         if (status != null && status >= 2) {
             return Listing(emptyList(), "grep exited $status on the server: the search could not run", "", emptyList())
         }
+        // A MARKER THAT NEVER CAME, WITH NOTHING BESIDE IT, IS THE THIRD ANSWER AND IT WAS STILL PRINTING THE FIRST.
+        // The command prints KPRC= after the hits, so the marker is absent only when the server did not answer at all -
+        // the session dropped, the exec returned nothing, or the command never started. That is exactly the case this
+        // object exists for ("a search that never ran read as a search that found nothing") and it was one branch short:
+        // an empty body with no status fell through to hits=empty, which the palette prints as "No results". Hits with no
+        // marker stay an answer - an older server, RemoteGrepTest.noStatusIsNotARefusal - so only the empty case refuses.
+        if (status == null && body.isEmpty()) {
+            return Listing(emptyList(),
+                "the server did not answer, so the search did not run (no status line and no output from grep)", "", emptyList())
+        }
         val hits = ArrayList<Hit>()
         val skipped = ArrayList<String>()
         for (l in body) {
