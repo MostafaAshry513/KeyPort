@@ -129,6 +129,11 @@
    "grammar": "textmate/languages-extra/lua/lua.tmLanguage.json",
    "name": "lua",
    "scopeName": "source.lua"
+  },
+  {
+   "grammar": "textmate/languages-extra/diff/diff.tmLanguage.json",
+   "name": "diff",
+   "scopeName": "source.diff"
   }
  ]
 }

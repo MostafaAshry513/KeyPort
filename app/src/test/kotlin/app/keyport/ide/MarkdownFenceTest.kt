@@ -41,7 +41,26 @@ class MarkdownFenceTest {
      *
      * Every one is a fence block vscode's markdown grammar declares and this app cannot colour, because the grammar is
      * not vendored. Adding one is a bundling decision (a file, its provenance, an index entry and a licence) and not a
-     * fix, which is why they are listed rather than chased. The reasons are grouped by what kind of absence it is.
+     * fix, which is why they are listed rather than chased. The reasons are grouped by what kind of absence it is, and
+     * the three groups are the decision that was made on 2026-12-29 when six of these were bundled (diff, dart, latex,
+     * powershell, C# and swift - see the entries that left this map):
+     *
+     *   - A REAL LANGUAGE A PHONE READER RARELY MEETS (perl, r, julia, clojure, coffee, fsharp, vb, batchfile, bibtex,
+     *     pug, handlebars). The absence is a likelihood judgement, and it can change without anything in the tree
+     *     changing - which is why the size is written beside each: perl is 5.4 KB gzipped, r is 15.4 KB.
+     *   - A LANGUAGE VSCODE DOES NOT BUNDLE (scala, elixir, erlang, perl.6). There is no file to copy from the set this
+     *     tree vendors from, so bundling one means choosing a third-party source and doing its provenance - a decision
+     *     with its own risk, not a size question.
+     *   - NOT A LANGUAGE A FENCE IS WRITTEN IN (js.regexp, regexp.python: sub-grammars for regexp literals inside
+     *     another language), and vscode's OWN EDITORS (log, git-commit, git-rebase), which are screens, not source.
+     *
+     * WHAT THE SIX DO NOT BUY, said here rather than found later: LaTeX is the one with a limit worth knowing before you
+     * look at it. Its grammar includes ten grammars this tree does not ship - source.asy, source.asymptote,
+     * source.cpp.embedded.latex, source.dot, source.gnuplot, source.haskell, source.julia, source.scala, text.tex and
+     * text.tex.markdown_latex_combined - so ten regions inside a .tex file stay unhighlighted while the rest of it
+     * colours. They are in tools/qa/grammar_include_baseline.txt as debt, and a reader who is told "LaTeX" and then
+     * finds a flat maths environment should have been told first. The other five carry no external include at all
+     * except themselves, so what they buy is the whole file.
      */
     private val noGrammar = mapOf(
         "source.asp.vb.net" to "no VB.NET grammar in the tree",
@@ -50,7 +69,6 @@ class MarkdownFenceTest {
         "source.coffee" to "no CoffeeScript grammar in the tree",
         "source.cs" to "no C# grammar in the tree",
         "source.dart" to "no Dart grammar in the tree - the fence tag is right, the grammar is missing",
-        "source.diff" to "no diff grammar in the tree",
         "source.elixir" to "no Elixir grammar in the tree",
         "source.erlang" to "no Erlang grammar in the tree",
         "source.fsharp" to "no F# grammar in the tree",
