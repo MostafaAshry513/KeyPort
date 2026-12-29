@@ -40,6 +40,11 @@ question to them, and this file says so rather than counting their green as evid
 | `remoteimages` | `MdRemoteImages.sampleFor`: the sample never follows the smaller side | 1 |
 | `tokenizeonce` | `MdPreview`: the block is tokenized twice instead of once | 2 |
 
+| `exportname` | `MdExport.htmlName`: the markdown extension is kept, so `notes.md` exports as `notes.md.html` | 1 |
+| `exportquestion` | `MdExport.besideQuestion`: a document with nothing relative is asked where to save anyway | 2 |
+| `exportsingular` | `MdExport`: one relative target is counted in the plural | 1 |
+| `exportcount` | `MdExport.elsewhereNote`: the warning counts two targets whatever the document has | 2 |
+
 ### The silent mutation, and what became of it
 
 A mutation of `normalise`'s first clamp was silent: it removed the line, the diff showed the source changed, and nothing
@@ -85,19 +90,18 @@ question is gone from the table with it, because there is no longer a line to re
 | `MarkdownRendererTest` | 2 | - | NOT ASKED YET |
 | `MarkdownThemeTest` | 6 | - | NOT ASKED YET |
 | `MdCodeTokenizerTest` | 6 | - | cannot run on a bare JVM (android/tm4e), so not asked here |
-| `MdExportTest` | 5 | - | NOT ASKED YET |
+| `MdExportTest` | 5 | exportname, exportquestion, exportsingular, exportcount | asked: those four -> 5 of 5 cases red, 6 red in all |
 | `MdPreviewTest` | 2 | - | NOT ASKED YET |
 
 ## Not asked yet
 
-6 classes, 20 cases:
+5 classes, 15 cases:
 
 1. `MarkdownThemeTest` (6)
-2. `MdExportTest` (5)
-3. `MarkdownFenceTest` (3)
-4. `MarkdownMemoDiffTest` (2)
-5. `MarkdownRendererTest` (2)
-6. `MdPreviewTest` (2)
+2. `MarkdownFenceTest` (3)
+3. `MarkdownMemoDiffTest` (2)
+4. `MarkdownRendererTest` (2)
+5. `MdPreviewTest` (2)
 
 The four object-`main` suites among them (MarkdownRendererTest, MarkdownFenceTest, MarkdownMemoDiffTest, MdPreviewTest)
 run through their own runner rather than JUnit's, so asking them is a different harness call and not a different question.
