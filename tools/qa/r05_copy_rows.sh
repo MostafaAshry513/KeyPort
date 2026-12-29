@@ -32,6 +32,7 @@
 # (tools/qa/mutations/term-copy-off.patch). The row is written with its RAW status, so it goes FAIL there,
 # and COPYCTL passes only when it does.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/app_alive.inc.sh"   # alive(): the app process, with one retry for a dropped adb call
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-r05-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
@@ -61,7 +62,6 @@ shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
 . "$(dirname "$0")/lib/row_cells.inc.sh"   # res()/resm(): the row writers, one copy instead of a private copy per script
 . "$(dirname "$0")/lib/rows.inc.sh"   # resn(): the non-asserting writer, one copy
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
-alive() { $ADB shell pidof $PKG >/dev/null; }
 
 # A DEVICE THAT IS GONE IS NOT AN APP THAT DIED, AND A ROW THAT RECORDS A DEATH SAYS SO. The app-death checks below
 # run only against a device adb can still see, and not at all for a row that set ROW_EXPECT_DEAD=1 - the predicate

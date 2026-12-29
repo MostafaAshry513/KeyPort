@@ -29,6 +29,7 @@ ADB=${ADB:-adb}
 $ADB wait-for-device
 . "$(dirname "$0")/lib/rows.inc.sh"        # resn(): the shared no-signal writer
 . "$(dirname "$0")/lib/row_cells.inc.sh"   # res(), resm(), row_flatten(): the shared writers
+. "$(dirname "$0")/lib/app_alive.inc.sh"  # alive(): lib/row_cells.inc.sh calls it, and the definition lives in one place now
 . "$(dirname "$0")/lib/anr.inc.sh"                        # crashed(): the windowed crash reader
 anr_suppress "$OUT" setup || true
 . "$(dirname "$0")/lib/ready.inc.sh"                       # fresh(): the cold start, in the one place that owns it

@@ -28,6 +28,7 @@ ADB=${ADB:-adb}   # the adb binary: defaulted here so the name is never empty in
 # to a byte by a reader holding the archive, and "73" only resolved to s73.xml by inference. The dumps and screenshots were
 # always in the artifact; what was missing was the sentence that lets a reader reach them.
 . "$(dirname "$0")/lib/apk_arg.inc.sh"   # apk_arg(): the APK is the first argument, and a flag there is refused
+. "$(dirname "$0")/lib/app_alive.inc.sh"   # alive(): the app process, with one retry for a dropped adb call
 APK=$(apk_arg "$@") || exit 2; OUT=${2:-r07-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
@@ -69,7 +70,6 @@ done
 # evidence showing the row HAD measured something - "text: onetwothree&#10;four" - because the guard was failing on
 # `alive: command not found` rather than on a dead app. A guard that cannot find its own subject reads exactly like a
 # product failure, which is why the sentence it writes has to be true.
-alive() { adb shell pidof $PKG >/dev/null || { sleep 2; adb shell pidof $PKG >/dev/null; }; }   # one failed pidof is not a death certificate: adb can drop a call under load, and the row must not read that as a crash
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 calt()  { adb shell input keycombination $CTRL $ALT ${K[$1]}; sleep 1; }
 key()   { local _k="${K[$1]}"; [ -n "$_k" ] || { echo "harness: key() has no map entry for '$1' - a key that expands to nothing presses nothing and does not fail" >&2; exit 2; }; $ADB shell input keyevent "$_k"; sleep 0.6; }
