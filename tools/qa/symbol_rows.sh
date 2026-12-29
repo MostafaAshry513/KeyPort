@@ -76,20 +76,9 @@ tap_text() { dump "$1" >/dev/null 2>&1 || return 1
   text_attrs_center "$OUT/$1.xml" "$2"; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; $ADB shell input tap $xy; sleep 1.5; return 0; }
 palcmd() { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
+. "$(dirname "$0")/lib/palette.inc.sh"   # palrows(): the palette's own row count for a query, so a missing command abstains
 
-# palrows QUERY TAG -> the number of rows the palette listed for QUERY, from the app's own line.
-#   THE APP WRITES `palette <where> mode=<mode> index=<i> of <n>` on every change, so the LAST such line after the query is
-#   typed is this query's list, and n=0 means the build carries no command whose label matches. That is the difference
-#   between "the command ran and did nothing" and "the command is not in this build", and a row that cannot tell them
-#   writes the first when the truth is the second.
-palrows() { # QUERY TAG
-  local q=$1 tag=$2 mark line
-  mark=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
-  cshift p; sleep 1; txt "$q"; sleep 1; shot "$tag"
-  line=$(tail -n +$((mark + 1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -o 'palette [a-z]* mode=[A-Za-z]* index=[0-9-]* of [0-9]*' | tail -1)
-  PAL_LAST=$line
-  printf '%s' "$line" | sed -n 's/.* of \([0-9]*\)$/\1/p'
-}
+
 hasc()   { texts "$2" | grep -cF -- "$1"; }        # text nodes containing a literal string
 hasex()  { texts "$2" | grep -cxF -- "$1"; }       # text nodes exactly equal to a literal string
 park()   { $ADB shell input keycombination $CTRL $(keycode_of end); sleep 0.8; key enter; sleep 0.8; }
@@ -446,7 +435,11 @@ fi
 tree_pick sym_a.py 8 >/dev/null 2>&1; sleep 3; park
 $ADB shell input keycombination $CTRL $(keycode_of home); sleep 1                 # Ctrl+Home: line 1, above every symbol
 N0=$(status sn0)
-palcmd "Go: Next Symbol"; sleep 2
+SNROWS=$(palrows "Go: Next Symbol" sn-palette)
+if [ "${SNROWS:-x}" = 0 ]; then
+  resn SYMBOL-NEXT "caret on the first line, palette Go: Next Symbol: the caret moves to the next symbol's line and the toast names it" "this build carries no palette command 'Go: Next Symbol': the palette listed 0 rows for that query (its own line '${PAL_LAST:-none}'), so the command was never pressed and nothing about the caret was measured"
+else
+sleep 2
 N1=$(status sn1); NTO=$(texts sn-toast); NTO1=$(printf '%s' "$NTO" | tr '\n' '|')
 N_R=0; [ -n "$N1" ] && N_R=1
 N_A=0; [ -n "$N1" ] && [ "$N1" != "$N0" ] && N_A=1
@@ -460,7 +453,12 @@ if [ -z "$NWHY" ]; then
 else
   resn SYMBOL-NEXT "caret on the first line, palette Go: Next Symbol" "$NWHY"
 fi
-palcmd "Go: Previous Symbol"; sleep 2
+fi
+SPROWS=$(palrows "Go: Previous Symbol" sp-palette)
+if [ "${SPROWS:-x}" = 0 ]; then
+  resn SYMBOL-PREV "from that symbol, palette Go: Previous Symbol: the caret moves back to a different line" "this build carries no palette command 'Go: Previous Symbol': the palette listed 0 rows for that query (its own line '${PAL_LAST:-none}'), so the command was never pressed and nothing about the caret was measured"
+else
+sleep 2
 P1=$(status sp1); PTO=$(texts sp-toast); PTO1=$(printf '%s' "$PTO" | tr '\n' '|')
 P_R=0; [ -n "$P1" ] && P_R=1
 P_A=0; [ -n "$P1" ] && [ "$P1" != "$N1" ] && P_A=1
@@ -471,6 +469,7 @@ if [ -z "$PWHY" ]; then
   res SYMBOL-PREV "from that symbol, palette Go: Previous Symbol: the caret moves back to a different line (status '${N1:-unread}' -> '$P1')" 1 "status before '$N1', after '$P1'; toast nodes '$PTO1'"
 else
   resn SYMBOL-PREV "from that symbol, palette Go: Previous Symbol" "$PWHY"
+fi
 fi
 
 printf '\n' >> "$OUT/results.md"
