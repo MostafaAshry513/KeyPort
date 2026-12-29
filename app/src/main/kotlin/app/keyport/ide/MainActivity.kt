@@ -496,8 +496,14 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
      */
     private val gitLocal by lazy { GitRemote { cmd -> LocalGit.run(localShell(), cmd) } }
 
-    /** Asked once per process: a device does not gain or lose git while the app is open. */
-    private val localGitInstalled by lazy { LocalGit.installed(localShell()) }
+    /**
+     * The last answer to "is git installed", with its age.
+     *
+     * Not `by lazy`: a device DOES gain git while the app is open (a Termux install, a package manager), and a
+     * process-lifetime answer kept saying "git isn't installed on this device" until the app was restarted. The panel
+     * reads it through [LocalGit.Check.fresh], which expires it, and asks again when it has expired.
+     */
+    private var gitCheck by mutableStateOf<LocalGit.Check?>(null)
 
     /**
      * The open folder as a device path, or null when what is open is a server folder.
@@ -2949,7 +2955,11 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 if (!LocalGit.readable(localDir, remoteFs.cwd)) { panelGitDir = ""; err = "Open a server folder (SFTP) to use Git here"; changes = null; return@LaunchedEffect }
                 // AND AN ABSENT GIT SAYS SO, rather than drawing an empty list: "no changes" and "nothing was read"
                 // are the same picture otherwise, which is the defect this whole panel has been rebuilt around.
-                LocalGit.localError(localDir, localGitInstalled)?.let { msg ->
+                // ASKED HERE, ONCE PER OPENING: an answer that is still fresh is reused, so the stage and commit clicks
+                // that re-run this effect do not spawn a shell each time.
+                val installed = LocalGit.Check.fresh(gitCheck, System.currentTimeMillis())
+                    ?: LocalGit.installed(localShell()).also { gitCheck = LocalGit.Check(it, System.currentTimeMillis()) }
+                LocalGit.localError(localDir, installed)?.let { msg ->
                     panelGitDir = dir; err = msg; changes = null; return@LaunchedEffect
                 }
                 // THE TREE THESE ROWS COME FROM, RECORDED WHERE THE READ HAPPENS. Reading remoteFs.cwd at draw time would

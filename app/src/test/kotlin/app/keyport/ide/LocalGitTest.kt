@@ -91,6 +91,31 @@ class LocalGitTest {
         assertNull("home: is not this device's storage", LocalGit.devicePath("home:Documents/a.kt"))
     }
 
+    // ---- an answer about the device is a fact at a moment, not a property of the process ----
+
+    @Test fun noAnswerMeansAsk() {
+        assertNull("nothing asked yet", LocalGit.Check.fresh(null, 1_000_000L))
+    }
+
+    @Test fun aFreshAnswerIsReused() {
+        val c = LocalGit.Check(installed = true, at = 1_000_000L)
+        assertEquals(true, LocalGit.Check.fresh(c, 1_000_000L))
+        assertEquals(true, LocalGit.Check.fresh(c, 1_000_000L + LocalGit.Check.MAX_AGE_MS))
+    }
+
+    /** THE CONTROL FOR THE WHOLE POINT: a user who installs git while the panel is open must not need a restart. */
+    @Test fun anOldAnswerExpires() {
+        val c = LocalGit.Check(installed = false, at = 1_000_000L)
+        assertNull("one millisecond past the age, it has to be asked again",
+            LocalGit.Check.fresh(c, 1_000_000L + LocalGit.Check.MAX_AGE_MS + 1))
+    }
+
+    /** A device clock that went backwards must not make the answer immortal. */
+    @Test fun aBackwardsClockDoesNotKeepAnAnswerForever() {
+        val c = LocalGit.Check(installed = false, at = 2_000_000L)
+        assertEquals(false, LocalGit.Check.fresh(c, 1_000_000L))
+    }
+
     // ---- the executor, driven through the parse path, against a real repository ----
 
     @Test fun aCleanRepositoryReadsClean() {

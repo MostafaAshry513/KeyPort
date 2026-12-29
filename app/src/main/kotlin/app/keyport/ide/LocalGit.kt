@@ -92,6 +92,29 @@ object LocalGit {
     }
 
     /**
+     * A git check and when it was taken.
+     *
+     * THE ANSWER IS A FACT ABOUT THE DEVICE AT A MOMENT, not a property of the process: a user who installs git while the
+     * app is running - Termux, a package manager, a sideloaded binary - had to restart the app before the panel stopped
+     * telling them git was missing, because the answer was taken once in the process's lifetime and kept forever. So the
+     * answer carries its own age, and [fresh] is the only way to read it: an answer that is old enough to be worth asking
+     * again returns null, and the caller asks.
+     *
+     * The age is one panel opening's worth of time. Re-asking on every panel tick would spawn a shell for each stage and
+     * commit click; never asking again is what the process-lifetime cache already did wrong. Five minutes is long enough
+     * that a user working in the panel pays nothing, and short enough that a user who just installed git sees it.
+     */
+    data class Check(val installed: Boolean, val at: Long) {
+        companion object {
+            const val MAX_AGE_MS = 5 * 60 * 1000L
+
+            /** The answer to show, or null when it is old enough that it has to be asked again. */
+            fun fresh(check: Check?, now: Long): Boolean? =
+                if (check != null && now - check.at <= MAX_AGE_MS) check.installed else null
+        }
+    }
+
+    /**
      * True when [shell] can find a git to run.
      *
      * The exit status is the answer, not the presence of output: a shell that could not start at all returns its own
