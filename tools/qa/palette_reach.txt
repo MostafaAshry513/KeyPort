@@ -109,6 +109,7 @@ edit.stripHtml	Edit: Strip HTML Tags from the Selection
 edit.stripInvisible	Edit: Remove Invisible Characters
 edit.stripListMarkers	Edit: Remove the List Markers
 edit.tableColumnDelete	Edit: Delete the Table Column at the Caret
+edit.tableColumnLeft	Edit: Insert a Table Column to the Left
 edit.tableColumnRight	Edit: Insert a Table Column to the Right
 edit.tableRowAbove	Edit: Insert a Table Row Above
 edit.tableRowBelow	Edit: Insert a Table Row Below
