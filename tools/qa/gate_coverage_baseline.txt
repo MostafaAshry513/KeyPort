@@ -11,16 +11,17 @@
 # The count may only fall; a new checker reds until a subject names it.
 # Measured with: python3 tools/qa/gate_coverage_check.py --baseline tools/qa/gate_coverage_baseline.txt
 #
-# THE FOUR ARE NOT ONE KIND OF DEBT, and the difference is the point:
+# THE THREE ARE NOT ONE KIND OF DEBT, and the difference is the point:
 #   apk_check.py               takes an APK path as argv[1]. Its subject is the built artifact, so its home is a job that
 #                              has one - not the host gate, which never downloads an APK.
 #   layout_check.py            takes a file path as argv[1] for the same reason: it judges a document the run produced.
 #   generated_region_check.py  takes --patch or --range. Its subject is a patch, so it belongs where patches are handed
 #                              over; with no argument it exits 2 and names its own usage.
-#   snippet_gate_check.py      RUNS ON THE HOST AND RETURNS 0: 6 call sites of publishSnippetRows/publishPlan, 6 guarded,
-#                              0 unguarded. So this one is gateable today and the debt is one subject line in host_all.py,
-#                              not a missing capability. It is listed rather than wired here because the gate list is not
-#                              this file's to change, and a name in this file is the record that the debt exists.
-ungated=4
-names=apk_check.py generated_region_check.py layout_check.py snippet_gate_check.py
+#   snippet_gate_check.py      WAS THE FOURTH AND IS WIRED NOW: it runs on the host and returns 0 (6 call sites of
+#                              publishSnippetRows/publishPlan, 6 guarded, 0 unguarded), so its debt was one subject line in
+#                              host_all.py rather than a missing capability. That line is in host_all.py, its name is gone
+#                              from the list below, and the ceiling fell 4 -> 3 because a checker was wired and not because
+#                              a checker was weakened. This entry is kept as the reason the debt was paid, not as an entry.
+ungated=3
+names=apk_check.py generated_region_check.py layout_check.py
 measured_on=2026-12-29

@@ -60,6 +60,11 @@ CHECKS = [
     # neither can see the two shapes this one reads: a chord assigned to two commands, and a chord advertised with
     # Shift whose handler branch never tests Shift. Both shipped on 2026-12-25 - Ctrl+Shift+M is assigned to two
     # commands, and Ctrl+Shift+W closed the active tab while the palette advertised Terminal: Close Terminal.
+    # A CHECKER NOBODY GATES PRODUCES NO VERDICT, and this one was in the tree, green on the host, and named by nothing:
+    # six call sites of publishSnippetRows/publishPlan, six guarded, zero unguarded - a debt of one line of wiring rather
+    # than of a checker being written. gate_coverage_check counted it as ungated and this line pays that debt; the count
+    # moved from 4 to 3 because the checker was WIRED, not because the checker was weakened.
+    ('snippet gate check', [PY, 'tools/qa/snippet_gate_check.py'], {}),
     ('chord check', [PY, 'tools/qa/chord_check.py'], {}),
     ('chord check self-test', [PY, 'tools/qa/chord_check.py', '--self-test'], {}),
     # A PREDICATE THAT REFUSES A CORRECT PICKER CANNOT BE CAUGHT BY A ROW RUNNING ON ONE, because the row reports the
