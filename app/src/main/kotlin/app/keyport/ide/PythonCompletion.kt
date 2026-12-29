@@ -37,6 +37,18 @@ object PythonRuntime {
     }
 }
 
+/**
+ * A provider that wants a member list asked for when a '.' is typed.
+ *
+ * THE DOT TRIGGER IS GATED ON THIS, not on the file being Python: the editor asks any language that declares it, so
+ * turning it on for another provider is a decision somebody makes here rather than a side effect of the handler
+ * existing. The remote/LSP provider does not declare it - its member-access answer is unmeasured - so nothing about it
+ * changes when this lands.
+ */
+interface AsksOnDot {
+    val asksOnDot: Boolean
+}
+
 /** TextMate highlighting plus jedi completion for Python. Falls back to word completion if jedi is not ready. */
 class PythonLanguage(
     private val base: TextMateLanguage,
@@ -48,7 +60,9 @@ class PythonLanguage(
      * a module at the project root; this covers a module beside the file in a subfolder, which the root does not.
      */
     private val jediPath: String? = null,
-) : Language by base {
+) : Language by base, AsksOnDot {
+
+    override val asksOnDot: Boolean get() = true
 
     /** What jedi is told the file is: its real path when the app can name one, else the tab's name, as before. */
     private val pathForJedi: String? get() = jediPath ?: filePath

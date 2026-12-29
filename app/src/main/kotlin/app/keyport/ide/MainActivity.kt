@@ -2771,6 +2771,23 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
                 }
             }
             scheduleGitMarks(ed)
+            // A TYPED DOT ASKS FOR THE MEMBERS, AND ONLY WHEN NOTHING IS ON SCREEN. Replacing a popup the person is
+            // reading is worse than not opening one, so a window that is already up is left to the keystroke path that
+            // filters it. The capability is the language's, not a file-extension test: see AsksOnDot. A dot inside a
+            // string asks too - "abc". is real member access in Python and the members are str's - and a dot in a
+            // comment costs one dismissible popup, which is cheaper than a parser in front of a one-line feature.
+            // THE REQUEST LINE AND THE PUBLISH LINE ARE READ TOGETHER: this one says a member request was made and
+            // where, and PythonCompletion's "published ... member=true" line says what came back. A row needs both,
+            // because "asked and got nothing" and "never asked" are the same screen.
+            if (ev.action == io.github.rosemoe.sora.event.ContentChangeEvent.ACTION_INSERT && ev.changedText == "." && ed === editor) {
+                val lang = (ed.tag as? Doc)?.let { d -> runCatching { editorLanguage(d) }.getOrNull() }
+                val asks = (lang as? AsksOnDot)?.asksOnDot == true
+                val win = runCatching { ed.getComponent(io.github.rosemoe.sora.widget.component.EditorAutoCompletion::class.java) }.getOrNull()
+                if (asks && win != null && !win.isShowing()) {
+                    android.util.Log.i("KeyPort", "popup-dot-request line=" + (ed.cursor.leftLine + 1) + " col=" + (ed.cursor.leftColumn + 1) + " lang=" + (lang?.javaClass?.simpleName ?: "?"))
+                    win.requireCompletion()
+                }
+            }
             if (ev.action == io.github.rosemoe.sora.event.ContentChangeEvent.ACTION_INSERT && ev.changedText.indexOf('\u0000') >= 0) {
                 // A NUL must never reach the document (it corrupts saves). Remove it once this event is done.
                 android.util.Log.w("KeyPort", "NUL inserted at ${ev.changeStart.index}-${ev.changeEnd.index} text=${ev.changedText.codePoints().toArray().joinToString(",")} cursor=${ed.cursor.left}-${ed.cursor.right}", Throwable("nul-origin"))
