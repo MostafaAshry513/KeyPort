@@ -182,15 +182,22 @@ ctrl p; sleep 2                                               # the file palette
 # FIRST USE IN THIS SESSION, which is the only moment this control can run: once a replace has happened, planFind holds
 # its text and the command has something to repeat. A command that opened an empty plan or a prompt here would be
 # measuring nothing, so the row asserts the refusal by its id and the absence of the attempt.
-N0=$(grep -c 'id=replace.none' "$OUT/logcat-full.txt" || true)
-A0=$(grep -c 'id=replace.again' "$OUT/logcat-full.txt" || true)
+# THE READ'S OWN EXIT, NOT ONLY THE CAPTURE'S. `|| true` makes a grep that could not read the file indistinguishable from
+# one that counted zero, and this row's verdict is a difference of two counts: two failures cancel into a PASS. grep -c
+# exits 1 when it matched nothing - a real zero - and 2 or more when it could not read the file, so the status is kept
+# and a failed read writes a NO-SIGNAL naming logcat-full.txt instead of a verdict about the app.
+N0=$(grep -c 'id=replace.none' "$OUT/logcat-full.txt"); N0RC=$?
+A0=$(grep -c 'id=replace.again' "$OUT/logcat-full.txt"); A0RC=$?
 palcmd "Search: Replace in Files Again (last find/replace)" again0; sleep 4; shot r09-again-none
-N1=$(grep -c 'id=replace.none' "$OUT/logcat-full.txt" || true)
-A1=$(grep -c 'id=replace.again' "$OUT/logcat-full.txt" || true)
+N1=$(grep -c 'id=replace.none' "$OUT/logcat-full.txt"); N1RC=$?
+A1=$(grep -c 'id=replace.again' "$OUT/logcat-full.txt"); A1RC=$?
 # THE COUNTS THIS ROW JUDGES COME FROM THE LOGCAT CAPTURE, AND A DEAD CAPTURE IS NOT A QUIET APP. logcap_why prints the
 # sentence a NO-SIGNAL row carries when logcat-full.txt wrote nothing and prints nothing when it has lines
 # (lib/row_cells.inc.sh:308), so a row that would have counted zero in a log nobody was reading says so instead.
 cap_why=$(logcap_why)
+if [ -z "$cap_why" ] && { [ "${N0RC:-0}" -gt 1 ] || [ "${A0RC:-0}" -gt 1 ] || [ "${N1RC:-0}" -gt 1 ] || [ "${A1RC:-0}" -gt 1 ]; }; then
+  cap_why="logcat-full.txt could not be read by the count this row judges (grep exits $N0RC/$A0RC before the command and $N1RC/$A1RC after it), so replace.none and replace.again were never counted"
+fi
 if [ -n "$cap_why" ]; then
   resn R09-REPLACE-AGAIN-CONTROL "$cap_why" 0 "logcat-full.txt in this run; r09-again-none.png"
 else
