@@ -56,6 +56,16 @@ IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 # Words this table leaves out on purpose, with the reason. Every one is a word the grammar has in a keyword scope, so
 # leaving it here is a decision and not an oversight.
+# A TABLE WHOSE AUTHORITY IS THE GRAMMAR BUT WHOSE CHECK IS IN KOTLIN, with the reason this checker cannot run it: a
+# Dockerfile's instructions are an uppercase (?i:) alternation rather than a keyword-scoped word list, so grammar_words
+# returns nothing for that grammar and adding the scope to GRAMMAR would report every word as undecided. KeywordTableTest
+# reads the asset and asserts set equality instead - and a table this checker skips looks exactly like a table it passed,
+# so the difference is written down here.
+JUDGED_IN_KOTLIN = {
+    "source.dockerfile": "the instructions are an uppercase (?i:) alternation, not a keyword-scoped word list",
+}
+
+
 DECIDED_AWAY = {
     "goto": "the javascript grammar carries it from java's reserved list; it is not an ECMAScript word",
     "end": "bash has no `end`; the shell grammar carries it for other shells",
@@ -296,6 +306,8 @@ def main():
         if strays:
             print("   FAIL offers %s, which %s does not reserve" % (", ".join(strays), scope))
             bad += 1
+    for scope, why in sorted(JUDGED_IN_KOTLIN.items()):
+        print("%-18s judged by KeywordTableTest: %s" % (scope, why))
     print()
     print("RESULT:", "FAIL" if bad else "OK")
     return 1 if bad else 0

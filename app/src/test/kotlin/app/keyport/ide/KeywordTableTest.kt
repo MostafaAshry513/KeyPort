@@ -17,10 +17,11 @@ class KeywordTableTest {
     private val scopesWithATable = listOf(
         "source.java", "source.kotlin", "source.js", "source.js.jsx", "source.ts", "source.tsx", "source.shell",
         "source.go", "source.rust", "source.c", "source.cpp", "source.php", "source.groovy", "source.ruby",
+        "source.dockerfile",
     )
 
     private val scopesWithoutATable = listOf(
-        "source.python", "source.yaml", "source.toml", "source.sql", "source.dockerfile",
+        "source.python", "source.yaml", "source.toml", "source.sql",
         "text.html.markdown", "source.json", null,
     )
 
@@ -220,5 +221,43 @@ class KeywordTableTest {
         val offered = ScopedWords.inScope(text, 5, 8, "source.ruby")
         assertTrue("the caret's own local is offered", "beta" in offered)
         assertFalse("another method's local is not", "alpha" in offered)
+    }
+
+    /**
+     * THE DOCKERFILE TABLE IS THE GRAMMAR'S OWN ALTERNATION, read back out of the asset the way the css table is, and
+     * with one word deliberately missing.
+     *
+     * The grammar lists the instructions in one group and `AS` in the same neighbourhood - but `AS` is a clause inside
+     * FROM (`FROM base AS build`) and never the first token of a line, so a table holding it would offer a completion
+     * that produces a parse error. The membership rule is "can this word legally start a line", and this test asserts
+     * both halves: every instruction the grammar names is offered, and `AS` is not.
+     */
+    /**
+     * THE TABLE AND THE GRAMMAR MUST AGREE, and the first version of this test failed on a moved base for the wrong
+     * reason: it found the alternation by byte offsets - search for `ADD|ARG|CMD`, then for the next `(?i:(` AFTER it -
+     * and the `(?i:(` that opens that very alternation sits just BEFORE the word it searched for, so the offsets walked
+     * past it into a later rule and read one instruction out of the AS clause. It reported "did not parse (1)" on a
+     * grammar that was intact, which is an instrument defect wearing a product defect's clothes.
+     *
+     * So it reads the asset by shape instead of by position: every `(?i:(WORDS))` group in the file, and the one that
+     * carries ADD is the instruction set, wherever it sits and however the file is laid out.
+     */
+    @Test fun theDockerfileTableIsTheGrammarsInstructionSet() {
+        val json = java.io.File("src/main/assets/textmate/languages-extra/dockerfile/docker.tmLanguage.json").readText()
+        val alternation = Regex("""\(\?i:\(([A-Za-z|]+)\)\)""").findAll(json)
+            .map { it.groupValues[1] }.firstOrNull { "ADD" in it }
+        assertTrue("the grammar no longer carries an (?i:(...)) alternation with ADD in it, so this test cannot judge" +
+            " the table - it searched the whole asset for that shape", alternation != null)
+        val instructions = alternation!!.split('|').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        assertTrue("the instruction alternation parsed ${instructions.size} words, and the grammar has eighteen, so" +
+            " this test cannot judge the table", instructions.size >= 17)
+        val words = KeywordTable.keywordsFor("source.dockerfile").toSet()
+        // ONBUILD is in its own group in the grammar because it prefixes another instruction, and it does start a line.
+        assertEquals("the dockerfile table and the grammar's instruction set disagree",
+            instructions + "ONBUILD", words)
+        assertFalse("AS is a clause inside FROM and never starts a line, so it must not be offered", "AS" in words)
+        for (w in listOf("FROM", "RUN", "COPY", "ENTRYPOINT", "WORKDIR", "ONBUILD")) {
+            assertTrue("a Dockerfile must offer $w", w in words)
+        }
     }
 }
