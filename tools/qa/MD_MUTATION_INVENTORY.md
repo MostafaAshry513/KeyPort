@@ -85,28 +85,73 @@ question is gone from the table with it, because there is no longer a line to re
 | `MdRemoteImagesTest` | 9 | remoteimages | asked: remoteimages -> 1 red |
 | `MdSourceLinesTest` | 16 | frontmatter | asked: frontmatter -> 1 red |
 | `MdTableCellImageTest` | 3 | images | asked: images -> 1 red |
-| `MarkdownFenceTest` | 3 | - | NOT ASKED YET |
-| `MarkdownMemoDiffTest` | 2 | - | NOT ASKED YET |
-| `MarkdownRendererTest` | 2 | - | NOT ASKED YET |
+| `MarkdownFenceTest` | 3 | - | probed, not asked: four mutations aimed elsewhere left it green |
+| `MarkdownMemoDiffTest` | 2 | - | probed, not asked: four mutations aimed elsewhere left it green |
+| `MarkdownRendererTest` | 75 | hr (a renderer edit) | asked: `hr` -> 2 of 75 cases red (`hr`, `hr not list`) |
 | `MarkdownThemeTest` | 6 | themeheading, themebundled, themedouble, themeforeground (asset edits) | asked: those four -> 4 of 6 cases red, 6 red in all; must run with cwd=`app/` |
 | `MdCodeTokenizerTest` | 6 | - | cannot run on a bare JVM (android/tm4e), so not asked here |
 | `MdExportTest` | 5 | exportname, exportquestion, exportsingular, exportcount | asked: those four -> 5 of 5 cases red, 6 red in all |
-| `MdPreviewTest` | 2 | - | NOT ASKED YET |
+| `MdPreviewTest` | 2 | - | probed, not asked: four mutations aimed elsewhere left it green |
 
 ## Not asked yet
 
-4 classes, 9 cases:
+3 classes, 7 cases - probed, not asked:
 
 1. `MarkdownFenceTest` (3)
 2. `MarkdownMemoDiffTest` (2)
-3. `MarkdownRendererTest` (2)
-4. `MdPreviewTest` (2)
+3. `MdPreviewTest` (2)
 
-The four object-`main` suites among them (MarkdownRendererTest, MarkdownFenceTest, MarkdownMemoDiffTest, MdPreviewTest)
-run through their own runner rather than JUnit's, so asking them is a different harness call and not a different question.
+`MarkdownRendererTest` was asked in the same round and is not in this list: one edit to `reHr.matches` in
+MarkdownRenderer.kt reds `hr` and `hr not list`.
+
+The three still listed above run through their own runner rather than JUnit's (see "The object-main suites"
+below), so asking them is a different harness call and not a different question.
 `MdCodeTokenizerTest` cannot run on a bare JVM at all - it imports the tm4e grammar types - so it is asked by the Gradle
 build or not at all. `MdCodeSpansTest` is asked by three mutations and 3 of its 15 cases red: `indexFor` and `runs` have
 not been asked, so that class is partially asked and is not claimed as covered.
+
+## The object-main suites: a second harness, and what it answered
+
+Four suites in this family are not JUnit classes. `MarkdownRendererTest`, `MarkdownMemoDiffTest` and
+`MdPreviewTest` are Kotlin objects with a `main` that prints its own pass/fail line, and `MarkdownFenceTest` is
+a @Test class that JUnitCore can run but the runner above does not include. So the runner's numbers say nothing
+about them, which is why they sat in this file as NOT ASKED rather than as covered.
+
+The harness is `/tmp/RunAll.kt`: it invokes each object's `main` reflectively and lets a @Test class go through
+JUnitCore, so one call covers all four. Compiled with the same pure-JVM source set as the runner, cwd `app/`.
+
+BASELINE, no mutation applied: MarkdownRendererTest 75 passed, MarkdownFenceTest 3, MarkdownMemoDiffTest 3
+(3524 documents compared, 0 differences), MdPreviewTest 52 (a 330 KB model, 13992 items) - 133 cases, 0
+failures.
+
+FOUR PROBES, each a mutation the JUnit family already knows, each recompiled through this harness:
+
+| mutation | reds in the JUnit family | object-main result |
+| --- | --- | --- |
+| `imageonly` | 4 | 133 cases, 0 failures |
+| `tokenizeonce` | 5 | 133 cases, 0 failures |
+| `slug` | 13 | 133 cases, 0 failures |
+| `checkbox` | 10 | 133 cases, 0 failures |
+
+32 failing JUnit case lines between them and not one of these 133 cases moves. That is information about the
+mutation set, not a verdict on the suites: a mutation aimed at a paragraph that holds only a picture says
+nothing about a fence, a memo diff or a model size. The honest conclusion is the narrow one - THESE SUITES ARE
+NOT A SUPERSET OF THE JUNIT FAMILY. They answer a different, smaller question, and their 133 greens must not be
+read as covering what the JUnit cases cover.
+
+ONE MUTATION THAT DOES ASK THEM: `hr` - `reHr.matches` returns false, so no line can ever be a thematic break.
+MarkdownRendererTest 73 passed, 2 failed: `hr` and `hr not list`. That is the first edit to MarkdownRenderer.kt
+anything in this file has ever made, and it is the shape the other three need: a mutation written for what the
+suite tests, not one borrowed from a suite it does not.
+
+The edit, so it can be re-run without re-deriving it: in MarkdownRenderer.kt, `private object reHr`'s
+`fun matches(l: String): Boolean {` gets `if (true) return false` as its first statement, and the file is
+substituted for the real one in the compile set (only that file - see the harness mistake below).
+
+A HARNESS MISTAKE WORTH KEEPING. The first two attempts substituted the scratch copy's path for every source
+rather than only the mutated file, and produced 16 compile errors. The fix is one line - substitute the file
+that exists in the scratch directory and nothing else - but a harness that quietly compiled a stale copy
+instead would have printed a green that meant nothing at all.
 
 ## Asset mutations: the theme class
 
