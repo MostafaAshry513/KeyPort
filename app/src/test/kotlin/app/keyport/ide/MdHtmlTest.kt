@@ -42,8 +42,8 @@ class MdHtmlTest {
     @Test fun listsKeepTheirKindAndTheirTaskState() {
         val html = MdHtml.document("- [x] done\n- [ ] todo\n\n1. one\n").html
         assertTrue(html.contains("<ul>"))
-        assertTrue(html.contains("<input type=\"checkbox\" checked disabled>"))
-        assertTrue(html.contains("<input type=\"checkbox\" disabled>"))
+        assertTrue(html.contains("<input type=\"checkbox\" checked disabled"))
+        assertTrue(html.contains("<input type=\"checkbox\" disabled"))
         assertTrue(html.contains("<ol>"))
     }
 
@@ -113,6 +113,22 @@ class MdHtmlTest {
         assertEquals("the id must appear exactly once", 1, Regex("id=\"fnref-1\"").findAll(html).count())
         assertEquals("the note links back once", 1, Regex("href=\"#fnref-1\"").findAll(html).count())
         assertTrue("both references still point at the note", Regex("href=\"#fn-1\"").findAll(html).count() == 2)
+    }
+
+    @Test fun aTaskCheckboxSaysWhatItTicks() {
+        val html = MdHtml.document("- [x] ship the release\n- [ ] write the notes\n").html
+        assertTrue("a ticked item names itself", html.contains("aria-label=\"ship the release\""))
+        assertTrue("an unticked item names itself too", html.contains("aria-label=\"write the notes\""))
+    }
+
+    @Test fun aTaskCheckboxNameIsTheItemsTextAndNotItsMarkup() {
+        val html = MdHtml.document("- [ ] **bold** and `code`\n").html
+        assertTrue("the name is the words, not the tags", html.contains("aria-label=\"bold and code\""))
+    }
+
+    @Test fun anOrdinaryListItemGetsNoCheckboxAndNoName() {
+        val html = MdHtml.document("- plain item\n").html
+        assertFalse("only a task item carries a checkbox", html.contains("type=\"checkbox\""))
     }
 
 }

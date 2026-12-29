@@ -34,6 +34,19 @@ object MdHtml {
      */
     fun spans(list: List<MdSpan>, seen: MutableSet<Int>? = null): String = buildString { for (s in list) append(span(s, seen)) }
 
+    /**
+     * A BLOCK'S TEXT WITHOUT ITS MARKUP, for the one place that needs a sentence rather than a document: a checkbox's
+     * accessible name. Only the block kinds a task item can hold contribute, and anything else contributes nothing rather
+     * than its tags.
+     */
+    private fun plainOf(blocks: List<MdBlock>): String = blocks.mapNotNull { b ->
+        when (b) {
+            is MdBlock.Paragraph -> Markdown.plainText(b.spans)
+            is MdBlock.Heading -> Markdown.plainText(b.spans)
+            else -> null
+        }
+    }.joinToString(" ").trim()
+
     /** The footnote a link points at, when it points at one: `#fn-3` -> 3. */
     private fun footnoteOf(url: String): Int? {
         if (!url.startsWith("#fn-")) return null
@@ -85,10 +98,17 @@ object MdHtml {
                     val anchor = if (b.footnotes) " id=\"fn-" + (b.start + idx) + "\"" else ""
                     // A task item keeps its checkbox state as a disabled input: the tick is information the document
                     // carries, and dropping it would change what the reader sees.
+                    // AND IT SAYS WHAT IT TICKS. A bare input has no accessible name, so a reader moving through the
+                    // file's controls hears "checkbox, checked" and nothing else - the text is beside it in the list item
+                    // and is read in document order, but a control list that names none of the controls is a list of
+                    // anonymous checkboxes. The name comes from the item's own text, which is the only thing that says
+                    // what the tick means.
+                    val taskText = if (it.checked == null) "" else plainOf(it.blocks)
+                    val name = if (taskText.isEmpty()) "" else " aria-label=\"" + esc(taskText) + "\""
                     val mark = when (it.checked) {
                         null -> ""
-                        true -> "<input type=\"checkbox\" checked disabled> "
-                        false -> "<input type=\"checkbox\" disabled> "
+                        true -> "<input type=\"checkbox\" checked disabled$name> "
+                        false -> "<input type=\"checkbox\" disabled$name> "
                     }
                     val body = blocks(it.blocks, "$indent  ", seen)
                     // AND THE WAY BACK. A reader who taps a reference jumps to the note and, in an exported file, has
