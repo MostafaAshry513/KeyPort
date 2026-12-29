@@ -413,6 +413,22 @@ object ProblemCount {
     }
 }
 
+/**
+ * A file name out of a document uri, for a list that holds more than one file.
+ *
+ * THE URI IS DECODED BY THE CALLER, because the decode is the platform's and this stays testable: what is left is a
+ * string shaped like `content://authority/document/primary:Documents/KpFlow/src/x.kt`, and the name is the last segment,
+ * after the last ':' when the provider packs a path into its document id. Nothing here reaches a ContentResolver - a name
+ * read with a query on every row is a panel that blocks on a provider to draw a label.
+ */
+object UriName {
+    fun of(uri: String): String {
+        val tail = uri.substringAfterLast('/')
+        val named = tail.substringAfterLast(':')
+        return named.ifEmpty { tail }.ifEmpty { uri }
+    }
+}
+
 object LspFreshness {
     fun behind(published: Int?, sent: Int?): Boolean =
         published != null && sent != null && published < sent
