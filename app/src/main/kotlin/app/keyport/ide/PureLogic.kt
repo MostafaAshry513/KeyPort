@@ -392,6 +392,25 @@ object RefOrder {
 object ProblemCount {
     fun <T> forDoc(list: List<T>, producedFor: Any?, shown: Any?): List<T> =
         if (shown != null && producedFor === shown) list else emptyList()
+
+    /**
+     * WHICH OF THREE THINGS THE LIST ON SCREEN IS, because "No problems" was answering all of them.
+     *
+     * A file that was never checked, a file whose list belongs to a tab the user has since left, and a file that was
+     * checked and came back clean all drew the same empty palette with the same sentence. Only the third is a reading;
+     * the other two are a sentence about a measurement that never happened. The state is separate from the list for that
+     * reason: an empty list is the answer in one of the three cases and the absence of an answer in the other two.
+     *
+     * [remembered] is the list this document's uri still has from an earlier check - kept when the tab closed, so a
+     * reopened file can say what was found last time instead of claiming it is clean.
+     */
+    enum class State { FRESH, LAST_CHECKED, NOT_CHECKED }
+
+    fun state(producedFor: Any?, shown: Any?, remembered: Boolean): State = when {
+        shown != null && producedFor === shown -> State.FRESH
+        remembered -> State.LAST_CHECKED
+        else -> State.NOT_CHECKED
+    }
 }
 
 object LspFreshness {
@@ -414,9 +433,12 @@ object LspFreshness {
         publishedBehind || serverStale
 
     /** The problems label the chrome shows: the count, and one sentence when the list is behind the buffer. */
-    fun label(count: Int, behind: Boolean): String =
+    fun label(count: Int, behind: Boolean, lastChecked: Boolean = false): String =
         (if (count > 0) count.toString() + " problems" else "") +
-            (if (behind) (if (count > 0) " (server behind)" else "server behind") else "")
+            (if (behind) (if (count > 0) " (server behind)" else "server behind") else "") +
+            // A REMEMBERED LIST IS STILL A COUNT OF WHAT WAS FOUND, and saying so is the difference between "3 problems"
+            // about this text and "3 problems" about the text this file had when it was last checked.
+            (if (lastChecked && count > 0) " (last checked)" else "")
 }
 
 /**
