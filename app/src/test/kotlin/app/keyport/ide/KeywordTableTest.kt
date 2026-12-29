@@ -82,9 +82,11 @@ class KeywordTableTest {
         // THE THREE LISTS OVERLAP ON PURPOSE AND THE UNION IS THE CLAIM. `grid` and `flex` are property names and value
         // keywords both, `all` is a property and a value, so subtracting one list to test another would fail on a word
         // that is correctly in both. What has to hold is that the popup's words are exactly the three lists together:
-        // nothing missing, nothing invented.
+        // nothing missing, nothing invented. The at-rules are added BARE because that is what the table holds and what
+        // the popup offers - `media`, not `@media`, for the reason CompletionPrefix records - so prefixing them here
+        // was asserting a table the tree does not have.
         assertEquals("the css table is not the grammar's property names, value keywords and at-rules together",
-            names + values + atRules.map { "@" + it }.toSet(), returned)
+            names + values + atRules, returned)
         assertTrue("every property name the grammar carries must be offered", returned.containsAll(names))
         assertTrue("every value keyword the grammar carries must be offered", returned.containsAll(values))
         // ONE TABLE, THREE SCOPES: scss and less are supersets of css and the grammar is the same lists, so the three
