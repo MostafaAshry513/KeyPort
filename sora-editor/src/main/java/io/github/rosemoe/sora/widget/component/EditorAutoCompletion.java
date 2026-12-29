@@ -851,6 +851,13 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
      */
     public void cancelCompletion() {
         if (pendingCompletion != null) {
+            // A DEFERRAL THAT IS TAKEN BACK MUST SAY SO. This is the only place a throttled keystroke's deferred request
+            // can be cancelled, and it used to remove the callback and write nothing: "the deferred request never ran"
+            // and "it ran and returned at requireCompletion's first guard" were then the same reading from a log, which
+            // is how ACCEPT-PY-THROTTLE came to call a missing popup a dropped keystroke. The reason is on the adjacent
+            // popup-hide/popup-hide-notshowing line that the caller wrote just before this, so this line names only the
+            // fact and the two are read together.
+            android.util.Log.i("KeyPort", "popup-deferred-dropped");
             editor.getHandler().removeCallbacks(pendingCompletion);
             pendingCompletion = null;
         }
@@ -897,8 +904,14 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
             if (pendingCompletion != null) {
                 editor.getHandler().removeCallbacks(pendingCompletion);
             }
+            final long deferredWaitMs = waitMs;
             pendingCompletion = () -> {
                 pendingCompletion = null;
+                // THE DEFERRED REQUEST FIRING IS THE FACT THE ROW NEEDS. Everything after this point can return without a
+                // line - requireCompletion's first guard is silent for cancelShowUp and !isEnabled - so a window with no
+                // publish line and no popup-pos line cannot otherwise tell a request that ran and returned from one that
+                // never ran at all. Written before the call, not after, because the call is what may return early.
+                android.util.Log.i("KeyPort", "popup-deferred-ran waitMs=" + deferredWaitMs);
                 requireCompletion();
             };
             editor.getHandler().postDelayed(pendingCompletion, waitMs);
