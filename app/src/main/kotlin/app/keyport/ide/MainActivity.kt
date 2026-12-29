@@ -4941,9 +4941,15 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
             Thread {
                 try {
                     if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
-                    val out = remoteFs.exec("find ${shq(remoteFs.cwd)} -type f -not -path '*/.git/*' -not -path '*/node_modules/*' -not -path '*/__pycache__/*' 2>/dev/null | head -8000")
-                    val l = out.lines().filter { it.isNotBlank() }
-                    runOnUiThread { remoteAll = l; palInfo = "${l.size} files under ${remoteFs.cwd}"; updateMatches() }
+                    // THE STATUS TRAVELS BACK WITH THE LIST: exec drops stderr and returns no exit code, so a refused
+                    // find and an empty folder used to answer the same thing, and the palette printed "0 files".
+                    val listing = RemoteList.parse(remoteFs.exec(RemoteList.command(shq(remoteFs.cwd))))
+                    runOnUiThread {
+                        remoteAll = listing.files
+                        palInfo = if (!listing.ok) listing.refusal
+                                  else "${listing.files.size} files under ${remoteFs.cwd}" + (if (listing.note.isEmpty()) "" else " (${listing.note})")
+                        updateMatches()
+                    }
                 } catch (e: Throwable) { runOnUiThread { palInfo = "Failed: ${e.message}" } }
             }.start()
         }
