@@ -66,10 +66,14 @@ check "and it is still one row of six fields" '[ "$(awk -F"|" "/^\\| SP15 /{prin
 # This case used to extract caret_rows' resn and assert its sentence. That body is gone (it now calls lib/rows.inc.sh's resn,
 # which does the same work and two things more), so the case asserts the property that replaced it: the file defines no resn
 # and sources the library that provides one. A fixture that kept extracting the old body would fail for the wrong reason.
-caret_defines=$(grep -c '^resn()' tools/qa/caret_rows.sh || true)
-caret_sources=$(grep -c '^[[:space:]]*\..*lib/rows.inc.sh' tools/qa/caret_rows.sh || true)
-check "caret_rows defines no resn of its own (found ${caret_defines:-0})" '[ "${caret_defines:-0}" = 0 ]'
-check "and it sources lib/rows.inc.sh, which provides one (found ${caret_sources:-0})" '[ "${caret_sources:-0}" = 1 ]'
+# A COUNT THAT CANNOT BE READ IS NOT ZERO, AND HERE ZERO IS THE PASSING ANSWER. `|| true` on the grep left an empty count,
+# `${caret_defines:-0}` turned it into 0, and `[ 0 = 0 ]` passed - so the self-test that exists to prove caret_rows defines
+# no resn of its own would go green with caret_rows.sh unreadable. The read now keeps its failure: an empty count is named
+# "unread" and neither check can pass on it.
+caret_defines=$(grep -c '^resn()' tools/qa/caret_rows.sh 2>/dev/null)
+caret_sources=$(grep -c '^[[:space:]]*\..*lib/rows.inc.sh' tools/qa/caret_rows.sh 2>/dev/null)
+check "caret_rows defines no resn of its own (found ${caret_defines:-unread})" '[ "${caret_defines:-unread}" = 0 ]'
+check "and it sources lib/rows.inc.sh, which provides one (found ${caret_sources:-unread})" '[ "${caret_sources:-unread}" = 1 ]'
 
 # ---- 3. qa_touch's resn and resnc: MANUAL, and a harness-caused crash still reds --------------------------------------
 d="$tmp/touch"; mkdir -p "$d"; : > "$d/results.md"; : > "$d/logcat-full.txt"
