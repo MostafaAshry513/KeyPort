@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.time.Duration
 
 /**
  * THE ADAPTER, DRIVEN BY A REAL GRAMMAR: the one the app ships for java.
@@ -38,7 +39,12 @@ class MdCodeTokenizerTest {
 
     @Test fun everySpanStaysInsideTheBlockAndTheyAreInOrder() {
         val code = "public class A {\n  int x = 1; // one\n}"
-        val got = MdCodeTokenizer.tokenize(java(), code)
+        // A GENEROUS BUDGET ON PURPOSE. This test is about ordering and containment, not about the clock: the grammar
+        // here is COLD (a fresh Registry per test), and the tokenizer's own documentation measures the first line of the
+        // first block at about 148 ms while the per-line budget is 50 ms - so on a loaded machine this test failed with
+        // "a block that fits the budget stopped early" while the spans it was checking were fine. The budget is pinned
+        // by its own test below, where it is deterministic.
+        val got = MdCodeTokenizer.tokenize(java(), code, Duration.ofSeconds(30))
         assertTrue("no spans at all", got.spans.isNotEmpty())
         for (s in got.spans) {
             assertTrue("a span outside the block: $s", s.start >= 0 && s.end <= code.length && s.end > s.start)
