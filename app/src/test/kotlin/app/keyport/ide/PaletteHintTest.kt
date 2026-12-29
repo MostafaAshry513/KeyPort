@@ -27,4 +27,22 @@ class PaletteHintTest {
         assertEquals("", PaletteHint.files(scanning = false, matches = 3, note = ""))
         assertEquals("", PaletteHint.files(scanning = true, matches = 3, note = "x"))
     }
+
+    // ---- the project search ----
+
+    @Test fun aSearchThatReadNothingStillSaysWhatItRead() {
+        assertEquals("No results in 40 files  -  12 file(s) could not be read",
+            PaletteHint.search(hits = 0, files = 40, unreadable = 12, capped = false, flags = ""))
+    }
+
+    @Test fun aCleanSearchIsJustTheCount() {
+        assertEquals("3 results", PaletteHint.search(3, 40, 0, capped = false, flags = ""))
+        assertEquals("No results in 40 files", PaletteHint.search(0, 40, 0, capped = false, flags = ""))
+    }
+
+    /** The control: a truncated answer says it is truncated, and the flags still ride along. */
+    @Test fun aCappedSearchSaysSoAndKeepsTheFlags() {
+        assertEquals("60 results (only the first 60 are listed)  [Aa]",
+            PaletteHint.search(60, 900, 0, capped = true, flags = "  [Aa]"))
+    }
 }

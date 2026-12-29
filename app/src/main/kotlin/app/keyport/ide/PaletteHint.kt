@@ -23,4 +23,18 @@ object PaletteHint {
         note.isNotEmpty() -> "No match ($note)"
         else -> "No match"
     }
+
+    /**
+     * The line under a project search.
+     *
+     * The search walks `workspace.files` and reads each one; a file it could not read used to be skipped in silence, so a
+     * search over a folder with unreadable files printed "No results in 40 files" over 12 files it never opened - the same
+     * defect as the panel's empty change list and the server's "0 files". The count of files that were not read travels
+     * with the result, and so does the cap: 60 hits is a truncated answer, not a complete one.
+     */
+    fun search(hits: Int, files: Int, unreadable: Int, capped: Boolean, flags: String): String {
+        val head = if (hits == 0) "No results in $files files" else "$hits results" + (if (capped) " (only the first 60 are listed)" else "")
+        val missed = if (unreadable == 0) "" else "  -  $unreadable file(s) could not be read"
+        return head + missed + flags
+    }
 }

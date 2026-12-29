@@ -8134,22 +8134,29 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Thread {
             val hits = ArrayList<PRow>()
             val files = ws.files
+            // A FILE THE SEARCH COULD NOT READ IS NOT A FILE WITHOUT A MATCH. It is counted, and the count is printed
+            // beside the result: "No results in 40 files" over 12 files that were never opened is the same silence the
+            // panel had over a git it could not run.
+            var unreadable = 0
+            var capped = false
             for (e in files) {
-                if (hits.size >= 60) break
+                if (hits.size >= 60) { capped = true; break }
                 try {
-                    val text = contentResolver.openInputStream(e.uri)?.use { readLimited(it, ProjectReplace.MAX_FILE_BYTES) } ?: continue
-                    if (text.take(2000).any { it == 0.toByte() }) continue
+                    val text = contentResolver.openInputStream(e.uri)?.use { readLimited(it, ProjectReplace.MAX_FILE_BYTES) }
+                    if (text == null) { unreadable++; continue }
+                    if (text.take(2000).any { it == 0.toByte() }) continue   // a binary file has no lines to match
                     for ((ln, prev) in ProjectReplace.matchLines(String(text), re, 60 - hits.size)) {
                         hits.add(PRow("${e.path}:$ln  $prev") { openAt(e.uri, ln) })
                     }
                 } catch (_: Exception) {
+                    unreadable++
                 }
             }
             runOnUiThread {
                 if (searchedQuery == q) {
                     palRows = hits
                     paletteSel = 0
-                    palInfo = (if (hits.isEmpty()) "No results in ${files.size} files" else "${hits.size} results") + flagsLabel()
+                    palInfo = PaletteHint.search(hits.size, files.size, unreadable, capped, flagsLabel())
                 }
             }
         }.start()
