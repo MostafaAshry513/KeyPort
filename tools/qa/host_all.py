@@ -525,6 +525,18 @@ CHECKS = [
     ('menu bar geometry self-test', bash('bash tools/qa/menubar_seen_selftest.sh'), {}),
     ('status band colour self-test', bash('bash tools/qa/sel_band_selftest.sh'), {}),
     ('F19 dump-failure row self-test', bash('bash tools/qa/f19_dumpfail_selftest.sh'), {}),
+    # A ROW THAT COULD NOT SEE THE SCREEN BLAMED THE SCREEN. F06b's two grid rows printed "no terminal text was readable to
+    # measure" for four different states, including a dump that never happened - and before this migration the dump was the
+    # old copied line, which left the PREVIOUS screen in the artifact, so a failed dump could hand GRID a stale frame with a
+    # terminal box in it and the row could PASS on a screen taken before the command it tests. The self-test drives the
+    # shipped function with each state and requires the dump's own words in the row text.
+    ('F06b grid-reason row self-test', bash('bash tools/qa/f06b_grid_why_selftest.sh'), {}),
+    ('sabotage reds the F06b grid-reason self-test', bash(
+        'if SABOTAGE=1 bash tools/qa/f06b_grid_why_selftest.sh >/tmp/f06b_grid.sab.log 2>&1; then\n'
+        '  cat /tmp/f06b_grid.sab.log\n'
+        '  echo "::error title=f06b_grid_why_selftest: SABOTAGE=1 exited 0::one sentence for four states, one of them an unread screen, must red this self-test"\n'
+        '  exit 1\n'
+        'fi'), {}),
     ('environment precondition self-test', bash('bash tools/qa/env_precondition_selftest.sh'), {}),
     # A QUOTED ADB IS A PROGRAM NAME WITH A SPACE IN IT. device_select.inc.sh exports ADB="adb -s <serial>", so the boot
     # read in env_precondition.inc.sh asked the shell for "adb -s emulator-5554" and got exit 127: folder_open_rows.sh
@@ -880,7 +892,7 @@ CHECKS = [
             'fresh_certified_selftest',   # the cold-start wait reads a dump it took, not whatever file is on disk
             'f13_grammar_selftest', 'ux2_menuscroll_selftest', 'bracket_selftest', 'f19_dumpfail_selftest',
             'env_precondition_selftest', 'gate_walk_selftest', 'menubar_seen_selftest',
-            'qatouch_nocontrol_selftest', 'logcount_selftest', 'row_window_selftest'])), {}),
+            'qatouch_nocontrol_selftest', 'logcount_selftest', 'row_window_selftest', 'f06b_grid_why_selftest'])), {}),
     # THE WINDOW THE EMITTER CLOSES IS WHAT KEEPS AN EARLY ANR FROM FAILING EVERY LATER ROW (run 48225957126). Its
     # control is the pre-patch shape: with the close taken away the same two rows come out failed.
     ('sabotage reds the ledger window self-test', bash(

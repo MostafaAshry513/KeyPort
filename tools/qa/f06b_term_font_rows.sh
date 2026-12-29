@@ -34,7 +34,12 @@ CTRL=113
 ctrl() { $ADB shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 txt()  { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
 shot() { $ADB exec-out screencap -p > "$OUT/$1.png"; }
-dump() { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+# THE SCREEN COMES FROM THE SHARED HELPER, NOT FROM A LINE COPIED HERE. The copy this replaces discarded uiautomator's exit
+# status and its output, did not delete the device file first, and left whatever was on the device in "$OUT/$1.xml" - so a
+# failed dump wrote the PREVIOUS screen into this row's artifact and GRID measured a frame of the past as if it were the one
+# the row asked for. That is the shape GATE.md section 13 exists for, and it is worse here than a silent empty: a stale
+# terminal frame has a terminal box in it, so the row can PASS on a screen taken before the command it is testing.
+. "$(dirname "$0")/lib/dump.inc.sh"
 
 # THE TWO PLACES THE SIZE LIVES, read rather than looked at: the editor's prefs and the settings file.
 PREF_FONT() { $ADB shell "run-as $PKG cat shared_prefs/keyport.xml" 2>/dev/null | tr -d '\r' | grep -o 'name="font" value="[0-9.]*"' | grep -o '[0-9.]*$' | tail -1; }
@@ -126,7 +131,29 @@ PYX
 }
 
 fresh
-ctrl n; sleep 1; ctrl j; sleep 3; txt "echo monospace-grid"; sleep 2; shot f06b-term; dump f06b-term >/dev/null
+ctrl n; sleep 1; ctrl j; sleep 3; txt "echo monospace-grid"; sleep 2; shot f06b-term
+# THE DUMP'S OUTCOME, KEPT FOR THE ROWS. A dump that failed leaves an empty artifact, GRID reads that as NOEDITOR, and the
+# row used to print "no terminal text was readable" - which is a claim about the screen when the truth is that the screen
+# was never read. dump_why names the first failure this call saw, and dump_reason the last, so the row can say which.
+DWHY=""
+if ! dump f06b-term >/dev/null; then
+  DWHY=$(dump_why f06b-term); [ -n "$DWHY" ] || DWHY=$(dump_reason)
+  [ -n "$DWHY" ] || DWHY="the dump failed and gave no reason"
+fi
+
+# WHY A GRID COULD NOT BE MEASURED, IN ONE PLACE. Both rows below used to say the same thing about four different states,
+# and NOEDITOR covered both "the screen was read and has no editor node" and "the screen was never read at all".
+grid_unmeasured() { # -> the sentence naming why there is no grid, or nothing when there is one
+  case "$1" in
+    NOPNG)    printf 'the frame f06b-term.png could not be read, so nothing was measured on it' ;;
+    NOEDITOR) if [ -n "${DWHY:-}" ]; then
+                printf 'the screen could not be read, so the terminal box is unknown: %s' "$DWHY"
+              else
+                printf 'the screen was read and carries no editor node, so no terminal box could be found in it'
+              fi ;;
+    EMPTY)    printf 'the frame carries no terminal text to measure' ;;
+  esac
+}
 P=$(PREF_FONT); S=$(SET_FONT); G=$(GRID f06b-term)
 
 # F06B-TERM-FONT-SIZE: the size the terminal draws at is the size the editor's settings say, and it is a number.
@@ -142,14 +169,14 @@ fi
 
 # F06B-TERM-MONOSPACE: the glyph grid is one width, measured across one terminal line.
 case "$G" in
-  EMPTY|NOEDITOR|NOPNG) resn F06B-TERM-MONOSPACE "the terminal's glyphs sit on one monospace grid" "no terminal text was readable to measure (grid '$G'), so this row cannot say whether the font is monospace" ;;
+  EMPTY|NOEDITOR|NOPNG) resn F06B-TERM-MONOSPACE "the terminal's glyphs sit on one monospace grid" "$(grid_unmeasured "$G") (grid '$G'), so this row cannot say whether the font is monospace" ;;
   *) SH=$(echo "$G" | awk '{print $1}'); NG=$(echo "$G" | awk '{print $2}')
      res F06B-TERM-MONOSPACE "the terminal's glyphs sit on one monospace grid" $(awk -v s="$SH" 'BEGIN{print (s>=0.8)?1:0}') "$NG glyph gaps measured across the terminal's first text line, $SH of them within 20% of the median gap (needs 0.80); a proportional font scatters them (f06b-term.png)" ;;
 esac
 
 # F06B-TERM-CLIP: the last glyph's column does not run into the pane's edge.
 case "$G" in
-  EMPTY|NOEDITOR|NOPNG) resn F06B-TERM-CLIP "no glyph is clipped by the terminal pane's right edge" "no terminal text was readable to measure (grid '$G'), so nothing was measured about clipping" ;;
+  EMPTY|NOEDITOR|NOPNG) resn F06B-TERM-CLIP "no glyph is clipped by the terminal pane's right edge" "$(grid_unmeasured "$G") (grid '$G'), so nothing was measured about clipping" ;;
   *) RM=$(echo "$G" | awk '{print $3}')
      res F06B-TERM-CLIP "no glyph is clipped by the terminal pane's right edge" $([ "$RM" -ge 2 ] && echo 1 || echo 0) "the rightmost text pixel sits $RM px inside the pane's right edge (needs at least 2); a clipped glyph reaches the edge itself (f06b-term.png)" ;;
 esac
