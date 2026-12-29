@@ -1071,7 +1071,14 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
                         android.util.Log.i("KeyPort", "popup-publish-unrouted");
                     }
                 } else {
-                    editor.postInLifecycle(EditorAutoCompletion.this::hide);
+                    // KEYPORT LOCAL MODIFICATION - KEEP THIS WHEN BUMPING sora-editor. This was a method reference to the
+                    // no-argument hide(), which is hide("unspecified"): a request that finished having published NOTHING -
+                    // the commonest empty case there is - dismissed the window without saying why. Measured on the device:
+                    // "jedi=0 snippets=0 prefix='' member=true" followed 54 ms later by "popup-hide n=2
+                    // reason=unspecified". A grep for hide() cannot see ::hide, which is why the sweep that named the
+                    // editor's two callers missed this one. The reason is the vocabulary this file already uses for a
+                    // publish that produced nothing: empty-list, the same word as the branch at :979.
+                    editor.postInLifecycle(() -> hide("empty-list"));
                 }
                 editor.postInLifecycle(() -> setLoading(false));
             } catch (Exception e) {
