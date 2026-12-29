@@ -29,6 +29,7 @@ edit.curlyQuotes	Edit: Curly the Selection's Quotes
 edit.cutLine	Edit: Cut
 edit.cutLine	Edit: Cut Line
 edit.dedentCommon	Edit: Remove the Common Indentation
+edit.dedupeByColumn	Edit: Remove Duplicate Rows by a Column...
 edit.dedupeWords	Edit: Remove the Duplicate Words
 edit.deleteParagraph	Edit: Delete the Paragraph
 edit.deleteToFileEnd	Edit: Delete to End of File
