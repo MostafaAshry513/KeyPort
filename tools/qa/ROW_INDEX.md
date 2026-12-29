@@ -968,35 +968,35 @@ The Step column is a lookup: the step whose feature row declares this id as the 
 | GAP-FLING-TWICE | gap_rows.sh | 337 | manual | - | FT2 (proximity) | - |
 | GAP-FLING-TWICE | gap_rows.sh | 339 | manual | - | FT2 (proximity) | - |
 | GAP-FLING-TWICE | gap_rows.sh | 341 | asserting | - | LNT | - |
-| GAP-FS-BANNER-GRANTED | gap_rows.sh | 862 | manual | - | FSCAT (proximity) | F23 |
-| GAP-FS-BANNER-GRANTED | gap_rows.sh | 864 | asserting | - | FSCAT (proximity) | F23 |
+| GAP-FS-BANNER-GRANTED | gap_rows.sh | 866 | manual | - | FSCAT (proximity) | F23 |
+| GAP-FS-BANNER-GRANTED | gap_rows.sh | 868 | asserting | - | FSCAT (proximity) | F23 |
 | GAP-FS-DENIED | gap_rows.sh | 588 | manual | - | - | F23 |
 | GAP-FS-DENIED | gap_rows.sh | 597 | manual | - | - | F23 |
 | GAP-FS-DENIED | gap_rows.sh | 599 | asserting | - | FSTERM | F23 |
 | GAP-FS-DENIED-PORT | gap_rows.sh | 664 | manual | - | - | F23 |
-| GAP-FS-LAND-PANES | gap_rows.sh | 749 | asserting | - | - | F23 |
+| GAP-FS-LAND-PANES | gap_rows.sh | 753 | asserting | - | - | F23 |
 | GAP-FS-MANIFEST | gap_rows.sh | 559 | asserting | - | - | F23 |
-| GAP-FS-PALETTE | gap_rows.sh | 790 | asserting | - | - | F23 |
-| GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 728 | asserting | - | PO_RET0 | F23 |
-| GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 730 | manual | - | PO_RET0 (proximity) | F23 |
-| GAP-FS-PORT-F13 | gap_rows.sh | 781 | asserting | - | - | F23 |
-| GAP-FS-PORT-F13 | gap_rows.sh | 783 | manual | - | - | F23 |
-| GAP-FS-PORT-NOTERM | gap_rows.sh | 739 | asserting | - | PO_RET0 (proximity) | F23 |
-| GAP-FS-PORT-NOTERM | gap_rows.sh | 741 | manual | - | PO_RET0 (proximity) | F23 |
-| GAP-FS-PORT-OVERLAP | gap_rows.sh | 767 | asserting | - | - | F23 |
-| GAP-FS-PORT-OVERLAP | gap_rows.sh | 769 | manual | - | - | F23 |
+| GAP-FS-PALETTE | gap_rows.sh | 794 | asserting | - | - | F23 |
+| GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 732 | asserting | - | PO_RET0 | F23 |
+| GAP-FS-PORT-BANNER-WRAP | gap_rows.sh | 734 | manual | - | PO_RET0 (proximity) | F23 |
+| GAP-FS-PORT-F13 | gap_rows.sh | 785 | asserting | - | - | F23 |
+| GAP-FS-PORT-F13 | gap_rows.sh | 787 | manual | - | - | F23 |
+| GAP-FS-PORT-NOTERM | gap_rows.sh | 743 | asserting | - | PO_RET0 (proximity) | F23 |
+| GAP-FS-PORT-NOTERM | gap_rows.sh | 745 | manual | - | PO_RET0 (proximity) | F23 |
+| GAP-FS-PORT-OVERLAP | gap_rows.sh | 771 | asserting | - | - | F23 |
+| GAP-FS-PORT-OVERLAP | gap_rows.sh | 773 | manual | - | - | F23 |
 | GAP-FS-PROMPT | gap_rows.sh | 576 | asserting | - | - | F23 |
 | GAP-FS-PROMPT-ONCE | gap_rows.sh | 580 | asserting | - | - | F23 |
 | GAP-FS-PROMPT-PORT | gap_rows.sh | 574 | manual | - | - | F23 |
-| GAP-FS-READ | gap_rows.sh | 845 | manual | - | - | F23 |
-| GAP-FS-READ | gap_rows.sh | 847 | asserting | - | FSCAT | F23 |
-| GAP-FS-READ | gap_rows.sh | 853 | manual | - | FSCAT (proximity) | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 909 | manual | - | - | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 966 | asserting | - | - | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 968 | manual | - | - | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 970 | asserting | - | FSREVH | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 972 | asserting | - | FSREVZ | F23 |
-| GAP-FS-REVOKE | gap_rows.sh | 976 | manual | - | FSREVZ (proximity) | F23 |
+| GAP-FS-READ | gap_rows.sh | 849 | manual | - | - | F23 |
+| GAP-FS-READ | gap_rows.sh | 851 | asserting | - | FSCAT | F23 |
+| GAP-FS-READ | gap_rows.sh | 857 | manual | - | FSCAT (proximity) | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 913 | manual | - | - | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 970 | asserting | - | - | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 972 | manual | - | - | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 974 | asserting | - | FSREVH | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 976 | asserting | - | FSREVZ | F23 |
+| GAP-FS-REVOKE | gap_rows.sh | 980 | manual | - | FSREVZ (proximity) | F23 |
 | GAP-LINE-JOIN | gap_rows.sh | 416 | asserting | - | CL1 | - |
 | GAP-PTY-IME | gap_rows.sh | 437 | manual | - | CL1 (proximity) | - |
 | GAP-PTY-IME | gap_rows.sh | 441 | asserting | - | CL1 (proximity) | - |
