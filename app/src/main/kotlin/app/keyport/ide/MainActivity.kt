@@ -957,6 +957,9 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         Cmd("Go: Previous Problem", id = "problems.prev") { problemStep(false) },
         Cmd("Go: Symbol in Project", id = "symbols.project") { openPalette(PalMode.SYMBOLS) },
         Cmd("Git: Status / Changes", id = "git.status") { openPalette(PalMode.GIT) },
+        // THE FIRST COMMAND A NEW PROJECT NEEDS, and the only one the panel could not offer: every other entry here
+        // assumes a repository, so a folder of files had no way to become one.
+        Cmd("Git: Init Repository Here", ) { initRepoRun() },
         Cmd("Git: Commit All Tracked", keys = "") { promptInput("Commit message") { m -> gitRun("Commit") { gitNow().commit(gitDir(), m) } } },
         // Fetch before pull: it is the read that tells you whether a pull is what you want, and it touches neither the
         // working tree nor the branch.
@@ -7930,6 +7933,56 @@ private class ProjectSymbol(val name: String, val kind: String, val path: String
         }.start()
     }
 
+
+    /**
+     * Make the open folder a repository, saying what that writes before it writes it.
+     *
+     * `git init` puts a `.git` directory inside the user's project. That is the whole change, it is their project, and it
+     * is a directory that was not there before - so the panel names the folder and the directory before the tap that does
+     * it, instead of reporting it afterwards in a document. Everything else here acts on a repository that already
+     * exists; this is the one action that creates one, and it is the only one that has to ask first for that reason.
+     *
+     * THREE THINGS ARE DECIDED HERE, not by git's failure:
+     *  - ALREADY A REPOSITORY: nothing happens and the panel says so. Re-initialising is legal, and it is not what a
+     *    user who typed "init" into a repository meant.
+     *  - GIT THAT CANNOT RUN: the command says which of the three states applies (absent, in Termux where this app cannot
+     *    reach it, or installed) instead of opening a prompt for an action that cannot finish. The sentence is the one
+     *    the panel already uses, so a device without git is not told something new here.
+     *  - A FOLDER THAT CANNOT BE WRITTEN: git says it, in git's words, through GitPanelError. Testing writability first
+     *    would be this app's guess about a filesystem; the command that fails is the one that knows.
+     */
+    private fun initRepoRun() {
+        val dir = gitDir()
+        if (dir.isEmpty()) { toast("Open a folder first"); return }
+        Thread {
+            try {
+                val already = gitNow().isRepo(dir)
+                val noGit = if (!isLocalFolder()) false else {
+                    val installed = LocalGit.Check.fresh(gitCheck, System.currentTimeMillis())
+                        ?: LocalGit.installed(localShell()).also { gitCheck = LocalGit.Check(it, System.currentTimeMillis()) }
+                    !installed
+                }
+                val why = when {
+                    !noGit -> ""
+                    termuxInstalled() -> LocalGit.MISSING_TERMUX
+                    else -> LocalGit.MISSING
+                }
+                runOnUiThread {
+                    if (already) toast("$dir is already a repository")
+                    else if (noGit) toast(why)
+                    else promptInput("Type yes to create a .git folder in $dir") { ans ->
+                        if (!ans.trim().equals("yes", ignoreCase = true)) { toast("Cancelled"); return@promptInput }
+                        Thread {
+                            try {
+                                gitNow().init(dir)
+                                runOnUiThread { refreshTree(); toast("Repository created: $dir/.git") }
+                            } catch (e: Throwable) { runOnUiThread { toast(GitPanelError.sentence(e)) } }
+                        }.start()
+                    }
+                }
+            } catch (e: Throwable) { runOnUiThread { toast(GitPanelError.sentence(e)) } }
+        }.start()
+    }
 
     /** The arm a branch delete carries: the branch warned about, and the commits the warning named (Arm). */
     private val branchArm = Arm()

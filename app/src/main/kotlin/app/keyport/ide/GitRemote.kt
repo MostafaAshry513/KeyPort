@@ -100,6 +100,29 @@ class GitRemote(private val exec: (String) -> String) {
         return out
     }
 
+    /**
+     * True when [dir] is inside a work tree, asked of git instead of read off a sentence it printed.
+     *
+     * "not a git repository" is what git says, and matching that text would make the panel's answer depend on its
+     * wording. `rev-parse --git-dir` exits non-zero when there is no repository and prints the git directory when there
+     * is, so the exit status is the answer and the text is not consulted.
+     */
+    fun isRepo(dir: String): Boolean =
+        try { gitOut(dir, "rev-parse --git-dir").isNotBlank() } catch (_: GitFailure) { false }
+
+    /**
+     * Make [dir] a repository.
+     *
+     * THE ONE ACTION THE PANEL COULD NOT OFFER. Every other command here assumes a repository already exists, and the
+     * only thing the panel could say about a folder of files was that it was not one - so a user with a project on the
+     * phone had no way to start versioning it at all. `-q` because the initialisation message ("Initialized empty Git
+     * repository in ...") is not something a user asked to read; the document that opens afterwards is.
+     *
+     * It writes one thing: a `.git` directory in [dir]. Nothing in the working tree is touched, and running it in a
+     * repository that already exists re-initialises it, which git allows and this does not special-case.
+     */
+    fun init(dir: String): String = gitChecked(dir, "init -q")
+
     fun status(dir: String, onSkipped: (List<String>) -> Unit = {}): List<GitChange> =
         parseStatus(gitOut(dir, "status --porcelain=v1 -z"), onSkipped)
 
