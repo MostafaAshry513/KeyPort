@@ -21,6 +21,13 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> 
 . "$(dirname "$0")/lib/rows.inc.sh"        # resn(): the shared no-signal writer
 . "$(dirname "$0")/lib/row_cells.inc.sh"   # res(): the shared writer
 . "$(dirname "$0")/lib/provenance.inc.sh"  # stamp_provenance: the ledger names its build
+. "$(dirname "$0")/lib/anr.inc.sh"         # crashed(): row_cells' emitter calls it on every row it writes
+# THIS ROW HAS NO APP UNDER TEST, AND SAYS SO INSTEAD OF LEAVING A HOLE. It reads the pipeline, never starts KeyPort, so
+# row_cells' app-state probe has nothing to ask - and a driver that leaves alive() undefined gets "harness: does not
+# define alive()" written into its guard cell on every row, which reads as a broken harness rather than as a row that has
+# no device. alive() answers "not running" because on this row nothing is: the emitter's own wording says the app is not
+# up, and that is true here. The alternative - inventing a device - is the shape the rest of this tree keeps paying for.
+alive() { return 1; }
 stamp_provenance || true
 
 REPO=${GITHUB_REPOSITORY:-MostafaAshry513/KeyPort}
